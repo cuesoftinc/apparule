@@ -48,7 +48,7 @@ class SettlingProducer:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-media")
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
     producer = Producer(settings, contract, store)

@@ -36,6 +36,7 @@ COPY api/tryon/assets/base-clothing ./assets/base-clothing
 COPY api/tryon/assets/g3d ./assets/g3d
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 
 ENV PATH=/opt/venv/bin:$PATH CONTRACT_DIR=/app/contract \
@@ -44,4 +45,6 @@ ENV PORT=8087
 EXPOSE 8087
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8087')+'/health').status==200 else 1)"
-CMD ["python", "-m", "worker"]
+# The wrapper is the ENTRYPOINT: a Cloud Run job or service sets `args`, never `command`, so it keeps running ("ddtrace-run" "python" "-m" "worker.gpu_job" "drape").
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "-m", "worker"]

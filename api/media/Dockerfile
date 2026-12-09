@@ -14,6 +14,7 @@ RUN pip install -r requirements.txt
 COPY api/media/ ./
 COPY api/common/contract/*.schema.json ./contract/
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 
 ENV PORT=8085
@@ -22,4 +23,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8085')+'/health').status==200 else 1)"
 # No access log: the only routes are the health checks, polled every 30s;
 # work happens over Kafka and is logged per job.
-CMD ["python", "serve.py"]
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "serve.py"]

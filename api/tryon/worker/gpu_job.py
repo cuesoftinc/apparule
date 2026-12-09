@@ -127,7 +127,7 @@ def main(argv: list[str], env: dict[str, str] | None = None) -> int:
         print("gpu_job: TRYON_JOB_KIND (drape, body or fit) and TRYON_JOB_REQUEST are required", file=sys.stderr)
         return 2
     config = Config.from_env(env, kafka=False)
-    logs.configure(config.log_level)
+    logs.configure(config.log_level, "apparule-api-tryon")
     blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
     try:
         return KINDS[kind](config, blobs, key)

@@ -1,22 +1,143 @@
+"""The telemetry formatter against the observability repository's golden fixtures; one copy in every Python service."""
+
 import json
 import logging
+from pathlib import Path
 
-from telemetry import JSONFormatter
+import pytest
+
+try:
+    import telemetry
+except ImportError:  # api/tryon keeps the module at worker/logs.py
+    from worker import logs as telemetry
+
+FIXTURES = next(p for p in Path(__file__).resolve().parents if (p / "common/contract/observability").is_dir()) / "common/contract/observability"
+RECORDS = json.loads((FIXTURES / "log-records.json").read_text())
+SEVERITIES = json.loads((FIXTURES / "cloud-logging-severity.json").read_text())
+
+KEYS = {
+    "level": "level",
+    "message": "message",
+    "timestamp": "timestamp",
+    "observedTimestamp": "observed_timestamp",
+    "service": "service",
+    "env": "env",
+    "version": "version",
+    "context": "context",
+    "stack": "stack",
+    "exceptionType": "exception_type",
+    "exceptionMessage": "exception_message",
+    "attributes": "attributes",
+    "resource": "resource",
+    "trace": "trace",
+}
 
 
-def _line(monkeypatch, version):
-    if version is None:
-        monkeypatch.delenv("DD_VERSION", raising=False)
-    else:
-        monkeypatch.setenv("DD_VERSION", version)
-    record = logging.LogRecord("t", logging.INFO, __file__, 1, "ran", None, None)
-    return json.loads(JSONFormatter().format(record))
+@pytest.mark.parametrize("case", RECORDS, ids=lambda c: c["name"])
+def test_build_record_matches_the_golden_fixture(case):
+    got = telemetry.build_record(**{KEYS[k]: v for k, v in case["input"].items()})
+    assert got == case["expected"]
 
 
-def test_line_carries_the_release_when_dd_version_is_set(monkeypatch):
-    assert _line(monkeypatch, "sha-1a2b3c4")["dd.version"] == "sha-1a2b3c4"
+@pytest.mark.parametrize("row", SEVERITIES, ids=lambda r: r["severityText"])
+def test_stdout_severity_table(row):
+    assert telemetry.cloud_logging_severity_of(row["severityText"]) == row["severity"]
 
 
-def test_line_carries_no_release_without_dd_version(monkeypatch):
-    assert "dd.version" not in _line(monkeypatch, None)
-    assert "dd.version" not in _line(monkeypatch, " ")
+def _line(monkeypatch, level=logging.INFO, exc=None, extra=None, name="t", env=None, service="apparule-api-test"):
+    for key in ("DD_ENV", "APP_ENV", "DD_VERSION", "DD_SERVICE", "GOOGLE_CLOUD_PROJECT", "GCP_PROJECT", "GCLOUD_PROJECT"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in (env or {}).items():
+        monkeypatch.setenv(key, value)
+    record = logging.LogRecord(name, level, __file__, 1, "ran %s", ("ok",), exc)
+    for key, value in (extra or {}).items():
+        setattr(record, key, value)
+    return json.loads(telemetry.JSONFormatter(service).format(record))
+
+
+@pytest.mark.parametrize(
+    ("level", "text", "severity"),
+    [
+        (5, "TRACE", "DEBUG"),
+        (logging.DEBUG, "DEBUG", "DEBUG"),
+        (logging.INFO, "INFO", "INFO"),
+        (logging.WARNING, "WARN", "WARNING"),
+        (logging.ERROR, "ERROR", "ERROR"),
+        (logging.CRITICAL, "FATAL", "CRITICAL"),
+    ],
+)
+def test_every_python_level_carries_its_cloud_severity(monkeypatch, level, text, severity):
+    line = _line(monkeypatch, level)
+    assert line["severity"] == severity
+    assert line["SeverityText"] == text
+    assert next(iter(line)) == "severity"
+
+
+def test_line_is_the_contract_record(monkeypatch):
+    line = _line(monkeypatch, env={"APP_ENV": "production", "DD_VERSION": "sha-1a2b3c4"}, extra={"order_id": "o1", "color_message": "x"})
+    assert line["Body"] == "ran ok"
+    assert line["dd.service"] == "apparule-api-test"
+    assert line["dd.env"] == "production"
+    assert line["dd.version"] == "sha-1a2b3c4"
+    assert line["Resource"]["service.version"] == "sha-1a2b3c4"
+    assert line["Attributes"] == {"code.namespace": "t", "order_id": "o1"}
+
+
+def test_no_release_without_dd_version(monkeypatch):
+    line = _line(monkeypatch)
+    assert "dd.version" not in line
+    assert "service.version" not in line["Resource"]
+
+
+def test_dd_service_wins_over_the_default(monkeypatch):
+    assert _line(monkeypatch, env={"DD_SERVICE": "apparule-tryon-drape"})["dd.service"] == "apparule-tryon-drape"
+
+
+def test_exception_fields_come_from_exc_info(monkeypatch):
+    try:
+        raise ValueError("bad row")
+    except ValueError:
+        import sys
+
+        line = _line(monkeypatch, logging.ERROR, exc=sys.exc_info())
+    attrs = line["Attributes"]
+    assert attrs["exception.type"] == "ValueError"
+    assert attrs["exception.message"] == "bad row"
+    assert "Traceback" in attrs["exception.stacktrace"]
+
+
+def test_a_bare_error_attribute_is_rehomed(monkeypatch):
+    attrs = _line(monkeypatch, extra={"error": "oops"})["Attributes"]
+    assert "error" not in attrs
+    assert attrs["errorDetail"] == "oops"
+
+
+@pytest.mark.parametrize(
+    ("explicit", "project", "hint", "want"),
+    [
+        ("production", "x-staging", "", "production"),
+        ("STAGING", "", "", "staging"),
+        ("local", "", "production", "development"),
+        ("", "apparule-website", "", "production"),
+        ("", "sandbox-e306a", "", "staging"),
+        ("", "apparule-staging", "", "staging"),
+        ("", "", "production", "production"),
+        ("bogus", "", "", "development"),
+        ("", "", "", "development"),
+    ],
+)
+def test_env_resolution_order(explicit, project, hint, want):
+    assert telemetry.resolve_env(explicit, project, hint) == want
+
+
+def test_active_trace_is_none_without_a_span():
+    assert telemetry.active_trace() is None
+
+
+def test_active_trace_reads_the_ddtrace_span(monkeypatch):
+    ddtrace = pytest.importorskip("ddtrace")
+    with ddtrace.tracer.trace("t") as span:
+        got = telemetry.active_trace()
+    assert got["ddSpanId"] == str(span.span_id)
+    assert got["traceIdHex"] == f"{span.trace_id:032x}"
+    assert got["ddTraceId"] == str(span.trace_id & 0xFFFFFFFFFFFFFFFF)

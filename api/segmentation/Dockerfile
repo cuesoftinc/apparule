@@ -33,6 +33,7 @@ COPY api/common/contract/*.schema.json ./contract/
 ENV APPARULE_BODY3D_ASSETS=/app/body3d-assets
 RUN if [ "$WITH_ANNY" = "true" ]; then python -m body3d.fetch_assets; fi
 RUN useradd -m -u 10001 appuser && chown -R appuser /app
+COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 # Every cache the service reads at start lives under /app, owned by appuser and filled by this build, never under HOME: Cloud Run's
 # first generation sets HOME=/home, which appuser cannot write.
@@ -51,4 +52,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8081')+'/health').status==200 else 1)"
 # No access log: the only routes are the health checks, polled every 30s;
 # work happens over Kafka and is logged per message.
-CMD ["python", "serve.py"]
+ENTRYPOINT ["/app/datadog-init"]
+CMD ["ddtrace-run", "python", "serve.py"]
