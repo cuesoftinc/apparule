@@ -1870,8 +1870,10 @@ as String?,
 /// @nodoc
 mixin _$OrderPayment {
 
- PaymentState get state; int get amountCents; int get platformFeeCents;/// The part of [amountCents] that paid shipping; fee and payout leave it out.
- int get shippingCents;
+ PaymentState get state; int get amountCents; int get platformFeeCents;/// The part of [amountCents] that paid shipping; the fee and the
+/// payout leave it out.
+ int get shippingCents;/// The insurance inside [shippingCents] (R58).
+ int get insuranceCents;
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1882,16 +1884,16 @@ $OrderPaymentCopyWith<OrderPayment> get copyWith => _$OrderPaymentCopyWithImpl<O
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents)&&(identical(other.insuranceCents, insuranceCents) || other.insuranceCents == insuranceCents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents);
+int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents,insuranceCents);
 
 @override
 String toString() {
-  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents)';
+  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents, insuranceCents: $insuranceCents)';
 }
 
 
@@ -1902,7 +1904,7 @@ abstract mixin class $OrderPaymentCopyWith<$Res>  {
   factory $OrderPaymentCopyWith(OrderPayment value, $Res Function(OrderPayment) _then) = _$OrderPaymentCopyWithImpl;
 @useResult
 $Res call({
- PaymentState state, int amountCents, int platformFeeCents, int shippingCents
+ PaymentState state, int amountCents, int platformFeeCents, int shippingCents, int insuranceCents
 });
 
 
@@ -1919,12 +1921,13 @@ class _$OrderPaymentCopyWithImpl<$Res>
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,Object? insuranceCents = null,}) {
   return _then(OrderPayment(
 state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PaymentState,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as int,platformFeeCents: null == platformFeeCents ? _self.platformFeeCents : platformFeeCents // ignore: cast_nullable_to_non_nullable
 as int,shippingCents: null == shippingCents ? _self.shippingCents : shippingCents // ignore: cast_nullable_to_non_nullable
+as int,insuranceCents: null == insuranceCents ? _self.insuranceCents : insuranceCents // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -2010,10 +2013,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents,  int insuranceCents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OrderPayment() when $default != null:
-return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents,_that.insuranceCents);case _:
   return orElse();
 
 }
@@ -2031,10 +2034,10 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shipp
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents,  int insuranceCents)  $default,) {final _that = this;
 switch (_that) {
 case _OrderPayment():
-return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents,_that.insuranceCents);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2051,10 +2054,10 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shipp
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents,  int insuranceCents)?  $default,) {final _that = this;
 switch (_that) {
 case _OrderPayment() when $default != null:
-return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents,_that.insuranceCents);case _:
   return null;
 
 }
@@ -2066,14 +2069,17 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shipp
 
 
 class _OrderPayment implements OrderPayment {
-  const _OrderPayment({required this.state, required this.amountCents, required this.platformFeeCents, this.shippingCents = 0});
+  const _OrderPayment({required this.state, required this.amountCents, required this.platformFeeCents, this.shippingCents = 0, this.insuranceCents = 0});
   
 
 @override final  PaymentState state;
 @override final  int amountCents;
 @override final  int platformFeeCents;
-/// The part of [amountCents] that paid shipping; fee and payout leave it out.
+/// The part of [amountCents] that paid shipping; the fee and the
+/// payout leave it out.
 @override@JsonKey() final  int shippingCents;
+/// The insurance inside [shippingCents] (R58).
+@override@JsonKey() final  int insuranceCents;
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
@@ -2085,16 +2091,16 @@ _$OrderPaymentCopyWith<_OrderPayment> get copyWith => __$OrderPaymentCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents)&&(identical(other.insuranceCents, insuranceCents) || other.insuranceCents == insuranceCents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents);
+int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents,insuranceCents);
 
 @override
 String toString() {
-  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents)';
+  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents, insuranceCents: $insuranceCents)';
 }
 
 
@@ -2105,7 +2111,7 @@ abstract mixin class _$OrderPaymentCopyWith<$Res> implements $OrderPaymentCopyWi
   factory _$OrderPaymentCopyWith(_OrderPayment value, $Res Function(_OrderPayment) _then) = __$OrderPaymentCopyWithImpl;
 @override @useResult
 $Res call({
- PaymentState state, int amountCents, int platformFeeCents, int shippingCents
+ PaymentState state, int amountCents, int platformFeeCents, int shippingCents, int insuranceCents
 });
 
 
@@ -2122,12 +2128,13 @@ class __$OrderPaymentCopyWithImpl<$Res>
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,Object? insuranceCents = null,}) {
   return _then(_OrderPayment(
 state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PaymentState,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as int,platformFeeCents: null == platformFeeCents ? _self.platformFeeCents : platformFeeCents // ignore: cast_nullable_to_non_nullable
 as int,shippingCents: null == shippingCents ? _self.shippingCents : shippingCents // ignore: cast_nullable_to_non_nullable
+as int,insuranceCents: null == insuranceCents ? _self.insuranceCents : insuranceCents // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }

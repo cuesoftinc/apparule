@@ -48,7 +48,8 @@ Map<String, dynamic> _orderJson({Map<String, dynamic>? shipping}) => {
     'state': 'held',
     'amount_cents': 7800000,
     'platform_fee_cents': 700000,
-    'shipping_cents': 800000,
+    'shipping_cents': 860000,
+    'insurance_cents': 60000,
   },
   'shipping': ?shipping,
 };
@@ -56,6 +57,7 @@ Map<String, dynamic> _orderJson({Map<String, dynamic>? shipping}) => {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   shippingEditTests();
+  insuranceTests();
 
   group('the API order carries its shipping', () {
     test('rates, customs, duties and the tracking timeline map across', () {
@@ -91,6 +93,8 @@ void main() {
                 'carrier': 'fake',
                 'service': 'Standard',
                 'amount_cents': 800000,
+                'insurance_cents': 60000,
+                'insured_cents': 4000000,
                 'currency': 'NGN',
                 'eta_min_days': 3,
                 'eta_max_days': 7,
@@ -123,11 +127,15 @@ void main() {
       expect(shipping.dutiesPayer, DutiesPayer.buyerAtDelivery);
       expect(shipping.selected?.amountCents, 800000);
       expect(shipping.rates.single.etaMaxDays, 7);
+      expect(shipping.rates.single.insuranceCents, 60000);
+      expect(shipping.rates.single.insuredCents, 4000000);
+      expect(shipping.rates.single.totalCents, 860000);
       expect(shipping.customs.single.hsCode, '621139');
       expect(shipping.parcel?.weightG, 1700);
       expect(shipping.trackingNumber, 'FK1');
       expect(shipping.events.single.status, ShipmentStatus.inTransit);
-      expect(order.payment?.shippingCents, 800000);
+      expect(order.payment?.shippingCents, 860000);
+      expect(order.payment?.insuranceCents, 60000);
     });
 
     test('an order with no shipping reads as none', () {
@@ -301,8 +309,12 @@ void main() {
       final rate = shipping.rates.last;
       await asCustomer(f, () => f.selectShipping(id, rate.id));
       final paid = await asCustomer(f, () => f.pay(id));
-      expect(paid.payment!.amountCents, 4000000 + rate.amountCents);
-      expect(paid.payment!.shippingCents, rate.amountCents);
+      // The carrier's rate plus its insurance at the declared value (R57, R58).
+      expect(rate.insuredCents, 4000000);
+      expect(rate.insuranceCents, 4000000 * 15 ~/ 1000);
+      expect(paid.payment!.amountCents, 4000000 + rate.totalCents);
+      expect(paid.payment!.shippingCents, rate.totalCents);
+      expect(paid.payment!.insuranceCents, rate.insuranceCents);
       expect(paid.payment!.platformFeeCents, 400000);
 
       await asDesigner(f, () => f.startProgress(id));
@@ -400,7 +412,7 @@ void shippingEditTests() {
           hsCode: '6204.42',
           originCountry: 'NG',
           quantity: 1,
-          declaredCents: 5000000,
+          declaredCents: 3000000,
         );
         final saved = await f.setShippingCustoms('req-apr-1033', <CustomsItem>[
           line,
@@ -447,5 +459,82 @@ void shippingEditTests() {
         'Dress, cotton · Gown, cotton',
       );
     });
+  });
+}
+
+void insuranceTests() {
+  group('the declared value is never more than the order is worth', () {
+    OrderRepositoryFake fake() => OrderRepositoryFake(
+      now: () => DateTime.utc(2026, 12, 9, 12),
+      shippingEnabled: true,
+    );
+
+    Future<OrderRepositoryFake> quoted() async {
+      final f = fake();
+      f.viewer = 'maisonadaora';
+      await f.saveShipFrom(_lagos);
+      f.viewer = 'temi.adeyemi';
+      await f.updateDelivery('req-apr-1033', _usa);
+      await f.quoteShipping('req-apr-1033');
+      f.viewer = 'maisonadaora';
+      return f;
+    }
+
+    CustomsItem line(int cents, {int quantity = 1}) => CustomsItem(
+      description: 'Cotton dress',
+      hsCode: '620442',
+      originCountry: 'NG',
+      quantity: quantity,
+      declaredCents: cents,
+    );
+
+    test('a declaration above the price, or absurd, is refused', () async {
+      final f = await quoted(); // priced at 4 000 000
+      for (final items in <List<CustomsItem>>[
+        <CustomsItem>[line(4000001)],
+        <CustomsItem>[line(2500000, quantity: 2)],
+        <CustomsItem>[line(100000000001)],
+        <CustomsItem>[for (var i = 0; i < 21; i++) line(1000)],
+      ]) {
+        await expectLater(
+          f.setShippingCustoms('req-apr-1033', items),
+          throwsA(
+            isA<OrderException>().having(
+              (e) => e.code,
+              'code',
+              OrderErrorCode.shippingInvalid,
+            ),
+          ),
+        );
+      }
+      final saved = await f.setShippingCustoms('req-apr-1033', <CustomsItem>[
+        line(4000000),
+      ]);
+      expect(saved.shipping!.customs.single.declaredCents, 4000000);
+    });
+
+    test(
+      'a change of declared value drops the rates and insures the new value',
+      () async {
+        final f = await quoted();
+        f.viewer = 'temi.adeyemi';
+        final q = await f.quoteShipping('req-apr-1033');
+        await f.selectShipping('req-apr-1033', q.shipping!.rates.last.id);
+        f.viewer = 'maisonadaora';
+        final lowered = await f.setShippingCustoms(
+          'req-apr-1033',
+          <CustomsItem>[
+            line(1000000),
+          ],
+        );
+        expect(lowered.shipping!.rates, isEmpty);
+        expect(lowered.shipping!.selected, isNull);
+        f.viewer = 'temi.adeyemi';
+        final again = await f.quoteShipping('req-apr-1033');
+        final rate = again.shipping!.rates.last;
+        expect(rate.insuredCents, 1000000);
+        expect(rate.insuranceCents, 15000);
+      },
+    );
   });
 }

@@ -392,6 +392,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     final quote = order.quoteCents;
     if (quote == null) throw StateError('Order has no quote to pay');
     var shippingCents = 0;
+    var insuranceCents = 0;
     if (order.shipping case final shipping?) {
       final rate = shipping.selected;
       if (rate == null) {
@@ -400,7 +401,8 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       if (!_now().isBefore(rate.expiresAt)) {
         throw StateError('That shipping price has expired');
       }
-      shippingCents = rate.amountCents;
+      shippingCents = rate.totalCents;
+      insuranceCents = rate.insuranceCents;
     }
     // charge.success lands directly in held (Paystack capture model);
     // 10% platform fee (A-1, ratified).
@@ -411,6 +413,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
         // A share of the goods: shipping pays the carrier.
         platformFeeCents: (quote * 0.1).round(),
         shippingCents: shippingCents,
+        insuranceCents: insuranceCents,
       ),
     );
     _replace(updated);
@@ -672,6 +675,17 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   @override
   Future<List<ShippingGarment>> shippingGarments() async => garments;
 
+  /// What a quote was priced for changed: until payment, its rates and the
+  /// shopper's choice are dropped so the shipping is quoted again.
+  static OrderShipping _requote(Order order, OrderShipping shipping) =>
+      order.status == OrderStatus.quoted
+      ? shipping.copyWith(
+          rates: const <ShippingRate>[],
+          selected: null,
+          status: ShipmentStatus.quoted,
+        )
+      : shipping;
+
   /// The parcel a garment packs into, read from the post's caption.
   static ShippingParcel _estimate(String caption) {
     final lower = caption.toLowerCase();
@@ -712,7 +726,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     if (shipping == null) {
       throw StateError('The shopper has not asked for shipping yet');
     }
-    final updated = order.copyWith(shipping: shipping.copyWith(parcel: parcel));
+    final updated = order.copyWith(
+      shipping: _requote(order, shipping.copyWith(parcel: parcel)),
+    );
     _replace(updated);
     return updated;
   }
@@ -725,6 +741,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     final fields = <String, String>{};
     final cleaned = <CustomsItem>[];
     if (items.isEmpty) fields['customs'] = 'At least one item';
+    if (items.length > 20) fields['customs'] = 'At most 20 lines';
     for (final (i, item) in items.indexed) {
       final hs = item.hsCode.replaceAll(RegExp(r'[.\s-]'), '');
       if (!RegExp(r'^\d{6}(\d{2}|\d{4})?$').hasMatch(hs)) {
@@ -738,14 +755,21 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       if (item.quantity < 1 || item.quantity > 99) {
         fields['customs[$i].quantity'] = 'Between 1 and 99';
       }
-      if (item.declaredCents <= 0) {
+      if (item.declaredCents <= 0 || item.declaredCents > 100000000000) {
         fields['customs[$i].declared_cents'] =
-            'Declared value must be above zero';
+            'Declared value must be above zero and a realistic price';
       }
       if (!RegExp(r'^[A-Z]{2}$').hasMatch(item.originCountry)) {
         fields['customs[$i].origin_country'] = 'Use a two letter country code';
       }
       cleaned.add(item.copyWith(hsCode: hs, description: d));
+    }
+    // The declared total is never more than the price of the order.
+    if (fields.isEmpty &&
+        cleaned.fold<int>(0, (sum, c) => sum + c.declaredCents * c.quantity) >
+            (order.quoteCents ?? 0)) {
+      fields['customs'] =
+          "The declared total can't be more than the price of the order";
     }
     if (fields.isNotEmpty) {
       throw OrderException(OrderErrorCode.shippingInvalid, null, fields);
@@ -755,7 +779,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       throw StateError('The shopper has not asked for shipping yet');
     }
     final updated = order.copyWith(
-      shipping: shipping.copyWith(customs: cleaned),
+      shipping: _requote(order, shipping.copyWith(customs: cleaned)),
     );
     _replace(updated);
     return updated;
@@ -854,12 +878,35 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
         }[order.currency] ??
         1;
     final expires = _now().add(const Duration(hours: 24));
+    final customs = !international
+        ? const <CustomsItem>[]
+        : (order.shipping?.customs.isNotEmpty ?? false)
+        ? order.shipping!.customs
+        : <CustomsItem>[
+            CustomsItem(
+              description: order.post.caption.split(' — ').first,
+              hsCode: '621139',
+              originCountry: from.country,
+              quantity: 1,
+              declaredCents: quote,
+            ),
+          ];
+    // Every parcel is insured at its declared value, never above the price
+    // of the order (R58).
+    final declared = customs.fold<int>(
+      0,
+      (sum, item) => sum + item.declaredCents * item.quantity,
+    );
+    final insured = international && declared < quote ? declared : quote;
     ShippingRate rate(String service, double factor, int lo, int hi) =>
         ShippingRate(
           id: 'fake-${service.toLowerCase()}',
           carrier: 'fake',
           service: service,
           amountCents: (usd * factor * mult).round(),
+          // The fake carrier insures at 1.5 % of the declared value.
+          insuranceCents: insured * 15 ~/ 1000,
+          insuredCents: insured,
           currency: order.currency,
           etaMinDays: lo,
           etaMaxDays: hi,
@@ -883,19 +930,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
                   'when the parcel is delivered.'
             : '',
         status: ShipmentStatus.quoted,
-        parcel: _estimate(order.post.caption),
+        parcel: order.shipping?.parcel ?? _estimate(order.post.caption),
         events: const <TrackingEvent>[],
-        customs: international
-            ? <CustomsItem>[
-                CustomsItem(
-                  description: order.post.caption.split(' — ').first,
-                  hsCode: '621139',
-                  originCountry: from.country,
-                  quantity: 1,
-                  declaredCents: quote,
-                ),
-              ]
-            : const <CustomsItem>[],
+        customs: customs,
       ),
     );
     _replace(updated);

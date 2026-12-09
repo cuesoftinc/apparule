@@ -360,7 +360,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                       (order.quoteCents ?? 0) +
                       (order.viewerRole == OrderRole.customer &&
                               order.status == OrderStatus.quoted
-                          ? (order.shipping?.selected?.amountCents ?? 0)
+                          ? (order.shipping?.selected?.totalCents ?? 0)
                           : 0),
                   currency: order.currency,
                   // MI-15 (D64): the explainer expands on the just-paid

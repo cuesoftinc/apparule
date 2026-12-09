@@ -561,6 +561,8 @@ ShippingRate _rate(Map<String, dynamic> raw) => ShippingRate(
   carrier: raw['carrier'] as String? ?? '',
   service: raw['service'] as String? ?? '',
   amountCents: (raw['amount_cents'] as num).toInt(),
+  insuranceCents: (raw['insurance_cents'] as num?)?.toInt() ?? 0,
+  insuredCents: (raw['insured_cents'] as num?)?.toInt() ?? 0,
   currency: raw['currency'] as String,
   etaMinDays: (raw['eta_min_days'] as num?)?.toInt() ?? 0,
   etaMaxDays: (raw['eta_max_days'] as num?)?.toInt() ?? 0,
@@ -704,6 +706,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             amountCents: (payment['amount_cents'] as num).toInt(),
             platformFeeCents: (payment['platform_fee_cents'] as num).toInt(),
             shippingCents: (payment['shipping_cents'] as num?)?.toInt() ?? 0,
+            insuranceCents: (payment['insurance_cents'] as num?)?.toInt() ?? 0,
           ),
     shipping: shippingFromJson(json['shipping']),
   );

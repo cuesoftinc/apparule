@@ -831,7 +831,7 @@ as int,
 /// @nodoc
 mixin _$ShippingRate {
 
- String get id; String get carrier; String get service; int get amountCents; String get currency; int get etaMinDays; int get etaMaxDays; bool get dutiesIncluded; DateTime get expiresAt;
+ String get id; String get carrier; String get service; int get amountCents; int get insuranceCents; int get insuredCents; String get currency; int get etaMinDays; int get etaMaxDays; bool get dutiesIncluded; DateTime get expiresAt;
 /// Create a copy of ShippingRate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -842,16 +842,16 @@ $ShippingRateCopyWith<ShippingRate> get copyWith => _$ShippingRateCopyWithImpl<S
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShippingRate&&(identical(other.id, id) || other.id == id)&&(identical(other.carrier, carrier) || other.carrier == carrier)&&(identical(other.service, service) || other.service == service)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.etaMinDays, etaMinDays) || other.etaMinDays == etaMinDays)&&(identical(other.etaMaxDays, etaMaxDays) || other.etaMaxDays == etaMaxDays)&&(identical(other.dutiesIncluded, dutiesIncluded) || other.dutiesIncluded == dutiesIncluded)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShippingRate&&(identical(other.id, id) || other.id == id)&&(identical(other.carrier, carrier) || other.carrier == carrier)&&(identical(other.service, service) || other.service == service)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.insuranceCents, insuranceCents) || other.insuranceCents == insuranceCents)&&(identical(other.insuredCents, insuredCents) || other.insuredCents == insuredCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.etaMinDays, etaMinDays) || other.etaMinDays == etaMinDays)&&(identical(other.etaMaxDays, etaMaxDays) || other.etaMaxDays == etaMaxDays)&&(identical(other.dutiesIncluded, dutiesIncluded) || other.dutiesIncluded == dutiesIncluded)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,carrier,service,amountCents,currency,etaMinDays,etaMaxDays,dutiesIncluded,expiresAt);
+int get hashCode => Object.hash(runtimeType,id,carrier,service,amountCents,insuranceCents,insuredCents,currency,etaMinDays,etaMaxDays,dutiesIncluded,expiresAt);
 
 @override
 String toString() {
-  return 'ShippingRate(id: $id, carrier: $carrier, service: $service, amountCents: $amountCents, currency: $currency, etaMinDays: $etaMinDays, etaMaxDays: $etaMaxDays, dutiesIncluded: $dutiesIncluded, expiresAt: $expiresAt)';
+  return 'ShippingRate(id: $id, carrier: $carrier, service: $service, amountCents: $amountCents, insuranceCents: $insuranceCents, insuredCents: $insuredCents, currency: $currency, etaMinDays: $etaMinDays, etaMaxDays: $etaMaxDays, dutiesIncluded: $dutiesIncluded, expiresAt: $expiresAt)';
 }
 
 
@@ -862,7 +862,7 @@ abstract mixin class $ShippingRateCopyWith<$Res>  {
   factory $ShippingRateCopyWith(ShippingRate value, $Res Function(ShippingRate) _then) = _$ShippingRateCopyWithImpl;
 @useResult
 $Res call({
- String id, String carrier, String service, int amountCents, String currency, int etaMinDays, int etaMaxDays, bool dutiesIncluded, DateTime expiresAt
+ String id, String carrier, String service, int amountCents, int insuranceCents, int insuredCents, String currency, int etaMinDays, int etaMaxDays, bool dutiesIncluded, DateTime expiresAt
 });
 
 
@@ -879,12 +879,14 @@ class _$ShippingRateCopyWithImpl<$Res>
 
 /// Create a copy of ShippingRate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? carrier = null,Object? service = null,Object? amountCents = null,Object? currency = null,Object? etaMinDays = null,Object? etaMaxDays = null,Object? dutiesIncluded = null,Object? expiresAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? carrier = null,Object? service = null,Object? amountCents = null,Object? insuranceCents = null,Object? insuredCents = null,Object? currency = null,Object? etaMinDays = null,Object? etaMaxDays = null,Object? dutiesIncluded = null,Object? expiresAt = null,}) {
   return _then(ShippingRate(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,carrier: null == carrier ? _self.carrier : carrier // ignore: cast_nullable_to_non_nullable
 as String,service: null == service ? _self.service : service // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
+as int,insuranceCents: null == insuranceCents ? _self.insuranceCents : insuranceCents // ignore: cast_nullable_to_non_nullable
+as int,insuredCents: null == insuredCents ? _self.insuredCents : insuredCents // ignore: cast_nullable_to_non_nullable
 as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
 as String,etaMinDays: null == etaMinDays ? _self.etaMinDays : etaMinDays // ignore: cast_nullable_to_non_nullable
 as int,etaMaxDays: null == etaMaxDays ? _self.etaMaxDays : etaMaxDays // ignore: cast_nullable_to_non_nullable
@@ -975,10 +977,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String carrier,  String service,  int amountCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String carrier,  String service,  int amountCents,  int insuranceCents,  int insuredCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShippingRate() when $default != null:
-return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
+return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.insuranceCents,_that.insuredCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
   return orElse();
 
 }
@@ -996,10 +998,10 @@ return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.cur
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String carrier,  String service,  int amountCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String carrier,  String service,  int amountCents,  int insuranceCents,  int insuredCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)  $default,) {final _that = this;
 switch (_that) {
 case _ShippingRate():
-return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
+return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.insuranceCents,_that.insuredCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1016,10 +1018,10 @@ return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.cur
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String carrier,  String service,  int amountCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String carrier,  String service,  int amountCents,  int insuranceCents,  int insuredCents,  String currency,  int etaMinDays,  int etaMaxDays,  bool dutiesIncluded,  DateTime expiresAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ShippingRate() when $default != null:
-return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
+return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.insuranceCents,_that.insuredCents,_that.currency,_that.etaMinDays,_that.etaMaxDays,_that.dutiesIncluded,_that.expiresAt);case _:
   return null;
 
 }
@@ -1031,13 +1033,15 @@ return $default(_that.id,_that.carrier,_that.service,_that.amountCents,_that.cur
 
 
 class _ShippingRate implements ShippingRate {
-  const _ShippingRate({required this.id, required this.carrier, required this.service, required this.amountCents, required this.currency, required this.etaMinDays, required this.etaMaxDays, required this.dutiesIncluded, required this.expiresAt});
+  const _ShippingRate({required this.id, required this.carrier, required this.service, required this.amountCents, required this.insuranceCents, required this.insuredCents, required this.currency, required this.etaMinDays, required this.etaMaxDays, required this.dutiesIncluded, required this.expiresAt});
   
 
 @override final  String id;
 @override final  String carrier;
 @override final  String service;
 @override final  int amountCents;
+@override final  int insuranceCents;
+@override final  int insuredCents;
 @override final  String currency;
 @override final  int etaMinDays;
 @override final  int etaMaxDays;
@@ -1054,16 +1058,16 @@ _$ShippingRateCopyWith<_ShippingRate> get copyWith => __$ShippingRateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShippingRate&&(identical(other.id, id) || other.id == id)&&(identical(other.carrier, carrier) || other.carrier == carrier)&&(identical(other.service, service) || other.service == service)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.etaMinDays, etaMinDays) || other.etaMinDays == etaMinDays)&&(identical(other.etaMaxDays, etaMaxDays) || other.etaMaxDays == etaMaxDays)&&(identical(other.dutiesIncluded, dutiesIncluded) || other.dutiesIncluded == dutiesIncluded)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShippingRate&&(identical(other.id, id) || other.id == id)&&(identical(other.carrier, carrier) || other.carrier == carrier)&&(identical(other.service, service) || other.service == service)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.insuranceCents, insuranceCents) || other.insuranceCents == insuranceCents)&&(identical(other.insuredCents, insuredCents) || other.insuredCents == insuredCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.etaMinDays, etaMinDays) || other.etaMinDays == etaMinDays)&&(identical(other.etaMaxDays, etaMaxDays) || other.etaMaxDays == etaMaxDays)&&(identical(other.dutiesIncluded, dutiesIncluded) || other.dutiesIncluded == dutiesIncluded)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,carrier,service,amountCents,currency,etaMinDays,etaMaxDays,dutiesIncluded,expiresAt);
+int get hashCode => Object.hash(runtimeType,id,carrier,service,amountCents,insuranceCents,insuredCents,currency,etaMinDays,etaMaxDays,dutiesIncluded,expiresAt);
 
 @override
 String toString() {
-  return 'ShippingRate(id: $id, carrier: $carrier, service: $service, amountCents: $amountCents, currency: $currency, etaMinDays: $etaMinDays, etaMaxDays: $etaMaxDays, dutiesIncluded: $dutiesIncluded, expiresAt: $expiresAt)';
+  return 'ShippingRate(id: $id, carrier: $carrier, service: $service, amountCents: $amountCents, insuranceCents: $insuranceCents, insuredCents: $insuredCents, currency: $currency, etaMinDays: $etaMinDays, etaMaxDays: $etaMaxDays, dutiesIncluded: $dutiesIncluded, expiresAt: $expiresAt)';
 }
 
 
@@ -1074,7 +1078,7 @@ abstract mixin class _$ShippingRateCopyWith<$Res> implements $ShippingRateCopyWi
   factory _$ShippingRateCopyWith(_ShippingRate value, $Res Function(_ShippingRate) _then) = __$ShippingRateCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String carrier, String service, int amountCents, String currency, int etaMinDays, int etaMaxDays, bool dutiesIncluded, DateTime expiresAt
+ String id, String carrier, String service, int amountCents, int insuranceCents, int insuredCents, String currency, int etaMinDays, int etaMaxDays, bool dutiesIncluded, DateTime expiresAt
 });
 
 
@@ -1091,12 +1095,14 @@ class __$ShippingRateCopyWithImpl<$Res>
 
 /// Create a copy of ShippingRate
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? carrier = null,Object? service = null,Object? amountCents = null,Object? currency = null,Object? etaMinDays = null,Object? etaMaxDays = null,Object? dutiesIncluded = null,Object? expiresAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? carrier = null,Object? service = null,Object? amountCents = null,Object? insuranceCents = null,Object? insuredCents = null,Object? currency = null,Object? etaMinDays = null,Object? etaMaxDays = null,Object? dutiesIncluded = null,Object? expiresAt = null,}) {
   return _then(_ShippingRate(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,carrier: null == carrier ? _self.carrier : carrier // ignore: cast_nullable_to_non_nullable
 as String,service: null == service ? _self.service : service // ignore: cast_nullable_to_non_nullable
 as String,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
+as int,insuranceCents: null == insuranceCents ? _self.insuranceCents : insuranceCents // ignore: cast_nullable_to_non_nullable
+as int,insuredCents: null == insuredCents ? _self.insuredCents : insuredCents // ignore: cast_nullable_to_non_nullable
 as int,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
 as String,etaMinDays: null == etaMinDays ? _self.etaMinDays : etaMinDays // ignore: cast_nullable_to_non_nullable
 as int,etaMaxDays: null == etaMaxDays ? _self.etaMaxDays : etaMaxDays // ignore: cast_nullable_to_non_nullable

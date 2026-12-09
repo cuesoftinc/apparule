@@ -199,6 +199,9 @@ abstract class OrderPayment with _$OrderPayment {
     /// The part of [amountCents] that paid shipping; the fee and the
     /// payout leave it out.
     @Default(0) int shippingCents,
+
+    /// The insurance inside [shippingCents] (R58).
+    @Default(0) int insuranceCents,
   }) = _OrderPayment;
 }
 

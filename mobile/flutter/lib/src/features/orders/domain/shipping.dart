@@ -49,7 +49,11 @@ abstract class ShippingRate with _$ShippingRate {
     required String id,
     required String carrier,
     required String service,
+    // The carrier's rate exactly: no margin is added (R57).
     required int amountCents,
+    // The carrier's price to insure the parcel at [insuredCents] (R58).
+    required int insuranceCents,
+    required int insuredCents,
     required String currency,
     required int etaMinDays,
     required int etaMaxDays,
@@ -170,4 +174,9 @@ List<({String code, String label})> hsCodeOptions(
     for (final code in (labels.keys.toList()..sort()))
       (code: code, label: labels[code]!),
   ];
+}
+
+extension ShippingRateTotal on ShippingRate {
+  /// What the shopper pays the carrier through us: transport and insurance.
+  int get totalCents => amountCents + insuranceCents;
 }

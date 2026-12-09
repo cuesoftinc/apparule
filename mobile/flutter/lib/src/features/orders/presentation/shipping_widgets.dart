@@ -199,7 +199,9 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
   @override
   void initState() {
     super.initState();
-    if (widget.order.shipping == null) unawaited(_ask());
+    if (widget.order.shipping == null || widget.order.shipping!.rates.isEmpty) {
+      unawaited(_ask());
+    }
   }
 
   Future<void> _ask() async {
@@ -325,11 +327,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
                 AppChoiceRow(
                   key: ValueKey<String>('shipping-rate-${rate.id}'),
                   title: rate.service,
-                  detail: l10n.shippingRateDetail(
-                    rate.etaMinDays,
-                    rate.etaMaxDays,
-                    rate.carrier,
-                  ),
+                  detail: _rateDetail(context, rate),
                   selected: selected?.id == rate.id,
                   trailing: Text(
                     formatMoney(rate.amountCents, currency: rate.currency),
@@ -360,6 +358,8 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
                 _Totals(
                   design: order.quoteCents ?? 0,
                   shipping: selected.amountCents,
+                  insurance: selected.insuranceCents,
+                  insuredAt: selected.insuredCents,
                   currency: order.currency,
                 ),
             ],
@@ -369,15 +369,31 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
   }
 }
 
+/// A rate's delivery time, carrier and the cost of insuring it.
+String _rateDetail(BuildContext context, ShippingRate rate) {
+  final l10n = context.l10n;
+  final eta = l10n.shippingRateDetail(
+    rate.etaMinDays,
+    rate.etaMaxDays,
+    rate.carrier,
+  );
+  final cost = formatMoney(rate.insuranceCents, currency: rate.currency);
+  return '$eta · ${l10n.shippingInsuredPlus(cost)}';
+}
+
 class _Totals extends StatelessWidget {
   const _Totals({
     required this.design,
     required this.shipping,
+    required this.insurance,
+    required this.insuredAt,
     required this.currency,
   });
 
   final int design;
   final int shipping;
+  final int insurance;
+  final int insuredAt;
   final String currency;
 
   @override
@@ -412,7 +428,14 @@ class _Totals extends StatelessWidget {
       children: <Widget>[
         line(l10n.shippingTotalDesign, design),
         line(l10n.shippingTotalShipping, shipping),
-        line(l10n.shippingTotal, design + shipping, strong: true),
+        KeyedSubtree(
+          key: const ValueKey<String>('shipping-insured'),
+          child: line(
+            l10n.shippingInsuredAt(formatMoney(insuredAt, currency: currency)),
+            insurance,
+          ),
+        ),
+        line(l10n.shippingTotal, design + shipping + insurance, strong: true),
       ],
     );
   }
