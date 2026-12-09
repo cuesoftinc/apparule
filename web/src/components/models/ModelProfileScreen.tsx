@@ -72,7 +72,7 @@ function Details({ profile }: { profile: ModelProfile }) {
         <p className="max-w-[560px] text-body text-text">{profile.bio}</p>
       ) : null}
       {rows.length > 0 ? (
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5 md:max-w-[560px]">
+        <dl className="grid grid-cols-3 gap-4 sm:grid-cols-5 md:max-w-[560px]">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col">
               <dt className="text-micro text-text-2">{row.label}</dt>

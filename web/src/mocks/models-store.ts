@@ -295,7 +295,7 @@ export class ModelsStore {
       to: number,
       state: BookingState,
       note: string,
-      offer: number | null,
+      offer: [number, string] | null,
     ) =>
       this.bookings.push({
         id: `bk-${this.bookings.length + 1}`,
@@ -305,22 +305,17 @@ export class ModelsStore {
         starts_on: day(from),
         ends_on: day(to),
         note,
-        rate_offer_minor: offer,
-        currency: offer === null ? null : "NGN",
+        rate_offer_minor: offer?.[0] ?? null,
+        currency: offer?.[1] ?? null,
         state,
         created_at: new Date(today - 2 * DAY).toISOString(),
         responded_at:
           state === "pending" ? null : new Date(today - DAY).toISOString(),
       });
-    seed(
-      "ada.eze",
-      "amara.designs",
-      20,
-      20,
-      "accepted",
-      "Spring fitting.",
+    seed("ada.eze", "amara.designs", 20, 20, "accepted", "Spring fitting.", [
       60_000_00,
-    );
+      "NGN",
+    ]);
     seed(
       "ada.eze",
       "maisonbisi",
@@ -330,15 +325,10 @@ export class ModelsStore {
       "Two day lookbook shoot.",
       null,
     );
-    seed(
-      "funmi.b",
-      "amara.designs",
-      14,
-      15,
-      "pending",
-      "Bridal fitting.",
+    seed("funmi.b", "amara.designs", 14, 15, "pending", "Bridal fitting.", [
       45_000_00,
-    );
+      "NGN",
+    ]);
     seed("tola.mak", "tunde.o", 25, 25, "declined", "Beauty edit.", null);
     for (const [postId, names] of Object.entries(SEED_MODEL_TAGS)) {
       this.tags.set(postId, [...names]);
@@ -764,6 +754,11 @@ export class ModelsStore {
         409,
       );
     }
+    if (body.rate_offer_minor != null && !body.currency) {
+      throw new MockApiError("validation_failed", "Name the currency", 422, {
+        field: "currency",
+      });
+    }
     const booking: Booking = {
       id: uuid(),
       model: modelUsername,
@@ -773,7 +768,7 @@ export class ModelsStore {
       ends_on: ends,
       note: (body.note ?? "").trim(),
       rate_offer_minor: body.rate_offer_minor ?? null,
-      currency: body.rate_offer_minor == null ? null : (body.currency ?? "USD"),
+      currency: body.currency ?? null,
       state: "pending",
       created_at: new Date(this.now()).toISOString(),
       responded_at: null,

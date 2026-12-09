@@ -238,7 +238,7 @@ export function ModelEditorScreen() {
               <EmptyState
                 context="profile"
                 icon={Camera}
-                title="Turn on the Model role"
+                title="Turn on the model role"
                 line="Switch it on in Settings to build a portfolio."
                 ctaLabel="Open Roles"
                 onCta={() => router.push("/dashboard/settings/roles")}
@@ -310,7 +310,7 @@ export function ModelEditorScreen() {
               error={field === "height_cm" ? editor.failure?.message : null}
               onChange={(event) => set({ height: event.target.value })}
             />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <div className="grid grid-cols-2 gap-4">
               <LineInput
                 label="Bust"
                 suffix="cm"

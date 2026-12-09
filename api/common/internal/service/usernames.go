@@ -8,10 +8,10 @@ import "strings"
 // root, would open that instead. The web keeps the same list
 // (web/src/lib/reserved-usernames.ts).
 var reservedUsernames = map[string]bool{
-	"_next": true, "admin": true, "ads": true, "api": true, "auth": true, "create": true,
+	"_next": true, "admin": true, "ads": true, "api": true, "auth": true, "bookings": true, "create": true,
 	"dashboard": true, "designer": true, "dev": true, "docs": true, "earnings": true,
 	"events": true, "explore": true, "favicon.ico": true, "icon.svg": true, "live": true,
-	"llms.txt": true, "manifest.webmanifest": true, "messages": true, "notifications": true,
+	"llms.txt": true, "manifest.webmanifest": true, "messages": true, "models": true, "notifications": true,
 	"orders": true, "profile": true, "reels": true, "review": true, "robots.txt": true,
 	"settings": true, "signin": true, "sitemap.xml": true, "support": true, "tickets": true, "vault": true,
 }
