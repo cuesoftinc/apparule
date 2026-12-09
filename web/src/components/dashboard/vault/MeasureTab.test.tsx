@@ -26,6 +26,16 @@ vi.mock("@/models/repositories/vault-repo", () => ({
     deleteSession: vi.fn(),
   },
 }));
+vi.mock("@/models/repositories/portrait-repo", () => ({
+  portraitRepo: {
+    latest: vi.fn().mockResolvedValue(null),
+    render: vi.fn(async () => {
+      const { ApiError } = await import("@/lib/api");
+      throw new ApiError("capability_unavailable", "off", 503);
+    }),
+    remove: vi.fn(),
+  },
+}));
 vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { updateMe: vi.fn().mockResolvedValue({}) },
 }));
@@ -133,25 +143,27 @@ describe("the Measure tab", () => {
     expect(items[1]).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("mounts the person's own 3D body in the slot, not the old preview card", () => {
+  it("mounts the person's own 3D body in the slot, not the old preview card", async () => {
     view();
     expect(screen.getByTestId("body-slot")).toContainElement(
-      screen.getByTestId("body3d-stub"),
+      await screen.findByTestId("body3d-stub"),
     );
     expect(screen.queryByText("3D Preview")).toBeNull();
   });
 
-  it("the 3D body's empty state opens the capture options", () => {
+  it("the 3D body's empty state opens the capture options", async () => {
     view();
-    fireEvent.click(screen.getByRole("button", { name: "Take Measurements" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Take Measurements" }),
+    );
     expect(
       screen.getByRole("dialog", { name: "Take Measurements" }),
     ).toBeInTheDocument();
   });
 
-  it("takes another widget in the 3D slot when one is given", () => {
+  it("takes another widget in the 3D slot when one is given", async () => {
     view({ bodySlot: <div data-testid="custom-body">3D</div> });
-    expect(screen.getByTestId("custom-body")).toBeInTheDocument();
+    expect(await screen.findByTestId("custom-body")).toBeInTheDocument();
     expect(screen.queryByText("3D Preview")).toBeNull();
   });
 

@@ -39,6 +39,16 @@ vi.mock("@/models/repositories/vault-repo", () => ({
     deleteSession: (...a: unknown[]) => deleteSession(...a),
   },
 }));
+vi.mock("@/models/repositories/portrait-repo", () => ({
+  portraitRepo: {
+    latest: vi.fn().mockResolvedValue(null),
+    render: vi.fn(async () => {
+      const { ApiError } = await import("@/lib/api");
+      throw new ApiError("capability_unavailable", "off", 503);
+    }),
+    remove: vi.fn(),
+  },
+}));
 vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: { updateMe: vi.fn().mockResolvedValue({}) },
 }));
@@ -255,9 +265,7 @@ describe("VaultView page", () => {
     expect(text.split("\n")[0]).toBe("Template: Women");
     expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);
     expect(text).not.toContain("Hip");
-    expect(
-      await screen.findByText("Measurements copied."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Measurements copied.")).toBeInTheDocument();
   });
 
   it("Back goes back", () => {

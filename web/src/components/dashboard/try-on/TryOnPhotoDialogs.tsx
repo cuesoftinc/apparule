@@ -9,12 +9,20 @@ import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 export const CONSENT_COPY =
   "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.";
 
+/** The Measure tab's portrait is made from the same photo, so its question says so. */
+export const PORTRAIT_CONSENT_COPY =
+  "Your photo is sent to our try-on provider to make this portrait. It is also used for your pictures in Try On. Only you can see it, and you can delete it any time.";
+
 export function TryOnConsentDialog({
   open,
   onAllow,
   onNotNow,
   onClose,
+  title = "Use Your Photo for Try On",
+  body = CONSENT_COPY,
 }: {
+  title?: string;
+  body?: string;
   open: boolean;
   onAllow: () => Promise<void>;
   onNotNow: () => Promise<void>;
@@ -36,12 +44,12 @@ export function TryOnConsentDialog({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Use Your Photo for Try On"
+      title={title}
       size="sm"
       testId="try-on-consent"
     >
       <div className="flex flex-col gap-5 p-6">
-        <p className="text-body text-text">{CONSENT_COPY}</p>
+        <p className="text-body text-text">{body}</p>
         <div className="flex flex-col gap-3 sm:flex-row-reverse">
           <DialogAction
             className="flex-1"
@@ -66,11 +74,16 @@ export function TryOnConsentDialog({
   );
 }
 
+export const DELETE_COPY =
+  "Your pictures of this look are removed from our servers. You can make a new one any time.";
+
 export function TryOnDeleteDialog({
   open,
   onOpenChange,
   onConfirm,
+  body = DELETE_COPY,
 }: {
+  body?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => Promise<void>;
@@ -85,10 +98,7 @@ export function TryOnDeleteDialog({
       testId="try-on-delete"
     >
       <div className="flex flex-col gap-5 p-6">
-        <p className="text-body text-text">
-          Your pictures of this look are removed from our servers. You can make
-          a new one any time.
-        </p>
+        <p className="text-body text-text">{body}</p>
         <div className="flex flex-col gap-3 sm:flex-row-reverse">
           <DialogAction
             kind="danger"

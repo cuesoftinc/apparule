@@ -11,12 +11,43 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { pictureOf, type PhotoState } from "@/controllers/try-on-photo-state";
 import { TRY_ON_PHOTO_BOX, TRY_ON_PHOTO_FOOT } from "./TryOnLayout";
 import { TryOnNoticeCard, type TryOnNoticeCardProps } from "./TryOnNotice";
-import { TryOnConsentDialog, TryOnDeleteDialog } from "./TryOnPhotoDialogs";
+import {
+  CONSENT_COPY,
+  DELETE_COPY,
+  TryOnConsentDialog,
+  TryOnDeleteDialog,
+} from "./TryOnPhotoDialogs";
 
 export const RATE_LIMITED_COPY = "Try again in a few minutes.";
 
+/** The words and boxes that differ between the Try On picture and the Measure portrait. */
+export interface PhotoCopy {
+  alt: string;
+  note: string;
+  deletedBody: string;
+  consentTitle: string;
+  consentBody: string;
+  deleteBody: string;
+}
+
+export const TRY_ON_PHOTO_COPY: PhotoCopy = {
+  alt: "You wearing this look",
+  note: "This picture is generated. Judge the fit in 3D.",
+  deletedBody: "Your pictures of this look are gone.",
+  consentTitle: "Use Your Photo for Try On",
+  consentBody: CONSENT_COPY,
+  deleteBody: DELETE_COPY,
+};
+
 export interface TryOnPhotoProps {
   state: PhotoState;
+  copy?: PhotoCopy;
+  /** The picture's box; the look's 4:5 portrait by default. */
+  boxClassName?: string;
+  /** The picture's fit inside the box. */
+  imageClassName?: string;
+  /** The lines under the picture. */
+  footClassName?: string;
   onRetry: () => void;
   onAllow: () => Promise<void>;
   onNotNow: () => Promise<void>;
@@ -27,6 +58,7 @@ type Notice = Pick<TryOnNoticeCardProps, "title" | "body" | "action">;
 
 function noticeFor(
   state: PhotoState,
+  copy: PhotoCopy,
   retry: () => void,
   reviewConsent: () => void,
 ): Notice | null {
@@ -66,7 +98,7 @@ function noticeFor(
     case "deleted":
       return {
         title: "Picture Deleted",
-        body: "Your pictures of this look are gone.",
+        body: copy.deletedBody,
         action: { label: "Make Again", onClick: retry },
       };
     default:
@@ -76,6 +108,10 @@ function noticeFor(
 
 export function TryOnPhoto({
   state,
+  copy = TRY_ON_PHOTO_COPY,
+  boxClassName = `${TRY_ON_PHOTO_BOX} mx-auto`,
+  imageClassName = "object-cover",
+  footClassName = TRY_ON_PHOTO_FOOT,
   onRetry,
   onAllow,
   onNotNow,
@@ -86,7 +122,7 @@ export function TryOnPhoto({
   const [closedFor, setClosedFor] = useState<PhotoState | null>(null);
   const consentOpen = state.kind === "consent" && closedFor !== state;
   const picture = pictureOf(state);
-  const notice = noticeFor(state, onRetry, () => setClosedFor(null));
+  const notice = noticeFor(state, copy, onRetry, () => setClosedFor(null));
   const making = state.kind === "idle" || state.kind === "rendering";
 
   let box;
@@ -100,7 +136,7 @@ export function TryOnPhoto({
             alt=""
             draggable={false}
             data-testid="try-on-photo-previous"
-            className="absolute inset-0 size-full rounded-card object-cover opacity-40"
+            className={`absolute inset-0 size-full rounded-card opacity-40 ${imageClassName}`}
           />
         ) : null}
         <SkeletonBlock
@@ -120,10 +156,10 @@ export function TryOnPhoto({
       // eslint-disable-next-line @next/next/no-img-element -- a private signed url, drawn as given
       <img
         src={state.picture.imageUrl}
-        alt="You wearing this look"
+        alt={copy.alt}
         draggable={false}
         data-testid="try-on-photo-picture"
-        className="size-full rounded-card object-cover"
+        className={`size-full rounded-card ${imageClassName}`}
       />
     );
   } else if (notice) {
@@ -138,13 +174,10 @@ export function TryOnPhoto({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        data-testid="try-on-photo-box"
-        className={`${TRY_ON_PHOTO_BOX} mx-auto`}
-      >
+      <div data-testid="try-on-photo-box" className={boxClassName}>
         {box}
       </div>
-      <div className={`${TRY_ON_PHOTO_FOOT} flex flex-col gap-2`}>
+      <div className={`${footClassName} flex flex-col gap-2`}>
         {making ? (
           <p className="text-body text-text-2">
             Making your picture, about 20 seconds
@@ -153,7 +186,8 @@ export function TryOnPhoto({
           <>
             <p className="text-body text-text-2">
               <span className="font-semibold text-text">Realistic preview</span>
-              {" · "}This picture is generated. Judge the fit in 3D.
+              {" · "}
+              {copy.note}
             </p>
             <Button
               kind="quiet-danger"
@@ -168,6 +202,8 @@ export function TryOnPhoto({
       </div>
       <TryOnConsentDialog
         open={consentOpen}
+        title={copy.consentTitle}
+        body={copy.consentBody}
         onAllow={onAllow}
         onNotNow={onNotNow}
         onClose={() => setClosedFor(state)}
@@ -175,6 +211,7 @@ export function TryOnPhoto({
       <TryOnDeleteDialog
         open={deleting}
         onOpenChange={setDeleting}
+        body={copy.deleteBody}
         onConfirm={onDelete}
       />
     </div>

@@ -358,6 +358,7 @@ export function VaultView({
                 : undefined
             }
             refreshKey={bodySession?.id}
+            portrait
           />
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel
