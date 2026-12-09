@@ -176,7 +176,10 @@ class Movements:
         payment = msg.get("payment")
         if not payment:
             return None  # refunded before any charge settled: no money moved
-        amount = payment["amount"]["amount"]
+        # A card dispute may already have taken part of it back: refund the rest.
+        amount = payment["amount"]["amount"] - (payment.get("refunded") or {}).get("amount", 0)
+        if amount <= 0:
+            return None
         currency = payment["amount"]["currency"]
         transaction = payment.get("provider_transaction_id") or payment["reference"]
 

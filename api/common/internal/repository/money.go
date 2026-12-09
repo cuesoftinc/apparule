@@ -313,6 +313,13 @@ func FlagOutcome(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason st
 	return err
 }
 
+// FlagOutcomeAs marks a stored outcome for a human and says why, replacing the
+// reason it was stored with.
+func FlagOutcomeAs(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET attention = $2, reason = $3 WHERE outcome_id = $1`, outcomeID, attention, reason)
+	return err
+}
+
 // RecordUnappliedOutcome keeps an outcome common could not apply, flagged
 // not_applied; one already stored is left as it is.
 func RecordUnappliedOutcome(ctx context.Context, tx pgx.Tx, outcomeID, kind string, requestID, designerID, reason *string, payload json.RawMessage) error {
@@ -415,6 +422,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		if l.state == "held" {
 			// Not paid out yet: what the designer will get is the charge less
 			// what a settlement already gave back, less the fee on the rest.
+			agreed = max(agreed, l.refunded)
 			if agreed > 0 && agreed < l.amount {
 				l.fee = l.fee * (l.amount - agreed) / l.amount
 				l.refunded = agreed

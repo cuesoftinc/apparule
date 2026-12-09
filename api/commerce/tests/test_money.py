@@ -586,3 +586,23 @@ async def test_a_stripe_dispute_settled_in_part_refunds_by_stripe_and_transfers_
     assert calls[0] == ("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "500000"}, f"refund-part-{msg['request_id']}-500000")
     assert calls[1][1]["amount"] == "3600000"  # (4,500,000 - 500,000) less 10%
     assert sum(line["amount"] for out in (refund, payout) for line in out["ledger"] if line["account"] == "escrow") == -4_500_000
+
+
+async def test_a_refund_after_a_card_dispute_took_part_back_refunds_only_the_rest(contract):
+    msg = _delivered() | {"to": "refunded", "from": "disputed"}
+    msg["payment"] = msg["payment"] | {"refunded": {"amount": 1_000_000, "currency": "NGN"}}
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 5})})
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert fake.calls[0][2]["amount"] == 3_500_000
+    assert out["amount"]["amount"] == 3_500_000
+    assert [line["amount"] for line in out["ledger"]] == [-3_500_000, 3_500_000]
+
+
+async def test_nothing_is_refunded_when_the_card_dispute_took_it_all_back():
+    msg = _delivered() | {"to": "refunded", "from": "disputed"}
+    msg["payment"] = msg["payment"] | {"refunded": {"amount": 4_500_000, "currency": "NGN"}}
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 5})})
+    assert await Movements(fake.client(), FEE).on_transition(msg) is None
+    assert fake.calls == []

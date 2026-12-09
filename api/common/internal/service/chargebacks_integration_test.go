@@ -22,12 +22,19 @@ import (
 
 func (r heldRig) stripe(t *testing.T, typ, dispute, status string) {
 	t.Helper()
+	r.stripeRaw(t, typ, dispute, status, 100_000, "ngn")
+}
+
+// stripeRaw sends a Stripe dispute event with the given amount and currency.
+func (r heldRig) stripeRaw(t *testing.T, typ, dispute, status string, amount int64, cur string) {
+	t.Helper()
 	r.e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
 	var intent string
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT provider_ref FROM payment WHERE request_id = $1`, r.id).Scan(&intent)
 	})
-	event := fmt.Sprintf(`{"id":"evt_%s_%s","type":%q,"data":{"object":{"id":%q,"payment_intent":%q,"status":%q}}}`, dispute, typ, typ, dispute, intent, status)
+	event := fmt.Sprintf(`{"id":"evt_%s_%s","type":%q,"data":{"object":{"id":%q,"payment_intent":%q,"status":%q,"amount":%d,"currency":%q}}}`,
+		dispute, typ, typ, dispute, intent, status, amount, cur)
 	if err := r.e.s.ReceiveStripeWebhook(context.Background(), []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
 		t.Fatal(err)
 	}
@@ -51,13 +58,19 @@ func (r heldRig) onPaystack(t *testing.T) {
 // with the given resolution; refund is data.refund_amount.
 func (r heldRig) paystack(t *testing.T, event, dispute, resolution string, refund int64) {
 	t.Helper()
+	r.paystackRaw(t, event, dispute, resolution, refund, "NGN", 100_000)
+}
+
+// paystackRaw is paystack with the event's currency and its transaction amount.
+func (r heldRig) paystackRaw(t *testing.T, event, dispute, resolution string, refund int64, cur string, txnAmount int64) {
+	t.Helper()
 	status, res := "awaiting-merchant-feedback", "null"
 	if event == "charge.dispute.resolve" {
 		status, res = "resolved", fmt.Sprintf("%q", resolution)
 	}
-	body := []byte(fmt.Sprintf(`{"event":%q,"data":{"id":%s,"refund_amount":%d,"currency":"NGN","status":%q,"resolution":%s,"domain":"live",`+
-		`"transaction":{"id":%s,"domain":"live","status":"success","reference":"5qm4pv2mxs9rltp","amount":100000,"currency":"NGN"},`+
-		`"transaction_reference":null,"category":"chargeback","bin":"123456","last4":"1234"}}`, event, dispute, refund, status, res, paystackTxn))
+	body := []byte(fmt.Sprintf(`{"event":%q,"data":{"id":%s,"refund_amount":%d,"currency":%q,"status":%q,"resolution":%s,"domain":"live",`+
+		`"transaction":{"id":%s,"domain":"live","status":"success","reference":"5qm4pv2mxs9rltp","amount":%d,"currency":%q},`+
+		`"transaction_reference":null,"category":"chargeback","bin":"123456","last4":"1234"}}`, event, dispute, refund, cur, status, res, paystackTxn, txnAmount, cur))
 	mac := hmac.New(sha512.New, []byte(r.e.s.Config.Paystack.SecretKey))
 	mac.Write(body)
 	if err := r.e.s.ReceiveWebhook(context.Background(), body, hex.EncodeToString(mac.Sum(nil))); err != nil {
@@ -302,7 +315,7 @@ func TestAPartialPaystackLossRefundsThatAmountAndReleasesTheRest(t *testing.T) {
 		return tx.QueryRow(ctx, `SELECT p.state, coalesce(p.chargeback, ''), p.refunded_cents, r.refund_cents FROM payment p JOIN request r ON r.id = p.request_id WHERE p.request_id = $1`, r.id).
 			Scan(&state, &cb, &refunded, &refundCents)
 	})
-	if state != "held" || cb == "open" || cb == "lost" || refunded != 30_000 || refundCents != 30_000 {
+	if state != "held" || cb == "open" || cb == "lost" || refunded != 30_000 || refundCents != 0 {
 		t.Fatalf("a part taken back is a refund, not a freeze: %s %q %d %d", state, cb, refunded, refundCents)
 	}
 	if r.escrowBalance(t) != -30_000 {
@@ -320,4 +333,234 @@ func TestAPartialPaystackLossRefundsThatAmountAndReleasesTheRest(t *testing.T) {
 	if _, pend, _ := r.earnings(t); pend != 63_000 {
 		t.Fatalf("pending %d", pend)
 	}
+}
+
+// flagged is how many outcomes of the order wait for staff, and what the
+// payment's dispute state and refunded amount are.
+func (r heldRig) flagged(t *testing.T) (n int, reasons string) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*), coalesce(string_agg(reason, ','), '') FROM payment_outcome WHERE request_id = $1 AND attention = 'not_applied'`, r.id).Scan(&n, &reasons)
+	})
+	return n, reasons
+}
+
+func (r heldRig) refunded(t *testing.T) (refunded, agreed int64) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT p.refunded_cents, r.refund_cents FROM payment p JOIN request r ON r.id = p.request_id WHERE p.request_id = $1`, r.id).Scan(&refunded, &agreed)
+	})
+	return refunded, agreed
+}
+
+// An event that does not describe this payment in its own unit moves nothing:
+// the dispute stays open, the outcome is flagged for staff.
+func TestADisputeEventThatDoesNotMatchThePaymentReleasesNothing(t *testing.T) {
+	cases := []struct {
+		name   string
+		reason string
+		send   func(r heldRig, t *testing.T)
+	}{
+		{"paystack in another currency", "chargeback_currency_mismatch", func(r heldRig, t *testing.T) {
+			r.paystackRaw(t, "charge.dispute.resolve", "1", "merchant-accepted", 100_000, "USD", 100_000)
+		}},
+		{"paystack transaction in major units", "chargeback_amount_mismatch", func(r heldRig, t *testing.T) {
+			r.paystackRaw(t, "charge.dispute.resolve", "1", "merchant-accepted", 1_000, "NGN", 1_000)
+		}},
+		{"paystack refund above the charge", "chargeback_amount_mismatch", func(r heldRig, t *testing.T) {
+			r.paystackRaw(t, "charge.dispute.resolve", "1", "auto-accepted", 250_000, "NGN", 100_000)
+		}},
+		{"paystack loss with no amount", "chargeback_amount_missing", func(r heldRig, t *testing.T) {
+			r.paystackRaw(t, "charge.dispute.resolve", "1", "auto-accepted", 0, "NGN", 100_000)
+		}},
+		{"paystack win in another currency", "chargeback_currency_mismatch", func(r heldRig, t *testing.T) {
+			r.paystackRaw(t, "charge.dispute.resolve", "1", "declined", 100_000, "GHS", 100_000)
+		}},
+		{"stripe in another currency", "chargeback_currency_mismatch", func(r heldRig, t *testing.T) {
+			r.stripeRaw(t, "charge.dispute.closed", "dp_1", "lost", 100_000, "usd")
+		}},
+		{"stripe amount above the charge", "chargeback_amount_mismatch", func(r heldRig, t *testing.T) {
+			r.stripeRaw(t, "charge.dispute.closed", "dp_1", "lost", 100_001, "ngn")
+		}},
+		{"stripe loss with no amount", "chargeback_amount_missing", func(r heldRig, t *testing.T) {
+			r.stripeRaw(t, "charge.dispute.closed", "dp_1", "lost", 0, "ngn")
+		}},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := heldOrder(t, fmt.Sprintf("mm%d", i), "shipped")
+			r.onPaystack(t)
+			if c.name[0] == 'p' {
+				r.paystack(t, "charge.dispute.create", "1", "", 100_000)
+			} else {
+				r.stripe(t, "charge.dispute.created", "dp_1", "needs_response")
+			}
+			c.send(r, t)
+			if state, cb := r.payment(t); state != "held" || cb != "open" {
+				t.Fatalf("the dispute stays open and the money held: %s %q", state, cb)
+			}
+			if n, reasons := r.flagged(t); n != 1 || reasons != c.reason {
+				t.Fatalf("flagged for staff: %d %q, want %q", n, reasons, c.reason)
+			}
+			if r.escrowBalance(t) != 0 {
+				t.Fatalf("nothing was booked: %d", r.escrowBalance(t))
+			}
+			if refunded, _ := r.refunded(t); refunded != 0 {
+				t.Fatalf("nothing refunded: %d", refunded)
+			}
+		})
+	}
+}
+
+func TestAPaystackPaymentInAZeroDecimalCurrencyIsNotTrustedToTheSubunit(t *testing.T) {
+	r := heldOrder(t, "mm-jpy", "shipped")
+	r.onPaystack(t)
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment SET currency = 'JPY' WHERE request_id = $1`, r.id)
+		return err
+	})
+	r.paystack(t, "charge.dispute.create", "1", "", 100_000)
+	r.paystackRaw(t, "charge.dispute.resolve", "1", "merchant-accepted", 100_000, "JPY", 100_000)
+	if n, reasons := r.flagged(t); n != 1 || reasons != "chargeback_unit_mismatch" {
+		t.Fatalf("a currency without a subunit is flagged: %d %q", n, reasons)
+	}
+}
+
+// A loss smaller than the charge, on an order in each state with the money
+// still held (api/common/internal/service/chargebacks.go).
+func TestAPartialLossOnAnOrderInEveryStateTakesThePathThatIsCorrectThere(t *testing.T) {
+	lose := func(r heldRig, t *testing.T, amount int64) {
+		t.Helper()
+		r.onPaystack(t)
+		r.paystack(t, "charge.dispute.create", "9", "", amount)
+		r.paystack(t, "charge.dispute.resolve", "9", "auto-accepted", amount)
+	}
+	body := func(sent map[string]any) string { return toJSON(sent) }
+	ctx := context.Background()
+
+	t.Run("in progress waits, then pays the rest when it is delivered", func(t *testing.T) {
+		r := heldOrder(t, "ps-prog", "in_progress")
+		lose(r, t, 30_000)
+		if refunded, agreed := r.refunded(t); refunded != 30_000 || agreed != 0 {
+			t.Fatalf("refunded %d agreed %d", refunded, agreed)
+		}
+		if sent := r.transitions(t); len(sent) != 0 {
+			t.Fatalf("nothing is asked of commerce yet: %+v", sent)
+		}
+		for _, st := range []string{"shipped"} {
+			if _, err := r.e.s.SetStatus(ctx, r.designer, r.id, st, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.transitions(t)
+		if _, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); err != nil {
+			t.Fatal(err)
+		}
+		sent := r.transitions(t)
+		if len(sent) != 1 || !strings.Contains(body(sent[0]), `"refund":{"amount":30000`) || !strings.Contains(body(sent[0]), `"refunded":{"amount":30000`) {
+			t.Fatalf("delivery pays the rest: %+v", sent)
+		}
+	})
+
+	t.Run("shipped waits, then pays the rest when it is delivered", func(t *testing.T) {
+		r := heldOrder(t, "ps-ship", "shipped")
+		lose(r, t, 30_000)
+		if sent := r.transitions(t); len(sent) != 0 {
+			t.Fatalf("nothing yet: %+v", sent)
+		}
+		if _, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); err != nil {
+			t.Fatal(err)
+		}
+		sent := r.transitions(t)
+		if len(sent) != 1 || !strings.Contains(body(sent[0]), `"refund":{"amount":30000`) {
+			t.Fatalf("%+v", sent)
+		}
+	})
+
+	t.Run("delivered pays the rest at once", func(t *testing.T) {
+		r := heldOrder(t, "ps-del", "delivered")
+		lose(r, t, 30_000)
+		sent := r.transitions(t)
+		if len(sent) != 1 || sent[0]["to"] != "delivered" || !strings.Contains(body(sent[0]), `"refunded":{"amount":30000`) {
+			t.Fatalf("%+v", sent)
+		}
+	})
+
+	t.Run("disputed waits for support, and each settlement counts the loss", func(t *testing.T) {
+		for _, outcome := range []string{"delivered", "refunded"} {
+			r := heldOrder(t, "ps-disp-"+outcome, "shipped")
+			if _, err := r.e.s.Dispute(ctx, r.customer, r.id, "size_wrong", nil); err != nil {
+				t.Fatal(err)
+			}
+			r.transitions(t)
+			lose(r, t, 30_000)
+			if sent := r.transitions(t); len(sent) != 0 {
+				t.Fatalf("support has not decided: %+v", sent)
+			}
+			if _, err := r.e.s.ResolveDispute(ctx, r.staff, r.id, outcome); err != nil {
+				t.Fatal(err)
+			}
+			sent := r.transitions(t)
+			if len(sent) != 1 || !strings.Contains(body(sent[0]), `"refunded":{"amount":30000`) {
+				t.Fatalf("%s: commerce is told 30,000 is already back: %+v", outcome, sent)
+			}
+			if outcome == "delivered" && !strings.Contains(body(sent[0]), `"refund":{"amount":30000`) {
+				t.Fatalf("the payout is the rest: %+v", sent)
+			}
+		}
+	})
+
+	t.Run("refunded asks for the rest of the refund", func(t *testing.T) {
+		r := heldOrder(t, "ps-ref", "refunded")
+		lose(r, t, 30_000)
+		sent := r.transitions(t)
+		if len(sent) != 1 || sent[0]["to"] != "refunded" || !strings.Contains(body(sent[0]), `"refunded":{"amount":30000`) {
+			t.Fatalf("%+v", sent)
+		}
+	})
+
+	t.Run("a refund support already agreed is never overwritten", func(t *testing.T) {
+		r := heldOrder(t, "ps-agreed", "delivered")
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE request SET refund_cents = 50000 WHERE id = $1`, r.id)
+			return err
+		})
+		lose(r, t, 30_000)
+		if refunded, agreed := r.refunded(t); refunded != 30_000 || agreed != 50_000 {
+			t.Fatalf("refunded %d agreed %d: the agreed figure stays", refunded, agreed)
+		}
+		sent := r.transitions(t)
+		if len(sent) != 1 || !strings.Contains(body(sent[0]), `"refund":{"amount":50000`) || !strings.Contains(body(sent[0]), `"refunded":{"amount":30000`) {
+			t.Fatalf("20,000 is left to refund: %+v", sent)
+		}
+		// A loss bigger than the agreed refund wins: the shopper was made whole by the provider.
+		r2 := heldOrder(t, "ps-bigger", "delivered")
+		r2.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE request SET refund_cents = 20000 WHERE id = $1`, r2.id)
+			return err
+		})
+		lose(r2, t, 70_000)
+		if _, agreed := r2.refunded(t); agreed != 20_000 {
+			t.Fatalf("agreed overwritten: %d", agreed)
+		}
+		sent = r2.transitions(t)
+		if len(sent) != 1 || !strings.Contains(body(sent[0]), `"refund":{"amount":70000`) {
+			t.Fatalf("the payout is the 30,000 that is left: %+v", sent)
+		}
+	})
+
+	t.Run("after the payout the platform bears it and nothing else changes", func(t *testing.T) {
+		r := heldOrder(t, "ps-paid", "delivered")
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE payment SET state = 'released' WHERE request_id = $1`, r.id)
+			return err
+		})
+		lose(r, t, 30_000)
+		if refunded, _ := r.refunded(t); refunded != 0 {
+			t.Fatalf("the designer keeps what was paid: refunded %d", refunded)
+		}
+		if sent := r.transitions(t); len(sent) != 0 {
+			t.Fatalf("%+v", sent)
+		}
+	})
 }

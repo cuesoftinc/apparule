@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -33,6 +35,11 @@ type chargeback struct {
 	// LostCents is how much of the charge the provider took back when it ruled
 	// against the payment; 0 or the whole charge is a full loss.
 	LostCents int64
+	// Currency is the event's own currency; ChargeCents the transaction amount it
+	// carries (Paystack's data.transaction.amount), 0 when the event has none. Both
+	// are checked against the payment before any money moves.
+	Currency, TransactionCurrency string
+	ChargeCents                   int64
 }
 
 // onChargeback applies one dispute event inside a system transaction; an
@@ -59,12 +66,20 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 	if o.Payment == nil {
 		return nil
 	}
+	if c.Kind == "lost" || c.Kind == "won" {
+		// Money moves on these two, so the event must describe this payment, in its unit.
+		if reason := checkChargeback(c, o.Payment); reason != "" {
+			slog.ErrorContext(ctx, "dispute event does not match the payment; nothing released", "step", "payments.chargeback",
+				"request_id", requestID, "dispute", c.DisputeID, "reason", reason)
+			return repository.FlagOutcomeAs(ctx, tx, outcome, "not_applied", reason)
+		}
+	}
 	switch c.Kind {
 	case "review":
 		// The dispute stays as it was; the stored outcome is flagged for a human.
 		slog.ErrorContext(ctx, "dispute resolved with a resolution this ledger does not know", "step", "payments.chargeback",
 			"request_id", requestID, "dispute", c.DisputeID)
-		return repository.FlagOutcome(ctx, tx, outcome, "not_applied", "unknown_dispute_resolution")
+		return repository.FlagOutcomeAs(ctx, tx, outcome, "not_applied", "unknown_dispute_resolution")
 	case "opened":
 		if o.Payment.Chargeback == "lost" {
 			return nil
@@ -99,6 +114,40 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 	return nil
 }
 
+// checkChargeback says why an event cannot be trusted to move this payment's
+// money, or "" when it can. Paystack and Stripe both state amounts in the
+// currency's minor unit, which is ours, so the amounts compare directly; what
+// is checked is that the event names the same currency, that Paystack's
+// transaction amount is the amount we charged, that the currency is one whose
+// minor unit the provider and we share (Paystack: two decimals), and that a
+// loss is more than nothing and no more than the charge.
+func checkChargeback(c chargeback, p *model.Payment) string {
+	if c.Currency == "" || !strings.EqualFold(c.Currency, p.Currency) {
+		return "chargeback_currency_mismatch"
+	}
+	if c.TransactionCurrency != "" && !strings.EqualFold(c.TransactionCurrency, p.Currency) {
+		return "chargeback_currency_mismatch"
+	}
+	if !currency.Known(p.Currency) {
+		return "chargeback_unknown_currency"
+	}
+	if c.Provider == "paystack" {
+		if currency.Exponent(p.Currency) != 2 {
+			return "chargeback_unit_mismatch"
+		}
+		if c.ChargeCents != p.AmountCents {
+			return "chargeback_amount_mismatch"
+		}
+	}
+	if c.LostCents < 0 || c.LostCents > p.AmountCents {
+		return "chargeback_amount_mismatch"
+	}
+	if c.Kind == "lost" && c.LostCents == 0 {
+		return "chargeback_amount_missing"
+	}
+	return ""
+}
+
 // chargebackLost books the money the provider took back: out of escrow when
 // it was still held, and out of the platform's own pocket when it had already
 // been paid out (the designer keeps what was sent).
@@ -108,9 +157,9 @@ func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.
 		return s.chargebackLostInPart(ctx, tx, o, outcome, lost)
 	}
 	lines := []repository.LedgerLine{{Account: "escrow", Amount: -amount}, {Account: "refund", Amount: amount}}
-	if o.Payment.State == "released" {
+	if o.Payment.State != "held" {
 		lines = []repository.LedgerLine{{Account: "refund", Amount: amount}, {Account: "platform_fee", Amount: -amount}}
-		slog.ErrorContext(ctx, "chargeback lost after the payout; the platform bears it", "step", "payments.chargeback",
+		slog.ErrorContext(ctx, "chargeback lost after the money left escrow; the platform bears it", "step", "payments.chargeback",
 			"request_id", o.ID, "amount_cents", amount)
 	}
 	if err := repository.AppendLedger(ctx, tx, outcome, o.ID, o.Payment.Currency, lines); err != nil {
@@ -155,7 +204,7 @@ func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.
 // already refunded, so it refunds nothing and pays out the rest less its fee).
 func (s *Services) chargebackLostInPart(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcome string, lost int64) error {
 	lines := []repository.LedgerLine{{Account: "escrow", Amount: -lost}, {Account: "refund", Amount: lost}}
-	if o.Payment.State == "released" {
+	if o.Payment.State != "held" {
 		lines = []repository.LedgerLine{{Account: "refund", Amount: lost}, {Account: "platform_fee", Amount: -lost}}
 		slog.ErrorContext(ctx, "chargeback lost in part after the payout; the platform bears it", "step", "payments.chargeback",
 			"request_id", o.ID, "amount_cents", lost)
@@ -169,14 +218,14 @@ func (s *Services) chargebackLostInPart(ctx context.Context, tx pgx.Tx, o *repos
 	}
 	o.Payment.Chargeback = "won"
 	if o.Payment.State == "held" {
-		// Still to be paid out: the part taken back is a refund, so the payout is the rest.
+		// Still to be paid out or refunded: the part taken back counts as already
+		// refunded. The agreed refund (request.refund_cents) is left as support
+		// set it; publishTransition sends the larger of the two as the refund
+		// and this as already refunded, so commerce refunds only what is left
+		// of the agreed amount and pays out the rest less its fee.
 		if err := repository.AddPaymentRefund(ctx, tx, o.ID, lost); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE request SET refund_cents = $2 WHERE id = $1`, o.ID, o.Payment.RefundedCents+lost); err != nil {
-			return err
-		}
-		o.RefundCents = o.Payment.RefundedCents + lost
 		o.Payment.RefundedCents += lost
 	}
 	text := fmt.Sprintf("The card issuer took back part of the payment for order #%s", o.OrderNumber)
@@ -185,12 +234,15 @@ func (s *Services) chargebackLostInPart(ctx context.Context, tx pgx.Tx, o *repos
 			return err
 		}
 	}
-	if o.Payment.State == "held" && o.Status == "delivered" {
+	// An order that already asked for its money (delivered: the payout; refunded:
+	// the refund) asks again now that nothing holds it. One still in flight, or
+	// disputed, sends it when it moves on.
+	if o.Payment.State == "held" && (o.Status == "delivered" || o.Status == "refunded") {
 		eventID, at, err := repository.AddOrderEvent(ctx, tx, o.ID, "payout_retry", "system")
 		if err != nil {
 			return err
 		}
-		return s.publishTransition(ctx, tx, o, "delivered", "delivered", "system", eventID, at)
+		return s.publishTransition(ctx, tx, o, o.Status, o.Status, "system", eventID, at)
 	}
 	return nil
 }
@@ -202,11 +254,12 @@ func stripeChargeback(eventType string, object json.RawMessage) (chargeback, boo
 		PaymentIntent string `json:"payment_intent"`
 		Status        string `json:"status"`
 		Amount        int64  `json:"amount"`
+		Currency      string `json:"currency"`
 	}
 	if json.Unmarshal(object, &d) != nil || d.ID == "" || d.PaymentIntent == "" {
 		return chargeback{}, false
 	}
-	c := chargeback{Provider: "stripe", DisputeID: d.ID, ProviderRef: d.PaymentIntent}
+	c := chargeback{Provider: "stripe", DisputeID: d.ID, ProviderRef: d.PaymentIntent, Currency: strings.ToUpper(d.Currency)}
 	switch eventType {
 	case "charge.dispute.created":
 		c.Kind = "opened"
@@ -217,6 +270,7 @@ func stripeChargeback(eventType string, object json.RawMessage) (chargeback, boo
 			c.LostCents = d.Amount
 		} else {
 			c.Kind = "won"
+			c.LostCents = d.Amount // only checked against the payment, never booked
 		}
 	default:
 		return chargeback{}, false
@@ -245,15 +299,19 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 		ID           json.Number `json:"id"`
 		Resolution   string      `json:"resolution"`
 		RefundAmount int64       `json:"refund_amount"`
+		Currency     string      `json:"currency"`
 		Transaction  struct {
 			ID        json.Number `json:"id"`
 			Reference string      `json:"reference"`
+			Amount    int64       `json:"amount"`
+			Currency  string      `json:"currency"`
 		} `json:"transaction"`
 	}
 	if json.Unmarshal(data, &d) != nil || (d.Transaction.ID == "" && d.Transaction.Reference == "") {
 		return chargeback{}, false
 	}
-	c := chargeback{Provider: "paystack", DisputeID: d.ID.String(), ProviderRef: d.Transaction.ID.String(), Reference: d.Transaction.Reference}
+	c := chargeback{Provider: "paystack", DisputeID: d.ID.String(), ProviderRef: d.Transaction.ID.String(), Reference: d.Transaction.Reference,
+		Currency: strings.ToUpper(d.Currency), TransactionCurrency: strings.ToUpper(d.Transaction.Currency), ChargeCents: d.Transaction.Amount}
 	switch eventType {
 	case "charge.dispute.create":
 		c.Kind = "opened"
@@ -264,6 +322,7 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 			c.LostCents = d.RefundAmount
 		case "declined":
 			c.Kind = "won"
+			c.LostCents = d.RefundAmount
 		default:
 			c.Kind = "review" // a resolution the docs do not name: staff decide
 		}
