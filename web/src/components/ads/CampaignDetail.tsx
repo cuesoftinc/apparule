@@ -28,6 +28,7 @@ import { weekChart } from "./ad-report";
 import { formatReach, placementSummary } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -83,13 +84,15 @@ function audienceSummary(c: AdCampaign): string {
   const where = c.audience.regions?.[0]?.city;
   switch (c.audience.kind) {
     case "everyone":
-      return where ? `Everyone near ${where}` : "Everyone 18 and over";
+      return where
+        ? tNow("Everyone near {where}", { where: where })
+        : tNow("Everyone 18 and over");
     case "followers":
-      return "People who follow you";
+      return tNow("People who follow you");
     default:
       return where
-        ? `People who like fashion near ${where}`
-        : "People who like fashion";
+        ? tNow("People who like fashion near {where}", { where: where })
+        : tNow("People who like fashion");
   }
 }
 
@@ -157,8 +160,8 @@ export function CampaignDetailPane({
               ? t("You are offline")
               : t("Couldn’t load this campaign")
           }
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={reload}
         />
       </div>
@@ -176,8 +179,10 @@ export function CampaignDetailPane({
           className="md:my-auto"
           kind="denied"
           title={t("This campaign isn’t available")}
-          body="It may have been removed, or it belongs to another account."
-          actionLabel="Back to Campaigns"
+          body={t(
+            "It may have been removed, or it belongs to another account.",
+          )}
+          actionLabel={t("Back to Campaigns")}
           actionHref={ADS_HOME}
         />
       </div>
@@ -215,7 +220,9 @@ export function CampaignDetailPane({
           href={`${ADS_HOME}/${campaign.id}/review`}
           metaOverride={
             campaign.status === "ended"
-              ? `Reached ${formatReach(report?.totals.reach ?? 0)} people`
+              ? t("Reached {reach} people", {
+                  reach: formatReach(report?.totals.reach ?? 0),
+                })
               : undefined
           }
         />
@@ -224,7 +231,7 @@ export function CampaignDetailPane({
             icon={CircleAlert}
             tone="warn"
             title={t("Your ad is paused")}
-            body="People cannot see it until you resume."
+            body={t("People cannot see it until you resume.")}
           />
         ) : null}
         {campaign.status === "budget_used" ? (
@@ -232,7 +239,7 @@ export function CampaignDetailPane({
             icon={Bell}
             tone="accent"
             title={t("Your budget is used")}
-            body="Add budget to keep your ad running."
+            body={t("Add budget to keep your ad running.")}
           />
         ) : null}
         <div className="px-3 md:px-0">

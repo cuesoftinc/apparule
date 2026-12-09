@@ -110,7 +110,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           <SettingsRow
             icon={Ruler}
             title={t("No measurements")}
-            subtitle="This order’s measurement snapshot was deleted."
+            subtitle={t("This order’s measurement snapshot was deleted.")}
             testId="snapshot-row"
           />
         ) : (

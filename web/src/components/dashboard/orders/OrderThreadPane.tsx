@@ -45,6 +45,7 @@ import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: "Quote sent",
@@ -64,7 +65,7 @@ type Item =
 
 function dayLabel(iso: string): string {
   const date = new Date(iso);
-  return isToday(date) ? "Today" : format(date, "EEE, MMM d");
+  return isToday(date) ? tNow("Today") : format(date, "EEE, MMM d");
 }
 
 function Pill({ children }: { children: string }) {

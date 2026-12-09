@@ -13,7 +13,7 @@ import { N_ } from "@/i18n/marker";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-export const IMAGE_RULE = "Use a JPEG, PNG or WebP under 10 MB";
+export const IMAGE_RULE = N_("Use a JPEG, PNG or WebP under 10 MB");
 
 const LABEL: Record<CapturePose, string> = {
   front: N_("Front Photo"),

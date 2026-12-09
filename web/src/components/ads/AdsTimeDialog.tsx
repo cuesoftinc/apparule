@@ -82,7 +82,7 @@ function TimeBody({
             <Option
               key={h}
               label={pad(h)}
-              ariaLabel={`${h} o’clock`}
+              ariaLabel={t("{h} o’clock", { h: h })}
               selected={h === hour}
               onClick={() => setHour(h)}
             />
@@ -97,7 +97,7 @@ function TimeBody({
             <Option
               key={m}
               label={pad(m)}
-              ariaLabel={`${m} minutes`}
+              ariaLabel={t("{m} minutes", { m: m })}
               selected={m === minute}
               onClick={() => setMinute(m)}
             />
@@ -110,13 +110,13 @@ function TimeBody({
         >
           <Option
             label={t("AM")}
-            ariaLabel="AM"
+            ariaLabel={t("AM")}
             selected={!pm}
             onClick={() => setPm(false)}
           />
           <Option
             label={t("PM")}
-            ariaLabel="PM"
+            ariaLabel={t("PM")}
             selected={pm}
             onClick={() => setPm(true)}
           />

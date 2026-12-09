@@ -12,6 +12,7 @@ import { ChatSkeleton } from "./ChatStates";
 import { NoChatSelected } from "./InboxPane";
 import { MESSAGES_FRAME } from "./messages-frame";
 import { useMessages } from "./messages-context";
+import { useT } from "@/i18n/I18nProvider";
 
 function useInboxStateTop(listKey: string) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -44,6 +45,7 @@ function useInboxStateTop(listKey: string) {
 }
 
 export function MessagesHome() {
+  const t = useT();
   const { openCompose, inboxLoading, listKey } = useMessages();
   const { ref, inset } = useInboxStateTop(listKey);
   if (inboxLoading) {
@@ -65,7 +67,7 @@ export function MessagesHome() {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} lockedReason="Message" />
+        <Composer onSend={() => undefined} lockedReason={t("Message")} />
       </div>
     );
   }

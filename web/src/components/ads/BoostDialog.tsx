@@ -241,8 +241,8 @@ function BoostCurrencyChoice({
         <AdsStateMessage
           kind="error"
           title={t("Couldn’t load the price")}
-          body="Ads can’t be paid for right now."
-          actionLabel="Close"
+          body={t("Ads can’t be paid for right now.")}
+          actionLabel={t("Close")}
           onAction={onClose}
         />
       </div>
@@ -355,8 +355,10 @@ export function BoostDialog({
         <AdsStateMessage
           kind="denied"
           title={t("Boost is for your own posts")}
-          body="Switch to the designer account that made this post to boost it."
-          actionLabel="Close"
+          body={t(
+            "Switch to the designer account that made this post to boost it.",
+          )}
+          actionLabel={t("Close")}
           onAction={onClose}
         />
       </div>
@@ -367,8 +369,8 @@ export function BoostDialog({
         <AdsStateMessage
           kind="error"
           title={t("Couldn’t load the price")}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={retry}
         />
       </div>

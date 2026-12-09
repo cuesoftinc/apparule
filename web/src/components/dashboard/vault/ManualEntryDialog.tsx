@@ -23,6 +23,7 @@ import { DialogAction } from "./DialogAction";
 import { HeightField, UnderlineField, UnitSwitch } from "./fields";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 const unitWord = (system: UnitSystem) => (system === "metric" ? "cm" : "in");
 
@@ -48,9 +49,14 @@ export function manualAdvisory(
   if (cm === null || (cm >= min && cm <= max)) return undefined;
   const range =
     system === "metric"
-      ? `${min}–${max} cm`
-      : `${round1(min / CM_PER_IN)}–${round1(max / CM_PER_IN)} in`;
-  return `Double-check this one — outside the usual ${range}.`;
+      ? tNow("{min}–{max} cm", { min: min, max: max })
+      : tNow("{round1}–{round12} in", {
+          round1: round1(min / CM_PER_IN),
+          round12: round1(max / CM_PER_IN),
+        });
+  return tNow("Double-check this one — outside the usual {range}.", {
+    range: range,
+  });
 }
 
 export interface ManualEntrySave {

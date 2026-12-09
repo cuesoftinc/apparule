@@ -27,9 +27,11 @@ export function PortfolioViewer({
   const t = useT();
   const open = index !== null && items.length > 0;
   const [last, setLast] = useState(0);
-  useEffect(() => {
+  const [seen, setSeen] = useState(index);
+  if (index !== seen) {
+    setSeen(index);
     if (index !== null) setLast(index);
-  }, [index]);
+  }
   const at = Math.min(index ?? last, Math.max(items.length - 1, 0));
   const item = items[at];
 

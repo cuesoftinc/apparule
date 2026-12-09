@@ -142,7 +142,7 @@ export function NavRail({
   hoverExpand = false,
   hold = false,
   supportHref = SUPPORT_PATH,
-  ariaLabel = "Primary",
+  ariaLabel = N_("Primary"),
   className,
 }: NavRailProps) {
   const t = useT();

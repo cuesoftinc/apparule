@@ -8,7 +8,7 @@
 import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
@@ -47,6 +47,8 @@ import {
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 const ZONE = "Africa/Lagos";
 const ZONE_OFFSET = "+01:00";
@@ -63,7 +65,7 @@ function timeLabel(hhmm: string): string {
 
 function dayLabel(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
-  const weekday = new Intl.DateTimeFormat("en-GB", {
+  const weekday = new Intl.DateTimeFormat(pickLocale("en-GB"), {
     timeZone: "UTC",
     weekday: "short",
   }).format(new Date(Date.UTC(y, m - 1, d, 12)));
@@ -173,8 +175,8 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
 
   const [filled, setFilled] = useState(false);
   const loaded = editing.state.status === "ready" ? editing.state.data : null;
-  useEffect(() => {
-    if (!loaded || filled) return;
+  if (loaded && !filled) {
+    setFilled(true);
     const parts = zonedParts(loaded.starts_at, ZONE);
     setName(loaded.title);
     setDay(parts.day);
@@ -189,8 +191,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     if (loaded.cover_url) {
       setCover({ id: "", url: loaded.cover_url, uploading: false });
     }
-    setFilled(true);
-  }, [loaded, filled]);
+  }
 
   const week =
     weeks.state.status === "ready"
@@ -223,12 +224,14 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
             }
             body={
               notYours
-                ? "Only the host can edit it."
+                ? t("Only the host can edit it.")
                 : access === "minor"
-                  ? "You can still go to events."
-                  : "Turn on the Organiser role in Settings to host events. You can still go to them."
+                  ? t("You can still go to events.")
+                  : t(
+                      "Turn on the Organiser role in Settings to host events. You can still go to them.",
+                    )
             }
-            actionLabel="Browse Events"
+            actionLabel={t("Browse Events")}
             actionHref="/dashboard/events"
           />
         </PageState>
@@ -283,10 +286,10 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       showToast({
         kind: "success",
         message: asDraft
-          ? "Draft saved"
+          ? tNow("Draft saved")
           : editId && loaded?.status !== "draft"
-            ? "Event saved"
-            : "Event published",
+            ? tNow("Event saved")
+            : tNow("Event published"),
       });
       router.push(
         asDraft ? "/dashboard/events/mine" : `/dashboard/events/${saved.id}`,
@@ -303,7 +306,12 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const summary =
     problems.length > 0
       ? {
-          title: `Fix ${problems.length} ${problems.length === 1 ? "thing" : "things"} to publish`,
+          title: t(
+            problems.length === 1
+              ? "Fix 1 thing to publish"
+              : "Fix {count} things to publish",
+            { count: problems.length },
+          ),
           body: [
             nameError ? "Add an event name" : null,
             whenError ? "pick a date that is in the future" : null,

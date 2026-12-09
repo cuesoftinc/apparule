@@ -8,14 +8,17 @@ import { Button } from "@/components/ui/Button";
 import type { AdPayState } from "@/controllers/use-ads";
 import { formatMoneyExact } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function payErrorMessage(
   code: string | null,
   currencyLabel: string,
 ): string {
   return code === "provider_unavailable"
-    ? `Payment isn’t available for ${currencyLabel} yet`
-    : "Payment didn’t go through";
+    ? tNow("Payment isn’t available for {currencyLabel} yet", {
+        currencyLabel: currencyLabel,
+      })
+    : tNow("Payment didn’t go through");
 }
 
 export function AdPayBox({

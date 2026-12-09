@@ -135,8 +135,8 @@ export function AddBudgetScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this campaign")}
-            body="Check your connection and try again."
-            actionLabel="Try Again"
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
             onAction={reload}
           />
         </AdsState>
@@ -150,8 +150,10 @@ export function AddBudgetScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
-            body="It may have been removed, or it belongs to another account."
-            actionLabel="Back to Campaigns"
+            body={t(
+              "It may have been removed, or it belongs to another account.",
+            )}
+            actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
         </AdsState>
@@ -254,7 +256,9 @@ export function AddBudgetScreen({ id }: { id: string }) {
             }}
             error={
               tooLow
-                ? `Enter at least ${formatAmountPlain(minMinor, campaign.currency)}`
+                ? t("Enter at least {amountPlain}", {
+                    amountPlain: formatAmountPlain(minMinor, campaign.currency),
+                  })
                 : null
             }
           />

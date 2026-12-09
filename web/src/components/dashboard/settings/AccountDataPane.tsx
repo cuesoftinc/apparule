@@ -69,20 +69,20 @@ export function AccountDataPane() {
           <SettingsRow
             icon={Send}
             title={t("Download My Data")}
-            subtitle="Get a copy of your profile and activity"
+            subtitle={t("Get a copy of your profile and activity")}
             onClick={() => void download()}
             testId="export-data"
           />
           <SettingsRow
             icon={Ruler}
             title={t("Measurement Vault")}
-            subtitle="Photos and measurements you saved"
+            subtitle={t("Photos and measurements you saved")}
             href="/dashboard/vault"
           />
           <SettingsRow
             icon={Link2}
             title={t("Connected Accounts")}
-            subtitle="Apple and Google sign-in"
+            subtitle={t("Apple and Google sign-in")}
             value={METHOD_LABEL[account.sign_in_method ?? "google"]}
             chevron={false}
           />
@@ -90,7 +90,7 @@ export function AccountDataPane() {
           <SettingsRow
             icon={Ban}
             title={t("Delete Account")}
-            subtitle="Removes your profile after 30 days"
+            subtitle={t("Removes your profile after 30 days")}
             href="/dashboard/settings/account/delete"
             danger
             disabled={account.deletion_state === "deletion_pending"}

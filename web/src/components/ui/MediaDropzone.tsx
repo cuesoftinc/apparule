@@ -8,6 +8,7 @@ import { useRef } from "react";
 import clsx from "clsx";
 import { AlertTriangle, GripVertical, ImagePlus, Text, X } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface MediaDropzoneProps {
   state?: "empty" | "uploading" | "error";
@@ -29,8 +30,8 @@ export function MediaDropzone({
   progress = 0,
   uploadingLabel,
   fileLabel,
-  errorMessage = "File too large — max 10 MB",
-  errorHint = "Try a smaller export, or JPEG/PNG/WebP only",
+  errorMessage = N_("File too large — max 10 MB"),
+  errorHint = N_("Try a smaller export, or JPEG/PNG/WebP only"),
   onFiles,
   disabled,
   className,

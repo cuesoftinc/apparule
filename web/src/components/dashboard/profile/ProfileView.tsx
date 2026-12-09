@@ -56,6 +56,7 @@ import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export function ProfileView({ username }: { username: string }) {
   const t = useT();
@@ -137,7 +138,7 @@ export function ProfileView({ username }: { username: string }) {
     const tilesLoading = tab !== "looks" && tiles.state.status === "loading";
     const following = designer.viewer_follows;
     return {
-      label: following ? "Following" : "Follow",
+      label: following ? tNow("Following") : tNow("Follow"),
       tone: following || tilesLoading ? "soft" : "accent",
       disabled: loading || tilesLoading,
       onClick: () => {
@@ -146,7 +147,10 @@ export function ProfileView({ username }: { username: string }) {
           return;
         }
         void toggleFollow().catch(() =>
-          showToast({ kind: "error", message: `Couldn’t follow ${username}` }),
+          showToast({
+            kind: "error",
+            message: tNow("Couldn’t follow {username}", { username: username }),
+          }),
         );
       },
     };
@@ -225,7 +229,7 @@ export function ProfileView({ username }: { username: string }) {
           onSelect: () => setReporting(true),
         },
         {
-          label: `Block @${username}`,
+          label: tNow("Block @{username}", { username: username }),
           icon: Ban,
           destructive: true,
           onSelect: () => setBlocking(true),

@@ -48,8 +48,8 @@ export function AdReceiptsScreen() {
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load receipts")}
-            body="Check your connection and try again."
-            actionLabel="Try Again"
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
             onAction={reload}
           />
         </AdsState>
@@ -64,8 +64,10 @@ export function AdReceiptsScreen() {
             kind="denied"
             icon={Megaphone}
             title={t("Ads are for designers and brands")}
-            body="Switch to a designer or brand account to promote your work."
-            actionLabel="Switch Account"
+            body={t(
+              "Switch to a designer or brand account to promote your work.",
+            )}
+            actionLabel={t("Switch Account")}
             actionHref="/dashboard/settings"
           />
         </AdsState>
@@ -82,7 +84,7 @@ export function AdReceiptsScreen() {
             kind="empty"
             icon={CreditCard}
             title={t("No receipts yet")}
-            body="A receipt shows up here for every ad you pay for."
+            body={t("A receipt shows up here for every ad you pay for.")}
           />
         </AdsState>
       </AdsPage>

@@ -67,20 +67,24 @@ export function ParentConsentView({ token }: { token: string }) {
             <Notice
               icon={<CircleX size={28} aria-hidden />}
               title={t("This link is not valid")}
-              body="Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app."
+              body={t(
+                "Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app.",
+              )}
             />
           ) : page.kind === "self" ? (
             <Notice
               icon={<ShieldCheck size={28} aria-hidden />}
               title={t("Only your parent or guardian can answer this")}
-              body="This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device."
+              body={t(
+                "This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device.",
+              )}
             />
           ) : page.kind === "failed" ? (
             <div className="flex flex-col gap-4">
               <Notice
                 icon={<CircleX size={28} aria-hidden />}
                 title={t("Couldn't load this link")}
-                body="Check your connection and try again."
+                body={t("Check your connection and try again.")}
               />
               <Button kind="quiet" onClick={() => void reload()}>
                 {t("Try Again")}
@@ -161,7 +165,10 @@ function LinkBody({
         <Notice
           icon={<CircleCheck size={28} aria-hidden className="text-success" />}
           title={t("You approved {name}'s account", { name: name })}
-          body={`${name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.`}
+          body={t(
+            "{name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.",
+            { name: name },
+          )}
         />
         {error ? (
           <p role="alert" className="text-caption text-error">
@@ -186,7 +193,10 @@ function LinkBody({
       <Notice
         icon={<CircleX size={28} aria-hidden />}
         title={t("You declined {name}'s account", { name: name })}
-        body={`${name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.`}
+        body={t(
+          "{name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.",
+          { name: name },
+        )}
       />
     );
   }
@@ -195,7 +205,10 @@ function LinkBody({
       <Notice
         icon={<Clock size={28} aria-hidden />}
         title={t("This link has expired")}
-        body={`Ask ${name} to send you a new one from Parent Approval in the app.`}
+        body={t(
+          "Ask {name} to send you a new one from Parent Approval in the app.",
+          { name: name },
+        )}
       />
     );
   }
@@ -204,7 +217,9 @@ function LinkBody({
       <Notice
         icon={<Clock size={28} aria-hidden />}
         title={t("A newer link was sent")}
-        body="Use the newest email from Apparule. This link no longer approves anything."
+        body={t(
+          "Use the newest email from Apparule. This link no longer approves anything.",
+        )}
       />
     );
   }

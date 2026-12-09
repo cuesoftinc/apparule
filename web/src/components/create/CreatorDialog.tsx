@@ -8,6 +8,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { N_ } from "@/i18n/marker";
 
 export interface CreatorDialogProps {
   open: boolean;
@@ -32,7 +33,7 @@ export function CreatorDialog({
   onOpenChange,
   title,
   children,
-  closeLabel = "Close",
+  closeLabel = N_("Close"),
   testId,
   busy,
   className,

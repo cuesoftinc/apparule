@@ -11,6 +11,8 @@ import { formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import { StatusPill } from "./StatusPill";
 import { useT } from "@/i18n/I18nProvider";
+import { pickLocale } from "@/i18n/active";
+import { N_ } from "@/i18n/marker";
 
 export type SessionRowContext = "history" | "picker";
 
@@ -27,11 +29,11 @@ export interface SessionRowProps {
 
 // Figma master (93:1158): sentence-case method chips.
 const METHOD_LABEL: Record<string, string> = {
-  mediapipe_2d: "Scan",
-  mediapipe_2d_v2: "Scan",
-  anny_fit_v1: "Scan",
-  smpl_v1: "Scan (3D)",
-  manual: "Manual",
+  mediapipe_2d: N_("Scan"),
+  mediapipe_2d_v2: N_("Scan"),
+  anny_fit_v1: N_("Scan"),
+  smpl_v1: N_("Scan (3D)"),
+  manual: N_("Manual"),
 };
 
 export function SessionRow({
@@ -77,11 +79,14 @@ export function SessionRow({
             dateTime={session.created_at}
             className="text-body font-semibold text-text"
           >
-            {new Date(session.created_at).toLocaleDateString("en-NG", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
+            {new Date(session.created_at).toLocaleDateString(
+              pickLocale("en-NG"),
+              {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              },
+            )}
           </time>
           {context === "picker" ? null : (
             <span className="rounded-pill border border-border px-2 py-0.5 text-micro font-semibold text-text-2">

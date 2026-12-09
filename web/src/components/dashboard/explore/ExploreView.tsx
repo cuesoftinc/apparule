@@ -52,6 +52,7 @@ import {
   PageToolbar,
 } from "../page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 /** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
 const PAD = "px-4 md:px-0";
@@ -189,12 +190,12 @@ export function ExploreView() {
   const failed = explore.error !== null && !loading;
 
   const looksTitle = searching
-    ? "Looks"
+    ? tNow("Looks")
     : explore.filters.nearMe
       ? viewerCity
-        ? `Looks Near You · ${viewerCity}`
-        : "Looks Near You"
-      : "Looks for You";
+        ? tNow("Looks Near You · {viewerCity}", { viewerCity: viewerCity })
+        : tNow("Looks Near You")
+      : t("Looks for You");
 
   const designers = allDesigners
     ? explore.designers
@@ -278,8 +279,8 @@ export function ExploreView() {
             title={offline ? t("You are offline") : t("Couldn't load Discover")}
             body={
               offline
-                ? "Couldn't load this. Try again in a moment."
-                : "Check your connection and try again."
+                ? t("Couldn't load this. Try again in a moment.")
+                : t("Check your connection and try again.")
             }
             onRetry={() => void explore.reload()}
           />
@@ -293,7 +294,9 @@ export function ExploreView() {
                 seeAll={
                   explore.designers.length > DESIGNERS_SHOWN
                     ? {
-                        label: allDesigners ? "See Less" : "See All",
+                        label: allDesigners
+                          ? tNow("See Less")
+                          : tNow("See All"),
                         onClick: () => setAllDesigners((v) => !v),
                       }
                     : undefined
@@ -333,7 +336,9 @@ export function ExploreView() {
                             explore.toggleDesignerFollow(row).catch(() =>
                               showToast({
                                 kind: "error",
-                                message: `Couldn't follow ${row.username}`,
+                                message: tNow("Couldn't follow {username}", {
+                                  username: row.username,
+                                }),
                                 onRetry: () =>
                                   void explore.toggleDesignerFollow(row),
                               }),

@@ -107,8 +107,8 @@ export function LookPickerDialog({
           kind="error"
           state="looks-error"
           title={t("Couldn’t load your looks")}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={onRetry}
           primary
           className="py-12"
@@ -118,8 +118,8 @@ export function LookPickerDialog({
           kind="camera"
           state="looks-empty"
           title={t("No looks with a price yet")}
-          body="Post an outfit with a base price to tag it here."
-          actionLabel="Post an Outfit"
+          body={t("Post an outfit with a base price to tag it here.")}
+          actionLabel={t("Post an Outfit")}
           actionHref="/dashboard/create"
           onAction={() => onOpenChange(false)}
           className="py-12"
@@ -138,7 +138,7 @@ export function LookPickerDialog({
             }}
             thumb={null}
             title={t("No look")}
-            detail="Leave the tag off"
+            detail={t("Leave the tag off")}
           />
           {looks.looks.map((look) => (
             <Row
@@ -152,7 +152,7 @@ export function LookPickerDialog({
               title={look.title}
               detail={
                 look.priceMinor === null
-                  ? "Quote on request"
+                  ? t("Quote on request")
                   : formatMoney(look.priceMinor, look.currency)
               }
             />

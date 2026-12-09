@@ -8,18 +8,20 @@ import clsx from "clsx";
 import { Check, MessageSquare, User } from "lucide-react";
 import type { EvidenceLine } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const KIND_TEXT: Record<string, string> = {
-  image: "Photo",
-  shared_post: "Shared a look",
-  shared_reel: "Shared a Reel",
-  shared_story: "Shared a story",
-  story_reply: "Replied to a story",
+  image: N_("Photo"),
+  shared_post: N_("Shared a look"),
+  shared_reel: N_("Shared a Reel"),
+  shared_story: N_("Shared a story"),
+  story_reply: N_("Replied to a story"),
 };
 
 /** What a held line says: its text, else what it carried. */
 export function lineText(line: EvidenceLine): string {
-  return line.body ?? KIND_TEXT[line.kind] ?? "Message";
+  return line.body ?? KIND_TEXT[line.kind] ?? tNow("Message");
 }
 
 const rowClass =

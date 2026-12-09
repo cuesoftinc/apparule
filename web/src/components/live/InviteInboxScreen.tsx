@@ -61,8 +61,8 @@ export function InviteInboxScreen() {
               kind="denied"
               icon={Lock}
               title={t("Invites are for designers")}
-              body="Hosts invite designers to show at their events."
-              actionLabel="Browse Events"
+              body={t("Hosts invite designers to show at their events.")}
+              actionLabel={t("Browse Events")}
               actionHref={HOME}
             />
           </LiveState>
@@ -104,8 +104,8 @@ export function InviteInboxScreen() {
               }
               className="mt-16"
               title={t("Couldn't load your invites")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={invites.reload}
             />
           ) : null}
@@ -116,8 +116,10 @@ export function InviteInboxScreen() {
               icon={MailOpen}
               className="mt-16"
               title={t("No invites waiting")}
-              body="When a host invites you to show at an event, it appears here."
-              actionLabel="Browse Events"
+              body={t(
+                "When a host invites you to show at an event, it appears here.",
+              )}
+              actionLabel={t("Browse Events")}
               actionHref={HOME}
             />
           ) : null}

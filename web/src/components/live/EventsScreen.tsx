@@ -240,8 +240,8 @@ export function EventsScreen({
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
               title={t("Couldn't load events")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={list.reload}
             />
           </LiveState>
@@ -253,8 +253,8 @@ export function EventsScreen({
               kind="empty"
               icon={Calendar}
               title={t("No events match this filter")}
-              body="Try another city or week."
-              actionLabel="Show All Events"
+              body={t("Try another city or week.")}
+              actionLabel={t("Show All Events")}
               onAction={() => setFilter({ kind: "all" })}
             />
           </LiveState>
@@ -266,8 +266,8 @@ export function EventsScreen({
               kind="empty"
               icon={Calendar}
               title={t("No events yet")}
-              body="Events from designers you follow show up here."
-              actionLabel="Browse Fashion Weeks"
+              body={t("Events from designers you follow show up here.")}
+              actionLabel={t("Browse Fashion Weeks")}
               actionHref="/dashboard/fashion-weeks"
             />
           </LiveState>
@@ -297,8 +297,8 @@ export function EventsScreen({
                   kind={list.state.offline ? "offline" : "error"}
                   className="mt-16"
                   title={t("Couldn't load events")}
-                  body="Check your connection and try again."
-                  actionLabel="Try Again"
+                  body={t("Check your connection and try again.")}
+                  actionLabel={t("Try Again")}
                   onAction={list.reload}
                 />
               ) : null}

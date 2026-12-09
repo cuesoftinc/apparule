@@ -11,24 +11,28 @@ import type {
 } from "@/models/entities/modelling";
 import { modelsRepo } from "@/models/repositories/models-repo";
 import { useLoad } from "./use-load";
+import { tNow } from "@/i18n/marker";
+import { N_ } from "@/i18n/marker";
 
-export const DATE_TAKEN_MESSAGE =
-  "This model is already booked on those dates. Pick other dates.";
+export const DATE_TAKEN_MESSAGE = N_(
+  "This model is already booked on those dates. Pick other dates.",
+);
 
 /** What a booking refusal reads as, in the dialog. */
 export function bookingFailureMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "date_taken") return DATE_TAKEN_MESSAGE;
     if (error.code === "booking_exists") {
-      return "You already asked this model for those dates.";
+      return tNow("You already asked this model for those dates.");
     }
     if (error.code === "not_bookable") {
-      return "This model is not taking bookings right now.";
+      return tNow("This model is not taking bookings right now.");
     }
-    if (error.code === "date_in_past") return "Pick a date in the future.";
+    if (error.code === "date_in_past")
+      return tNow("Pick a date in the future.");
     if (error.status === 422 || error.status === 403) return error.message;
   }
-  return "Couldn't send your request. Try again.";
+  return tNow("Couldn't send your request. Try again.");
 }
 
 export interface BookingFailure {

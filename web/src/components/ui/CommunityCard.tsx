@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { DiscordMark } from "@/components/icons/DiscordMark";
 import { Button } from "./Button";
 import { useT } from "@/i18n/I18nProvider";
+import { pickLocale } from "@/i18n/active";
 
 export interface CommunityCardProps {
   /** Live member count fetched at runtime; null renders the neutral line. */
@@ -47,7 +48,7 @@ export function CommunityCard({
           ) : (
             <>
               <span className="tnum">
-                {memberCount.toLocaleString("en-NG")} {t("members")}
+                {memberCount.toLocaleString(pickLocale("en-NG"))} {t("members")}
               </span>
               {` · ${t("fit checks & dev chat, daily")}`}
             </>

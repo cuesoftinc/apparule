@@ -74,8 +74,8 @@ export function ReelDetailsDialog({
           state="reel-no-access"
           className="py-12"
           title={t("Reels are for designers")}
-          body="Become a designer to post Reels and tag your looks."
-          actionLabel="Become a Designer"
+          body={t("Become a designer to post Reels and tag your looks.")}
+          actionLabel={t("Become a Designer")}
           actionHref="/dashboard/designer/onboarding"
           onAction={onBecomeDesigner}
         />
@@ -173,7 +173,10 @@ export function ReelDetailsDialog({
             value={caption}
             maxLength={REEL_CAPTION_MAX}
             onChange={(event) => onCaption(event.target.value)}
-            counter={`${caption.length} of ${REEL_CAPTION_MAX} characters`}
+            counter={t("{count} of {max} characters", {
+              count: caption.length,
+              max: REEL_CAPTION_MAX,
+            })}
             fieldClassName="min-h-11"
           />
           <DialogField

@@ -100,15 +100,15 @@ export function ModerationView() {
       kind="denied"
       icon={Shield}
       title={t("Moderation is for Apparule staff")}
-      body="Sign in with a staff account to review reports."
+      body={t("Sign in with a staff account to review reports.")}
       className={PHONE_PANEL}
     />
   ) : error ? (
     <StatePanel
       kind="error"
       title={t("Couldn’t load the queue")}
-      body="Check your connection and try again."
-      actionLabel="Try Again"
+      body={t("Check your connection and try again.")}
+      actionLabel={t("Try Again")}
       onAction={() => void reload()}
       className={PHONE_PANEL}
     />
@@ -118,8 +118,8 @@ export function ModerationView() {
       title={tab === "open" ? t("No open reports") : t("Nothing actioned yet")}
       body={
         tab === "open"
-          ? "New reports show up here."
-          : "Answered reports show up here."
+          ? t("New reports show up here.")
+          : t("Answered reports show up here.")
       }
       className={PHONE_PANEL}
     />

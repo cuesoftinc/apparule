@@ -12,6 +12,7 @@ import { Pill } from "@/components/dashboard/vault/MeasurementsPanel";
 import { DialogAction } from "@/components/dashboard/vault/DialogAction";
 import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function ClientFormDialog({
   open,
@@ -40,7 +41,7 @@ export function ClientFormDialog({
   const [attempted, setAttempted] = useState(false);
   const nameMissing = name.trim() === "";
   const nameError =
-    attempted && nameMissing ? "Add the client’s name" : undefined;
+    attempted && nameMissing ? tNow("Add the client’s name") : undefined;
 
   const save = async () => {
     setAttempted(true);

@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type ProfileGridState =
   | { status: "loading" }
@@ -20,11 +21,11 @@ export type ProfileGridState =
   | { status: "ready"; tiles: ProfileTileData[] };
 
 const TAB_NAME: Record<ProfileTab, string> = {
-  looks: "Looks",
-  reels: "Reels",
-  reposts: "Reposts",
-  tagged: "Tagged Looks",
-  shop: "Shop",
+  looks: N_("Looks"),
+  reels: N_("Reels"),
+  reposts: N_("Reposts"),
+  tagged: N_("Tagged Looks"),
+  shop: N_("Shop"),
 };
 
 /** One tile shape at every width; only the column count changes (C86). */

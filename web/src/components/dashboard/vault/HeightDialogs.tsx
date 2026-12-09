@@ -132,14 +132,18 @@ export function HeightStepDialog({
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialCm}
-        actionLabel="Continue"
+        actionLabel={t("Continue")}
         onSubmit={onContinue}
         withWeight
         forClient={Boolean(who)}
         intro={
           who
-            ? "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
-            : "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+            ? t(
+                "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
+              )
+            : t(
+                "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
+              )
         }
       />
     </VaultDialog>
@@ -174,7 +178,7 @@ export function EditHeightDialog({
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialCm}
-        actionLabel="Save Height"
+        actionLabel={t("Save Height")}
         onSubmit={(cm) => onSave(cm)}
       />
     </VaultDialog>

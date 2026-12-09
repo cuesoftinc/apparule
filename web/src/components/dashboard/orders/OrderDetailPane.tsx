@@ -5,6 +5,7 @@
 // timeline and the actions the lifecycle allows (order-lifecycle.md §2).
 // Quote, decline, ship and confirm open centred dialogs; dispute and the
 // thread are their own panes.
+import { tNow } from "@/i18n/marker";
 import { OrderCurrencyNote } from "./OrderCurrencyNote";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -128,7 +129,12 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
     action()
       .then(() => setDialog(null))
       .catch(() =>
-        showToast({ kind: "error", message: `Couldn't ${label} — try again.` }),
+        showToast({
+          kind: "error",
+          message: tNow("Couldn't {label} — try again.", {
+            label: tNow(label),
+          }),
+        }),
       );
 
   const pay = async () => {
@@ -152,7 +158,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       case "pay":
         return void pay();
       case "start":
-        return void run("start work", () => detail.setStatus("in_progress"));
+        return void run(N_("start work"), () =>
+          detail.setStatus("in_progress"),
+        );
       case "quote":
         return setDialog("quote");
       case "decline":
@@ -276,21 +284,21 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         initialQuoteCents={order.quote_cents}
         currency={order.currency}
         onSubmit={({ quoteCents, dueAt }) =>
-          run("send the quote", () => detail.quote(quoteCents, dueAt))
+          run(N_("send the quote"), () => detail.quote(quoteCents, dueAt))
         }
       />
       <DeclineDialog
         open={dialog === "decline"}
         onOpenChange={(open) => setDialog(open ? "decline" : null)}
         onSubmit={({ reason, note }) =>
-          run("decline", () => detail.decline(reason, note || undefined))
+          run(N_("decline"), () => detail.decline(reason, note || undefined))
         }
       />
       <ShipDialog
         open={dialog === "ship"}
         onOpenChange={(open) => setDialog(open ? "ship" : null)}
         onSubmit={({ tracking }) =>
-          run("mark shipped", () =>
+          run(N_("mark shipped"), () =>
             detail.setStatus("shipped", tracking || undefined),
           )
         }
@@ -303,23 +311,26 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         }
         body={
           order.status === "quoted"
-            ? "The order will be cancelled and the designer notified."
+            ? t("The order will be cancelled and the designer notified.")
             : WITHDRAW_NOTE
         }
         confirmLabel={
-          order.status === "quoted" ? "Decline Quote" : "Cancel Request"
+          order.status === "quoted" ? t("Decline Quote") : t("Cancel Request")
         }
         destructive
-        onConfirm={() => run("cancel", () => detail.cancel())}
+        onConfirm={() => run(N_("cancel"), () => detail.cancel())}
       />
       <ConfirmDialog
         open={dialog === "confirm"}
         onOpenChange={(open) => setDialog(open ? "confirm" : null)}
         title={t("Confirm Delivery?")}
-        body={`This releases the payout to ${order.designer.username}. Only confirm once you have the order in hand.`}
-        confirmLabel="Confirm Delivery"
+        body={t(
+          "This releases the payout to {designer}. Only confirm once you have the order in hand.",
+          { designer: order.designer.username },
+        )}
+        confirmLabel={t("Confirm Delivery")}
         onConfirm={() =>
-          run("confirm delivery", () => detail.confirmDelivery())
+          run(N_("confirm delivery"), () => detail.confirmDelivery())
         }
       />
     </OrderPane>

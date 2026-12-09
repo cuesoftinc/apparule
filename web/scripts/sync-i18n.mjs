@@ -10,7 +10,9 @@ const webOnly = JSON.parse(
 );
 
 for (const lang of LANGS) {
-  const arb = JSON.parse(readFileSync(resolve(arbDir, `app_${lang}.arb`), "utf8"));
+  const arb = JSON.parse(
+    readFileSync(resolve(arbDir, `app_${lang}.arb`), "utf8"),
+  );
   const out = {};
   for (const [key, value] of Object.entries(arb)) {
     if (!key.startsWith("@")) out[key] = value;

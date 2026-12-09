@@ -16,6 +16,7 @@ import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { valueText } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type View = "front" | "side" | "back";
 const VIEWS: View[] = ["front", "side", "back"];
@@ -70,7 +71,7 @@ export function BodyPanel({
   onRetake,
   onEditHeight,
   refreshKey,
-  retakeLabel = "Retake",
+  retakeLabel = N_("Retake"),
   previewSlot,
 }: BodyPanelProps) {
   const t = useT();
@@ -79,7 +80,7 @@ export function BodyPanel({
   const bustName = values.bust !== undefined ? "bust" : "chest";
   const callouts = [
     {
-      label: bustName === "bust" ? "Bust" : "Chest",
+      label: bustName === "bust" ? tNow("Bust") : tNow("Chest"),
       cm: values[bustName],
       top: 54,
     },

@@ -21,6 +21,7 @@ import { DialogAction } from "./DialogAction";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export function CheckingDialog({
   open,
@@ -124,17 +125,26 @@ function problemCopy(
   const base = PROBLEM_COPY[kind];
   if (!who) return base;
   const swaps: Partial<Record<CaptureProblem["kind"], Partial<ProblemCopy>>> = {
-    network: { title: `Couldn’t upload ${who}’s photos` },
+    network: { title: tNow("Couldn’t upload {name}’s photos", { name: who }) },
     measuring: {
-      title: `Couldn’t measure ${who}’s photos`,
-      body: `${who}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.`,
+      title: tNow("Couldn’t measure {name}’s photos", { name: who }),
+      body: tNow(
+        "{name}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+        { name: who },
+      ),
     },
     results_unreachable: {
-      title: `Couldn’t get ${who}’s results`,
-      body: `${who}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.`,
+      title: tNow("Couldn’t get {name}’s results", { name: who }),
+      body: tNow(
+        "{name}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+        { name: who },
+      ),
     },
     server: {
-      body: `${who}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.`,
+      body: tNow(
+        "{name}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.",
+        { name: who },
+      ),
     },
     safety_unavailable: {
       body: N_(

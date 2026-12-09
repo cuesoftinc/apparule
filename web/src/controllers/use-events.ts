@@ -20,6 +20,7 @@ import type {
 import { useLoad } from "./use-load";
 import { useOnBlockChange } from "./block-events";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type EventFilter =
   | { kind: "all" }
@@ -196,9 +197,9 @@ export function useCreateEvent() {
             field: field === "title" || field === "starts_at" ? field : null,
             message:
               error.code === "event_in_past"
-                ? "Pick a time in the future"
+                ? tNow("Pick a time in the future")
                 : error.code === "validation_failed" && field === "title"
-                  ? "Add an event name"
+                  ? tNow("Add an event name")
                   : error.message,
           });
         } else if (error instanceof ApiError && error.status === 403) {
@@ -210,8 +211,8 @@ export function useCreateEvent() {
           setFailure({
             field: null,
             message: publish
-              ? "Couldn't publish this event"
-              : "Couldn't save this event",
+              ? tNow("Couldn't publish this event")
+              : tNow("Couldn't save this event"),
           });
         }
         return null;

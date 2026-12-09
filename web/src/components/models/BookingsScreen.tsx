@@ -29,11 +29,15 @@ import type { BookingSide, ModelBooking } from "@/models/entities/modelling";
 import { BookingStatePill, modelHref } from "./model-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export function bookingDates(b: Pick<ModelBooking, "starts_on" | "ends_on">) {
   return b.starts_on === b.ends_on
     ? labelYmd(b.starts_on)
-    : `${labelYmd(b.starts_on)} to ${labelYmd(b.ends_on)}`;
+    : tNow("{from} to {to}", {
+        from: labelYmd(b.starts_on),
+        to: labelYmd(b.ends_on),
+      });
 }
 
 function BookingRow({

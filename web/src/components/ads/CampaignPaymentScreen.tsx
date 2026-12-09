@@ -70,8 +70,8 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this payment")}
-            body="Check your connection and try again."
-            actionLabel="Try Again"
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
             onAction={reload}
           />
         </AdsState>
@@ -85,8 +85,10 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
-            body="It may have been removed, or it belongs to another account."
-            actionLabel="Back to Campaigns"
+            body={t(
+              "It may have been removed, or it belongs to another account.",
+            )}
+            actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
         </AdsState>
@@ -138,8 +140,8 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
             <AdsStateMessage
               kind="empty"
               title={t("Nothing to pay yet")}
-              body="You can pay once the review has passed."
-              actionLabel="See the Review"
+              body={t("You can pay once the review has passed.")}
+              actionLabel={t("See the Review")}
               actionHref={`${ADS_HOME}/${id}/review`}
             />
           </AdsState>

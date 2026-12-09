@@ -129,7 +129,7 @@ export function FeedView() {
         handlers={handlers}
         flashPostId={flashPostId}
         hasStoryRing={hasStoryRing}
-        errorTitle="Couldn't load suggested looks"
+        errorTitle={t("Couldn't load suggested looks")}
         testId="suggested"
         empty={null}
         hideEnd
@@ -182,7 +182,7 @@ export function FeedView() {
             handlers={handlers}
             flashPostId={flashPostId}
             hasStoryRing={hasStoryRing}
-            errorTitle="Couldn't load your feed"
+            errorTitle={t("Couldn't load your feed")}
             empty={
               tab === "for_you" ? (
                 <PageState className="md:mt-0">

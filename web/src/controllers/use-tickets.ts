@@ -18,6 +18,7 @@ import type {
 } from "@/models/entities/ticketing";
 import { useLoad } from "./use-load";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export const MAX_PER_ORDER = 6;
 export const VERIFY_POLL_MS = 800;
@@ -227,10 +228,10 @@ export function useTicketCheckout(event: EventItem | null) {
           code,
           message:
             code === "sold_out"
-              ? "Not enough tickets left"
+              ? tNow("Not enough tickets left")
               : code === "event_ended"
-                ? "This event has ended"
-                : "Couldn't buy these tickets",
+                ? tNow("This event has ended")
+                : tNow("Couldn't buy these tickets"),
         });
       }
     },

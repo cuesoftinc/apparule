@@ -205,7 +205,7 @@ export function DeleteAccountView({
               failed ? undefined : t("You have 30 days to change your mind.")
             }
             error={
-              failed ? "Couldn't delete your account. Try again." : undefined
+              failed ? t("Couldn't delete your account. Try again.") : undefined
             }
           >
             {({ id, describedBy }) => (

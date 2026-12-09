@@ -258,8 +258,8 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               kind="denied"
               icon={Lock}
               title={t("Only the host manages tickets")}
-              body="Open an event you host to set up its tickets."
-              actionLabel="My Events"
+              body={t("Open an event you host to set up its tickets.")}
+              actionLabel={t("My Events")}
               actionHref="/dashboard/events/mine"
             />
           </LiveState>
@@ -364,8 +364,8 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               bodyClassName="max-w-[280px]"
               kind={editor.state.offline ? "offline" : "error"}
               title={t("Couldn't load tiers")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={editor.reload}
             />
           ) : null}
@@ -375,8 +375,8 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               kind="empty"
               icon={Ticket}
               title={t("No tickets on sale")}
-              body="Add a tier to start selling. A free tier works too."
-              actionLabel="Add Tier"
+              body={t("Add a tier to start selling. A free tier works too.")}
+              actionLabel={t("Add Tier")}
               onAction={() => setDraft(NEW_DRAFT)}
             />
           ) : null}

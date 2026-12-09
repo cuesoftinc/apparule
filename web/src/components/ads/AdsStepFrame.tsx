@@ -70,8 +70,8 @@ export function AdsStepFrame({
         <AdsStateMessage
           kind={rate.status === "error" && rate.offline ? "offline" : "error"}
           title={ERROR_TITLES[index]}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={rate.status === "error" ? reloadRate : onRetry}
         />
       </StepState>
@@ -83,15 +83,17 @@ export function AdsStepFrame({
           <AdsStateMessage
             kind="denied"
             title={t("Ads aren’t available for your account")}
-            body="Ads are for accounts aged 18 and over."
+            body={t("Ads are for accounts aged 18 and over.")}
           />
         ) : (
           <AdsStateMessage
             kind="denied"
             icon={Megaphone}
             title={t("Ads are for designers and brands")}
-            body="Switch to a designer or brand account to promote your work."
-            actionLabel="Switch Account"
+            body={t(
+              "Switch to a designer or brand account to promote your work.",
+            )}
+            actionLabel={t("Switch Account")}
             actionHref="/dashboard/settings"
           />
         )}

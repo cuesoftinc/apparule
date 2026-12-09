@@ -54,7 +54,9 @@ export function StudioView() {
           <SettingsRow
             icon={Sparkles}
             title={t("Become a Designer")}
-            subtitle="Become a designer to post looks, take orders and go live."
+            subtitle={t(
+              "Become a designer to post looks, take orders and go live.",
+            )}
             href="/dashboard/settings/designer"
           />
         ) : (
@@ -64,7 +66,7 @@ export function StudioView() {
               <SettingsRow
                 icon={Shirt}
                 title={t("Post a Look")}
-                subtitle="Upload photos of a new look"
+                subtitle={t("Upload photos of a new look")}
                 href="/dashboard/create"
               />
             ) : null}
@@ -72,7 +74,7 @@ export function StudioView() {
               <SettingsRow
                 icon={SquarePlay}
                 title={t("Post a Reel")}
-                subtitle="Record or upload a short video"
+                subtitle={t("Record or upload a short video")}
                 onClick={creators.openReel}
               />
             ) : null}
@@ -80,7 +82,7 @@ export function StudioView() {
               <SettingsRow
                 icon={Radio}
                 title={t("Go Live")}
-                subtitle="Show a look on a live runway"
+                subtitle={t("Show a look on a live runway")}
                 href="/dashboard/live/go"
               />
             ) : null}
@@ -88,19 +90,19 @@ export function StudioView() {
             <SettingsRow
               icon={Users}
               title={t("Client Book")}
-              subtitle="Your clients, their measurements and orders"
+              subtitle={t("Your clients, their measurements and orders")}
               href="/dashboard/studio/clients"
             />
             <SettingsRow
               icon={Wallet}
               title={t("Earnings & Payouts")}
-              subtitle="Payouts and what is in escrow"
+              subtitle={t("Payouts and what is in escrow")}
               href="/dashboard/earnings"
             />
             <SettingsRow
               icon={Calendar}
               title={t("Shows and Events")}
-              subtitle="Runways, fashion weeks and events"
+              subtitle={t("Runways, fashion weeks and events")}
               href="/dashboard/events"
             />
           </>

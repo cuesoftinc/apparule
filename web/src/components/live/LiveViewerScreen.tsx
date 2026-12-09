@@ -44,6 +44,7 @@ import {
 } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const RUNWAYS = "/dashboard/live";
 const BACK = { label: N_("Back to runways"), href: RUNWAYS };
@@ -458,7 +459,10 @@ function Upcoming({ stream }: { stream: LiveStream }) {
     }
   });
   const when = stream.scheduled_at
-    ? `${formatDay(stream.scheduled_at)} at ${formatClock(stream.scheduled_at)}`
+    ? tNow("{day} at {clock}", {
+        day: formatDay(stream.scheduled_at),
+        clock: formatClock(stream.scheduled_at),
+      })
     : null;
   return (
     <StatePage
@@ -476,10 +480,13 @@ function Upcoming({ stream }: { stream: LiveStream }) {
         })}
         body={
           when
-            ? `The runway show starts ${when}. We will remind you when it begins.`
-            : "We will remind you when it begins."
+            ? t(
+                "The runway show starts {when}. We will remind you when it begins.",
+                { when: when },
+              )
+            : t("We will remind you when it begins.")
         }
-        actionLabel={reminded ? "Reminder Set" : "Remind Me"}
+        actionLabel={reminded ? t("Reminder Set") : t("Remind Me")}
         onAction={() => {
           const next = !reminded;
           setReminded(next);
@@ -494,8 +501,8 @@ function Upcoming({ stream }: { stream: LiveStream }) {
           showToast({
             kind: "success",
             message: next
-              ? "We'll remind you when it begins"
-              : "Reminder removed",
+              ? tNow("We'll remind you when it begins")
+              : tNow("Reminder removed"),
           });
         }}
       />
@@ -542,8 +549,8 @@ export function LiveViewerScreen({ id }: { id: string }) {
           kind="empty"
           icon={Check}
           title={t("This live has ended")}
-          body="You can watch the replay once the host posts it."
-          actionLabel="Back to Runways"
+          body={t("You can watch the replay once the host posts it.")}
+          actionLabel={t("Back to Runways")}
           actionHref={RUNWAYS}
         />
       </StatePage>
@@ -562,8 +569,10 @@ export function LiveViewerScreen({ id }: { id: string }) {
           kind="denied"
           icon={Lock}
           title={t("This stream isn't available")}
-          body="It may have ended, or the host has stopped sharing it with you."
-          actionLabel="Browse Runways"
+          body={t(
+            "It may have ended, or the host has stopped sharing it with you.",
+          )}
+          actionLabel={t("Browse Runways")}
           actionHref={RUNWAYS}
         />
       </StatePage>
@@ -575,8 +584,8 @@ export function LiveViewerScreen({ id }: { id: string }) {
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
         title={t("Couldn't load this live")}
-        body="Check your connection and try again."
-        actionLabel="Try Again"
+        body={t("Check your connection and try again.")}
+        actionLabel={t("Try Again")}
         onAction={retry}
       />
     </StatePage>

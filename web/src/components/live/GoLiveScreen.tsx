@@ -152,8 +152,9 @@ function LookDialog({
   );
 }
 
-const HELPER =
-  "Streams last up to 4 hours and end after 5 minutes with no signal.";
+const HELPER = N_(
+  "Streams last up to 4 hours and end after 5 minutes with no signal.",
+);
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
 function FormSkeleton() {
@@ -222,10 +223,12 @@ export function GoLiveScreen() {
             }
             body={
               access === "minor"
-                ? "You can still watch and comment."
-                : "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment."
+                ? t("You can still watch and comment.")
+                : t(
+                    "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment.",
+                  )
             }
-            actionLabel="Browse Runways"
+            actionLabel={t("Browse Runways")}
             actionHref="/dashboard/live"
           />
         </PageState>
@@ -314,7 +317,9 @@ export function GoLiveScreen() {
                   value={title}
                   maxLength={120}
                   error={
-                    missingTitle && title.trim() === "" ? "Add a title" : null
+                    missingTitle && title.trim() === ""
+                      ? t("Add a title")
+                      : null
                   }
                   onChange={(e) => {
                     setTitle(e.target.value);

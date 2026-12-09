@@ -139,7 +139,7 @@ class ReviewsEntry extends ConsumerWidget {
     final type = context.appType;
     return switch (ref.watch(reviewsProvider(scope))) {
       AsyncData(:final value) => Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: AppTapArea(
           onPressed: () => unawaited(
             showReviewsSheet(context, scope: scope, designerName: designerName),
@@ -179,7 +179,7 @@ class ReviewsEntry extends ConsumerWidget {
       _ => const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Align(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: AppBone(height: 16, width: 140),
         ),
       ),

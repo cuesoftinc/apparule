@@ -3,7 +3,8 @@
 
 import { CURRENCIES, type CurrencyInfo } from "@/lib/currencies.generated";
 import type { FxTable } from "@/models/entities/fx";
-import { activeLocale, isEnglish } from "@/i18n/active";
+import { activeLocale, isEnglish, pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 export interface MoneyOptions {
   /** Two currencies sharing a symbol on one screen: US$, CA$, A$ instead of a bare $. */
@@ -187,7 +188,7 @@ export function formatCm(valueCm: number, unit: "cm" | "in" = "in"): string {
     const inches = valueCm / CM_PER_IN;
     return `${inches.toFixed(1)} in`;
   }
-  return `${valueCm.toFixed(1)} cm`;
+  return tNow("{cm} cm", { cm: valueCm.toFixed(1) });
 }
 
 /** Compact social counts ("12.4k followers", IG-style — Figma 182:969). */
@@ -343,12 +344,12 @@ export function formatEventStart(iso: string): string {
       minute: d.getMinutes() === 0 ? undefined : "2-digit",
     }).format(d)}`;
   }
-  const day = new Intl.DateTimeFormat("en-GB", {
+  const day = new Intl.DateTimeFormat(pickLocale("en-GB"), {
     weekday: "short",
     day: "numeric",
     month: "short",
   }).format(d);
-  const time = new Intl.DateTimeFormat("en-US", {
+  const time = new Intl.DateTimeFormat(pickLocale("en-US"), {
     hour: "numeric",
     minute: d.getMinutes() === 0 ? undefined : "2-digit",
   }).format(d);

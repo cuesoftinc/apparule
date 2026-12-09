@@ -11,6 +11,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useSyncExternalStore,
   useState,
   type ReactNode,
 } from "react";
@@ -86,6 +87,13 @@ function readPick(): Locale | null {
   }
 }
 
+const pickListeners = new Set<() => void>();
+function subscribePick(listener: () => void): () => void {
+  pickListeners.add(listener);
+  return () => pickListeners.delete(listener);
+}
+const noSubscription = () => () => undefined;
+
 function writePick(locale: Locale | null): void {
   try {
     if (locale) window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
@@ -96,6 +104,7 @@ function writePick(locale: Locale | null): void {
   document.cookie = locale
     ? `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`
     : `${LOCALE_COOKIE}=; path=/; max-age=0; samesite=lax`;
+  pickListeners.forEach((listener) => listener());
 }
 
 /** `initial` is what the server chose from the cookie or Accept-Language. */
@@ -108,22 +117,24 @@ export function I18nProvider({
   initialPicked?: Locale | null;
   children: ReactNode;
 }) {
-  const [picked, setPicked] = useState<Locale | null>(initialPicked);
-  const [locale, setLocaleState] = useState<Locale>(initial);
+  // A pick kept on this device wins over the server's guess; with none, the
+  // browser's own language list decides.
+  const picked = useSyncExternalStore(
+    subscribePick,
+    readPick,
+    () => initialPicked,
+  );
+  const device = useSyncExternalStore(
+    noSubscription,
+    () => negotiate(navigator.languages),
+    () => initial,
+  );
+  const locale = picked ?? device;
   const [messages, setMessages] = useState<Messages>(ENGLISH);
   // A screen that shows a marked constant (N_) without asking for `t` would
   // keep its old text when the language changes, so the tree starts afresh.
   const [epoch, setEpoch] = useState(0);
   const shown = useRef<Messages>(ENGLISH);
-
-  // A pick kept on this device wins over the server's guess; with none, the
-  // browser's own language list decides.
-  useEffect(() => {
-    const stored = readPick();
-    const next = stored ?? negotiate(navigator.languages);
-    setPicked(stored);
-    setLocaleState(next);
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -143,8 +154,6 @@ export function I18nProvider({
 
   const setLocale = useCallback((next: Locale | null) => {
     writePick(next);
-    setPicked(next);
-    setLocaleState(next ?? negotiate(navigator.languages));
   }, []);
 
   const value = useMemo<I18n>(

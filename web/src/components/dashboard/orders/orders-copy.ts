@@ -1,9 +1,11 @@
 // Order copy and rules the Orders panes share (Figma Web 06): filters, the
 // status banner per state and role, the actions per state and role, and the
 // timeline labels.
+import { ORDER_STATUSES } from "@/models/entities/order";
 import type { CommissionRequest, OrderStatus } from "@/models";
 import { formatMoney } from "@/lib/format";
-import { N_ } from "@/i18n/marker";
+import { N_, translateMarked } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type OrdersRole = "customer" | "designer";
 export type OrdersFilter = "all" | "in_progress" | "completed";
@@ -30,11 +32,17 @@ export function matchesFilter(
   return filter === "completed" ? done : !done;
 }
 
-export function statusLabel(status: string): string {
-  return status
+const statusWords = (status: string): string =>
+  status
     .split("_")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
+
+// Every order status, so its label has catalog text.
+ORDER_STATUSES.forEach((status) => N_(statusWords(status)));
+
+export function statusLabel(status: string): string {
+  return translateMarked(statusWords(status));
 }
 
 export const HAPPY_PATH: OrderStatus[] = [
@@ -66,7 +74,9 @@ export function bannerFor(
         return {
           icon: "bell",
           title: N_("Waiting for a quote"),
-          line: `${designer} usually replies within a day.`,
+          line: tNow("{name} usually replies within a day.", {
+            name: designer,
+          }),
         };
       case "quoted":
         return {
@@ -78,13 +88,19 @@ export function bannerFor(
         return {
           icon: "check",
           title: N_("Payment received"),
-          line: `Your payment is held until you receive your order. ${designer} will start your outfit soon.`,
+          line: tNow(
+            "Your payment is held until you receive your order. {name} will start your outfit soon.",
+            { name: designer },
+          ),
         };
       case "in_progress":
         return {
           icon: "bell",
           title: N_("In progress"),
-          line: `Your payment is held until you receive your order. ${designer} is making your outfit.`,
+          line: tNow(
+            "Your payment is held until you receive your order. {name} is making your outfit.",
+            { name: designer },
+          ),
         };
       case "shipped":
         return {
@@ -99,8 +115,8 @@ export function bannerFor(
           icon: "check",
           title: N_("Delivered"),
           line: order.reviewed
-            ? "Thanks for your review."
-            : "Your payment went to the designer. How was your order?",
+            ? tNow("Thanks for your review.")
+            : tNow("Your payment went to the designer. How was your order?"),
         };
       case "disputed":
         return {
@@ -120,7 +136,7 @@ export function bannerFor(
         return {
           icon: "alert",
           title: N_("Request declined"),
-          line: `${designer} can't take this one.`,
+          line: tNow("{designer} can't take this one.", { designer: designer }),
         };
       case "cancelled":
         return {
@@ -143,7 +159,7 @@ export function bannerFor(
       return {
         icon: "bell",
         title: N_("Quote sent"),
-        line: `Waiting for ${customer} to pay.`,
+        line: tNow("Waiting for {customer} to pay.", { customer: customer }),
       };
     case "paid":
       return {
@@ -163,7 +179,10 @@ export function bannerFor(
       return {
         icon: "bell",
         title: N_("On its way"),
-        line: `Waiting for ${customer} to confirm delivery. The held payment releases when they do, or 14 days after shipping.`,
+        line: tNow(
+          "Waiting for {customer} to confirm delivery. The held payment releases when they do, or 14 days after shipping.",
+          { customer: customer },
+        ),
       };
     case "delivered":
       return {
@@ -183,7 +202,9 @@ export function bannerFor(
       return {
         icon: "check",
         title: N_("Refund issued"),
-        line: `The payment was returned to ${customer}.`,
+        line: tNow("The payment was returned to {customer}.", {
+          customer: customer,
+        }),
       };
     case "declined":
       return {
@@ -195,7 +216,9 @@ export function bannerFor(
       return {
         icon: "alert",
         title: N_("Request cancelled"),
-        line: `${customer} cancelled this request.`,
+        line: tNow("{customer} cancelled this request.", {
+          customer: customer,
+        }),
       };
   }
 }
@@ -225,8 +248,11 @@ export function actionsFor(
   order: CommissionRequest,
   role: OrdersRole,
 ): OrderAction[] {
-  const other = role === "customer" ? "Designer" : "Customer";
-  const message: OrderAction = { key: "message", label: `Message ${other}` };
+  const other = role === "customer" ? tNow("Designer") : tNow("Customer");
+  const message: OrderAction = {
+    key: "message",
+    label: tNow("Message {other}", { other: other }),
+  };
   if (role === "customer") {
     switch (order.status) {
       case "requested":
@@ -237,7 +263,11 @@ export function actionsFor(
             ? ` ${formatMoney(order.quote_cents, order.currency)}`
             : "";
         return [
-          { key: "pay", label: `Pay${price}`, primary: true },
+          {
+            key: "pay",
+            label: tNow("Pay{price}", { price: price }),
+            primary: true,
+          },
           { key: "reject", label: N_("Decline Quote") },
         ];
       }

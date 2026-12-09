@@ -7,33 +7,34 @@ import {
 } from "@/components/ui/QCHintChip";
 import type { CapturePose } from "@/controllers/use-capture";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const QC_TITLE: Record<QcFailCode, string> = {
-  no_body: "We can't see you",
-  multiple_bodies: "More than one person in frame",
-  partial_body: "Whole body not in frame",
-  undecodable_image: "That photo couldn't be read",
-  low_resolution: "The photo is too small",
-  poor_lighting: "The light is too harsh",
-  blurry: "The photo is blurry",
-  not_frontal: "Not facing the camera",
-  not_side_profile: "Not a side view",
-  camera_tilt: "The camera is tilted",
-  arms_position: "Arms are hiding your waist line",
-  too_far: "Too far from the camera",
-  not_measurable: "We couldn't read your body",
-  refused_unsafe: "It didn't pass the safety check",
+  no_body: N_("We can't see you"),
+  multiple_bodies: N_("More than one person in frame"),
+  partial_body: N_("Whole body not in frame"),
+  undecodable_image: N_("That photo couldn't be read"),
+  low_resolution: N_("The photo is too small"),
+  poor_lighting: N_("The light is too harsh"),
+  blurry: N_("The photo is blurry"),
+  not_frontal: N_("Not facing the camera"),
+  not_side_profile: N_("Not a side view"),
+  camera_tilt: N_("The camera is tilted"),
+  arms_position: N_("Arms are hiding your waist line"),
+  too_far: N_("Too far from the camera"),
+  not_measurable: N_("We couldn't read your body"),
+  refused_unsafe: N_("It didn't pass the safety check"),
 };
 
 /** The titles that say "you" or "your", naming the client instead. */
 function clientTitle(code: QcFailCode, who: string): string | undefined {
   switch (code) {
     case "no_body":
-      return `We can't see ${who}`;
+      return tNow("We can't see {who}", { who: who });
     case "arms_position":
-      return `Arms are hiding ${who}’s waist line`;
+      return tNow("Arms are hiding {who}’s waist line", { who: who });
     case "not_measurable":
-      return `We couldn't read ${who}’s body`;
+      return tNow("We couldn't read {who}’s body", { who: who });
     default:
       return undefined;
   }
@@ -43,17 +44,19 @@ function clientTitle(code: QcFailCode, who: string): string | undefined {
 function clientGuidance(code: QcFailCode, pose: CapturePose): string {
   switch (code) {
     case "no_body":
-      return "Make sure their whole body is visible";
+      return tNow("Make sure their whole body is visible");
     case "multiple_bodies":
-      return "Make sure they're alone in frame";
+      return tNow("Make sure they're alone in frame");
     case "not_side_profile":
-      return "Turn their right side to the camera";
+      return tNow("Turn their right side to the camera");
     case "arms_position":
       return pose === "side"
-        ? "Let their arms hang relaxed at their sides"
-        : "Keep arms slightly away from their body";
+        ? tNow("Let their arms hang relaxed at their sides")
+        : tNow("Keep arms slightly away from their body");
     case "not_measurable":
-      return "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background";
+      return tNow(
+        "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background",
+      );
     default:
       return qcGuidance(code, pose);
   }
@@ -118,7 +121,9 @@ export function qcRows(
   const guidance = who
     ? clientGuidance(code, failure.pose)
     : qcGuidance(code, failure.pose);
-  const retake = both ? "both photos" : `the ${failure.pose} photo`;
+  const retake = both
+    ? tNow("both photos")
+    : tNow(failure.pose === "front" ? "the front photo" : "the side photo");
   rows.push({
     key: `${failure.pose}-fail`,
     status: "fail",
@@ -128,7 +133,10 @@ export function qcRows(
         ? failure.guidance
         : COMPLETE_GUIDANCE.has(code)
           ? guidance
-          : `${guidance}, then upload ${retake} again.`,
+          : tNow("{guidance}, then upload {retake} again.", {
+              guidance,
+              retake,
+            }),
     trailing: both ? "Both photos" : POSE_TRAILING[failure.pose],
   });
   return rows;

@@ -117,7 +117,7 @@ export function Body3D({
   if (load.state === "error") {
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
-        <Banner tone="warn" actionLabel="Retry" onAction={retry}>
+        <Banner tone="warn" actionLabel={t("Retry")} onAction={retry}>
           {t("Your 3D body could not be loaded.")}
         </Banner>
       </div>

@@ -6,10 +6,11 @@
 // browser's own (scripts/check-boundaries.mjs fails the build on one).
 import clsx from "clsx";
 import { X } from "lucide-react";
+import { N_ } from "@/i18n/marker";
 
 export function SearchClearButton({
   onClear,
-  label = "Clear search",
+  label = N_("Clear search"),
   size = 20,
   className,
 }: {

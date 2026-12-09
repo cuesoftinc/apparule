@@ -101,9 +101,11 @@ export const KEPT_NOTE = Object.values(KEPT)
 export const KEPT_ANCHOR = "kept-heading";
 
 /** How long saved capture photos are kept; the app's privacyRetentionBody opens with it. */
-export const CAPTURE_PHOTOS_NOTE =
-  "Capture photos are deleted automatically 30 days after a session is saved.";
+export const CAPTURE_PHOTOS_NOTE = N_(
+  "Capture photos are deleted automatically 30 days after a session is saved.",
+);
 
 /** What withdrawing a request does to its measurement copy; the app's withdrawSheetBody. */
-export const WITHDRAW_NOTE =
-  "The designer will be notified and your snapshot deleted after 30 days.";
+export const WITHDRAW_NOTE = N_(
+  "The designer will be notified and your snapshot deleted after 30 days.",
+);

@@ -203,8 +203,12 @@ class ReviewCard extends StatelessWidget {
           if (review.reply case final reply?)
             Container(
               key: const ValueKey<String>('review-reply'),
-              margin: const EdgeInsets.only(left: AppSpaceTokens.s16),
-              padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+              margin: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s16,
+              ),
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s12,
+              ),
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(color: colors.lineStrong, width: 2),

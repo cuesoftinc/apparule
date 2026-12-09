@@ -22,6 +22,7 @@ import { daysBetween, labelYmd, ymd } from "./calendar-days";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { stepHref } from "./StepRail";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function BudgetStep() {
   const t = useT();
@@ -59,24 +60,28 @@ export function BudgetStep() {
     budgetText === ""
       ? null
       : budget === null
-        ? "Enter an amount"
+        ? tNow("Enter an amount")
         : budget < minMinor
-          ? `Enter at least ${formatAmountPlain(minMinor, draft.currency)}`
+          ? tNow("Enter at least {amountPlain}", {
+              amountPlain: formatAmountPlain(minMinor, draft.currency),
+            })
           : null;
   const run = daysBetween(draft.startDate, draft.endDate);
   const datesError =
     draft.startDate < today
-      ? "Pick a start day from today"
+      ? tNow("Pick a start day from today")
       : run < 1
-        ? "The end day comes after the start day"
+        ? tNow("The end day comes after the start day")
         : run > MAX_RUN_DAYS
-          ? `A campaign runs up to ${MAX_RUN_DAYS} days`
+          ? tNow("A campaign runs up to {mAXRUNDAYS} days", {
+              mAXRUNDAYS: MAX_RUN_DAYS,
+            })
           : null;
   // No currency is known yet: the person picks one before any amount.
   const priced = draft.currency !== "";
   const currencyLabel = priced
     ? currencyFieldLabel(draft.currency)
-    : "Choose a currency";
+    : tNow("Choose a currency");
   const valid =
     priced &&
     budget !== null &&
@@ -94,7 +99,9 @@ export function BudgetStep() {
           className="mt-2"
           label={t("Currency")}
           value={currencyLabel}
-          ariaLabel={`Currency, ${currencyLabel}`}
+          ariaLabel={t("Currency, {currencyLabel}", {
+            currencyLabel: currencyLabel,
+          })}
           onOpen={() => setDialog("currency")}
         />
         {priced ? (

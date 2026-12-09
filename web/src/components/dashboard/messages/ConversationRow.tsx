@@ -12,6 +12,7 @@ import { ShoppingBag } from "lucide-react";
 import type { InboxItem } from "@/models";
 import { Face, UnreadDot, formatInboxAge } from "./parts";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function inboxHref(item: InboxItem): string {
   return item.kind === "order"
@@ -92,7 +93,8 @@ export function ConversationRow({
 }: ConversationRowProps) {
   const t = useT();
   const unread = item.unread > 0;
-  const tag = item.kind === "order" ? "Order" : request ? "Request" : null;
+  const tag =
+    item.kind === "order" ? tNow("Order") : request ? tNow("Request") : null;
   return (
     <Link
       href={inboxHref(item)}

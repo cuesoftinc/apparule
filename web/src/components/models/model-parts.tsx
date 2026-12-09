@@ -18,6 +18,7 @@ import type {
 } from "@/models/entities/modelling";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
 
 export const MODEL_GRID = `${PICTURE_GRID} grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
@@ -89,7 +90,7 @@ export function ModelGridSkeleton({ count = 10 }: { count?: number }) {
   );
 }
 
-const KIND_LABEL = { walk: "Walk", shoot: "Shoot" } as const;
+const KIND_LABEL = { walk: N_("Walk"), shoot: N_("Shoot") } as const;
 
 /** One portfolio entry as a 3:4 tile with its kind, title and date. */
 export function PortfolioTile({
@@ -104,7 +105,7 @@ export function PortfolioTile({
 }) {
   const t = useT();
   const date = new Date(`${item.occurred_on}T00:00:00`).toLocaleDateString(
-    "en-GB",
+    pickLocale("en-GB"),
     { month: "short", year: "numeric" },
   );
   const shape = clsx(

@@ -159,10 +159,10 @@ export function StoryEditScreen({
             }
             body={
               video
-                ? "Pick another video or try again."
-                : "Pick another photo or try again."
+                ? t("Pick another video or try again.")
+                : t("Pick another photo or try again.")
             }
-            actionLabel="Try Again"
+            actionLabel={t("Try Again")}
             onAction={onRetry}
             primary
             className="py-[54px]"

@@ -4,7 +4,7 @@
 // sizes, city, whether bookings are open, and the portfolio list with Add and
 // Remove. A model-role switch off sends the account to Settings to turn it on.
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CalendarDays, Camera, Plus } from "lucide-react";
 import { labelYmd, ymd } from "@/components/ads/calendar-days";
 import {
@@ -157,7 +157,9 @@ function AddItemDialog({
       setProgress(null);
     }
   }
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setPicture(null);
       setUploadError(null);
@@ -165,7 +167,7 @@ function AddItemDialog({
       setTitle("");
       setDay(ymd(new Date()));
     }
-  }, [open]);
+  }
   return (
     <>
       <Sheet
@@ -212,7 +214,7 @@ function AddItemDialog({
             }
             progress={progress ?? 0}
             errorMessage={uploadError ?? undefined}
-            errorHint="JPEG, PNG or WebP, 10 MB at most"
+            errorHint={t("JPEG, PNG or WebP, 10 MB at most")}
             fileLabel={picture?.name}
             onFiles={(files) => void pick(files.slice(0, 1))}
           />
@@ -265,19 +267,20 @@ export function ModelEditorScreen() {
   const { showToast } = useToasts();
   const editor = useMyModelProfile();
   const { state } = editor;
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [edited, setDraft] = useState<Draft | null>(null);
+  const draft =
+    edited ?? (state.status === "ready" ? draftOf(state.data) : null);
   const [adding, setAdding] = useState(false);
-
-  useEffect(() => {
-    if (state.status === "ready") setDraft((d) => d ?? draftOf(state.data));
-  }, [state]);
 
   const back = {
     label: N_("Back to Models"),
     onBack: () => router.push("/dashboard/models"),
   };
   const set = (patch: Partial<Draft>) =>
-    setDraft((d) => (d ? { ...d, ...patch } : d));
+    setDraft((d) => {
+      const base = d ?? draft;
+      return base ? { ...base, ...patch } : base;
+    });
 
   if (state.status === "denied" || state.status === "error") {
     const needsRole = state.status === "denied";

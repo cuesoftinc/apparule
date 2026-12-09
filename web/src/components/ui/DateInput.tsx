@@ -24,6 +24,7 @@ import {
 } from "date-fns";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface DateInputProps {
   value: Date | null;
@@ -45,10 +46,10 @@ export function DateInput({
   onChange,
   minDate,
   softMinDate,
-  softWarning = "That's earlier than the designer's stated turnaround",
+  softWarning = N_("That's earlier than the designer's stated turnaround"),
   error,
   disabled,
-  placeholder = "Pick a date",
+  placeholder = N_("Pick a date"),
   className,
   ...rest
 }: DateInputProps) {

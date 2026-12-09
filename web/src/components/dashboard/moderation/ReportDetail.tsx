@@ -27,6 +27,7 @@ import {
 } from "./labels";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -56,7 +57,7 @@ function ContextRow({ title, body }: { title: string; body: string }) {
 function Subject({ report }: { report: Report }) {
   const t = useT();
   const p = report.subject_preview;
-  const name = p.author_display_name ?? p.author_username ?? "Unknown";
+  const name = p.author_display_name ?? p.author_username ?? tNow("Unknown");
   if (p.thumb_url) {
     const price =
       p.price_cents != null && p.currency

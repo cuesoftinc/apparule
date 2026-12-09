@@ -61,8 +61,10 @@ export function BroadcastScreen({ id }: { id: string }) {
           icon={Radio}
           className="my-auto"
           title={t("Live is for designers and organisers")}
-          body="Designer and organiser accounts aged 18 and over can go live. You can still watch and comment."
-          actionLabel="Browse Runways"
+          body={t(
+            "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment.",
+          )}
+          actionLabel={t("Browse Runways")}
           actionHref="/dashboard/live"
         />
       </LiveColumn>

@@ -7,11 +7,12 @@ import clsx from "clsx";
 import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function PaneHeader({
   title,
   onBack,
-  backLabel = "Back",
+  backLabel = N_("Back"),
   hideBackOnWide = false,
   headingLevel = 2,
 }: {

@@ -8,6 +8,8 @@ import type {
   AdStatus,
 } from "@/models/entities/ads";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 /** ₦12,500.00: every minor digit shown, for the summary and receipt lines. */
 export function formatMoneyExact(minor: number, currency: string): string {
@@ -32,7 +34,7 @@ export function formatImpressions(value: number): string {
   if (value >= 1000 && value % 1000 === 0 && value < 10_000) {
     return `${value / 1000}k`;
   }
-  return value.toLocaleString("en-US");
+  return value.toLocaleString(pickLocale("en-US"));
 }
 
 /** Currency picker names; the code is the key, never a displayed literal. */
@@ -58,14 +60,14 @@ export function currencyRowTitle(code: string): string {
 }
 
 export const CTA_LABELS: Record<AdCta, string> = {
-  view_look: "Shop the Look",
-  request_look: "Request This Look",
-  view_profile: "View Profile",
+  view_look: N_("Shop the Look"),
+  request_look: N_("Request This Look"),
+  view_profile: N_("View Profile"),
 };
 
 export const PLACEMENT_LABELS: Record<string, string> = {
-  feed: "Feed",
-  story: "Stories",
+  feed: N_("Feed"),
+  story: N_("Stories"),
 };
 
 /** "Feed and Stories" */
@@ -161,7 +163,10 @@ export function formatDateSpan(startIso: string, endIso: string): string {
   const start = sameMonth
     ? String(s.getUTCDate())
     : `${s.getUTCDate()} ${MONTHS[s.getUTCMonth()]}`;
-  return `${start} to ${formatDayMonthYear(endIso)}`;
+  return tNow("{from} to {to}", {
+    from: start,
+    to: formatDayMonthYear(endIso),
+  });
 }
 
 /** "09:00" (UTC wall clock) */
@@ -176,15 +181,22 @@ export function campaignMeta(c: AdCampaign): string {
   switch (c.status) {
     case "scheduled":
     case "approved":
-      return `Starts ${formatDayMonth(c.starts_at)}`;
+      return tNow("Starts {dayMonth}", {
+        dayMonth: formatDayMonth(c.starts_at),
+      });
     case "in_review":
-      return "Checking · up to 1 day";
+      return tNow("Checking · up to 1 day");
     case "rejected":
-      return "Needs changes";
+      return tNow("Needs changes");
     case "budget_used":
-      return `${formatMoney(c.spent_minor, c.currency)} spent`;
+      return tNow("{money} spent", {
+        money: formatMoney(c.spent_minor, c.currency),
+      });
     default:
-      return `${formatMoney(c.spent_minor, c.currency)} of ${formatMoney(c.budget_minor, c.currency)}`;
+      return tNow("{index} of {total}", {
+        index: formatMoney(c.spent_minor, c.currency),
+        total: formatMoney(c.budget_minor, c.currency),
+      });
   }
 }
 
@@ -206,7 +218,7 @@ export function remainderMinor(
 /** 12,500 or 937.50: the figure without its symbol, for a field's caption. */
 export function formatAmountPlain(minor: number, currency: string): string {
   const exponent = currencyExponent(currency);
-  return (minor / 10 ** exponent).toLocaleString("en-US", {
+  return (minor / 10 ** exponent).toLocaleString(pickLocale("en-US"), {
     minimumFractionDigits: 0,
     maximumFractionDigits: exponent,
   });

@@ -177,8 +177,8 @@ function WeekPane({
           kind={state.offline ? "offline" : "error"}
           className="my-auto"
           title={t("Couldn't load this fashion week")}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={onRetry}
         />
       ) : null}
@@ -189,8 +189,8 @@ function WeekPane({
           icon={Calendar}
           className="my-auto"
           title={t("This fashion week isn't listed")}
-          body="It may have been removed."
-          actionLabel="Browse Fashion Weeks"
+          body={t("It may have been removed.")}
+          actionLabel={t("Browse Fashion Weeks")}
           actionHref={HOME}
         />
       ) : null}
@@ -209,8 +209,10 @@ function WeekPane({
               icon={Calendar}
               className="mt-16 md:my-auto"
               title={t("No runways or events yet")}
-              body="Designers add their shows here as the dates get closer."
-              actionLabel="Browse Events"
+              body={t(
+                "Designers add their shows here as the dates get closer.",
+              )}
+              actionLabel={t("Browse Events")}
               actionHref="/dashboard/events"
             />
           ) : (
@@ -257,7 +259,7 @@ function WeekPane({
               >
                 <SectionHead
                   title={t("Events")}
-                  actionLabel="See All"
+                  actionLabel={t("See All")}
                   href={`/dashboard/events?week=${week.slug}`}
                 />
                 {week.events && week.events.length > 0 ? (
@@ -357,8 +359,8 @@ export function FashionWeeksScreen({
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
               title={t("Couldn't load fashion weeks")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={list.reload}
             />
           </LiveState>
@@ -370,8 +372,10 @@ export function FashionWeeksScreen({
               kind="empty"
               icon={Calendar}
               title={t("No fashion weeks listed yet")}
-              body="We are adding Nigerian and African fashion weeks. Check back soon."
-              actionLabel="Browse Events"
+              body={t(
+                "We are adding Nigerian and African fashion weeks. Check back soon.",
+              )}
+              actionLabel={t("Browse Events")}
               actionHref="/dashboard/events"
             />
           </LiveState>
@@ -383,8 +387,8 @@ export function FashionWeeksScreen({
               kind="empty"
               icon={Calendar}
               title={t("No fashion weeks match this filter")}
-              body="Try another country, or see every week."
-              actionLabel="Show All Fashion Weeks"
+              body={t("Try another country, or see every week.")}
+              actionLabel={t("Show All Fashion Weeks")}
               onAction={() => setFilter("all")}
             />
           </LiveState>
@@ -414,8 +418,8 @@ export function FashionWeeksScreen({
                   kind={list.state.offline ? "offline" : "error"}
                   className="mt-16"
                   title={t("Couldn't load fashion weeks")}
-                  body="Check your connection and try again."
-                  actionLabel="Try Again"
+                  body={t("Check your connection and try again.")}
+                  actionLabel={t("Try Again")}
                   onAction={list.reload}
                 />
               ) : null}

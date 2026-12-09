@@ -5,6 +5,7 @@
 // arrow keys; hover, pressed and focus states.
 import { useRef } from "react";
 import clsx from "clsx";
+import { N_ } from "@/i18n/marker";
 
 export interface FeedTabOption<T extends string> {
   key: T;
@@ -15,7 +16,7 @@ export function FeedTabs<T extends string>({
   tabs,
   value,
   onChange,
-  label = "Feed",
+  label = N_("Feed"),
   className,
 }: {
   tabs: readonly FeedTabOption<T>[];

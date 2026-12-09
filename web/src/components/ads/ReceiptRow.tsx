@@ -9,14 +9,15 @@ import { formatVatRate } from "@/lib/ads-vat";
 import type { AdReceipt } from "@/models/entities/ads";
 import { formatDayMonthYear } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 /** "VAT 7.5% included" or the zero-rated reason. */
 export function receiptVatNote(receipt: AdReceipt): string {
   const rate = receipt.vat_rate_bp;
   if (rate === undefined) return "";
   return rate === 0
-    ? "VAT 0% (zero-rated)"
-    : `VAT ${formatVatRate(rate)} included`;
+    ? tNow("VAT 0% (zero-rated)")
+    : tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
 }
 
 // From 1024 the receipts read as a table: the campaign, the date, the

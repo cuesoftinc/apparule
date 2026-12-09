@@ -17,6 +17,7 @@ import type { Post } from "@/models/entities/post";
 import { modelsRepo } from "@/models/repositories/models-repo";
 import { useLoad } from "./use-load";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 /** Discovery: the grid, narrowed by a search typed in the field. */
 export function useModels(q: string) {
@@ -73,7 +74,7 @@ export function useMyModelProfile() {
           message:
             error instanceof ApiError && error.status === 422
               ? error.message
-              : "Couldn't save your profile",
+              : tNow("Couldn't save your profile"),
         });
         return false;
       } finally {

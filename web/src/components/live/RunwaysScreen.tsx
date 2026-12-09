@@ -45,9 +45,9 @@ const FILTERS: { key: Filter; label: string }[] = [
 const NEEDS_LIVE: Filter[] = ["live", "upcoming"];
 
 const NONE: Record<Exclude<Filter, "all">, string> = {
-  live: "Nobody is live right now",
-  upcoming: "No upcoming runways yet",
-  replays: "No replays yet",
+  live: N_("Nobody is live right now"),
+  upcoming: N_("No upcoming runways yet"),
+  replays: N_("No replays yet"),
 };
 
 function Chips({
@@ -179,7 +179,7 @@ function Loaded({
             <section key={s.key} aria-label={s.title}>
               <SectionHead
                 title={s.title}
-                actionLabel={all ? "See All" : undefined}
+                actionLabel={all ? t("See All") : undefined}
                 onAction={all ? () => onFilter(s.key) : undefined}
               />
               {s.count > 0 ? (
@@ -195,7 +195,7 @@ function Loaded({
           <section aria-label={t("Fashion Weeks")}>
             <SectionHead
               title={t("Fashion Weeks")}
-              actionLabel="See All"
+              actionLabel={t("See All")}
               href="/dashboard/fashion-weeks"
             />
             <ul className={WEEKS_ROW}>
@@ -265,8 +265,8 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
               title={t("Couldn't load runways")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={reload}
             />
           </LiveState>
@@ -283,8 +283,10 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               kind="empty"
               icon={Radio}
               title={t("No runways right now")}
-              body="Live shows and events from designers you follow appear here."
-              actionLabel="Browse Fashion Weeks"
+              body={t(
+                "Live shows and events from designers you follow appear here.",
+              )}
+              actionLabel={t("Browse Fashion Weeks")}
               actionHref="/dashboard/fashion-weeks"
             />
           </LiveState>

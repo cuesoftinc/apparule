@@ -33,6 +33,7 @@ import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function ChatPane({ id }: { id: string }) {
   const t = useT();
@@ -79,20 +80,20 @@ export function ChatPane({ id }: { id: string }) {
   const title = isGroup
     ? (conversation?.title ??
       others.map((m) => m.account.display_name).join(", "))
-    : (requestFrom?.display_name ?? other?.display_name ?? "Message");
+    : (requestFrom?.display_name ?? other?.display_name ?? tNow("Message"));
   const status = requestFrom
-    ? "Message request"
+    ? tNow("Message request")
     : conversation?.request_sent
-      ? "Request sent"
+      ? tNow("Request sent")
       : isGroup
-        ? `${active.length} members`
-        : "Active now";
+        ? tNow("{count} members", { count: active.length })
+        : tNow("Active now");
   const locked = conversation?.locked === true;
   const lockedReason = !locked
     ? undefined
     : isGroup
-      ? "You’re no longer in this group"
-      : "You can’t message this account";
+      ? tNow("You’re no longer in this group")
+      : tNow("You can’t message this account");
   const hasOwn = entries.some((e) => e.mine && !e.message.deleted);
   const waiting = conversation?.request_sent === true && hasOwn;
 
@@ -199,7 +200,7 @@ export function ChatPane({ id }: { id: string }) {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} lockedReason="Message" />
+        <Composer onSend={() => undefined} lockedReason={t("Message")} />
       </>
     );
   } else if (chat.failed || !conversation) {

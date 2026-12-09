@@ -4,7 +4,7 @@
 // a note and an optional rate offer. A clash with an accepted booking comes
 // back as the date_taken message in the dialog.
 import { CalendarDays } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { labelYmd, ymd } from "@/components/ads/calendar-days";
 import { EventDateDialog } from "@/components/live/EventDateDialog";
 import { Banner } from "@/components/ui/Banner";
@@ -70,7 +70,9 @@ export function BookingDialog({
   const { send, busy, failure, clear } = useBookingRequest(username);
   const events = useEvents({ kind: "all" });
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setStart(today);
       setEnd(today);
@@ -79,8 +81,7 @@ export function BookingDialog({
       setOffer("");
       clear();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }
 
   const mine =
     events.state.status === "ready"

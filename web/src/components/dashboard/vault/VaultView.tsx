@@ -49,7 +49,7 @@ import {
   weightMissing,
 } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
 
@@ -168,7 +168,9 @@ export function VaultView({
         anchor.remove();
         showToast({
           kind: "success",
-          message: `Exporting session as ${format.toUpperCase()}`,
+          message: tNow("Exporting session as {format}", {
+            format: format.toUpperCase(),
+          }),
         });
       },
       () =>
@@ -185,7 +187,7 @@ export function VaultView({
   };
 
   const back = () => router.back();
-  const accountName = account?.display_name ?? "You";
+  const accountName = account?.display_name ?? tNow("You");
   const measuredLabel = onShow ? measuredPhrase(onShow.created_at) : "";
   const freshness = complete[0] ? freshnessOf(complete[0].created_at) : null;
 
@@ -348,7 +350,7 @@ export function VaultView({
             system={units.system}
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}
-            retakeLabel={measure ? "Measure Again" : "Retake"}
+            retakeLabel={measure ? t("Measure Again") : t("Retake")}
             previewSlot={
               measure
                 ? (bodySlot ?? (

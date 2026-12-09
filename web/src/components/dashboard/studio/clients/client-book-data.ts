@@ -10,6 +10,7 @@ import type {
 } from "@/models/entities/client-book";
 import { measuredPhrase } from "@/components/dashboard/vault/vault-data";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export const SORT_OPTIONS: { value: ClientSort; label: string }[] = [
   { value: "name", label: N_("Name") },
@@ -33,21 +34,21 @@ export function measuredLine(
 ): string {
   return client.measured_at
     ? measuredPhrase(client.measured_at, now)
-    : "Not measured yet";
+    : tNow("Not measured yet");
 }
 
 /** The contact, or the line that asks for one. */
 export function contactLine(client: Pick<Client, "contact">): string {
-  return client.contact.trim() || "No contact saved";
+  return client.contact.trim() || tNow("No contact saved");
 }
 
 /** The share state a card names; null when the client is not linked. */
 export function shareBadge(client: Pick<Client, "share">): string | null {
   switch (client.share?.status) {
     case "active":
-      return "Shared";
+      return tNow("Shared");
     case "pending":
-      return "Asked";
+      return tNow("Asked");
     default:
       return null;
   }
@@ -55,26 +56,28 @@ export function shareBadge(client: Pick<Client, "share">): string | null {
 
 export function ordersLine(count: number): string {
   return count === 0
-    ? "No orders"
+    ? tNow("No orders")
     : count === 1
-      ? "1 order"
-      : `${count} orders`;
+      ? tNow("1 order")
+      : tNow("{count} orders", { count: count });
 }
 
 /** Where a session's numbers came from, in the words a history row uses. */
 export function sourceLabel(
   session: Pick<ClientSession, "source" | "method">,
 ): string {
-  if (session.source === "shared") return "Shared by the client";
-  return session.method === "manual" ? "Typed by you" : "Photos you took";
+  if (session.source === "shared") return tNow("Shared by the client");
+  return session.method === "manual"
+    ? tNow("Typed by you")
+    : tNow("Photos you took");
 }
 
 const LB_PER_KG = 2.20462;
 
 function weightText(kg: number, system: UnitSystem): string {
   return system === "metric"
-    ? `${kg.toFixed(1)} kg`
-    : `${(kg * LB_PER_KG).toFixed(0)} lb`;
+    ? tNow("{value} kg", { value: kg.toFixed(1) })
+    : tNow("{value} lb", { value: (kg * LB_PER_KG).toFixed(0) });
 }
 
 /** "170.0 cm · 68.0 kg" for a capture, empty for typed values. */
@@ -98,7 +101,7 @@ export function accuracyNote(session: ClientSession): string | null {
   return session.method !== "manual" &&
     session.source === "tailor" &&
     session.input_weight_kg === null
-    ? "Taken without weight, so a little less accurate."
+    ? tNow("Taken without weight, so a little less accurate.")
     : null;
 }
 
@@ -107,13 +110,13 @@ export function shareLine(share: MeasurementShare): string {
   switch (share.status) {
     case "pending":
       return share.requested_by === "designer"
-        ? "Asked to see your measurements"
-        : "Waiting for the designer";
+        ? tNow("Asked to see your measurements")
+        : tNow("Waiting for the designer");
     case "active":
-      return "Can see your newest measurements";
+      return tNow("Can see your newest measurements");
     case "revoked":
-      return "Stopped";
+      return tNow("Stopped");
     default:
-      return "Declined";
+      return tNow("Declined");
   }
 }

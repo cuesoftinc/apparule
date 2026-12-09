@@ -331,7 +331,7 @@ export function PostDetailView({
       <div className="grid min-h-80 place-items-center">
         <ErrorState
           title={t("This post isn't available")}
-          body="It may have been removed, or the connection dropped."
+          body={t("It may have been removed, or the connection dropped.")}
           onRetry={detail.retry}
         />
       </div>

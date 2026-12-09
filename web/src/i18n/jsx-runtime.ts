@@ -6,7 +6,7 @@ import {
   jsx as reactJsx,
   jsxs as reactJsxs,
 } from "react/jsx-runtime";
-import { translateMarked } from "./marker";
+import { NON_TEXT_PROPS, translateMarked } from "./marker";
 
 export type { JSX } from "react/jsx-runtime";
 export { Fragment };
@@ -17,8 +17,9 @@ function localise<P>(props: P): P {
   for (const key in source) {
     const value = source[key];
     let next = value;
-    if (typeof value === "string") next = translateMarked(value);
-    else if (key === "children" && Array.isArray(value))
+    if (typeof value === "string") {
+      if (!NON_TEXT_PROPS.test(key)) next = translateMarked(value);
+    } else if (key === "children" && Array.isArray(value))
       next = value.map((child) => translateMarked(child));
     if (next !== value) (out ??= { ...source })[key] = next;
   }

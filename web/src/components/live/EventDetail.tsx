@@ -45,6 +45,7 @@ import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 import { DateBlock } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -163,18 +164,34 @@ function infoLines(event: EventItem, phase: EventPhase) {
   const day = formatDayYear(event.starts_at, event.timezone);
   const when =
     phase === "live"
-      ? `Live now · Started ${formatClockExact(event.live?.started_at ?? event.starts_at, event.timezone)}`
+      ? tNow("Live now · Started {time}", {
+          time: formatClockExact(
+            event.live?.started_at ?? event.starts_at,
+            event.timezone,
+          ),
+        })
       : phase === "ended"
-        ? `${day} · Ended ${formatClockExact(event.ends_at, event.timezone)}`
+        ? tNow("{date} · Ended {time}", {
+            date: day,
+            time: formatClockExact(event.ends_at, event.timezone),
+          })
         : `${day} · ${formatClockExact(event.starts_at, event.timezone)}`;
   const people =
     phase === "live"
-      ? `${formatCount(event.going_count)} going · ${formatCount(event.live?.viewers ?? 0)} watching`
+      ? tNow("{count} going · {count2} watching", {
+          count: formatCount(event.going_count),
+          count2: formatCount(event.live?.viewers ?? 0),
+        })
       : phase === "ended"
-        ? `${formatCount(event.going_count)} went`
+        ? tNow("{count} went", { count: formatCount(event.going_count) })
         : phase === "cancelled"
-          ? `${formatCount(event.going_count)} had said going`
-          : `${formatCount(event.going_count)} going · ${formatCount(event.interested_count)} interested`;
+          ? tNow("{count} had said going", {
+              count: formatCount(event.going_count),
+            })
+          : tNow("{going} going · {interested} interested", {
+              going: formatCount(event.going_count),
+              interested: formatCount(event.interested_count),
+            });
   return { when, people };
 }
 
@@ -198,7 +215,7 @@ function EventBody({
   const pressRole = hasRole(useRoles().roles, "press");
   const phase = eventPhase(event);
   const { when, people } = infoLines(event, phase);
-  const city = event.venue?.city ?? "Online";
+  const city = event.venue?.city ?? tNow("Online");
   return (
     <article data-testid="event-detail" data-phase={phase} className={PANE}>
       <div
@@ -293,21 +310,25 @@ function EventBody({
           <Banner
             tone="accent"
             title={t("Live now")}
-            body={`${formatCount(event.live?.viewers ?? 0)} people are watching the runway show.`}
+            body={t("{count} people are watching the runway show.", {
+              count: formatCount(event.live?.viewers ?? 0),
+            })}
           />
         ) : null}
         {phase === "ended" ? (
           <Banner
             tone="accent"
             title={t("This event has ended")}
-            body="Watch the replay or see who went."
+            body={t("Watch the replay or see who went.")}
           />
         ) : null}
         {phase === "cancelled" ? (
           <Banner
             tone="error"
             title={t("This event was cancelled")}
-            body={`${event.host.display_name} cancelled it. Everyone who said Going was told.`}
+            body={t("{host} cancelled it. Everyone who said Going was told.", {
+              host: event.host.display_name,
+            })}
           />
         ) : null}
         <h2 className="mt-8 text-body font-semibold text-text">{t("About")}</h2>
@@ -448,8 +469,8 @@ export function EventDetail({
           kind={state.offline ? "offline" : "error"}
           className="my-auto"
           title={t("Couldn't load this event")}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={onRetry}
         />
       </div>
@@ -465,8 +486,8 @@ export function EventDetail({
           icon={Calendar}
           className="my-auto"
           title={t("This event isn't available")}
-          body="It may have been removed, or it is not shared with you."
-          actionLabel="Browse Events"
+          body={t("It may have been removed, or it is not shared with you.")}
+          actionLabel={t("Browse Events")}
           actionHref={EVENTS_HOME}
         />
       </div>

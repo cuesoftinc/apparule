@@ -19,6 +19,7 @@ import { useToasts } from "../toast-context";
 import type { UnfollowTarget } from "../UnfollowConfirmSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type FollowListKind = "followers" | "following";
 
@@ -28,7 +29,7 @@ const TABS: { key: FollowListKind; label: string }[] = [
 ];
 
 function rowMeta(row: UserSummary): string | undefined {
-  return row.meta ?? (row.is_designer ? "Designer" : undefined);
+  return row.meta ?? (row.is_designer ? tNow("Designer") : undefined);
 }
 
 function RowsSkeleton() {
@@ -97,7 +98,12 @@ export function FollowListDialog({
       .catch(() =>
         showToast({
           kind: "error",
-          message: `Couldn’t ${row.viewer_follows ? "unfollow" : "follow"} ${row.username}`,
+          message: tNow(
+            row.viewer_follows
+              ? "Couldn’t unfollow {username}"
+              : "Couldn’t follow {username}",
+            { username: row.username },
+          ),
         }),
       );
   }

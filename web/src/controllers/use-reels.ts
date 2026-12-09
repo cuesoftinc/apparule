@@ -44,11 +44,11 @@ const INITIAL: ListState = {
 };
 
 const FAILURE_COPY: Record<ReelActionKind, string> = {
-  like: "Couldn’t like this Reel",
-  save: "Couldn’t save this Reel",
-  repost: "Couldn’t repost",
-  follow: "Couldn’t follow",
-  share: "Couldn’t share this Reel",
+  like: N_("Couldn’t like this Reel"),
+  save: N_("Couldn’t save this Reel"),
+  repost: N_("Couldn’t repost"),
+  follow: N_("Couldn’t follow"),
+  share: N_("Couldn’t share this Reel"),
 };
 
 export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {

@@ -5,6 +5,7 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { activeLocale } from "@/i18n/active";
 import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
@@ -34,6 +35,7 @@ import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type BanksState =
   | { phase: "loading" }
@@ -43,7 +45,10 @@ type BanksState =
 /** The country's English name, from the browser's own region names. */
 function countryName(code: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    return (
+      new Intl.DisplayNames([activeLocale()], { type: "region" }).of(code) ??
+      code
+    );
   } catch {
     return code;
   }
@@ -181,7 +186,7 @@ export function PayoutAccountPane() {
       ? resolution.message
       : resolution.phase === "failed"
         ? payout.exhausted
-          ? "We couldn't verify this account after 3 tries."
+          ? tNow("We couldn't verify this account after 3 tries.")
           : resolution.message
         : null;
 
@@ -230,7 +235,7 @@ export function PayoutAccountPane() {
       ) : !where.banks.available && !where.banks.country ? (
         <Unavailable
           title={t("Add your country to set up payouts")}
-          body="Payouts go to a bank in the country on your profile."
+          body={t("Payouts go to a bank in the country on your profile.")}
           action={{
             label: N_("Edit Location"),
             onClick: () => router.push("/dashboard/settings/location"),
@@ -241,7 +246,7 @@ export function PayoutAccountPane() {
           title={t("Payouts aren’t available in {country} yet", {
             country: countryName(where.banks.country),
           })}
-          body="Your looks and requests work as usual."
+          body={t("Your looks and requests work as usual.")}
         />
       ) : (
         <form

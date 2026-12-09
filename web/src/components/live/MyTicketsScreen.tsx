@@ -12,7 +12,7 @@ import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyTickets } from "@/controllers/use-tickets";
 import { copyText } from "@/lib/copy-text";
 import { formatDayYear } from "./live-format";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LivePageHeader } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
@@ -73,8 +73,8 @@ export function MyTicketsScreen() {
               }
               className="mt-16"
               title={t("Couldn't load your tickets")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={tickets.reload}
             />
           ) : null}
@@ -85,8 +85,10 @@ export function MyTicketsScreen() {
               icon={Ticket}
               className="mt-16"
               title={t("No tickets yet")}
-              body="Tickets you buy for an event show here with their codes."
-              actionLabel="Browse Events"
+              body={t(
+                "Tickets you buy for an event show here with their codes.",
+              )}
+              actionLabel={t("Browse Events")}
               actionHref={HOME}
             />
           ) : null}

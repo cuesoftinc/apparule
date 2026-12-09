@@ -373,7 +373,8 @@ export function HostTools({
   const [confirming, setConfirming] = useState(false);
   const draft = event.status === "draft";
   const cancelled = event.status === "cancelled";
-  const ended = Date.parse(event.ends_at) < Date.now();
+  const [now] = useState(() => Date.now());
+  const ended = Date.parse(event.ends_at) < now;
 
   const run = async (
     work: () => Promise<EventItem | void>,

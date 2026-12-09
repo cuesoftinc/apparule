@@ -14,6 +14,7 @@ import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { composerDraftKey } from "@/lib/composer-draft";
+import { tNow } from "@/i18n/marker";
 
 /**
  * Why the upload gate refused a photo (docs/flows/upload-gate.md). `message`
@@ -100,7 +101,7 @@ export function useComposer({
   onModelTagsFailed?: () => void;
 }) {
   const router = useRouter();
-  const defaultAlt = `Outfit by ${designerName}`;
+  const defaultAlt = tNow("Outfit by {designer}", { designer: designerName });
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const [details, setDetails] = useState<ComposerDetails>({
     caption: "",

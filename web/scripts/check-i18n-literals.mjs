@@ -72,8 +72,18 @@ const SKIP = [
   "app/manifest.ts",
   "post-metadata.ts",
   "auth/test-mode-provider.ts",
+  // Number, unit and relative-time forms (English behind isEnglish(), Intl
+  // otherwise) and the server-log wording of the client-address check.
+  "lib/format.ts",
+  "lib/height.ts",
+  "lib/weight.ts",
+  "lib/client-address.ts",
+  "ui/brandArt.ts",
 ];
 // Page titles and the site description are set through Next metadata.
+// JSX attributes that never carry words for the reader.
+const NON_TEXT_ATTRS =
+  /^(className|class|href|src|srcSet|id|key|type|name|role|htmlFor|rel|target|method|autoComplete|inputMode|tone|kind|variant|size|color|icon|as|style|d|fill|stroke|viewBox|xmlns|data-.*|aria-(?!label$|description$).*|value|pattern|accept|sizes|loading|decoding|fetchPriority|crossOrigin|referrerPolicy|testId|context|align|side|mode|layout|shape|status|phase|state|position|placement|direction|orientation|format|locale|lang|dir|inputType|enterKeyHint|capture|media|profile|surface|density|tab|route|pane|scope|field|unit|currency|country|code|slot|ref|width|height|transform|points|cx|cy|r|x|y|x1|x2|y1|y2|rx|ry|offset|stopColor|gradientUnits|preserveAspectRatio|clipRule|fillRule|strokeLinecap|strokeLinejoin|strokeWidth|opacity|filter|mask|clipPath|marker.*|font.*|text.*|dominantBaseline|textAnchor)$/;
 const METADATA_NAMES = /^(metadata|viewport)$/;
 const BRAND = new Set([
   "Apparule",
@@ -107,11 +117,15 @@ function files(dir) {
 
 const speakable = (text) =>
   /\p{L}{2,}/u.test(text) &&
+  !/;|\s=\s|\+=/.test(text) &&
   !BRAND.has(text.trim()) &&
   !/@keyframes/.test(text) &&
   !(/[-:[\]]/.test(text) && !/[A-Z]/.test(text)) &&
   // a key or a code (remove_message, webMatchDevice), or a unit (cm)
   !/^[a-z]+(_[a-z]+)+$|^[a-z]+([A-Z][a-z0-9]*)+$|^[a-z]{1,3}$/.test(text);
+// For text that is not JSX content: it has a capital or a space, and is no path.
+const strict = (text) =>
+  speakable(text) && /[A-Z\s]/.test(text) && !/^([/#]|https?:)/.test(text);
 const isString = (e) =>
   ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e);
 
@@ -125,10 +139,10 @@ function words(e) {
     ts.isNonNullExpression(e)
   )
     return words(e.expression);
-  if (isString(e)) return speakable(e.text);
+  if (isString(e)) return strict(e.text);
   if (ts.isTemplateExpression(e))
     return [e.head.text, ...e.templateSpans.map((x) => x.literal.text)].some(
-      speakable,
+      (part) => speakable(part) && /[A-Z\s]/.test(part) && !/^[/#]/.test(part),
     );
   if (ts.isConditionalExpression(e))
     return words(e.whenTrue) || words(e.whenFalse);
@@ -179,26 +193,86 @@ for (const file of files(ROOT)) {
       note(node, node.text);
     if (
       ts.isJsxAttribute(node) &&
-      ATTRS.has(node.name.getText()) &&
       node.initializer &&
       ts.isStringLiteral(node.initializer) &&
-      speakable(node.initializer.text)
+      !NON_TEXT_ATTRS.test(node.name.getText()) &&
+      speakable(node.initializer.text) &&
+      (ATTRS.has(node.name.getText()) || /[A-Z\s]/.test(node.initializer.text))
     )
-      note(node, node.initializer.text);
+      note(node, `${node.name.getText()}=${node.initializer.text}`);
     if (ts.isJsxExpression(node) && node.expression) {
       const parent = node.parent;
       const isChild = ts.isJsxElement(parent) || ts.isJsxFragment(parent);
       const isAttr =
-        ts.isJsxAttribute(parent) && ATTRS.has(parent.name.getText());
+        ts.isJsxAttribute(parent) &&
+        !NON_TEXT_ATTRS.test(parent.name.getText());
       if ((isChild || isAttr) && words(node.expression))
         note(node, node.expression.getText());
     }
+    // A table of words keyed by id: { requested: "Requested", quoted: "Quoted" }.
+    if (ts.isObjectLiteralExpression(node) && !inMetadata(node)) {
+      const words2 = node.properties.filter(
+        (p) =>
+          ts.isPropertyAssignment(p) &&
+          isString(p.initializer) &&
+          /^[A-Z][a-z]/.test(p.initializer.text) &&
+          strict(p.initializer.text) &&
+          !UI_PROPS.has(p.name.getText()) &&
+          !["short", "long", "picker"].includes(p.name.getText()),
+      );
+      if (words2.length >= 2 && words2.length === node.properties.length)
+        for (const p of words2)
+          note(p, `${p.name.getText()}: ${p.initializer.text}`);
+    }
+    if (
+      (ts.isParameter(node) || ts.isBindingElement(node)) &&
+      node.initializer &&
+      isString(node.initializer) &&
+      strict(node.initializer.text)
+    )
+      note(node, `default: ${node.initializer.text}`);
+    // const title = cond ? "Looks" : "Looks for You"
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      (ts.isConditionalExpression(node.initializer) ||
+        ts.isBinaryExpression(node.initializer) ||
+        ts.isTemplateExpression(node.initializer)) &&
+      words(node.initializer)
+    )
+      note(node, `${node.name.getText()} = ${node.initializer.getText()}`);
+    // export const NOTE = "Capture photos are deleted..."
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      isString(node.initializer) &&
+      /^[A-Z][A-Z0-9_]+$/.test(node.name.getText()) &&
+      /\s/.test(node.initializer.text) &&
+      strict(node.initializer.text)
+    )
+      note(node, `${node.name.getText()} = ${node.initializer.text}`);
+    // A helper that answers with words: return "Free"; return `Held ${n}`.
+    if (
+      ts.isReturnStatement(node) &&
+      node.expression &&
+      words(node.expression) &&
+      !inMetadata(node)
+    )
+      note(node, `return ${node.expression.getText()}`);
+    if (
+      ts.isPropertyAssignment(node) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      UI_PROPS.has(node.name.text) &&
+      !isString(node.initializer) &&
+      words(node.initializer)
+    )
+      note(node, `${node.name.text}: ${node.initializer.getText()}`);
     if (
       ts.isPropertyAssignment(node) &&
       (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
       UI_PROPS.has(node.name.text) &&
       isString(node.initializer) &&
-      speakable(node.initializer.text) &&
+      strict(node.initializer.text) &&
       node.initializer.text === node.initializer.text.trim() &&
       !inMetadata(node)
     )
@@ -206,7 +280,7 @@ for (const file of files(ROOT)) {
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      ["t", "N_"].includes(node.expression.text) &&
+      ["t", "N_", "tNow"].includes(node.expression.text) &&
       node.arguments.length
     ) {
       const first = node.arguments[0];

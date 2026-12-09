@@ -11,6 +11,7 @@ import { DialogAction } from "../vault/DialogAction";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export interface BlockTarget {
   username: string;
@@ -58,7 +59,9 @@ export function BlockDialog({
         target.username,
         from ?? { kind: "account", id: target.username },
       );
-      toasts?.showToast({ message: `You blocked @${target.username}` });
+      toasts?.showToast({
+        message: tNow("You blocked @{username}", { username: target.username }),
+      });
       onBlocked?.(target);
       change(false);
     } catch {

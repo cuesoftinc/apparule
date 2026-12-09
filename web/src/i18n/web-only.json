@@ -8132,5 +8132,2448 @@
     "pt": "As tuas campanhas e recibos existentes ficam como estão.",
     "sw": "Kampeni na risiti zako zilizopo zinabaki kama zilivyo.",
     "ar": "تبقى حملاتك وإيصالاتك الحالية كما هي."
+  },
+  "webText1147": {
+    "en": "Switch to a designer or brand account to promote your work.",
+    "fr": "Passez à un compte de styliste ou de marque pour promouvoir votre travail.",
+    "pt": "Muda para uma conta de estilista ou de marca para promoveres o teu trabalho.",
+    "sw": "Badilisha hadi akaunti ya mbunifu au chapa ili kutangaza kazi yako.",
+    "ar": "انتقل إلى حساب مصمم أو علامة تجارية للترويج لعملك."
+  },
+  "webText1148": {
+    "en": "Switch Account",
+    "fr": "Changer de compte",
+    "pt": "Mudar de conta",
+    "sw": "Badilisha akaunti",
+    "ar": "تبديل الحساب"
+  },
+  "webText1149": {
+    "en": "A receipt shows up here for every ad you pay for.",
+    "fr": "Un reçu apparaît ici pour chaque annonce que vous payez.",
+    "pt": "Aparece aqui um recibo por cada anúncio que pagares.",
+    "sw": "Risiti huonekana hapa kwa kila tangazo unalolipia.",
+    "ar": "يظهر هنا إيصال لكل إعلان تدفع ثمنه."
+  },
+  "webText1150": {
+    "en": "It may have been removed, or it belongs to another account.",
+    "fr": "Il a peut-être été supprimé, ou il appartient à un autre compte.",
+    "pt": "Pode ter sido removido ou pertencer a outra conta.",
+    "sw": "Huenda iliondolewa, au ni ya akaunti nyingine.",
+    "ar": "ربما حُذف أو يخص حسابًا آخر."
+  },
+  "webText1151": {
+    "en": "Enter at least {amountPlain}",
+    "fr": "Saisissez au moins {amountPlain}",
+    "pt": "Introduz pelo menos {amountPlain}",
+    "sw": "Weka angalau {amountPlain}",
+    "ar": "أدخل {amountPlain} على الأقل"
+  },
+  "webText1152": {
+    "en": "Ads are for accounts aged 18 and over.",
+    "fr": "Les annonces sont réservées aux comptes de 18 ans et plus.",
+    "pt": "Os anúncios são para contas com 18 anos ou mais.",
+    "sw": "Matangazo ni kwa akaunti za miaka 18 na zaidi.",
+    "ar": "الإعلانات للحسابات من 18 عامًا فأكثر."
+  },
+  "webText1153": {
+    "en": "Boost a post or a story to reach more people who love fashion.",
+    "fr": "Boostez une publication ou une story pour toucher plus de personnes qui aiment la mode.",
+    "pt": "Impulsiona uma publicação ou story para chegares a mais pessoas que adoram moda.",
+    "sw": "Kuza chapisho au hadithi ili kuwafikia watu zaidi wanaopenda mitindo.",
+    "ar": "روّج لمنشور أو قصة للوصول إلى مزيد من محبي الموضة."
+  },
+  "webText1154": {
+    "en": "Boosting posts isn’t available on this site yet.",
+    "fr": "Le boost de publications n’est pas encore disponible sur ce site.",
+    "pt": "Impulsionar publicações ainda não está disponível neste site.",
+    "sw": "Kukuza machapisho bado hakupatikani kwenye tovuti hii.",
+    "ar": "ترويج المنشورات غير متاح على هذا الموقع بعد."
+  },
+  "webText1155": {
+    "en": "Boost a Post",
+    "fr": "Booster une publication",
+    "pt": "Impulsionar uma publicação",
+    "sw": "Kuza chapisho",
+    "ar": "روّج لمنشور"
+  },
+  "webText1156": {
+    "en": "Pick another status to see those campaigns.",
+    "fr": "Choisissez un autre statut pour voir ces campagnes.",
+    "pt": "Escolhe outro estado para veres essas campanhas.",
+    "sw": "Chagua hali nyingine ili uone kampeni hizo.",
+    "ar": "اختر حالة أخرى لرؤية تلك الحملات."
+  },
+  "webText1157": {
+    "en": "{h} o’clock",
+    "fr": "{h} heures",
+    "pt": "{h} horas",
+    "sw": "Saa {h}",
+    "ar": "الساعة {h}"
+  },
+  "webText1158": {
+    "en": "{m} minutes",
+    "fr": "{m} minutes",
+    "pt": "{m} minutos",
+    "sw": "Dakika {m}",
+    "ar": "{m} دقيقة"
+  },
+  "webText1159": {
+    "en": "Ads can’t be paid for right now.",
+    "fr": "Les annonces ne peuvent pas être payées pour le moment.",
+    "pt": "Não é possível pagar anúncios neste momento.",
+    "sw": "Matangazo hayawezi kulipiwa kwa sasa.",
+    "ar": "لا يمكن دفع ثمن الإعلانات الآن."
+  },
+  "webText1160": {
+    "en": "Switch to the designer account that made this post to boost it.",
+    "fr": "Passez au compte de styliste qui a créé cette publication pour la booster.",
+    "pt": "Muda para a conta de estilista que fez esta publicação para a impulsionar.",
+    "sw": "Badilisha hadi akaunti ya mbunifu aliyeunda chapisho hili ili ulikuze.",
+    "ar": "انتقل إلى حساب المصمم الذي أنشأ هذا المنشور للترويج له."
+  },
+  "webText1161": {
+    "en": "Currency, {currencyLabel}",
+    "fr": "Devise, {currencyLabel}",
+    "pt": "Moeda, {currencyLabel}",
+    "sw": "Sarafu, {currencyLabel}",
+    "ar": "العملة، {currencyLabel}"
+  },
+  "webText1162": {
+    "en": "Reached {reach} people",
+    "fr": "{reach} personnes touchées",
+    "pt": "Alcançou {reach} pessoas",
+    "sw": "Imefikia watu {reach}",
+    "ar": "وصل إلى {reach} شخص"
+  },
+  "webText1163": {
+    "en": "People cannot see it until you resume.",
+    "fr": "Personne ne peut la voir tant que vous ne la reprenez pas.",
+    "pt": "As pessoas não a podem ver até a retomares.",
+    "sw": "Watu hawawezi kuliona hadi uendelee.",
+    "ar": "لا يستطيع الناس رؤيته حتى تستأنفه."
+  },
+  "webText1164": {
+    "en": "Add budget to keep your ad running.",
+    "fr": "Ajoutez du budget pour que votre annonce continue.",
+    "pt": "Adiciona orçamento para o anúncio continuar a correr.",
+    "sw": "Ongeza bajeti ili tangazo lako liendelee.",
+    "ar": "أضف ميزانية ليستمر إعلانك."
+  },
+  "webText1165": {
+    "en": "You can pay once the review has passed.",
+    "fr": "Vous pourrez payer une fois l’examen réussi.",
+    "pt": "Podes pagar depois de a revisão ser aprovada.",
+    "sw": "Unaweza kulipa ukaguzi ukishapita.",
+    "ar": "يمكنك الدفع بعد اجتياز المراجعة."
+  },
+  "webText1166": {
+    "en": "See the Review",
+    "fr": "Voir l’examen",
+    "pt": "Ver a revisão",
+    "sw": "Tazama ukaguzi",
+    "ar": "عرض المراجعة"
+  },
+  "webText1167": {
+    "en": "We check every ad before it runs. This takes up to a day.",
+    "fr": "Nous vérifions chaque annonce avant sa diffusion. Cela prend jusqu’à un jour.",
+    "pt": "Verificamos cada anúncio antes de ser publicado. Demora até um dia.",
+    "sw": "Tunakagua kila tangazo kabla halijaonyeshwa. Hii huchukua hadi siku moja.",
+    "ar": "نراجع كل إعلان قبل عرضه. يستغرق ذلك حتى يوم."
+  },
+  "webText1168": {
+    "en": "Something in this ad breaks our rules. Fix it and send it again.",
+    "fr": "Un élément de cette annonce enfreint nos règles. Corrigez-le et renvoyez-la.",
+    "pt": "Algo neste anúncio infringe as nossas regras. Corrige e envia de novo.",
+    "sw": "Kuna kitu kwenye tangazo hili kinachovunja sheria zetu. Kirekebishe na utume tena.",
+    "ar": "هناك ما يخالف قواعدنا في هذا الإعلان. صحّحه وأعد الإرسال."
+  },
+  "webText1169": {
+    "en": "Your ad passed our check. Pay to schedule it to run.",
+    "fr": "Votre annonce a passé notre vérification. Payez pour programmer sa diffusion.",
+    "pt": "O teu anúncio passou na verificação. Paga para o agendar.",
+    "sw": "Tangazo lako limepita ukaguzi wetu. Lipa ili kupanga kuonyeshwa.",
+    "ar": "اجتاز إعلانك فحصنا. ادفع لجدولة عرضه."
+  },
+  "webText1170": {
+    "en": "Your ad passed our check and is scheduled to run.",
+    "fr": "Votre annonce a passé notre vérification et sa diffusion est programmée.",
+    "pt": "O teu anúncio passou na verificação e está agendado.",
+    "sw": "Tangazo lako limepita ukaguzi wetu na limepangwa kuonyeshwa.",
+    "ar": "اجتاز إعلانك فحصنا وتمت جدولة عرضه."
+  },
+  "webText1171": {
+    "en": "Post a look or a story first, then come back to promote it.",
+    "fr": "Publiez d’abord un look ou une story, puis revenez pour le promouvoir.",
+    "pt": "Publica primeiro um look ou story e volta para o promover.",
+    "sw": "Chapisha vazi au hadithi kwanza, kisha urudi kulitangaza.",
+    "ar": "انشر إطلالة أو قصة أولًا ثم عد للترويج لها."
+  },
+  "webText1172": {
+    "en": "There is nothing left to end.",
+    "fr": "Il n’y a plus rien à terminer.",
+    "pt": "Já não há nada para terminar.",
+    "sw": "Hakuna kilichobaki cha kumaliza.",
+    "ar": "لا يوجد ما يمكن إنهاؤه."
+  },
+  "webText1173": {
+    "en": "Back to the Campaign",
+    "fr": "Retour à la campagne",
+    "pt": "Voltar à campanha",
+    "sw": "Rudi kwenye kampeni",
+    "ar": "العودة إلى الحملة"
+  },
+  "webText1174": {
+    "en": "Choose a look and a budget first.",
+    "fr": "Choisissez d’abord un look et un budget.",
+    "pt": "Escolhe primeiro um look e um orçamento.",
+    "sw": "Chagua vazi na bajeti kwanza.",
+    "ar": "اختر إطلالة وميزانية أولًا."
+  },
+  "webText1175": {
+    "en": "Choose a Look",
+    "fr": "Choisir un look",
+    "pt": "Escolher um look",
+    "sw": "Chagua vazi",
+    "ar": "اختر إطلالة"
+  },
+  "webText1176": {
+    "en": "Post an outfit with a base price to tag it here.",
+    "fr": "Publiez une tenue avec un prix de base pour l’identifier ici.",
+    "pt": "Publica uma peça com preço base para a marcares aqui.",
+    "sw": "Chapisha vazi lenye bei ya msingi ili ulitambulishe hapa.",
+    "ar": "انشر إطلالة بسعر أساسي لوسمها هنا."
+  },
+  "webText1177": {
+    "en": "Leave the tag off",
+    "fr": "Ne pas identifier",
+    "pt": "Deixar sem marcação",
+    "sw": "Acha bila kitambulisho",
+    "ar": "اترك الوسم"
+  },
+  "webText1178": {
+    "en": "Choose Another",
+    "fr": "En choisir un autre",
+    "pt": "Escolher outro",
+    "sw": "Chagua nyingine",
+    "ar": "اختر آخر"
+  },
+  "webText1179": {
+    "en": "You’ve reached today’s limit of posts.",
+    "fr": "Vous avez atteint la limite de publications du jour.",
+    "pt": "Atingiste o limite de publicações de hoje.",
+    "sw": "Umefikia kikomo cha machapisho cha leo.",
+    "ar": "وصلت إلى حد المنشورات لليوم."
+  },
+  "webText1180": {
+    "en": "Couldn’t process this {media}",
+    "fr": "Impossible de traiter ce contenu : {media}",
+    "pt": "Não foi possível processar este {media}",
+    "sw": "Imeshindwa kuchakata {media} hii",
+    "ar": "تعذّرت معالجة هذا: {media}"
+  },
+  "webText1181": {
+    "en": "Cancel Upload",
+    "fr": "Annuler le téléversement",
+    "pt": "Cancelar envio",
+    "sw": "Ghairi upakiaji",
+    "ar": "إلغاء الرفع"
+  },
+  "webText1182": {
+    "en": "Pick another video or try again.",
+    "fr": "Choisissez une autre vidéo ou réessayez.",
+    "pt": "Escolhe outro vídeo ou tenta novamente.",
+    "sw": "Chagua video nyingine au jaribu tena.",
+    "ar": "اختر فيديو آخر أو حاول مرة أخرى."
+  },
+  "webText1183": {
+    "en": "Post outfits, take requests made to measure and get paid in Apparule.",
+    "fr": "Publiez des tenues, recevez des demandes sur mesure et soyez payé dans Apparule.",
+    "pt": "Publica peças, recebe pedidos por medida e recebe o pagamento na Apparule.",
+    "sw": "Chapisha mavazi, pokea maombi ya kupimwa na ulipwe ndani ya Apparule.",
+    "ar": "انشر إطلالات واستقبل طلبات مفصّلة حسب المقاس واحصل على أجرك في Apparule."
+  },
+  "webText1184": {
+    "en": "Finish Verification",
+    "fr": "Terminer la vérification",
+    "pt": "Concluir verificação",
+    "sw": "Kamilisha uthibitisho",
+    "ar": "إكمال التحقق"
+  },
+  "webText1185": {
+    "en": "Replace Photo",
+    "fr": "Remplacer la photo",
+    "pt": "Substituir foto",
+    "sw": "Badilisha picha",
+    "ar": "استبدال الصورة"
+  },
+  "webText1186": {
+    "en": "Couldn't load this. Try again in a moment.",
+    "fr": "Chargement impossible. Réessayez dans un instant.",
+    "pt": "Não foi possível carregar. Tenta novamente daqui a pouco.",
+    "sw": "Imeshindwa kupakia hii. Jaribu tena baada ya muda.",
+    "ar": "تعذّر التحميل. حاول مرة أخرى بعد قليل."
+  },
+  "webText1187": {
+    "en": "Couldn't load suggested looks",
+    "fr": "Impossible de charger les looks suggérés",
+    "pt": "Não foi possível carregar os looks sugeridos",
+    "sw": "Imeshindwa kupakia mavazi yaliyopendekezwa",
+    "ar": "تعذّر تحميل الإطلالات المقترحة"
+  },
+  "webText1188": {
+    "en": "Couldn't load your feed",
+    "fr": "Impossible de charger votre fil",
+    "pt": "Não foi possível carregar o teu feed",
+    "sw": "Imeshindwa kupakia mlisho wako",
+    "ar": "تعذّر تحميل موجزك"
+  },
+  "webText1189": {
+    "en": "Open to quote",
+    "fr": "Ouvert aux devis",
+    "pt": "Aberto a orçamentos",
+    "sw": "Wazi kutoa nukuu",
+    "ar": "متاح لعروض الأسعار"
+  },
+  "webText1190": {
+    "en": "Start a conversation with a designer, or reply when a shop writes to you.",
+    "fr": "Démarrez une conversation avec un styliste, ou répondez quand une boutique vous écrit.",
+    "pt": "Começa uma conversa com um estilista ou responde quando uma loja te escrever.",
+    "sw": "Anzisha mazungumzo na mbunifu, au jibu duka likikuandikia.",
+    "ar": "ابدأ محادثة مع مصمم أو رد عندما يراسلك متجر."
+  },
+  "webText1191": {
+    "en": "Pick a conversation or start a new one.",
+    "fr": "Choisissez une conversation ou démarrez-en une nouvelle.",
+    "pt": "Escolhe uma conversa ou começa uma nova.",
+    "sw": "Chagua mazungumzo au anza mapya.",
+    "ar": "اختر محادثة أو ابدأ محادثة جديدة."
+  },
+  "webText1192": {
+    "en": "Enter more than 0 and less than {money}",
+    "fr": "Saisissez plus de 0 et moins de {money}",
+    "pt": "Introduz mais de 0 e menos de {money}",
+    "sw": "Weka zaidi ya 0 na chini ya {money}",
+    "ar": "أدخل أكثر من 0 وأقل من {money}"
+  },
+  "webText1193": {
+    "en": "Sign in with a staff account to settle disputes.",
+    "fr": "Connectez-vous avec un compte du personnel pour régler les litiges.",
+    "pt": "Inicia sessão com uma conta da equipa para resolver disputas.",
+    "sw": "Ingia kwa akaunti ya wafanyakazi ili kutatua migogoro.",
+    "ar": "سجّل الدخول بحساب فريق لحسم النزاعات."
+  },
+  "webText1194": {
+    "en": "Orders under dispute show up here.",
+    "fr": "Les commandes en litige apparaissent ici.",
+    "pt": "As encomendas em disputa aparecem aqui.",
+    "sw": "Oda zenye mgogoro huonekana hapa.",
+    "ar": "تظهر هنا الطلبات محل النزاع."
+  },
+  "webText1195": {
+    "en": "Sign in with a staff account to review reports.",
+    "fr": "Connectez-vous avec un compte du personnel pour examiner les signalements.",
+    "pt": "Inicia sessão com uma conta da equipa para rever denúncias.",
+    "sw": "Ingia kwa akaunti ya wafanyakazi ili kukagua ripoti.",
+    "ar": "سجّل الدخول بحساب فريق لمراجعة البلاغات."
+  },
+  "webText1196": {
+    "en": "New reports show up here.",
+    "fr": "Les nouveaux signalements apparaissent ici.",
+    "pt": "As novas denúncias aparecem aqui.",
+    "sw": "Ripoti mpya huonekana hapa.",
+    "ar": "تظهر هنا البلاغات الجديدة."
+  },
+  "webText1197": {
+    "en": "Answered reports show up here.",
+    "fr": "Les signalements traités apparaissent ici.",
+    "pt": "As denúncias respondidas aparecem aqui.",
+    "sw": "Ripoti zilizojibiwa huonekana hapa.",
+    "ar": "تظهر هنا البلاغات التي تمت الإجابة عنها."
+  },
+  "webText1198": {
+    "en": "It may have been removed, or the connection dropped.",
+    "fr": "Il a peut-être été supprimé, ou la connexion a été coupée.",
+    "pt": "Pode ter sido removido ou a ligação caiu.",
+    "sw": "Huenda iliondolewa, au muunganisho ulikatika.",
+    "ar": "ربما حُذف أو انقطع الاتصال."
+  },
+  "webText1199": {
+    "en": "Only the person who posted it can see its review status.",
+    "fr": "Seule la personne qui l’a publié peut voir son état d’examen.",
+    "pt": "Só quem a publicou pode ver o estado da revisão.",
+    "sw": "Mtu aliyechapisha pekee ndiye anayeweza kuona hali ya ukaguzi wake.",
+    "ar": "وحده من نشره يستطيع رؤية حالة مراجعته."
+  },
+  "webText1200": {
+    "en": "Apple and Google sign-in",
+    "fr": "Connexion Apple et Google",
+    "pt": "Início de sessão com Apple e Google",
+    "sw": "Kuingia kwa Apple na Google",
+    "ar": "تسجيل الدخول عبر Apple وGoogle"
+  },
+  "webText1201": {
+    "en": "Couldn't delete your account. Try again.",
+    "fr": "Impossible de supprimer votre compte. Réessayez.",
+    "pt": "Não foi possível eliminar a tua conta. Tenta novamente.",
+    "sw": "Imeshindwa kufuta akaunti yako. Jaribu tena.",
+    "ar": "تعذّر حذف حسابك. حاول مرة أخرى."
+  },
+  "webText1202": {
+    "en": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+    "fr": "Utiliser mes photos et mensurations pour entraîner le modèle. Désactivé tant que vous ne l’activez pas, et vous pouvez retirer votre accord à tout moment.",
+    "pt": "Usar as minhas fotos e medidas para treinar o modelo. Desligado até o ativares, e podes retirar o consentimento a qualquer momento.",
+    "sw": "Tumia picha na vipimo vyangu kufunza modeli. Imezimwa hadi uiwashe, na unaweza kujiondoa wakati wowote.",
+    "ar": "استخدام صوري وقياساتي لتدريب النموذج. متوقف حتى تفعّله، ويمكنك السحب في أي وقت."
+  },
+  "webText1203": {
+    "en": "Let people open looks you share by link",
+    "fr": "Autoriser l’ouverture des looks que vous partagez par lien",
+    "pt": "Permitir que as pessoas abram os looks que partilhas por ligação",
+    "sw": "Waruhusu watu kufungua mavazi unayoshiriki kwa kiungo",
+    "ar": "السماح للناس بفتح الإطلالات التي تشاركها عبر رابط"
+  },
+  "webText1204": {
+    "en": "Accepted {value}",
+    "fr": "Accepté le {value}",
+    "pt": "Aceite em {value}",
+    "sw": "Imekubaliwa {value}",
+    "ar": "تم القبول في {value}"
+  },
+  "webText1205": {
+    "en": "Only the host reads the guest list.",
+    "fr": "Seul l’organisateur lit la liste des invités.",
+    "pt": "Só o anfitrião lê a lista de convidados.",
+    "sw": "Mwenyeji pekee ndiye anayesoma orodha ya wageni.",
+    "ar": "وحده المضيف يقرأ قائمة الضيوف."
+  },
+  "webText1206": {
+    "en": "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment.",
+    "fr": "Les comptes de stylistes et d’organisateurs de 18 ans et plus peuvent passer en direct. Vous pouvez toujours regarder et commenter.",
+    "pt": "As contas de estilista e organizador com 18 anos ou mais podem transmitir em direto. Ainda podes ver e comentar.",
+    "sw": "Akaunti za wabunifu na waandaaji wenye miaka 18 na zaidi zinaweza kuanza matangazo ya moja kwa moja. Bado unaweza kutazama na kutoa maoni.",
+    "ar": "يمكن لحسابات المصممين والمنظّمين من 18 عامًا فأكثر بدء البث المباشر. لا يزال بإمكانك المشاهدة والتعليق."
+  },
+  "webText1207": {
+    "en": "Only the host can edit it.",
+    "fr": "Seul l’organisateur peut le modifier.",
+    "pt": "Só o anfitrião o pode editar.",
+    "sw": "Mwenyeji pekee ndiye anayeweza kuihariri.",
+    "ar": "وحده المضيف يستطيع تعديله."
+  },
+  "webText1208": {
+    "en": "You can still go to events.",
+    "fr": "Vous pouvez toujours participer à des événements.",
+    "pt": "Ainda podes ir a eventos.",
+    "sw": "Bado unaweza kuhudhuria matukio.",
+    "ar": "لا يزال بإمكانك حضور الفعاليات."
+  },
+  "webText1209": {
+    "en": "Turn on the Organiser role in Settings to host events. You can still go to them.",
+    "fr": "Activez le rôle d’organisateur dans les Réglages pour organiser des événements. Vous pouvez toujours y participer.",
+    "pt": "Ativa a função de organizador nas Definições para organizar eventos. Ainda podes ir a eles.",
+    "sw": "Washa jukumu la mwandaaji kwenye Mipangilio ili kuandaa matukio. Bado unaweza kuhudhuria.",
+    "ar": "فعّل دور المنظِّم من الإعدادات لتنظيم الفعاليات. لا يزال بإمكانك حضورها."
+  },
+  "webText1210": {
+    "en": "{count} people are watching the runway show.",
+    "fr": "{count} personnes regardent le défilé.",
+    "pt": "{count} pessoas estão a ver o desfile.",
+    "sw": "Watu {count} wanatazama onyesho la mitindo.",
+    "ar": "{count} شخص يشاهدون عرض الأزياء."
+  },
+  "webText1211": {
+    "en": "Try another city or week.",
+    "fr": "Essayez une autre ville ou une autre semaine.",
+    "pt": "Experimenta outra cidade ou semana.",
+    "sw": "Jaribu jiji au wiki nyingine.",
+    "ar": "جرّب مدينة أو أسبوعًا آخر."
+  },
+  "webText1212": {
+    "en": "Show All Events",
+    "fr": "Afficher tous les événements",
+    "pt": "Mostrar todos os eventos",
+    "sw": "Onyesha matukio yote",
+    "ar": "عرض كل الفعاليات"
+  },
+  "webText1213": {
+    "en": "It may have been removed.",
+    "fr": "Il a peut-être été supprimé.",
+    "pt": "Pode ter sido removido.",
+    "sw": "Huenda iliondolewa.",
+    "ar": "ربما حُذف."
+  },
+  "webText1214": {
+    "en": "Try another country, or see every week.",
+    "fr": "Essayez un autre pays, ou voyez toutes les semaines.",
+    "pt": "Experimenta outro país ou vê todas as semanas.",
+    "sw": "Jaribu nchi nyingine, au uone kila wiki.",
+    "ar": "جرّب بلدًا آخر أو شاهد كل الأسابيع."
+  },
+  "webText1215": {
+    "en": "Show All Fashion Weeks",
+    "fr": "Afficher toutes les Fashion Weeks",
+    "pt": "Mostrar todas as Semanas de Moda",
+    "sw": "Onyesha wiki zote za mitindo",
+    "ar": "عرض كل أسابيع الموضة"
+  },
+  "webText1216": {
+    "en": "You can still watch and comment.",
+    "fr": "Vous pouvez toujours regarder et commenter.",
+    "pt": "Ainda podes ver e comentar.",
+    "sw": "Bado unaweza kutazama na kutoa maoni.",
+    "ar": "لا يزال بإمكانك المشاهدة والتعليق."
+  },
+  "webText1217": {
+    "en": "Add a title",
+    "fr": "Ajoutez un titre",
+    "pt": "Adiciona um título",
+    "sw": "Ongeza kichwa",
+    "ar": "أضف عنوانًا"
+  },
+  "webText1218": {
+    "en": "Open an event you host to invite designers.",
+    "fr": "Ouvrez un événement que vous organisez pour inviter des stylistes.",
+    "pt": "Abre um evento que organizas para convidar estilistas.",
+    "sw": "Fungua tukio unaloandaa ili kualika wabunifu.",
+    "ar": "افتح فعالية تنظمها لدعوة المصممين."
+  },
+  "webText1219": {
+    "en": "Hosts invite designers to show at their events.",
+    "fr": "Les organisateurs invitent des stylistes à présenter lors de leurs événements.",
+    "pt": "Os anfitriões convidam estilistas a mostrar nos seus eventos.",
+    "sw": "Wenyeji huwaalika wabunifu kuonyesha kwenye matukio yao.",
+    "ar": "يدعو المضيفون المصممين للعرض في فعالياتهم."
+  },
+  "webText1220": {
+    "en": "When a host invites you to show at an event, it appears here.",
+    "fr": "Quand un organisateur vous invite à présenter lors d’un événement, l’invitation apparaît ici.",
+    "pt": "Quando um anfitrião te convida a mostrar num evento, o convite aparece aqui.",
+    "sw": "Mwenyeji akikualika kuonyesha kwenye tukio, mwaliko huonekana hapa.",
+    "ar": "عندما يدعوك مضيف للعرض في فعالية، تظهر الدعوة هنا."
+  },
+  "webText1221": {
+    "en": "Reminder Set",
+    "fr": "Rappel programmé",
+    "pt": "Lembrete definido",
+    "sw": "Kikumbusho kimewekwa",
+    "ar": "تم ضبط التذكير"
+  },
+  "webText1222": {
+    "en": "You can watch the replay once the host posts it.",
+    "fr": "Vous pourrez regarder la rediffusion dès que l’organisateur la publiera.",
+    "pt": "Podes ver a repetição quando o anfitrião a publicar.",
+    "sw": "Unaweza kutazama marudio mwenyeji atakapoyachapisha.",
+    "ar": "يمكنك مشاهدة الإعادة بعد أن ينشرها المضيف."
+  },
+  "webText1223": {
+    "en": "It may have ended, or the host has stopped sharing it with you.",
+    "fr": "Il est peut-être terminé, ou l’organisateur a cessé de le partager avec vous.",
+    "pt": "Pode ter terminado ou o anfitrião deixou de o partilhar contigo.",
+    "sw": "Huenda ilimalizika, au mwenyeji ameacha kuishiriki nawe.",
+    "ar": "ربما انتهى أو أوقف المضيف مشاركته معك."
+  },
+  "webText1224": {
+    "en": "Turn on the Organiser role in Settings to host events.",
+    "fr": "Activez le rôle d’organisateur dans les Réglages pour organiser des événements.",
+    "pt": "Ativa a função de organizador nas Definições para organizar eventos.",
+    "sw": "Washa jukumu la mwandaaji kwenye Mipangilio ili kuandaa matukio.",
+    "ar": "فعّل دور المنظِّم من الإعدادات لتنظيم الفعاليات."
+  },
+  "webText1225": {
+    "en": "Tickets you buy for an event show here with their codes.",
+    "fr": "Les billets achetés pour un événement apparaissent ici avec leurs codes.",
+    "pt": "Os bilhetes que compras para um evento aparecem aqui com os códigos.",
+    "sw": "Tiketi unazonunua kwa tukio huonekana hapa pamoja na misimbo yake.",
+    "ar": "تظهر هنا التذاكر التي تشتريها لفعالية مع رموزها."
+  },
+  "webText1226": {
+    "en": "Open an event you host to set up its tickets.",
+    "fr": "Ouvrez un événement que vous organisez pour configurer ses billets.",
+    "pt": "Abre um evento que organizas para configurar os bilhetes.",
+    "sw": "Fungua tukio unaloandaa ili kusanidi tiketi zake.",
+    "ar": "افتح فعالية تنظمها لإعداد تذاكرها."
+  },
+  "webText1227": {
+    "en": "Add a tier to start selling. A free tier works too.",
+    "fr": "Ajoutez un tarif pour commencer à vendre. Un tarif gratuit fonctionne aussi.",
+    "pt": "Adiciona um nível para começares a vender. Um nível gratuito também serve.",
+    "sw": "Ongeza daraja ili kuanza kuuza. Daraja lisilo na malipo pia linafaa.",
+    "ar": "أضف فئة لبدء البيع. تصلح الفئة المجانية أيضًا."
+  },
+  "webText1228": {
+    "en": "JPEG, PNG or WebP, 10 MB at most",
+    "fr": "JPEG, PNG ou WebP, 10 Mo au maximum",
+    "pt": "JPEG, PNG ou WebP, 10 MB no máximo",
+    "sw": "JPEG, PNG au WebP, MB 10 kwa kiwango cha juu",
+    "ar": "JPEG أو PNG أو WebP، 10 ميغابايت كحد أقصى"
+  },
+  "webText1229": {
+    "en": "Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app.",
+    "fr": "Ouvrez le dernier e-mail d’Apparule, ou demandez à la personne qui a donné votre adresse d’envoyer un nouveau lien depuis Approbation parentale dans l’application.",
+    "pt": "Abre o e-mail mais recente da Apparule ou pede à pessoa que deu o teu endereço para enviar uma nova ligação a partir de Aprovação parental na aplicação.",
+    "sw": "Fungua barua pepe mpya zaidi kutoka Apparule, au mwombe aliyetoa anwani yako atume kiungo kipya kutoka Idhini ya Mzazi kwenye programu.",
+    "ar": "افتح أحدث بريد من Apparule، أو اطلب ممن أعطى عنوانك إرسال رابط جديد من موافقة الوالدين في التطبيق."
+  },
+  "webText1230": {
+    "en": "This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device.",
+    "fr": "Ce navigateur est connecté au compte concerné par ce lien. Si vous êtes son parent ou tuteur, déconnectez-le d’Apparule sur cet appareil, ou ouvrez le lien depuis votre propre e-mail sur un autre appareil.",
+    "pt": "Este navegador tem sessão iniciada na conta a que esta ligação diz respeito. Se és pai, mãe ou tutor, termina a sessão dessa conta na Apparule neste dispositivo ou abre a ligação a partir do teu próprio e-mail noutro dispositivo.",
+    "sw": "Kivinjari hiki kimeingia kwenye akaunti ambayo kiungo hiki kinaihusu. Ikiwa wewe ni mzazi au mlezi wao, watoe kwenye Apparule kwenye kifaa hiki, au fungua kiungo kutoka barua pepe yako mwenyewe kwenye kifaa kingine.",
+    "ar": "هذا المتصفح مسجّل الدخول إلى الحساب الذي يخصه هذا الرابط. إذا كنت والده أو وصيه، فسجّل خروجه من Apparule على هذا الجهاز أو افتح الرابط من بريدك الخاص على جهاز آخر."
+  },
+  "webText1231": {
+    "en": "{name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.",
+    "fr": "{name} peut désormais publier, écrire, mesurer et commander sur Apparule. Vous pouvez retirer votre accord ici à tout moment ; la personne ne pourra alors plus utiliser Apparule tant qu’elle ne vous aura pas redemandé et que vous n’aurez pas approuvé.",
+    "pt": "{name} já pode publicar, enviar mensagens, medir e encomendar na Apparule. Podes retirar a tua aprovação aqui a qualquer momento; a pessoa deixa então de poder usar a Apparule até pedir de novo e tu aprovares.",
+    "sw": "{name} sasa anaweza kuchapisha, kutuma ujumbe, kupima na kuagiza kwenye Apparule. Unaweza kuondoa idhini yako hapa wakati wowote; basi hawezi kutumia Apparule hadi akuombe tena na uidhinishe.",
+    "ar": "يمكن لـ{name} الآن النشر والمراسلة والقياس والطلب على Apparule. يمكنك سحب موافقتك هنا في أي وقت؛ وعندها لا يستطيع استخدام Apparule حتى يطلب منك مجددًا وتوافق."
+  },
+  "webText1232": {
+    "en": "{name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.",
+    "fr": "{name} ne peut pas utiliser Apparule. La personne peut vous le redemander depuis Approbation parentale dans l’application ; vous seul pouvez être sollicité.",
+    "pt": "{name} não pode usar a Apparule. Pode pedir-te de novo a partir de Aprovação parental na aplicação; só tu podes ser contactado.",
+    "sw": "{name} hawezi kutumia Apparule. Anaweza kukuomba tena kutoka Idhini ya Mzazi kwenye programu; wewe pekee ndiye unayeweza kuombwa.",
+    "ar": "لا يستطيع {name} استخدام Apparule. يمكنه أن يطلب منك مجددًا من موافقة الوالدين في التطبيق؛ وحدك من يمكن طلب موافقته."
+  },
+  "webText1233": {
+    "en": "Ask {name} to send you a new one from Parent Approval in the app.",
+    "fr": "Demandez à {name} de vous en envoyer un nouveau depuis Approbation parentale dans l’application.",
+    "pt": "Pede a {name} que te envie uma nova a partir de Aprovação parental na aplicação.",
+    "sw": "Mwombe {name} akutumie mpya kutoka Idhini ya Mzazi kwenye programu.",
+    "ar": "اطلب من {name} إرسال رابط جديد من موافقة الوالدين في التطبيق."
+  },
+  "webText1234": {
+    "en": "Use the newest email from Apparule. This link no longer approves anything.",
+    "fr": "Utilisez le dernier e-mail d’Apparule. Ce lien n’approuve plus rien.",
+    "pt": "Usa o e-mail mais recente da Apparule. Esta ligação já não aprova nada.",
+    "sw": "Tumia barua pepe mpya zaidi kutoka Apparule. Kiungo hiki hakiidhinishi tena chochote.",
+    "ar": "استخدم أحدث بريد من Apparule. لم يعد هذا الرابط يوافق على أي شيء."
+  },
+  "webText1235": {
+    "en": "{date} · scan",
+    "fr": "{date} · scan",
+    "pt": "{date} · captura",
+    "sw": "{date} · skani",
+    "ar": "{date} · مسح"
+  },
+  "webText1236": {
+    "en": "Biceps",
+    "fr": "Biceps",
+    "pt": "Bíceps",
+    "sw": "Msuli wa mkono",
+    "ar": "العضد"
+  },
+  "webText1237": {
+    "en": "Bust span",
+    "fr": "Écart de poitrine",
+    "pt": "Distância entre bustos",
+    "sw": "Upana wa kifua",
+    "ar": "المسافة بين الصدرين"
+  },
+  "webText1238": {
+    "en": "Gown length",
+    "fr": "Longueur de la robe",
+    "pt": "Comprimento do vestido",
+    "sw": "Urefu wa gauni",
+    "ar": "طول الفستان"
+  },
+  "webText1239": {
+    "en": "Half length",
+    "fr": "Demi-longueur",
+    "pt": "Meio comprimento",
+    "sw": "Nusu urefu",
+    "ar": "نصف الطول"
+  },
+  "webText1240": {
+    "en": "Knee",
+    "fr": "Genou",
+    "pt": "Joelho",
+    "sw": "Goti",
+    "ar": "الركبة"
+  },
+  "webText1241": {
+    "en": "Neck",
+    "fr": "Cou",
+    "pt": "Pescoço",
+    "sw": "Shingo",
+    "ar": "الرقبة"
+  },
+  "webText1242": {
+    "en": "Shin",
+    "fr": "Tibia",
+    "pt": "Canela",
+    "sw": "Kigimbi",
+    "ar": "الساق"
+  },
+  "webText1243": {
+    "en": "Shoulder to bust point",
+    "fr": "Épaule au point de poitrine",
+    "pt": "Ombro ao ponto do busto",
+    "sw": "Bega hadi kilele cha kifua",
+    "ar": "من الكتف إلى نقطة الصدر"
+  },
+  "webText1244": {
+    "en": "Shoulder to under bust",
+    "fr": "Épaule sous la poitrine",
+    "pt": "Ombro à base do busto",
+    "sw": "Bega hadi chini ya kifua",
+    "ar": "من الكتف إلى أسفل الصدر"
+  },
+  "webText1245": {
+    "en": "Shoulder to waist",
+    "fr": "Épaule à la taille",
+    "pt": "Ombro à cintura",
+    "sw": "Bega hadi kiuno",
+    "ar": "من الكتف إلى الخصر"
+  },
+  "webText1246": {
+    "en": "Skirt length",
+    "fr": "Longueur de la jupe",
+    "pt": "Comprimento da saia",
+    "sw": "Urefu wa sketi",
+    "ar": "طول التنورة"
+  },
+  "webText1247": {
+    "en": "Sleeve length",
+    "fr": "Longueur de manche",
+    "pt": "Comprimento da manga",
+    "sw": "Urefu wa mkono wa shati",
+    "ar": "طول الكم"
+  },
+  "webText1248": {
+    "en": "Sleeve width",
+    "fr": "Largeur de manche",
+    "pt": "Largura da manga",
+    "sw": "Upana wa mkono wa shati",
+    "ar": "عرض الكم"
+  },
+  "webText1249": {
+    "en": "Thigh",
+    "fr": "Cuisse",
+    "pt": "Coxa",
+    "sw": "Paja",
+    "ar": "الفخذ"
+  },
+  "webText1250": {
+    "en": "Top length",
+    "fr": "Longueur du haut",
+    "pt": "Comprimento da blusa",
+    "sw": "Urefu wa kilele",
+    "ar": "طول القطعة العلوية"
+  },
+  "webText1251": {
+    "en": "Trouser inseam",
+    "fr": "Entrejambe du pantalon",
+    "pt": "Entrepernas da calça",
+    "sw": "Urefu wa ndani wa suruali",
+    "ar": "طول الساق الداخلي للبنطال"
+  },
+  "webText1252": {
+    "en": "Under bust",
+    "fr": "Sous la poitrine",
+    "pt": "Base do busto",
+    "sw": "Chini ya kifua",
+    "ar": "أسفل الصدر"
+  },
+  "webText1253": {
+    "en": "Waist to knee",
+    "fr": "Taille au genou",
+    "pt": "Cintura ao joelho",
+    "sw": "Kiuno hadi goti",
+    "ar": "من الخصر إلى الركبة"
+  },
+  "webText1254": {
+    "en": "Inseam",
+    "fr": "Entrejambe",
+    "pt": "Entrepernas",
+    "sw": "Urefu wa ndani wa mguu",
+    "ar": "طول الساق الداخلي"
+  },
+  "webText1255": {
+    "en": "Arm length",
+    "fr": "Longueur du bras",
+    "pt": "Comprimento do braço",
+    "sw": "Urefu wa mkono",
+    "ar": "طول الذراع"
+  },
+  "webText1256": {
+    "en": "Back length",
+    "fr": "Longueur du dos",
+    "pt": "Comprimento das costas",
+    "sw": "Urefu wa mgongo",
+    "ar": "طول الظهر"
+  },
+  "webText1257": {
+    "en": "Back to orders",
+    "fr": "Retour aux commandes",
+    "pt": "Voltar às encomendas",
+    "sw": "Rudi kwenye oda",
+    "ar": "العودة إلى الطلبات"
+  },
+  "webText1258": {
+    "en": "Install method",
+    "fr": "Méthode d’installation",
+    "pt": "Método de instalação",
+    "sw": "Njia ya usakinishaji",
+    "ar": "طريقة التثبيت"
+  },
+  "webText1259": {
+    "en": "That's earlier than the designer's stated turnaround",
+    "fr": "C’est plus tôt que le délai annoncé par le styliste",
+    "pt": "É mais cedo do que o prazo indicado pelo estilista",
+    "sw": "Hiyo ni mapema kuliko muda uliotajwa na mbunifu",
+    "ar": "هذا أبكر من مدة التنفيذ التي ذكرها المصمم"
+  },
+  "webText1260": {
+    "en": "Feed",
+    "fr": "Fil",
+    "pt": "Feed",
+    "sw": "Mlisho",
+    "ar": "الموجز"
+  },
+  "webText1261": {
+    "en": "File too large — max 10 MB",
+    "fr": "Fichier trop volumineux — 10 Mo maximum",
+    "pt": "Ficheiro demasiado grande — máximo de 10 MB",
+    "sw": "Faili ni kubwa mno — kiwango cha juu MB 10",
+    "ar": "الملف كبير جدًا — الحد الأقصى 10 ميغابايت"
+  },
+  "webText1262": {
+    "en": "Try a smaller export, or JPEG/PNG/WebP only",
+    "fr": "Essayez un export plus petit, ou JPEG/PNG/WebP uniquement",
+    "pt": "Experimenta uma exportação mais pequena ou apenas JPEG/PNG/WebP",
+    "sw": "Jaribu usafirishaji mdogo zaidi, au JPEG/PNG/WebP pekee",
+    "ar": "جرّب تصديرًا أصغر، أو JPEG/PNG/WebP فقط"
+  },
+  "webText1263": {
+    "en": "Captured photo",
+    "fr": "Photo capturée",
+    "pt": "Foto captada",
+    "sw": "Picha iliyopigwa",
+    "ar": "الصورة الملتقطة"
+  },
+  "webText1264": {
+    "en": "Clear search",
+    "fr": "Effacer la recherche",
+    "pt": "Limpar pesquisa",
+    "sw": "Futa utafutaji",
+    "ar": "مسح البحث"
+  },
+  "webText1265": {
+    "en": "Select…",
+    "fr": "Sélectionner…",
+    "pt": "Selecionar…",
+    "sw": "Chagua…",
+    "ar": "اختر…"
+  },
+  "webText1266": {
+    "en": "Theme: light — switch to dark",
+    "fr": "Thème : clair — passer en sombre",
+    "pt": "Tema: claro — mudar para escuro",
+    "sw": "Mandhari: nyepesi — badilisha hadi nyeusi",
+    "ar": "السمة: فاتحة — التبديل إلى الداكنة"
+  },
+  "webText1267": {
+    "en": "Theme: dark — switch to system",
+    "fr": "Thème : sombre — passer à celui du système",
+    "pt": "Tema: escuro — mudar para o do sistema",
+    "sw": "Mandhari: nyeusi — badilisha hadi ya mfumo",
+    "ar": "السمة: داكنة — التبديل إلى سمة النظام"
+  },
+  "webText1268": {
+    "en": "Theme: system — switch to light",
+    "fr": "Thème : système — passer en clair",
+    "pt": "Tema: sistema — mudar para claro",
+    "sw": "Mandhari: mfumo — badilisha hadi nyepesi",
+    "ar": "السمة: النظام — التبديل إلى الفاتحة"
+  },
+  "webText1269": {
+    "en": "Arms are hiding your waist line",
+    "fr": "Vos bras cachent votre ligne de taille",
+    "pt": "Os braços escondem a tua linha da cintura",
+    "sw": "Mikono inaficha mstari wa kiuno chako",
+    "ar": "ذراعاك تخفيان خط خصرك"
+  },
+  "webText1270": {
+    "en": "Bank verification is unavailable — try again shortly",
+    "fr": "La vérification bancaire est indisponible — réessayez bientôt",
+    "pt": "A verificação bancária está indisponível — tenta novamente em breve",
+    "sw": "Uthibitisho wa benki haupatikani — jaribu tena hivi karibuni",
+    "ar": "التحقق المصرفي غير متاح — حاول مرة أخرى قريبًا"
+  },
+  "webText1271": {
+    "en": "Blocked",
+    "fr": "Bloqué",
+    "pt": "Bloqueado",
+    "sw": "Imezuiliwa",
+    "ar": "محظور"
+  },
+  "webText1272": {
+    "en": "Copied design",
+    "fr": "Design copié",
+    "pt": "Design copiado",
+    "sw": "Muundo ulionakiliwa",
+    "ar": "تصميم منسوخ"
+  },
+  "webText1273": {
+    "en": "Could not resolve that account number",
+    "fr": "Impossible de résoudre ce numéro de compte",
+    "pt": "Não foi possível validar esse número de conta",
+    "sw": "Imeshindwa kutambua nambari hiyo ya akaunti",
+    "ar": "تعذّر التحقق من رقم الحساب هذا"
+  },
+  "webText1274": {
+    "en": "Couldn’t follow",
+    "fr": "Impossible de suivre",
+    "pt": "Não foi possível seguir",
+    "sw": "Imeshindwa kufuata",
+    "ar": "تعذّرت المتابعة"
+  },
+  "webText1275": {
+    "en": "Couldn’t like this Reel",
+    "fr": "Impossible d’aimer ce Reel",
+    "pt": "Não foi possível gostar deste Reel",
+    "sw": "Imeshindwa kupenda Reel hii",
+    "ar": "تعذّر الإعجاب بهذا الريل"
+  },
+  "webText1276": {
+    "en": "Couldn’t repost",
+    "fr": "Impossible de repartager",
+    "pt": "Não foi possível republicar",
+    "sw": "Imeshindwa kushiriki tena",
+    "ar": "تعذّرت إعادة النشر"
+  },
+  "webText1277": {
+    "en": "Couldn’t save this Reel",
+    "fr": "Impossible d’enregistrer ce Reel",
+    "pt": "Não foi possível guardar este Reel",
+    "sw": "Imeshindwa kuhifadhi Reel hii",
+    "ar": "تعذّر حفظ هذا الريل"
+  },
+  "webText1278": {
+    "en": "Couldn’t share this Reel",
+    "fr": "Impossible de partager ce Reel",
+    "pt": "Não foi possível partilhar este Reel",
+    "sw": "Imeshindwa kushiriki Reel hii",
+    "ar": "تعذّرت مشاركة هذا الريل"
+  },
+  "webText1279": {
+    "en": "Counterfeit",
+    "fr": "Contrefaçon",
+    "pt": "Contrafação",
+    "sw": "Bandia",
+    "ar": "تقليد مزيّف"
+  },
+  "webText1280": {
+    "en": "Dismissed",
+    "fr": "Classé",
+    "pt": "Dispensado",
+    "sw": "Imetupiliwa mbali",
+    "ar": "تم الرفض"
+  },
+  "webText1281": {
+    "en": "Face the camera straight on",
+    "fr": "Faites face à l’appareil, bien droit",
+    "pt": "Fica de frente para a câmara",
+    "sw": "Ielekee kamera moja kwa moja",
+    "ar": "واجه الكاميرا مباشرة"
+  },
+  "webText1282": {
+    "en": "Find better lighting — avoid strong backlight",
+    "fr": "Trouvez un meilleur éclairage — évitez le fort contre-jour",
+    "pt": "Procura melhor iluminação — evita contraluz forte",
+    "sw": "Tafuta mwanga bora — epuka mwanga mkali kutoka nyuma",
+    "ar": "ابحث عن إضاءة أفضل — تجنّب الضوء القوي من الخلف"
+  },
+  "webText1283": {
+    "en": "Get a portfolio profile, be booked by designers and organisers, and be tagged in looks.",
+    "fr": "Obtenez un profil de book, soyez réservé par des stylistes et organisateurs, et identifié dans des looks.",
+    "pt": "Tem um perfil de portefólio, sê contratado por estilistas e organizadores e marcado em looks.",
+    "sw": "Pata wasifu wa jalada, uwekewe nafasi na wabunifu na waandaaji, na utambulishwe kwenye mavazi.",
+    "ar": "احصل على ملف أعمال، ويحجزك المصممون والمنظّمون، ويتم وسمك في الإطلالات."
+  },
+  "webText1284": {
+    "en": "Harassment",
+    "fr": "Harcèlement",
+    "pt": "Assédio",
+    "sw": "Unyanyasaji",
+    "ar": "تحرّش"
+  },
+  "webText1285": {
+    "en": "Hidden",
+    "fr": "Masqué",
+    "pt": "Oculto",
+    "sw": "Imefichwa",
+    "ar": "مخفي"
+  },
+  "webText1286": {
+    "en": "Hold steady and retake",
+    "fr": "Restez immobile et reprenez la photo",
+    "pt": "Fica quieto e tira outra foto",
+    "sw": "Tulia na upige tena",
+    "ar": "ثبّت وأعد الالتقاط"
+  },
+  "webText1287": {
+    "en": "Hold the phone upright",
+    "fr": "Tenez le téléphone à la verticale",
+    "pt": "Segura o telemóvel na vertical",
+    "sw": "Shikilia simu wima",
+    "ar": "أمسك الهاتف بشكل عمودي"
+  },
+  "webText1288": {
+    "en": "Impersonation",
+    "fr": "Usurpation d’identité",
+    "pt": "Usurpação de identidade",
+    "sw": "Kujifanya mtu mwingine",
+    "ar": "انتحال هوية"
+  },
+  "webText1289": {
+    "en": "Inappropriate content",
+    "fr": "Contenu inapproprié",
+    "pt": "Conteúdo inadequado",
+    "sw": "Maudhui yasiyofaa",
+    "ar": "محتوى غير لائق"
+  },
+  "webText1290": {
+    "en": "Include head to ankles",
+    "fr": "Incluez de la tête aux chevilles",
+    "pt": "Inclui da cabeça aos tornozelos",
+    "sw": "Jumuisha kutoka kichwa hadi vifundo vya miguu",
+    "ar": "أظهر من الرأس إلى الكاحلين"
+  },
+  "webText1291": {
+    "en": "It didn't pass the safety check",
+    "fr": "Elle n’a pas passé le contrôle de sécurité",
+    "pt": "Não passou na verificação de segurança",
+    "sw": "Haikupita ukaguzi wa usalama",
+    "ar": "لم تجتز فحص السلامة"
+  },
+  "webText1292": {
+    "en": "Keep arms slightly away from your body",
+    "fr": "Gardez les bras légèrement écartés du corps",
+    "pt": "Mantém os braços ligeiramente afastados do corpo",
+    "sw": "Weka mikono mbali kidogo na mwili",
+    "ar": "أبقِ ذراعيك مبتعدتين قليلًا عن جسمك"
+  },
+  "webText1293": {
+    "en": "List events, sell tickets, invite designers and go live. For accounts aged 18 and over.",
+    "fr": "Listez des événements, vendez des billets, invitez des stylistes et passez en direct. Pour les comptes de 18 ans et plus.",
+    "pt": "Lista eventos, vende bilhetes, convida estilistas e transmite em direto. Para contas com 18 anos ou mais.",
+    "sw": "Orodhesha matukio, uza tiketi, alika wabunifu na uanze matangazo ya moja kwa moja. Kwa akaunti za miaka 18 na zaidi.",
+    "ar": "اعرض الفعاليات وبِع التذاكر وادعُ المصممين وابدأ البث المباشر. للحسابات من 18 عامًا فأكثر."
+  },
+  "webText1294": {
+    "en": "Make sure you're alone in frame",
+    "fr": "Assurez-vous d’être seul dans le cadre",
+    "pt": "Garante que estás sozinho no enquadramento",
+    "sw": "Hakikisha uko peke yako kwenye fremu",
+    "ar": "تأكد أنك وحدك في الإطار"
+  },
+  "webText1295": {
+    "en": "Make sure your whole body is visible",
+    "fr": "Assurez-vous que tout votre corps est visible",
+    "pt": "Garante que todo o teu corpo está visível",
+    "sw": "Hakikisha mwili wako wote unaonekana",
+    "ar": "تأكد من ظهور جسمك بالكامل"
+  },
+  "webText1296": {
+    "en": "More than one person in frame",
+    "fr": "Plus d’une personne dans le cadre",
+    "pt": "Mais de uma pessoa no enquadramento",
+    "sw": "Zaidi ya mtu mmoja kwenye fremu",
+    "ar": "أكثر من شخص في الإطار"
+  },
+  "webText1297": {
+    "en": "Move closer or use a higher-quality camera",
+    "fr": "Rapprochez-vous ou utilisez un appareil de meilleure qualité",
+    "pt": "Aproxima-te ou usa uma câmara de melhor qualidade",
+    "sw": "Sogea karibu au tumia kamera ya ubora wa juu",
+    "ar": "اقترب أو استخدم كاميرا أعلى جودة"
+  },
+  "webText1298": {
+    "en": "Move closer — fill more of the frame",
+    "fr": "Rapprochez-vous — remplissez davantage le cadre",
+    "pt": "Aproxima-te — preenche mais o enquadramento",
+    "sw": "Sogea karibu — jaza fremu zaidi",
+    "ar": "اقترب — املأ الإطار أكثر"
+  },
+  "webText1299": {
+    "en": "No replays yet",
+    "fr": "Aucune rediffusion pour l’instant",
+    "pt": "Ainda sem repetições",
+    "sw": "Bado hakuna marudio",
+    "ar": "لا توجد إعادات بعد"
+  },
+  "webText1300": {
+    "en": "No upcoming runways yet",
+    "fr": "Aucun défilé à venir pour l’instant",
+    "pt": "Ainda sem desfiles futuros",
+    "sw": "Bado hakuna maonyesho yajayo",
+    "ar": "لا توجد عروض قادمة بعد"
+  },
+  "webText1301": {
+    "en": "Nobody is live right now",
+    "fr": "Personne n’est en direct pour le moment",
+    "pt": "Ninguém está em direto neste momento",
+    "sw": "Hakuna anayeonyesha moja kwa moja sasa",
+    "ar": "لا أحد في بث مباشر الآن"
+  },
+  "webText1302": {
+    "en": "Not a side view",
+    "fr": "Ce n’est pas une vue de profil",
+    "pt": "Não é uma vista de lado",
+    "sw": "Si mwonekano wa pembeni",
+    "ar": "ليست لقطة جانبية"
+  },
+  "webText1303": {
+    "en": "Not facing the camera",
+    "fr": "Pas face à l’appareil",
+    "pt": "Não está de frente para a câmara",
+    "sw": "Haikabili kamera",
+    "ar": "لا يواجه الكاميرا"
+  },
+  "webText1304": {
+    "en": "Organiser",
+    "fr": "Organisateur",
+    "pt": "Organizador",
+    "sw": "Mwandaaji",
+    "ar": "منظِّم"
+  },
+  "webText1305": {
+    "en": "Outlet profile and badge, event press passes, press kits and early replays. For accounts aged 18 and over.",
+    "fr": "Profil du média et badge, pass presse d’événements, dossiers de presse et rediffusions en avant-première. Pour les comptes de 18 ans et plus.",
+    "pt": "Perfil do órgão e distintivo, passes de imprensa de eventos, press kits e repetições antecipadas. Para contas com 18 anos ou mais.",
+    "sw": "Wasifu wa chombo cha habari na beji, pasi za waandishi wa matukio, vifurushi vya habari na marudio ya mapema. Kwa akaunti za miaka 18 na zaidi.",
+    "ar": "ملف المؤسسة وشارتها وتصاريح الصحافة للفعاليات والملفات الصحفية والإعادات المبكرة. للحسابات من 18 عامًا فأكثر."
+  },
+  "webText1306": {
+    "en": "Removed",
+    "fr": "Supprimé",
+    "pt": "Removido",
+    "sw": "Imeondolewa",
+    "ar": "تمت الإزالة"
+  },
+  "webText1307": {
+    "en": "Restricted",
+    "fr": "Restreint",
+    "pt": "Restringido",
+    "sw": "Imewekewa vikwazo",
+    "ar": "مقيّد"
+  },
+  "webText1308": {
+    "en": "Scam",
+    "fr": "Arnaque",
+    "pt": "Burla",
+    "sw": "Utapeli",
+    "ar": "احتيال"
+  },
+  "webText1309": {
+    "en": "Scan (3D)",
+    "fr": "Scan (3D)",
+    "pt": "Captura (3D)",
+    "sw": "Skani (3D)",
+    "ar": "مسح (ثلاثي الأبعاد)"
+  },
+  "webText1310": {
+    "en": "Shared a Reel",
+    "fr": "A partagé un Reel",
+    "pt": "Partilhou um Reel",
+    "sw": "Ameshiriki Reel",
+    "ar": "شارك ريل"
+  },
+  "webText1311": {
+    "en": "Shared a look",
+    "fr": "A partagé un look",
+    "pt": "Partilhou um look",
+    "sw": "Ameshiriki vazi",
+    "ar": "شارك إطلالة"
+  },
+  "webText1312": {
+    "en": "Shared a story",
+    "fr": "A partagé une story",
+    "pt": "Partilhou uma story",
+    "sw": "Ameshiriki hadithi",
+    "ar": "شارك قصة"
+  },
+  "webText1313": {
+    "en": "Shop the Look",
+    "fr": "Acheter le look",
+    "pt": "Comprar o look",
+    "sw": "Nunua vazi",
+    "ar": "تسوّق الإطلالة"
+  },
+  "webText1314": {
+    "en": "Spam",
+    "fr": "Spam",
+    "pt": "Spam",
+    "sw": "Barua taka",
+    "ar": "بريد مزعج"
+  },
+  "webText1315": {
+    "en": "Store details and badge, wholesale collections and line sheet inquiries. For accounts aged 18 and over.",
+    "fr": "Informations de la boutique et badge, collections de gros et demandes de catalogue. Pour les comptes de 18 ans et plus.",
+    "pt": "Dados da loja e distintivo, coleções grossistas e pedidos de catálogo. Para contas com 18 anos ou mais.",
+    "sw": "Maelezo ya duka na beji, makusanyo ya jumla na maulizo ya orodha ya bei. Kwa akaunti za miaka 18 na zaidi.",
+    "ar": "بيانات المتجر وشارته ومجموعات الجملة واستفسارات الكتالوج. للحسابات من 18 عامًا فأكثر."
+  },
+  "webText1316": {
+    "en": "Suspended",
+    "fr": "Suspendu",
+    "pt": "Suspenso",
+    "sw": "Imesimamishwa",
+    "ar": "موقوف"
+  },
+  "webText1317": {
+    "en": "That image couldn't be read — try another photo",
+    "fr": "Cette image n’a pas pu être lue — essayez une autre photo",
+    "pt": "Não foi possível ler essa imagem — tenta outra foto",
+    "sw": "Picha hiyo haikuweza kusomwa — jaribu picha nyingine",
+    "ar": "تعذّرت قراءة هذه الصورة — جرّب صورة أخرى"
+  },
+  "webText1318": {
+    "en": "That photo couldn't be read",
+    "fr": "Cette photo n’a pas pu être lue",
+    "pt": "Não foi possível ler essa foto",
+    "sw": "Picha hiyo haikuweza kusomwa",
+    "ar": "تعذّرت قراءة تلك الصورة"
+  },
+  "webText1319": {
+    "en": "The account name doesn't match your profile name",
+    "fr": "Le nom du compte ne correspond pas au nom de votre profil",
+    "pt": "O nome da conta não corresponde ao nome do teu perfil",
+    "sw": "Jina la akaunti halilingani na jina la wasifu wako",
+    "ar": "اسم الحساب لا يطابق اسم ملفك"
+  },
+  "webText1320": {
+    "en": "The ad sells something we do not allow.",
+    "fr": "L’annonce vend quelque chose que nous n’autorisons pas.",
+    "pt": "O anúncio vende algo que não permitimos.",
+    "sw": "Tangazo linauza kitu ambacho hatukiruhusu.",
+    "ar": "الإعلان يبيع شيئًا لا نسمح به."
+  },
+  "webText1321": {
+    "en": "The camera is tilted",
+    "fr": "L’appareil est incliné",
+    "pt": "A câmara está inclinada",
+    "sw": "Kamera imeinama",
+    "ar": "الكاميرا مائلة"
+  },
+  "webText1322": {
+    "en": "The light is too harsh",
+    "fr": "La lumière est trop dure",
+    "pt": "A luz é demasiado forte",
+    "sw": "Mwanga ni mkali mno",
+    "ar": "الإضاءة قاسية جدًا"
+  },
+  "webText1323": {
+    "en": "The photo is blurry",
+    "fr": "La photo est floue",
+    "pt": "A foto está desfocada",
+    "sw": "Picha ina ukungu",
+    "ar": "الصورة ضبابية"
+  },
+  "webText1324": {
+    "en": "The photo is too small",
+    "fr": "La photo est trop petite",
+    "pt": "A foto é demasiado pequena",
+    "sw": "Picha ni ndogo mno",
+    "ar": "الصورة صغيرة جدًا"
+  },
+  "webText1325": {
+    "en": "The picture does not show fashion work.",
+    "fr": "L’image ne montre pas de travail de mode.",
+    "pt": "A imagem não mostra trabalho de moda.",
+    "sw": "Picha haionyeshi kazi ya mitindo.",
+    "ar": "الصورة لا تعرض عملًا في الأزياء."
+  },
+  "webText1326": {
+    "en": "The picture is too blurry or too small.",
+    "fr": "L’image est trop floue ou trop petite.",
+    "pt": "A imagem está demasiado desfocada ou pequena.",
+    "sw": "Picha ina ukungu mno au ni ndogo mno.",
+    "ar": "الصورة ضبابية أو صغيرة جدًا."
+  },
+  "webText1327": {
+    "en": "The picture or words are not safe for everyone.",
+    "fr": "L’image ou les mots ne conviennent pas à tout le monde.",
+    "pt": "A imagem ou as palavras não são seguras para todos.",
+    "sw": "Picha au maneno si salama kwa kila mtu.",
+    "ar": "الصورة أو الكلمات غير آمنة للجميع."
+  },
+  "webText1328": {
+    "en": "The words break our ad rules.",
+    "fr": "Les mots enfreignent nos règles publicitaires.",
+    "pt": "As palavras infringem as nossas regras de anúncios.",
+    "sw": "Maneno yanavunja sheria zetu za matangazo.",
+    "ar": "الكلمات تخالف قواعد الإعلانات لدينا."
+  },
+  "webText1329": {
+    "en": "The words promise something the look cannot show.",
+    "fr": "Les mots promettent ce que le look ne peut pas montrer.",
+    "pt": "As palavras prometem algo que o look não pode mostrar.",
+    "sw": "Maneno yanaahidi kitu ambacho vazi haliwezi kuonyesha.",
+    "ar": "الكلمات تعد بما لا تستطيع الإطلالة إظهاره."
+  },
+  "webText1330": {
+    "en": "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+    "fr": "Cette photo ne peut pas servir à la mesure. Elle peut montrer de la nudité, de la violence ou des symboles haineux. Reprenez-la en vêtements ajustés.",
+    "pt": "Esta foto não pode ser usada para medir. Pode mostrar nudez, violência ou símbolos de ódio. Tira-a de novo com roupa justa.",
+    "sw": "Picha hii haiwezi kutumika kupima. Huenda inaonyesha uchi, vurugu au alama za chuki. Piga tena ukiwa umevaa nguo zinazokubana.",
+    "ar": "لا يمكن استخدام هذه الصورة للقياس. قد تُظهر عريًا أو عنفًا أو رموز كراهية. أعد التقاطها بملابس ملتصقة بالجسم."
+  },
+  "webText1331": {
+    "en": "Too far from the camera",
+    "fr": "Trop loin de l’appareil",
+    "pt": "Demasiado longe da câmara",
+    "sw": "Uko mbali mno na kamera",
+    "ar": "بعيد جدًا عن الكاميرا"
+  },
+  "webText1332": {
+    "en": "Turn your right side to the camera",
+    "fr": "Tournez votre côté droit vers l’appareil",
+    "pt": "Vira o teu lado direito para a câmara",
+    "sw": "Geuza upande wako wa kulia kuelekea kamera",
+    "ar": "أدِر جانبك الأيمن نحو الكاميرا"
+  },
+  "webText1333": {
+    "en": "We can't see you",
+    "fr": "Nous ne vous voyons pas",
+    "pt": "Não te conseguimos ver",
+    "sw": "Hatuwezi kukuona",
+    "ar": "لا نستطيع رؤيتك"
+  },
+  "webText1334": {
+    "en": "We couldn't read your body",
+    "fr": "Nous n’avons pas pu lire votre corps",
+    "pt": "Não conseguimos ler o teu corpo",
+    "sw": "Hatukuweza kusoma mwili wako",
+    "ar": "تعذّرت قراءة جسمك"
+  },
+  "webText1335": {
+    "en": "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+    "fr": "Nous n’avons pas pu lire vos mensurations — reprenez en vêtements ajustés, bras légèrement écartés, fond uni",
+    "pt": "Não conseguimos ler as tuas medidas — tira de novo com roupa justa, braços ligeiramente afastados e fundo liso",
+    "sw": "Hatukuweza kusoma vipimo vyako — piga tena ukiwa umevaa nguo zinazokubana, mikono mbali kidogo, mandharinyuma tupu",
+    "ar": "تعذّرت قراءة قياساتك — أعد الالتقاط بملابس ملتصقة وذراعين مبتعدتين قليلًا وخلفية سادة"
+  },
+  "webText1336": {
+    "en": "Whole body not in frame",
+    "fr": "Le corps entier n’est pas dans le cadre",
+    "pt": "O corpo inteiro não está no enquadramento",
+    "sw": "Mwili mzima haupo kwenye fremu",
+    "ar": "الجسم كله ليس في الإطار"
+  },
+  "webText1337": {
+    "en": "Payment isn’t available for {currencyLabel} yet",
+    "fr": "Le paiement n’est pas encore disponible en {currencyLabel}",
+    "pt": "O pagamento ainda não está disponível em {currencyLabel}",
+    "sw": "Malipo bado hayapatikani kwa {currencyLabel}",
+    "ar": "الدفع غير متاح بعد بعملة {currencyLabel}"
+  },
+  "webText1338": {
+    "en": "Payment didn’t go through",
+    "fr": "Le paiement n’a pas abouti",
+    "pt": "O pagamento não foi concluído",
+    "sw": "Malipo hayakukamilika",
+    "ar": "لم تتم الدفعة"
+  },
+  "webText1339": {
+    "en": "Everyone near {where}",
+    "fr": "Tout le monde près de {where}",
+    "pt": "Todos perto de {where}",
+    "sw": "Kila mtu karibu na {where}",
+    "ar": "الجميع بالقرب من {where}"
+  },
+  "webText1340": {
+    "en": "Everyone 18 and over",
+    "fr": "Tout le monde, 18 ans et plus",
+    "pt": "Todos com 18 anos ou mais",
+    "sw": "Kila mtu wa miaka 18 na zaidi",
+    "ar": "الجميع من 18 عامًا فأكثر"
+  },
+  "webText1341": {
+    "en": "People who follow you",
+    "fr": "Les personnes qui vous suivent",
+    "pt": "Pessoas que te seguem",
+    "sw": "Watu wanaokufuata",
+    "ar": "الأشخاص الذين يتابعونك"
+  },
+  "webText1342": {
+    "en": "People who like fashion near {where}",
+    "fr": "Les amateurs de mode près de {where}",
+    "pt": "Pessoas que gostam de moda perto de {where}",
+    "sw": "Watu wanaopenda mitindo karibu na {where}",
+    "ar": "محبو الموضة بالقرب من {where}"
+  },
+  "webText1343": {
+    "en": "People who like fashion",
+    "fr": "Les amateurs de mode",
+    "pt": "Pessoas que gostam de moda",
+    "sw": "Watu wanaopenda mitindo",
+    "ar": "محبو الموضة"
+  },
+  "webText1344": {
+    "en": "Your ad goes live on {dayMonth} at {clock}",
+    "fr": "Votre annonce sera diffusée le {dayMonth} à {clock}",
+    "pt": "O teu anúncio começa a {dayMonth} às {clock}",
+    "sw": "Tangazo lako litaanza {dayMonth} saa {clock}",
+    "ar": "سيبدأ عرض إعلانك في {dayMonth} عند {clock}"
+  },
+  "webText1345": {
+    "en": "Unspent {money} is refunded to your original payment method within 1 business day.",
+    "fr": "Les {money} non dépensés sont remboursés sur votre moyen de paiement d’origine sous 1 jour ouvré.",
+    "pt": "Os {money} não gastos são reembolsados no teu método de pagamento original em 1 dia útil.",
+    "sw": "{money} isiyotumika inarejeshwa kwa njia yako ya awali ya malipo ndani ya siku 1 ya kazi.",
+    "ar": "يُردّ مبلغ {money} غير المنفق إلى وسيلة الدفع الأصلية خلال يوم عمل واحد."
+  },
+  "webText1346": {
+    "en": "Nothing is left to refund.",
+    "fr": "Il n’y a plus rien à rembourser.",
+    "pt": "Já não há nada para reembolsar.",
+    "sw": "Hakuna kilichobaki cha kurejesha.",
+    "ar": "لا يوجد ما يمكن استرداده."
+  },
+  "webText1347": {
+    "en": "VAT 0% (zero-rated)",
+    "fr": "TVA 0 % (taux zéro)",
+    "pt": "IVA 0% (taxa zero)",
+    "sw": "VAT 0% (kiwango sifuri)",
+    "ar": "ضريبة القيمة المضافة 0٪ (بنسبة صفر)"
+  },
+  "webText1348": {
+    "en": "VAT {vatRate} included",
+    "fr": "TVA {vatRate} incluse",
+    "pt": "IVA {vatRate} incluído",
+    "sw": "VAT {vatRate} imejumuishwa",
+    "ar": "شاملة ضريبة القيمة المضافة {vatRate}"
+  },
+  "webText1349": {
+    "en": "Your budget is under the minimum",
+    "fr": "Votre budget est inférieur au minimum",
+    "pt": "O teu orçamento está abaixo do mínimo",
+    "sw": "Bajeti yako iko chini ya kiwango cha chini",
+    "ar": "ميزانيتك أقل من الحد الأدنى"
+  },
+  "webText1350": {
+    "en": "Pick a style or a region first",
+    "fr": "Choisissez d’abord un style ou une région",
+    "pt": "Escolhe primeiro um estilo ou uma região",
+    "sw": "Chagua mtindo au eneo kwanza",
+    "ar": "اختر أسلوبًا أو منطقة أولًا"
+  },
+  "webText1351": {
+    "en": "Check the dates: the ad starts at least an hour from now",
+    "fr": "Vérifiez les dates : l’annonce commence au moins une heure à partir de maintenant",
+    "pt": "Verifica as datas: o anúncio começa pelo menos daqui a uma hora",
+    "sw": "Angalia tarehe: tangazo linaanza angalau saa moja kuanzia sasa",
+    "ar": "تحقق من التواريخ: يبدأ الإعلان بعد ساعة على الأقل من الآن"
+  },
+  "webText1352": {
+    "en": "Couldn’t submit",
+    "fr": "Envoi impossible",
+    "pt": "Não foi possível enviar",
+    "sw": "Imeshindwa kuwasilisha",
+    "ar": "تعذّر الإرسال"
+  },
+  "webText1353": {
+    "en": "See Less",
+    "fr": "Voir moins",
+    "pt": "Ver menos",
+    "sw": "Tazama pungufu",
+    "ar": "عرض أقل"
+  },
+  "webText1354": {
+    "en": "Couldn't follow {username}",
+    "fr": "Impossible de suivre {username}",
+    "pt": "Não foi possível seguir {username}",
+    "sw": "Imeshindwa kumfuata {username}",
+    "ar": "تعذّرت متابعة {username}"
+  },
+  "webText1355": {
+    "en": "Dispute on {orderNumber} settled.",
+    "fr": "Litige sur {orderNumber} réglé.",
+    "pt": "Disputa em {orderNumber} resolvida.",
+    "sw": "Mgogoro wa {orderNumber} umetatuliwa.",
+    "ar": "تم حسم النزاع على {orderNumber}."
+  },
+  "webText1356": {
+    "en": "Open · {openCount}",
+    "fr": "Ouverts · {openCount}",
+    "pt": "Abertos · {openCount}",
+    "sw": "Wazi · {openCount}",
+    "ar": "مفتوحة · {openCount}"
+  },
+  "webText1357": {
+    "en": "Couldn’t follow {username}",
+    "fr": "Impossible de suivre {username}",
+    "pt": "Não foi possível seguir {username}",
+    "sw": "Imeshindwa kumfuata {username}",
+    "ar": "تعذّرت متابعة {username}"
+  },
+  "webText1358": {
+    "en": "Block @{username}",
+    "fr": "Bloquer @{username}",
+    "pt": "Bloquear @{username}",
+    "sw": "Zuia @{username}",
+    "ar": "حظر @{username}"
+  },
+  "webText1359": {
+    "en": "Couldn't send your review — try again.",
+    "fr": "Impossible d’envoyer votre avis — réessayez.",
+    "pt": "Não foi possível enviar a tua avaliação — tenta novamente.",
+    "sw": "Imeshindwa kutuma maoni yako — jaribu tena.",
+    "ar": "تعذّر إرسال مراجعتك — حاول مرة أخرى."
+  },
+  "webText1360": {
+    "en": "You blocked @{username}",
+    "fr": "Vous avez bloqué @{username}",
+    "pt": "Bloqueaste @{username}",
+    "sw": "Umemzuia @{username}",
+    "ar": "لقد حظرت @{username}"
+  },
+  "webText1361": {
+    "en": "You unblocked @{username}",
+    "fr": "Vous avez débloqué @{username}",
+    "pt": "Desbloqueaste @{username}",
+    "sw": "Umemwondolea kizuizi @{username}",
+    "ar": "ألغيت حظر @{username}"
+  },
+  "webText1362": {
+    "en": "Couldn’t unblock @{username}. Try again.",
+    "fr": "Impossible de débloquer @{username}. Réessayez.",
+    "pt": "Não foi possível desbloquear @{username}. Tenta novamente.",
+    "sw": "Imeshindwa kumwondolea kizuizi @{username}. Jaribu tena.",
+    "ar": "تعذّر إلغاء حظر @{username}. حاول مرة أخرى."
+  },
+  "webText1363": {
+    "en": "Event saved",
+    "fr": "Événement enregistré",
+    "pt": "Evento guardado",
+    "sw": "Tukio limehifadhiwa",
+    "ar": "تم حفظ الفعالية"
+  },
+  "webText1364": {
+    "en": "Event published",
+    "fr": "Événement publié",
+    "pt": "Evento publicado",
+    "sw": "Tukio limechapishwa",
+    "ar": "تم نشر الفعالية"
+  },
+  "webText1365": {
+    "en": "We'll remind you when it begins",
+    "fr": "Nous vous rappellerons quand il commencera",
+    "pt": "Vamos lembrar-te quando começar",
+    "sw": "Tutakukumbusha litakapoanza",
+    "ar": "سنذكّرك عندما يبدأ"
+  },
+  "webText1366": {
+    "en": "Reminder removed",
+    "fr": "Rappel supprimé",
+    "pt": "Lembrete removido",
+    "sw": "Kikumbusho kimeondolewa",
+    "ar": "تمت إزالة التذكير"
+  },
+  "webText1367": {
+    "en": "{value} sign-in could not be completed. Please try again.",
+    "fr": "La connexion {value} n’a pas pu être terminée. Veuillez réessayer.",
+    "pt": "Não foi possível concluir o início de sessão com {value}. Tenta novamente.",
+    "sw": "Kuingia kwa {value} hakukukamilika. Tafadhali jaribu tena.",
+    "ar": "تعذّر إكمال تسجيل الدخول عبر {value}. يرجى المحاولة مرة أخرى."
+  },
+  "webText1368": {
+    "en": "{value} sign-in could not restart. Please try again.",
+    "fr": "La connexion {value} n’a pas pu redémarrer. Veuillez réessayer.",
+    "pt": "Não foi possível reiniciar o início de sessão com {value}. Tenta novamente.",
+    "sw": "Kuingia kwa {value} hakukuweza kuanza upya. Tafadhali jaribu tena.",
+    "ar": "تعذّر إعادة بدء تسجيل الدخول عبر {value}. يرجى المحاولة مرة أخرى."
+  },
+  "webText1369": {
+    "en": "Your sign-in session expired or was already used. Please try again.",
+    "fr": "Votre session de connexion a expiré ou a déjà été utilisée. Veuillez réessayer.",
+    "pt": "A tua sessão de início expirou ou já foi usada. Tenta novamente.",
+    "sw": "Kipindi chako cha kuingia kimeisha muda au kimeshatumika. Tafadhali jaribu tena.",
+    "ar": "انتهت جلسة تسجيل الدخول أو سبق استخدامها. يرجى المحاولة مرة أخرى."
+  },
+  "webText1370": {
+    "en": "{value} sign-in is temporarily unavailable. Please try again.",
+    "fr": "La connexion {value} est temporairement indisponible. Veuillez réessayer.",
+    "pt": "O início de sessão com {value} está temporariamente indisponível. Tenta novamente.",
+    "sw": "Kuingia kwa {value} hakupatikani kwa muda. Tafadhali jaribu tena.",
+    "ar": "تسجيل الدخول عبر {value} غير متاح مؤقتًا. يرجى المحاولة مرة أخرى."
+  },
+  "webText1371": {
+    "en": "We could not reach Apparule. Check your connection and try again.",
+    "fr": "Nous n’avons pas pu joindre Apparule. Vérifiez votre connexion et réessayez.",
+    "pt": "Não conseguimos contactar a Apparule. Verifica a ligação e tenta novamente.",
+    "sw": "Hatukuweza kufikia Apparule. Angalia muunganisho wako na ujaribu tena.",
+    "ar": "تعذّر الوصول إلى Apparule. تحقق من اتصالك وحاول مرة أخرى."
+  },
+  "webText1372": {
+    "en": "Starts {dayMonth}",
+    "fr": "Commence le {dayMonth}",
+    "pt": "Começa a {dayMonth}",
+    "sw": "Inaanza {dayMonth}",
+    "ar": "يبدأ في {dayMonth}"
+  },
+  "webText1373": {
+    "en": "Checking · up to 1 day",
+    "fr": "Vérification · jusqu’à 1 jour",
+    "pt": "A verificar · até 1 dia",
+    "sw": "Inakaguliwa · hadi siku 1",
+    "ar": "قيد الفحص · حتى يوم واحد"
+  },
+  "webText1374": {
+    "en": "Needs changes",
+    "fr": "Modifications requises",
+    "pt": "Precisa de alterações",
+    "sw": "Inahitaji mabadiliko",
+    "ar": "تحتاج إلى تعديلات"
+  },
+  "webText1375": {
+    "en": "{money} spent",
+    "fr": "{money} dépensés",
+    "pt": "{money} gastos",
+    "sw": "{money} zimetumika",
+    "ar": "تم إنفاق {money}"
+  },
+  "webText1376": {
+    "en": "Account @{subjectId}",
+    "fr": "Compte @{subjectId}",
+    "pt": "Conta @{subjectId}",
+    "sw": "Akaunti @{subjectId}",
+    "ar": "الحساب @{subjectId}"
+  },
+  "webText1377": {
+    "en": "Reported group",
+    "fr": "Groupe signalé",
+    "pt": "Grupo denunciado",
+    "sw": "Kikundi kilichoripotiwa",
+    "ar": "مجموعة مبلّغ عنها"
+  },
+  "webText1378": {
+    "en": "Reported conversation",
+    "fr": "Conversation signalée",
+    "pt": "Conversa denunciada",
+    "sw": "Mazungumzo yaliyoripotiwa",
+    "ar": "محادثة مبلّغ عنها"
+  },
+  "webText1379": {
+    "en": "Reported {subjectKind}",
+    "fr": "{subjectKind} signalé",
+    "pt": "{subjectKind} denunciado",
+    "sw": "{subjectKind} iliyoripotiwa",
+    "ar": "{subjectKind} مبلّغ عنه"
+  },
+  "webText1380": {
+    "en": "Reported Look",
+    "fr": "Look signalé",
+    "pt": "Look denunciado",
+    "sw": "Vazi lililoripotiwa",
+    "ar": "إطلالة مبلّغ عنها"
+  },
+  "webText1381": {
+    "en": "Reported Account",
+    "fr": "Compte signalé",
+    "pt": "Conta denunciada",
+    "sw": "Akaunti iliyoripotiwa",
+    "ar": "حساب مبلّغ عنه"
+  },
+  "webText1382": {
+    "en": "Reported Comment",
+    "fr": "Commentaire signalé",
+    "pt": "Comentário denunciado",
+    "sw": "Maoni yaliyoripotiwa",
+    "ar": "تعليق مبلّغ عنه"
+  },
+  "webText1383": {
+    "en": "Reported Story",
+    "fr": "Story signalée",
+    "pt": "Story denunciada",
+    "sw": "Hadithi iliyoripotiwa",
+    "ar": "قصة مبلّغ عنها"
+  },
+  "webText1384": {
+    "en": "Reported Message",
+    "fr": "Message signalé",
+    "pt": "Mensagem denunciada",
+    "sw": "Ujumbe ulioripotiwa",
+    "ar": "رسالة مبلّغ عنها"
+  },
+  "webText1385": {
+    "en": "Reported Group",
+    "fr": "Groupe signalé",
+    "pt": "Grupo denunciado",
+    "sw": "Kikundi kilichoripotiwa",
+    "ar": "مجموعة مبلّغ عنها"
+  },
+  "webText1386": {
+    "en": "Reported Conversation",
+    "fr": "Conversation signalée",
+    "pt": "Conversa denunciada",
+    "sw": "Mazungumzo yaliyoripotiwa",
+    "ar": "محادثة مبلّغ عنها"
+  },
+  "webText1387": {
+    "en": "Reported Item",
+    "fr": "Élément signalé",
+    "pt": "Item denunciado",
+    "sw": "Kipengee kilichoripotiwa",
+    "ar": "عنصر مبلّغ عنه"
+  },
+  "webText1388": {
+    "en": "Commenter",
+    "fr": "Auteur du commentaire",
+    "pt": "Autor do comentário",
+    "sw": "Mtoa maoni",
+    "ar": "صاحب التعليق"
+  },
+  "webText1389": {
+    "en": "Sender",
+    "fr": "Expéditeur",
+    "pt": "Remetente",
+    "sw": "Mtumaji",
+    "ar": "المرسل"
+  },
+  "webText1390": {
+    "en": "{who} · first report {agoPhrase}",
+    "fr": "{who} · premier signalement {agoPhrase}",
+    "pt": "{who} · primeira denúncia {agoPhrase}",
+    "sw": "{who} · ripoti ya kwanza {agoPhrase}",
+    "ar": "{who} · أول بلاغ {agoPhrase}"
+  },
+  "webText1391": {
+    "en": "Your payment went to the designer. How was your order?",
+    "fr": "Votre paiement est allé au styliste. Comment s’est passée votre commande ?",
+    "pt": "O teu pagamento foi para o estilista. Como correu a encomenda?",
+    "sw": "Malipo yako yalikwenda kwa mbunifu. Oda yako ilikuwaje?",
+    "ar": "ذهبت دفعتك إلى المصمم. كيف كان طلبك؟"
+  },
+  "webText1392": {
+    "en": "{designer} can't take this one.",
+    "fr": "{designer} ne peut pas prendre celle-ci.",
+    "pt": "{designer} não pode aceitar esta.",
+    "sw": "{designer} hawezi kuchukua hii.",
+    "ar": "لا يستطيع {designer} تنفيذ هذا الطلب."
+  },
+  "webText1393": {
+    "en": "Waiting for {customer} to pay.",
+    "fr": "En attente du paiement de {customer}.",
+    "pt": "À espera do pagamento de {customer}.",
+    "sw": "Inasubiri {customer} alipe.",
+    "ar": "بانتظار دفع {customer}."
+  },
+  "webText1394": {
+    "en": "Waiting for {customer} to confirm delivery. The held payment releases when they do, or 14 days after shipping.",
+    "fr": "En attente de la confirmation de livraison par {customer}. Le paiement retenu est libéré à ce moment-là, ou 14 jours après l’expédition.",
+    "pt": "À espera que {customer} confirme a entrega. O pagamento retido é libertado quando o fizer, ou 14 dias após o envio.",
+    "sw": "Inasubiri {customer} athibitishe uwasilishaji. Malipo yaliyoshikiliwa hutolewa wakifanya hivyo, au siku 14 baada ya kusafirishwa.",
+    "ar": "بانتظار تأكيد {customer} للتسليم. تُفرج الدفعة المحتجزة عند ذلك، أو بعد 14 يومًا من الشحن."
+  },
+  "webText1395": {
+    "en": "The payment was returned to {customer}.",
+    "fr": "Le paiement a été rendu à {customer}.",
+    "pt": "O pagamento foi devolvido a {customer}.",
+    "sw": "Malipo yalirejeshwa kwa {customer}.",
+    "ar": "أُعيدت الدفعة إلى {customer}."
+  },
+  "webText1396": {
+    "en": "{customer} cancelled this request.",
+    "fr": "{customer} a annulé cette demande.",
+    "pt": "{customer} cancelou este pedido.",
+    "sw": "{customer} alighairi ombi hili.",
+    "ar": "ألغى {customer} هذا الطلب."
+  },
+  "webText1397": {
+    "en": "Message {other}",
+    "fr": "Écrire à {other}",
+    "pt": "Enviar mensagem a {other}",
+    "sw": "Tuma ujumbe kwa {other}",
+    "ar": "مراسلة {other}"
+  },
+  "webText1398": {
+    "en": "Pay{price}",
+    "fr": "Payer{price}",
+    "pt": "Pagar{price}",
+    "sw": "Lipa{price}",
+    "ar": "ادفع{price}"
+  },
+  "webText1399": {
+    "en": "No orders",
+    "fr": "Aucune commande",
+    "pt": "Sem encomendas",
+    "sw": "Hakuna oda",
+    "ar": "لا طلبات"
+  },
+  "webText1400": {
+    "en": "1 order",
+    "fr": "1 commande",
+    "pt": "1 encomenda",
+    "sw": "Oda 1",
+    "ar": "طلب واحد"
+  },
+  "webText1401": {
+    "en": "{count} orders",
+    "fr": "{count} commandes",
+    "pt": "{count} encomendas",
+    "sw": "Oda {count}",
+    "ar": "{count} طلبات"
+  },
+  "webText1402": {
+    "en": "Waiting for the designer",
+    "fr": "En attente du styliste",
+    "pt": "À espera do estilista",
+    "sw": "Inasubiri mbunifu",
+    "ar": "بانتظار المصمم"
+  },
+  "webText1403": {
+    "en": "Double-check this one — outside the usual {range}.",
+    "fr": "Vérifiez bien celle-ci — hors de la plage habituelle {range}.",
+    "pt": "Confirma esta — fora do intervalo habitual {range}.",
+    "sw": "Kagua hii tena — iko nje ya kawaida {range}.",
+    "ar": "تحقق جيدًا من هذه — خارج النطاق المعتاد {range}."
+  },
+  "webText1404": {
+    "en": "We can't see {who}",
+    "fr": "Nous ne voyons pas {who}",
+    "pt": "Não conseguimos ver {who}",
+    "sw": "Hatuwezi kumwona {who}",
+    "ar": "لا نستطيع رؤية {who}"
+  },
+  "webText1405": {
+    "en": "Arms are hiding {who}’s waist line",
+    "fr": "Les bras cachent la ligne de taille de {who}",
+    "pt": "Os braços escondem a linha da cintura de {who}",
+    "sw": "Mikono inaficha mstari wa kiuno wa {who}",
+    "ar": "الذراعان تخفيان خط خصر {who}"
+  },
+  "webText1406": {
+    "en": "We couldn't read {who}’s body",
+    "fr": "Nous n’avons pas pu lire le corps de {who}",
+    "pt": "Não conseguimos ler o corpo de {who}",
+    "sw": "Hatukuweza kusoma mwili wa {who}",
+    "ar": "تعذّرت قراءة جسم {who}"
+  },
+  "webText1407": {
+    "en": "Make sure their whole body is visible",
+    "fr": "Assurez-vous que tout son corps est visible",
+    "pt": "Garante que o corpo inteiro está visível",
+    "sw": "Hakikisha mwili wao wote unaonekana",
+    "ar": "تأكد من ظهور جسمه بالكامل"
+  },
+  "webText1408": {
+    "en": "Make sure they're alone in frame",
+    "fr": "Assurez-vous qu’il ou elle est seul(e) dans le cadre",
+    "pt": "Garante que está sozinho(a) no enquadramento",
+    "sw": "Hakikisha wako peke yao kwenye fremu",
+    "ar": "تأكد أنه وحده في الإطار"
+  },
+  "webText1409": {
+    "en": "Turn their right side to the camera",
+    "fr": "Tournez son côté droit vers l’appareil",
+    "pt": "Vira o lado direito para a câmara",
+    "sw": "Wageuze upande wao wa kulia kuelekea kamera",
+    "ar": "أدِر جانبه الأيمن نحو الكاميرا"
+  },
+  "webText1410": {
+    "en": "Let their arms hang relaxed at their sides",
+    "fr": "Laissez ses bras pendre détendus le long du corps",
+    "pt": "Deixa os braços descontraídos ao lado do corpo",
+    "sw": "Waache mikono yao ilegee kando ya mwili",
+    "ar": "دع ذراعيه مسترخيتين على جانبيه"
+  },
+  "webText1411": {
+    "en": "Keep arms slightly away from their body",
+    "fr": "Gardez ses bras légèrement écartés du corps",
+    "pt": "Mantém os braços ligeiramente afastados do corpo",
+    "sw": "Weka mikono yao mbali kidogo na mwili",
+    "ar": "أبقِ ذراعيه مبتعدتين قليلًا عن جسمه"
+  },
+  "webText1412": {
+    "en": "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background",
+    "fr": "Nous n’avons pas pu lire ses mensurations — reprenez en vêtements ajustés, bras légèrement écartés, fond uni",
+    "pt": "Não conseguimos ler as medidas — tira de novo com roupa justa, braços ligeiramente afastados e fundo liso",
+    "sw": "Hatukuweza kusoma vipimo vyao — piga tena wakiwa wamevaa nguo zinazokubana, mikono mbali kidogo, mandharinyuma tupu",
+    "ar": "تعذّرت قراءة قياساته — أعد الالتقاط بملابس ملتصقة وذراعين مبتعدتين قليلًا وخلفية سادة"
+  },
+  "webText1413": {
+    "en": "Measured today",
+    "fr": "Mesuré aujourd’hui",
+    "pt": "Medido hoje",
+    "sw": "Imepimwa leo",
+    "ar": "تم القياس اليوم"
+  },
+  "webText1414": {
+    "en": "Measured 1 day ago",
+    "fr": "Mesuré il y a 1 jour",
+    "pt": "Medido há 1 dia",
+    "sw": "Imepimwa siku 1 iliyopita",
+    "ar": "تم القياس قبل يوم واحد"
+  },
+  "webText1415": {
+    "en": "Measured {days} days ago",
+    "fr": "Mesuré il y a {days} jours",
+    "pt": "Medido há {days} dias",
+    "sw": "Imepimwa siku {days} zilizopita",
+    "ar": "تم القياس قبل {days} أيام"
+  },
+  "webText1416": {
+    "en": "You already asked this model for those dates.",
+    "fr": "Vous avez déjà demandé ce mannequin pour ces dates.",
+    "pt": "Já pediste este modelo para essas datas.",
+    "sw": "Tayari umemwomba mwanamitindo huyu kwa tarehe hizo.",
+    "ar": "لقد طلبت هذا العارض بالفعل في هذه التواريخ."
+  },
+  "webText1417": {
+    "en": "This model is not taking bookings right now.",
+    "fr": "Ce mannequin n’accepte pas de réservations pour le moment.",
+    "pt": "Este modelo não aceita reservas neste momento.",
+    "sw": "Mwanamitindo huyu hapokei nafasi kwa sasa.",
+    "ar": "هذا العارض لا يقبل الحجوزات حاليًا."
+  },
+  "webText1418": {
+    "en": "Pick a date in the future.",
+    "fr": "Choisissez une date future.",
+    "pt": "Escolhe uma data futura.",
+    "sw": "Chagua tarehe ya baadaye.",
+    "ar": "اختر تاريخًا في المستقبل."
+  },
+  "webText1419": {
+    "en": "Couldn't send your request. Try again.",
+    "fr": "Impossible d’envoyer votre demande. Réessayez.",
+    "pt": "Não foi possível enviar o teu pedido. Tenta novamente.",
+    "sw": "Imeshindwa kutuma ombi lako. Jaribu tena.",
+    "ar": "تعذّر إرسال طلبك. حاول مرة أخرى."
+  },
+  "webText1420": {
+    "en": "Your story is live",
+    "fr": "Votre story est en ligne",
+    "pt": "A tua story está online",
+    "sw": "Hadithi yako iko hewani",
+    "ar": "قصتك منشورة الآن"
+  },
+  "webText1421": {
+    "en": "Couldn’t post your story",
+    "fr": "Impossible de publier votre story",
+    "pt": "Não foi possível publicar a tua story",
+    "sw": "Imeshindwa kuchapisha hadithi yako",
+    "ar": "تعذّر نشر قصتك"
+  },
+  "webText1422": {
+    "en": "Pick a time in the future",
+    "fr": "Choisissez une heure future",
+    "pt": "Escolhe uma hora futura",
+    "sw": "Chagua muda wa baadaye",
+    "ar": "اختر وقتًا في المستقبل"
+  },
+  "webText1423": {
+    "en": "Couldn't publish this event",
+    "fr": "Impossible de publier cet événement",
+    "pt": "Não foi possível publicar este evento",
+    "sw": "Imeshindwa kuchapisha tukio hili",
+    "ar": "تعذّر نشر هذه الفعالية"
+  },
+  "webText1424": {
+    "en": "Couldn't save this event",
+    "fr": "Impossible d’enregistrer cet événement",
+    "pt": "Não foi possível guardar este evento",
+    "sw": "Imeshindwa kuhifadhi tukio hili",
+    "ar": "تعذّر حفظ هذه الفعالية"
+  },
+  "webText1425": {
+    "en": "Couldn't save your profile",
+    "fr": "Impossible d’enregistrer votre profil",
+    "pt": "Não foi possível guardar o teu perfil",
+    "sw": "Imeshindwa kuhifadhi wasifu wako",
+    "ar": "تعذّر حفظ ملفك"
+  },
+  "webText1426": {
+    "en": "Use your parent or guardian's email, not your own.",
+    "fr": "Utilisez l’e-mail de votre parent ou tuteur, pas le vôtre.",
+    "pt": "Usa o e-mail do teu pai, mãe ou tutor, não o teu.",
+    "sw": "Tumia barua pepe ya mzazi au mlezi wako, si yako mwenyewe.",
+    "ar": "استخدم بريد والدك أو وصيّك، وليس بريدك."
+  },
+  "webText1427": {
+    "en": "We couldn't send the email. Try again.",
+    "fr": "Nous n’avons pas pu envoyer l’e-mail. Réessayez.",
+    "pt": "Não foi possível enviar o e-mail. Tenta novamente.",
+    "sw": "Hatukuweza kutuma barua pepe. Jaribu tena.",
+    "ar": "تعذّر إرسال البريد الإلكتروني. حاول مرة أخرى."
+  },
+  "webText1428": {
+    "en": "Something went wrong. Try again.",
+    "fr": "Une erreur s’est produite. Réessayez.",
+    "pt": "Algo correu mal. Tenta novamente.",
+    "sw": "Hitilafu imetokea. Jaribu tena.",
+    "ar": "حدث خطأ ما. حاول مرة أخرى."
+  },
+  "webText1429": {
+    "en": "Not enough tickets left",
+    "fr": "Plus assez de billets",
+    "pt": "Não restam bilhetes suficientes",
+    "sw": "Tiketi hazitoshi zilizobaki",
+    "ar": "لا تكفي التذاكر المتبقية"
+  },
+  "webText1430": {
+    "en": "Couldn't buy these tickets",
+    "fr": "Impossible d’acheter ces billets",
+    "pt": "Não foi possível comprar estes bilhetes",
+    "sw": "Imeshindwa kununua tiketi hizi",
+    "ar": "تعذّر شراء هذه التذاكر"
+  },
+  "webText1431": {
+    "en": "VAT 0% (zero-rated, advertiser outside Nigeria)",
+    "fr": "TVA 0 % (taux zéro, annonceur hors du Nigeria)",
+    "pt": "IVA 0% (taxa zero, anunciante fora da Nigéria)",
+    "sw": "VAT 0% (kiwango sifuri, mtangazaji nje ya Nigeria)",
+    "ar": "ضريبة القيمة المضافة 0٪ (بنسبة صفر، معلن خارج نيجيريا)"
+  },
+  "webText1432": {
+    "en": "VAT 7.5% (advertiser in Nigeria)",
+    "fr": "TVA 7,5 % (annonceur au Nigeria)",
+    "pt": "IVA 7,5% (anunciante na Nigéria)",
+    "sw": "VAT 7.5% (mtangazaji nchini Nigeria)",
+    "ar": "ضريبة القيمة المضافة 7.5٪ (معلن في نيجيريا)"
+  },
+  "webText1433": {
+    "en": "{action} by {name}",
+    "fr": "{action} par {name}",
+    "pt": "{action} por {name}",
+    "sw": "{action} na {name}",
+    "ar": "{action} بواسطة {name}"
+  },
+  "webText1434": {
+    "en": "a designer",
+    "fr": "un styliste",
+    "pt": "um estilista",
+    "sw": "mbunifu",
+    "ar": "مصمم"
+  },
+  "webText1435": {
+    "en": "a member",
+    "fr": "un membre",
+    "pt": "um membro",
+    "sw": "mwanachama",
+    "ar": "عضو"
+  },
+  "webText1436": {
+    "en": "a post",
+    "fr": "une publication",
+    "pt": "uma publicação",
+    "sw": "chapisho",
+    "ar": "منشور"
+  },
+  "webText1437": {
+    "en": "staff",
+    "fr": "l’équipe",
+    "pt": "a equipa",
+    "sw": "wafanyakazi",
+    "ar": "الفريق"
+  },
+  "webText1438": {
+    "en": "Comment on {title}",
+    "fr": "Commentaire sur {title}",
+    "pt": "Comentário em {title}",
+    "sw": "Maoni kwenye {title}",
+    "ar": "تعليق على {title}"
+  },
+  "webText1439": {
+    "en": "Look by {name}",
+    "fr": "Look de {name}",
+    "pt": "Look de {name}",
+    "sw": "Vazi la {name}",
+    "ar": "إطلالة من {name}"
+  },
+  "webText1440": {
+    "en": "Message from {name}",
+    "fr": "Message de {name}",
+    "pt": "Mensagem de {name}",
+    "sw": "Ujumbe kutoka kwa {name}",
+    "ar": "رسالة من {name}"
+  },
+  "webText1441": {
+    "en": "Story by {name}",
+    "fr": "Story de {name}",
+    "pt": "Story de {name}",
+    "sw": "Hadithi ya {name}",
+    "ar": "قصة {name}"
+  },
+  "webText1442": {
+    "en": "Couldn’t unfollow {username}",
+    "fr": "Impossible de ne plus suivre {username}",
+    "pt": "Não foi possível deixar de seguir {username}",
+    "sw": "Imeshindwa kuacha kumfuata {username}",
+    "ar": "تعذّر إلغاء متابعة {username}"
+  },
+  "webText1443": {
+    "en": "{age} ago",
+    "fr": "il y a {age}",
+    "pt": "há {age}",
+    "sw": "{age} iliyopita",
+    "ar": "منذ {age}"
+  },
+  "webText1444": {
+    "en": "today",
+    "fr": "aujourd’hui",
+    "pt": "hoje",
+    "sw": "leo",
+    "ar": "اليوم"
+  },
+  "webText1445": {
+    "en": "{date} · Paystack {ref}",
+    "fr": "{date} · Paystack {ref}",
+    "pt": "{date} · Paystack {ref}",
+    "sw": "{date} · Paystack {ref}",
+    "ar": "{date} · Paystack {ref}"
+  },
+  "webText1446": {
+    "en": "Releases {date} · {order}",
+    "fr": "Libération le {date} · {order}",
+    "pt": "Liberta a {date} · {order}",
+    "sw": "Inatolewa {date} · {order}",
+    "ar": "يُفرج عنه في {date} · {order}"
+  },
+  "webText1447": {
+    "en": "{value} kg",
+    "fr": "{value} kg",
+    "pt": "{value} kg",
+    "sw": "{value} kg",
+    "ar": "{value} كغ"
+  },
+  "webText1448": {
+    "en": "{value} lb",
+    "fr": "{value} lb",
+    "pt": "{value} lb",
+    "sw": "{value} lb",
+    "ar": "{value} رطل"
+  },
+  "webText1449": {
+    "en": "{guidance}, then upload {retake} again.",
+    "fr": "{guidance}, puis téléversez {retake} à nouveau.",
+    "pt": "{guidance}, depois envia {retake} de novo.",
+    "sw": "{guidance}, kisha pakia {retake} tena.",
+    "ar": "{guidance}، ثم ارفع {retake} مرة أخرى."
+  },
+  "webText1450": {
+    "en": "both photos",
+    "fr": "les deux photos",
+    "pt": "as duas fotos",
+    "sw": "picha zote mbili",
+    "ar": "الصورتين معًا"
+  },
+  "webText1451": {
+    "en": "the front photo",
+    "fr": "la photo de face",
+    "pt": "a foto de frente",
+    "sw": "picha ya mbele",
+    "ar": "صورة الأمام"
+  },
+  "webText1452": {
+    "en": "the side photo",
+    "fr": "la photo de profil",
+    "pt": "a foto de lado",
+    "sw": "picha ya pembeni",
+    "ar": "صورة الجانب"
+  },
+  "webText1453": {
+    "en": "{value} cm",
+    "fr": "{value} cm",
+    "pt": "{value} cm",
+    "sw": "{value} cm",
+    "ar": "{value} سم"
+  },
+  "webText1454": {
+    "en": "{value} in",
+    "fr": "{value} po",
+    "pt": "{value} pol",
+    "sw": "{value} inchi",
+    "ar": "{value} بوصة"
+  },
+  "webText1455": {
+    "en": "Exporting session as {format}",
+    "fr": "Export de la séance au format {format}",
+    "pt": "A exportar a sessão como {format}",
+    "sw": "Inasafirisha kipindi kama {format}",
+    "ar": "جارٍ تصدير الجلسة بصيغة {format}"
+  },
+  "webText1456": {
+    "en": "Fix 1 thing to publish",
+    "fr": "Corrigez 1 point pour publier",
+    "pt": "Corrige 1 coisa para publicar",
+    "sw": "Rekebisha jambo 1 ili kuchapisha",
+    "ar": "أصلح أمرًا واحدًا للنشر"
+  },
+  "webText1457": {
+    "en": "Fix {count} things to publish",
+    "fr": "Corrigez {count} points pour publier",
+    "pt": "Corrige {count} coisas para publicar",
+    "sw": "Rekebisha mambo {count} ili kuchapisha",
+    "ar": "أصلح {count} أمور للنشر"
+  },
+  "webText1458": {
+    "en": "Couldn't {label} — try again.",
+    "fr": "Impossible de {label} — réessayez.",
+    "pt": "Não foi possível {label} — tenta novamente.",
+    "sw": "Imeshindwa {label} — jaribu tena.",
+    "ar": "تعذّر {label} — حاول مرة أخرى."
+  },
+  "webText1459": {
+    "en": "start work",
+    "fr": "commencer le travail",
+    "pt": "começar o trabalho",
+    "sw": "kuanza kazi",
+    "ar": "بدء العمل"
+  },
+  "webText1460": {
+    "en": "send the quote",
+    "fr": "envoyer le devis",
+    "pt": "enviar o orçamento",
+    "sw": "kutuma nukuu ya bei",
+    "ar": "إرسال عرض السعر"
+  },
+  "webText1461": {
+    "en": "decline",
+    "fr": "refuser",
+    "pt": "recusar",
+    "sw": "kukataa",
+    "ar": "الرفض"
+  },
+  "webText1462": {
+    "en": "mark shipped",
+    "fr": "marquer comme expédiée",
+    "pt": "marcar como enviada",
+    "sw": "kuweka alama imesafirishwa",
+    "ar": "التعليم كمشحونة"
+  },
+  "webText1463": {
+    "en": "cancel",
+    "fr": "annuler",
+    "pt": "cancelar",
+    "sw": "kughairi",
+    "ar": "الإلغاء"
+  },
+  "webText1464": {
+    "en": "confirm delivery",
+    "fr": "confirmer la livraison",
+    "pt": "confirmar a entrega",
+    "sw": "kuthibitisha uwasilishaji",
+    "ar": "تأكيد التسليم"
+  },
+  "webText1465": {
+    "en": "This sign-in response is invalid or no longer supported. Please start sign-in again.",
+    "fr": "Cette réponse de connexion est invalide ou n’est plus prise en charge. Veuillez recommencer la connexion.",
+    "pt": "Esta resposta de início de sessão é inválida ou já não é suportada. Começa o início de sessão de novo.",
+    "sw": "Jibu hili la kuingia si sahihi au halitumiki tena. Tafadhali anza kuingia upya.",
+    "ar": "استجابة تسجيل الدخول هذه غير صالحة أو لم تعد مدعومة. يرجى بدء تسجيل الدخول من جديد."
+  },
+  "webText1466": {
+    "en": "This browser could not secure the sign-in callback. Close this tab and try again.",
+    "fr": "Ce navigateur n’a pas pu sécuriser le retour de connexion. Fermez cet onglet et réessayez.",
+    "pt": "Este navegador não conseguiu proteger o retorno do início de sessão. Fecha este separador e tenta novamente.",
+    "sw": "Kivinjari hiki hakikuweza kulinda mrejesho wa kuingia. Funga kichupo hiki na ujaribu tena.",
+    "ar": "لم يتمكن هذا المتصفح من تأمين عودة تسجيل الدخول. أغلق هذا التبويب وحاول مرة أخرى."
+  },
+  "webText1467": {
+    "en": "Sign-in completed, but Apparule could not be reached.",
+    "fr": "Connexion terminée, mais Apparule n’a pas pu être joint.",
+    "pt": "O início de sessão foi concluído, mas não foi possível contactar a Apparule.",
+    "sw": "Kuingia kumekamilika, lakini Apparule haikuweza kufikiwa.",
+    "ar": "اكتمل تسجيل الدخول لكن تعذّر الوصول إلى Apparule."
+  },
+  "webText1468": {
+    "en": "{name} on Apparule",
+    "fr": "{name} sur Apparule",
+    "pt": "{name} na Apparule",
+    "sw": "{name} kwenye Apparule",
+    "ar": "{name} على Apparule"
+  },
+  "webText1469": {
+    "en": "A look by {name}.",
+    "fr": "Un look de {name}.",
+    "pt": "Um look de {name}.",
+    "sw": "Vazi la {name}.",
+    "ar": "إطلالة من {name}."
+  },
+  "webText1470": {
+    "en": "A look by {name}",
+    "fr": "Un look de {name}",
+    "pt": "Um look de {name}",
+    "sw": "Vazi la {name}",
+    "ar": "إطلالة من {name}"
+  },
+  "webText1471": {
+    "en": "Enter an amount",
+    "fr": "Saisissez un montant",
+    "pt": "Introduz um valor",
+    "sw": "Weka kiasi",
+    "ar": "أدخل مبلغًا"
+  },
+  "webText1472": {
+    "en": "Pick a start day from today",
+    "fr": "Choisissez un jour de début à partir d’aujourd’hui",
+    "pt": "Escolhe um dia de início a partir de hoje",
+    "sw": "Chagua siku ya kuanza kuanzia leo",
+    "ar": "اختر يوم بدء من اليوم فصاعدًا"
+  },
+  "webText1473": {
+    "en": "The end day comes after the start day",
+    "fr": "Le jour de fin vient après le jour de début",
+    "pt": "O dia de fim vem depois do dia de início",
+    "sw": "Siku ya mwisho inakuja baada ya siku ya kuanza",
+    "ar": "يوم الانتهاء يأتي بعد يوم البدء"
+  },
+  "webText1474": {
+    "en": "A campaign runs up to {mAXRUNDAYS} days",
+    "fr": "Une campagne dure jusqu’à {mAXRUNDAYS} jours",
+    "pt": "Uma campanha dura até {mAXRUNDAYS} dias",
+    "sw": "Kampeni huendeshwa hadi siku {mAXRUNDAYS}",
+    "ar": "تستمر الحملة حتى {mAXRUNDAYS} يومًا"
+  },
+  "webText1475": {
+    "en": "3D preview needs WebGL, which this browser does not offer.",
+    "fr": "L’aperçu 3D nécessite WebGL, que ce navigateur ne propose pas.",
+    "pt": "A pré-visualização 3D precisa de WebGL, que este navegador não oferece.",
+    "sw": "Hakiki ya 3D inahitaji WebGL, ambayo kivinjari hiki hakitoi.",
+    "ar": "تتطلب المعاينة ثلاثية الأبعاد WebGL وهو غير متوفر في هذا المتصفح."
+  },
+  "webText1476": {
+    "en": "The 3D viewer was closed before the model finished loading.",
+    "fr": "Le visualiseur 3D a été fermé avant la fin du chargement du modèle.",
+    "pt": "O visualizador 3D foi fechado antes de o modelo terminar de carregar.",
+    "sw": "Kionyeshi cha 3D kilifungwa kabla modeli haijamaliza kupakia.",
+    "ar": "أُغلق عارض ثلاثي الأبعاد قبل اكتمال تحميل النموذج."
+  },
+  "webText1477": {
+    "en": "Tap for photo, hold for video · up to {maxSeconds} s",
+    "fr": "Touchez pour une photo, maintenez pour une vidéo · jusqu’à {maxSeconds} s",
+    "pt": "Toca para foto, mantém para vídeo · até {maxSeconds} s",
+    "sw": "Gusa kwa picha, shikilia kwa video · hadi sekunde {maxSeconds}",
+    "ar": "اضغط لالتقاط صورة، أو استمر بالضغط للفيديو · حتى {maxSeconds} ث"
+  },
+  "webText1478": {
+    "en": "Hold to record · up to {maxSeconds} s",
+    "fr": "Maintenez pour enregistrer · jusqu’à {maxSeconds} s",
+    "pt": "Mantém para gravar · até {maxSeconds} s",
+    "sw": "Shikilia ili kurekodi · hadi sekunde {maxSeconds}",
+    "ar": "استمر بالضغط للتسجيل · حتى {maxSeconds} ث"
+  },
+  "webText1479": {
+    "en": "Looks Near You · {viewerCity}",
+    "fr": "Looks près de chez vous · {viewerCity}",
+    "pt": "Looks perto de ti · {viewerCity}",
+    "sw": "Mavazi karibu nawe · {viewerCity}",
+    "ar": "إطلالات بالقرب منك · {viewerCity}"
+  },
+  "webText1480": {
+    "en": "Looks Near You",
+    "fr": "Looks près de chez vous",
+    "pt": "Looks perto de ti",
+    "sw": "Mavazi karibu nawe",
+    "ar": "إطلالات بالقرب منك"
+  },
+  "webText1481": {
+    "en": "Unknown",
+    "fr": "Inconnu",
+    "pt": "Desconhecido",
+    "sw": "Haijulikani",
+    "ar": "غير معروف"
+  },
+  "webText1482": {
+    "en": "Answered",
+    "fr": "Traité",
+    "pt": "Respondido",
+    "sw": "Imejibiwa",
+    "ar": "تمت الإجابة"
+  },
+  "webText1483": {
+    "en": "Apparule fee 10%",
+    "fr": "Frais Apparule 10 %",
+    "pt": "Taxa Apparule 10%",
+    "sw": "Ada ya Apparule 10%",
+    "ar": "رسوم Apparule 10٪"
+  },
+  "webText1484": {
+    "en": "Held until delivery",
+    "fr": "Retenu jusqu’à la livraison",
+    "pt": "Retido até à entrega",
+    "sw": "Inashikiliwa hadi uwasilishaji",
+    "ar": "محتجز حتى التسليم"
+  },
+  "webText1485": {
+    "en": "We couldn't verify this account after 3 tries.",
+    "fr": "Nous n’avons pas pu vérifier ce compte après 3 essais.",
+    "pt": "Não conseguimos verificar esta conta após 3 tentativas.",
+    "sw": "Hatukuweza kuthibitisha akaunti hii baada ya majaribio 3.",
+    "ar": "تعذّر التحقق من هذا الحساب بعد 3 محاولات."
+  },
+  "webText1486": {
+    "en": "{min}–{max} cm",
+    "fr": "{min}–{max} cm",
+    "pt": "{min}–{max} cm",
+    "sw": "{min}–{max} cm",
+    "ar": "{min}–{max} سم"
+  },
+  "webText1487": {
+    "en": "{round1}–{round12} in",
+    "fr": "{round1}–{round12} po",
+    "pt": "{round1}–{round12} pol",
+    "sw": "{round1}–{round12} inchi",
+    "ar": "{round1}–{round12} بوصة"
+  },
+  "webText1488": {
+    "en": "Use a JPEG, PNG or WebP under 10 MB",
+    "fr": "Utilisez un JPEG, PNG ou WebP de moins de 10 Mo",
+    "pt": "Usa um JPEG, PNG ou WebP com menos de 10 MB",
+    "sw": "Tumia JPEG, PNG au WebP chini ya MB 10",
+    "ar": "استخدم ملف JPEG أو PNG أو WebP أقل من 10 ميغابايت"
+  },
+  "webText1489": {
+    "en": "{count} going · {count2} watching",
+    "fr": "{count} y vont · {count2} regardent",
+    "pt": "{count} vão · {count2} a ver",
+    "sw": "{count} wanakwenda · {count2} wanatazama",
+    "ar": "{count} سيحضرون · {count2} يشاهدون"
+  },
+  "webText1490": {
+    "en": "{day} at {clock}",
+    "fr": "{day} à {clock}",
+    "pt": "{day} às {clock}",
+    "sw": "{day} saa {clock}",
+    "ar": "{day} الساعة {clock}"
+  },
+  "webText1491": {
+    "en": "Star {githubRepoSlug} on GitHub",
+    "fr": "Mettre {githubRepoSlug} en favori sur GitHub",
+    "pt": "Dar estrela a {githubRepoSlug} no GitHub",
+    "sw": "Weka nyota {githubRepoSlug} kwenye GitHub",
+    "ar": "تمييز {githubRepoSlug} بنجمة على GitHub"
+  },
+  "webText1492": {
+    "en": "This model is already booked on those dates. Pick other dates.",
+    "fr": "Ce mannequin est déjà réservé à ces dates. Choisissez d’autres dates.",
+    "pt": "Este modelo já está reservado nessas datas. Escolhe outras datas.",
+    "sw": "Mwanamitindo huyu tayari ameshawekewa nafasi tarehe hizo. Chagua tarehe nyingine.",
+    "ar": "هذا العارض محجوز بالفعل في هذه التواريخ. اختر تواريخ أخرى."
+  },
+  "webText1493": {
+    "en": "Capture photos are deleted automatically 30 days after a session is saved.",
+    "fr": "Les photos de capture sont supprimées automatiquement 30 jours après l’enregistrement d’une séance.",
+    "pt": "As fotos de captura são eliminadas automaticamente 30 dias depois de uma sessão ser guardada.",
+    "sw": "Picha za upigaji hufutwa kiotomatiki siku 30 baada ya kipindi kuhifadhiwa.",
+    "ar": "تُحذف صور الالتقاط تلقائيًا بعد 30 يومًا من حفظ الجلسة."
+  },
+  "webText1494": {
+    "en": "{name} and 1 other",
+    "fr": "{name} et 1 autre",
+    "pt": "{name} e mais 1",
+    "sw": "{name} na mwingine 1",
+    "ar": "{name} وشخص آخر"
+  },
+  "webText1495": {
+    "en": "{name} and {count} others",
+    "fr": "{name} et {count} autres",
+    "pt": "{name} e mais {count}",
+    "sw": "{name} na wengine {count}",
+    "ar": "{name} و{count} آخرين"
   }
 }

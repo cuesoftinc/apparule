@@ -15,6 +15,7 @@ import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type Status = "loading" | "ready" | "error";
 interface Outcome {
@@ -77,7 +78,7 @@ export default function BodyViewerCanvas({
   const tone = current?.tone ?? "deep";
   const message = supported
     ? failure
-    : "3D preview needs WebGL, which this browser does not offer.";
+    : tNow("3D preview needs WebGL, which this browser does not offer.");
   // What a rebuilt scene starts with: the viewer's view and rings choice, not the props.
   const latest = useRef({ view: initialView, rings: showRings });
 
@@ -170,7 +171,7 @@ export default function BodyViewerCanvas({
       <div className={clsx("flex flex-col gap-3", className)}>
         <Banner
           tone="warn"
-          actionLabel={supported ? "Retry" : undefined}
+          actionLabel={supported ? t("Retry") : undefined}
           onAction={supported ? () => setAttempt((n) => n + 1) : undefined}
         >
           {t("The 3D body could not be shown")}

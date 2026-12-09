@@ -12,6 +12,7 @@ import type { FashionWeek, Venue } from "@/models/entities/live";
 import { weekLine } from "./live-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export interface Place {
   online: boolean;
@@ -25,7 +26,7 @@ export const NO_PLACE: Place = {
 };
 
 export function placeLabel(place: Place): string {
-  if (place.online) return "Online";
+  if (place.online) return tNow("Online");
   return [place.venue.name, place.venue.city].filter(Boolean).join(", ");
 }
 

@@ -31,6 +31,7 @@ import { SectionHead, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,7 +93,10 @@ export function ParentApprovalView({
     }
     setFormatError(null);
     if (await resend.send(address)) {
-      showToast({ kind: "success", message: `Link sent to ${address}` });
+      showToast({
+        kind: "success",
+        message: tNow("Link sent to {email}", { email: address }),
+      });
     }
   };
 
@@ -135,8 +139,10 @@ export function ParentApprovalView({
                 waitingForParent(consent) &&
                 !consent.expired &&
                 consent.expires_at
-                  ? `Expires ${consentDate(consent.expires_at)}`
-                  : `Sent ${consentDate(consent.sent_at)}`
+                  ? t("Expires {date}", {
+                      date: consentDate(consent.expires_at),
+                    })
+                  : t("Sent {date}", { date: consentDate(consent.sent_at) })
               }
               chevron={false}
               testId="parent-consent-sent-to"
@@ -239,7 +245,7 @@ export function ParentApprovalView({
               <SettingsRow
                 icon={Trash2}
                 title={t("Delete Account")}
-                subtitle="Removes your profile after 30 days"
+                subtitle={t("Removes your profile after 30 days")}
                 danger
                 testId="parent-hold-delete"
                 onClick={onDelete}

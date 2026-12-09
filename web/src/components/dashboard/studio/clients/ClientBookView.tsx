@@ -68,7 +68,7 @@ export function ClientBookView() {
       open
       onOpenChange={setAdding}
       title={t("Add Client")}
-      actionLabel="Add Client"
+      actionLabel={t("Add Client")}
       onSave={async (input) => {
         const created = await clientsRepo.create(input);
         router.push(`/dashboard/studio/clients/${created.id}`);

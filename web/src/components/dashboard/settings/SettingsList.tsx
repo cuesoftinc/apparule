@@ -32,7 +32,11 @@ import {
 } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
 
-const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
+const THEME_LABEL = {
+  system: N_("System"),
+  light: N_("Light"),
+  dark: N_("Dark"),
+};
 
 function HeightUnitSwitch() {
   const t = useT();

@@ -11,6 +11,7 @@ import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import type { EventItem } from "@/models/entities/live";
 import { eventRowLine } from "./live-format";
 import { DateBlock } from "./live-parts";
+import { N_ } from "@/i18n/marker";
 
 const PILL =
   "inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border px-3.5 text-caption font-semibold transition-[color,background-color,border-color,transform] duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40";
@@ -80,9 +81,9 @@ export type EventBadge = "Draft" | "Published" | "Cancelled" | "Ended";
 
 /** The one word a host's event wears on its card. */
 export function eventBadge(event: EventItem, now = Date.now()): EventBadge {
-  if (event.status === "draft") return "Draft";
-  if (event.status === "cancelled") return "Cancelled";
-  return Date.parse(event.ends_at) < now ? "Ended" : "Published";
+  if (event.status === "draft") return N_("Draft");
+  if (event.status === "cancelled") return N_("Cancelled");
+  return Date.parse(event.ends_at) < now ? N_("Ended") : N_("Published");
 }
 
 export function StatusBadge({ label }: { label: EventBadge }) {

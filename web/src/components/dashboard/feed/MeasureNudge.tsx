@@ -22,7 +22,7 @@ export function MeasureNudge({
   return (
     <Banner
       dismissable
-      actionLabel="Measure Now"
+      actionLabel={t("Measure Now")}
       onAction={() => router.push("/dashboard/measure?capture=1")}
       className="mx-4 md:mx-0"
     >

@@ -4,7 +4,7 @@
 // the arrow keys and buttons to move and Escape or the close button to leave.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { MessageAttachment } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -18,9 +18,11 @@ export interface PhotoLightboxProps {
 export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
   const t = useT();
   const [at, setAt] = useState(index ?? 0);
-  useEffect(() => {
+  const [seen, setSeen] = useState(index);
+  if (index !== seen) {
+    setSeen(index);
     if (index !== null) setAt(index);
-  }, [index]);
+  }
   const photo = photos[at];
   const last = photos.length - 1;
 

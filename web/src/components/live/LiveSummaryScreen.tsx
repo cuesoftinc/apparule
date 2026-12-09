@@ -214,8 +214,8 @@ export function LiveSummaryScreen({ id }: { id: string }) {
           kind={state.status === "error" && state.offline ? "offline" : "error"}
           className="my-auto"
           title={t("Couldn't load your summary")}
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={reload}
         />
       ) : null}

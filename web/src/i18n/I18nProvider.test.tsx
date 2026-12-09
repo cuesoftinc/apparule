@@ -83,29 +83,30 @@ describe("data is never translated", () => {
   ];
 
   it("t returns an object-prototype name or an unknown text unchanged", async () => {
-    let t!: ReturnType<typeof useT>;
-    function Grab() {
-      t = useT();
-      return null;
-    }
-    render(
-      <I18nProvider>
-        <Grab />
-        <button onClick={() => undefined} />
-      </I18nProvider>,
-    );
-    window.localStorage.setItem("apparule.lang", "ar");
-    for (const name of [
+    const texts = [
       "constructor",
       "__proto__",
       "toString",
       "hasOwnProperty",
       "valueOf",
-    ]) {
-      expect(t(name)).toBe(name);
-    }
-    expect(t("not a sentence the catalog holds")).toBe(
       "not a sentence the catalog holds",
+    ];
+    function Probe() {
+      const t = useT();
+      return (
+        <output data-testid="out">
+          {JSON.stringify(texts.map((x) => t(x)))}
+        </output>
+      );
+    }
+    window.localStorage.setItem("apparule.lang", "ar");
+    render(
+      <I18nProvider>
+        <Probe />
+      </I18nProvider>,
+    );
+    expect(JSON.parse(screen.getByTestId("out").textContent ?? "[]")).toEqual(
+      texts,
     );
   });
 

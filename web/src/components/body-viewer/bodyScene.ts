@@ -31,6 +31,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { N_ } from "@/i18n/marker";
 
 export type BodyView = "front" | "side" | "back" | "free";
 
@@ -237,7 +238,9 @@ export function disposeMaterial(material: Material): void {
   material.dispose();
 }
 
-const ABORTED = "The 3D viewer was closed before the model finished loading.";
+const ABORTED = N_(
+  "The 3D viewer was closed before the model finished loading.",
+);
 
 // Fetched here so that aborting cancels the download; the loaders then read the blob.
 async function fetchObjectUrl(

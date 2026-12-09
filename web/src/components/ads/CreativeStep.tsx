@@ -99,8 +99,10 @@ export function CreativeStep() {
         <AdsStateMessage
           kind="no-post"
           title={t("Nothing to promote yet")}
-          body="Post a look or a story first, then come back to promote it."
-          actionLabel="Create a Post"
+          body={t(
+            "Post a look or a story first, then come back to promote it.",
+          )}
+          actionLabel={t("Create a Post")}
           actionHref="/dashboard/create"
         />
       ) : (

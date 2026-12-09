@@ -159,8 +159,10 @@ export function ComposerView() {
             icon={Hanger}
             state="designer-upsell"
             title={t("Become a designer")}
-            body="Post outfits, take requests made to measure and get paid in Apparule."
-            actionLabel="Become a Designer"
+            body={t(
+              "Post outfits, take requests made to measure and get paid in Apparule.",
+            )}
+            actionLabel={t("Become a Designer")}
             actionHref="/dashboard/designer/onboarding"
             actionTestId="become-designer"
             className="py-0"
@@ -184,7 +186,7 @@ export function ComposerView() {
         {kycPending ? (
           <Banner
             tone="warn"
-            actionLabel="Finish Verification"
+            actionLabel={t("Finish Verification")}
             onAction={() => router.push("/dashboard/designer/onboarding")}
           >
             {t(
@@ -431,7 +433,7 @@ export function ComposerView() {
           }
           phase={composer.safetyStarting ? "starting" : "uploading"}
           fraction={composer.fraction}
-          cancelLabel="Cancel Upload"
+          cancelLabel={t("Cancel Upload")}
           onCancel={composer.cancelPublish}
           onTryAgain={() => void composer.publish()}
         />
@@ -454,7 +456,7 @@ export function ComposerView() {
             message={refused.refusal.message}
             canAppeal={refused.refusal.appealToken !== null}
             review={refused.refusal.review}
-            replaceLabel="Replace Photo"
+            replaceLabel={t("Replace Photo")}
             onReview={() => void composer.askForReview(refused.localId)}
             onReplace={() => {
               composer.removePhoto(refused.localId);

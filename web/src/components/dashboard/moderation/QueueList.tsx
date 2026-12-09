@@ -11,6 +11,7 @@ import { rowMeta, rowTitle } from "./labels";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type QueueTab = "open" | "actioned";
 
@@ -27,7 +28,10 @@ export function QueueTabs({
 }) {
   const t = useT();
   const items: { key: QueueTab; label: string }[] = [
-    { key: "open", label: `Open · ${openCount}` },
+    {
+      key: "open",
+      label: tNow("Open · {openCount}", { openCount: openCount }),
+    },
     { key: "actioned", label: N_("Actioned") },
   ];
   return (

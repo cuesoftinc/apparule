@@ -14,12 +14,13 @@ import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { StarPicker } from "./Stars";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 function failure(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {
     return error.message;
   }
-  return "Couldn't send your review — try again.";
+  return tNow("Couldn't send your review — try again.");
 }
 
 export function ReviewFormDialog({

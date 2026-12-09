@@ -23,7 +23,7 @@ import { Bone } from "../settings/PaneParts";
 import { BannerRow } from "./BannerRow";
 import { StatePanel } from "./StatePanel";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
@@ -39,7 +39,7 @@ const NEXT: { icon: LucideIcon; text: string }[] = [
 
 const postedLabel = (iso: string) => {
   const age = formatAgo(iso);
-  return /^(now|\d+h)$/.test(age) ? "today" : `${age} ago`;
+  return /^(now|\d+h)$/.test(age) ? tNow("today") : tNow("{age} ago", { age });
 };
 
 function Actions({
@@ -279,8 +279,10 @@ export function UnderReviewView({ postId }: { postId: string }) {
             <StatePanel
               kind="denied"
               title={t("You can’t view this review")}
-              body="Only the person who posted it can see its review status."
-              actionLabel="Back to Profile"
+              body={t(
+                "Only the person who posted it can see its review status.",
+              )}
+              actionLabel={t("Back to Profile")}
               actionKind="tonal"
               onAction={toProfile}
               className="max-md:pt-[210px]"
@@ -291,8 +293,8 @@ export function UnderReviewView({ postId }: { postId: string }) {
             <StatePanel
               kind="error"
               title={t("Couldn’t load this review")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={() => void reload()}
               className="max-md:pt-[205px]"
             />

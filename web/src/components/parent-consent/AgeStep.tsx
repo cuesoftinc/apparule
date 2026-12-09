@@ -84,7 +84,7 @@ export function AgeStep() {
           >
             <ChoiceCard
               title={t("I am 18 or older")}
-              detail="You agree to the terms for yourself."
+              detail={t("You agree to the terms for yourself.")}
               selected={band === "18_plus"}
               onSelect={() => {
                 setBand("18_plus");
@@ -94,7 +94,9 @@ export function AgeStep() {
             />
             <ChoiceCard
               title={t("I am 13 to 17")}
-              detail="A parent or guardian must agree before you can use Apparule."
+              detail={t(
+                "A parent or guardian must agree before you can use Apparule.",
+              )}
               selected={teen}
               onSelect={() => setBand("13_17")}
             />

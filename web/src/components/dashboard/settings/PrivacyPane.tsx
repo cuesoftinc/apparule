@@ -16,13 +16,15 @@ import { useSettingsData } from "./settings-context";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const DAY = () =>
+  new Intl.DateTimeFormat(pickLocale("en-GB"), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 /** Terms and privacy are one line; capture consent is its own. */
 export function historyRows(
@@ -82,7 +84,9 @@ export function PrivacyPane() {
           <SettingsRow
             icon={User}
             title={t("Help Improve Measurements")}
-            subtitle="Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time."
+            subtitle={t(
+              "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+            )}
             trailing={
               <Switch
                 aria-label={t("Help Improve Measurements")}
@@ -94,7 +98,7 @@ export function PrivacyPane() {
           <SettingsRow
             icon={User}
             title={t("Share Links")}
-            subtitle="Let people open looks you share by link"
+            subtitle={t("Let people open looks you share by link")}
             trailing={
               <Switch
                 aria-label={t("Share Links")}
@@ -116,7 +120,9 @@ export function PrivacyPane() {
                   <SettingsRow
                     icon={User}
                     title={row.title}
-                    subtitle={`Accepted ${DAY.format(new Date(row.accepted_at))}`}
+                    subtitle={t("Accepted {value}", {
+                      value: DAY().format(new Date(row.accepted_at)),
+                    })}
                   />
                 </li>
               ))}

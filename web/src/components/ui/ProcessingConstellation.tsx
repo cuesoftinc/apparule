@@ -9,6 +9,7 @@ import clsx from "clsx";
 import Image from "next/image";
 import { Check, X } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type ProcessingState = "processing" | "success" | "failed";
 
@@ -58,7 +59,7 @@ const SEGMENTS: [number, number][] = [
 export function ProcessingConstellation({
   state,
   imageSrc,
-  imageAlt = "Captured photo",
+  imageAlt = N_("Captured photo"),
   className,
 }: ProcessingConstellationProps) {
   const t = useT();

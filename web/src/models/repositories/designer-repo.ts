@@ -10,6 +10,7 @@ import type {
 } from "../entities/designer";
 import type { BankResolution, UserSummary } from "../entities/profile";
 import { pollUntil } from "./upload";
+import { N_ } from "@/i18n/marker";
 
 type PayoutAccount = DesignerProfile["payout_account"] & {
   account_name?: string | null;
@@ -17,9 +18,9 @@ type PayoutAccount = DesignerProfile["payout_account"] & {
 };
 
 const REASONS: Record<string, string> = {
-  name_mismatch: "The account name doesn't match your profile name",
-  account_invalid: "Could not resolve that account number",
-  provider_error: "Bank verification is unavailable — try again shortly",
+  name_mismatch: N_("The account name doesn't match your profile name"),
+  account_invalid: N_("Could not resolve that account number"),
+  provider_error: N_("Bank verification is unavailable — try again shortly"),
 };
 
 /**

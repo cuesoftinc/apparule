@@ -32,12 +32,17 @@ import {
   readReturnPath,
 } from "@/lib/return-path";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-const CONTRACT_ERROR =
-  "This sign-in response is invalid or no longer supported. Please start sign-in again.";
-const CLEANUP_ERROR =
-  "This browser could not secure the sign-in callback. Close this tab and try again.";
-const ACCOUNT_ERROR = "Sign-in completed, but Apparule could not be reached.";
+const CONTRACT_ERROR = N_(
+  "This sign-in response is invalid or no longer supported. Please start sign-in again.",
+);
+const CLEANUP_ERROR = N_(
+  "This browser could not secure the sign-in callback. Close this tab and try again.",
+);
+const ACCOUNT_ERROR = N_(
+  "Sign-in completed, but Apparule could not be reached.",
+);
 
 type Recovery =
   { kind: "exchange"; selected: SsoExchangeChannel } | { kind: "restart" };

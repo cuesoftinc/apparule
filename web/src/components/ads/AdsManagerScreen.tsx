@@ -112,8 +112,8 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
               <AdsStateMessage
                 kind={state.offline ? "offline" : "error"}
                 title={t("Couldn’t load your ads")}
-                body="Check your connection and try again."
-                actionLabel="Try Again"
+                body={t("Check your connection and try again.")}
+                actionLabel={t("Try Again")}
                 onAction={reload}
               />
             ) : state.status === "denied" ? (
@@ -121,15 +121,17 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 <AdsStateMessage
                   kind="denied"
                   title={t("Ads aren’t available for your account")}
-                  body="Ads are for accounts aged 18 and over."
+                  body={t("Ads are for accounts aged 18 and over.")}
                 />
               ) : (
                 <AdsStateMessage
                   kind="denied"
                   icon={Megaphone}
                   title={t("Ads are for designers and brands")}
-                  body="Switch to a designer or brand account to promote your work."
-                  actionLabel="Switch Account"
+                  body={t(
+                    "Switch to a designer or brand account to promote your work.",
+                  )}
+                  actionLabel={t("Switch Account")}
                   actionHref="/dashboard/settings"
                 />
               )
@@ -139,10 +141,12 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 title={t("No campaigns yet")}
                 body={
                   adsOn
-                    ? "Boost a post or a story to reach more people who love fashion."
-                    : "Boosting posts isn’t available on this site yet."
+                    ? t(
+                        "Boost a post or a story to reach more people who love fashion.",
+                      )
+                    : t("Boosting posts isn’t available on this site yet.")
                 }
-                actionLabel={adsOn ? "Boost a Post" : undefined}
+                actionLabel={adsOn ? t("Boost a Post") : undefined}
                 actionHref={adsOn ? NEW_CAMPAIGN : undefined}
               />
             )}
@@ -307,7 +311,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 className="pointer-events-auto"
                 kind="empty"
                 title={t("No campaigns match this filter")}
-                body="Pick another status to see those campaigns."
+                body={t("Pick another status to see those campaigns.")}
               />
             </div>
           ) : null}

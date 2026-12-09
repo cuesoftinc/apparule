@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function FeedSidebar({
   onUnfollow,
@@ -140,7 +141,9 @@ export function FeedSidebar({
                     suggestions.toggleFollow(row).catch(() =>
                       showToast({
                         kind: "error",
-                        message: `Couldn't follow ${row.username}`,
+                        message: tNow("Couldn't follow {username}", {
+                          username: row.username,
+                        }),
                         onRetry: () => void suggestions.toggleFollow(row),
                       }),
                     )

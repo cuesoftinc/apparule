@@ -20,6 +20,8 @@ import { Button } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 export interface MarketingNavLink {
   label: string;
@@ -62,7 +64,9 @@ function StarBadgeLabel({ starCount }: { starCount: number | null }) {
       <GitHubMark size={14} />
       <Star size={12} className="text-warn" />
       <span className="tnum">
-        {starCount === null ? t("Star") : starCount.toLocaleString("en-NG")}
+        {starCount === null
+          ? t("Star")
+          : starCount.toLocaleString(pickLocale("en-NG"))}
       </span>
     </>
   );
@@ -94,7 +98,9 @@ export function MarketingNav({
   const t = useT();
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const githubAriaLabel = `Star ${githubRepoSlug(githubHref)} on GitHub`;
+  const githubAriaLabel = tNow("Star {githubRepoSlug} on GitHub", {
+    githubRepoSlug: githubRepoSlug(githubHref),
+  });
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > 8);

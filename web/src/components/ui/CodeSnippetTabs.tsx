@@ -13,6 +13,7 @@ import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface CodeSnippetTab {
   label: string;
@@ -29,7 +30,7 @@ export interface CodeSnippetTabsProps {
 
 export function CodeSnippetTabs({
   tabs,
-  label = "Install method",
+  label = N_("Install method"),
   className,
 }: CodeSnippetTabsProps) {
   const t = useT();

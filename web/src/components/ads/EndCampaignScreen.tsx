@@ -15,6 +15,7 @@ import { CampaignRow } from "./CampaignRow";
 import { remainderMinor } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -44,8 +45,8 @@ export function EndCampaignScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this campaign")}
-            body="Check your connection and try again."
-            actionLabel="Try Again"
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
             onAction={reload}
           />
         </AdsState>
@@ -59,8 +60,10 @@ export function EndCampaignScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
-            body="It may have been removed, or it belongs to another account."
-            actionLabel="Back to Campaigns"
+            body={t(
+              "It may have been removed, or it belongs to another account.",
+            )}
+            actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
         </AdsState>
@@ -102,8 +105,11 @@ export function EndCampaignScreen({ id }: { id: string }) {
                   icon: <CreditCard size={20} aria-hidden />,
                   text:
                     refund > 0
-                      ? `Unspent ${formatMoney(refund, campaign.currency)} is refunded to your original payment method within 1 business day.`
-                      : "Nothing is left to refund.",
+                      ? tNow(
+                          "Unspent {money} is refunded to your original payment method within 1 business day.",
+                          { money: formatMoney(refund, campaign.currency) },
+                        )
+                      : tNow("Nothing is left to refund."),
                 },
                 {
                   icon: <ChartNoAxesColumn size={20} aria-hidden />,
@@ -174,8 +180,8 @@ export function EndCampaignScreen({ id }: { id: string }) {
             <AdsStateMessage
               kind="empty"
               title={t("This campaign has already ended")}
-              body="There is nothing left to end."
-              actionLabel="Back to the Campaign"
+              body={t("There is nothing left to end.")}
+              actionLabel={t("Back to the Campaign")}
               actionHref={`${ADS_HOME}/${campaign.id}`}
             />
           </AdsState>

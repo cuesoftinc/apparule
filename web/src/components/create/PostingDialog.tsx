@@ -77,7 +77,7 @@ export function PostingDialog({
           canAppeal={job.appealToken !== null}
           review={job.review}
           replaceLabel={
-            job.kind === "story" ? "Choose Another" : "Choose Another"
+            job.kind === "story" ? t("Choose Another") : t("Choose Another")
           }
           onReview={onReview}
           onReplace={onReplace}
@@ -104,11 +104,11 @@ export function PostingDialog({
           body={
             job.limitHit
               ? job.kind === "story"
-                ? "You’ve reached today’s limit of 30 stories."
-                : "You’ve reached today’s limit of posts."
-              : "Try again in a moment, or check your account."
+                ? t("You’ve reached today’s limit of 30 stories.")
+                : t("You’ve reached today’s limit of posts.")
+              : t("Try again in a moment, or check your account.")
           }
-          actionLabel="Back to Home"
+          actionLabel={t("Back to Home")}
           onAction={onHome}
         />
       </CreatorDialog>
@@ -152,8 +152,8 @@ export function PostingDialog({
                 : "uploading"
           }
           fraction={job.fraction}
-          error={`Couldn’t process this ${media}`}
-          cancelLabel="Cancel Upload"
+          error={t("Couldn’t process this {media}", { media: media })}
+          cancelLabel={t("Cancel Upload")}
           onCancel={onCancel}
           onTryAgain={onTryAgain}
         />

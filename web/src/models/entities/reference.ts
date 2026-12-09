@@ -1,3 +1,4 @@
+import { activeLocale } from "@/i18n/active";
 // Reference data (api.md §2.12): every country the API knows, with the
 // currency each uses.
 
@@ -54,7 +55,10 @@ export function countryOptions(
 /** A region's English name from the browser's own data, else its code. */
 export function regionName(code: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    return (
+      new Intl.DisplayNames([activeLocale()], { type: "region" }).of(code) ??
+      code
+    );
   } catch {
     return code;
   }

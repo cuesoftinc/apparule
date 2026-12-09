@@ -36,6 +36,7 @@ import { readClip } from "@/lib/clip";
 import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -287,9 +288,13 @@ export function CameraScreen({
     limitNote ??
     (kind === "story"
       ? videoAvailable
-        ? `Tap for photo, hold for video · up to ${limit.maxSeconds} s`
-        : "Tap for photo"
-      : `Hold to record · up to ${limit.maxSeconds} s`);
+        ? tNow("Tap for photo, hold for video · up to {maxSeconds} s", {
+            maxSeconds: limit.maxSeconds,
+          })
+        : tNow("Tap for photo")
+      : tNow("Hold to record · up to {maxSeconds} s", {
+          maxSeconds: limit.maxSeconds,
+        }));
 
   const photoShutter = kind === "story";
 

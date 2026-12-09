@@ -19,6 +19,7 @@ import { copyText } from "@/lib/copy-text";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type Role = "all" | "designers" | "shoppers";
 
@@ -53,7 +54,7 @@ function Row({
 }) {
   const t = useT();
   const { account } = attendee;
-  const role = account.is_designer ? "Designer" : "Shopper";
+  const role = account.is_designer ? tNow("Designer") : tNow("Shopper");
   return (
     <li data-testid="attendee-row" className="flex items-center gap-3 py-2.5">
       <Avatar size={44} name={account.display_name} src={account.avatar_url} />
@@ -131,8 +132,8 @@ export function AttendeesScreen({ id }: { id: string }) {
           icon={Lock}
           className="my-auto"
           title={t("This event isn't available")}
-          body="Only the host reads the guest list."
-          actionLabel="Browse Events"
+          body={t("Only the host reads the guest list.")}
+          actionLabel={t("Browse Events")}
           actionHref="/dashboard/events"
         />
       ) : (
@@ -217,8 +218,8 @@ export function AttendeesScreen({ id }: { id: string }) {
               kind={state.offline ? "offline" : "error"}
               className="my-auto"
               title={t("Couldn't load attendees")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={list.reload}
             />
           ) : null}
@@ -233,8 +234,8 @@ export function AttendeesScreen({ id }: { id: string }) {
                   ? t("No one has said Going yet")
                   : t("No one is interested yet")
               }
-              body="Share the event so people can RSVP."
-              actionLabel="Share Event"
+              body={t("Share the event so people can RSVP.")}
+              actionLabel={t("Share Event")}
               onAction={() => void share()}
             />
           ) : null}

@@ -34,24 +34,25 @@ import {
 } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
-const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
+const KIND_LABEL = { feed: N_("Feed Post"), story: N_("Story") } as const;
 const AUDIENCE_LABEL = {
-  everyone: "Everyone",
-  followers: "Followers",
-  interests: "Interests",
+  everyone: N_("Everyone"),
+  followers: N_("Followers"),
+  interests: N_("Interests"),
 } as const;
 
 function submitMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "budget_too_low")
-      return "Your budget is under the minimum";
+      return tNow("Your budget is under the minimum");
     if (error.code === "audience_invalid")
-      return "Pick a style or a region first";
+      return tNow("Pick a style or a region first");
     if (error.code === "validation_failed")
-      return "Check the dates: the ad starts at least an hour from now";
+      return tNow("Check the dates: the ad starts at least an hour from now");
   }
-  return "Couldn’t submit";
+  return tNow("Couldn’t submit");
 }
 
 export function ReviewStep() {
@@ -70,7 +71,7 @@ export function ReviewStep() {
   const countries = useCountries();
   const place = draft.country
     ? (countryOf(countries, draft.country)?.name ?? regionName(draft.country))
-    : "Everywhere";
+    : tNow("Everywhere");
   const age = AGE_RANGES.find((a) => a.value === draft.ageRange)?.label;
 
   const submit = async () => {
@@ -119,8 +120,8 @@ export function ReviewStep() {
             <AdsStateMessage
               kind="empty"
               title={t("Nothing to review yet")}
-              body="Choose a look and a budget first."
-              actionLabel="Choose a Look"
+              body={t("Choose a look and a budget first.")}
+              actionLabel={t("Choose a Look")}
               actionHref={stepHref("creative")}
             />
           </StepState>

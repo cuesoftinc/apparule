@@ -11,6 +11,7 @@ import { useToasts } from "../toast-context";
 import { ListSkeleton, PaneError } from "./PaneParts";
 import { SectionHead } from "./SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function BlockedAccountsSection() {
   const t = useT();
@@ -23,11 +24,15 @@ export function BlockedAccountsSection() {
     setWorking(username);
     try {
       await unblock(username);
-      showToast({ message: `You unblocked @${username}` });
+      showToast({
+        message: tNow("You unblocked @{username}", { username: username }),
+      });
     } catch {
       showToast({
         kind: "error",
-        message: `Couldn’t unblock @${username}. Try again.`,
+        message: tNow("Couldn’t unblock @{username}. Try again.", {
+          username: username,
+        }),
       });
     } finally {
       setWorking(null);

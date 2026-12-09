@@ -28,6 +28,7 @@ import { useToasts } from "../toast-context";
 import { measurementsShareText } from "../vault/measurements-share";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type SendStatus = "idle" | "sending" | "failed";
 
@@ -48,7 +49,7 @@ export function pinDesigner(post: Post, people: Recipient[]): Recipient[] {
 }
 
 function subtitle(r: Recipient, designer: boolean): string {
-  const lead = designer ? "Designer" : `@${r.account.username}`;
+  const lead = designer ? tNow("Designer") : `@${r.account.username}`;
   return r.city ? `${lead} · ${r.city}` : lead;
 }
 
@@ -153,7 +154,9 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
     }
     showToast({
       kind: "neutral",
-      message: withMeasurements ? "Link + measurements copied" : "Link copied",
+      message: withMeasurements
+        ? tNow("Link + measurements copied")
+        : tNow("Link copied"),
     });
     onCopied?.(post.id);
     close(false);

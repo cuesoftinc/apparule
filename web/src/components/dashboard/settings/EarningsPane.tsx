@@ -12,25 +12,35 @@ import { formatMoney, moneyOptionsFor } from "@/lib/format";
 import { Bone, DesignerOnlyState, PaneError, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
 
-const DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const DAY = () =>
+  new Intl.DateTimeFormat(pickLocale("en-GB"), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 function EntrySubline(entry: EarningsEntry): string {
-  const date = DAY.format(new Date(entry.created_at));
+  const date = DAY().format(new Date(entry.created_at));
   if (entry.kind === "payout" && entry.provider_ref) {
-    return `${date} · Paystack ${entry.provider_ref.replace(/^PSTK-TRF-/, "PSK-")}`;
+    return tNow("{date} · Paystack {ref}", {
+      date,
+      ref: entry.provider_ref.replace(/^PSTK-TRF-/, "PSK-"),
+    });
   }
-  const order = `Order ${entry.order_number.replace(/^#/, "")}`;
+  const order = tNow("Order {orderNumber}", {
+    orderNumber: entry.order_number.replace(/^#/, ""),
+  });
   if (entry.kind === "escrow_held" && entry.release_at) {
-    return `Releases ${DAY.format(new Date(entry.release_at))} · ${order}`;
+    return tNow("Releases {date} · {order}", {
+      date: DAY().format(new Date(entry.release_at)),
+      order,
+    });
   }
   return `${date} · ${order}`;
 }
@@ -46,14 +56,14 @@ function TransactionLine({
   const label =
     entry.label ??
     (entry.kind === "fee_line"
-      ? "Apparule fee 10%"
+      ? tNow("Apparule fee 10%")
       : entry.kind === "escrow_held"
-        ? "Held until delivery"
+        ? tNow("Held until delivery")
         : entry.kind === "escrow_frozen"
-          ? "Frozen during a dispute"
+          ? tNow("Frozen during a dispute")
           : entry.kind === "refund"
-            ? "Refund to the shopper"
-            : "Payout");
+            ? tNow("Refund to the shopper")
+            : tNow("Payout"));
   const body = (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-text/5 text-text-2">

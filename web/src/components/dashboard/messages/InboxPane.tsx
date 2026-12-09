@@ -169,7 +169,9 @@ export function InboxPane({
         <StateBlock
           icon={<Send size={28} aria-hidden />}
           title={t("No messages yet")}
-          body="Start a conversation with a designer, or reply when a shop writes to you."
+          body={t(
+            "Start a conversation with a designer, or reply when a shop writes to you.",
+          )}
           action={
             <Button
               kind="tonal"
@@ -271,7 +273,7 @@ export function InboxPane({
                     ? t("Couldn’t load your requests")
                     : t("Couldn’t load your inbox")
                 }
-                body="Check your connection and try again."
+                body={t("Check your connection and try again.")}
                 action={
                   <Button size="sm" className="mt-1" onClick={onRetry}>
                     {t("Try Again")}
@@ -282,13 +284,17 @@ export function InboxPane({
               <StateBlock
                 icon={<Send size={28} aria-hidden />}
                 title={t("No messages yet")}
-                body="Start a conversation with a designer, or reply when a shop writes to you."
+                body={t(
+                  "Start a conversation with a designer, or reply when a shop writes to you.",
+                )}
               />
             ) : emptyFolder ? (
               <StateBlock
                 icon={<Mail size={24} aria-hidden />}
                 title={t("No requests")}
-                body="Messages from people you do not follow will show up here."
+                body={t(
+                  "Messages from people you do not follow will show up here.",
+                )}
               />
             ) : (
               <>
@@ -317,7 +323,7 @@ export function InboxPane({
                   <StateBlock
                     icon={<Search size={24} aria-hidden />}
                     title={t("No conversations match")}
-                    body="Check the spelling or try another name."
+                    body={t("Check the spelling or try another name.")}
                   />
                 ) : (
                   <ul className="flex flex-col">
@@ -372,7 +378,7 @@ export function NoChatSelected({
         heading="h2"
         icon={<MessagesSquare size={28} aria-hidden />}
         title={t("Your messages")}
-        body="Pick a conversation or start a new one."
+        body={t("Pick a conversation or start a new one.")}
         action={
           <Button
             kind="tonal"

@@ -29,6 +29,7 @@ import {
 import { Face, RoundButton } from "./parts";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -43,7 +44,9 @@ export interface PeopleDialogProps {
 }
 
 function subtitle(r: Recipient): string {
-  const lead = r.account.is_designer ? "Designer" : `@${r.account.username}`;
+  const lead = r.account.is_designer
+    ? tNow("Designer")
+    : `@${r.account.username}`;
   return r.city ? `${lead} · ${r.city}` : lead;
 }
 
@@ -192,12 +195,16 @@ export function PeopleDialog({
 
   const title =
     mode === "message"
-      ? "New Message"
+      ? tNow("New Message")
       : mode === "group"
-        ? "New Group"
-        : "Add People";
+        ? tNow("New Group")
+        : tNow("Add People");
   const action =
-    mode === "message" ? "Chat" : mode === "group" ? "Create" : "Add";
+    mode === "message"
+      ? tNow("Chat")
+      : mode === "group"
+        ? tNow("Create")
+        : tNow("Add");
   const backToMessage = mode === "group" && initialMode === "message";
 
   return (
@@ -275,7 +282,7 @@ export function PeopleDialog({
             <div className="flex flex-1 items-center justify-center">
               <Notice
                 title={t("You can only add people you follow")}
-                body="Accounts under 18 can add only people they follow."
+                body={t("Accounts under 18 can add only people they follow.")}
                 action={
                   <Button
                     kind="tonal"
@@ -297,7 +304,7 @@ export function PeopleDialog({
                     ? t("Couldn’t create the group")
                     : t("Couldn’t send")
                 }
-                body="Check your connection and try again."
+                body={t("Check your connection and try again.")}
                 action={
                   <Button
                     size="sm"
@@ -430,7 +437,7 @@ export function PeopleDialog({
                   <Notice
                     tone="error"
                     title={t("Couldn’t load results")}
-                    body="Check your connection and try again."
+                    body={t("Check your connection and try again.")}
                     action={
                       <Button size="sm" className="mt-1" onClick={people.retry}>
                         {t("Try Again")}
@@ -442,12 +449,12 @@ export function PeopleDialog({
                     <Notice
                       icon={Search}
                       title={t("No accounts match")}
-                      body="Check the spelling or try another name."
+                      body={t("Check the spelling or try another name.")}
                     />
                   ) : (
                     <Notice
                       title={t("No people to add yet")}
-                      body="Follow people to add them to your group."
+                      body={t("Follow people to add them to your group.")}
                     />
                   )
                 ) : (

@@ -30,16 +30,17 @@ import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
 const REASONS: Record<AdRejectionReason, string> = {
-  not_fashion: "The picture does not show fashion work.",
-  unsafe: "The picture or words are not safe for everyone.",
-  misleading: "The words promise something the look cannot show.",
-  prohibited_product: "The ad sells something we do not allow.",
-  text_policy: "The words break our ad rules.",
-  low_quality: "The picture is too blurry or too small.",
+  not_fashion: N_("The picture does not show fashion work."),
+  unsafe: N_("The picture or words are not safe for everyone."),
+  misleading: N_("The words promise something the look cannot show."),
+  prohibited_product: N_("The ad sells something we do not allow."),
+  text_policy: N_("The words break our ad rules."),
+  low_quality: N_("The picture is too blurry or too small."),
 };
 
 function ReviewBody({ campaign }: { campaign: AdCampaign }) {
@@ -88,7 +89,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           tone="accent"
           icon={<Bell size={22} aria-hidden />}
           title={t("Under Review")}
-          body="We check every ad before it runs. This takes up to a day."
+          body={t("We check every ad before it runs. This takes up to a day.")}
         />
       </AdsBody>
     );
@@ -131,7 +132,9 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           tone="error"
           icon={<CircleAlert size={22} aria-hidden />}
           title={t("Needs Changes")}
-          body="Something in this ad breaks our rules. Fix it and send it again."
+          body={t(
+            "Something in this ad breaks our rules. Fix it and send it again.",
+          )}
         >
           {reason ? (
             <p
@@ -187,7 +190,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           tone="success"
           icon={<Check size={22} aria-hidden />}
           title={t("Approved")}
-          body="Your ad passed our check. Pay to schedule it to run."
+          body={t("Your ad passed our check. Pay to schedule it to run.")}
         />
       </AdsBody>
     );
@@ -201,7 +204,10 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           items={[
             {
               icon: <Calendar size={20} aria-hidden />,
-              text: `Your ad goes live on ${formatDayMonth(campaign.starts_at)} at ${formatClock(campaign.starts_at)}`,
+              text: tNow("Your ad goes live on {dayMonth} at {clock}", {
+                dayMonth: formatDayMonth(campaign.starts_at),
+                clock: formatClock(campaign.starts_at),
+              }),
             },
             {
               icon: <Megaphone size={20} aria-hidden />,
@@ -228,7 +234,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         tone="success"
         icon={<Check size={22} aria-hidden />}
         title={t("Approved")}
-        body="Your ad passed our check and is scheduled to run."
+        body={t("Your ad passed our check and is scheduled to run.")}
       />
     </AdsBody>
   );
@@ -259,8 +265,8 @@ export function CampaignReviewScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load the review")}
-            body="Check your connection and try again."
-            actionLabel="Try Again"
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
             onAction={reload}
           />
         </AdsState>
@@ -274,8 +280,10 @@ export function CampaignReviewScreen({ id }: { id: string }) {
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
-            body="It may have been removed, or it belongs to another account."
-            actionLabel="Back to Campaigns"
+            body={t(
+              "It may have been removed, or it belongs to another account.",
+            )}
+            actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
         </AdsState>

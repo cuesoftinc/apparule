@@ -5,11 +5,11 @@
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
+import { pickLocale } from "@/i18n/active";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import {
   Check,
   CreditCard,
@@ -340,7 +340,11 @@ export function RequestStepperSheet({
                       title={t("Snapshot · {count} values", {
                         count: selectedSession.measurements.length,
                       })}
-                      subtitle={`${format(new Date(selectedSession.created_at), "MMM d, yyyy")} · scan`}
+                      subtitle={t("{date} · scan", {
+                        date: new Intl.DateTimeFormat(pickLocale("en-US"), {
+                          dateStyle: "medium",
+                        }).format(new Date(selectedSession.created_at)),
+                      })}
                       chevron
                       onClick={() => setSnapshotOpen((v) => !v)}
                       testId="snapshot-toggle"
@@ -387,7 +391,7 @@ export function RequestStepperSheet({
                   subtitle={
                     details.budgetCents !== null
                       ? formatMoney(details.budgetCents, post.currency)
-                      : "Open to quote"
+                      : t("Open to quote")
                   }
                 />
               </div>

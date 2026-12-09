@@ -16,3 +16,8 @@ export function activeLocale(): Locale {
 export function isEnglish(): boolean {
   return active === "en";
 }
+
+/** The locale to format with: English keeps the regional form it was written in. */
+export function pickLocale(english: string): string {
+  return active === "en" ? english : active;
+}

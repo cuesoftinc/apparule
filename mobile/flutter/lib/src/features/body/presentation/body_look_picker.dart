@@ -116,7 +116,7 @@ class _BodyLookPickerState extends ConsumerState<BodyLookPicker> {
           height: AppSpaceTokens.s24,
           child: _busy
               ? Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     l10n.bodyLookBuilding,
                     key: const Key('body-look-building'),

@@ -21,6 +21,7 @@ import {
   OrderDetailSkeleton,
 } from "./OrdersSkeletons";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK =
@@ -52,7 +53,7 @@ export function PaneSection({
 export function OrderPane({
   title,
   onBack,
-  backLabel = "Back to orders",
+  backLabel = N_("Back to orders"),
   drillIn = false,
   children,
   footer,

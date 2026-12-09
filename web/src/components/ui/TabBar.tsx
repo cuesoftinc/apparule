@@ -65,7 +65,7 @@ export function TabBar({
   items = DEFAULT_TAB_ITEMS,
   activeKey,
   ordersBadge,
-  ariaLabel = "Tabs",
+  ariaLabel = N_("Tabs"),
   className,
 }: TabBarProps) {
   const t = useT();

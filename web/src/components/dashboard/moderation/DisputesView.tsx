@@ -24,6 +24,7 @@ import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const OPTIONS: { value: DisputeOutcome; title: string; line: string }[] = [
   {
@@ -155,7 +156,9 @@ function SettleSheet({
             onChange={(e) => setAmount(e.target.value)}
             error={
               amount && !partOk
-                ? `Enter more than 0 and less than ${money(dispute.amount_cents)}`
+                ? t("Enter more than 0 and less than {money}", {
+                    money: money(dispute.amount_cents),
+                  })
                 : undefined
             }
           />
@@ -297,7 +300,9 @@ export function DisputesView() {
       setSettling(null);
       showToast({
         kind: "success",
-        message: `Dispute on ${dispute.order_number} settled.`,
+        message: tNow("Dispute on {orderNumber} settled.", {
+          orderNumber: dispute.order_number,
+        }),
       });
     } catch {
       showToast({ kind: "error", message: N_("Couldn't settle — try again.") });
@@ -309,21 +314,21 @@ export function DisputesView() {
       kind="denied"
       icon={Shield}
       title={t("Disputes are for Apparule staff")}
-      body="Sign in with a staff account to settle disputes."
+      body={t("Sign in with a staff account to settle disputes.")}
     />
   ) : error ? (
     <StatePanel
       kind="error"
       title={t("Couldn’t load the disputes")}
-      body="Check your connection and try again."
-      actionLabel="Try Again"
+      body={t("Check your connection and try again.")}
+      actionLabel={t("Try Again")}
       onAction={() => void reload()}
     />
   ) : !loading && disputes.length === 0 ? (
     <StatePanel
       kind="empty"
       title={t("No disputes open")}
-      body="Orders under dispute show up here."
+      body={t("Orders under dispute show up here.")}
     />
   ) : null;
 

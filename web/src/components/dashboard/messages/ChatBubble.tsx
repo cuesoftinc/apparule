@@ -16,6 +16,7 @@ import { PhotoLightbox } from "./PhotoLightbox";
 import { Face } from "./parts";
 import { SharedLookCard } from "./SharedLookCard";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 const LONG_PRESS_MS = 450;
 
@@ -55,7 +56,7 @@ function quoteOf(message: ChatMessage, replyTo?: ChatMessage): Quote | null {
   return {
     id: replyTo.id,
     author: replyTo.sender?.display_name ?? null,
-    text: replyTo.body ?? (replyTo.kind === "image" ? "Photo" : ""),
+    text: replyTo.body ?? (replyTo.kind === "image" ? tNow("Photo") : ""),
     deleted: replyTo.deleted,
   };
 }

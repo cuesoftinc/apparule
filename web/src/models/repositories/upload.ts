@@ -3,6 +3,7 @@
 // (POST /api/v1/uploads, through the web's /api proxy) with the ticket as
 // their only credential, and the client polls common for the result.
 import { ApiError, apiFetch } from "@/lib/api";
+import { N_ } from "@/i18n/marker";
 
 /** The ticket api/common returns with a session or a media batch. */
 export interface UploadTicket {
@@ -37,8 +38,9 @@ const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The line an upload shows while it waits for the safety check to start. */
-export const SAFETY_STARTING_LINE =
-  "Starting the safety check, up to two minutes";
+export const SAFETY_STARTING_LINE = N_(
+  "Starting the safety check, up to two minutes",
+);
 
 /** Sends again while the safety check starts, up to SAFETY_WAIT_MS; then the 503 stands. */
 export async function throughColdStart<T>(

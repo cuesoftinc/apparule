@@ -151,10 +151,10 @@ export function MyEventsScreen() {
               }
               body={
                 access === "minor"
-                  ? "You can still go to events."
-                  : "Turn on the Organiser role in Settings to host events."
+                  ? t("You can still go to events.")
+                  : t("Turn on the Organiser role in Settings to host events.")
               }
-              actionLabel="Browse Events"
+              actionLabel={t("Browse Events")}
               actionHref={HOME}
             />
           </LiveState>
@@ -218,8 +218,8 @@ export function MyEventsScreen() {
               }
               className="mt-16"
               title={t("Couldn't load your events")}
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={mine.reload}
             />
           ) : null}
@@ -231,7 +231,7 @@ export function MyEventsScreen() {
               className="mt-16"
               title={EMPTY[active].title}
               body={EMPTY[active].body}
-              actionLabel="Host an Event"
+              actionLabel={t("Host an Event")}
               actionHref={`${HOME}/new`}
             />
           ) : null}

@@ -53,16 +53,18 @@ import {
 } from "./client-book-data";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
 
 /** "in_progress" reads "In progress". */
 const orderStatus = (status: string) =>
   status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
 
-const DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const DATE = () =>
+  new Intl.DateTimeFormat(pickLocale("en-GB"), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 type Card = null | "options" | "manual" | "edit" | "share" | "delete";
 
@@ -180,7 +182,7 @@ function HistoryRow({
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-body text-text">
-          {DATE.format(new Date(session.created_at))} · {sourceLabel(session)}
+          {DATE().format(new Date(session.created_at))} · {sourceLabel(session)}
         </span>
         <span className="text-micro text-text-2">
           {session.measurements.length} {t("measures")}
@@ -196,7 +198,7 @@ function HistoryRow({
           type="button"
           onClick={onDelete}
           aria-label={t("Delete the {date} session", {
-            date: DATE.format(new Date(session.created_at)),
+            date: DATE().format(new Date(session.created_at)),
           })}
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
         >
@@ -407,7 +409,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           open
           onOpenChange={(open) => setCard(open ? "edit" : null)}
           title={t("Edit Client")}
-          actionLabel="Save Client"
+          actionLabel={t("Save Client")}
           initial={{
             name: detail.name,
             contact: detail.contact,

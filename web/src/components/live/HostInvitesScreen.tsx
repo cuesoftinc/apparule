@@ -85,8 +85,8 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               kind="denied"
               icon={Lock}
               title={t("Only the host invites designers")}
-              body="Open an event you host to invite designers."
-              actionLabel="My Events"
+              body={t("Open an event you host to invite designers.")}
+              actionLabel={t("My Events")}
               actionHref="/dashboard/events/mine"
             />
           </LiveState>
@@ -246,8 +246,8 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                 bodyClassName="max-w-[280px]"
                 kind={invites.state.offline ? "offline" : "error"}
                 title={t("Couldn't load invites")}
-                body="Check your connection and try again."
-                actionLabel="Try Again"
+                body={t("Check your connection and try again.")}
+                actionLabel={t("Try Again")}
                 onAction={invites.reload}
               />
             ) : null}
