@@ -36,6 +36,7 @@ class BodyViewerSurfaceSpec {
     required this.angle,
     required this.onLoaded,
     required this.onFailed,
+    this.resetCount = 0,
   });
 
   final String modelSource;
@@ -43,6 +44,9 @@ class BodyViewerSurfaceSpec {
   final BodyViewAngle angle;
   final VoidCallback onLoaded;
   final VoidCallback onFailed;
+
+  /// Bumped by Reset View: the surface returns to the angle's own camera.
+  final int resetCount;
 }
 
 /// The seam between [BodyViewer3D] and the platform web view.
@@ -104,7 +108,8 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     unawaited(
       run(
         "const v = document.querySelector('model-viewer'); "
-        "if (v) v.cameraOrbit = '$orbit';",
+        "if (v) { v.cameraOrbit = '$orbit'; v.fieldOfView = '28deg'; "
+        "v.cameraTarget = 'auto auto auto'; }",
       ),
     );
   }
@@ -112,7 +117,10 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   @override
   void didUpdateWidget(_ModelViewerSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.spec.angle != widget.spec.angle) _aim();
+    if (oldWidget.spec.angle != widget.spec.angle ||
+        oldWidget.spec.resetCount != widget.spec.resetCount) {
+      _aim();
+    }
   }
 
   @override
@@ -224,6 +232,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
+  int _reset = 0;
+
+  // Back to the front, framed as first shown (also undoes a drag or a zoom).
+  void _resetView() => setState(() {
+    _angle = BodyViewAngle.front;
+    _reset++;
+  });
 
   // The camera moves inside the live web view; only a model swap reloads.
   void _setAngle(BodyViewAngle angle) {
@@ -278,6 +293,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                       modelSource: source,
                       environmentImage: widget.environmentImage,
                       angle: _angle,
+                      resetCount: _reset,
                       onLoaded: () {
                         if (mounted) setState(() => _loaded = true);
                       },
@@ -320,6 +336,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   selected: _angle,
                   onChanged: _setAngle,
                 ),
+                AppChip(label: 'Reset View', onPressed: _resetView),
                 if (rings != null)
                   AppChip(
                     label: 'Measurement Rings',

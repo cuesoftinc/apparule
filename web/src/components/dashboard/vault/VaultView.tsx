@@ -17,6 +17,7 @@ import { accountRepo } from "@/models/repositories/account-repo";
 import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { Body3D } from "@/components/body-viewer/Body3D";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -345,7 +346,18 @@ export function VaultView({
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}
             retakeLabel={measure ? "Measure Again" : "Retake"}
-            previewSlot={bodySlot}
+            previewSlot={
+              measure
+                ? (bodySlot ?? (
+                    <Body3D
+                      refreshKey={bodySession?.id}
+                      stageClassName="h-[440px]"
+                      onMeasure={() => setCard("options")}
+                    />
+                  ))
+                : undefined
+            }
+            refreshKey={bodySession?.id}
           />
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel

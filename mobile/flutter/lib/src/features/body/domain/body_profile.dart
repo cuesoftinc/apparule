@@ -72,3 +72,13 @@ class BodyProfile {
     return region == torsoRegion ? torsoCm : null;
   }
 }
+
+/// The person's fitted 3D body: a signed .glb URL and the key of the
+/// measurement set it was built from.
+@immutable
+class Body3DModel {
+  const Body3DModel({required this.url, required this.key});
+
+  final String url;
+  final String key;
+}

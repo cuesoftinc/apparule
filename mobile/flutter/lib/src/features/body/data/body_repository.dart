@@ -12,6 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract class BodyRepository {
   /// The body built from the newest saved scan, or null before the first.
   Future<BodyProfile?> currentBody();
+
+  /// The 3D body fitted to the newest saved measurements, or null when there
+  /// are none; a failed read throws.
+  Future<Body3DModel?> body3d();
 }
 
 /// One saved vault session reduced to what a body needs.
@@ -74,9 +78,28 @@ class BodyRepositoryApi implements BodyRepository {
   final Dio _dio;
 
   static const String sessionsPath = '/api/v1/me/sessions';
+  static const String bodyPath = '/api/v1/me/body';
+
+  /// `GET /api/v1/me/body`: `{status: ready, model_url, key}` or
+  /// `{status: no_measurements}`.
+  @override
+  Future<Body3DModel?> body3d() async {
+    final response = await _dio.get<Map<String, dynamic>>(bodyPath);
+    final data = response.data;
+    final url = data?['model_url'];
+    if (data?['status'] != 'ready' || url is! String || url.isEmpty) {
+      return null;
+    }
+    return Body3DModel(url: url, key: data?['key'] as String? ?? '');
+  }
 
   @override
   Future<BodyProfile?> currentBody() async {
+    // The fitted model draws the body; a failed read leaves the rendered views.
+    final fitted = await body3d().then<Body3DModel?>(
+      (model) => model,
+      onError: (Object _) => null,
+    );
     final response = await _dio.get<Map<String, dynamic>>(sessionsPath);
     final items = (response.data?['items'] as List<dynamic>?) ?? <dynamic>[];
     for (final session in items.whereType<Map<String, dynamic>>().where(
@@ -92,7 +115,7 @@ class BodyRepositoryApi implements BodyRepository {
           side: _url(views['side_url']),
           back: _url(views['back_url']),
         ),
-        modelUrl: _url(views['model_url']),
+        modelUrl: fitted?.url ?? _url(views['model_url']),
       );
       if (body != null) return body;
     }
@@ -127,3 +150,9 @@ final Provider<BodyRepository> bodyRepositoryProvider =
       }
       return BodyRepositoryVault(ref.watch(measurementRepositoryProvider));
     });
+
+/// The 3D body of the signed-in person (the `Body3D` widget reads it).
+final FutureProvider<Body3DModel?> body3dProvider =
+    FutureProvider.autoDispose<Body3DModel?>(
+      (ref) => ref.watch(bodyRepositoryProvider).body3d(),
+    );

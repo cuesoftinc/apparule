@@ -31,6 +31,9 @@ class _ThrowingBody implements BodyRepository {
     calls++;
     throw StateError('offline');
   }
+
+  @override
+  Future<Body3DModel?> body3d() async => null;
 }
 
 class _PendingBody implements BodyRepository {
@@ -38,6 +41,9 @@ class _PendingBody implements BodyRepository {
 
   @override
   Future<BodyProfile?> currentBody() => completer.future;
+
+  @override
+  Future<Body3DModel?> body3d() async => null;
 }
 
 List<Override> _with(BodyRepository repo) => <Override>[

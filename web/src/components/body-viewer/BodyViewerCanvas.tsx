@@ -52,6 +52,9 @@ export default function BodyViewerCanvas({
   hdriUrl,
   fallbackSrc,
   initialView = "front",
+  view: drivenView,
+  stageClassName = "h-[520px]",
+  controls = true,
   showRings = false,
   className,
 }: BodyViewerProps) {
@@ -145,6 +148,20 @@ export default function BodyViewerCanvas({
     };
   }, [modelUrl, hdriUrl, supported, loadKey]);
 
+  const driven = useRef(drivenView);
+  useEffect(() => {
+    if (!drivenView || drivenView === driven.current) return;
+    driven.current = drivenView;
+    latest.current.view = drivenView;
+    sceneRef.current?.setView(drivenView);
+  }, [drivenView]);
+
+  const reset = () => {
+    latest.current.view = "front";
+    setView("front");
+    sceneRef.current?.setView("front");
+  };
+
   if (!supported || status === "error") {
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
@@ -172,7 +189,10 @@ export default function BodyViewerCanvas({
       <div
         data-testid="body-viewer-stage"
         data-status={status}
-        className="relative h-[520px] w-full overflow-hidden rounded-card border border-border bg-bg-elev"
+        className={clsx(
+          "relative w-full overflow-hidden rounded-card border border-border bg-bg-elev",
+          stageClassName,
+        )}
         data-tone={tone}
         style={{ backgroundImage: STAGE_BACKDROP[tone] }}
       >
@@ -183,8 +203,23 @@ export default function BodyViewerCanvas({
         {status === "loading" ? (
           <Skeleton kind="media" className="absolute inset-0 h-full" />
         ) : null}
+        {!controls && status === "ready" ? (
+          <button
+            type="button"
+            aria-label="Reset view"
+            onClick={reset}
+            className="absolute right-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={clsx(
+          "flex flex-wrap items-center gap-2",
+          !controls && "hidden",
+        )}
+      >
         {PRESETS.map((p) => (
           <Chip
             key={p.view}
@@ -202,6 +237,13 @@ export default function BodyViewerCanvas({
             }}
           />
         ))}
+        <Chip
+          label="Reset View"
+          kind="default"
+          className={clsx(TOUCH_CHIP, HOVER_CHIP.default)}
+          disabled={status !== "ready"}
+          onClick={reset}
+        />
         {hasRings ? (
           <Chip
             label="Measurement Rings"

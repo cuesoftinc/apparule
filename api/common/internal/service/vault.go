@@ -462,19 +462,29 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 // "Retake" discarding unsaved results).
 func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) error {
 	var keys []string
+	var gone *repository.SessionRow
+	var left []*repository.SessionRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		assets, err := repository.ListAssets(ctx, tx, id)
 		if err != nil {
 			return err
 		}
+		if gone, err = repository.GetSession(ctx, tx, id); err != nil {
+			return err
+		}
 		for _, a := range assets {
 			keys = append(keys, a.Key)
 		}
-		return repository.DeleteSession(ctx, tx, id)
+		if err := repository.DeleteSession(ctx, tx, id); err != nil {
+			return err
+		}
+		left, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
+		return err
 	})
 	if err != nil {
 		return err
 	}
+	s.dropBodyMesh(ctx, p, gone, left)
 	for _, k := range keys {
 		if err := s.Store.Delete(ctx, k); err != nil {
 			slog.Warn("capture image delete failed; the sweep retries", "error", err)

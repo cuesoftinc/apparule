@@ -32,6 +32,13 @@ vi.mock("@/models/repositories/account-repo", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ back: vi.fn(), push, replace: vi.fn() }),
 }));
+vi.mock("@/components/body-viewer/Body3D", () => ({
+  Body3D: (props: { onMeasure?: () => void; stageClassName?: string }) => (
+    <div data-testid="body3d-stub" data-stage={props.stageClassName}>
+      <button onClick={props.onMeasure}>Take Measurements</button>
+    </div>
+  ),
+}));
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
 import { VaultView, safeReturnTo } from "./VaultView";
@@ -126,9 +133,25 @@ describe("the Measure tab", () => {
     expect(items[1]).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("takes the body lane's widget in the 3D slot", () => {
-    view({ bodySlot: <div data-testid="body-slot">3D</div> });
-    expect(screen.getByTestId("body-slot")).toBeInTheDocument();
+  it("mounts the person's own 3D body in the slot, not the old preview card", () => {
+    view();
+    expect(screen.getByTestId("body-slot")).toContainElement(
+      screen.getByTestId("body3d-stub"),
+    );
+    expect(screen.queryByText("3D Preview")).toBeNull();
+  });
+
+  it("the 3D body's empty state opens the capture options", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Take Measurements" }));
+    expect(
+      screen.getByRole("dialog", { name: "Take Measurements" }),
+    ).toBeInTheDocument();
+  });
+
+  it("takes another widget in the 3D slot when one is given", () => {
+    view({ bodySlot: <div data-testid="custom-body">3D</div> });
+    expect(screen.getByTestId("custom-body")).toBeInTheDocument();
     expect(screen.queryByText("3D Preview")).toBeNull();
   });
 

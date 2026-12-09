@@ -62,8 +62,10 @@ type Principal = repository.Principal
 
 // Services is every domain service, sharing one set of dependencies.
 type Services struct {
-	DB      *repository.DB
-	Store   storage.Store
+	DB    *repository.DB
+	Store storage.Store
+	// Mesher fits the 3D body (GET /me/body); nil where segmentation is not reachable.
+	Mesher  BodyMesher
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config
