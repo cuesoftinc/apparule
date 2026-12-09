@@ -8,17 +8,20 @@ import {
   POSTER_FRAMES,
   POSTER_THEMES,
   SCENES_BLOCK_CLASS,
+  SCENE_ASPECT_POSTER,
+  SCENE_ASPECT_VIDEO,
   SCENE_CANVAS_CLASS,
-  SCENE_CANVAS_COLS,
   SCENE_GRID_CLASS,
+  SCENE_GRID_FLIP,
   SCENE_LEAD_CLASS,
-  SCENE_NEXT_CLASS,
   SCENE_SPAN_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
-  SCENE_TEXT_COLS,
   SCENE_TITLE_CLASS,
   SCENE_TRACK_CLASS,
+  SCENE_TRACK_FIRST,
+  SCENE_TRACK_NEXT,
+  sceneTrackClass,
   posterFile,
   type PosterBand,
 } from "./ScrollScenes";
@@ -219,10 +222,14 @@ describe("LandingPage", () => {
         scene.description,
       );
       const posters = [...track.querySelectorAll("img")];
-      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
-        "end",
-        "end",
-      ]);
+      // the runway's one poster is its clip's first frame; the others have one per theme
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual(
+        scene.id === "runway" ? ["end"] : ["end", "end"],
+      );
+      if (scene.id === "runway")
+        expect(posters[0].getAttribute("src")).toBe(
+          "/landing/runway/runway-first.avif",
+        );
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");
         expect(img.getAttribute("alt")).toBe("");
@@ -231,8 +238,9 @@ describe("LandingPage", () => {
         [...track.querySelectorAll("picture")].map((p) =>
           p.getAttribute("data-ln-theme"),
         ),
-      ).toEqual(["light", "dark"]);
+      ).toEqual(scene.id === "runway" ? [] : ["light", "dark"]);
       expect(track.querySelector("canvas")).toBeNull();
+      expect(track.querySelector("video")).toBeNull();
       expect(track).not.toHaveTextContent(/Loading|cannot draw/);
     });
     expect(container.textContent).not.toMatch(
@@ -240,77 +248,83 @@ describe("LandingPage", () => {
     );
   });
 
-  it("lays each scene on the grid: canvas in cols 1 to 7 and text in 9 to 12 from 1180, 1 to 5 and 6 to 8 from 834, 1 to 4 and 5 to 8 from 744, text under the canvas on phones, Scene 2 mirrored", () => {
+  it("frames each scene as the site's own card: a rounded picture slot and the text beside it from 744, under it on phones, Scene 2 mirrored", () => {
     const { container } = render(<LandingPage today="2026-12-06" />);
     const block = container.querySelector<HTMLElement>("[data-scenes]")!;
     expect(block.className).toBe(SCENES_BLOCK_CLASS);
     const tracks = container.querySelectorAll("section[data-scene]");
     tracks.forEach((track, index) => {
-      const side = index === 1 ? "flip" : "start";
       expect(track.parentElement).toBe(block);
-      expect(track.className).toBe(
-        index === 0
-          ? SCENE_TRACK_CLASS
-          : `${SCENE_TRACK_CLASS} ${SCENE_NEXT_CLASS}`,
-      );
+      expect(track.className).toBe(sceneTrackClass(SCENES[index].id, index));
       const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
-      const grid = stage.firstElementChild as HTMLElement;
-      expect(grid.className).toBe(SCENE_GRID_CLASS);
-      const box = grid.querySelector<HTMLElement>("[data-scene-canvas]")!;
+      const card = stage.firstElementChild as HTMLElement;
+      expect(card.className).toBe(
+        index === 1
+          ? `${SCENE_GRID_CLASS} ${SCENE_GRID_FLIP}`
+          : SCENE_GRID_CLASS,
+      );
+      const box = card.querySelector<HTMLElement>("[data-scene-canvas]")!;
       expect(box.className).toBe(SCENE_CANVAS_CLASS);
       expect(box.dataset.poster).toBe("end");
       const span = box.parentElement!;
-      expect(span.parentElement).toBe(grid);
+      expect(span.parentElement).toBe(card);
       expect(span.hasAttribute("data-centred")).toBe(true);
-      expect(span.className).toBe(
-        `${SCENE_SPAN_CLASS} ${SCENE_CANVAS_COLS[side]}`,
-      );
-      const text = grid.querySelector<HTMLElement>("[data-scene-text]")!;
-      expect(text.className).toBe(
-        `${SCENE_TEXT_CLASS} ${SCENE_TEXT_COLS[side]}`,
-      );
+      expect(span.className).toBe(SCENE_SPAN_CLASS);
+      const text = card.querySelector<HTMLElement>("[data-scene-text]")!;
+      expect(text.className).toBe(SCENE_TEXT_CLASS);
       expect(text.querySelector("h3")!.className).toContain(SCENE_TITLE_CLASS);
       expect(text.querySelector("p")!.className).toContain(SCENE_LEAD_CLASS);
     });
+    // a scene scrolls at the page's pace: the stage plus 70svh of scrub, never a short snap
     expect(SCENE_TRACK_CLASS).toBe(
-      "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]",
+      "relative motion-safe:h-[calc(170svh_-_var(--landing-nav-h))]",
     );
-    expect(SCENE_STAGE_CLASS).toBe(
-      "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static",
+    expect(SCENE_STAGE_CLASS).toContain("sticky top-(--landing-nav-h)");
+    expect(SCENE_STAGE_CLASS).toContain(
+      "h-[calc(100svh-var(--landing-nav-h))]",
     );
-    expect(SCENE_GRID_CLASS).toContain("ln-grid");
-    // the box keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
-    expect(SCENES_BLOCK_CLASS).toContain("[--sc-aspect:0.800443]");
-    expect(SCENES_BLOCK_CLASS).toContain("min-[744px]:[--sc-aspect:0.8]");
-    expect(SCENES_BLOCK_CLASS).toContain("min-[1180px]:[--sc-aspect:0.932432]");
+    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
+    // the slot keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
+    expect(SCENE_ASPECT_POSTER).toContain("[--sc-aspect:0.800443]");
+    expect(SCENE_ASPECT_POSTER).toContain("min-[744px]:[--sc-aspect:0.8]");
+    expect(SCENE_ASPECT_POSTER).toContain(
+      "min-[1180px]:[--sc-aspect:0.932432]",
+    );
+    // the runway slot is the clip's own 9:16 at every width
+    expect(720 / 1280).toBeCloseTo(0.5625, 5);
+    expect(SCENE_ASPECT_VIDEO.match(/\[--sc-aspect:0\.5625\]/g)).toHaveLength(
+      3,
+    );
+    expect(sceneTrackClass("runway", 2)).toContain(SCENE_ASPECT_VIDEO);
+    expect(sceneTrackClass("garment", 0)).toContain(SCENE_ASPECT_POSTER);
+    expect(sceneTrackClass("garment", 0)).toContain(SCENE_TRACK_FIRST);
+    expect(sceneTrackClass("body", 1)).toContain(SCENE_TRACK_NEXT);
     expect(722 / 902).toBeCloseTo(0.800443, 5);
     expect(928 / 1160).toBeCloseTo(0.8, 5);
     expect(1380 / 1480).toBeCloseTo(0.932432, 5);
     expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
-    // its edges fade into the ground
-    expect(SCENE_CANVAS_CLASS).toContain("[mask-image:linear-gradient(");
-    expect(SCENE_CANVAS_COLS).toEqual({
-      start:
-        "min-[744px]:col-[1/5] min-[834px]:col-[1/6] min-[1180px]:col-[1/8]",
-      flip: "min-[744px]:col-[5/9] min-[834px]:col-[4/9] min-[1180px]:col-[6/13]",
-    });
-    expect(SCENE_TEXT_COLS).toEqual({
-      start:
-        "min-[744px]:col-[5/9] min-[834px]:col-[6/9] min-[1180px]:col-[9/13]",
-      flip: "min-[744px]:col-[1/5] min-[834px]:col-[1/4] min-[1180px]:col-[1/5]",
-    });
+    // the slot's share of the card: Figma's 668 of 1152 from 1180
+    expect(sceneTrackClass("garment", 0)).toContain(
+      "min-[1180px]:[--sc-frac:0.58]",
+    );
+    expect(668 / 1152).toBeCloseTo(0.58, 2);
+    // framed like the site's other pictures: the card radius and hairline on the card, a rounded slot on the page ground
+    expect(SCENE_GRID_CLASS).toContain("rounded-(--ln-radius-card)");
+    expect(SCENE_GRID_CLASS).toContain("border-ln-line");
+    expect(SCENE_GRID_CLASS).toContain("bg-ln-raised");
+    expect(SCENE_CANVAS_CLASS).toContain("rounded-2xl");
+    expect(SCENE_CANVAS_CLASS).toContain("bg-ln-ground");
+    expect(SCENE_CANVAS_CLASS).not.toContain("mask-image");
     expect(SCENE_TITLE_CLASS).toContain("text-balance");
     expect(SCENE_LEAD_CLASS).toContain("text-pretty");
-    // no box: nothing on the stage carries a border, a fill or a radius
+    // nothing else on the stage is boxed
     for (const cls of [
       SCENES_BLOCK_CLASS,
-      SCENE_TRACK_CLASS,
-      SCENE_NEXT_CLASS,
+      sceneTrackClass("runway", 2),
       SCENE_STAGE_CLASS,
-      SCENE_GRID_CLASS,
       SCENE_SPAN_CLASS,
-      SCENE_CANVAS_CLASS,
+      SCENE_TEXT_CLASS,
     ])
       expect(cls).not.toMatch(/\b(border|bg-|rounded|shadow|ring)/);
   });

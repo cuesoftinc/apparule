@@ -243,23 +243,30 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion each scene is a 130svh scroll track with a pinned stage and one canvas", async ({
+  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub, the garment and body on a canvas and the runway on a scrubbed video", async ({
     page,
   }) => {
     await open(page);
     await expect(
       page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
-    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
+    await expect(
+      page.locator("[data-scene='runway'] video[data-scene-video]"),
+    ).toHaveCount(1);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (track) => {
           const stage = track.querySelector<HTMLElement>("[data-stage]")!;
           return {
             id: track.dataset.scene,
-            track: Math.round((track.offsetHeight / window.innerHeight) * 100),
+            scrub: Math.round(
+              ((track.offsetHeight - stage.offsetHeight) / window.innerHeight) *
+                100,
+            ),
             stage: getComputedStyle(stage).position,
             canvases: track.querySelectorAll("canvas").length,
+            videos: track.querySelectorAll("video").length,
           };
         },
       ),
@@ -267,9 +274,10 @@ test.describe("Landing — states", () => {
     expect(scenes).toEqual(
       ["garment", "body", "runway"].map((id) => ({
         id,
-        track: 130,
+        scrub: 70,
         stage: "sticky",
-        canvases: 1,
+        canvases: id === "runway" ? 0 : 1,
+        videos: id === "runway" ? 1 : 0,
       })),
     );
   });
@@ -280,7 +288,7 @@ test.describe("Landing — states", () => {
     { name: "iPad portrait", width: 744, height: 1133 },
     { name: "phone", width: 390, height: 844 },
   ]) {
-    test(`${view.name}: the first canvas starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
+    test(`${view.name}: the first card starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
       page,
     }) => {
       await open(page, view.width, view.height);
@@ -294,10 +302,8 @@ test.describe("Landing — states", () => {
         const stage = first
           .querySelector("[data-stage]")!
           .getBoundingClientRect();
-        const box = first
-          .querySelector("[data-scene-canvas]")!
-          .getBoundingClientRect();
-        // the canvas where it starts: its place in the stage, from the track's top
+        const box = first.querySelector("[data-grid]")!.getBoundingClientRect();
+        // the card where it starts: its place in the stage, from the track's top
         return track.top + (box.top - stage.top) - sub.bottom;
       });
       // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
@@ -579,7 +585,7 @@ test.describe("Landing — pictures and performance budget", () => {
     }
   });
 
-  test("no long task while scrolling the top of the page, and the only canvases are the three scenes (and the open-source edition's architecture map)", async ({
+  test("no long task while scrolling the top of the page, and the only canvases are the garment and body scenes (and the open-source edition's architecture map)", async ({
     page,
   }) => {
     await open(page);
@@ -611,7 +617,7 @@ test.describe("Landing — pictures and performance budget", () => {
           ).length,
       ),
     ).toBe(0);
-    await expect(page.locator("[data-scene] canvas")).toHaveCount(3);
+    await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
   });
 
   test("no console errors on load", async ({ page }) => {

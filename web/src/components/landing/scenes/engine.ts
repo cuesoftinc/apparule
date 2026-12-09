@@ -16,7 +16,6 @@ import { loadBody } from "./body";
 import { createGarment } from "./garment";
 import { createBodyScene } from "./sceneBody";
 import { createGarmentScene } from "./sceneGarment";
-import { createRunwayScene } from "./sceneRunway";
 import type { SceneId } from "./scene-math";
 import {
   readTheme,
@@ -35,7 +34,7 @@ export interface EngineAssets {
 
 export interface EngineOptions {
   assets: EngineAssets;
-  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio. */
+  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio; edges stay antialiased. */
   lite: boolean;
   /** A scene has new content (a video frame) and needs drawing. */
   onDirty(): void;
@@ -66,7 +65,7 @@ function yieldToMain(): Promise<void> {
 export async function createEngine(options: EngineOptions): Promise<Engine> {
   const { assets, lite } = options;
   const renderer = new WebGLRenderer({
-    antialias: !lite,
+    antialias: true,
     alpha: true,
     powerPreference: "high-performance",
   });
@@ -129,8 +128,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     scenes.body = await createBodyScene(kit);
     await yieldToMain();
     scenes.garment = createGarmentScene(kit);
-    await yieldToMain();
-    scenes.runway = createRunwayScene(kit);
     await yieldToMain();
   } catch (error) {
     disposeAll();

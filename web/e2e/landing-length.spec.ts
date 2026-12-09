@@ -162,9 +162,11 @@ for (const width of [1440, 834, 393] as const)
       }
       const value = spec(width, found.events);
       if (value === null) continue;
-      if (Math.abs(track.height - value * svh) > 1)
+      const nav = track.id.startsWith("scene-") ? (width < 744 ? 56 : 64) : 0;
+      const want = value * svh - nav;
+      if (Math.abs(track.height - want) > 1)
         out.push(
-          `track ${track.id} is ${track.height.toFixed(1)} px, not ${(value * svh).toFixed(1)} (${value} svh)`,
+          `track ${track.id} is ${track.height.toFixed(1)} px, not ${want.toFixed(1)} (${value} svh less ${nav} px)`,
         );
     }
     for (const id of Object.keys(TRACKS)) {
