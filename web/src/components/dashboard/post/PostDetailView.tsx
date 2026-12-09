@@ -11,6 +11,7 @@
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
 import { useRef, useState, type ReactNode } from "react";
+import { ShareSheet } from "../feed/ShareSheet";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -298,6 +299,7 @@ export function PostDetailView({
     username: string;
   } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { post } = detail;
 
@@ -528,7 +530,7 @@ export function PostDetailView({
             gate ? gate() : void guard("Couldn't repost", detail.toggleRepost)
           }
           onComment={openComments}
-          onShare={() => void copyLink()}
+          onShare={() => (signedOut ? void copyLink() : setShareOpen(true))}
           className="px-1.5"
         />
 
@@ -623,6 +625,13 @@ export function PostDetailView({
           </div>
         </Sheet>
       ) : null}
+      {signedOut ? null : (
+        <ShareSheet
+          post={shareOpen ? post : null}
+          onOpenChange={setShareOpen}
+          onCopied={() => void detail.share().catch(() => undefined)}
+        />
+      )}
     </article>
   );
 }
