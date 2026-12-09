@@ -95,6 +95,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	// api/realtime asks who may see a typing frame; only its own account may.
 	if h.RealtimeGuard != nil {
 		root.Handle("POST /internal/realtime/audience", h.RealtimeGuard(http.HandlerFunc(h.RealtimeAudience)))
+		root.Handle("POST /internal/realtime/live-access", h.RealtimeGuard(http.HandlerFunc(h.RealtimeLiveAccess)))
 	}
 	root.Handle("/api/v1/", auth(api))
 

@@ -687,7 +687,8 @@ type BlockSource struct {
 // account is never told, and the row changes nothing the blocker reads
 // (flows/trust-safety.md §3).
 func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
-	return s.as(ctx, p, func(tx pgx.Tx) error {
+	var created string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
 			return err
@@ -716,8 +717,16 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 		if !changed {
 			return nil
 		}
+		created = id
 		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
+	if err == nil && created != "" {
+		// A socket in a live room of either side reconnects; the room's access check then refuses the pair.
+		if g, ok := s.Pings.(Goodbyer); ok {
+			g.Goodbye(ctx, []string{p.AccountID, created})
+		}
+	}
+	return err
 }
 
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as

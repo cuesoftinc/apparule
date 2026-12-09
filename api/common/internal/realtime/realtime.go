@@ -38,6 +38,10 @@ func New(cfg config.Redis) *Redis {
 	return &Redis{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
 }
 
+// GoodbyeFrame tells a socket to reconnect with a new ticket; its room
+// subscriptions are then asked for again, and the access check runs anew.
+func GoodbyeFrame() []byte { return []byte(`{"t":"goodbye","reason":"ticket_expired"}`) }
+
 // Channel is where api/realtime listens for one account.
 func Channel(prefix, account string) string {
 	if prefix == "" {
@@ -62,6 +66,23 @@ func (r *Redis) Ping(ctx context.Context, accounts []string, conversationID, mes
 	for _, a := range accounts {
 		if err := r.client.Publish(ctx, Channel(r.prefix, a), frame).Err(); err != nil {
 			slog.WarnContext(ctx, "realtime ping dropped", "error", err)
+			return
+		}
+	}
+}
+
+// Goodbye closes each account's sockets so they reconnect; a block made while
+// someone watches a live room uses it, and the room's access check refuses the
+// join again. Best effort, like a ping.
+func (r *Redis) Goodbye(ctx context.Context, accounts []string) {
+	if r == nil || len(accounts) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	for _, a := range accounts {
+		if err := r.client.Publish(ctx, Channel(r.prefix, a), GoodbyeFrame()).Err(); err != nil {
+			slog.WarnContext(ctx, "realtime goodbye dropped", "error", err)
 			return
 		}
 	}

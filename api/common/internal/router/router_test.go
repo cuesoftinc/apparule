@@ -196,20 +196,22 @@ func TestInternalRealtimeAudienceRouteIsGuarded(t *testing.T) {
 		{"the scheduler", "scheduler@example.com", "t", http.StatusForbidden},
 		{"realtime", "realtime@example.com", "t", http.StatusUnprocessableEntity},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"scheduler@example.com", "uploads@example.com"}}
-			h := New(&handler.Handlers{S: nil, RealtimeGuard: handler.InternalGuard(asEmail(tt.email), "https://svc", []string{"realtime@example.com"})},
-				nil, func(next http.Handler) http.Handler { return next }, nil,
-				func(context.Context) error { return nil }, &handler.Jobs{}, settle)
-			req := httptest.NewRequest(http.MethodPost, "/internal/realtime/audience", strings.NewReader(`not json`))
-			if tt.token != "" {
-				req.Header.Set("Authorization", "Bearer "+tt.token)
-			}
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
-			if rec.Code != tt.want {
-				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
-			}
-		})
+		for _, path := range []string{"/internal/realtime/audience", "/internal/realtime/live-access"} {
+			t.Run(tt.name+" "+path, func(t *testing.T) {
+				settle := &handler.Settle{Verifier: asEmail(tt.email), Audience: "https://svc", Invokers: []string{"scheduler@example.com", "uploads@example.com"}}
+				h := New(&handler.Handlers{S: nil, RealtimeGuard: handler.InternalGuard(asEmail(tt.email), "https://svc", []string{"realtime@example.com"})},
+					nil, func(next http.Handler) http.Handler { return next }, nil,
+					func(context.Context) error { return nil }, &handler.Jobs{}, settle)
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`not json`))
+				if tt.token != "" {
+					req.Header.Set("Authorization", "Bearer "+tt.token)
+				}
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != tt.want {
+					t.Fatalf("status = %d, want %d", rec.Code, tt.want)
+				}
+			})
+		}
 	}
 }

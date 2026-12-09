@@ -175,6 +175,19 @@ func (h *Handlers) RealtimeTicket(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
+// RealtimeLiveAccess serves POST /internal/realtime/live-access for api/realtime.
+func (h *Handlers) RealtimeLiveAccess(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		LiveID    string `json:"live_id"`
+		AccountID string `json:"account_id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	ok, err := h.S.RealtimeLiveAccess(r.Context(), in.AccountID, in.LiveID)
+	h.respond(w, r, http.StatusOK, map[string]any{"allowed": ok}, err)
+}
+
 // RealtimeAudience serves POST /internal/realtime/audience for api/realtime;
 // the route is guarded by the internal invokers, never a user token.
 func (h *Handlers) RealtimeAudience(w http.ResponseWriter, r *http.Request) {

@@ -26,6 +26,11 @@ type Pinger interface {
 	Ping(ctx context.Context, accounts []string, conversationID, messageID string)
 }
 
+// Goodbyer closes accounts' sockets so they reconnect; a Pinger may also be one.
+type Goodbyer interface {
+	Goodbye(ctx context.Context, accounts []string)
+}
+
 const (
 	groupMembersMax          = 32
 	messageRunesMax          = 1000

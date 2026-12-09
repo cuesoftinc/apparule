@@ -1092,6 +1092,31 @@ func (s *Services) RealtimeAudience(ctx context.Context, account, conv string) (
 	return out, err
 }
 
+// RealtimeLiveAccess is POST /internal/realtime/live-access, called by
+// api/realtime before a socket joins a live room or sends hearts into it: the
+// same gate as the room's own routes (liveForViewer), run as `account`. A
+// blocked pair, a suspended or held host, a stream still preparing, a ticketed
+// show without a ticket, an unknown stream and an account on its way out all
+// answer false.
+func (s *Services) RealtimeLiveAccess(ctx context.Context, account, live string) (bool, error) {
+	if !validID(account) || !validUUID(live) {
+		return false, nil
+	}
+	allowed := false
+	err := s.DB.AsAccount(ctx, account, func(tx pgx.Tx) error {
+		p, err := repository.LoadPrincipal(ctx, tx, account)
+		if err != nil || p.Suspended || p.DeletionPending {
+			return nil
+		}
+		if _, _, err := s.liveForViewer(ctx, tx, p, live); err != nil {
+			return nil
+		}
+		allowed = true
+		return nil
+	})
+	return allowed, err
+}
+
 // reactionEmoji are the eight quick reactions of Message Actions.
 var reactionEmoji = map[string]bool{"❤️": true, "😂": true, "😮": true, "😍": true, "👏": true, "🔥": true, "😢": true, "🙌": true}
 
