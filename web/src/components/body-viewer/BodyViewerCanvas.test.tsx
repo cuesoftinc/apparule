@@ -140,16 +140,19 @@ describe("BodyViewerCanvas", () => {
       );
       expect(stage).toHaveAttribute("data-tone", tone);
       expect(stage.style.backgroundImage).not.toBe("");
-      expect(STAGE_BACKDROP[tone]).toContain("light-dark(transparent,");
+      expect(STAGE_BACKDROP[tone]).toContain(
+        "light-dark(color-mix(in srgb, var(--ap-border)",
+      );
     },
   );
 
-  it("gives deep and light skin different backdrops, both plain in Light", () => {
+  it("gives deep and light skin different backdrops, both soft in Light and Dark", () => {
     expect(STAGE_BACKDROP.deep).not.toBe(STAGE_BACKDROP.light);
     for (const css of Object.values(STAGE_BACKDROP)) {
       expect(css).toMatch(/^radial-gradient\(/);
       expect(css).not.toMatch(/#[0-9a-f]{3}|rgba?\(/i); // tokens only, never a literal colour
       expect(css).toContain("var(--ap-text)");
+      expect(css).toContain("var(--ap-border)");
     }
   });
 

@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/callout.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/photo_slot.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -136,6 +137,13 @@ class _YourBodyStageState extends State<YourBodyStage> {
   BodyViewAngle _angle = BodyViewAngle.front;
   bool _liveLoaded = false;
   bool _liveFailed = false;
+  int _reset = 0;
+
+  // Back to the front, framed as first shown (also undoes a drag or a zoom).
+  void _resetView() => setState(() {
+    _angle = BodyViewAngle.front;
+    _reset++;
+  });
 
   void _select(BodyViewAngle angle) {
     if (angle != _angle) setState(() => _angle = angle);
@@ -197,6 +205,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
               modelSource: model,
               environmentImage: kBodyViewerHdriUrl,
               angle: _angle,
+              resetCount: _reset,
               onLoaded: () {
                 if (mounted) setState(() => _liveLoaded = true);
               },
@@ -208,6 +217,15 @@ class _YourBodyStageState extends State<YourBodyStage> {
             ),
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
+          if (_liveLoaded)
+            Positioned(
+              top: AppSpaceTokens.s8,
+              right: AppSpaceTokens.s8,
+              child: AppChip(
+                label: l10n.yourBodyResetView,
+                onPressed: _resetView,
+              ),
+            ),
         ],
       ),
     );

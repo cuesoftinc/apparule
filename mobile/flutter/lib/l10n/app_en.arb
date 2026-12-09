@@ -1687,6 +1687,7 @@
   "yourBodyAngleFront": "Front",
   "yourBodyAngleSide": "Side",
   "yourBodyAngleBack": "Back",
+  "yourBodyResetView": "Reset View",
   "yourBodyAngleSemantic": "{angle} view of your 3D body",
   "@yourBodyAngleSemantic": {
     "placeholders": {
