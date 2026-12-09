@@ -27,8 +27,8 @@ const MAX = 1200;
 const margin = (width: number) =>
   width >= 1280 ? 48 : width >= 1024 ? 40 : 32;
 /** The content column the scaffold promises beside the rail. */
-const columnWidth = (width: number) =>
-  Math.min(MAX, width - RAIL - 2 * margin(width));
+const columnWidth = (width: number, railless = false) =>
+  Math.min(MAX, width - (railless ? 0 : RAIL) - 2 * margin(width));
 
 /**
  * no-access: the signed-in persona cannot use the page; state: the page draws
@@ -49,6 +49,8 @@ interface PageSpec {
   actor?: string;
   /** Opened from another page, not the rail: it leads with a back arrow. */
   drillIn?: boolean;
+  /** A Create takeover: no rail from 744, the page leads with a Close arrow. */
+  takeover?: boolean;
   /**
    * A Settings pane: under this width the pane is the page, opened from the
    * Settings list (a drill-in titled by its pane header); from it the pane
@@ -260,14 +262,32 @@ const PAGES: PageSpec[] = [
   },
   // The creator pages: a buyer meets the upsell or no-access state, a
   // designer the form with its picture beside the fields.
-  { route: "/dashboard/create", states: ["no-access"] },
-  { route: "/dashboard/create", actor: CREATOR, states: ["default"] },
-  { route: "/dashboard/live/go", states: ["no-access"] },
-  { route: "/dashboard/live/go", actor: CREATOR, states: ["default"] },
-  { route: "/dashboard/events/new", drillIn: true, states: ["no-access"] },
+  { route: "/dashboard/create", takeover: true, states: ["no-access"] },
+  {
+    route: "/dashboard/create",
+    actor: CREATOR,
+    takeover: true,
+    drillIn: true,
+    states: ["default"],
+  },
+  { route: "/dashboard/live/go", takeover: true, states: ["no-access"] },
+  {
+    route: "/dashboard/live/go",
+    actor: CREATOR,
+    takeover: true,
+    drillIn: true,
+    states: ["default"],
+  },
+  {
+    route: "/dashboard/events/new",
+    takeover: true,
+    drillIn: true,
+    states: ["no-access"],
+  },
   {
     route: "/dashboard/events/new",
     actor: CREATOR,
+    takeover: true,
     drillIn: true,
     states: ["default"],
   },
@@ -468,9 +488,10 @@ function faults(
   state: State,
   r: Reading,
   drillIn = false,
+  takeover = false,
 ): string[] {
   const out: string[] = [];
-  const expected = columnWidth(width);
+  const expected = columnWidth(width, takeover);
   const mainWidth = r.main.right - r.main.left;
   if (!r.column)
     return ["the page is not on the scaffold (no [data-page-content])"];
@@ -623,7 +644,13 @@ for (const width of WIDTHS) {
             if (state === "empty") await expect(retry).toHaveCount(0);
             await page.waitForTimeout(500);
             expect(
-              faults(width, state, await read(page), spec.drillIn || pane),
+              faults(
+                width,
+                state,
+                await read(page),
+                spec.drillIn || pane,
+                spec.takeover,
+              ),
             ).toEqual([]);
           } finally {
             release?.();

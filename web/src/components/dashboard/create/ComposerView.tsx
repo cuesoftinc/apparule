@@ -51,9 +51,15 @@ import { useToasts } from "../toast-context";
  * posting rules under it; a person who cannot post is not shown them.
  */
 function ComposerHeader({ rules = true }: { rules?: boolean }) {
+  const router = useRouter();
   return (
     <>
-      <PageHeader title="Post an Outfit" hideOnPhone />
+      {/* from 744 there is no rail: the arrow is the way out of the takeover */}
+      <PageHeader
+        title="Post an Outfit"
+        hideOnPhone
+        back={{ label: "Close", onBack: () => router.back() }}
+      />
       {rules ? (
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
