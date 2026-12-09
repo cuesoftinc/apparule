@@ -25,6 +25,10 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
     block: vi.fn(),
   },
 }));
+const recipients = vi.fn();
+vi.mock("@/models/repositories/messages-repo", () => ({
+  messagesRepo: { recipients: (...a: unknown[]) => recipients(...a) },
+}));
 const wideMock = vi.fn();
 vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
@@ -163,6 +167,7 @@ beforeEach(() => {
     account: { id: "acc-me", username: "kiki", avatar_url: null },
   });
   wideMock.mockReturnValue(true);
+  recipients.mockResolvedValue({ items: [] });
 });
 
 describe("loaded (tablet and desktop)", () => {
@@ -280,6 +285,31 @@ describe("loaded (tablet and desktop)", () => {
     unmount();
     show();
     expect(screen.queryByTestId("detail-request-cta")).toBeNull();
+  });
+});
+
+describe("share", () => {
+  it("signed in, the paper plane opens the Send To picker with the designer first", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    const sheet = await screen.findByRole("dialog", { name: "Send To" });
+    expect(
+      within(sheet).getByText("Designer", { selector: "p" }),
+    ).toBeVisible();
+    expect(
+      await within(sheet).findByRole("button", {
+        name: "Send to Atelier Zainab",
+      }),
+    ).toBeVisible();
+    expect(within(sheet).getByText("Share Link")).toBeVisible();
+  });
+
+  it("signed out, Share copies the link and opens no picker", async () => {
+    authMock.mockReturnValue({ status: "signed_out", account: null });
+    show({ variant: "page", signedOut: true });
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Send To" })).toBeNull();
   });
 });
 
