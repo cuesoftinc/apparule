@@ -163,6 +163,32 @@ paths:
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: this source has too many calls this hour that did not redeem a code (counted when a call arrives, so parallel calls are counted too), or the service took too many verify calls (right or wrong) this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "email_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/phone/code:
+    post:
+      tags: [auth]
+      summary: Text a six-digit sign-in code to a phone number (10 minutes, single use); answers the same for any number and account state
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [phone, binding], properties: { phone: { type: string, description: "E.164 with the country code, like +2348012345678; spaces, dots, dashes and brackets are dropped" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" }, proof: { $ref: "#/components/schemas/HumanProof" } } } } } }
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { expires_in: { type: integer, description: seconds }, resend_after: { type: integer, description: seconds } } } } } }
+        "400": { description: "invalid_body | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected | human_proof_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: validation_failed (not a number with its country code), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: a resend inside the gap, too many codes for the number or from the source this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "phone_unavailable (no text-message provider is wired, or the text could not be sent) | human_proof_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/phone/verify:
+    post:
+      tags: [auth]
+      summary: Trade a texted code for the session; a first sign-in creates the account; also sets the session cookie
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [phone, code, binding], properties: { phone: { type: string, description: "E.164 with the country code" }, code: { type: string, pattern: "^[0-9]{6}$" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "the binding sent with the request for the code; any other binding is code_invalid" } } } } } }
+      responses:
+        "200": { description: Session, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
+        "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: the same per-source and overall verify limits as the email verify; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "phone_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/client-address:
     get:
       tags: [auth]
@@ -178,7 +204,7 @@ paths:
       summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
       security: []
       responses:
-        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
+        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" } } } } } }
   /api/v1/capabilities:
     get:
       tags: [system]
