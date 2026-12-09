@@ -112,6 +112,7 @@ class _Page {
     this.state = false,
     this.list = false,
     this.designer = false,
+    this.stream = false,
   });
 
   final String name;
@@ -131,6 +132,11 @@ class _Page {
 
   /// The viewer is a designer (Create Menu shows Look and Reel).
   final bool designer;
+
+  /// A stream read in order (C121): Home is ONE feed column, the side
+  /// column beside it from 1024, so a side may be blank by what the column
+  /// leaves of the region and the empty-block rule does not apply.
+  final bool stream;
 }
 
 const String _post = 'post-iyabo-agbada-royal';
@@ -164,8 +170,8 @@ Future<void> _tryOn(WidgetTester tester) async {
 }
 
 final List<_Page> _pages = <_Page>[
-  const _Page('home', '/'),
-  _Page('home for you', '/', before: _tap(find.text('For You'))),
+  const _Page('home', '/', stream: true),
+  _Page('home for you', '/', before: _tap(find.text('For You')), stream: true),
   const _Page('discover', '/discover'),
   _Page(
     'explore results',
@@ -192,11 +198,7 @@ final List<_Page> _pages = <_Page>[
   const _Page('discover empty', '/discover', explore: _Feed.empty, state: true),
   const _Page('discover error', '/discover', explore: _Feed.error, state: true),
   const _Page('home error', '/', feed: _Feed.error, state: true),
-  const _Page(
-    'under review no access',
-    '/under-review/$_post',
-    state: true,
-  ),
+  const _Page('under review no access', '/under-review/$_post', state: true),
   // The sample vault's scans now build a body (C24 gave them hips): no
   // body is a viewer without one.
   _Page(
@@ -215,7 +217,7 @@ final List<_Page> _pages = <_Page>[
 /// Home and Discover while they load: the grids of loading cards and tiles
 /// across the page.
 const List<_Page> _loading = <_Page>[
-  _Page('home loading', '/', feed: _Feed.loading),
+  _Page('home loading', '/', feed: _Feed.loading, stream: true),
   _Page('discover loading', '/discover', explore: _Feed.loading),
 ];
 
@@ -307,12 +309,7 @@ void _expectCentredState(WidgetTester tester, String name) {
 
 /// A sheet opened over a page: [open] shows it once [page] is up.
 class _SheetCase {
-  const _SheetCase(
-    this.name,
-    this.page,
-    this.open, {
-    this.clear = false,
-  });
+  const _SheetCase(this.name, this.page, this.open, {this.clear = false});
 
   final String name;
   final _Page page;
@@ -354,12 +351,7 @@ final List<_SheetCase> _sheets = <_SheetCase>[
     ),
   ),
   _SheetCase('create chooser', _home, _show(showCreateChooser)),
-  _SheetCase(
-    'create menu (buyer)',
-    _home,
-    _show(showCreateMenu),
-    clear: true,
-  ),
+  _SheetCase('create menu (buyer)', _home, _show(showCreateMenu), clear: true),
   _SheetCase(
     'create menu (designer)',
     const _Page('home', '/', designer: true),
@@ -388,14 +380,10 @@ final List<_SheetCase> _sheets = <_SheetCase>[
     _home,
     _show((shell) => showRepostSheet(shell, subjectId: _post)),
   ),
-  _SheetCase(
-    'look sheet',
-    _home,
-    (tester) async {
-      await _show((shell) => showLookSheet(shell, postId: _post))(tester);
-      expect(find.text('Message Designer'), findsOneWidget);
-    },
-  ),
+  _SheetCase('look sheet', _home, (tester) async {
+    await _show((shell) => showLookSheet(shell, postId: _post))(tester);
+    expect(find.text('Message Designer'), findsOneWidget);
+  }),
   _SheetCase(
     'look sheet (try on)',
     _home,
@@ -708,8 +696,14 @@ void main() {
           if (page.state) {
             _expectCentredState(tester, page.name);
           } else {
-            await expectWholeScreen(tester, reason: page.name);
-            if (!page.list) await _expectNoBlankBlock(tester, page);
+            await expectWholeScreen(
+              tester,
+              reason: page.name,
+              stream: page.stream,
+            );
+            if (!page.list && !page.stream) {
+              await _expectNoBlankBlock(tester, page);
+            }
           }
         });
 
@@ -788,7 +782,11 @@ void main() {
         testWidgets('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          await expectWholeScreen(
+            tester,
+            reason: page.name,
+            stream: page.stream,
+          );
           await tester.pumpWidget(const SizedBox.shrink());
         });
       }

@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -146,13 +148,7 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
 /// ends there).
 typedef BlankRows = ({int rows, int top});
 
-bool _blankRow(
-  Uint8List rgba,
-  int width,
-  int start,
-  int y,
-  List<int> grounds,
-) {
+bool _blankRow(Uint8List rgba, int width, int start, int y, List<int> grounds) {
   var samples = 0;
   var other = 0;
   for (var x = start; x < width; x += 2) {
@@ -237,15 +233,24 @@ const int maxBlankRows = 200;
 ///
 /// [rows] adds the inner band check; the You pages turn it on, other
 /// families once their pages are checked against it.
+///
+/// [stream] marks a stream read in order (C121): it is ONE column at the
+/// feed's card width, centred in the region, so each side may be blank by
+/// the margin plus what the column leaves of the region.
 Future<void> expectWholeScreen(
   WidgetTester tester, {
   String? reason,
   bool right = true,
   bool rows = false,
+  bool stream = false,
 }) async {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
-  final allowed = AdaptiveMetrics.pageMargin(window.width) + _edgeSlack;
   final bands = await measureBlankBands(tester);
+  final spare = stream
+      ? math.max(0.0, (window.width - bands.start - StreamLayout.maxWidth) / 2)
+      : 0.0;
+  final allowed =
+      (AdaptiveMetrics.pageMargin(window.width) + _edgeSlack + spare).ceil();
   final where = reason == null ? '' : '$reason: ';
   expect(
     bands.left,

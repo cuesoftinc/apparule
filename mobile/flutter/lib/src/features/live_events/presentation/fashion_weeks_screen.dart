@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -80,48 +81,26 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     ];
     // The detail beside the list follows the filter.
     LiveListShown.report(context, <String>[for (final w in shown) w.id]);
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-          child: ChipRow.filter(
-            labels: <String>[
-              l10n.fashionWeeksFilterAll,
-              l10n.fashionWeeksFilterUpcoming,
-              ...countries,
-            ],
-            selected: <int>{index},
-            onToggle: (i) => setState(() => _filter = i),
-          ),
+    // The weeks are a stream: one column (C121).
+    return StreamColumn(
+      child: ListView(
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
         ),
-        if (LiveLayout.wide(context) && !LiveLayout.inListPane(context))
+        children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              0,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s24,
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+            child: ChipRow.filter(
+              labels: <String>[
+                l10n.fashionWeeksFilterAll,
+                l10n.fashionWeeksFilterUpcoming,
+                ...countries,
+              ],
+              selected: <int>{index},
+              onToggle: (i) => setState(() => _filter = i),
             ),
-            child: LayoutBuilder(
-              builder: (context, box) => LiveGrid(
-                columns: LiveLayout.columns(
-                  box.maxWidth,
-                  min: LiveLayout.minWeek,
-                  least: 2,
-                  most: 3,
-                ),
-                runGap: AppSpaceTokens.s24,
-                children: <Widget>[
-                  for (final week in shown) FashionWeekListCard(week: week),
-                ],
-              ),
-            ),
-          )
-        else
+          ),
           for (final week in shown)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -132,16 +111,17 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
               ),
               child: FashionWeekListCard(week: week),
             ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Text(
-            l10n.fashionWeeksNote,
-            style: context.appType.caption.copyWith(
-              color: context.appColors.textSecondary,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            child: Text(
+              l10n.fashionWeeksNote,
+              style: context.appType.caption.copyWith(
+                color: context.appColors.textSecondary,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -150,8 +130,9 @@ class _WeeksSkeleton extends StatelessWidget {
   const _WeeksSkeleton();
 
   @override
-  Widget build(BuildContext context) =>
-      LiveLayout.wide(context) ? const _WideWeeksSkeleton() : _phone();
+  Widget build(BuildContext context) => LiveLayout.wide(context)
+      ? const StreamColumn(child: _WideWeeksSkeleton())
+      : _phone();
 
   Widget _phone() => ListView(
     physics: const NeverScrollableScrollPhysics(),
@@ -183,7 +164,7 @@ class _WeeksSkeleton extends StatelessWidget {
 
 /// The iPad loading layout, drawn as the loaded list is: the chips, then
 /// the week cards with their iPad cover shape, one per line in a list pane
-/// and in the loaded grid's columns across a page.
+/// and in the loaded stream column across a page.
 class _WideWeeksSkeleton extends StatelessWidget {
   const _WideWeeksSkeleton();
 
@@ -203,20 +184,12 @@ class _WideWeeksSkeleton extends StatelessWidget {
       const SizedBox(height: AppSpaceTokens.s16),
       LayoutBuilder(
         builder: (context, box) {
-          final columns = LiveLayout.inListPane(context)
-              ? 1
-              : LiveLayout.columns(
-                  box.maxWidth,
-                  min: LiveLayout.minWeek,
-                  least: 2,
-                  most: 3,
-                );
-          final w = LiveLayout.cell(box.maxWidth, columns);
+          final w = box.maxWidth;
           return LiveGrid(
-            columns: columns,
+            columns: 1,
             runGap: AppSpaceTokens.s24,
             children: <Widget>[
-              for (var i = 0; i < 2 * columns; i++)
+              for (var i = 0; i < 2; i++)
                 // Beside a detail the first week is the open one: its card
                 // stands on the selected plate, as it will once loaded.
                 AppSelectedPlate(

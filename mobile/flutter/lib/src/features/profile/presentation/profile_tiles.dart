@@ -86,11 +86,11 @@ profileTilesProvider = FutureProvider.autoDispose
       }
     });
 
-/// The profile grids' columns on every window size (Figma `Profile ·
-/// Designer Looks`): the tile and gap are the picture grid standard.
-const int _columns = 3;
+/// The profile grids' columns: 3 on a phone (Figma `Profile · Designer
+/// Looks`), more as the page widens; the tile and gap are the picture grid
+/// standard (C86).
 
-/// The content sliver of the selected tab: the grid, six skeleton tiles
+/// The content sliver of the selected tab: the grid, two rows of skeleton tiles
 /// while the list loads, the tab's empty state, its error with Try Again, or
 /// the private-account message. [looks] feeds the Looks tab.
 class ProfileTabSliver extends ConsumerWidget {
@@ -162,24 +162,28 @@ class ProfileTabSliver extends ConsumerWidget {
     if (tiles.isEmpty) return _Centered(_empty(), aboveTabBar: aboveTabBar);
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
-      sliver: SliverGrid(
-        gridDelegate: photoGridDelegate(columns: _columns),
-        delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
-          context,
-          index,
-        ) {
-          final tile = tiles[index];
-          return ReelGridTile(
-            image: tile.image,
-            semanticLabel: tile.label,
-            kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
-            views: tile.views,
-            reposted: tile.reposted,
-            onPressed: () => tile.reel
-                ? const ReelsRoute().go(context)
-                : PostDetailRoute(id: tile.id).push<void>(context),
-          );
-        }),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) => SliverGrid(
+          gridDelegate: photoGridDelegate(
+            columns: photoGridColumns(constraints.crossAxisExtent),
+          ),
+          delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
+            context,
+            index,
+          ) {
+            final tile = tiles[index];
+            return ReelGridTile(
+              image: tile.image,
+              semanticLabel: tile.label,
+              kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
+              views: tile.views,
+              reposted: tile.reposted,
+              onPressed: () => tile.reel
+                  ? const ReelsRoute().go(context)
+                  : PostDetailRoute(id: tile.id).push<void>(context),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -224,16 +228,21 @@ class _Centered extends StatelessWidget {
   );
 }
 
-/// The grid's loading drawing: six tiles in the loaded grid's geometry.
+/// The grid's loading drawing: two rows of tiles in the loaded grid's geometry.
 class ProfileTilesSkeleton extends StatelessWidget {
   const ProfileTilesSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => SliverGrid(
-    gridDelegate: photoGridDelegate(columns: _columns),
-    delegate: SliverChildBuilderDelegate(
-      childCount: 6,
-      (context, index) => const Skeleton(kind: SkeletonKind.tile),
-    ),
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final columns = photoGridColumns(constraints.crossAxisExtent);
+      return SliverGrid(
+        gridDelegate: photoGridDelegate(columns: columns),
+        delegate: SliverChildBuilderDelegate(
+          childCount: columns * 2,
+          (context, index) => const Skeleton(kind: SkeletonKind.tile),
+        ),
+      );
+    },
   );
 }

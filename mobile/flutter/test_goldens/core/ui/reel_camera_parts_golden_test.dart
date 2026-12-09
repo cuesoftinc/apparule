@@ -36,7 +36,7 @@ Widget _player({bool paused = false, bool liked = false}) => SizedBox(
     onLike: () {},
     onComment: () {},
     onRepost: () {},
-    onShare: () {},
+    onShare: (_) {},
     onSave: () {},
     onMenu: () {},
     onToggleSound: () {},

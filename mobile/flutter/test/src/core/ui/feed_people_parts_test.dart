@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
@@ -7,6 +8,8 @@ import 'package:apparule/src/core/ui/profile_header.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,6 +58,36 @@ Widget _post({
       onCta: () => taps?.add('cta'),
       onSponsored: () => taps?.add('why'),
       onOpenComments: () => taps?.add('comments'),
+    ),
+  ),
+);
+
+Widget _bare({
+  bool liked = false,
+  String caption = 'Ankara two-piece.',
+  VoidCallback? onLike,
+  VoidCallback? onAuthor,
+  VoidCallback? onMenu,
+  VoidCallback? onRequest,
+}) => SizedBox(
+  width: 393,
+  child: SingleChildScrollView(
+    child: FeedPost(
+      authorName: 'Atelier Ifeoma',
+      media: const ColoredBox(
+        key: ValueKey<String>('media'),
+        color: Color(0xFF8E9AB5),
+      ),
+      mediaCount: 3,
+      caption: caption,
+      age: '2h',
+      price: '£85',
+      requestLabel: 'Request This Outfit',
+      liked: liked,
+      onLike: onLike,
+      onAuthor: onAuthor,
+      onMenu: onMenu,
+      onRequest: onRequest,
     ),
   ),
 );
@@ -136,7 +169,10 @@ void main() {
           expect(find.textContaining('more', findRichText: true), findsWidgets);
           await tester.tap(find.textContaining('…', findRichText: true));
           await tester.pump();
-          expect(find.text(_caption), findsOneWidget);
+          expect(
+            find.textContaining(_caption, findRichText: true),
+            findsOneWidget,
+          );
         });
 
         testWidgets('CommentRow kinds and surfaces', (tester) async {
@@ -243,6 +279,103 @@ void main() {
           );
           await tester.tap(find.text('ibi.briggs'));
           expect(opened, 1);
+        });
+
+        testWidgets('the caption name opens the author like the header', (
+          tester,
+        ) async {
+          var taps = 0;
+          await pump(tester, _bare(onAuthor: () => taps++));
+          final caption = find.textContaining(
+            'Atelier Ifeoma Ankara two-piece.',
+            findRichText: true,
+          );
+          expect(caption, findsOneWidget);
+          await tester.tapAt(tester.getTopLeft(caption) + const Offset(6, 8));
+          await tester.pump();
+          expect(taps, 1);
+          // The words after the name do not open the profile.
+          await tester.tapAt(tester.getTopRight(caption) - const Offset(6, -8));
+          await tester.pump();
+          expect(taps, 1);
+        });
+
+        testWidgets('without onAuthor the caption carries no name', (
+          tester,
+        ) async {
+          await pump(tester, _bare());
+          expect(
+            find.textContaining('Atelier Ifeoma Ankara', findRichText: true),
+            findsNothing,
+          );
+          expect(find.text('Ankara two-piece.'), findsOneWidget);
+        });
+
+        testWidgets('double-tap on media likes when not yet liked (MI-1)', (
+          tester,
+        ) async {
+          var likes = 0;
+          await pump(tester, _bare(onLike: () => likes++));
+          final media = find.byKey(const ValueKey<String>('media'));
+          await tester.tap(media);
+          await tester.pump(const Duration(milliseconds: 80));
+          await tester.tap(media);
+          await tester.pump(const Duration(milliseconds: 800));
+          expect(likes, 1);
+        });
+
+        testWidgets('double-tap does not unlike an already-liked post', (
+          tester,
+        ) async {
+          var likes = 0;
+          await pump(tester, _bare(liked: true, onLike: () => likes++));
+          final media = find.byKey(const ValueKey<String>('media'));
+          await tester.tap(media);
+          await tester.pump(const Duration(milliseconds: 80));
+          await tester.tap(media);
+          await tester.pump(const Duration(milliseconds: 800));
+          expect(likes, 0);
+        });
+
+        testWidgets('the Request pill follows onRequest', (tester) async {
+          await pump(tester, _bare());
+          expect(find.text('Request This Outfit'), findsNothing);
+          var taps = 0;
+          await pump(tester, _bare(onRequest: () => taps++));
+          await tester.tap(find.text('Request This Outfit'));
+          expect(taps, 1);
+        });
+
+        testWidgets('a null handler draws no dead control', (tester) async {
+          await pump(tester, _bare());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(find.bySemanticsLabel('More options'), findsNothing);
+          var opened = 0;
+          await pump(tester, _bare(onMenu: () => opened++));
+          await tester.pump(const Duration(milliseconds: 50));
+          await tester.tap(find.bySemanticsLabel('More options'));
+          expect(opened, 1);
+        });
+
+        testWidgets('the post carousel resists at its edges (MI-4)', (
+          tester,
+        ) async {
+          await pump(
+            tester,
+            SizedBox(
+              width: 393,
+              height: 393,
+              child: PostCarousel(
+                media: const <PostMedia>[
+                  PostMedia(url: '/demo/a.jpg', altText: 'First look'),
+                  PostMedia(url: '/demo/b.jpg', altText: 'Second look'),
+                ],
+                onPage: (_) {},
+              ),
+            ),
+          );
+          final view = tester.widget<PageView>(find.byType(PageView));
+          expect(view.physics, isA<EdgeResistPhysics>());
         });
 
         testWidgets('ProfileHeader own and designer', (tester) async {

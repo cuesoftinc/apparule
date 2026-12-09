@@ -82,18 +82,31 @@ class PostRepositoryApi implements PostRepository {
     return ExploreResults(
       posts: <Post>[for (final json in posts) _post(json)],
       designers: <DesignerSummary>[
-        for (final json in designers)
-          DesignerSummary(
-            username: json['username'] as String,
-            displayName: json['display_name'] as String,
-            locality: json['meta'] as String? ?? '',
-            avatarUrl: json['avatar_url'] as String?,
-            verified: json['verified'] as bool? ?? false,
-            viewerFollows: json['viewer_follows'] as bool? ?? false,
-          ),
+        for (final json in designers) _designer(json),
       ],
     );
   }
+
+  @override
+  Future<List<DesignerSummary>> suggestedDesigners() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/designers/suggested',
+    );
+    final items =
+        response.data?['items'] as List<dynamic>? ?? const <dynamic>[];
+    return <DesignerSummary>[
+      for (final json in items.cast<Map<String, dynamic>>()) _designer(json),
+    ];
+  }
+
+  DesignerSummary _designer(Map<String, dynamic> json) => DesignerSummary(
+    username: json['username'] as String,
+    displayName: json['display_name'] as String,
+    locality: json['meta'] as String? ?? '',
+    avatarUrl: json['avatar_url'] as String?,
+    verified: json['verified'] as bool? ?? false,
+    viewerFollows: json['viewer_follows'] as bool? ?? false,
+  );
 
   @override
   Future<Post> post(String id) async {

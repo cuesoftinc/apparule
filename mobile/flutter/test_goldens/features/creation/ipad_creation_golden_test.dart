@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/in_memory_persistence.dart';
 import '../../helpers/screen_frame.dart';
@@ -42,10 +43,6 @@ final List<Override> _recorded = <Override>[
   reelDraftProvider.overrideWith(_RecordedDraft.new),
 ];
 
-/// The iPad mini in portrait and in landscape.
-const Size _portrait = Size(744, 1133);
-const Size _landscape = Size(1133, 744);
-
 /// One capture or creation page on the iPad (C84): the whole window in
 /// portrait and in landscape; both themes.
 void _ipadGolden(
@@ -59,7 +56,7 @@ void _ipadGolden(
   GoldenTestScenario scenario(String label, Size size) => GoldenTestScenario(
     name: label,
     child: viewerPersona == null
-        ? screenFrame(screen, size: size, overrides: overrides)
+        ? screenFrame(screen, size: size, path: '/create', overrides: overrides)
         : _personaFrame(
             screen,
             size: size,
@@ -73,10 +70,7 @@ void _ipadGolden(
     pumpBeforeTest: pump ?? precacheThenFrame,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        scenario('iPad portrait', _portrait),
-        scenario('iPad landscape', _landscape),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(scenario)],
     ),
   );
 }

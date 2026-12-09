@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
@@ -39,7 +41,7 @@ const List<Size> _windows = <Size>[
 ) {
   final margin = AdaptiveMetrics.pageMargin(window.width);
   final content = window.width - railRight - 2 * margin;
-  final columns = AdaptiveMetrics.gridColumns(WindowClass.of(window));
+  final columns = photoGridColumns(content);
   // the one tile (C86): only the column count changes with the width
   final tile = (content - (columns - 1) * photoGridGap) / columns;
   return (
@@ -77,14 +79,20 @@ void main() {
     );
     final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
     group('Discover at $name', () {
-      testWidgets('tiles, rail and search fill the page', (
-        tester,
-      ) async {
+      testWidgets('tiles fill the page, search stays readable', (tester) async {
         await _open(tester, frame.window);
         expect(find.byType(AppSideRail), findsOneWidget);
         expect(find.byType(AppTabBar), findsNothing);
         final field = tester.getRect(find.byType(SearchField));
-        expect(field.width, closeTo(frame.page.content, 0.5));
+        // The search field is capped at the readable width, never a pill
+        // across the page.
+        expect(
+          field.width,
+          closeTo(
+            math.min(frame.page.content, AdaptiveMetrics.readableWidth),
+            0.5,
+          ),
+        );
         expect(field.left, closeTo(frame.page.left, 1));
         final tile = tester.getRect(find.byType(ReelGridTile).first);
         expect(tile.left, closeTo(frame.page.left, 0.5));

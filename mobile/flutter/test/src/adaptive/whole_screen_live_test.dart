@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -17,6 +18,7 @@ import 'package:apparule/src/features/live_events/data/live_repository_fake.dart
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/rendering.dart';
@@ -53,11 +55,8 @@ class _Events extends EventRepositoryFake {
   final EventStatus? status;
 
   @override
-  Future<List<Event>> events({String? fashionWeekId}) => _one(
-    mode,
-    () => super.events(fashionWeekId: fashionWeekId),
-    <Event>[],
-  );
+  Future<List<Event>> events({String? fashionWeekId}) =>
+      _one(mode, () => super.events(fashionWeekId: fashionWeekId), <Event>[]);
 
   @override
   Future<List<FashionWeek>> fashionWeeks() =>
@@ -125,6 +124,15 @@ class _LivePage {
   /// Go Live's setup: the camera card beside the form.
   bool get cardBeside => designer && path == '/live/go';
 
+  /// A stream read in order (C121): the events, fashion weeks and attendees
+  /// lists stand as one centred column, never across the page.
+  bool get stream =>
+      mode != _Mode.empty &&
+      mode != _Mode.error &&
+      (path == '/events' ||
+          path == '/fashion-weeks' ||
+          path.endsWith('/attendees'));
+
   /// Pages whose design fills the window to its foot (a form beside its
   /// picture, the Runways sections); a list shorter than the window may
   /// end early.
@@ -140,11 +148,7 @@ const List<_LivePage> _pages = <_LivePage>[
   _LivePage('events', '/events'),
   _LivePage('event', '/events/evt-bridal-runway'),
   _LivePage('event as its host', '/events/evt-bridal-runway', designer: true),
-  _LivePage(
-    'live event',
-    '/events/evt-afw-showcase',
-    status: EventStatus.live,
-  ),
+  _LivePage('live event', '/events/evt-afw-showcase', status: EventStatus.live),
   _LivePage(
     'ended event',
     '/events/evt-afw-showcase',
@@ -155,11 +159,7 @@ const List<_LivePage> _pages = <_LivePage>[
     '/events/evt-afw-showcase',
     status: EventStatus.cancelled,
   ),
-  _LivePage(
-    'attendees',
-    '/events/evt-bridal-runway/attendees',
-    designer: true,
-  ),
+  _LivePage('attendees', '/events/evt-bridal-runway/attendees', designer: true),
   _LivePage('new event', '/events/new', designer: true),
   _LivePage('new event gate', '/events/new'),
   _LivePage('fashion weeks', '/fashion-weeks'),
@@ -171,11 +171,7 @@ const List<_LivePage> _pages = <_LivePage>[
     '/live/go/broadcast/live-ifeoma-fittings',
     designer: true,
   ),
-  _LivePage(
-    'summary',
-    '/live/go/summary/live-ifeoma-fittings',
-    designer: true,
-  ),
+  _LivePage('summary', '/live/go/summary/live-ifeoma-fittings', designer: true),
   _LivePage('live viewer', '/live/live-ifeoma-fittings'),
   _LivePage('live not started', '/live/live-adaora-runway'),
   _LivePage('live ended', '/live/live-marchetti-replay'),
@@ -322,10 +318,14 @@ void main() {
         _iosTest('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          await expectWholeScreen(
+            tester,
+            reason: page.name,
+            stream: page.stream,
+          );
           // Go Live's 9:16 preview stands beside a short form, so its bands
           // are read by the card test below instead.
-          if (!page.cardBeside) {
+          if (!page.cardBeside && !page.stream) {
             await expectContentReachesEdges(tester, reason: page.name);
           }
           if (page.fillsToFoot) {
@@ -339,6 +339,27 @@ void main() {
         _iosTest('${page.name} lays out at 2x text', (tester) async {
           await _open(tester, page, size.size, textScale: 2);
           expect(tester.takeException(), isNull);
+        });
+      }
+      // A stream is ONE column (C121): every card of a list shares a left
+      // edge and none is wider than the web card.
+      for (final entry in <(String, String, Type)>[
+        ('events', '/events', EventCard),
+        ('fashion weeks', '/fashion-weeks', FashionWeekListCard),
+      ]) {
+        _iosTest('${entry.$1} lay out in one column', (tester) async {
+          await _open(tester, _LivePage(entry.$1, entry.$2), size.size);
+          final cards = find.byType(entry.$3);
+          expect(cards, findsWidgets, reason: '${entry.$1} shows no cards');
+          final lefts = <double>{
+            for (var i = 0; i < cards.evaluate().length; i++)
+              tester.getTopLeft(cards.at(i)).dx.roundToDouble(),
+          };
+          expect(lefts.length, 1, reason: '${entry.$1} spans columns: $lefts');
+          expect(
+            tester.getSize(cards.first).width,
+            lessThanOrEqualTo(StreamLayout.maxWidth),
+          );
         });
       }
       for (final state in _states) {
@@ -439,9 +460,7 @@ void main() {
     );
   });
 
-  _iosTest('a medium window opens an event as its own page', (
-    tester,
-  ) async {
+  _iosTest('a medium window opens an event as its own page', (tester) async {
     await _open(
       tester,
       const _LivePage('events', '/events'),
@@ -457,9 +476,7 @@ void main() {
     expect(find.byType(EventHeaderInfo), findsOneWidget);
   });
 
-  _iosTest('a comment sent from the pane lands in the chat', (
-    tester,
-  ) async {
+  _iosTest('a comment sent from the pane lands in the chat', (tester) async {
     await _open(
       tester,
       const _LivePage('live viewer', '/live/live-ifeoma-fittings'),

@@ -3,11 +3,13 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -173,18 +175,9 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
               ],
             ),
           ),
-          LayoutBuilder(
-            builder: (context, box) => LiveGrid(
-              columns: LiveLayout.columns(
-                box.maxWidth,
-                min: LiveLayout.minRow,
-                gap: 0,
-                least: 2,
-                most: 4,
-              ),
-              gap: 0,
-              children: <Widget>[for (final g in shown) person(g)],
-            ),
+          // The people are a stream: one column (C121).
+          StreamColumn(
+            child: Column(children: <Widget>[for (final g in shown) person(g)]),
           ),
         ] else ...<Widget>[
           chips,
@@ -201,9 +194,14 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
   Future<void> _share() async {
     final event = await ref.read(eventDetailProvider(widget.id).future);
     if (!mounted) return;
+    final origin = shareOrigin(context);
     await runAction(
       context,
-      () => shareEventCalendar(ref.read(eventRepositoryProvider), event),
+      () => shareEventCalendar(
+        ref.read(eventRepositoryProvider),
+        event,
+        origin: origin,
+      ),
     );
   }
 }
@@ -215,52 +213,34 @@ class _AttendeesSkeleton extends StatelessWidget {
   Widget build(BuildContext context) =>
       LiveLayout.wide(context) ? _wide() : _phone();
 
-  /// The rows as the grid the loaded list fills.
+  /// The rows as the one column the loaded list fills.
   Widget _wide() => ListView(
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) {
-          final columns = LiveLayout.columns(
-            box.maxWidth,
-            min: LiveLayout.minRow,
-            gap: AppSpaceTokens.s32,
-            least: 2,
-            most: 4,
-          );
-          final w = LiveLayout.cell(
-            box.maxWidth,
-            columns,
-            gap: AppSpaceTokens.s32,
-          );
-          return Wrap(
-            spacing: AppSpaceTokens.s32,
-            children: <Widget>[
-              for (var i = 0; i < columns * 8; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
-                  child: SizedBox(
-                    width: w,
-                    child: const Row(
-                      spacing: AppSpaceTokens.s12,
+      StreamColumn(
+        child: Column(
+          children: <Widget>[
+            for (var i = 0; i < 8; i++)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+                child: Row(
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[
+                    LiveBar(width: 44, height: 44, round: true),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s8,
                       children: <Widget>[
-                        LiveBar(width: 44, height: 44, round: true),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: AppSpaceTokens.s8,
-                          children: <Widget>[
-                            LiveBar(width: 160, height: 14),
-                            LiveBar(width: 100, height: 12),
-                          ],
-                        ),
+                        LiveBar(width: 160, height: 14),
+                        LiveBar(width: 100, height: 12),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-            ],
-          );
-        },
+              ),
+          ],
+        ),
       ),
     ],
   );

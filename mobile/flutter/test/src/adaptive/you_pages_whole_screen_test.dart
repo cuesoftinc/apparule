@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
@@ -26,6 +27,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
+import 'package:flutter/widgets.dart' show ClipRRect;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +63,7 @@ class YouPage {
     this.state,
     this.pictured = false,
     this.onPhone = true,
+    this.stream = false,
   });
 
   /// A state page that stands beside its picture ([YouStatePicture]).
@@ -80,6 +83,10 @@ class YouPage {
   /// Checked on the phone too; the campaign steps reach their controls by
   /// the iPad page's taps, and the phone steps keep their own tests.
   final bool onPhone;
+
+  /// A stream read in order (C121): one centred column, so each side may be
+  /// blank by what the column leaves of the region.
+  final bool stream;
 
   final List<Override> overrides;
 
@@ -258,8 +265,9 @@ final List<YouPage> youPages = <YouPage>[
   const YouPage('designer own profile', '/profile', designer: true),
   const YouPage('edit profile', '/profile/edit'),
   const YouPage('public profile', '/profile/iyabo.asooke', filled: false),
-  const YouPage('followers', '/profile/iyabo.asooke/followers'),
-  const YouPage('following', '/profile/iyabo.asooke/following'),
+  // A centred card over the dimmed profile, checked by its own test.
+  const YouPage('followers', '/profile/iyabo.asooke/followers', filled: false),
+  const YouPage('following', '/profile/iyabo.asooke/following', filled: false),
   const YouPage('settings', '/settings'),
   const YouPage('notification settings', '/settings/notifications'),
   const YouPage('privacy settings', '/settings/privacy'),
@@ -292,7 +300,7 @@ final List<YouPage> youPages = <YouPage>[
     '/designer/onboarding/payout',
     designer: true,
   ),
-  const YouPage('ads manager', '/ads', designer: true),
+  const YouPage('ads manager', '/ads', designer: true, stream: true),
   YouPage(
     'ads empty',
     '/ads',
@@ -525,6 +533,31 @@ void main() {
     }
   });
 
+  // Followers and Following open as the centred Sheet card over the profile
+  // from 600 up (the web's Figma Followers card), never a whole page.
+  for (final size in _sizes) {
+    for (final tail in <String>['followers', 'following']) {
+      testWidgets('$tail is a centred card at ${size.name}', (tester) async {
+        await _open(
+          tester,
+          YouPage(tail, '/profile/iyabo.asooke/$tail', filled: false),
+          size.size,
+        );
+        _expectNoError(tester, tail);
+        final card = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(UserRow).first,
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        expect(card.width, closeTo(sheetCardWidth(size.size), 1));
+        expect(card.center.dx, closeTo(size.size.width / 2, 1));
+      });
+    }
+  }
+
   for (final size in _sizes) {
     group(size.name, () {
       for (final page in youPages) {
@@ -553,6 +586,7 @@ void main() {
               tester,
               reason: page.name,
               rows: page.rows,
+              stream: page.stream,
             );
           }
           if (page.state != null) _expectStatePicture(tester, page);

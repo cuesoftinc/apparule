@@ -14,12 +14,9 @@ import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
-
-/// The iPad mini in portrait and in landscape.
-const Size _portrait = Size(744, 1133);
-const Size _landscape = Size(1133, 744);
 
 final DateTime _pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -31,12 +28,14 @@ void _ipadGolden(
   Widget screen, {
   List<Override> overrides = const <Override>[],
   SafetyRepositoryFake? safety,
+  String path = '/',
 }) {
   GoldenTestScenario scenario(String label, Size size) => GoldenTestScenario(
     name: label,
     child: screenFrame(
       screen,
       size: size,
+      path: path,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -57,10 +56,7 @@ void _ipadGolden(
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        scenario('iPad portrait', _portrait),
-        scenario('iPad landscape', _landscape),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(scenario)],
     ),
   );
 }
@@ -71,16 +67,19 @@ void main() {
     'ExploreScreen iPad',
     'ipad_explore_screen',
     const ExploreScreen(),
+    path: '/discover',
   );
   _ipadGolden(
     'PostDetailScreen iPad',
     'ipad_post_detail_screen',
     const PostDetailScreen(postId: 'post-iyabo-agbada-royal'),
+    path: '/post/post-iyabo-agbada-royal',
   );
   _ipadGolden(
     'UnderReviewScreen iPad',
     'ipad_under_review_screen',
     const UnderReviewScreen(id: 'rv-1'),
+    path: '/under-review/rv-1',
     safety: SafetyRepositoryFake()
       ..reviewItems['rv-1'] = ReviewItem(
         id: 'rv-1',

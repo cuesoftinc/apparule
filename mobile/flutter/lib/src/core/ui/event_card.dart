@@ -216,6 +216,7 @@ class FashionWeekCard extends StatelessWidget {
     this.eventsLabel,
     this.actionLabel,
     this.coverHeight,
+    this.bleed = false,
     this.selected = false,
     super.key,
   });
@@ -232,6 +233,10 @@ class FashionWeekCard extends StatelessWidget {
   /// shape: 353 by 140 on the phone, [wideCoverAspect] on the iPad.
   final double? coverHeight;
 
+  /// The cover runs edge to edge across its pane (a week's own page): square
+  /// corners, the text inset by the page margin.
+  final bool bleed;
+
   /// The cover's width to height in the iPad grids: tall enough that the
   /// model's face and the garment both show.
   static const double wideCoverAspect = 2;
@@ -243,7 +248,9 @@ class FashionWeekCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final radius = BorderRadius.circular(context.appRadii.lg);
+    final radius = bleed
+        ? BorderRadius.zero
+        : BorderRadius.circular(context.appRadii.lg);
     final wide = !context.windowClass.isCompact;
     final photo = wide ? FocusPhoto(image: cover) : AppPhoto(image: cover);
     final meta = place.isEmpty ? range : '$place · $range';
@@ -260,10 +267,10 @@ class FashionWeekCard extends StatelessWidget {
               : SizedBox(height: coverHeight, child: photo),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s4,
+          padding: EdgeInsets.fromLTRB(
+            bleed ? AppSpaceTokens.s16 : AppSpaceTokens.s4,
             AppSpaceTokens.s12,
-            AppSpaceTokens.s4,
+            bleed ? AppSpaceTokens.s16 : AppSpaceTokens.s4,
             0,
           ),
           child: Column(
