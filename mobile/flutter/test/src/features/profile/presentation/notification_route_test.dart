@@ -83,6 +83,12 @@ void main() {
         NotificationKind.parentConsentExpired,
       ])
         kind: (route) => expect(route, isA<ParentApprovalRoute>()),
+      // A designer's request or stop opens Measurement Sharing (R5).
+      for (final kind in <NotificationKind>[
+        NotificationKind.measurementShareRequest,
+        NotificationKind.measurementShareRevoked,
+      ])
+        kind: (route) => expect(route, isA<MeasurementSharingRoute>()),
       // A report decision opens Help and Support.
       NotificationKind.reportUpdate: (route) {
         expect(route, isA<HelpSupportRoute>());

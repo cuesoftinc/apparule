@@ -7,6 +7,7 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -65,6 +66,7 @@ extension PumpApp on WidgetTester {
     LiveRepository? liveRepository,
     EventRepository? eventRepository,
     TryOnRepository? tryOnRepository,
+    ClientBookRepository? clientBookRepository,
     BroadcastService? broadcastService,
     ViewerPersona? viewerPersona,
     SignedInViewer? signedInViewer,
@@ -100,6 +102,7 @@ extension PumpApp on WidgetTester {
             liveRepository: liveRepository,
             eventRepository: eventRepository,
             tryOnRepository: tryOnRepository,
+            clientBookRepository: clientBookRepository,
             broadcastService: broadcastService,
             viewerPersona: viewerPersona,
             signedInViewer: signedInViewer,

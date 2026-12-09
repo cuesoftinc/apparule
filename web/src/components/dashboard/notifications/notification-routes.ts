@@ -20,6 +20,8 @@ export function postOf(n: Notification): string | null {
     case "parent_consent_approved":
     case "parent_consent_declined":
     case "parent_consent_expired":
+    case "measurement_share_request":
+    case "measurement_share_revoked":
     case "report_update":
       return null;
   }
@@ -42,6 +44,9 @@ export function routeOf(n: Notification): string {
     case "parent_consent_declined":
     case "parent_consent_expired":
       return PARENT_APPROVAL_HREF;
+    case "measurement_share_request":
+    case "measurement_share_revoked":
+      return "/dashboard/settings/measurement-sharing";
     case "report_update":
       return SUPPORT_HREF;
   }

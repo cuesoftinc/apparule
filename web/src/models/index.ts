@@ -3,6 +3,7 @@ export * from "./entities/account";
 export * from "./entities/designer";
 export * from "./entities/post";
 export * from "./entities/measurement";
+export * from "./entities/client-book";
 export * from "./entities/order";
 export * from "./entities/notification";
 export * from "./entities/moderation";
