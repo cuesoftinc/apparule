@@ -3560,6 +3560,45 @@
   "attendeesDesigner": "Designer",
   "attendeesShopper": "Shopper",
   "liveViewerReplay": "Replay",
+  "goLiveAccess": "Who Can Watch",
+  "goLiveAccessFree": "Free",
+  "goLiveAccessTicketed": "Ticketed · {event}",
+  "@goLiveAccessTicketed": {
+    "placeholders": {"event": {"type": "String"}}
+  },
+  "goLiveNoTiers": "Add a ticket tier to the event before going live ticketed.",
+  "goLiveNoTiersYet": "Add ticket tiers first",
+  "goLiveAddTiers": "Add Ticket Tiers",
+  "goLiveEditTiers": "Edit Ticket Tiers",
+  "goLiveTierLine": "{name} · {price} · {left} left",
+  "@goLiveTierLine": {
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}, "left": {"type": "int"}}
+  },
+  "liveLooksLabel": "Looks on this runway",
+  "liveLookNow": "On now · {look}",
+  "@liveLookNow": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveTicketTitle": "This show needs a ticket",
+  "liveTicketBody": "{title} is a ticketed show. Get a ticket and come back to watch it live and in replay.",
+  "@liveTicketBody": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "liveTicketGet": "Get Ticket",
+  "liveLoadBusy": "A busy room: chat is slower",
+  "liveLoadFollowers": "A full room: only followers and ticket holders can chat",
+  "liveLoadClosed": "A very full room: chat is closed, the show keeps playing",
+  "liveLoadChatClosedHint": "Chat is closed in this full room",
+  "liveLoadChatFollowersHint": "Chat is for followers in this full room",
+  "liveHostNextLook": "Show next look",
+  "liveHostClip": "Clip the last 30 seconds",
+  "liveHostLookShown": "Look shown to viewers",
+  "liveHostClipped": "Clipping the last 30 seconds",
+  "liveHostFailed": "That didn't work. Try again",
+  "liveHostOnRunway": "On the runway: {look}",
+  "@liveHostOnRunway": {
+    "placeholders": {"look": {"type": "String"}}
+  },
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
     "placeholders": {"host": {"type": "String"}}

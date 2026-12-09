@@ -528,7 +528,7 @@ func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username stri
 // suspended or blocked profile is not found. It returns the account id and,
 // for a designer, the designer row.
 func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
-	d, err := repository.DesignerByUsername(ctx, tx, username)
+	d, err := repository.CreatorByUsername(ctx, tx, username)
 	var id string
 	switch {
 	case err == nil:

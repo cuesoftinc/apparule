@@ -32,6 +32,58 @@ export interface LiveStream {
   };
   reactions?: Record<string, number>;
   playback?: { manifest_url: string };
+  /** Free, or ticketed: a ticket holder, the host and staff enter. */
+  access?: LiveAccess;
+  /** hls, or ll_hls when the provider runs low-latency HLS. */
+  playback_kind?: "hls" | "ll_hls";
+  /** The room's degrade state; absent reads as normal. */
+  load?: LiveLoad;
+  /** The look on the runway now (one of the stream's looks). */
+  current_look_id?: string | null;
+  auto_highlights?: boolean;
+}
+
+export type LiveAccess = "free" | "ticketed";
+
+/** How the room narrows under a big audience (api: live load levels). */
+export interface LiveLoad {
+  level: "normal" | "busy" | "heavy" | "overflow";
+  chat: "open" | "followers" | "closed";
+  poll_comments_ms: number;
+  reaction_batch_ms?: number;
+  slow_mode_s: number;
+}
+
+/** One look of the running order; Try On and Order This open from it. */
+export interface LiveLook {
+  id: string;
+  post_id: string;
+  position: number;
+  shown_at: string | null;
+  current: boolean;
+  caption: string;
+  cover_url: string | null;
+  designer: AccountRef;
+  price_minor: number | null;
+  currency: string | null;
+  orderable: boolean;
+  /** The look has a garment to try on. */
+  try_on_ready?: boolean;
+}
+
+export type HighlightStatus =
+  "requested" | "ready" | "posting" | "posted" | "failed" | "discarded";
+
+/** A clip of a stream, made by the host or picked from the room's pulses. */
+export interface LiveHighlight {
+  id: string;
+  source: "host" | "auto";
+  start_s: number;
+  end_s: number;
+  caption: string;
+  status: HighlightStatus;
+  post_id: string | null;
+  created_at: string;
 }
 
 /** A replay is a Reel post of the host's ended live. */
@@ -76,10 +128,14 @@ export interface LiveSummary {
 export interface LiveIngest {
   url: string;
   stream_key: string;
+  /** An event crew's SRT address and the phone's WHIP address. */
+  srt_url?: string;
+  webrtc_url?: string;
 }
 
 export interface LiveStartInput {
   title: string;
+  event_id?: string | null;
   look_post_id?: string | null;
   allow_comments?: boolean;
 }

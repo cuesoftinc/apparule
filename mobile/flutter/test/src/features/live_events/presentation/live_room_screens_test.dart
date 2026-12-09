@@ -11,11 +11,14 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service_fake.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
@@ -83,6 +86,7 @@ Future<_Rig> _pump(
   SafetyRepositoryFake? safety,
   Map<String, Object?>? me,
   List<Override> overrides = const <Override>[],
+  LiveScaleRepository? scale,
   bool pushed = false,
 }) async {
   disableTestAnimations(tester);
@@ -125,6 +129,7 @@ Future<_Rig> _pump(
         apiAuth: me != null,
         persistenceService: InMemoryPersistenceService(),
         liveRepository: stubLive,
+        liveScaleRepository: scale,
         eventRepository: stubEvents,
         broadcastService: stubBroadcast,
         safetyRepository: safety,
@@ -239,10 +244,80 @@ void main() {
             lookPostId: 'post-ifeoma-lace-gown',
           ),
         ];
-      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        scale: LiveScaleRepositoryFake(),
+      );
       expect(find.byType(LookTagChip), findsOneWidget);
       expect(find.text('Comments are off'), findsOneWidget);
     });
+
+    testWidgets(
+      'a running order replaces the pinned look and marks the one on now',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[
+            aStream('s1', lookPostId: 'post-ifeoma-lace-gown'),
+          ];
+        await _pump(
+          tester,
+          const LiveViewerScreen(id: 's1'),
+          live: live,
+          scale: LiveScaleRepositoryFake(looks: sampleRunwayLooks),
+        );
+        expect(find.text('On now · Lace Gown · £185'), findsOneWidget);
+        expect(find.text('Agbada Suit · £240'), findsOneWidget);
+        expect(find.byType(LookTagChip), findsAtLeastNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'a full room narrows the chat and says so; a closed one stops it',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[
+            aStream(
+              's1',
+              load: const LiveLoad(
+                level: LiveLoadLevel.overflow,
+                chat: LiveChatMode.closed,
+                pollCommentsMs: 15000,
+              ),
+            ),
+          ];
+        await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+        expect(find.byKey(const Key('live-load-notice')), findsOneWidget);
+        expect(find.text('Chat is closed in this full room'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a ticketed show with no ticket says so and points at the event',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[aStream('s1')]
+          ..oneError = LiveTicketRequired(
+            'This show needs a ticket',
+            eventId: 'e9',
+            title: 'Opening Night',
+          );
+        await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+        expect(find.text('This show needs a ticket'), findsWidgets);
+        expect(find.text('Get Ticket'), findsOneWidget);
+        expect(
+          find.textContaining('Opening Night is a ticketed show'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('the ⋯ control reports the live stream', (tester) async {
       final live = StubLive()..streams = <LiveStream>[aStream('s1')];
@@ -677,6 +752,131 @@ void main() {
       );
     });
 
+    testWidgets(
+      'a host picks a ticketed show, sees its tiers, and goes live ticketed',
+      (
+        tester,
+      ) async {
+        final live = StubLive();
+        final scale = LiveScaleRepositoryFake();
+        final hosted = event('e1', isHost: true);
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          live: live,
+          scale: scale,
+          overrides: <Override>[
+            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            ticketTiersProvider('e1').overrideWith(
+              (ref) async => const <TicketTier>[
+                TicketTier(
+                  id: 't1',
+                  eventId: 'e1',
+                  name: 'General',
+                  priceMinor: 500000,
+                  currency: 'NGN',
+                  quantity: 100,
+                  sold: 10,
+                ),
+              ],
+            ),
+          ],
+        );
+        expect(find.text('Free'), findsWidgets);
+        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ticketed · Night Market e1'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('go-live-tiers')), findsOneWidget);
+        expect(find.textContaining('General'), findsOneWidget);
+        expect(find.text('Edit Ticket Tiers'), findsOneWidget);
+        await tester.enterText(
+          find.byType(EditableText).first,
+          'Opening Night',
+        );
+        await tester.tap(find.text('Go Live').last);
+        await tester.pumpAndSettle();
+        expect(live.lastEventId, 'e1');
+        expect(scale.access, LiveAccess.ticketed);
+        expect(find.text('BROADCAST new'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a ticketed show with no tier waits and asks the server nothing',
+      (
+        tester,
+      ) async {
+        final live = StubLive();
+        final hosted = event('e1', isHost: true);
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          live: live,
+          overrides: <Override>[
+            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            ticketTiersProvider(
+              'e1',
+            ).overrideWith((ref) async => <TicketTier>[]),
+          ],
+        );
+        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ticketed · Night Market e1'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add Ticket Tiers'), findsOneWidget);
+        expect(find.text('Add ticket tiers first'), findsOneWidget);
+        await tester.enterText(
+          find.byType(EditableText).first,
+          'Opening Night',
+        );
+        await tester.tap(find.text('Go Live').last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
+      },
+    );
+
+    testWidgets('a show the server still refuses is closed and says why', (
+      tester,
+    ) async {
+      final live = StubLive();
+      final hosted = event('e1', isHost: true);
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        live: live,
+        scale: _RefusingScale(),
+        overrides: <Override>[
+          myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+          ticketTiersProvider('e1').overrideWith(
+            (ref) async => const <TicketTier>[
+              TicketTier(
+                id: 't1',
+                eventId: 'e1',
+                name: 'General',
+                priceMinor: 500000,
+                currency: 'NGN',
+                quantity: 100,
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ticketed · Night Market e1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText).first, 'Opening Night');
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(live.calls, contains('end new'));
+      expect(live.calls.where((c) => c.startsWith('ingest')), isEmpty);
+      expect(
+        find.text('Add a ticket tier to the event before going live ticketed.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a pinned look and the chat switch go to the engine', (
       tester,
     ) async {
@@ -886,4 +1086,10 @@ void main() {
       expect(find.text('Couldn’t load your summary'), findsOneWidget);
     });
   });
+}
+
+class _RefusingScale extends LiveScaleRepositoryFake {
+  @override
+  Future<void> setAccess(String streamId, LiveAccess value) async =>
+      throw ApiFailure('no tiers', status: 409, code: 'no_ticket_tiers');
 }
