@@ -29,7 +29,7 @@ def settings(**extra) -> Settings:
         transcoder_raw_bucket=RAW,
         transcoder_hls_bucket=HLS,
         internal_audience="https://media.test",
-        internal_invokers="push@p.iam.gserviceaccount.com",
+        transcoder_push_account="push@p.iam.gserviceaccount.com",
         **extra,
     )
 

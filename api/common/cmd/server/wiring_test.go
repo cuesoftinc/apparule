@@ -215,7 +215,7 @@ func build(t *testing.T, onCloudRun bool) *built {
 	}
 	cfg := &config.Config{
 		OnCloudRun:            onCloudRun,
-		Wake:                  config.Wake{Segmentation: b.segment.URL, Commerce: "http://commerce.invalid"},
+		Wake:                  config.Wake{Segmentation: b.segment.URL, Commerce: "http://commerce.invalid", Media: "http://media.invalid"},
 		SchedulerAudience:     audience,
 		SchedulerInvokerEmail: scheduler,
 		SettleInvokerEmails:   []string{uploads},
@@ -295,10 +295,11 @@ func TestTheDispatcherRoutesEventsToTheirConsumers(t *testing.T) {
 		t.Fatalf("dispatcher ledger = %#v; want the one it was given", b.dispatcher.Ledger)
 	}
 	for event, want := range map[string]string{
-		kafka.EventCaptureReady:      b.segment.URL,
-		kafka.EventCaptureMeasured:   "http://commerce.invalid",
-		kafka.EventPaymentsOutcome:   "http://commerce.invalid",
-		"apparule.notification.test": "http://commerce.invalid",
+		kafka.EventCaptureReady:            b.segment.URL,
+		kafka.EventMediaTranscodeRequested: "http://media.invalid",
+		kafka.EventCaptureMeasured:         "http://commerce.invalid",
+		kafka.EventPaymentsOutcome:         "http://commerce.invalid",
+		"apparule.notification.test":       "http://commerce.invalid",
 	} {
 		if got := b.dispatcher.BaseFor(event); got != want {
 			t.Errorf("BaseFor(%q) = %q; want %q", event, got, want)

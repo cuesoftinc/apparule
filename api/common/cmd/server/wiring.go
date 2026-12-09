@@ -86,8 +86,11 @@ func newSettleWiring(cfg *config.Config, db *repository.DB, producer outbox.Send
 func assembleSettle(in settleParts) *settleWiring {
 	cfg := in.cfg
 	wakeFor := func(event string) string {
-		if event == kafka.EventCaptureReady {
+		switch event {
+		case kafka.EventCaptureReady:
 			return cfg.Wake.Segmentation
+		case kafka.EventMediaTranscodeRequested:
+			return cfg.Wake.Media
 		}
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}
