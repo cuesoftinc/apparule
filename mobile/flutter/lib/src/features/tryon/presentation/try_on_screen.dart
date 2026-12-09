@@ -510,8 +510,9 @@ class _WideTryOnFrame extends StatelessWidget {
         // Landscape: the header across the page as on the other split
         // pages; under it the stage fills the height at the left, and the
         // pane beside it reads from the top: the options and the fit read on
-        // their cards at their own height, then the room left, then the
-        // order bar at the pane's end.
+        // their cards at their own height, the room left shared above and
+        // below the fit read so no part of the pane is one empty block
+        // (C84), and the order bar at the pane's end.
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -552,13 +553,11 @@ class _WideTryOnFrame extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: <Widget>[
                                   _card(details),
-                                  if (paneExtra.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: AppSpaceTokens.s24,
-                                      ),
-                                      child: _card(paneExtra),
-                                    ),
+                                  if (paneExtra.isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: AppSpaceTokens.s24),
+                                    const Spacer(),
+                                    _card(paneExtra),
+                                  ],
                                   const Spacer(),
                                   if (order != null)
                                     Padding(

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -221,8 +222,11 @@ void main() {
             expanded ? findsOneWidget : findsNothing,
           );
           // One back in the window: beside the 3D body it is the body
-          // pane's, at the page's start.
-          final back = find.bySemanticsLabel('Back');
+          // pane's, at the page's start. The stage's Back angle is no back.
+          final back = find.descendant(
+            of: find.byType(AppHeader),
+            matching: find.bySemanticsLabel('Back'),
+          );
           expect(back, findsOneWidget);
           if (expanded) {
             expect(
