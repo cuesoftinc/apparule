@@ -468,8 +468,9 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 captionField(minLines: 6, maxLines: 10),
               ],
             ),
+          modelTags,
         ],
-        secondary: <Widget>[if (snapshotOffered) snapshot, modelTags],
+        secondary: <Widget>[if (snapshotOffered) snapshot],
         actions: postButton,
       );
     }
