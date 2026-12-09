@@ -155,9 +155,13 @@ describe("LandingPage", () => {
     const { container } = render(<LandingPage />);
     // The Runway Walk clip's play button is the one real control until a
     // device carries a recording, whose control is the device's own; the
-    // nav's Menu is the nav's own.
+    // nav's Menu is the nav's own; each show's picture thumbnails in Fashion
+    // Weeks and Runways open its pictures full screen.
     const buttons = [...container.querySelectorAll("button")].filter(
-      (b) => !b.hasAttribute("data-device-control") && !b.closest("nav"),
+      (b) =>
+        !b.hasAttribute("data-device-control") &&
+        !b.closest("[data-picture-strip]") &&
+        !b.closest("nav"),
     );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
