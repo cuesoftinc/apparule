@@ -156,7 +156,6 @@ void main() {
         persistenceService: persistence,
         preferences: <String, Object>{
           'onboarding_seen': false,
-          'first_action_seen': true,
         },
       );
 

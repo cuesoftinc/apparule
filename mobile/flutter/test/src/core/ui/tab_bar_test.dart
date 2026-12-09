@@ -15,7 +15,6 @@ void main() {
         Future<void> pump(
           WidgetTester tester,
           AppTab active, {
-          bool unread = false,
           ValueChanged<AppTab>? onSelect,
         }) => pumpComponent(
           tester,
@@ -24,7 +23,6 @@ void main() {
             children: <Widget>[
               AppTabBar(
                 active: active,
-                messagesUnread: unread,
                 onSelect: onSelect ?? (_) {},
               ),
             ],
@@ -58,9 +56,9 @@ void main() {
         testWidgets('has the five tabs in the Figma order', (tester) async {
           expect(AppTab.values.map((t) => t.label), <String>[
             'Home',
-            'Reels',
-            'Messages',
             'Discover',
+            'Measure',
+            'Reels',
             'You',
           ]);
           await pump(tester, AppTab.home);
@@ -88,18 +86,10 @@ void main() {
           expect(fillOf(tint), findsOneWidget);
         });
 
-        testWidgets('the unread dot rides the Messages tab only', (
-          tester,
-        ) async {
-          await pump(tester, AppTab.home, unread: true);
-          expect(
-            tester.getSemantics(find.bySemanticsLabel('Messages')).value,
-            'unread',
-          );
-          expect(
-            tester.getSemantics(find.bySemanticsLabel('Home')).value,
-            isEmpty,
-          );
+        testWidgets('Measure sits in the centre of the bar', (tester) async {
+          await pump(tester, AppTab.home);
+          final centre = tester.getCenter(find.bySemanticsLabel('Measure'));
+          expect(centre.dx, closeTo(393 / 2, 0.5));
         });
 
         testWidgets('iOS is a floating pill and Android a flat docked bar', (

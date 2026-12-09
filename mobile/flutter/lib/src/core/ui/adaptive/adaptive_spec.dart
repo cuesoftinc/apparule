@@ -1,11 +1,14 @@
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 
-/// The rail tabs of the iPad frames: seven items in this order.
+/// The rail items of the iPad frames, in this order (R26): the five tabs of
+/// the phone bar, then Messages, Notifications and Create, which the phone
+/// reaches from the top of Home.
 enum AdaptiveDestination {
   home('/'),
+  discover('/discover'),
+  measure('/measure'),
   reels('/reels'),
   messages('/messages'),
-  discover('/discover'),
   notifications('/notifications'),
   create(null),
   you('/profile');
@@ -90,6 +93,7 @@ AdaptiveDestination? _destinationOf(
   if (path == '/' || _under(path, '/post')) return AdaptiveDestination.home;
   if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
   if (_under(path, '/reels')) return AdaptiveDestination.reels;
+  if (_under(path, '/measure')) return AdaptiveDestination.measure;
   if (_under(path, '/messages')) return AdaptiveDestination.messages;
   if (_under(path, '/discover') ||
       _under(path, '/explore') ||
@@ -102,6 +106,7 @@ AdaptiveDestination? _destinationOf(
       _under(path, '/orders') ||
       _under(path, '/settings') ||
       _under(path, '/vault') ||
+      _under(path, '/studio') ||
       _under(path, '/earnings') ||
       _under(path, '/designer') ||
       _under(path, '/ads')) {
