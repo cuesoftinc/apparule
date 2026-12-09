@@ -676,3 +676,24 @@ type ReviewPage struct {
 	Items      []Review      `json:"items"`
 	NextCursor *string       `json:"next_cursor"`
 }
+
+// StaffDispute is an order under dispute as support reads it: who disputed,
+// why, and the held payment the settlement moves.
+type StaffDispute struct {
+	OrderID      string    `json:"order_id"`
+	OrderNumber  string    `json:"order_number"`
+	Customer     string    `json:"customer"`
+	Designer     string    `json:"designer"`
+	DisputedBy   string    `json:"disputed_by"`
+	Reason       string    `json:"reason"`
+	Detail       *string   `json:"detail"`
+	Currency     string    `json:"currency"`
+	AmountCents  int64     `json:"amount_cents"`
+	FeeCents     int64     `json:"fee_cents"`
+	PaymentState string    `json:"payment_state"`
+	Chargeback   string    `json:"chargeback,omitempty"`
+	OpenedAt     time.Time `json:"opened_at"`
+	PostCaption  string    `json:"post_caption"`
+	PostThumbURL *string   `json:"post_thumb_url"`
+	PostThumbKey *string   `json:"-"`
+}

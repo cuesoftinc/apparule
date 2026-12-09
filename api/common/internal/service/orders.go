@@ -1223,3 +1223,22 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+// Disputes is support's list of orders under dispute (order-lifecycle.md §2).
+func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, error) {
+	if !p.IsStaff {
+		return nil, newErr(http.StatusForbidden, "forbidden", "Dispute resolution is staff-only")
+	}
+	var list []model.StaffDispute
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1)
+		return err
+	})
+	for i := range list {
+		if list[i].PostThumbKey != nil {
+			url := s.mediaURL(ctx)(*list[i].PostThumbKey)
+			list[i].PostThumbURL = &url
+		}
+	}
+	return page(list, pg), err
+}

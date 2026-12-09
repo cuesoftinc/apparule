@@ -348,3 +348,34 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 		t.Fatalf("a released payment is not retried: %+v", sent)
 	}
 }
+
+func TestSupportListsTheDisputedOrdersWithTheHeldPayment(t *testing.T) {
+	r := heldOrder(t, "list1", "shipped")
+	ctx := context.Background()
+	if _, err := r.e.s.Disputes(ctx, r.customer, service.Paging{Limit: 10}); code(err) != "forbidden" {
+		t.Fatalf("staff only: %v", err)
+	}
+	empty, err := r.e.s.Disputes(ctx, r.staff, service.Paging{Limit: 10})
+	if err != nil || strings.Contains(toJSON(empty), r.id) {
+		t.Fatalf("an order not in dispute is not listed: %v %s", err, toJSON(empty))
+	}
+	if _, err := r.e.s.Dispute(ctx, r.customer, r.id, "not_received", ptr("Never arrived")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.e.s.Disputes(ctx, r.staff, service.Paging{Limit: 10})
+	raw := toJSON(got)
+	for _, want := range []string{r.id, `"reason":"not_received"`, `"detail":"Never arrived"`, `"disputed_by":"customer"`, `"amount_cents":100000`, `"fee_cents":10000`, `"payment_state":"held"`} {
+		if err != nil || !strings.Contains(raw, want) {
+			t.Fatalf("%s missing from %v %s", want, err, raw)
+		}
+	}
+	if _, err := r.e.s.ResolveDispute(ctx, r.staff, r.id, "delivered"); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := r.e.s.Disputes(ctx, r.staff, service.Paging{Limit: 10})
+	if strings.Contains(toJSON(after), r.id) {
+		t.Fatalf("a settled dispute leaves the list")
+	}
+}
+
+func ptr(s string) *string { return &s }

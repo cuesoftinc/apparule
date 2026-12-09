@@ -237,6 +237,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in

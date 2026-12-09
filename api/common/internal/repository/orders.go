@@ -348,3 +348,29 @@ func PruneThreads(ctx context.Context, tx pgx.Tx, age time.Duration) (int64, err
 		AND r.terminal_at < now() - make_interval(secs => $1)`, age.Seconds())
 	return tag.RowsAffected(), err
 }
+
+// DisputedOrders lists orders under dispute, longest waiting first, for support.
+func DisputedOrders(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.StaffDispute, error) {
+	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, ca.username, da.username,
+			coalesce((SELECT e.actor FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed' ORDER BY e.created_at DESC LIMIT 1), ''),
+			coalesce(r.dispute_reason, ''), r.dispute_detail, r.currency, coalesce(p.amount_cents, 0), coalesce(p.platform_fee_cents, 0),
+			coalesce(p.state, ''), coalesce(p.chargeback, ''),
+			coalesce((SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed'), r.created_at),
+			r.post_caption, r.post_thumb_key
+		FROM request r JOIN account ca ON ca.id = r.customer_account_id JOIN account da ON da.id = r.designer_account_id
+		LEFT JOIN payment p ON p.request_id = r.id
+		WHERE r.status = 'disputed' ORDER BY 13, r.id OFFSET $1 LIMIT $2`, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.StaffDispute, error) {
+		var d model.StaffDispute
+		var thumb string
+		err := r.Scan(&d.OrderID, &d.OrderNumber, &d.Customer, &d.Designer, &d.DisputedBy, &d.Reason, &d.Detail, &d.Currency,
+			&d.AmountCents, &d.FeeCents, &d.PaymentState, &d.Chargeback, &d.OpenedAt, &d.PostCaption, &thumb)
+		if thumb != "" {
+			d.PostThumbKey = &thumb
+		}
+		return &d, err
+	})
+}
