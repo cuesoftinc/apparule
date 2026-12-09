@@ -185,6 +185,8 @@ type Kafka struct {
 type Wake struct {
 	Segmentation string
 	Commerce     string
+	// Live is the live channel provider, which the live webhook is passed to.
+	Live string
 }
 
 type Redis struct {
@@ -364,6 +366,7 @@ func Load() (*Config, error) {
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
+			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),

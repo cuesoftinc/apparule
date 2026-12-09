@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { useCapture } from "@/controllers/use-capture";
 import { useClient } from "@/controllers/use-client-book";
+import { copyText } from "@/lib/copy-text";
 import { useUnits } from "@/controllers/use-units";
 import type {
   ClientDetail,
@@ -272,7 +273,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   }
 
   const copyForSwaves = () => {
-    void navigator.clipboard.writeText(swavesText).catch(() => {});
+    void copyText(swavesText).catch(() => {});
     showToast({ kind: "success", message: "Measurements copied." });
   };
   const share = () => {
@@ -280,7 +281,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
       void navigator.share({ text: swavesText }).catch(() => {});
       return;
     }
-    void navigator.clipboard.writeText(swavesText).catch(() => {});
+    void copyText(swavesText).catch(() => {});
     showToast({ kind: "neutral", message: "Measurements copied" });
   };
   const lastHeight =

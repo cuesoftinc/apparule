@@ -41,6 +41,7 @@ import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
 import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
 
 export type PostDetailVariant = "dialog" | "page";
@@ -591,6 +592,14 @@ export function PostDetailView({
             </button>
           ) : null}
         </div>
+
+        {signedOut ? null : (
+          <ReviewsLink
+            scope={{ kind: "post", id: post.id }}
+            designerName={post.designer.username}
+            className="mx-1 w-fit"
+          />
+        )}
 
         {signedOut || post.designer.username === account?.username ? null : (
           <button

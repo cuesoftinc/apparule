@@ -1,7 +1,7 @@
-// The sticky header stays above the Fashion Weeks cards scrolling under it, in
-// Reduce Motion (the cards scroll with the page) and with motion (the pinned card
-// leaves under the header at the end of its show), in Chromium and WebKit, in
-// Light and Dark. Nothing inside a card, picture, caption or a layer of its
+// The sticky header stays above the Fashion Weeks stage scrolling under it, in
+// Reduce Motion (the gallery's cards scroll with the page) and with motion (the
+// pinned stage leaves under the header at the end of its track), in Light and
+// Dark. Nothing inside a card or the stage, picture, caption or a layer of its
 // own, paints above the header and ghosts its logo and links.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -10,9 +10,19 @@ const VIEWS = [
   { name: "desktop 1440", width: 1440, height: 900, touch: false },
 ];
 const MOTIONS = ["reduce", "no-preference"] as const;
-const CARD = "#fashion-weeks [data-event] [data-grid]";
+/** What scrolls under the header: the pinned stage with motion, the gallery's first card with Reduce Motion. */
+const CARDS = {
+  reduce: "#fashion-weeks [data-gallery-card]",
+  "no-preference": "#fashion-weeks [data-stage]",
+} as const;
+type Card = (typeof CARDS)[keyof typeof CARDS];
 
-async function openCards(page: Page, scheme: "light" | "dark", extraCss = "") {
+async function openCards(
+  page: Page,
+  card: Card,
+  scheme: "light" | "dark",
+  extraCss = "",
+) {
   await page.addInitScript((theme) => {
     try {
       localStorage.setItem("apparule.theme", theme);
@@ -24,28 +34,28 @@ async function openCards(page: Page, scheme: "light" | "dark", extraCss = "") {
   await page.addStyleTag({
     content: `nextjs-portal{display:none !important}${extraCss}`,
   });
-  await page.locator(CARD).first().waitFor();
+  await page.locator(card).first().waitFor({ state: "attached" });
 }
 
 /** What is topmost at points along the header's bar with a card under it: how many belong to the header. */
-async function headerTopmost(page: Page, cardTopAt: number) {
+async function headerTopmost(page: Page, cardTopAt: number, card: Card) {
   await page.evaluate(
     ({ top, card }) => {
       const el = document.querySelector(card)!;
-      const show = el.closest<HTMLElement>("[data-event]")!;
-      const stage = show.querySelector<HTMLElement>("[data-stage]")!;
-      // the pinned card leaves under the header once the show's scrub is over:
-      // scroll to where the card's top is `top` px from the viewport's top
+      const stage = el as HTMLElement;
+      const track = stage.parentElement!;
+      // the pinned stage leaves under the header once the track's scroll is
+      // over: scroll to where the card's top is `top` px from the viewport's top
       const pinned = getComputedStyle(stage).position === "sticky";
       const end =
-        show.getBoundingClientRect().top +
+        track.getBoundingClientRect().top +
         window.scrollY +
-        show.offsetHeight -
+        track.offsetHeight -
         stage.offsetHeight;
       const natural = el.getBoundingClientRect().top + window.scrollY;
       window.scrollTo(0, (pinned ? end : natural) - top);
     },
-    { top: cardTopAt, card: CARD },
+    { top: cardTopAt, card },
   );
   await page.waitForTimeout(500);
   return page.evaluate((card) => {
@@ -73,7 +83,7 @@ async function headerTopmost(page: Page, cardTopAt: number) {
       }
     }
     return { points, header, strays };
-  }, CARD);
+  }, card);
 }
 
 for (const view of VIEWS) {
@@ -93,9 +103,9 @@ for (const view of VIEWS) {
           colorScheme: scheme,
         });
         const page = await context.newPage();
-        await openCards(page, scheme);
+        await openCards(page, CARDS[motion], scheme);
         for (const cardTop of [10, 24, 40]) {
-          const result = await headerTopmost(page, cardTop);
+          const result = await headerTopmost(page, cardTop, CARDS[motion]);
           expect(
             result.points,
             `points under the header at card top ${cardTop}`,
@@ -124,10 +134,11 @@ test("the check sees a card layer above the header when a card paints above it",
   const page = await context.newPage();
   await openCards(
     page,
+    CARDS.reduce,
     "light",
-    `${CARD}{position:relative !important;z-index:50 !important}`,
+    `${CARDS.reduce}{position:relative !important;z-index:50 !important}`,
   );
-  const result = await headerTopmost(page, 24);
+  const result = await headerTopmost(page, 24, CARDS.reduce);
   expect(result.header).toBeLessThan(result.points);
   expect(result.strays.length).toBeGreaterThan(0);
   await context.close();

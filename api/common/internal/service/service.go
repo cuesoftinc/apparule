@@ -27,6 +27,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 // Error is a client-facing error with a stable code (engineering.md §1).
@@ -109,6 +110,16 @@ type Services struct {
 	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
 	Cueprise CuepriseClient
 
+	// LiveWebhook passes the channel provider's webhook (raw body and signature) to the live provider service;
+	// nil where there is none.
+	LiveWebhook func(ctx context.Context, body []byte, signature string) (*wake.Answer, error)
+	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
+	LiveTickets TicketGate
+	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.
+	LiveLoad LiveLoadPolicy
+	// joins spreads a surge of viewers joining one room.
+	joins joinBuckets
+
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).
 	pace sendPace
@@ -184,6 +195,12 @@ func (s *Services) thumb(ctx context.Context, key *string) *string {
 func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.Order {
 	if o.PostThumbKey != "" {
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
+	}
+	if o.Status == "shipped" {
+		if start := ReleaseClockStart(o.ShippedAt, o.CarrierDeliveredAt); start != nil {
+			at := start.Add(AutoReleaseAfter)
+			o.AutoReleaseAt = &at
+		}
 	}
 	return &o.Order
 }

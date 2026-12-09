@@ -42,7 +42,7 @@ func (p Peer) Restricted(now time.Time) bool {
 }
 
 const peerCols = `a.id::text, a.username, coalesce(nullif(d.display_name, ''), nullif(a.display_name, ''), a.username), a.avatar_url,
-	d.id IS NOT NULL, coalesce(d.verified, false), coalesce(a.age_band, ''),
+	(d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), coalesce(a.age_band, ''),
 	a.suspended_at IS NOT NULL OR a.parent_held IS TRUE OR a.deletion_state <> 'active', a.messaging_restricted_until, d.id::text`
 
 func scanPeer(r pgx.Row) (*Peer, error) {

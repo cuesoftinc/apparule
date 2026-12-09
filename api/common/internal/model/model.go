@@ -210,13 +210,34 @@ type UploadTicket struct {
 }
 
 // BodyModel is the caller's 3D body: status is ready (model_url is a signed
-// .glb, key names its measurement set) or no_measurements.
+// .glb, key names the build) or no_measurements. sex is the template the body
+// is built for (women, men, or neutral when none is set) and look is the hair
+// and skin it wears.
 type BodyModel struct {
 	Status     string     `json:"status"`
 	ModelURL   string     `json:"model_url,omitempty"`
 	Key        string     `json:"key,omitempty"`
 	SessionID  string     `json:"session_id,omitempty"`
 	MeasuredAt *time.Time `json:"measured_at,omitempty"`
+	Sex        string     `json:"sex"`
+	Look       BodyLook   `json:"look"`
+}
+
+// BodyLook is what the 3D body wears: hair is a style id, hair_colour a hair
+// colour (a fabric colour for a hijab or head wrap) and skin_tone one of
+// eight tones; skin_tone_chosen is false until the customer picks a tone.
+type BodyLook struct {
+	Hair           string `json:"hair"`
+	HairColour     string `json:"hair_colour"`
+	SkinTone       string `json:"skin_tone"`
+	SkinToneChosen bool   `json:"skin_tone_chosen"`
+}
+
+// BodyLookInput is PUT /me/body/look: the fields sent replace the stored choices.
+type BodyLookInput struct {
+	Hair       *string `json:"hair"`
+	HairColour *string `json:"hair_colour"`
+	SkinTone   *string `json:"skin_tone"`
 }
 
 type Export struct {
@@ -369,6 +390,8 @@ type DesignerProfile struct {
 	FollowersCount int           `json:"followers_count"`
 	FollowingCount int           `json:"following_count"`
 	PostsCount     int           `json:"posts_count"`
+	// Rating is the designer's average and count of reviews, on their profile.
+	Rating *RatingSummary `json:"rating,omitempty"`
 }
 
 type UserSummary struct {
@@ -454,6 +477,10 @@ type Payment struct {
 	Currency         string `json:"currency"`
 	AmountCents      int64  `json:"amount_cents"`
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
+	// RefundedCents is what has gone back to the shopper from a dispute settled in part.
+	RefundedCents int64 `json:"refunded_cents"`
+	// Chargeback is a card dispute with the provider: open (frozen), won or lost; empty when none.
+	Chargeback string `json:"chargeback,omitempty"`
 }
 
 type Party struct {
@@ -495,7 +522,14 @@ type Order struct {
 	Snapshot      Snapshot     `json:"snapshot"`
 	Events        []OrderEvent `json:"events"`
 	Payment       *Payment     `json:"payment"`
-	CreatedAt     time.Time    `json:"created_at"`
+	// RefundCents is the part of the payment a dispute settlement gave back to the shopper.
+	RefundCents int64 `json:"refund_cents"`
+	// Reviewed is true once the shopper has reviewed the order; Review is the review itself, on the one-order read.
+	Reviewed bool    `json:"reviewed"`
+	Review   *Review `json:"review,omitempty"`
+	// AutoReleaseAt is when a shipped order confirms itself and the payment is released.
+	AutoReleaseAt *time.Time `json:"auto_release_at"`
+	CreatedAt     time.Time  `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
@@ -546,18 +580,24 @@ type Notification struct {
 }
 
 type EarningsEntry struct {
-	ID          string    `json:"id"`
-	Kind        string    `json:"kind"`
-	AmountCents int64     `json:"amount_cents"`
-	Currency    string    `json:"currency"`
-	OrderNumber string    `json:"order_number"`
-	ProviderRef *string   `json:"provider_ref"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string  `json:"id"`
+	Kind        string  `json:"kind"`
+	AmountCents int64   `json:"amount_cents"`
+	Currency    string  `json:"currency"`
+	OrderNumber string  `json:"order_number"`
+	ProviderRef *string `json:"provider_ref"`
+	// ReleaseAt is when a held payment on a shipped order releases itself if the shopper does nothing.
+	ReleaseAt *time.Time `json:"release_at"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
+// Earnings is what a designer can take out and what is on its way: balance is
+// released and paid out, pending is held until the shopper receives the order,
+// and frozen is held on an order under dispute until staff decide.
 type Earnings struct {
 	BalanceCents int64           `json:"balance_cents"`
 	PendingCents int64           `json:"pending_cents"`
+	FrozenCents  int64           `json:"frozen_cents"`
 	Currency     string          `json:"currency"`
 	Transactions []EarningsEntry `json:"transactions"`
 }
@@ -606,4 +646,79 @@ type InstanceRequest struct {
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ── Reviews (R48) ───────────────────────────────────────────────────────
+
+// RatingSummary is a designer's, or a look's, rating from the reviews that show.
+type RatingSummary struct {
+	Average float64 `json:"average"`
+	Count   int     `json:"count"`
+	// Stars counts the reviews with 1 to 5 stars, in that order.
+	Stars [5]int `json:"stars"`
+}
+
+type ReviewAuthor struct {
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
+type ReviewPhoto struct {
+	ID     string `json:"id"`
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type ReviewReply struct {
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Review is a verified shopper's rating of one delivered order.
+type Review struct {
+	ID        string        `json:"id"`
+	OrderID   *string       `json:"order_id"`
+	Rating    int           `json:"rating"`
+	Body      string        `json:"body"`
+	Photos    []ReviewPhoto `json:"photos"`
+	Reviewer  ReviewAuthor  `json:"reviewer"`
+	Reply     *ReviewReply  `json:"reply"`
+	PostID    *string       `json:"post_id"`
+	CreatedAt time.Time     `json:"created_at"`
+	// Mine is the viewer's own review; CanReply is the designer's one reply still to write.
+	Mine     bool `json:"mine"`
+	CanReply bool `json:"can_reply"`
+	// ReviewerAccountID is the shopper's account, kept to tell the viewer which review is theirs.
+	ReviewerAccountID string `json:"-"`
+	DesignerAccountID string `json:"-"`
+}
+
+type ReviewPage struct {
+	Summary    RatingSummary `json:"summary"`
+	Items      []Review      `json:"items"`
+	NextCursor *string       `json:"next_cursor"`
+}
+
+// StaffDispute is an order under dispute as support reads it: who disputed,
+// why, and the held payment the settlement moves.
+type StaffDispute struct {
+	OrderID      string    `json:"order_id"`
+	OrderNumber  string    `json:"order_number"`
+	Customer     string    `json:"customer"`
+	Designer     string    `json:"designer"`
+	DisputedBy   string    `json:"disputed_by"`
+	Reason       string    `json:"reason"`
+	Detail       *string   `json:"detail"`
+	Currency     string    `json:"currency"`
+	AmountCents  int64     `json:"amount_cents"`
+	FeeCents     int64     `json:"fee_cents"`
+	PaymentState string    `json:"payment_state"`
+	Chargeback   string    `json:"chargeback,omitempty"`
+	OpenedAt     time.Time `json:"opened_at"`
+	PostCaption  string    `json:"post_caption"`
+	// OrderStatus tells a dispute support can settle (disputed) from a card dispute alone.
+	OrderStatus  string  `json:"order_status"`
+	PostThumbURL *string `json:"post_thumb_url"`
+	PostThumbKey *string `json:"-"`
 }

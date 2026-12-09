@@ -12,7 +12,7 @@ make body3d-review OUT=$HOME/review      # bake occlusion, then Cycles renders (
 make verify-body3d                       # real-Anny tests, no skips
 ```
 
-`python -m body3d export --params '{"weight": 0.7, "skin_tone": "deep"}'` (or `--params body.json`) lays any `BodyParams` fields over the chosen preset. `BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair, brows, lashes, eye colour, freckles, `clothing` colour (`grey`, `ivory`, `charcoal`, `black`, `navy`, `sage`, `terracotta`, `dusty_rose`), `face` (Anny local changes, 254 labels in -1 to 1, so each person has their own nose, jaw, cheekbones and lids) and `expression` (Anny facial actions, 0 to 1; the presets use a relaxed mouth and a small brow lift). Four presets: `amara`, `chidi`, `mei`, `tom`.
+`python -m body3d export --params '{"weight": 0.7, "skin_tone": "deep"}'` (or `--params body.json`) lays any `BodyParams` fields over the chosen preset. `BodyParams` (`params.py`) holds Anny's phenotype values (gender, age, height, weight, muscle, proportions, race weights) plus the look: `skin_tone` (eight tones, `very_light` to `ebony`), hair (a style id; a hijab or head wrap takes a fabric in `hair_colour`), brows, lashes, eye colour, freckles, `clothing` colour (`grey`, `ivory`, `charcoal`, `black`, `navy`, `sage`, `terracotta`, `dusty_rose`), `face` (Anny local changes, 254 labels in -1 to 1, so each person has their own nose, jaw, cheekbones and lids) and `expression` (Anny facial actions, 0 to 1; the presets use a relaxed mouth and a small brow lift). Four presets: `amara`, `chidi`, `mei`, `tom`.
 
 Frame: +Y up, +Z front, metres. Anny is Z up and front -Y, so `(x, y, z)` becomes `(x, z, -y)`. The `height` parameter is not linear in stature; `solve_height_param` bisects to the requested `--height-cm`.
 
@@ -42,7 +42,7 @@ Skin (`skin_model.py`, `textures.py`):
 - occlusion, roughness, metal in one ORM image: cavity occlusion, replaced by a real ambient occlusion bake (`tools/bake_ao.py`, Cycles on the CPU, body, clothes and eyes occluding each other) when `--ao` is given, as `tools/review.sh` does, sebum-shiny T-zone, matte elsewhere
 - `KHR_materials_sheen` (the soft edge), `KHR_materials_clearcoat` (faint), `KHR_materials_ior`; the Blender renders add random-walk subsurface scattering at real depths
 
-Hair (`hair.py`, `hair_shells.py`): four styles (`afro01`, `short02` crop, `bob01`, `short01` side part) grown as 46 000 to 70 000 strands that collide with the scalp, with coils, clumps, flyaway strands and a softened hairline (a bob keeps clear of the eyes, a crop fades into the skin at the sides). The `.glb` carries shell layers (offset copies of the scalp surface on one grid over azimuth and elevation, with the strand texture in the tone only; a smooth coverage field is the vertex alpha, so an edge is a contour and never a staircase; layers sink onto the scalp at the hairline and roll into the lining at a hem, so no edge opens onto a dark void; compact uint8 colours); `--hair-npz` also writes the strands, which the Blender renders turn into hair curves with the Principled Hair BSDF.
+Hair (`hair.py`, `hair_shells.py`): fourteen customer-facing styles (`afro`, `twists`, `locs`, `braids`, `low_cut`, `fade`, `bald`, `straight`, `wavy`, `bob`, `side_part`, `crop`, plus the cloth `hijab` and `head_wrap` of `headwear.py`; the presets keep the old names `afro01`, `short02`, `bob01`, `short01`) grown as up to 80 000 strands that collide with the scalp, with coils, clumps, flyaway strands and a softened hairline (a bob keeps clear of the eyes, a crop fades into the skin at the sides). The `.glb` carries shell layers (offset copies of the scalp surface on one grid over azimuth and elevation, with the strand texture in the tone only; a smooth coverage field is the vertex alpha, so an edge is a contour and never a staircase; layers sink onto the scalp at the hairline and roll into the lining at a hem, so no edge opens onto a dark void; compact uint8 colours); `--hair-npz` also writes the strands, which the Blender renders turn into hair curves with the Principled Hair BSDF.
 
 Vellus (`vellus.py`): 260 000 pale fuzz strands over the whole body (thinner on palms, absent on lips, nails and lids) and, on men, darker longer hair on legs, forearms, chest and abdomen. Written into the hair npz and rendered as 3-point curves, so rim light catches them. They are not in the `.glb`.
 
@@ -53,6 +53,8 @@ Eyebrows, eyelashes and eyes are MakeHuman proxy meshes fitted with their `.mhcl
 Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`): Cycles, a CC0 studio HDRI plus key, fill and rim lights, a seamless backdrop, 85 mm with mild depth of field, AgX, OpenImageDenoise, then a little film grain and vignette. Skin is a Principled BSDF with random-walk subsurface, per-person melanin and blood variation from the baked maps, roughness variation and a faint sebum coat; eyes have a Fresnel-glossy cornea, iris fibres and a wet line. `BODY3D_DEVICE=cpu` forces the CPU when the GPU runs out of memory.
 
 ## Asset sources and licences
+
+The full table, hair set included, is `ASSET-LICENSES.md`.
 
 | Asset | Source | Licence |
 | --- | --- | --- |

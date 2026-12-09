@@ -55,6 +55,7 @@ const SUBJECT: Record<ReportSubjectKind, { title: string; noun: string }> = {
   event: { title: "Report Event", noun: "event" },
   conversation: { title: "Report Conversation", noun: "conversation" },
   ad: { title: "Report Ad", noun: "ad" },
+  review: { title: "Report Review", noun: "review" },
 };
 
 export const subjectCopy = (kind: ReportSubjectKind) => SUBJECT[kind];

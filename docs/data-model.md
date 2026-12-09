@@ -55,6 +55,9 @@ erDiagram
         string contact "optional email/phone"
         string notes
         string measurement_template "women | men, nullable; manual-entry field set (A-10)"
+        string body_hair "hairstyle of the 3D body, nullable; default from the template (0099)"
+        string body_hair_colour "hair colour, or the fabric of a hijab or head wrap, nullable"
+        string body_skin_tone "one of eight tones, nullable until chosen"
         datetime created_at
         datetime deleted_at "soft delete"
     }

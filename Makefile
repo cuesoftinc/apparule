@@ -28,7 +28,7 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub landing-media-upload ankara-print \
         test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
@@ -163,8 +163,11 @@ WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
 runway-poster: ## Write the hero film's poster, the runway clip's first frame as an AV1 still (ffmpeg with libsvtav1)
 	ffmpeg -v error -y -i $(WALKER_SRC) -frames:v 1 -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p web/public/landing/runway/runway-first.avif
 
-runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, 720p and 480p, mp4 and webm) and its poster from RUNWAY_SRC into RUNWAY_OUT (needs ffmpeg and libsvtav1)
-	sh web/scripts/runway-scrub.sh '$(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4)' '$(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)'
+runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, mp4 and webm: 720p and 480p, with RUNWAY_MODE=wide 720p and 1080p, with RUNWAY_MODE=crop the centre 9:16 of a wide clip as a portrait scrub) and its poster from RUNWAY_SRC into RUNWAY_OUT (needs ffmpeg and libsvtav1)
+	sh web/scripts/runway-scrub.sh '$(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4)' '$(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)' '$(or $(RUNWAY_MODE),portrait)'
+
+landing-media-upload: ## Upload landing media files to an R2 media bucket (LANDING_MEDIA_BUCKET=apparule-media-staging or apparule-media, LANDING_MEDIA_FILES=<files>); needs CLOUDFLARE_API_TOKEN (doppler run -p cuesoft-iac -c ci)
+	sh web/scripts/upload-landing-media.sh '$(LANDING_MEDIA_BUCKET)' $(LANDING_MEDIA_FILES)
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
 	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp

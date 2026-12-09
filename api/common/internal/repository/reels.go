@@ -29,7 +29,7 @@ const tryOnReadyCol = `EXISTS (SELECT 1 FROM post_garment3d g WHERE g.post_id = 
 // reelVisible is the rule every read of a Reel shares: a Reel or replay, not
 // hidden, ready (its author sees it in any state), the author active and not
 // blocked either way. $1 is the viewer.
-const reelVisible = ` p.kind IN ('reel', 'replay') AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)` + notBlocked
+const reelVisible = ` p.kind IN ('reel', 'replay') AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)` + notBlocked + ticketedReplayGate
 
 func scanReels(rows pgx.Rows) ([]model.Reel, error) {
 	return collect(rows, func(r pgx.Row) (*model.Reel, error) {

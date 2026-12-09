@@ -126,6 +126,8 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
                 'payout' => EarningsEntryKind.payout,
                 'escrow_held' => EarningsEntryKind.escrowHeld,
                 'fee_line' => EarningsEntryKind.feeLine,
+                'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+                'refund' => EarningsEntryKind.refund,
                 final kind => throw StateError('Unknown entry kind: $kind'),
               },
               amountCents: (json['amount_cents'] as num).toInt(),

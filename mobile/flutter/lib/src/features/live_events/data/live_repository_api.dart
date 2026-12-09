@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/features/live_events/data/live_json.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
@@ -53,14 +54,32 @@ class LiveRepositoryApi implements LiveRepository {
       return stream.withManifest(kept.url);
     }
     _manifests.remove(id);
-    final joined = await _dio.post<Map<String, dynamic>>(
-      '/api/v1/live/$id/join',
-    );
+    final Response<Map<String, dynamic>> joined;
+    try {
+      joined = await _dio.post<Map<String, dynamic>>('/api/v1/live/$id/join');
+    } on DioException catch (error) {
+      if (_ticketRequired(error)) {
+        throw LiveTicketRequired(
+          'This show needs a ticket',
+          eventId: stream.eventId,
+          title: stream.title,
+        );
+      }
+      rethrow;
+    }
     final url = manifestUrlOf(joined.data ?? const <String, dynamic>{});
     if (url == null || url.isEmpty) return stream;
     _manifests[id] = (url: url, at: _now());
     return stream.withManifest(url);
   });
+
+  static bool _ticketRequired(DioException error) {
+    final body = error.response?.data;
+    if (error.response?.statusCode != 403 || body is! Map) return false;
+    final err = body['error'];
+    final details = err is Map ? err['details'] : null;
+    return details is Map && details['reason'] == 'ticket_required';
+  }
 
   Future<String> _hostId(String id) async {
     final known = _hostIds[id];
@@ -97,6 +116,7 @@ class LiveRepositoryApi implements LiveRepository {
   Future<LiveStream> goLive({
     required String title,
     String? lookPostId,
+    String? eventId,
     bool allowComments = true,
   }) => mapApiErrors(() async {
     final response = await _dio.post<Map<String, dynamic>>(
@@ -104,6 +124,7 @@ class LiveRepositoryApi implements LiveRepository {
       data: <String, Object?>{
         'title': title,
         'look_post_id': ?lookPostId,
+        'event_id': ?eventId,
         if (!allowComments) 'allow_comments': false,
       },
     );

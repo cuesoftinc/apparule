@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
@@ -67,6 +68,12 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		services.TryOnFitter = tryon.NewHTTP(cfg.TryOn.URL)
 	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
+	if cfg.Wake.Live != "" {
+		live, waker := cfg.Wake.Live, wake.New()
+		services.LiveWebhook = func(ctx context.Context, body []byte, signature string) (*wake.Answer, error) {
+			return waker.Forward(ctx, live, "/webhook", body, http.Header{"Webhook-Signature": {signature}, "Content-Type": {"application/json"}}, 20*time.Second)
+		}
+	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
 	services.ServeCampaign = services.ServeCampaignOf

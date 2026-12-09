@@ -22,7 +22,7 @@ import (
 )
 
 var reportKinds = map[string]bool{"post": true, "comment": true, "account": true, "story": true, "reel": true, "live": true,
-	"event": true, "message": true, "conversation": true, "ad": true}
+	"event": true, "message": true, "conversation": true, "ad": true, "review": true}
 
 var reportReasons = map[string]bool{"spam": true, "inappropriate": true, "counterfeit": true, "harassment": true, "other": true,
 	"minor_safety": true, "scam": true, "impersonation": true, "misleading_ad": true, "intellectual_property": true}
@@ -231,13 +231,14 @@ var staffActions = map[string][]string{
 	"hide_post":          {"post", "reel", "comment", "live_comment"},
 	"hide_story":         {"story"},
 	"hide_event":         {"event"},
+	"hide_review":        {"review"},
 	"cut_live":           {"live"},
 	"pause_ad":           {"ad"},
 	"remove_message":     {"message", "conversation"},
 	"remove_member":      {"conversation"},
 	"restrict_messaging": {"message", "conversation", "account", "comment", "story", "post", "reel", "live", "live_comment"},
-	"suspend_account":    {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad"},
-	"dismiss":            {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad"},
+	"suspend_account":    {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad", "review"},
+	"dismiss":            {"post", "reel", "comment", "account", "story", "live", "live_comment", "event", "message", "conversation", "ad", "review"},
 }
 
 // maxRemovedMessages bounds one removal: a conversation report holds its last 20 lines.
@@ -405,7 +406,7 @@ func (s *Services) ActOnReportWith(ctx context.Context, p *Principal, id string,
 
 // reportNouns name a report subject the way the Report Sheet does.
 var reportNouns = map[string]string{"post": "post", "comment": "comment", "reel": "Reel", "story": "story", "account": "profile",
-	"message": "message", "live": "live stream", "live_comment": "comment", "event": "event", "conversation": "conversation", "ad": "ad"}
+	"message": "message", "live": "live stream", "live_comment": "comment", "event": "event", "conversation": "conversation", "ad": "ad", "review": "review"}
 
 // reportDecisionText is what a reporter is told once staff decide, as Report
 // Sent promised ("We will review this ... and let you know what we decide").
@@ -475,6 +476,8 @@ func (s *Services) applyStaffAction(ctx context.Context, tx pgx.Tx, r *model.Rep
 		return repository.HideStory(ctx, tx, r.SubjectID)
 	case "hide_event":
 		return repository.HideEvent(ctx, tx, r.SubjectID)
+	case "hide_review":
+		return repository.HideReview(ctx, tx, r.SubjectID)
 	case "cut_live":
 		return s.CutLiveStream(ctx, tx, r.SubjectID, r.Reason)
 	case "pause_ad":

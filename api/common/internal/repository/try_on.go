@@ -32,7 +32,7 @@ func GetTryOnFacts(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*Tr
 	var location []byte
 	if err := tx.QueryRow(ctx, `SELECT a.id, a.profile_location
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1`, postID).Scan(&out.DesignerAccountID, &location); err != nil {
+		WHERE p.id = $1 AND d.kind = 'designer'`, postID).Scan(&out.DesignerAccountID, &location); err != nil {
 		return nil, translate(err)
 	}
 	if len(location) > 0 {

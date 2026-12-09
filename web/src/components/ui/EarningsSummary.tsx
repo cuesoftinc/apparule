@@ -53,6 +53,8 @@ const KIND_META = {
   payout: { icon: CreditCard, label: "Payout" },
   escrow_held: { icon: ShieldCheck, label: "Escrow held" },
   fee_line: { icon: Info, label: "Platform fee (10%)" },
+  escrow_frozen: { icon: ShieldCheck, label: "Frozen during a dispute" },
+  refund: { icon: Info, label: "Refund to the shopper" },
 } as const;
 
 export interface TransactionRowProps extends MoneyOptions {

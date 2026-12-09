@@ -351,6 +351,7 @@ export function VaultView({
                 ? (bodySlot ?? (
                     <Body3D
                       refreshKey={bodySession?.id}
+                      lookPicker
                       stageClassName="h-[440px]"
                       onMeasure={() => setCard("options")}
                     />

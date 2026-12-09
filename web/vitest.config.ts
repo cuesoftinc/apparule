@@ -16,6 +16,8 @@ export default defineConfig({
     environmentOptions: { jsdom: { url: "http://localhost:3000" } },
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
+    // Several suites route every arrow or render whole screens (2 to 4 s alone); 5 s fails them under parallel load.
+    testTimeout: 30_000,
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["node_modules/**", "src/legacy/**", "e2e/**"],
     // Repo-specific: no NEXT_PUBLIC_TEST_MODE here — suites assert the

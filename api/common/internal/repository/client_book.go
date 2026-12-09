@@ -307,7 +307,7 @@ func ClientShares(ctx context.Context, tx pgx.Tx, clientAccountID string) ([]mod
 // account; the caller is not a member, so it runs under Bypass.
 func DesignerWorkspace(ctx context.Context, tx pgx.Tx, designerAccountID string) (workspaceID string, err error) {
 	err = tx.QueryRow(ctx, `SELECT c.workspace_id FROM customer c JOIN designer_profile d ON d.account_id = c.account_id
-		WHERE c.account_id = $1 AND c.kind = 'self'`, designerAccountID).Scan(&workspaceID)
+		WHERE c.account_id = $1 AND c.kind = 'self' AND d.kind = 'designer'`, designerAccountID).Scan(&workspaceID)
 	return workspaceID, translate(err)
 }
 

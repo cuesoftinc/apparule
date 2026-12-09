@@ -26,6 +26,8 @@ import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
+import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -337,18 +339,35 @@ class _PublicBody extends ConsumerWidget {
       shopperLooksAreSaved: false,
       isPrivate: profile.isPrivate,
     );
+    // A designer's rating sits under the header: the average, the stars and
+    // the count, which open the reviews.
+    final block = profile.isDesigner
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              profileHeader,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ReviewsEntry(
+                  scope: DesignerReviews(profile.username),
+                  designerName: profile.username,
+                ),
+              ),
+            ],
+          )
+        : profileHeader;
     final header = this.header;
     if (header != null) {
       return ProfilePanes(
         header: header,
-        block: profileHeader,
+        block: block,
         tabs: tabs,
         grid: grid,
       );
     }
     return CustomScrollView(
       slivers: <Widget>[
-        SliverToBoxAdapter(child: profileHeader),
+        SliverToBoxAdapter(child: block),
         SliverToBoxAdapter(child: tabs),
         grid,
       ],

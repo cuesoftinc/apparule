@@ -6,7 +6,9 @@ import {
   parseLimit,
   readJson,
 } from "@/mocks/http";
+import { getLiveScale } from "@/mocks/live-scale-store";
 import { getLiveStore } from "@/mocks/live-store";
+import { MockApiError } from "@/mocks/http";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,9 +25,16 @@ export async function POST(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
     const { body } = await readJson<{ body: string }>(request);
-    return jsonResponse(
-      getLiveStore().comment(actorUsername(request), id, body),
-      201,
-    );
+    const viewer = actorUsername(request);
+    const stream = getLiveStore().stream(viewer, id);
+    const facts = getLiveScale().facts(id, stream);
+    if (facts.load.chat === "closed" && viewer !== stream.host.username) {
+      throw new MockApiError(
+        "chat_degraded",
+        "Chat is closed while the room is this full",
+        409,
+      );
+    }
+    return jsonResponse(getLiveStore().comment(viewer, id, body), 201);
   });
 }

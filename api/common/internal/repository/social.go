@@ -54,17 +54,26 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	return &d, nil
 }
 
+// DesignerByAccount reads the account's designer profile; an organiser's
+// creator profile is not one (CreatorByUsername reads that).
 func DesignerByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.account_id = $1`, accountID))
+		WHERE d.account_id = $1 AND d.kind = 'designer'`, accountID))
 }
 
 func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.id = $1`, id))
+		WHERE d.id = $1 AND d.kind = 'designer'`, id))
 }
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
+	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
+}
+
+// CreatorByUsername reads a designer's or an organiser's creator profile, for
+// the profile page and the reels grid that show an organiser's reels under them.
+func CreatorByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
 }
@@ -73,7 +82,7 @@ func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*Desig
 func EnableDesigner(ctx context.Context, tx pgx.Tx, accountID, displayName, bio string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO designer_profile (account_id, display_name, bio) VALUES ($1, $2, $3)
-		ON CONFLICT (account_id) DO UPDATE SET display_name = EXCLUDED.display_name,
+		ON CONFLICT (account_id) DO UPDATE SET kind = 'designer', display_name = EXCLUDED.display_name,
 			bio = CASE WHEN EXCLUDED.bio = '' THEN designer_profile.bio ELSE EXCLUDED.bio END
 		RETURNING id`, accountID, displayName, bio).Scan(&id)
 	return id, err
@@ -616,9 +625,9 @@ func Follows(ctx context.Context, tx pgx.Tx, followerID, designerID string) (boo
 }
 
 // summaryCols builds a UserSummary row for account a, as seen by viewer $1.
-const summaryCols = `a.username, a.display_name, a.avatar_url, coalesce(d.verified, false), d.id IS NOT NULL,
+const summaryCols = `a.username, a.display_name, a.avatar_url, coalesce(d.verified, false), (d.id IS NOT NULL AND d.kind = 'designer'),
 	nullif(trim(split_part(regexp_replace(coalesce(d.bio, ''), '·', '.', 'g'), '.', 1)), ''),
-	d.id IS NOT NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`
+	(d.id IS NOT NULL AND d.kind = 'designer') AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`
 
 func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 	return collect(rows, func(r pgx.Row) (*model.UserSummary, error) {
@@ -653,7 +662,7 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 // SuggestedDesigners are designers the viewer doesn't follow yet.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
+		WHERE d.kind = 'designer' AND a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY ($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
@@ -666,7 +675,7 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity strin
 
 func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+		WHERE d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
 			AND`+discoverable+`
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY a.username OFFSET $3 LIMIT $4`, viewerID, "%"+escapeLike(strings.ToLower(q))+"%", offset, limit)

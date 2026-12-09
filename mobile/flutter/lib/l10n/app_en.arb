@@ -1665,7 +1665,12 @@
     "description": "The C13 KYC-lapse banner (canvas 205:6614 verbatim): posts stop accepting requests, payouts queue until re-verification."
   },
   "kycLapsedReverify": "Re-Verify",
-  "earningsExplainer": "Balance is released payouts. Pending is escrow held on open orders — it releases when delivery is confirmed.",
+  "earningsExplainer": "Available is released payouts. Pending is held until the shopper receives the order — it releases when they confirm, or 14 days after shipping.",
+  "earningsFrozenNote": "{amount} is frozen while support settles a dispute.",
+  "@earningsFrozenNote": {
+    "description": "Under the earnings cards while money is held on a disputed order.",
+    "placeholders": { "amount": { "type": "String" } }
+  },
   "@earningsExplainer": {
     "description": "Web EarningsView explainer, verbatim."
   },
@@ -2961,11 +2966,11 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
-  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you. The payment stays held until they decide.",
   "padNoticeRefundedTitle": "Refund issued",
   "padNoticeRefundedBody": "Your payment was returned to you.",
   "padNoticeCancelledTitle": "Request cancelled",
@@ -2976,10 +2981,10 @@
   "padNoticeDQuotedTitle": "Quote sent",
   "padNoticeDQuotedBody": "Waiting for the customer to pay.",
   "padNoticeDPaidTitle": "Payment held",
-  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -3028,7 +3033,7 @@
       }
     }
   },
-  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "padNoticePaidBody": "Your payment is held until you receive your order. {name} will start your outfit soon.",
   "@padNoticePaidBody": {
     "placeholders": {
       "name": {
@@ -3036,7 +3041,7 @@
       }
     }
   },
-  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "padNoticeInProgressBody": "Your payment is held until you receive your order. {name} is making your outfit.",
   "@padNoticeInProgressBody": {
     "placeholders": {
       "name": {
@@ -3427,6 +3432,48 @@
   "reportNounConversation": "conversation",
   "reportSheetTitleAd": "Report Ad",
   "reportNounAd": "ad",
+  "reportSheetTitleReview": "Report Review",
+  "reportNounReview": "review",
+  "reviewsTitle": "Reviews",
+  "reviewsCount": "{count, plural, =0{No Reviews Yet} =1{1 Review} other{{count} Reviews}}",
+  "@reviewsCount": {"description": "The reviews row on a profile or a look, and the summary under the average.", "placeholders": {"count": {"type": "int"}}},
+  "reviewsEmpty": "No reviews yet. They appear after an order is delivered.",
+  "reviewsLoadFailed": "Couldn’t load reviews",
+  "reviewsRetry": "Try Again",
+  "reviewByYou": "You",
+  "reviewReplyFrom": "Reply from {name}",
+  "@reviewReplyFrom": {"placeholders": {"name": {"type": "String"}}},
+  "reviewReply": "Reply",
+  "reviewReport": "Report",
+  "reviewPhotoLabel": "Photo from the review",
+  "reviewStarsLabel": "{rating} out of 5 stars",
+  "@reviewStarsLabel": {"placeholders": {"rating": {"type": "int"}}},
+  "reviewRateOrder": "Rate This Order",
+  "reviewYourReview": "Your Review",
+  "reviewFormIntro": "How was your order from {name}? You can review it once.",
+  "@reviewFormIntro": {"placeholders": {"name": {"type": "String"}}},
+  "reviewStarPrompt": "Tap a star to rate",
+  "reviewStarWord1": "Poor",
+  "reviewStarWord2": "Fair",
+  "reviewStarWord3": "Good",
+  "reviewStarWord4": "Very Good",
+  "reviewStarWord5": "Excellent",
+  "reviewTextLabel": "Your review",
+  "reviewTextHint": "Tell others about the fit, the fabric and the finish",
+  "reviewPhotos": "Photos (optional, up to {count})",
+  "@reviewPhotos": {"placeholders": {"count": {"type": "int"}}},
+  "reviewAddPhoto": "Add a photo",
+  "reviewRemovePhoto": "Remove photo",
+  "reviewSend": "Send Review",
+  "reviewSendFailed": "Couldn’t send your review — try again.",
+  "reviewThanks": "Thanks for your review.",
+  "reviewReplyTitle": "Reply to Review",
+  "reviewReplyIntro": "You can reply once, and it shows under the review.",
+  "reviewReplyLabel": "Your reply",
+  "reviewReplyHint": "Thank them or answer what they said",
+  "reviewReplySend": "Send Reply",
+  "reviewReplyFailed": "Couldn’t send the reply — try again.",
+  "reviewRating": "Rating",
   "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
   "@reportSheetIntro": {"description": "Report Sheet lead line (Figma 530:16120).", "placeholders": {"noun": {"type": "String"}}},
   "reportReasonNotFashion": "Not fashion",
@@ -3615,6 +3662,45 @@
   "attendeesDesigner": "Designer",
   "attendeesShopper": "Shopper",
   "liveViewerReplay": "Replay",
+  "goLiveAccess": "Who Can Watch",
+  "goLiveAccessFree": "Free",
+  "goLiveAccessTicketed": "Ticketed · {event}",
+  "@goLiveAccessTicketed": {
+    "placeholders": {"event": {"type": "String"}}
+  },
+  "goLiveNoTiers": "Add a ticket tier to the event before going live ticketed.",
+  "goLiveNoTiersYet": "Add ticket tiers first",
+  "goLiveAddTiers": "Add Ticket Tiers",
+  "goLiveEditTiers": "Edit Ticket Tiers",
+  "goLiveTierLine": "{name} · {price} · {left} left",
+  "@goLiveTierLine": {
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}, "left": {"type": "int"}}
+  },
+  "liveLooksLabel": "Looks on this runway",
+  "liveLookNow": "On now · {look}",
+  "@liveLookNow": {
+    "placeholders": {"look": {"type": "String"}}
+  },
+  "liveTicketTitle": "This show needs a ticket",
+  "liveTicketBody": "{title} is a ticketed show. Get a ticket and come back to watch it live and in replay.",
+  "@liveTicketBody": {
+    "placeholders": {"title": {"type": "String"}}
+  },
+  "liveTicketGet": "Get Ticket",
+  "liveLoadBusy": "A busy room: chat is slower",
+  "liveLoadFollowers": "A full room: only followers and ticket holders can chat",
+  "liveLoadClosed": "A very full room: chat is closed, the show keeps playing",
+  "liveLoadChatClosedHint": "Chat is closed in this full room",
+  "liveLoadChatFollowersHint": "Chat is for followers in this full room",
+  "liveHostNextLook": "Show next look",
+  "liveHostClip": "Clip the last 30 seconds",
+  "liveHostLookShown": "Look shown to viewers",
+  "liveHostClipped": "Clipping the last 30 seconds",
+  "liveHostFailed": "That didn't work. Try again",
+  "liveHostOnRunway": "On the runway: {look}",
+  "@liveHostOnRunway": {
+    "placeholders": {"look": {"type": "String"}}
+  },
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
     "placeholders": {"host": {"type": "String"}}
@@ -3842,7 +3928,7 @@
   "ticketTierDelete": "Delete Tier",
   "ticketTierLocked": "This tier has sold, so it cannot be changed or deleted.",
   "ticketTierInvalid": "Add a name and how many tickets. A price of zero makes the tier free.",
-  "ticketTierNoCurrency": "Your region's currency is not known yet. Try again in a moment.",
+  "ticketTierNoCurrency": "Your region’s currency is not known yet. Try again in a moment.",
   "ticketTierMeta": "{price} · {sold} of {quantity} sold",
   "@ticketTierMeta": {
     "placeholders": {"price": {"type": "String"}, "sold": {"type": "int"}, "quantity": {"type": "int"}}
@@ -4200,5 +4286,61 @@
   "@clientPhotoCheckSubtitleSide": {"placeholders": {"name": {"type": "String"}}},
   "clientPhotoCheckSubtitleBoth": "We couldn’t read either photo. Retake both so we can measure {name}.",
   "@clientPhotoCheckSubtitleBoth": {"placeholders": {"name": {"type": "String"}}},
-  "clientGuideStep3Title": "Set the Phone Up"
+  "clientGuideStep3Title": "Set the Phone Up",
+  "bodyLookHairstyle": "Hairstyle",
+  "bodyLookHairColour": "Hair Colour",
+  "bodyLookFabric": "Fabric",
+  "bodyLookSkinTone": "Skin Tone",
+  "bodyLookAskTone": "Pick the tone closest to yours, so your body looks like you.",
+  "bodyLookBuilding": "Building your body…",
+  "bodyLookSaveFailed": "Your look could not be saved. Try again.",
+  "bodyHairAfro": "Afro",
+  "bodyHairTwists": "Twists",
+  "bodyHairLocs": "Locs",
+  "bodyHairBraids": "Braids",
+  "bodyHairLowCut": "Low Cut",
+  "bodyHairFade": "Fade",
+  "bodyHairBald": "Bald",
+  "bodyHairStraight": "Straight",
+  "bodyHairWavy": "Wavy",
+  "bodyHairBob": "Bob",
+  "bodyHairSidePart": "Side Part",
+  "bodyHairCrop": "Crop",
+  "bodyHairHijab": "Hijab",
+  "bodyHairHeadWrap": "Head Wrap",
+  "bodyColourBlack": "Black",
+  "bodyColourDarkBrown": "Dark Brown",
+  "bodyColourBrown": "Brown",
+  "bodyColourAuburn": "Auburn",
+  "bodyColourBurgundy": "Burgundy",
+  "bodyColourBlonde": "Blonde",
+  "bodyColourGrey": "Grey",
+  "bodyColourWhite": "White",
+  "bodyColourIvory": "Ivory",
+  "bodyColourNavy": "Navy",
+  "bodyColourSage": "Sage",
+  "bodyColourTerracotta": "Terracotta",
+  "bodyColourDustyRose": "Dusty Rose",
+  "bodyToneVeryLight": "Very Light",
+  "bodyToneLight": "Light",
+  "bodyToneLightMedium": "Light Medium",
+  "bodyToneMedium": "Medium",
+  "bodyToneMediumDeep": "Medium Deep",
+  "bodyToneDeep": "Deep",
+  "bodyToneVeryDeep": "Very Deep",
+  "bodyToneEbony": "Ebony",
+  "bodyLookRowTitle": "Hair and Skin",
+  "bodyLookRowDetail": "{hair}, {tone}",
+  "@bodyLookRowDetail": {
+    "placeholders": {
+      "hair": {
+        "type": "String"
+      },
+      "tone": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyLookRowAsk": "Choose your skin tone",
+  "bodyLookSheetTitle": "Your Look"
 }

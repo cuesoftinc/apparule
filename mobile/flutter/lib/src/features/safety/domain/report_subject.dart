@@ -16,6 +16,9 @@ enum ReportSubjectKind {
   conversation,
   account,
   ad,
+
+  /// A shopper's review of an order (R48).
+  review,
 }
 
 /// One reportable thing: its kind and id (a username for an account).

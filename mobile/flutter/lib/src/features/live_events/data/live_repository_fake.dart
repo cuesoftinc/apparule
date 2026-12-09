@@ -103,6 +103,7 @@ class LiveRepositoryFake implements LiveRepository {
   Future<LiveStream> goLive({
     required String title,
     String? lookPostId,
+    String? eventId,
     bool allowComments = true,
   }) async {
     final host = sampleOf(viewer);
@@ -117,6 +118,7 @@ class LiveRepositoryFake implements LiveRepository {
       watching: 1,
       peak: 1,
       lookPostId: lookPostId,
+      eventId: eventId,
       commentsEnabled: allowComments,
     );
     _streams.add(stream);

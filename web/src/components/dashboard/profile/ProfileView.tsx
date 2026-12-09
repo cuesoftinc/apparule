@@ -47,6 +47,7 @@ import {
 import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
@@ -369,6 +370,13 @@ export function ProfileView({ username }: { username: string }) {
       {shell(
         <>
           <div className="flex flex-col md:mt-6">{header}</div>
+          {profile?.kind === "designer" ? (
+            <ReviewsLink
+              scope={{ kind: "designer", username }}
+              designerName={profile.designer.username}
+              className="mx-4 mb-1 w-fit"
+            />
+          ) : null}
           {self ? (
             profile ? (
               <YouShortcuts

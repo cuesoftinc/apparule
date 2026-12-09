@@ -40,6 +40,7 @@ import 'package:apparule/src/features/live_events/data/broadcast_service_fake.da
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_api.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
@@ -69,6 +70,9 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reviews/data/review_repository.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_api.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
@@ -204,6 +208,7 @@ List<Override> fakeRepositoryOverrides({
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
   OrderRepository? orderRepository,
+  ReviewRepository? reviewRepository,
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   RolesRepository? rolesRepository,
@@ -214,6 +219,7 @@ List<Override> fakeRepositoryOverrides({
   FeedRepository? feedRepository,
   ConversationRepository? conversationRepository,
   LiveRepository? liveRepository,
+  LiveScaleRepository? liveScaleRepository,
   EventRepository? eventRepository,
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
@@ -301,6 +307,13 @@ List<Override> fakeRepositoryOverrides({
         (apiMeasurements
             ? ClientBookRepositoryApi(ref.watch(apiClientProvider))
             : ClientBookRepositoryFake()),
+  ),
+  reviewRepositoryProvider.overrideWith(
+    (ref) =>
+        reviewRepository ??
+        (apiOrders
+            ? ReviewRepositoryApi(dio: ref.watch(apiClientProvider))
+            : ReviewRepositoryFake()),
   ),
   orderRepositoryProvider.overrideWith(
     (ref) =>
@@ -466,6 +479,13 @@ List<Override> fakeRepositoryOverrides({
                 // ignore: avoid_redundant_argument_values
                 states: _discoverStates,
               )),
+  ),
+  liveScaleRepositoryProvider.overrideWith(
+    (ref) =>
+        liveScaleRepository ??
+        (apiSocial && !_discoverStates
+            ? LiveScaleRepositoryApi(dio: _socialDio(ref))
+            : LiveScaleRepositoryFake(looks: sampleRunwayLooks)),
   ),
   eventRepositoryProvider.overrideWith(
     (ref) =>

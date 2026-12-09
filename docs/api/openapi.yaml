@@ -444,6 +444,16 @@ paths:
         "502": { description: provider_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/requests/{id}/confirm-delivery:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Customer confirms delivery; releases payout (quote − 10% fee, A-1)", responses: { "200": { description: Request } } }
+  /api/v1/requests/{id}/review:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper reviews a delivered, paid order once", requestBody: { content: { application/json: { schema: { type: object, required: [rating, body], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, minLength: 1, maxLength: 1000 }, photo_ids: { type: array, maxItems: 3, items: { type: string, format: uuid } } } } } } }, responses: { "201": { description: Review }, "409": { description: not_delivered | not_a_buyer | already_reviewed } } }
+  /api/v1/requests/{id}/review-photos/tickets:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Reserve one review photo upload", responses: { "201": { description: Media batch } } }
+  /api/v1/reviews/{id}/reply:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer replies once", requestBody: { content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 1000 } } } } } }, responses: { "201": { description: Review }, "409": { description: already_replied } } }
+  /api/v1/profiles/{username}/reviews:
+    get: { tags: [requests], parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }], summary: "Reviews of a designer with average and count", responses: { "200": { description: ReviewPage } } }
+  /api/v1/posts/{id}/reviews:
+    get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: "Reviews of orders placed from a look", responses: { "200": { description: ReviewPage } } }
   /api/v1/requests/{id}/dispute:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/messages:
