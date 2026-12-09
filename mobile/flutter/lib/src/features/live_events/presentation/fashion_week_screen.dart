@@ -249,19 +249,37 @@ class _WeekSkeleton extends StatelessWidget {
   const _WeekSkeleton();
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) => LiveBar(
-          width: box.maxWidth,
-          height: LiveLayout.wide(context)
-              ? weekCoverHeight(box.maxWidth)
-              : 140,
-          radius: 16,
-        ),
+  Widget build(BuildContext context) {
+    // The loaded page's cover runs edge to edge on an iPad, the rest sits on
+    // the page margin.
+    final wide = LiveLayout.wide(context);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.symmetric(
+        horizontal: wide ? 0 : AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s16,
       ),
+      children: <Widget>[
+        LayoutBuilder(
+          builder: (context, box) => LiveBar(
+            width: box.maxWidth,
+            height: wide ? weekCoverHeight(box.maxWidth) : 140,
+            radius: wide ? 0 : 16,
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: wide ? AppSpaceTokens.s16 : 0,
+          ),
+          child: _rest(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _rest(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
       const SizedBox(height: AppSpaceTokens.s12),
       const LiveBar(width: 220, height: 20),
       const SizedBox(height: AppSpaceTokens.s8),
