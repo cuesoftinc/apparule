@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -17,6 +18,7 @@ import 'package:apparule/src/features/live_events/data/live_repository_fake.dart
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_list_card.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/rendering.dart';
@@ -337,6 +339,27 @@ void main() {
         _iosTest('${page.name} lays out at 2x text', (tester) async {
           await _open(tester, page, size.size, textScale: 2);
           expect(tester.takeException(), isNull);
+        });
+      }
+      // A stream is ONE column (C121): every card of a list shares a left
+      // edge and none is wider than the web card.
+      for (final entry in <(String, String, Type)>[
+        ('events', '/events', EventCard),
+        ('fashion weeks', '/fashion-weeks', FashionWeekListCard),
+      ]) {
+        _iosTest('${entry.$1} lay out in one column', (tester) async {
+          await _open(tester, _LivePage(entry.$1, entry.$2), size.size);
+          final cards = find.byType(entry.$3);
+          expect(cards, findsWidgets, reason: '${entry.$1} shows no cards');
+          final lefts = <double>{
+            for (var i = 0; i < cards.evaluate().length; i++)
+              tester.getTopLeft(cards.at(i)).dx.roundToDouble(),
+          };
+          expect(lefts.length, 1, reason: '${entry.$1} spans columns: $lefts');
+          expect(
+            tester.getSize(cards.first).width,
+            lessThanOrEqualTo(StreamLayout.maxWidth),
+          );
         });
       }
       for (final state in _states) {
