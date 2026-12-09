@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
@@ -86,8 +87,7 @@ class ModelsRepositoryApi implements ModelsRepository {
     final local =
         mediaUrl != null &&
         mediaUrl.startsWith('/') &&
-        !mediaUrl.startsWith('/social/') &&
-        !mediaUrl.startsWith('/demo/');
+        !isSeedMediaPath(mediaUrl);
     final mediaId = local
         ? await _uploader.upload(UploadSource(mediaUrl), kind: 'event_cover')
         : null;

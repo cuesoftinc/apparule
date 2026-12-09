@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';

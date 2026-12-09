@@ -25,7 +25,10 @@ export function CheckingDialog({
   onOpenChange,
   previewUrl,
   safetyStarting = false,
+  who,
 }: {
+  /** The client's first name when a designer captures for them. */
+  who?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   previewUrl: string | null;
@@ -47,7 +50,7 @@ export function CheckingDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Checking Your Photos"
+      title={who ? `Checking ${who}’s Photos` : "Checking Your Photos"}
       size="lg"
       testId="checking-dialog"
     >
@@ -67,14 +70,16 @@ export function CheckingDialog({
           <span className="text-body font-semibold text-text">
             {safetyStarting
               ? "Starting the safety check"
-              : "Checking your photos"}
+              : who
+                ? `Checking ${who}’s photos`
+                : "Checking your photos"}
           </span>
           <span
             className="text-caption text-text-2"
             data-testid="capture-processing-detail"
           >
             {safetyStarting
-              ? "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers."
+              ? `It starts up after a quiet spell, which can take up to two minutes. We send ${who ? `${who}’s` : "your"} photos again as soon as it answers.`
               : "Checking it follows our rules"}
           </span>
           <div
@@ -92,10 +97,41 @@ export function CheckingDialog({
   );
 }
 
-const PROBLEM_COPY: Record<
-  CaptureProblem["kind"],
-  { icon: LucideIcon; title: string; body: string; retry: boolean }
-> = {
+type ProblemCopy = {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  retry: boolean;
+};
+
+/** "your" for a person's own capture, "Name’s" or "their" for a client's. */
+function problemCopy(
+  kind: CaptureProblem["kind"],
+  who: string | undefined,
+): ProblemCopy {
+  const base = PROBLEM_COPY[kind];
+  if (!who) return base;
+  const swaps: Partial<Record<CaptureProblem["kind"], Partial<ProblemCopy>>> = {
+    network: { title: `Couldn’t upload ${who}’s photos` },
+    measuring: {
+      title: `Couldn’t measure ${who}’s photos`,
+      body: `${who}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.`,
+    },
+    results_unreachable: {
+      title: `Couldn’t get ${who}’s results`,
+      body: `${who}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.`,
+    },
+    server: {
+      body: `${who}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.`,
+    },
+    safety_unavailable: {
+      body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
+    },
+  };
+  return { ...base, ...swaps[kind] };
+}
+
+const PROBLEM_COPY: Record<CaptureProblem["kind"], ProblemCopy> = {
   network: {
     icon: CircleAlert,
     title: "Couldn’t upload your photos",
@@ -152,14 +188,17 @@ export function UploadErrorDialog({
   problem,
   onRetry,
   onEnterManually,
+  who,
 }: {
+  /** The client's first name when a designer captures for them. */
+  who?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   problem: CaptureProblem;
   onRetry: () => void;
   onEnterManually: () => void;
 }) {
-  const copy = PROBLEM_COPY[problem.kind];
+  const copy = problemCopy(problem.kind, who);
   const Icon = copy.icon;
   // A pause or a limit names its own end: its sentence is shown as given.
   const body =

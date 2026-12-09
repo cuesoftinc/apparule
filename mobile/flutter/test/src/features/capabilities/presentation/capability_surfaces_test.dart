@@ -90,7 +90,11 @@ void main() {
       final on = _container(Capabilities.all);
       expect(on.read(shellTabsProvider), AppTab.values);
       expect(on.read(railDestinationsProvider), AdaptiveDestination.values);
-      expect(on.read(profileTabsProvider), ProfileTab.values);
+      // Shop joins only a profile whose designer has a store connected.
+      expect(
+        on.read(profileTabsProvider),
+        ProfileTab.values.where((tab) => tab != ProfileTab.shop),
+      );
     });
 
     testWidgets('the iOS pill closes up around four tabs and stays centred', (
@@ -116,7 +120,7 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel('Reels'), findsNothing);
-      expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+      expect(find.bySemanticsLabel('Measure'), findsOneWidget);
       final pill = tester.getRect(
         find
             .ancestor(

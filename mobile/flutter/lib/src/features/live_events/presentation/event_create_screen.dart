@@ -579,7 +579,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
           description: _editedEvent?.description ?? '',
-          timezone: _editedEvent?.timezone ?? 'UTC',
+          timezone: _editedEvent?.timezone ?? eventDefaultTimezone,
         );
       } else {
         event = await repo.create(
