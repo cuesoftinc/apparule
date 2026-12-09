@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
 type Config struct {
@@ -156,6 +158,11 @@ type Mail struct {
 	BrevoFromName  string
 	// BrevoURL overrides Brevo's endpoint (tests).
 	BrevoURL string
+	// BrevoSMSSender is the name phone sign-in codes arrive from: up to 11
+	// letters and digits. Some countries only deliver from a registered name.
+	BrevoSMSSender string
+	// BrevoSMSURL overrides Brevo's SMS endpoint (tests).
+	BrevoSMSURL string
 	// LogOnly logs messages, sign-in codes included, instead of sending them.
 	LogOnly bool
 }
@@ -219,7 +226,6 @@ type Paystack struct {
 // unchecked.
 type Ads struct {
 	PaystackCurrencies []string
-	StripePublicKey    string
 	Stripe             Stripe
 	PublicWebURL       string
 	ModerationURL      string
@@ -248,7 +254,16 @@ type Stripe struct {
 	SecretKey     string
 	WebhookSecret string
 	APIBase       string
+	// ConnectRecipientAgreement opens designers' Connect accounts under
+	// Stripe's recipient service agreement, which cross-border payouts need
+	// when the platform is in another region than the designer.
+	ConnectRecipientAgreement bool
 }
+
+// Enabled reports whether Stripe is switched on: the secret key (test or live)
+// and the webhook signing secret are both set, as in Cueprise. Hosted Checkout
+// needs no publishable key.
+func (s Stripe) Enabled() bool { return s.SecretKey != "" && s.WebhookSecret != "" }
 
 // PaystackTakes reports whether Paystack settles currency.
 func (a Ads) PaystackTakes(currency string) bool {
@@ -336,11 +351,12 @@ func Load() (*Config, error) {
 		},
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
-			StripePublicKey:    strings.TrimSpace(os.Getenv("STRIPE_PUBLIC_KEY")),
 			Stripe: Stripe{
 				SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
 				WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
 				APIBase:       strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+
+				ConnectRecipientAgreement: os.Getenv("STRIPE_CONNECT_RECIPIENT_AGREEMENT") == "true",
 			},
 			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
@@ -428,6 +444,8 @@ func Load() (*Config, error) {
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
 		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
 		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
+		BrevoSMSSender: or(strings.TrimSpace(os.Getenv("BREVO_SMS_SENDER")), "Apparule"),
+		BrevoSMSURL:    strings.TrimSpace(os.Getenv("BREVO_SMS_URL")),
 		LogOnly:        os.Getenv("MAIL_LOG_ONLY") == "true",
 	}
 
@@ -443,8 +461,6 @@ func Load() (*Config, error) {
 		missing = append(missing, "UPLOAD_TICKET_PRIVATE_KEY ("+err.Error()+")")
 	}
 	cfg.Ticket = ticket
-
-	missing = append(missing, liveKeysRefused(cfg, os.Getenv("COMMERCIAL_LIVE") == "true")...)
 
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
@@ -536,6 +552,9 @@ func (c *Config) RequireAuth() error {
 	}
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
+	}
+	if c.Mail.BrevoSMSSender != "" && !sms.ValidSender(c.Mail.BrevoSMSSender) {
+		missing = append(missing, "BREVO_SMS_SENDER (at most 11 letters and digits)")
 	}
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	missing = append(missing, c.Auth.validateReviewSignIn()...)
@@ -642,23 +661,4 @@ func atoi(v string, fallback int) int {
 		return n
 	}
 	return fallback
-}
-
-// liveKeysRefused names every payment key that is a live key while the
-// COMMERCIAL_LIVE switch is off, so test mode is the only mode until the owner
-// turns it on.
-func liveKeysRefused(cfg *Config, live bool) []string {
-	if live {
-		return nil
-	}
-	var out []string
-	for _, k := range []struct{ name, key string }{
-		{"PAYSTACK_SECRET_KEY", cfg.Paystack.SecretKey}, {"PAYSTACK_PUBLIC_KEY", cfg.Paystack.PublicKey},
-		{"STRIPE_SECRET_KEY", cfg.Ads.Stripe.SecretKey}, {"STRIPE_PUBLIC_KEY", cfg.Ads.StripePublicKey},
-	} {
-		if strings.Contains(k.key, "_live_") {
-			out = append(out, k.name+" (a live key needs COMMERCIAL_LIVE=true)")
-		}
-	}
-	return out
 }

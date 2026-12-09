@@ -95,7 +95,7 @@ func (s *Services) adProviderAvailable(provider string) bool {
 	if provider == "paystack" {
 		return s.Config.Paystack.PublicKey != "" && s.Config.Paystack.SecretKey != ""
 	}
-	return s.Config.Ads.Stripe.SecretKey != "" || s.Config.Ads.StripePublicKey != ""
+	return s.Config.Ads.Stripe.Enabled()
 }
 
 // adRates reads the price per 1,000 of each placement in cur, deriving and

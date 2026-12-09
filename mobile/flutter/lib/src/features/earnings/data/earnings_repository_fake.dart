@@ -187,6 +187,26 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   Future<PayoutBanks> banks() async =>
       const PayoutBanks(country: null, available: true, banks: bankOptions);
 
+  /// The Stripe Connect state the fake walks: each onboarding opened moves it
+  /// one step (not set up, pending, active), so a walk can reach every state.
+  ConnectState connectState = ConnectState.none;
+
+  @override
+  Future<ConnectStatus> connectStatus() async =>
+      ConnectStatus(state: connectState);
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    maybeFailNext();
+    connectState = switch (connectState) {
+      ConnectState.none => ConnectState.pending,
+      ConnectState.pending ||
+      ConnectState.needsInfo ||
+      ConnectState.active => ConnectState.active,
+    };
+    return Uri.parse('https://connect.stripe.test/setup');
+  }
+
   @override
   Future<BankResolution> resolveBank(
     String bankCode,

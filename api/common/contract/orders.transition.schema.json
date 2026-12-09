@@ -28,12 +28,17 @@
     },
     "payout_recipient": {
       "type": "object",
-      "description": "The designer's verified Paystack transfer recipient, on `delivered`.",
-      "required": ["recipient_code"],
+      "description": "Who is paid, on `delivered`, chosen by the designer's payout country: a verified Paystack transfer recipient (recipient_code), or an active Stripe Connect account (provider stripe, account_id).",
       "additionalProperties": false,
       "properties": {
-        "recipient_code": { "type": "string", "minLength": 1 }
-      }
+        "recipient_code": { "type": "string", "minLength": 1 },
+        "provider": { "const": "stripe" },
+        "account_id": { "type": "string", "pattern": "^acct_[A-Za-z0-9]+$" }
+      },
+      "oneOf": [
+        { "required": ["recipient_code"], "not": { "required": ["provider"] } },
+        { "required": ["provider", "account_id"], "not": { "required": ["recipient_code"] } }
+      ]
     }
   }
 }

@@ -19,6 +19,7 @@ import (
 	"golang.org/x/text/language/display"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -96,12 +97,6 @@ func (s *Services) FxRates(ctx context.Context, p *Principal) (*model.FxRates, e
 	return out, err
 }
 
-// payoutCountries are where a payout account can be added end to end today,
-// by the name Paystack's bank list takes: the account number is a 10-digit
-// NUBAN and commerce resolves the holder's name with Paystack's Nigerian
-// account check. A designer anywhere else reads payouts as unavailable.
-var payoutCountries = map[string]string{"NG": "nigeria"}
-
 // localBanks is what a server without a Paystack key offers off Cloud Run
 // (the local stack), so a payout account can still be tried there.
 var localBanks = map[string][]model.Bank{"NG": {
@@ -137,7 +132,7 @@ func (s *Services) payoutCountry(ctx context.Context, p *Principal) (string, boo
 		}
 		return nil
 	})
-	_, ok := payoutCountries[code]
+	_, ok := payroute.PaystackBankSlug(code)
 	return code, ok, err
 }
 
@@ -151,7 +146,7 @@ func (s *Services) PayoutBanks(ctx context.Context, p *Principal) (*model.Payout
 	if err != nil {
 		return nil, err
 	}
-	out := &model.PayoutBanks{Country: code, Available: ok, Items: []model.Bank{}}
+	out := &model.PayoutBanks{Country: code, Available: ok, Route: string(payroute.For(code)), Items: []model.Bank{}}
 	if !ok {
 		return out, nil
 	}
@@ -162,7 +157,7 @@ func (s *Services) PayoutBanks(ctx context.Context, p *Principal) (*model.Payout
 }
 
 func (s *Services) providerBanks(ctx context.Context, code string) ([]model.Bank, error) {
-	slug, ok := payoutCountries[code]
+	slug, ok := payroute.PaystackBankSlug(code)
 	if !ok {
 		return []model.Bank{}, nil
 	}
@@ -203,6 +198,9 @@ func (s *Services) payoutBank(ctx context.Context, p *Principal, bankCode string
 	case code == "":
 		return model.Bank{}, &Error{Status: http.StatusUnprocessableEntity, Code: "payout_country_missing",
 			Message: "Add your country to your profile to set up payouts"}
+	case payroute.For(code) == payroute.Stripe:
+		return model.Bank{}, &Error{Status: http.StatusUnprocessableEntity, Code: "payout_route_stripe",
+			Message: "Payouts in your country go through Stripe. Set them up with Stripe", Details: map[string]any{"country": code, "route": "stripe"}}
 	case !ok:
 		return model.Bank{}, &Error{Status: http.StatusUnprocessableEntity, Code: "payout_country_unavailable",
 			Message: "Payouts aren't available in your country yet", Details: map[string]any{"country": code}}

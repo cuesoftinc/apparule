@@ -146,6 +146,9 @@ var AnonymousDesigner = map[string]string{
 	"account_last4":     `NULL`,
 	"account_name":      `NULL`,
 	"payout_attempt_id": `NULL`,
+	"stripe_account_id": `NULL`,
+	"stripe_state":      `'none'`,
+	"stripe_due":        `'{}'`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.

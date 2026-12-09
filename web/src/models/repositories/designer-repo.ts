@@ -95,6 +95,17 @@ export const designerRepo = {
           "/v1/designer/payout-account",
         ),
 
+  /** GET /api/v1/designer/payout-account — the stored account with its route and Connect status. */
+  payoutAccount: () =>
+    apiFetch<DesignerProfile["payout_account"]>("/v1/designer/payout-account"),
+
+  /** POST /api/v1/designer/payout-account/connect — a one-time Stripe onboarding link. */
+  connectOnboarding: () =>
+    apiFetch<{ url: string; expires_at: string }>(
+      "/v1/designer/payout-account/connect",
+      { method: "POST", json: {} },
+    ),
+
   /** GET /api/v1/designer/banks — where payouts reach for this designer. */
   banks: () => apiFetch<PayoutBanks>("/v1/designer/banks"),
 

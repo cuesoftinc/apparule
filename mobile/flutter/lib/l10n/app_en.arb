@@ -1597,6 +1597,66 @@
   "payoutContactSupport": "Still stuck after a few tries? Contact support",
   "payoutFooter": "Verification is handled by Paystack. Apparule never stores your BVN.",
   "payoutSavedToast": "Payout account saved",
+  "connectIntro": "Payouts in your country go through Stripe. You finish a short form on Stripe, then come back here.",
+  "@connectIntro": {
+    "description": "Payout Account, the intro where the designer is paid through Stripe Connect."
+  },
+  "connectLineNone": "You haven’t set up payouts yet.",
+  "@connectLineNone": {
+    "description": "Stripe Connect payouts, the line when no account exists."
+  },
+  "connectLinePending": "Stripe hasn’t finished setting up your payouts. Finish the form, or check back once Stripe has reviewed it.",
+  "@connectLinePending": {
+    "description": "Stripe Connect payouts, the line while onboarding is unfinished or under review."
+  },
+  "connectLineNeedsInfo": "Stripe needs more information before it can pay you.",
+  "@connectLineNeedsInfo": {
+    "description": "Stripe Connect payouts, the line when Stripe asks for more."
+  },
+  "connectLineActive": "Payouts are on. Settled earnings go to your Stripe account.",
+  "@connectLineActive": {
+    "description": "Stripe Connect payouts, the line when the account is active."
+  },
+  "connectStateNone": "Not set up",
+  "@connectStateNone": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStatePending": "Pending",
+  "@connectStatePending": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStateNeedsInfo": "Needs info",
+  "@connectStateNeedsInfo": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectStateActive": "Active",
+  "@connectStateActive": {
+    "description": "Stripe Connect status badge."
+  },
+  "connectActionSetUp": "Set Up Payouts",
+  "@connectActionSetUp": {
+    "description": "Stripe Connect button that opens Stripe's onboarding."
+  },
+  "connectActionContinue": "Continue Setup",
+  "@connectActionContinue": {
+    "description": "Stripe Connect button that reopens Stripe's onboarding."
+  },
+  "connectActionUpdate": "Update Details",
+  "@connectActionUpdate": {
+    "description": "Stripe Connect button when Stripe needs more information."
+  },
+  "connectDone": "Done",
+  "@connectDone": {
+    "description": "Stripe Connect payouts, the button once the account is active."
+  },
+  "connectOpenError": "Stripe couldn’t be opened. Try again.",
+  "@connectOpenError": {
+    "description": "Stripe Connect, the toast when the onboarding link could not be made."
+  },
+  "connectStatusErrorTitle": "Your payout status couldn’t be loaded",
+  "@connectStatusErrorTitle": {
+    "description": "Stripe Connect, the error title when the status could not be read."
+  },
   "payoutStateVerified": "Verified",
   "payoutStateLapsed": "Lapsed",
   "payoutStatePending": "Pending",

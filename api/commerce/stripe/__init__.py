@@ -1,4 +1,4 @@
-"""A small Stripe API client: only the refund commerce makes for an ad. The
+"""A small Stripe API client: the refund commerce makes for an ad or an order, and the transfer that pays a designer's Connect account. The
 base URL is Stripe's own, or the local emulator's in development."""
 
 import asyncio
@@ -35,11 +35,26 @@ class Stripe:
     async def refund(self, payment_intent: str, amount: int, idempotency_key: str) -> dict:
         """Refunds `amount` (minor units) of a payment. The key makes a redelivered
         request refund once."""
+        return await self._post("/v1/refunds", {"payment_intent": payment_intent, "amount": str(amount)}, idempotency_key, "refund")
+
+    async def transfer(self, amount: int, currency: str, destination: str, reference: str) -> dict:
+        """Transfers `amount` (minor units) to a connected account. The reference
+        is the idempotency key and rides in the metadata, so a redelivered payout
+        pays once and the transfer webhooks name the order."""
+        data = {
+            "amount": str(amount),
+            "currency": currency.lower(),
+            "destination": destination,
+            "transfer_group": reference,
+            "metadata[reference]": reference,
+        }
+        return await self._post("/v1/transfers", data, "transfer-" + reference, "transfer")
+
+    async def _post(self, path: str, data: dict, idempotency_key: str, what: str) -> dict:
         headers = {**self._headers, "Idempotency-Key": idempotency_key}
-        data = {"payment_intent": payment_intent, "amount": str(amount)}
         for attempt in range(self._retries):
             try:
-                response = await self._client.post(self._base + "/v1/refunds", headers=headers, data=data)
+                response = await self._client.post(self._base + path, headers=headers, data=data)
             except httpx.HTTPError as exc:
                 log.warning("stripe unreachable", extra={"error": type(exc).__name__, "attempt": attempt + 1})
             else:
@@ -50,4 +65,4 @@ class Stripe:
                     return body
                 log.warning("stripe 5xx", extra={"status": response.status_code, "attempt": attempt + 1})
             await asyncio.sleep(self._backoff * (2**attempt))
-        raise StripeUnavailable("refund")
+        raise StripeUnavailable(what)
