@@ -26,6 +26,7 @@ class Reel {
     this.saved = false,
     this.lookLabel,
     this.audioLabel,
+    this.tryOnReady = false,
   });
 
   final String id;
@@ -53,6 +54,9 @@ class Reel {
 
   /// "Original audio · Name"; there is no music library.
   final String? audioLabel;
+
+  /// The post's 3D garment is ready, so the Try On pill shows on the Reel.
+  final bool tryOnReady;
 
   Duration get duration => Duration(milliseconds: durationMs);
 
@@ -87,5 +91,6 @@ class Reel {
     saved: saved ?? this.saved,
     lookLabel: lookLabel,
     audioLabel: audioLabel,
+    tryOnReady: tryOnReady,
   );
 }

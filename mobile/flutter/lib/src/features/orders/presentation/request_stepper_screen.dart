@@ -58,9 +58,18 @@ bool turnaroundTight(Post post, DateTime? needBy, DateTime now) {
 /// flows/request.md §1) · success (confetti + "View order"). Snapshot
 /// values freeze at submit (order-lifecycle.md §1).
 class RequestStepperScreen extends ConsumerStatefulWidget {
-  const RequestStepperScreen({required this.postId, super.key});
+  const RequestStepperScreen({
+    required this.postId,
+    this.fabricId,
+    this.colourId,
+    super.key,
+  });
 
   final String postId;
+
+  /// The fabric and colour chosen in Try On, carried into the request.
+  final String? fabricId;
+  final String? colourId;
 
   @override
   ConsumerState<RequestStepperScreen> createState() =>
@@ -180,6 +189,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               currency: requestContext.post.currency,
             ),
             targetDate: _needBy,
+            fabricId: widget.fabricId,
+            colourId: widget.colourId,
           );
       // MI-20 medium: request submitted.
       AppHaptics.medium();

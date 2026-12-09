@@ -1763,7 +1763,7 @@
       }
     }
   },
-  "tryOnOrder": "Order Made to Measure",
+  "tryOnOrder": "Order This",
   "tryOnNoFitTitle": "No fit read for this look yet",
   "@tryOnNoFitTitle": {
     "description": "Try On, where the look has no draped render and no fit point read against the person's body."
@@ -1777,6 +1777,62 @@
     "description": "Design-silent: Figma file A draws no error state for Try On."
   },
   "tryOnErrorCta": "Try Again",
+  "tryOnFitting": "Fitting to your body",
+  "@tryOnFitting": {
+    "description": "Shown under the stage while the garment is fitted to the shopper's 3D body."
+  },
+  "tryOnFitTimeoutLine": "Fitting is taking longer than usual.",
+  "tryOnNotReadyTitle": "3D try on isn’t ready yet",
+  "tryOnNotReadyBody": "This look is still being made into 3D. You can order it now, made to your measurements.",
+  "tryOnStageFailed": "The 3D view could not be shown on this device.",
+  "tryOnStageAlt": "A 3D model of you wearing the look",
+  "tryOnPill": "Try On",
+  "@tryOnPill": {
+    "description": "The Try On pill on a Reel, shown only when the post's 3D garment is ready."
+  },
+  "sketchTitle": "Sketch to 3D",
+  "sketchDrawHeading": "Draw Your Sketch",
+  "sketchUploadHeading": "Or Upload a Sketch",
+  "sketchUpload": "Upload Sketch",
+  "sketchUploaded": "Sketch uploaded",
+  "sketchRemoveUpload": "Remove",
+  "sketchUndo": "Undo",
+  "sketchClear": "Clear",
+  "sketchCanvasLabel": "Sketch canvas",
+  "sketchPenColour": "Pen colour {name}",
+  "@sketchPenColour": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "sketchWidthFine": "Fine",
+  "sketchWidthMedium": "Medium",
+  "sketchWidthBold": "Bold",
+  "sketchNameLabel": "Name",
+  "sketchNameHint": "Ankara Mermaid Dress",
+  "sketchWearerLabel": "Made for",
+  "sketchWearerAny": "Any",
+  "sketchWearerFemale": "Women",
+  "sketchWearerMale": "Men",
+  "sketchSubmit": "Make 3D Garment",
+  "sketchSubmitted": "Sketch sent. Your 3D garment is being made.",
+  "sketchNeedsDrawing": "Draw or upload a sketch first.",
+  "sketchNeedsName": "Give the sketch a name.",
+  "sketchListHeading": "Your Sketches",
+  "sketchListEmpty": "Your sketches will show here.",
+  "sketchStatusQueued": "Queued",
+  "sketchStatusProcessing": "Making 3D",
+  "sketchStatusReady": "Ready",
+  "sketchStatusFailed": "Failed",
+  "sketchPreview": "Preview",
+  "sketchAttach": "Attach to a Post",
+  "sketchAttachHeading": "Choose a Post",
+  "sketchAttachEmpty": "You have no posts to attach it to yet.",
+  "sketchAttached": "Attached. Try On is on for that post.",
+  "sketchLoadError": "Your sketches could not be loaded.",
+  "sketchSubmitError": "The sketch could not be sent.",
+  "sketchSettingsRow": "Sketch to 3D",
+  "sketchSettingsMeta": "Draw or upload a dress for shoppers to try on",
   "feedTabFollowing": "Following",
   "@feedTabFollowing": {
     "description": "Feed tab: designers the viewer follows (Figma Feed Tabs)."

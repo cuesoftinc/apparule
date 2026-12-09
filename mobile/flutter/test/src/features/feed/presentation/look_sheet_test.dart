@@ -9,9 +9,6 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
-import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
-import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
-import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,7 +46,8 @@ Map<String, Object?> _reelJson() => <String, Object?>{
 };
 
 /// The same Reel as `GET /api/v1/posts/{id}` answers it: the post shape.
-Map<String, Object?> _postJson() => <String, Object?>{
+Map<String, Object?> _postJson({bool tryOnReady = true}) => <String, Object?>{
+  'try_on_ready': tryOnReady,
   'id': _reelId,
   'designer': _designer(),
   'caption': 'Last look',
@@ -75,9 +73,12 @@ Map<String, Object?> _postJson() => <String, Object?>{
 /// and the post detail both ride the engine. [postOk] decides whether
 /// `GET /posts/{id}` answers.
 class _Engine {
-  _Engine({this.postOk = true});
+  _Engine({this.postOk = true, this.tryOnReady = true});
 
   bool postOk;
+
+  /// The post's `try_on_ready`.
+  final bool tryOnReady;
 
   late final RecordingDio rig = RecordingDio((options, _) {
     if (options.path == '/api/v1/reels') {
@@ -88,7 +89,7 @@ class _Engine {
     }
     if (options.path == '/api/v1/posts/$_reelId') {
       return postOk
-          ? jsonReply(200, _postJson())
+          ? jsonReply(200, _postJson(tryOnReady: tryOnReady))
           : jsonReply(500, <String, Object?>{'error': 'unavailable'});
     }
     return jsonReply(404, <String, Object?>{'error': 'not_found'});
@@ -151,29 +152,7 @@ Future<void> _frames(WidgetTester tester) async {
   }
 }
 
-/// A look the designer has said nothing about yet and the server has no
-/// render for: nothing to try.
-class _NothingToTry extends TryOnRepositoryFake {
-  @override
-  Future<TryOnLook> look(String postId) async => TryOnLook(
-    id: postId,
-    designer: 'Awa Sarr Couture',
-    city: '',
-    title: 'Last look',
-    fabrics: const <TryOnFabric>[],
-    colours: const <TryOnColour>[],
-    fitPoints: const <TryOnFitPoint>[],
-    sizeLabel: '',
-    sizeNote: '',
-    leadDays: 14,
-  );
-}
-
-Future<void> _openOnPhone(
-  WidgetTester tester,
-  _Engine engine, {
-  TryOnRepository? tryOn,
-}) async {
+Future<void> _openOnPhone(WidgetTester tester, _Engine engine) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -181,7 +160,6 @@ Future<void> _openOnPhone(
     const ReelsScreen(),
     reelRepository: engine.reels,
     postRepository: engine.posts,
-    tryOnRepository: tryOn,
     reducedMotion: true,
   );
   await _frames(tester);
@@ -213,9 +191,9 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('a look with nothing to try offers no Try On; Request '
-          'This Look stands alone', (tester) async {
-        await _openOnPhone(tester, _Engine(), tryOn: _NothingToTry());
+      testWidgets('a post whose 3D garment is not ready offers no Try On; '
+          'Request This Look stands alone', (tester) async {
+        await _openOnPhone(tester, _Engine(tryOnReady: false));
         await tester.tap(find.byType(LookTagChip).first);
         await _frames(tester);
 
@@ -298,7 +276,9 @@ void main() {
     expect(reels.first.lookLabel, isNotNull);
 
     posts.gate.complete(
-      await PostRepositoryFake().post(reels.first.lookPostId!),
+      (await PostRepositoryFake().post(
+        reels.first.lookPostId!,
+      )).copyWith(tryOnReady: true),
     );
     await _frames(tester);
 

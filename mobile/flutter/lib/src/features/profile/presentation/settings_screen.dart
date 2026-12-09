@@ -287,6 +287,12 @@ class _SettingsBody extends ConsumerWidget {
               chevron: false,
             ),
           AppFlatRow(
+            icon: AppIcons.sparkles,
+            title: l10n.sketchSettingsRow,
+            detail: l10n.sketchSettingsMeta,
+            onPressed: () => const SketchStudioRoute().push<void>(context),
+          ),
+          AppFlatRow(
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,
             detail: l10n.settingsEarningsMeta,

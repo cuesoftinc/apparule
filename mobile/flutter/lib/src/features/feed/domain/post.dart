@@ -63,5 +63,9 @@ abstract class Post with _$Post {
     /// tailored for) — the vault session's id at publish time. Seed
     /// posts and snapshot-less publishes carry `null`.
     String? snapshotSessionId,
+
+    /// The post's 3D garment is ready, so Try On is offered on it (the API's
+    /// `try_on_ready`).
+    @Default(false) bool tryOnReady,
   }) = _Post;
 }

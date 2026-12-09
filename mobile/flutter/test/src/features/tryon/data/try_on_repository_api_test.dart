@@ -1,8 +1,11 @@
 import 'dart:convert';
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
+import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +16,7 @@ void main() {
   late StubAdapter adapter;
   late Dio dio;
   late Map<String, Object?> look;
+  late ResponseBody Function() fitAnswer;
 
   setUp(() {
     look = <String, Object?>{
@@ -47,6 +51,11 @@ void main() {
         'saved_at': '2026-12-07T10:00:00Z',
       },
     };
+    fitAnswer = () => stubJson(200, <String, Object?>{
+      'status': 'ready',
+      'glb_url': 'https://cdn.example/fit.glb',
+      'body_included': true,
+    });
     dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
     adapter = StubAdapter((options, body) {
       if (options.path == '/api/v1/posts/p-1/try-on') {
@@ -54,6 +63,9 @@ void main() {
       }
       if (options.path == '/api/v1/posts/p-1/try-on/choice') {
         return stubJson(200, jsonDecode(body) as Object);
+      }
+      if (options.path == '/api/v1/posts/p-1/try-on/fit') {
+        return fitAnswer();
       }
       return stubJson(404, <String, Object?>{
         'error': <String, Object?>{'code': 'not_found', 'message': 'Not found'},
@@ -78,8 +90,10 @@ void main() {
     expect(got.priceCents, 250000);
     expect(got.currency, 'GHS');
     expect(got.renderUrl, isNull);
-    expect(got.initialFabricId, 'silk');
-    expect(got.initialColourId, 'indigo');
+    expect(got.savedFabricId, 'silk');
+    expect(got.savedColourId, isNull);
+    expect(got.garment3d, isNull);
+    expect(got.isTryable, isFalse);
   });
 
   test('a post with no price, garment or render reads empty', () async {
@@ -105,7 +119,7 @@ void main() {
     expect(got.priceCents, isNull);
     expect(got.currency, isNull);
     expect(got.fabrics, isEmpty);
-    expect(got.initialFabricId, isNull);
+    expect(got.garment3d, isNull);
   });
 
   test('saving puts the choice on the server', () async {
@@ -125,5 +139,93 @@ void main() {
       TryOnRepositoryApi(dio).look('gone'),
       throwsA(isA<NotFoundError>()),
     );
+  });
+
+  test('reads the 3D garment the post carries', () async {
+    look['garment_3d'] = <String, Object?>{
+      'status': 'ready',
+      'kind': 'sketch',
+      'glb_url': 'https://cdn.example/g.glb',
+      'preview_url': 'https://cdn.example/g.png',
+      'wearer': 'female',
+      'base_colour': '#8e9ab5',
+    };
+
+    final got = await TryOnRepositoryApi(dio).look('p-1');
+
+    expect(got.isTryable, isTrue);
+    expect(got.garment3d!.kind, Garment3dKind.sketch);
+    expect(got.garment3d!.glbUrl, 'https://cdn.example/g.glb');
+    expect(got.garment3d!.wearer, 'female');
+    expect(got.garment3d!.baseColour, '#8e9ab5');
+  });
+
+  test('a garment still being made is not tryable', () async {
+    look['garment_3d'] = <String, Object?>{
+      'status': 'processing',
+      'kind': 'post',
+      'glb_url': null,
+    };
+
+    final got = await TryOnRepositoryApi(dio).look('p-1');
+
+    expect(got.garment3d!.status, Garment3dStatus.processing);
+    expect(got.isTryable, isFalse);
+  });
+
+  group('fit', () {
+    test('a 200 is the fitted glb', () async {
+      final fit = await TryOnRepositoryApi(dio).fit('p-1');
+
+      expect(adapter.requests.single.options.method, 'POST');
+      expect(fit.processing, isFalse);
+      expect(fit.glbUrl, 'https://cdn.example/fit.glb');
+    });
+
+    test('a 202 is still processing', () async {
+      fitAnswer = () =>
+          stubJson(202, <String, Object?>{'status': 'processing'});
+
+      final fit = await TryOnRepositoryApi(dio).fit('p-1');
+
+      expect(fit.processing, isTrue);
+      expect(fit.glbUrl, isNull);
+    });
+
+    test('a 409 no_measurements hands off to Measure', () async {
+      fitAnswer = () => stubJson(409, <String, Object?>{
+        'error': <String, Object?>{
+          'code': 'no_measurements',
+          'message': 'No measurements',
+        },
+      });
+
+      await expectLater(
+        TryOnRepositoryApi(dio).fit('p-1'),
+        throwsA(isA<NoMeasurementsError>()),
+      );
+    });
+
+    test('another 409 stays the API failure', () async {
+      fitAnswer = () => stubJson(409, <String, Object?>{
+        'error': <String, Object?>{'code': 'busy', 'message': 'Busy'},
+      });
+
+      await expectLater(
+        TryOnRepositoryApi(dio).fit('p-1'),
+        throwsA(isA<ApiFailure>()),
+      );
+    });
+
+    test('a 404 is not found', () async {
+      fitAnswer = () => stubJson(404, <String, Object?>{
+        'error': <String, Object?>{'code': 'not_found', 'message': 'None'},
+      });
+
+      await expectLater(
+        TryOnRepositoryApi(dio).fit('p-1'),
+        throwsA(isA<NotFoundError>()),
+      );
+    });
   });
 }

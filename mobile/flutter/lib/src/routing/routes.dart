@@ -20,6 +20,8 @@ import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
+import 'package:apparule/src/features/sketch/presentation/sketch_studio_screen.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
@@ -439,13 +441,48 @@ class ComposerRoute extends GoRouteData with $ComposerRoute {
 /// never a blank compose surface (§5 ➕ note).
 @TypedGoRoute<RequestRoute>(path: '/request/:postId')
 class RequestRoute extends GoRouteData with $RequestRoute {
-  const RequestRoute({required this.postId});
+  const RequestRoute({required this.postId, this.fabricId, this.colourId});
+
+  final String postId;
+
+  /// The fabric and colour chosen in Try On (the designer's ids or the
+  /// app's preset ids); the request carries them.
+  final String? fabricId;
+  final String? colourId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      RequestStepperScreen(
+        postId: postId,
+        fabricId: fabricId,
+        colourId: colourId,
+      );
+}
+
+/// Try On: the shopper's 3D body wearing the post's 3D garment.
+@TypedGoRoute<TryOnRoute>(path: '/try-on/:postId')
+class TryOnRoute extends GoRouteData with $TryOnRoute {
+  const TryOnRoute({required this.postId});
 
   final String postId;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      RequestStepperScreen(postId: postId);
+      TryOnScreen(postId: postId);
+}
+
+/// Designer tools: draw or upload a sketch to be made into a 3D garment.
+@TypedGoRoute<SketchStudioRoute>(path: '/designer/sketch')
+class SketchStudioRoute extends GoRouteData with $SketchStudioRoute {
+  const SketchStudioRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const CapabilityGate(
+        capability: Capability.uploadsImages,
+        create: true,
+        child: SketchStudioScreen(),
+      );
 }
 
 /// C8 detail — push notifications deep-link here (pages.md C8).

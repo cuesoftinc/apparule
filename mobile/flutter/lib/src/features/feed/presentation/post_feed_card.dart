@@ -256,6 +256,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           wasSaved: post.saved,
         ),
       ),
+      onTryOn: post.tryOnReady
+          ? () => unawaited(TryOnRoute(postId: post.id).push<void>(context))
+          : null,
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),

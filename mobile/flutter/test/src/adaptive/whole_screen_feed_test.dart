@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
-import 'package:apparule/src/core/ui/try_on_stage.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -27,8 +26,8 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.dart';
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,6 +156,10 @@ Future<void> Function(WidgetTester) _tap(Finder finder) => (tester) async {
   await tester.pumpAndSettle();
 };
 
+/// The 3D viewer's web view, which a widget test cannot run.
+Widget _stageStandIn(BuildContext context, TryOnStageSurfaceSpec spec) =>
+    const Placeholder();
+
 Future<void> _tryOn(WidgetTester tester) async {
   unawaited(
     Navigator.of(_shell(tester)).push<void>(
@@ -195,6 +198,7 @@ final List<_Page> _pages = <_Page>[
     '/',
     overrides: <Override>[
       bodyRepositoryProvider.overrideWithValue(const BodyRepositoryFake()),
+      tryOnStageSurfaceProvider.overrideWithValue(_stageStandIn),
     ],
     before: _tryOn,
   ),
@@ -735,34 +739,6 @@ void main() {
         });
       }
 
-      testWidgets('try on draws its stage text at the designed size', (
-        tester,
-      ) async {
-        await _open(
-          tester,
-          _pages.firstWhere((p) => p.name == 'try on'),
-          size.size,
-        );
-        // The iPad stage grows its figure, never its read-outs and tag: a
-        // stage lifted from the phone and scaled as a picture scales them.
-        final texts = find.descendant(
-          of: find.byWidgetPredicate(
-            (w) => w is AppTryOnStage || w is TryOnStageAndroid,
-          ),
-          matching: find.byType(RichText),
-        );
-        expect(texts, findsWidgets, reason: 'try on draws no stage text');
-        for (final element in texts.evaluate()) {
-          final box = element.renderObject! as RenderBox;
-          final scale = box.getTransformTo(null).getMaxScaleOnAxis();
-          expect(
-            scale,
-            closeTo(1, 0.01),
-            reason: 'a stage label is drawn at $scale times its designed size',
-          );
-        }
-      });
-
       if (size.size.width > size.size.height) {
         testWidgets('try on in landscape: the header across the page and the '
             'fit rows at their own height', (tester) async {
@@ -771,11 +747,7 @@ void main() {
             _pages.firstWhere((p) => p.name == 'try on'),
             size.size,
           );
-          final stage = tester.getRect(
-            find.byWidgetPredicate(
-              (w) => w is AppTryOnStage || w is TryOnStageAndroid,
-            ),
-          );
+          final stage = tester.getRect(find.byType(TryOnBodyStage));
           final header = tester.getRect(find.byType(AppHeader).last);
           expect(
             header.left,

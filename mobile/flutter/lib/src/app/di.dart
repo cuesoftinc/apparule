@@ -64,6 +64,9 @@ import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository_api.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository_fake.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_api.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
@@ -199,6 +202,7 @@ List<Override> fakeRepositoryOverrides({
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
+  SketchRepository? sketchRepository,
   ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
   SignedInViewer? signedInViewer,
@@ -434,6 +438,13 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? TryOnRepositoryApi(_socialDio(ref))
             : TryOnRepositoryFake()),
+  ),
+  sketchRepositoryProvider.overrideWith(
+    (ref) =>
+        sketchRepository ??
+        (apiSocial
+            ? SketchRepositoryApi(_socialDio(ref))
+            : SketchRepositoryFake()),
   ),
   referenceRepositoryProvider.overrideWith(
     (ref) =>

@@ -376,6 +376,7 @@ class PostRepositoryApi implements PostRepository {
       saveCount: json['save_count'] as int? ?? 0,
       shareCount: json['share_count'] as int? ?? 0,
       reposted: json['reposted'] as bool? ?? false,
+      tryOnReady: json['try_on_ready'] as bool? ?? false,
     );
   }
 

@@ -701,6 +701,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 );
               }
             },
+            onTryOn: reel.tryOnReady
+                ? () => unawaited(
+                    TryOnRoute(
+                      postId: reel.lookPostId ?? reel.id,
+                    ).push<void>(context),
+                  )
+                : null,
+            tryOnLabel: l10n.tryOnPill,
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),

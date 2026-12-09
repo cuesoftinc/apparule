@@ -28,6 +28,8 @@ abstract class OrderRepository {
   /// repositories never reference each other (mobile-implementation.md
   /// §3) — the C5 ViewModel bridges the post domain into this call.
   /// [sessionId] is the vault session the API freezes the snapshot from.
+  /// [fabricId] and [colourId] are the choice made in Try On, the designer's
+  /// ids or the app's preset ids.
   Future<Order> submitRequest({
     required OrderPostSummary post,
     required OrderParty designer,
@@ -37,6 +39,8 @@ abstract class OrderRepository {
     String notes,
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   });
 
   /// Pre-fills C5 step 2 from the most recent order (data-model.md §6.3 —

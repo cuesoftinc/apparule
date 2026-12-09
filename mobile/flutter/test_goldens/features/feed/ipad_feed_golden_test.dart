@@ -10,6 +10,7 @@ import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart'
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/under_review_screen.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -94,6 +95,9 @@ void main() {
     const TryOnScreen(postId: 'post-iyabo-agbada-royal'),
     overrides: <Override>[
       bodyRepositoryProvider.overrideWithValue(const BodyRepositoryFake()),
+      tryOnStageSurfaceProvider.overrideWithValue(
+        (context, spec) => const SizedBox.expand(),
+      ),
     ],
   );
 }

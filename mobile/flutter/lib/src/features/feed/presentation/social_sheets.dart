@@ -32,7 +32,7 @@ Future<void> showCreateMenu(BuildContext context) {
     // Until the server answers this session, the menu says only that.
     final pending = capabilityMenuPending(
       ref.watch(capabilitiesProvider),
-      rows: designer ? 4 : 1,
+      rows: designer ? 5 : 1,
     );
     if (pending != null) return pending;
     // A row is drawn only where the deployment can take what it makes, and
@@ -65,6 +65,14 @@ Future<void> showCreateMenu(BuildContext context) {
               detail: card ? null : 'Post a look for sale',
               dense: card,
               onPressed: () => go(const ComposerRoute()),
+            ),
+          if (photos)
+            MenuItem(
+              icon: AppIcons.sparkles,
+              label: context.l10n.sketchTitle,
+              detail: card ? null : context.l10n.sketchSettingsMeta,
+              dense: card,
+              onPressed: () => go(const SketchStudioRoute()),
             ),
           if (reels)
             MenuItem(

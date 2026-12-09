@@ -44,6 +44,8 @@ class RequestViewModel extends _$RequestViewModel {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     final context = await future;
     final post = context.post;
@@ -80,6 +82,8 @@ class RequestViewModel extends _$RequestViewModel {
           notes: notes,
           budgetCents: budgetCents,
           targetDate: targetDate,
+          fabricId: fabricId,
+          colourId: colourId,
         );
     ref.invalidate(ordersViewModelProvider);
     return order;
