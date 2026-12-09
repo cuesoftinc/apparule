@@ -21,7 +21,7 @@ abstract final class FormatLocale {
     String Function() fallback,
   ) {
     try {
-      return read(_tag);
+      return read(language);
     } on Object {
       return fallback();
     }
