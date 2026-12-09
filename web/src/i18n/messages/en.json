@@ -3927,5 +3927,7 @@
   "webText1632": "on {date}, 14 days after the carrier delivered it",
   "webText1633": "{length} × {width} × {height} cm · tap to edit",
   "webText1634": "{length} × {width} × {height} cm (estimate)",
-  "webText1635": "Search results"
+  "webText1635": "Search results",
+  "webText1636": "Ad hidden. You will not see it again.",
+  "webText1637": "Could not hide this ad. Try again."
 }

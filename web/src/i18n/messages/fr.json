@@ -3927,5 +3927,7 @@
   "webText1632": "le {date}, 14 jours après la livraison par le transporteur",
   "webText1633": "{length} × {width} × {height} cm · touchez pour modifier",
   "webText1634": "{length} × {width} × {height} cm (estimation)",
-  "webText1635": "Résultats de recherche"
+  "webText1635": "Résultats de recherche",
+  "webText1636": "Annonce masquée. Vous ne la verrez plus.",
+  "webText1637": "Impossible de masquer cette annonce. Réessayez."
 }
