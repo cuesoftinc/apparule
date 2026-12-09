@@ -46,7 +46,7 @@ function subtitle(r: Recipient): string {
   return r.city ? `${lead} · ${r.city}` : lead;
 }
 
-function Chip({
+export function Chip({
   person,
   onRemove,
 }: {

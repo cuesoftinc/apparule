@@ -17,6 +17,8 @@ export interface PostOptionsSheetProps {
   onOpenChange: (open: boolean) => void;
   /** MI-9: the view flashes the card's gradient border on copy. */
   onCopied?: (postId: string) => void;
+  /** Figma Share Look: Send in Message opens the Send To picker. */
+  onSend?: (post: Post) => void;
   /**
    * The author was blocked from the report's Sent state; lists reload on
    * their own (block-events), a page that is only this post leaves.
@@ -28,6 +30,7 @@ export function PostOptionsSheet({
   post,
   onOpenChange,
   onCopied,
+  onSend,
   onBlocked,
 }: PostOptionsSheetProps) {
   const { showToast } = useToasts();
@@ -62,6 +65,15 @@ export function PostOptionsSheet({
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}
         <div role="menu" aria-label="Post options">
+          {onSend ? (
+            <MenuItem
+              label="Send in Message"
+              onSelect={() => {
+                onOpenChange(false);
+                onSend(post!);
+              }}
+            />
+          ) : null}
           <MenuItem label="Copy Link" onSelect={() => void copyLink()} />
           {canReport ? (
             <MenuItem

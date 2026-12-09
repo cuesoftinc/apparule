@@ -251,6 +251,7 @@ export function FeedView() {
       />
       <PostOptionsSheet
         post={optionsPost}
+        onSend={(p) => setSharePost(p)}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

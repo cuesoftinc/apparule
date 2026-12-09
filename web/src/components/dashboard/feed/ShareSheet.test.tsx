@@ -11,10 +11,12 @@ import { pinDesigner, ShareSheet } from "./ShareSheet";
 const create = vi.fn();
 const recipients = vi.fn();
 const copyText = vi.fn();
+const send = vi.fn();
 vi.mock("@/models/repositories/messages-repo", () => ({
   messagesRepo: {
     create: (...a: unknown[]) => create(...a),
     recipients: (...a: unknown[]) => recipients(...a),
+    send: (...a: unknown[]) => send(...a),
   },
 }));
 vi.mock("@/lib/copy-text", () => ({
@@ -79,6 +81,7 @@ beforeEach(() => {
     items: [person("tunde", "Tunde Bello"), person("d1", "Amara Designs")],
   });
   create.mockResolvedValue({ id: "conv" });
+  send.mockResolvedValue({});
 });
 
 describe("pinDesigner", () => {
@@ -92,70 +95,90 @@ describe("pinDesigner", () => {
   });
 });
 
-describe("share sheet", () => {
-  it("lists the designer first, then the people you follow", async () => {
+describe("Send To", () => {
+  it("pins the designer under Designer, then People You Follow", async () => {
     show();
     const rows = await screen.findAllByTestId("share-person");
-    expect(within(rows[0]!).getByText("Designer")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("Tunde Bello")).toBeInTheDocument();
     expect(rows).toHaveLength(2);
+    expect(screen.getByText("Designer", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("People You Follow")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Designer")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("@tunde")).toBeInTheDocument();
   });
 
-  it("Send posts the look as a card and the row reads Sent", async () => {
+  it("a pick gets a check and a chip, and swaps the link rows for Note and Send", async () => {
+    show();
+    expect(screen.getByText("Share Link")).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Send to Tunde Bello" }),
+    );
+    expect(screen.getByTestId("person-chip")).toHaveTextContent("Tunde Bello");
+    expect(
+      screen.getByRole("button", { name: "Send to Tunde Bello" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Share Link")).toBeNull();
+    expect(screen.getByLabelText("Note")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("Send posts the look as a card to each pick, then the note", async () => {
     show();
     await userEvent.click(
       await screen.findByRole("button", { name: "Send to Tunde Bello" }),
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send to Amara Designs" }),
+    );
+    await userEvent.type(screen.getByLabelText("Note"), "Love this");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(create).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledWith({
       members: ["tunde"],
-      message: {
-        kind: "shared_post",
-        shared_ref: { type: "post", id: "p1" },
-      },
+      message: { kind: "shared_post", shared_ref: { type: "post", id: "p1" } },
     });
-    expect(
-      await screen.findByRole("button", { name: "Send to Tunde Bello" }),
-    ).toHaveTextContent("Sent");
+    expect(send).toHaveBeenCalledWith(
+      "conv",
+      { kind: "text", body: "Love this" },
+      expect.any(String),
+    );
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("a failed send offers Try Again", async () => {
+  it("a failed send keeps the person picked and says so", async () => {
     create.mockRejectedValueOnce(new Error("x"));
     show();
     await userEvent.click(
       await screen.findByRole("button", { name: "Send to Tunde Bello" }),
     );
-    expect(
-      await screen.findByRole("button", { name: "Send to Tunde Bello" }),
-    ).toHaveTextContent("Try Again");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t send to everyone",
+    );
+    expect(screen.getByTestId("person-chip")).toBeInTheDocument();
   });
 
-  it("a search lists the results with no pinned designer", async () => {
+  it("the filter shows designers only", async () => {
+    show();
+    await screen.findAllByTestId("share-person");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Show designers only" }),
+    );
+    expect(screen.getAllByTestId("share-person")).toHaveLength(1);
+  });
+
+  it("a search lists Results with no pinned designer", async () => {
     recipients.mockResolvedValue({ items: [person("ada", "Ada Eze")] });
     show();
     await userEvent.type(screen.getByRole("searchbox"), "ada");
     expect(await screen.findByText("Ada Eze")).toBeInTheDocument();
-    expect(screen.queryByText("Designer")).toBeNull();
+    expect(screen.getByText("Results")).toBeInTheDocument();
+    expect(screen.queryByText("Designer", { selector: "p" })).toBeNull();
   });
 
-  it("Copy Link, Link + Measurements, Report Post and More sit below", async () => {
+  it("Share Link copies the permalink; Report and More are not on this card", async () => {
     show();
-    const menu = screen.getByRole("menu", { name: "Share outside the app" });
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((m) => m.textContent),
-    ).toEqual([
-      "Copy Link",
-      "Copy Link + My Measurements",
-      "Report Post",
-      "More",
-    ]);
-    await userEvent.click(within(menu).getByText("Copy Link"));
+    await userEvent.click(screen.getByText("Share Link"));
     expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/p/p1`);
-  });
-
-  it("never offers Report on your own look", () => {
-    show(post("kiki.adeyemi"));
     expect(screen.queryByText("Report Post")).toBeNull();
   });
 });
