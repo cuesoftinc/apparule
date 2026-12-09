@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/data/reference_repository_fake.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -872,17 +873,10 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     final international = from.country != to!.country;
     final base = !international ? 800 : 5200;
     final usd = base + base ~/ 4;
-    final mult =
-        const <String, double>{
-          'USD': 1,
-          'EUR': 0.92,
-          'GBP': 0.79,
-          'NGN': 1500,
-          'GHS': 15,
-          'KES': 130,
-          'ZAR': 18,
-        }[order.currency] ??
-        1;
+    // The dev set's rates are naira per unit, so one US dollar of carriage
+    // is the dollar's naira rate over the order currency's.
+    final rates = kSampleFxRates.perUnit;
+    final mult = (rates['USD'] ?? 1) / (rates[order.currency] ?? 1);
     final expires = _now().add(const Duration(hours: 24));
     final customs = !international
         ? const <CustomsItem>[]
