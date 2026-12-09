@@ -29,9 +29,13 @@ class _Repo extends ConversationRepositoryFake {
   }
 
   @override
-  Future<Message> send(String conversationId, String text) {
+  Future<Message> send(
+    String conversationId,
+    String text, {
+    String? replyToId,
+  }) {
     texts.add(text);
-    return super.send(conversationId, text);
+    return super.send(conversationId, text, replyToId: replyToId);
   }
 }
 

@@ -17,7 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../helpers/in_memory_persistence.dart';
 import '../../../helpers/pump_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
-import 'ads_screens_test.dart' show open;
+import 'ads_screens_test.dart' show open, scrollSettingsToEnd;
 import 'ads_serving_test.dart' show post;
 
 /// The `/me` account [username]: a designer unless [designer] is false, aged
@@ -47,6 +47,7 @@ void main() {
         '/settings',
         viewer: advertiser(ViewerPersona.designer.username, adult: adult),
       );
+      await scrollSettingsToEnd(tester);
       expect(find.text('Ads'), adult ? findsOneWidget : findsNothing);
     });
 

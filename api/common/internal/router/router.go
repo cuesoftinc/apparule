@@ -299,5 +299,6 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	}
 	maps.Copy(routes, messagingRoutes(h))
 	maps.Copy(routes, glueRoutes(h))
+	maps.Copy(routes, organiserRoutes(h))
 	return routes
 }

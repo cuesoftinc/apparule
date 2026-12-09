@@ -40,6 +40,7 @@ import {
   formatDayYear,
   type EventPhase,
 } from "./live-format";
+import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 import { DateBlock } from "./live-parts";
 
 const EVENTS_HOME = "/dashboard/events";
@@ -175,11 +176,13 @@ function EventBody({
   event,
   onRsvp,
   onFollow,
+  onChange,
   failure,
 }: {
   event: EventItem;
   onRsvp: (event: EventItem, next: RsvpState) => void;
   onFollow: (event: EventItem, on: boolean) => void;
+  onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
   const { showToast } = useToasts();
@@ -277,6 +280,7 @@ function EventBody({
             ) : null}
           </div>
         ) : null}
+        <InviteNotice event={event} />
         {phase === "live" ? (
           <Banner
             tone="accent"
@@ -300,6 +304,13 @@ function EventBody({
         ) : null}
         <h2 className="mt-8 text-body font-semibold text-text">About</h2>
         <p className="mt-4 text-body-lg text-text">{event.description}</p>
+        <LineUp event={event} />
+        {event.ticketing &&
+        event.status === "published" &&
+        (phase === "upcoming" || phase === "live") ? (
+          <TicketPanel key={event.id} event={event} />
+        ) : null}
+        {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
         <div className="mt-4 flex items-center gap-3">
           <Avatar
             size={44}
@@ -398,12 +409,14 @@ export function EventDetail({
   onRetry,
   onRsvp,
   onFollow,
+  onChange,
   failure,
 }: {
   state: Load<EventItem | null>;
   onRetry: () => void;
   onRsvp: (event: EventItem, next: RsvpState) => void;
   onFollow: (event: EventItem, on: boolean) => void;
+  onChange?: (event: EventItem) => void;
   failure: string | null;
 }) {
   if (state.status === "loading") return <EventDetailSkeleton />;
@@ -445,6 +458,7 @@ export function EventDetail({
       event={state.data}
       onRsvp={onRsvp}
       onFollow={onFollow}
+      onChange={onChange}
       failure={failure}
     />
   );

@@ -57,7 +57,7 @@ const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_accoun
 const aboutAccount = `r.reporter_id IS DISTINCT FROM a.id AND (r.subject_account_id = a.id
 	OR (r.subject_kind = 'account' AND r.subject_id = a.id::text)
 	OR (r.subject_kind = 'event' AND r.subject_id IN (SELECT e.id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id
-		WHERE e.created_by = a.id OR d.account_id = a.id))
+		WHERE e.created_by = a.id OR d.account_id = a.id OR e.organiser_id = a.id))
 	OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower(a.username)))`
 
 // soleWorkspaces are the workspaces whose only member is the account ($1).
@@ -82,7 +82,7 @@ const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
 	UNION SELECT k FROM media m, unnest(ARRAY[m.object_key, m.poster_object_key]) k WHERE m.account_id = $1::uuid AND k IS NOT NULL
-	UNION SELECT l.recording_object_key FROM live_stream l WHERE l.host_id = $2::uuid AND l.recording_object_key IS NOT NULL
+	UNION SELECT l.recording_object_key FROM live_stream l WHERE (l.host_id = $2::uuid OR l.organiser_id = $1::uuid) AND l.recording_object_key IS NOT NULL
 	UNION SELECT i->>'key' FROM upload_moderation u, jsonb_array_elements(CASE jsonb_typeof(u.appeal_images) WHEN 'array' THEN u.appeal_images ELSE '[]' END) i
 		WHERE u.account_id = $1::uuid AND i->>'key' IS NOT NULL
 	UNION SELECT a.avatar_url FROM account a WHERE a.id = $1::uuid AND a.avatar_url NOT LIKE '%://%'`
@@ -100,6 +100,7 @@ var AnonymousAccount = map[string]string{
 	"email":                      `'deleted+' || a.id || '@invalid'`,
 	"google_sub":                 `'deleted:' || a.id`,
 	"apple_sub":                  `NULL`,
+	"phone":                      `NULL`,
 	"apple_refresh_ciphertext":   `NULL`,
 	"username":                   `'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12)`,
 	"username_changed_at":        `NULL`,
@@ -174,6 +175,8 @@ var KeptOrderColumns = map[string]string{
 	"id":                  "the key the payment, payout and ledger point at",
 	"order_number":        "the number on the transaction record",
 	"post_id":             "the look bought, cleared when its post goes",
+	"fabric":              "the fabric picked from the designer's list, part of what was bought",
+	"colour":              "the colour picked from the designer's list, part of what was bought",
 	"post_caption":        "the designer's description of what was bought",
 	"post_thumb_key":      "the designer's picture of what was bought",
 	"customer_account_id": "the kept, anonymous account",

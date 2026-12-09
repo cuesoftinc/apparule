@@ -21,6 +21,16 @@ vi.mock("@/models/repositories/live-repo", () => ({
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
 
+const account = vi.hoisted(() => ({
+  current: { designer: { enabled: false }, roles: [] } as Record<
+    string,
+    unknown
+  >,
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ status: "signed_in", account: account.current }),
+}));
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
@@ -37,6 +47,7 @@ const renderScreen = (props = {}) =>
   );
 
 beforeEach(() => {
+  account.current = { designer: { enabled: false }, roles: [] };
   list.mockReset().mockResolvedValue(page());
   get
     .mockReset()
@@ -246,5 +257,48 @@ describe("EventsScreen skeleton matches the loaded page (R35)", () => {
     expect(skeletonCover).toBe("aspect-[129.667/172]");
     expect(aspectOf(card.querySelector("a"))).toBe(skeletonCover);
     expect(skeletonRows).toEqual(columnsOf(rows.closest("ul")));
+  });
+
+  it("a host sees My Events, My Tickets and, as a designer, Invites", async () => {
+    account.current = {
+      designer: { enabled: true },
+      roles: [],
+      age_band: "18_plus",
+    };
+    renderScreen();
+    await screen.findByTestId("event-card");
+    const nav = screen.getByTestId("your-events");
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["My Events", "/dashboard/events/mine"],
+      ["My Tickets", "/dashboard/tickets"],
+      ["Invites", "/dashboard/events/invites"],
+    ]);
+  });
+
+  it("a shopper sees only My Tickets", async () => {
+    renderScreen();
+    await screen.findByTestId("event-card");
+    const nav = screen.getByTestId("your-events");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["My Tickets"]);
+  });
+
+  it("an organiser who is not a designer sees My Events but no Invites", async () => {
+    account.current = {
+      designer: { enabled: false },
+      roles: ["organiser"],
+      age_band: "18_plus",
+    };
+    renderScreen();
+    await screen.findByTestId("event-card");
+    expect(
+      within(screen.getByTestId("your-events"))
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["My Events", "My Tickets"]);
   });
 });

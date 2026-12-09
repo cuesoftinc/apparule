@@ -1,0 +1,119 @@
+"use client";
+
+// Models discovery (R24): a search over a grid of model tiles, one 3:4 shape
+// at every width, linked from Explore. Models who turned bookings off are
+// listed and flagged; minors never appear.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Users } from "lucide-react";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+  PageToolbar,
+} from "@/components/dashboard/page-scaffold";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { Input } from "@/components/ui/Input";
+import { useModels } from "@/controllers/use-models";
+import { useRoles } from "@/controllers/use-roles";
+import { ModelTile, MODEL_GRID, ModelGridSkeleton } from "./model-parts";
+
+const ACTION =
+  "inline-flex h-10 cursor-pointer items-center rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+
+export function ModelsScreen() {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const { state, reload } = useModels(query);
+  const { isModel } = useRoles();
+  const searching = query.trim() !== "";
+
+  return (
+    <AppPage>
+      <PageHeader
+        title="Models"
+        phoneBack={{
+          label: "Back to Explore",
+          onBack: () => router.push("/dashboard/explore"),
+        }}
+        back={{
+          label: "Back to Explore",
+          onBack: () => router.push("/dashboard/explore"),
+        }}
+        actions={
+          <>
+            <Link href="/dashboard/bookings" className={ACTION}>
+              Bookings
+            </Link>
+            <Link
+              href={
+                isModel ? "/dashboard/models/edit" : "/dashboard/settings/roles"
+              }
+              className={ACTION}
+            >
+              {isModel ? "My Portfolio" : "Become a Model"}
+            </Link>
+          </>
+        }
+      />
+      <PageToolbar className="px-4 pt-2 md:px-0 md:pt-0">
+        <Input
+          kind="search"
+          aria-label="Search models"
+          placeholder="Search models by name, city or style"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="w-full md:max-w-[420px]"
+        />
+      </PageToolbar>
+      {state.status === "loading" ? (
+        <PageBody className="mt-3 md:mt-6">
+          <div data-testid="models" data-state="loading">
+            <ModelGridSkeleton />
+          </div>
+        </PageBody>
+      ) : state.status === "ready" && state.data.length > 0 ? (
+        <PageBody className="mt-3 md:mt-6">
+          <ul
+            data-testid="models"
+            data-state="ready"
+            aria-label="Models"
+            className={MODEL_GRID}
+          >
+            {state.data.map((model) => (
+              <li key={model.person.username}>
+                <ModelTile model={model} />
+              </li>
+            ))}
+          </ul>
+        </PageBody>
+      ) : state.status === "ready" ? (
+        <PageState>
+          <div data-testid="models" data-state="empty">
+            <EmptyState
+              context="profile"
+              icon={Users}
+              title={
+                searching ? "No models match that search" : "No models yet"
+              }
+              line={
+                searching
+                  ? "Try a name, a city or a different word."
+                  : "Models who turn on their portfolio show up here."
+              }
+            />
+          </div>
+        </PageState>
+      ) : (
+        <PageState>
+          <div data-testid="models" data-state="error">
+            <ErrorState title="Couldn't load models" onRetry={reload} master />
+          </div>
+        </PageState>
+      )}
+    </AppPage>
+  );
+}

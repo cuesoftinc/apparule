@@ -31,12 +31,17 @@ import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_attendees_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_create_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_invite_inbox_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/event_invites_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_summary_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/my_events_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/my_tickets_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/ticket_tiers_screen.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
@@ -47,6 +52,10 @@ import 'package:apparule/src/features/measurements/presentation/vault_screen.dar
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
+import 'package:apparule/src/features/models/presentation/bookings_screen.dart';
+import 'package:apparule/src/features/models/presentation/model_editor_screen.dart';
+import 'package:apparule/src/features/models/presentation/model_profile_screen.dart';
+import 'package:apparule/src/features/models/presentation/models_screen.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
@@ -62,6 +71,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/profile/presentation/orders_badge_sync.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/profile/presentation/roles_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/reels/presentation/reel_details_screen.dart';
@@ -880,6 +890,66 @@ class EventCreateRoute extends GoRouteData with $EventCreateRoute {
       const EventCreateScreen();
 }
 
+@TypedGoRoute<MyEventsRoute>(path: '/events/mine')
+class MyEventsRoute extends GoRouteData with $MyEventsRoute {
+  const MyEventsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MyEventsScreen();
+}
+
+@TypedGoRoute<EventEditRoute>(path: '/events/:id/edit')
+class EventEditRoute extends GoRouteData with $EventEditRoute {
+  const EventEditRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      EventCreateScreen(editId: id);
+}
+
+@TypedGoRoute<EventTicketsRoute>(path: '/events/:id/tickets')
+class EventTicketsRoute extends GoRouteData with $EventTicketsRoute {
+  const EventTicketsRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      TicketTiersScreen(eventId: id);
+}
+
+@TypedGoRoute<EventInvitesRoute>(path: '/events/:id/invites')
+class EventInvitesRoute extends GoRouteData with $EventInvitesRoute {
+  const EventInvitesRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      EventInvitesScreen(eventId: id);
+}
+
+@TypedGoRoute<TicketsRoute>(path: '/tickets')
+class TicketsRoute extends GoRouteData with $TicketsRoute {
+  const TicketsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MyTicketsScreen();
+}
+
+@TypedGoRoute<EventInviteInboxRoute>(path: '/event-invites')
+class EventInviteInboxRoute extends GoRouteData with $EventInviteInboxRoute {
+  const EventInviteInboxRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const EventInviteInboxScreen();
+}
+
 @TypedGoRoute<EventRoute>(path: '/events/:id')
 class EventRoute extends GoRouteData with $EventRoute {
   const EventRoute({required this.id});
@@ -1051,4 +1121,51 @@ class AdAddBudgetRoute extends GoRouteData with $AdAddBudgetRoute {
     capability: Capability.buyPromotion,
     child: AdAddBudgetScreen(id: id),
   );
+}
+
+@TypedGoRoute<RolesSettingsRoute>(path: '/settings/roles')
+class RolesSettingsRoute extends GoRouteData with $RolesSettingsRoute {
+  const RolesSettingsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const RolesScreen();
+}
+
+@TypedGoRoute<ModelsRoute>(path: '/models')
+class ModelsRoute extends GoRouteData with $ModelsRoute {
+  const ModelsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ModelsScreen();
+}
+
+@TypedGoRoute<ModelEditRoute>(path: '/models/edit')
+class ModelEditRoute extends GoRouteData with $ModelEditRoute {
+  const ModelEditRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ModelEditorScreen();
+}
+
+@TypedGoRoute<ModelRoute>(path: '/models/:username')
+class ModelRoute extends GoRouteData with $ModelRoute {
+  const ModelRoute({required this.username});
+
+  final String username;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ModelProfileScreen(username: username);
+}
+
+@TypedGoRoute<BookingsRoute>(path: '/bookings')
+class BookingsRoute extends GoRouteData with $BookingsRoute {
+  const BookingsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const BookingsScreen();
 }

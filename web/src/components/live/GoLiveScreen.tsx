@@ -17,6 +17,7 @@ import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
+import { hostingAccess } from "@/controllers/use-events";
 import { useGoLive, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
@@ -190,9 +191,8 @@ export function GoLiveScreen() {
   const [missingTitle, setMissingTitle] = useState(false);
   const [picking, setPicking] = useState(false);
 
-  const allowed =
-    account?.designer.enabled === true && account.age_band !== "13_17";
-  if (!allowed) {
+  const access = hostingAccess(account);
+  if (access !== "allowed") {
     return (
       <CreatorPage testId="go-live" state="denied" title="Go Live">
         <PageState>
@@ -200,8 +200,16 @@ export function GoLiveScreen() {
             bodyClassName="max-w-[280px]"
             kind="denied"
             icon={Radio}
-            title="Live is for designers"
-            body="Designer accounts aged 18 and over can go live. You can still watch and comment."
+            title={
+              access === "minor"
+                ? "Live is for accounts aged 18 and over"
+                : "Live is for designers and organisers"
+            }
+            body={
+              access === "minor"
+                ? "You can still watch and comment."
+                : "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment."
+            }
             actionLabel="Browse Runways"
             actionHref="/dashboard/live"
           />
@@ -235,7 +243,7 @@ export function GoLiveScreen() {
         }
       : failure === "denied"
         ? {
-            title: "Live is for designers aged 18 and over",
+            title: "Live is for designers and organisers aged 18 and over",
             body: "Your account can't go live.",
           }
         : failure === "failed"

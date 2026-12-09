@@ -261,7 +261,9 @@ type Capabilities struct {
 type Stripe struct {
 	SecretKey     string
 	WebhookSecret string
-	APIBase       string
+	// ConnectWebhookSecret signs the endpoint that receives connected-account events (account.updated).
+	ConnectWebhookSecret string
+	APIBase              string
 	// ConnectRecipientAgreement opens designers' Connect accounts under
 	// Stripe's recipient service agreement, which cross-border payouts need
 	// when the platform is in another region than the designer.
@@ -364,9 +366,10 @@ func Load() (*Config, error) {
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
 			Stripe: Stripe{
-				SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
-				WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
-				APIBase:       strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+				SecretKey:            strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+				WebhookSecret:        strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+				ConnectWebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_CONNECT_WEBHOOK_SECRET")),
+				APIBase:              strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
 
 				ConnectRecipientAgreement: os.Getenv("STRIPE_CONNECT_RECIPIENT_AGREEMENT") == "true",
 			},

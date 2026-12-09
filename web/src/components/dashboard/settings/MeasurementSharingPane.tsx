@@ -53,7 +53,7 @@ export function MeasurementSharingPane() {
     } catch (e) {
       setFormError(
         e instanceof ApiError && e.code === "minor_cannot_share"
-          ? "Sharing measurements with a designer is for accounts aged 18 and over."
+          ? "Answer the age question before sharing measurements with a designer."
           : e instanceof ApiError && e.status === 422
             ? "No designer has that username."
             : "Couldn’t share — try again.",

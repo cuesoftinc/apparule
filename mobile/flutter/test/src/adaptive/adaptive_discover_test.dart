@@ -114,13 +114,12 @@ void main() {
             )
             .first;
         final position = tester.state<ScrollableState>(scrollable).position;
-        await tester.drag(
-          find.byType(ReelGridTile).first,
-          const Offset(0, -300),
-        );
+        // The rows above the grid fill the first screen: the page takes the
+        // drag, not a tile.
+        final scroller = find.byType(CustomScrollView);
+        await tester.drag(scroller, const Offset(0, -300));
         await tester.pump();
         expect(position.pixels, greaterThan(250));
-        final scroller = find.byType(CustomScrollView);
         await tester.fling(scroller, const Offset(0, -600), 3000);
         await tester.pumpAndSettle();
         expect(position.pixels, greaterThan(500));
@@ -183,6 +182,8 @@ void main() {
         tester,
       ) async {
         await _open(tester, frame.window);
+        await tester.ensureVisible(find.byType(ReelGridTile).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(ReelGridTile).first);
         await tester.pumpAndSettle();
         expect(find.byType(PostDetailScreen), findsOneWidget);

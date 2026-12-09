@@ -41,6 +41,7 @@ import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
 import { MockApiError } from "./http";
+import { modelTagsFor } from "./model-tags";
 import {
   addressError,
   defaultCustoms,
@@ -556,8 +557,10 @@ export class MockStore {
   }
 
   private viewPost(post: Post, viewerId: string): Post {
+    const modelTags = modelTagsFor(post.id);
     return {
       ...deepClone(post),
+      ...(modelTags.length > 0 ? { model_tags: deepClone(modelTags) } : {}),
       liked: this.likes.has(`${viewerId}:${post.id}`),
       saved: this.saves.has(`${viewerId}:${post.id}`),
       save_count:

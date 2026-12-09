@@ -26,7 +26,7 @@ export function CaptureFlow({
   initialHeightCm,
   onHeightChosen,
   onEnterManually,
-  clientName,
+  clientName: clientFullName,
 }: {
   /** A designer capturing for a client: the cards name the client. */
   clientName?: string;
@@ -110,6 +110,7 @@ export function CaptureFlow({
       });
   };
 
+  const clientName = clientFullName?.trim().split(/\s+/)[0] || undefined;
   const failedPoses = capture.qcFailure?.poses ?? [];
   const shown: Photos = {
     front: failedPoses.includes("front") ? null : photos.front,
@@ -145,12 +146,14 @@ export function CaptureFlow({
       <CheckingDialog
         open={stage === "checking"}
         onOpenChange={(open) => (open ? undefined : close())}
+        who={clientName}
         previewUrl={capture.previewUrl}
         safetyStarting={capture.safetyStarting}
       />
       <UploadErrorDialog
         open={stage === "error"}
         onOpenChange={(open) => (open ? undefined : close())}
+        who={clientName}
         problem={capture.problem ?? { kind: "network" }}
         onEnterManually={() => {
           close();

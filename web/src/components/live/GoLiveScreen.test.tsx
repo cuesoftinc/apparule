@@ -67,7 +67,9 @@ describe("GoLiveScreen", () => {
   it("is for designers aged 18 and over", () => {
     account.current = { username: "kiki", designer: { enabled: false } };
     render(<GoLiveScreen />);
-    expect(screen.getByText("Live is for designers")).toBeVisible();
+    expect(
+      screen.getByText("Live is for designers and organisers"),
+    ).toBeVisible();
     expectGlyph(document.body, Radio);
     expect(
       screen.getByRole("link", { name: "Browse Runways" }),
@@ -82,7 +84,35 @@ describe("GoLiveScreen", () => {
       age_band: "13_17",
     };
     render(<GoLiveScreen />);
-    expect(screen.getByText("Live is for designers")).toBeVisible();
+    expect(
+      screen.getByText("Live is for accounts aged 18 and over"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Go Live" })).toBeNull();
+  });
+
+  it("an organiser aged 18 and over can go live without a designer account", () => {
+    account.current = {
+      username: "org",
+      designer: { enabled: false },
+      roles: ["organiser"],
+      age_band: "18_plus",
+    };
+    render(<GoLiveScreen />);
+    expect(screen.getByRole("button", { name: "Go Live" })).toBeVisible();
+  });
+
+  it("an organiser under 18 is held back with a quiet explanation", () => {
+    account.current = {
+      username: "org",
+      designer: { enabled: false },
+      roles: ["organiser"],
+      age_band: "13_17",
+    };
+    render(<GoLiveScreen />);
+    expect(
+      screen.getByText("Live is for accounts aged 18 and over"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Go Live" })).toBeNull();
   });
 
   it("draws the preview with Flip camera, the fields and the stream limits", () => {
@@ -196,7 +226,7 @@ describe("GoLiveScreen", () => {
     await user.type(screen.getByLabelText("Title"), "Fittings");
     await user.click(screen.getByRole("button", { name: "Go Live" }));
     expect(await screen.findByTestId("go-live-problem")).toHaveTextContent(
-      "Live is for designers aged 18 and over",
+      "Live is for designers and organisers aged 18 and over",
     );
   });
 });

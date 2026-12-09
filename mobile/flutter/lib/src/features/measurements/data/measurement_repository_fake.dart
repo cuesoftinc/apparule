@@ -6,6 +6,7 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_qc.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -150,7 +151,10 @@ class MeasurementRepositoryFake
   Future<CaptureSampleCatalog> _ensureCatalog() async {
     if (_catalog case final catalog?) return catalog;
     try {
-      return _catalog = await CaptureSampleCatalog.load(bundle: _bundle);
+      return _catalog = await CaptureSampleCatalog.load(
+        asset: captureSamplesAsset,
+        bundle: _bundle,
+      );
       // Missing-asset FlutterError, as in _ensureVault: no dev seed in
       // the bundle (prod flavor) → every capture evaluates as the
       // passing defaults.
