@@ -100,7 +100,7 @@ func (s *Services) checkoutDrift(ctx context.Context, tx pgx.Tx, o *repository.O
 	if sh != nil {
 		rate = sh.Selected
 	}
-	if rate != nil && rate.AmountCents != shippingPaid {
+	if rate != nil && rate.Total() != shippingPaid {
 		return "shipping_changed", nil
 	}
 	fp, err := repository.AttemptFingerprint(ctx, tx, *m.Reference)
@@ -238,13 +238,22 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if !international {
 		customs = []shipping.Item{}
 	}
-	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international})
+	// Every parcel is insured at its declared value (R58): the customs total, or the price of the garment at home.
+	insured := *o.QuoteCents
+	if international {
+		insured = 0
+		for _, it := range customs {
+			insured += it.DeclaredCents * int64(it.Quantity)
+		}
+	}
+	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured})
 	if err != nil {
 		return nil, shippingFailure(ctx, "quote", err)
 	}
 	usable := rates[:0]
 	for _, r := range rates {
-		if r.Currency == o.Currency && r.AmountCents > 0 {
+		// A rate that cannot insure the parcel at its declared value is no rate (R58).
+		if r.Currency == o.Currency && r.AmountCents > 0 && r.InsuredCents == insured && r.InsuranceCents >= 0 {
 			usable = append(usable, r)
 		}
 	}
@@ -309,12 +318,29 @@ func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID 
 	})
 }
 
+// repriceBefore is called as the designer changes what a quote was priced for:
+// while the order still waits for payment the rates and the shopper's choice
+// are dropped, so they are quoted again for the new parcel and insured value;
+// a checkout in flight blocks the change.
+func (s *Services) repriceBefore(ctx context.Context, tx pgx.Tx, o *repository.OrderRow) error {
+	if o.Status != "quoted" {
+		return nil
+	}
+	if err := s.releaseHold(ctx, tx, o); err != nil {
+		return err
+	}
+	return repository.InvalidateRates(ctx, tx, o.ID)
+}
+
 // SetShippingParcel lets the designer correct the parcel the estimate guessed.
 func (s *Services) SetShippingParcel(ctx context.Context, p *Principal, id string, parcel shipping.Parcel) (*model.Order, error) {
 	if errs := shipping.ValidateParcel(parcel); len(errs) > 0 {
 		return nil, fieldsInvalid("parcel_invalid", "The parcel needs fixing", errs)
 	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		if err := s.repriceBefore(ctx, tx, o); err != nil {
+			return err
+		}
 		return repository.SetParcel(ctx, tx, o.ID, parcel)
 	})
 }
@@ -333,6 +359,9 @@ func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id stri
 		}
 		if sh == nil {
 			return conflict("shipping_not_quoted", "The shopper has not asked for shipping yet")
+		}
+		if err := s.repriceBefore(ctx, tx, o); err != nil {
+			return err
 		}
 		return repository.SetCustoms(ctx, tx, o.ID, items)
 	})
@@ -366,7 +395,7 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		return nil, invalidTransition(o.Status, "shipped")
 	}
 	// The label is only bought for the rate the shopper paid for.
-	if o.Payment == nil || o.Payment.State == "pending" || sh.Selected.AmountCents != o.Payment.ShippingCents {
+	if o.Payment == nil || o.Payment.State == "pending" || sh.Selected.Total() != o.Payment.ShippingCents {
 		return nil, conflict("shipping_mismatch", "The chosen shipping does not match what was paid")
 	}
 	if sh.TrackingNumber != nil { // a label bought on an earlier try
@@ -395,7 +424,7 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		return &label, err
 	}
 	// A label that costs other than the rate paid books the difference.
-	if variance := label.CostCents - sh.Selected.AmountCents; variance != 0 {
+	if variance := label.CostCents - sh.Selected.Total(); variance != 0 {
 		err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 			return repository.BookShippingVariance(ctx, tx, id, o.Currency, variance)
 		})

@@ -39,7 +39,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.tracking, r.decline_reason, r.dispute_reason, r.dispute_detail, r.delivery, r.snapshot, r.snapshot_id,
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
-	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''), coalesce(pay.shipping_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
+	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''), coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -56,7 +56,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	var disputeDetail *string
 	var payID, payProvider, payState, payCurrency *string
 	var payAmount, payFee *int64
-	var payShipping int64
+	var payShipping, payInsurance int64
 	err := r.Scan(&o.ID, &o.OrderNumber, &postID, &o.Post.Caption, &o.PostThumbKey,
 		&o.Customer.ID, &o.Customer.Username, &o.Customer.AvatarURL,
 		&o.Designer.ID, &o.DesignerAccountID, &o.Designer.Username, &o.Designer.AvatarURL,
@@ -64,7 +64,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.Tracking, &o.DeclineReason, &disputeReason, &disputeDetail, &delivery, &snapshot, &snapshotID,
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
-		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry, &payShipping, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
+		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry, &payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -80,7 +80,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	}
 	if payID != nil {
 		o.Payment = &model.Payment{ID: *payID, RequestID: o.ID, Provider: *payProvider, State: *payState,
-			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee, ShippingCents: payShipping}
+			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee, ShippingCents: payShipping, InsuranceCents: payInsurance}
 	}
 	o.Events = []model.OrderEvent{}
 	return &o, nil

@@ -554,12 +554,15 @@ func orderLookup(ctx context.Context, tx pgx.Tx, reference string) (any, error) 
 	}
 	order := map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
 		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}
-	shipping, err := repository.PaymentAttemptShipping(ctx, tx, reference)
+	shipping, insurance, err := repository.PaymentAttemptShipping(ctx, tx, reference)
 	if err != nil {
 		return nil, err
 	}
 	if shipping > 0 {
 		order["shipping"] = money{Amount: shipping, Currency: currency}
+	}
+	if insurance > 0 {
+		order["insurance"] = money{Amount: insurance, Currency: currency}
 	}
 	return order, nil
 }

@@ -108,8 +108,8 @@ func TestShippingQuoteChooseAndPayAddsShippingToTheCharge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	total := 70_000 + rate.AmountCents
-	if c := paid.Checkout; c.AmountCents != total || c.ShippingCents != rate.AmountCents {
+	total := 70_000 + rate.Total()
+	if c := paid.Checkout; c.AmountCents != total || c.ShippingCents != rate.Total() || c.InsuranceCents != rate.InsuranceCents {
 		t.Fatalf("checkout %+v want %d", c, total)
 	}
 
@@ -131,7 +131,7 @@ func TestShippingQuoteChooseAndPayAddsShippingToTheCharge(t *testing.T) {
 	order, _ := events[0]["order"].(map[string]any)
 	ship, _ := order["shipping"].(map[string]any)
 	pay, _ := order["payment"].(map[string]any)
-	if ship["amount"] != float64(rate.AmountCents) || pay["amount"] != float64(total) {
+	if ship["amount"] != float64(rate.Total()) || pay["amount"] != float64(total) {
 		t.Fatalf("order handed to commerce: %v", order)
 	}
 }
@@ -413,7 +413,7 @@ func TestAbandonedCheckoutReleasesTheRateAndAddress(t *testing.T) {
 	}
 	// Paying again takes the hold back, at the new rate.
 	again, err := e.s.Pay(ctx, r.customer, id)
-	if err != nil || again.Checkout.ShippingCents != q.Shipping.Rates[0].AmountCents {
+	if err != nil || again.Checkout.ShippingCents != q.Shipping.Rates[0].Total() {
 		t.Fatalf("pay again: %v %+v", err, again.Checkout)
 	}
 	locked("a new checkout")
@@ -651,5 +651,104 @@ func TestDeletingAnAccountScrubsTheShipmentsOfItsKeptOrders(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// R57 and R58: the shopper pays the carrier's rate exactly, and every parcel
+// is insured at its declared value, the premium added to shipping at checkout.
+func TestEveryParcelIsInsuredAtItsDeclaredValueAndTheRateCarriesNoMargin(t *testing.T) {
+	e, r := newShipRig(t, "shipi")
+	ctx := context.Background()
+	id := r.order.ID
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	q, err := e.s.ShippingQuotes(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The declared value is the customs total, 70 000 here; the fake insures at 1.5 %.
+	for _, rate := range q.Shipping.Rates {
+		if rate.InsuredCents != 70_000 || rate.InsuranceCents != 1_050 {
+			t.Fatalf("%s: insured %d for %d", rate.Service, rate.InsuredCents, rate.InsuranceCents)
+		}
+	}
+	// What the carrier quotes is what the shopper is charged: no margin on top.
+	carrier, _ := r.fake.Quote(ctx, shipping.QuoteRequest{From: q.Shipping.ShipFrom, To: q.Shipping.ShipTo, Parcel: q.Shipping.Parcel, Currency: "NGN", International: true, InsuredCents: 70_000})
+	rate := q.Shipping.Rates[1]
+	if rate.AmountCents != carrier[1].AmountCents || rate.InsuranceCents != carrier[1].InsuranceCents {
+		t.Fatalf("a margin was added: %+v against the carrier's %+v", rate, carrier[1])
+	}
+	if _, err := e.s.SelectShipping(ctx, r.customer, id, rate.ID); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := e.s.Pay(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := paid.Checkout
+	if c.ShippingCents != carrier[1].AmountCents+carrier[1].InsuranceCents || c.InsuranceCents != 1_050 || c.AmountCents != 70_000+c.ShippingCents {
+		t.Fatalf("checkout %+v", c)
+	}
+	// Commerce is told the insurance inside the shipping.
+	r.stubPay(t, e, c.Reference)
+	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	order, _ := events[0]["order"].(map[string]any)
+	ins, _ := order["insurance"].(map[string]any)
+	if ins["amount"] != float64(1_050) {
+		t.Fatalf("order handed to commerce: %v", order)
+	}
+}
+
+func TestACarrierThatCannotInsureAtTheDeclaredValueHasNoRate(t *testing.T) {
+	e, r := newShipRig(t, "shipin")
+	ctx := context.Background()
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	r.fake.InsuredAt = 1 // quotes cover 1 minor unit, not the declared value
+	if _, err := e.s.ShippingQuotes(ctx, r.customer, r.order.ID); code(err) != "no_rates" {
+		t.Fatalf("an under-insured rate was offered: %v", err)
+	}
+}
+
+func TestChangingTheParcelOrTheDeclaredValueQuotesAgain(t *testing.T) {
+	e, r := newShipRig(t, "shipre")
+	ctx := context.Background()
+	id := r.order.ID
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	q, _ := e.s.ShippingQuotes(ctx, r.customer, id)
+	if _, err := e.s.SelectShipping(ctx, r.customer, id, q.Shipping.Rates[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	lines := []shipping.Item{{Description: "Aso Oke agbada set", HSCode: "621139", OriginCountry: "NG", Quantity: 1, DeclaredCents: 100_000}}
+	got, err := e.s.SetShippingCustoms(ctx, r.designer, id, lines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Shipping.Selected != nil || len(got.Shipping.Rates) != 0 {
+		t.Fatalf("the old choice survived a change of declared value: %+v", got.Shipping)
+	}
+	if _, err := e.s.Pay(ctx, r.customer, id); code(err) != "shipping_required" {
+		t.Fatalf("paying on a dropped quote: %v", err)
+	}
+	again, err := e.s.ShippingQuotes(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rate := again.Shipping.Rates[1]; rate.InsuredCents != 100_000 || rate.InsuranceCents != 1_500 {
+		t.Fatalf("insured at the new declared value: %+v", rate)
+	}
+	// A checkout in flight blocks the change.
+	if _, err := e.s.SelectShipping(ctx, r.customer, id, again.Shipping.Rates[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Pay(ctx, r.customer, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.SetShippingParcel(ctx, r.designer, id, shipping.Parcel{GarmentType: "dress", WeightG: 900, LengthCM: 40, WidthCM: 30, HeightCM: 8}); code(err) != "payment_in_progress" {
+		t.Fatalf("a parcel change during checkout: %v", err)
 	}
 }

@@ -456,6 +456,8 @@ type Payment struct {
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
 	// ShippingCents is the part of AmountCents that paid shipping; the designer's fee and payout never touch it.
 	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insured the parcel (R58).
+	InsuranceCents int64 `json:"insurance_cents"`
 }
 
 type Party struct {
@@ -514,10 +516,12 @@ type Checkout struct {
 	AmountCents int64  `json:"amount_cents"`
 	Currency    string `json:"currency"`
 	// ShippingCents is the part of AmountCents that pays shipping.
-	ShippingCents int64  `json:"shipping_cents"`
-	Email         string `json:"email"`
-	PublicKey     string `json:"public_key"`
-	URL           string `json:"url,omitempty"`
+	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insures the parcel at its declared value (R58).
+	InsuranceCents int64  `json:"insurance_cents"`
+	Email          string `json:"email"`
+	PublicKey      string `json:"public_key"`
+	URL            string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {

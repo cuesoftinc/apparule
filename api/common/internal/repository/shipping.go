@@ -201,19 +201,19 @@ func TouchShipment(ctx context.Context, tx pgx.Tx, requestID string) error {
 
 // SetPaymentShipping records the shipping inside a checkout, on the attempt
 // and on the pending payment.
-func SetPaymentShipping(ctx context.Context, tx pgx.Tx, requestID, reference string, cents int64) error {
-	if _, err := tx.Exec(ctx, `UPDATE payment_attempt SET shipping_cents = $2 WHERE reference = $1`, reference, cents); err != nil {
+func SetPaymentShipping(ctx context.Context, tx pgx.Tx, requestID, reference string, cents, insurance int64) error {
+	if _, err := tx.Exec(ctx, `UPDATE payment_attempt SET shipping_cents = $2, insurance_cents = $3 WHERE reference = $1`, reference, cents, insurance); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `UPDATE payment SET shipping_cents = $2 WHERE request_id = $1 AND state = 'pending'`, requestID, cents)
+	_, err := tx.Exec(ctx, `UPDATE payment SET shipping_cents = $2, insurance_cents = $3 WHERE request_id = $1 AND state = 'pending'`, requestID, cents, insurance)
 	return err
 }
 
-// PaymentAttemptShipping is the shipping inside the checkout a reference started.
-func PaymentAttemptShipping(ctx context.Context, tx pgx.Tx, reference string) (int64, error) {
-	var n int64
-	err := tx.QueryRow(ctx, `SELECT shipping_cents FROM payment_attempt WHERE reference = $1`, reference).Scan(&n)
-	return n, translate(err)
+// PaymentAttemptShipping is the shipping, and the insurance inside it, of the
+// checkout a reference started.
+func PaymentAttemptShipping(ctx context.Context, tx pgx.Tx, reference string) (shipping, insurance int64, err error) {
+	err = tx.QueryRow(ctx, `SELECT shipping_cents, insurance_cents FROM payment_attempt WHERE reference = $1`, reference).Scan(&shipping, &insurance)
+	return shipping, insurance, translate(err)
 }
 
 // ShipFromOfOrder reads the pickup address of an order's designer; the shopper
@@ -326,4 +326,12 @@ func AttemptFingerprint(ctx context.Context, tx pgx.Tx, reference string) (strin
 		return "", translate(err)
 	}
 	return *fp, translate(err)
+}
+
+// InvalidateRates drops the quoted rates and the shopper's choice: what they
+// were priced for (the parcel, the declared value to insure) has changed.
+func InvalidateRates(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE shipment SET rates = '[]', selected = NULL, status = 'quoted', updated_at = now()
+		WHERE request_id = $1 AND status IN ('quoted', 'selected')`, requestID)
+	return err
 }

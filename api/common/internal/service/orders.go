@@ -368,6 +368,9 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	if o.Payment != nil && o.Payment.ShippingCents > 0 {
 		msg["shipping"] = money{Amount: o.Payment.ShippingCents, Currency: o.Currency}
 	}
+	if o.Payment != nil && o.Payment.InsuranceCents > 0 {
+		msg["insurance"] = money{Amount: o.Payment.InsuranceCents, Currency: o.Currency}
+	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
@@ -502,7 +505,7 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		if provider == "" {
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
-		var shipCents int64
+		var shipCents, insuranceCents int64
 		if s.Shipping != nil {
 			sh, err := repository.GetShipment(ctx, tx, o.ID)
 			if err != nil {
@@ -514,7 +517,7 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 			if !s.Now().Before(sh.Selected.ExpiresAt) || sh.Selected.Currency != o.Currency {
 				return conflict("shipping_expired", "That shipping price has expired; get new quotes")
 			}
-			shipCents = sh.Selected.AmountCents
+			shipCents, insuranceCents = sh.Selected.Total(), sh.Selected.InsuranceCents
 		}
 		total := *o.QuoteCents + shipCents
 		attempts, err := repository.CountPaymentAttempts(ctx, tx, o.ID)
@@ -527,7 +530,7 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		if err != nil {
 			return err
 		}
-		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents); err != nil {
+		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents, insuranceCents); err != nil {
 			return err
 		}
 		var chosen *shipping.Rate
@@ -542,7 +545,7 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 			return err
 		}
 		orderNumber = o.OrderNumber
-		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: total, ShippingCents: shipCents, Currency: o.Currency, Email: p.Email}
+		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: total, ShippingCents: shipCents, InsuranceCents: insuranceCents, Currency: o.Currency, Email: p.Email}
 		if provider == "paystack" {
 			checkout.PublicKey = s.Config.Paystack.PublicKey
 		}

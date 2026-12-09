@@ -56,10 +56,14 @@ type Item struct {
 }
 
 type Rate struct {
-	ID             string    `json:"id"`
-	Carrier        string    `json:"carrier"`
-	Service        string    `json:"service"`
-	AmountCents    int64     `json:"amount_cents"`
+	ID      string `json:"id"`
+	Carrier string `json:"carrier"`
+	Service string `json:"service"`
+	// AmountCents is the carrier's transport rate exactly: no margin is added (R57).
+	AmountCents int64 `json:"amount_cents"`
+	// InsuranceCents is the carrier's price to insure the parcel at InsuredCents (R58).
+	InsuranceCents int64     `json:"insurance_cents"`
+	InsuredCents   int64     `json:"insured_cents"`
 	Currency       string    `json:"currency"`
 	EtaMinDays     int       `json:"eta_min_days"`
 	EtaMaxDays     int       `json:"eta_max_days"`
@@ -75,7 +79,12 @@ type Event struct {
 	OccurredAt  time.Time `json:"occurred_at"`
 }
 
+// Total is what the shopper pays the carrier through us: transport and insurance.
+func (r Rate) Total() int64 { return r.AmountCents + r.InsuranceCents }
+
 type QuoteRequest struct {
+	// InsuredCents is the value every parcel is insured at: its declared value (R58).
+	InsuredCents  int64
 	From, To      Address
 	Parcel        Parcel
 	Customs       []Item

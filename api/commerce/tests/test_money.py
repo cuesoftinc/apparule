@@ -584,3 +584,44 @@ def test_the_contract_carries_shipping_and_refuses_a_negative_amount(contract):
     event = _event()
     event["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
     contract.validate_data(topics.PROVIDER_EVENT, event)
+
+
+INSURANCE = 60_000
+
+
+async def test_insurance_is_booked_apart_from_the_carrier_rate_and_never_reaches_the_designer(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    msg = _with_shipping(_delivered())
+    msg["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    ledger = {line["account"]: line["amount"] for line in out["ledger"]}
+    assert ledger == {
+        "escrow": -4_500_000,
+        "designer_payable": 3_600_000,
+        "platform_fee": 400_000,
+        "shipping_payable": SHIPPING - INSURANCE,
+        "insurance_payable": INSURANCE,
+    }
+    assert sum(ledger.values()) == 0 and fake.calls[0][2]["amount"] == 3_600_000
+
+
+async def test_insurance_larger_than_shipping_is_refused():
+    msg = _with_shipping(_delivered())
+    msg["insurance"] = {"amount": SHIPPING + 1, "currency": "NGN"}
+    with pytest.raises(ValueError):
+        await Movements(FakePaystack({}).client(), FEE).on_transition(msg)
+
+
+def test_the_contract_carries_insurance_and_refuses_a_negative_amount(contract):
+    from contract import ContractError
+
+    good = _with_shipping(_delivered())
+    good["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    contract.validate_data(topics.ORDERS_TRANSITION, good)
+    with pytest.raises(ContractError):
+        contract.validate_data(topics.ORDERS_TRANSITION, good | {"insurance": {"amount": -1, "currency": "NGN"}})
+    event = _event()
+    event["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    event["order"]["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    contract.validate_data(topics.PROVIDER_EVENT, event)

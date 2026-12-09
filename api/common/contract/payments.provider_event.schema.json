@@ -48,6 +48,7 @@
         "status": { "$ref": "defs.schema.json#/$defs/order_status" },
         "quote": { "$ref": "defs.schema.json#/$defs/money" },
         "payment": { "$ref": "defs.schema.json#/$defs/money", "description": "The amount the checkout for this reference was started with, shipping included; a charge settles only against it." },
+        "insurance": { "$ref": "defs.schema.json#/$defs/money_any", "description": "The insurance inside shipping (R58)." },
         "shipping": { "$ref": "defs.schema.json#/$defs/money", "description": "The shipping inside payment (R48); the platform fee is a share of payment minus shipping." },
         "reference": { "type": "string", "description": "The order's current checkout reference; lets commerce reject an event from a superseded checkout." },
         "provider_ref": { "type": "string", "description": "Paystack transaction ID already stored on a paid order, used to ignore its late duplicate webhook." }

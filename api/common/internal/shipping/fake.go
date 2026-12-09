@@ -21,6 +21,8 @@ type Fake struct {
 	// LabelCostDelta is added to the rate when a label is bought, as a carrier
 	// reweigh or surcharge would.
 	LabelCostDelta int64
+	// InsuredAt, when set, is the value the fake can insure parcels at, whatever was asked.
+	InsuredAt int64
 	// FailQuote, when set, makes Quote return it.
 	FailQuote error
 	Now       func() time.Time
@@ -78,9 +80,15 @@ func (f *Fake) Quote(_ context.Context, q QuoteRequest) ([]Rate, error) {
 	now := f.Now().UTC()
 	price := func(factor float64) int64 { return int64(float64(usd) * factor * mult) }
 	exp := now.Add(24 * time.Hour)
+	// The fake carrier insures at 1.5 % of the declared value, with the cost of its own ceiling.
+	insured := q.InsuredCents
+	if f.InsuredAt != 0 {
+		insured = f.InsuredAt
+	}
+	insure := func() int64 { return insured * 15 / 1000 }
 	return []Rate{
-		{ID: "fake-" + class + "-express", Carrier: "fake", Service: "Express", AmountCents: price(1.6), Currency: q.Currency, EtaMinDays: max(1, lo-2), EtaMaxDays: max(2, hi-3), ExpiresAt: exp},
-		{ID: "fake-" + class + "-standard", Carrier: "fake", Service: "Standard", AmountCents: price(1), Currency: q.Currency, EtaMinDays: lo, EtaMaxDays: hi, ExpiresAt: exp},
+		{ID: "fake-" + class + "-express", Carrier: "fake", Service: "Express", AmountCents: price(1.6), InsuranceCents: insure(), InsuredCents: insured, Currency: q.Currency, EtaMinDays: max(1, lo-2), EtaMaxDays: max(2, hi-3), ExpiresAt: exp},
+		{ID: "fake-" + class + "-standard", Carrier: "fake", Service: "Standard", AmountCents: price(1), InsuranceCents: insure(), InsuredCents: insured, Currency: q.Currency, EtaMinDays: lo, EtaMaxDays: hi, ExpiresAt: exp},
 	}, nil
 }
 
@@ -95,7 +103,7 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	}
 	sum := sha256.Sum256([]byte(l.Reference))
 	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
-	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.AmountCents + f.LabelCostDelta}
+	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.Total() + f.LabelCostDelta}
 	f.bought[l.Reference] = label
 	return label, nil
 }
