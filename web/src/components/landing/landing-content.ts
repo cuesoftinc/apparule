@@ -85,6 +85,25 @@ export interface FeedPostContent {
   age?: string;
 }
 
+export const HERO_POST: FeedPostContent = {
+  designer: "Atelier Zainab",
+  place: "Abuja · Made to Measure",
+  handle: "@atelierzainab",
+  picture: "feed-ankara-dress",
+  position: "50% 30%",
+  alt: "A woman with braided hair in a strapless Ankara dress",
+  likes: "2.4k",
+  comments: "86",
+  reposts: "318",
+  shares: "142",
+  price: "£720",
+  aboutPrice: "about ₦1.2m",
+  caption:
+    "Atelier Zainab Strapless Ankara dress, cut to your measure and ready in three weeks… more",
+  commentsLink: "View all 86 comments",
+  age: "19 hours ago",
+};
+
 export const MARKET_POST: FeedPostContent = {
   designer: "Atelier Zainab",
   place: "Abuja · Made to Measure",
@@ -185,6 +204,15 @@ export interface DesignerContent {
   position?: string;
   alt: string;
 }
+
+export const HERO_DESIGNER: DesignerContent = {
+  name: "Kola Studio",
+  city: "Lagos",
+  speciality: "Occasion wear",
+  followers: "12.4k followers",
+  picture: "look-ankara-suit",
+  alt: "A man in a bright Ankara two-piece suit",
+};
 
 export const MARKET_DESIGNER: DesignerContent = {
   name: "Atelier Zainab",

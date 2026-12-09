@@ -6,6 +6,7 @@ export const LANDING_PICTURES = {
   "couple-agbada": [960, 1200],
   "designer-atelier": [960, 1200],
   "designer-red-gele": [960, 683],
+  "feed-ankara-dress": [960, 1445],
   "gele-portrait": [960, 1440],
   "look-ankara-suit": [960, 369],
   "look-kaftan": [960, 1440],
