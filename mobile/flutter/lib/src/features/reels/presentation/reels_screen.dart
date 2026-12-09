@@ -285,11 +285,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Future<void> _share(Reel reel) async {
+  Future<void> _share(Reel reel, BuildContext button) async {
     final messenger = ScaffoldMessenger.of(context);
     final copied = context.l10n.feedShareCopied;
     final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
-    final origin = shareOrigin(context);
+    final origin = shareOrigin(button);
     unawaited(_countShare(reel));
     try {
       await SharePlus.instance.share(
@@ -714,7 +714,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               );
             },
             onRepost: () => unawaited(_repost(reel)),
-            onShare: () => unawaited(_share(reel)),
+            onShare: (button) => unawaited(_share(reel, button)),
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
