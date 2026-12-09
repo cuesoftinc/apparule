@@ -83,10 +83,7 @@ void main() {
     await boot(tester, notificationRepository: repository);
 
     // The unread quote dots the Messages tab from boot.
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Messages')).value,
-      'unread',
-    );
+    expect(find.bySemanticsLabel('Messages, unread'), findsOneWidget);
 
     await openNotifications(tester);
     // The loaded visit still shows its unread rows; the repository —

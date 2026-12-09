@@ -47,9 +47,12 @@ import 'package:share_plus/share_plus.dart';
 /// the freshness eyebrow and read-out, one Measurement Row per metric (tap
 /// opens that metric's history sheet, the pencil corrects the latest value),
 /// the consent note with the rights links, and Retake and Share pinned
-/// below. History in the header opens the session list.
+/// below. History in the header opens the session list. [asTab] mounts it as
+/// the Measure tab's page (no Back) until the Measure tab's own screen lands.
 class VaultScreen extends ConsumerWidget {
-  const VaultScreen({super.key});
+  const VaultScreen({this.asTab = false, super.key});
+
+  final bool asTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,7 +73,7 @@ class VaultScreen extends ConsumerWidget {
         },
       ),
     );
-    final scaffold = page();
+    final scaffold = page(showBack: !asTab);
     // An expanded window draws the 3D body beside the measurements; a
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
@@ -90,7 +93,10 @@ class VaultScreen extends ConsumerWidget {
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,
-      primary: YourBodyScreen(onBack: () => _goBack(context)),
+      primary: YourBodyScreen(
+        showBack: !asTab,
+        onBack: () => _goBack(context),
+      ),
       secondary: page(showBack: false),
     );
   }

@@ -145,7 +145,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(profileViewModelProvider),
                   ),
-                  _ => const ProfileHeaderSkeleton(),
+                  _ => const ProfileHeaderSkeleton(shortcuts: true),
                 },
               ),
             ],
@@ -188,6 +188,12 @@ class _OwnBody extends ConsumerWidget {
           ),
         SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
         SliverToBoxAdapter(
+          child: YouShortcuts(
+            designer: state.designerEnabled,
+            onSaved: () => onTab(ProfileTab.looks),
+          ),
+        ),
+        SliverToBoxAdapter(
           child: ProfileTabs(
             selected: tab,
             onSelect: onTab,
@@ -227,8 +233,20 @@ class _OwnPanes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final own = state;
     return ProfilePanes(
+      shortcuts: true,
       header: header,
-      block: own == null ? null : _ownHeader(context, ref, own),
+      block: own == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _ownHeader(context, ref, own),
+                YouShortcuts(
+                  designer: own.designerEnabled,
+                  onSaved: () => onTab(ProfileTab.looks),
+                ),
+              ],
+            ),
       tabs: ProfileTabs(
         selected: tab,
         onSelect: onTab,

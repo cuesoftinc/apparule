@@ -143,6 +143,7 @@ export function FeedView() {
           <PhoneHomeHeader
             onCreate={chrome.openCreate}
             unread={chrome.unread}
+            messagesUnread={chrome.messagesUnread}
           />
           <FeedTabs
             tabs={TABS}

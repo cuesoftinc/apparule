@@ -223,7 +223,9 @@ describe("ReelHeader", () => {
   it("the plus opens the Create chooser through the shell", async () => {
     const openCreate = vi.fn();
     render(
-      <ShellChromeProvider value={{ openCreate, unread: false }}>
+      <ShellChromeProvider
+        value={{ openCreate, unread: false, messagesUnread: false }}
+      >
         <ReelHeader tab="reels" onTab={() => {}} showCreate />
       </ShellChromeProvider>,
     );

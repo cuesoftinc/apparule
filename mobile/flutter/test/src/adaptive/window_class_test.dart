@@ -32,14 +32,14 @@ void main() {
   group('AdaptiveMetrics', () {
     test('the rail pill measures match the frames', () {
       expect(AdaptiveMetrics.railWidth, 72);
-      expect(AdaptiveMetrics.railHeight, 408);
+      expect(AdaptiveMetrics.railHeight, 464);
       expect(AdaptiveMetrics.railInset, 23);
       expect(AdaptiveMetrics.railClearIos, 95);
       expect(AdaptiveMetrics.splitStart, 111);
       expect(
         AdaptiveMetrics.railPadding * 2 +
             AdaptiveMetrics.railItem +
-            AdaptiveMetrics.railPitch * 6,
+            AdaptiveMetrics.railPitch * 7,
         AdaptiveMetrics.railHeight,
       );
     });

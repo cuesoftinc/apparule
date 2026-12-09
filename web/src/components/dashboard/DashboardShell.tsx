@@ -61,15 +61,15 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname.startsWith("/dashboard/messages")) return "messages";
   if (pathname.startsWith("/dashboard/notifications")) return "notifications";
   if (pathname.startsWith("/dashboard/create")) return "create";
-  if (pathname.startsWith("/dashboard/orders")) return "orders";
-  if (pathname.startsWith("/dashboard/vault")) return "vault";
+  if (pathname.startsWith("/dashboard/vault")) return "measure";
   if (
+    pathname.startsWith("/dashboard/orders") ||
     pathname.startsWith("/dashboard/settings") ||
     pathname.startsWith("/dashboard/earnings") ||
     pathname.startsWith("/dashboard/designer") ||
     pathname.startsWith("/dashboard/admin")
   ) {
-    return "settings";
+    return "profile";
   }
   // The ads console and Under Review belong to your profile (pages.md D-7).
   if (
@@ -291,6 +291,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
         value={{
           openCreate: (anchor) => creators.openMenu(anchorOf(anchor)),
           unread: unreadCount > 0,
+          messagesUnread: ordersBadge > 0,
         }}
       >
         <main
@@ -308,7 +309,6 @@ function ShellFrame({ children }: { children: ReactNode }) {
           activeKey={
             pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
           }
-          messagesDot={ordersBadge > 0}
           hiddenKeys={reelsOn ? [] : ["reels"]}
           profileHref={
             account ? `/dashboard/${account.username}` : "/dashboard/profile"

@@ -102,7 +102,6 @@ void main() {
       authRepository: auth,
       ageConsentRepository: consent,
       preferences: <String, Object>{
-        'first_action_seen': true,
         AgeConsentRepositoryFake.doneKeyFor(_ada.uid): true,
       },
     );
@@ -148,7 +147,7 @@ void main() {
       reducedMotion: true,
       authRepository: auth,
       ageConsentRepository: _Unreadable(),
-      preferences: <String, Object>{'first_action_seen': true},
+      preferences: <String, Object>{},
     );
 
     await signIn(tester, auth, _ada);
@@ -165,7 +164,7 @@ void main() {
       reducedMotion: true,
       authRepository: auth,
       ageConsentRepository: _Unreadable(),
-      preferences: <String, Object>{'first_action_seen': true},
+      preferences: <String, Object>{},
     );
 
     expect(find.byType(AgeConsentScreen), findsNothing);

@@ -49,6 +49,7 @@ class AppHeader extends StatelessWidget {
     this.backLabel,
     this.trailing,
     this.trailingWidth = 80,
+    this.sideSlot = 44,
     this.platform,
     this.leading,
     this.center,
@@ -81,6 +82,11 @@ class AppHeader extends StatelessWidget {
   /// The inline header's two side slots are 80 px; a longer text action such
   /// as Receipts asks for more, on both sides, so the title stays centred.
   final double trailingWidth;
+
+  /// Home, Reels and Profile: the width of each side slot. Home asks for two
+  /// 44 px controls on the right (heart, messages) and keeps the wordmark
+  /// centred by giving the left slot the same width.
+  final double sideSlot;
   final AppPlatform? platform;
 
   /// Home and Reels: the left control (the create plus).
@@ -212,10 +218,10 @@ class AppHeader extends StatelessWidget {
       height: rowHeight,
       child: Row(
         children: <Widget>[
-          SizedBox(width: 44, child: lead),
+          SizedBox(width: sideSlot, child: lead),
           Expanded(child: Center(child: mid)),
           SizedBox(
-            width: 44,
+            width: sideSlot,
             child: Align(alignment: Alignment.centerRight, child: trailing),
           ),
         ],
