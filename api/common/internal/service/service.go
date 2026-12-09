@@ -23,6 +23,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 )
@@ -71,6 +72,8 @@ type Services struct {
 	Config  *config.Config
 	// Mailer sends the sign-in code; nil where no sender is configured.
 	Mailer mail.Sender
+	// SMS texts the phone sign-in code; nil until a provider is chosen.
+	SMS sms.Sender
 	// Apple revokes Apple authorizations on account deletion; nil where Apple
 	// sign-in is off.
 	Apple AppleRevoker

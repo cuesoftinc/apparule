@@ -7,6 +7,7 @@ export interface SignInProviders {
   google: boolean;
   apple: boolean;
   email: boolean;
+  phone: boolean;
 }
 
 /** TEST_MODE has no API: every method shows, as the mock account signs in with each. */
@@ -14,6 +15,7 @@ const TEST_MODE_PROVIDERS: SignInProviders = {
   google: true,
   apple: true,
   email: true,
+  phone: true,
 };
 
 /** An unreachable or unreadable API hides Apple and leaves the others as they are. */
@@ -21,6 +23,7 @@ const UNKNOWN_PROVIDERS: SignInProviders = {
   google: true,
   apple: false,
   email: true,
+  phone: false,
 };
 
 export const signInProviders = async ({
@@ -49,6 +52,7 @@ export const signInProviders = async ({
       google: body?.google !== false,
       apple: body?.apple === true,
       email: body?.email !== false,
+      phone: body?.phone === true,
     };
   } catch {
     return UNKNOWN_PROVIDERS;

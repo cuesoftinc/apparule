@@ -2015,6 +2015,8 @@ export class MockStore {
     input: {
       session_id: string;
       notes?: string;
+      fabric?: string;
+      colour?: string;
       budget_cents?: number;
       target_date?: string;
       delivery: CommissionRequest["delivery"];
@@ -2105,6 +2107,8 @@ export class MockStore {
       },
       status: "requested",
       notes: input.notes ?? "",
+      fabric: input.fabric ?? "",
+      colour: input.colour ?? "",
       budget_cents: input.budget_cents ?? null,
       quote_cents: null,
       currency: "NGN",

@@ -11,8 +11,17 @@ const requestEmailCode =
   vi.fn<(e: string) => Promise<EmailCodeRequestResult>>();
 const verifyEmailCode =
   vi.fn<(e: string, c: string) => Promise<SignInResult>>();
+const requestPhoneCode =
+  vi.fn<(p: string) => Promise<EmailCodeRequestResult>>();
+const verifyPhoneCode =
+  vi.fn<(p: string, c: string) => Promise<SignInResult>>();
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({ requestEmailCode, verifyEmailCode }),
+  useAuth: () => ({
+    requestEmailCode,
+    verifyEmailCode,
+    requestPhoneCode,
+    verifyPhoneCode,
+  }),
 }));
 
 beforeEach(() => {
@@ -152,5 +161,39 @@ describe("EmailCodeForm", () => {
       await screen.findByRole("button", { name: "Use a Different Email" }),
     );
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+  });
+
+  it("signs in by phone: number, texted code, a resend timer", async () => {
+    requestPhoneCode.mockResolvedValue({
+      ok: true,
+      expiresIn: 600,
+      resendAfter: 30,
+    });
+    verifyPhoneCode.mockResolvedValue({ ok: true } as SignInResult);
+    render(<EmailCodeForm channel="phone" />);
+    await userEvent.type(screen.getByLabelText("Phone number"), "0801");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Continue with Phone" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/country code/);
+    expect(requestPhoneCode).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText("Phone number"));
+    await userEvent.type(
+      screen.getByLabelText("Phone number"),
+      "+2348012345678",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Continue with Phone" }),
+    );
+    expect(requestPhoneCode).toHaveBeenCalledWith("+2348012345678", undefined);
+    expect(
+      await screen.findByRole("button", { name: /Send a New Code \(30s\)/ }),
+    ).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Six-digit code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await waitFor(() =>
+      expect(verifyPhoneCode).toHaveBeenCalledWith("+2348012345678", "123456"),
+    );
+    expect(verifyEmailCode).not.toHaveBeenCalled();
   });
 });

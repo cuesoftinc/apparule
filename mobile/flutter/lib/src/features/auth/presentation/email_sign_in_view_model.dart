@@ -19,14 +19,17 @@ class EmailSignInViewModel extends _$EmailSignInViewModel {
   /// Asks for a code to be emailed to [email]. The API answers the same for
   /// any address, so success never says whether an account exists. Returns
   /// whether a code was sent; the error state carries why not.
-  Future<bool> requestCode(String email) async {
+  Future<bool> requestCode(String email, {bool phone = false}) async {
     if (state.isLoading) return false;
     state = const AsyncLoading<void>();
     try {
-      final sent = await ref
-          .read(authRepositoryProvider)
-          .requestEmailCode(email);
-      ref.read(emailSignInDraftProvider.notifier).sent(email, sent);
+      final repository = ref.read(authRepositoryProvider);
+      final sent = phone
+          ? await repository.requestPhoneCode(email)
+          : await repository.requestEmailCode(email);
+      ref
+          .read(emailSignInDraftProvider.notifier)
+          .sent(email, sent, phone: phone);
       state = const AsyncData<void>(null);
       return true;
     } on AuthException catch (error, stackTrace) {
@@ -41,9 +44,12 @@ class EmailSignInViewModel extends _$EmailSignInViewModel {
     if (draft == null || state.isLoading) return;
     state = const AsyncLoading<void>();
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .verifyEmailCode(draft.address, code);
+      final repository = ref.read(authRepositoryProvider);
+      if (draft.phone) {
+        await repository.verifyPhoneCode(draft.address, code);
+      } else {
+        await repository.verifyEmailCode(draft.address, code);
+      }
       ref.read(emailSignInDraftProvider.notifier).clear();
       state = const AsyncData<void>(null);
     } on AuthException catch (error, stackTrace) {

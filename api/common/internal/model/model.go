@@ -449,6 +449,8 @@ type Order struct {
 	Designer      Party        `json:"designer"`
 	Status        string       `json:"status"`
 	Notes         string       `json:"notes"`
+	Fabric        string       `json:"fabric"`
+	Colour        string       `json:"colour"`
 	BudgetCents   *int64       `json:"budget_cents"`
 	QuoteCents    *int64       `json:"quote_cents"`
 	Currency      string       `json:"currency"`

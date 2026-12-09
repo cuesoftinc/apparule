@@ -164,8 +164,23 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     }
   }
 
-  void _order() {
+  Future<void> _order() async {
     if (widget.onOrder != null) return widget.onOrder!();
+    final look = ref.read(tryOnViewModelProvider(widget.postId)).value?.look;
+    if (look != null && look.hasOptions) {
+      try {
+        await ref
+            .read(tryOnRepositoryProvider)
+            .saveLook(
+              postId: widget.postId,
+              fabricId: _fabricId ?? look.initialFabricId,
+              colourId: _colourId ?? look.initialColourId,
+            );
+      } on Object {
+        // The order still opens with the look's own first choice.
+      }
+    }
+    if (!mounted) return;
     unawaited(RequestRoute(postId: widget.postId).push<void>(context));
   }
 

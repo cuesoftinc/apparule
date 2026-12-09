@@ -39,8 +39,11 @@ function stepper(extra = {}) {
     selectedSessionId: fixtureSession.id,
     setSelectedSessionId: vi.fn(),
     selectedSession: fixtureSession,
+    look: { fabrics: [], colours: [] },
     details: {
       notes: "",
+      fabric: "",
+      colour: "",
       budgetCents: null,
       targetDate: null,
       delivery: {

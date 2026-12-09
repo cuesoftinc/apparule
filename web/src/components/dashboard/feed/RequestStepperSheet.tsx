@@ -32,6 +32,8 @@ import {
 } from "@/controllers/use-request-stepper";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import type { LookOptions } from "@/models/repositories/orders-repo";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
@@ -126,6 +128,7 @@ export function RequestStepperSheet({
     selectedSession,
     details,
     setDetails,
+    look,
     staleWarning,
     budgetWarning,
     turnaroundWarning,
@@ -286,6 +289,7 @@ export function RequestStepperSheet({
             <DeliveryStep
               post={post}
               details={details}
+              look={look}
               setDetail={setDetail}
               budgetWarning={budgetWarning}
               turnaroundWarning={turnaroundWarning}
@@ -408,16 +412,48 @@ export function RequestStepperSheet({
   );
 }
 
+/** One of the look's own options, picked from designed chips. */
+function ChoiceRow({
+  label,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
+      <p className="text-micro text-text-2">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <Chip
+            key={option}
+            label={option}
+            kind={option === value ? "selected" : "default"}
+            aria-pressed={option === value}
+            onClick={() => onPick(option)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Step 2: underline fields, the way the Delivery and Notes frame draws them. */
 function DeliveryStep({
   post,
   details,
+  look,
   setDetail,
   budgetWarning,
   turnaroundWarning,
 }: {
   post: Post;
   details: StepperDetails;
+  look: LookOptions;
   setDetail: <K extends keyof StepperDetails>(
     key: K,
     value: StepperDetails[K],
@@ -436,6 +472,22 @@ function DeliveryStep({
       <h3 className="font-display text-body-lg font-bold text-text">
         {STEP_TITLES[1]}
       </h3>
+      {look.fabrics.length > 0 ? (
+        <ChoiceRow
+          label="Fabric"
+          options={look.fabrics}
+          value={details.fabric}
+          onPick={(v) => setDetail("fabric", v)}
+        />
+      ) : null}
+      {look.colours.length > 0 ? (
+        <ChoiceRow
+          label="Colour"
+          options={look.colours}
+          value={details.colour}
+          onPick={(v) => setDetail("colour", v)}
+        />
+      ) : null}
       <LineField label="Recipient Name">
         {({ id }) => (
           <input
