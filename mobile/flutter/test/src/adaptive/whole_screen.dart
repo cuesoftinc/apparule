@@ -148,7 +148,13 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
 /// ends there).
 typedef BlankRows = ({int rows, int top});
 
-bool _blankRow(Uint8List rgba, int width, int start, int y, List<int> grounds) {
+bool _blankRow(
+  Uint8List rgba,
+  int width,
+  int start,
+  int y,
+  List<int> grounds,
+) {
   var samples = 0;
   var other = 0;
   for (var x = start; x < width; x += 2) {
@@ -231,12 +237,12 @@ const int maxBlankRows = 200;
 /// [right] false leaves the right band to the caller: a page whose Figma
 /// master centres its detail in the pane checks that centring instead.
 ///
+/// [stream] marks the Home post feed (C121): ONE column at the feed's card
+/// width, centred, so each side may be blank by the margin plus what the
+/// column leaves of the region.
+///
 /// [rows] adds the inner band check; the You pages turn it on, other
 /// families once their pages are checked against it.
-///
-/// [stream] marks a stream read in order (C121): it is ONE column at the
-/// feed's card width, centred in the region, so each side may be blank by
-/// the margin plus what the column leaves of the region.
 Future<void> expectWholeScreen(
   WidgetTester tester, {
   String? reason,
