@@ -75,6 +75,23 @@ fit table say so. Inputs that are not numbers, are not positive or are outside 1
 drops that look swapped (a knee drop shorter than the thigh drop) or a kaftan hem above the waist raise `MeasureError`.
 The kaftan hem is mid-calf (`draft.kaftan_length`); trousers run straight from the thigh line.
 
+## Post to 3D (`tryon/post3d.py`, `service.py`)
+
+Every photo post, and every designer sketch, becomes a draped 3D garment (R4, R10); Try On then re-fits it to the shopper's body.
+
+| Stage | Where | Notes |
+| --- | --- | --- |
+| Read the picture into GarmentCode settings | an injected `read_design` (a vision model reads the photo against `ai-test/scripts/schema.py`'s parameter list) | `post3d.check_design` rejects unknown or out-of-range settings |
+| Pattern and box mesh | `tools/garment_box.py` (GarmentCode, needs cairo) | solves the hem to the floor; box meshes finer than 1.0 cm are the reliable ones |
+| Cloth drape | `tools/drape_warp.py` on the GPU host (NVIDIA Warp), about 5 to 10 minutes per garment on the MX250 | the host's CUDA setup is `env.sh` beside the GarmentCode checkout |
+| glb and saved drape | `post3d.write_glb`, `run_job` | the garment mesh and its material are both named `garment`; the apps retint that material |
+| Re-fit to a shopper | `service.py` `POST /v1/fit`, `post3d.transfer`, `gc_body.build`, `post3d.fit_phenotype` | the saved drape is moved onto the shopper's Anny body by displacement transfer, then lifted off the skin; the body comes from a phenotype fitted to height, bust, waist and hips |
+
+`tools/seed_garments.sh` builds the box meshes for `seed/designs/*.json`, the readings of 12 seeded posts (read by eye, not by the model).
+
+Limits: the drape is a transfer, not a new simulation, so a body far from the reference one (very different height) gets a plausible, not tailored, drape;
+GarmentCode has no outer robes, capes, lace or print, so those posts read as their nearest plain garment; the Kafka bridge that feeds `run_job` is not built yet.
+
 ## Limits
 
 - Drape is a lofted approximation of how the cloth hangs, with flutes in the mermaid flare. It
