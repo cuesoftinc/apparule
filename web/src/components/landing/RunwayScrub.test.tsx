@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunwayScrub } from "./RunwayScrub";
 import { RUNWAY_EVENTS } from "./runway-events";
 
-const EMERALD = RUNWAY_EVENTS.find((e) => e.id === "emerald")!.clip;
+const EMERALD = RUNWAY_EVENTS.find((e) => e.art === "emerald")!.clip;
 
 // the scroll position: the clip's start, where the time it should be at is the time it is at
 vi.mock("./scenes/sceneManager", async (original) => ({
@@ -67,7 +67,7 @@ describe("RunwayScrub", () => {
     notify([{ isIntersecting: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "/landing/runway/runway-scrub-480.webm",
+      `${EMERALD.dir}/${EMERALD.id}-480.webm`,
     );
     notify([{ isIntersecting: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);

@@ -1,8 +1,16 @@
-// The four sample runway shows of Fashion Weeks and Runways: each is a real-looking
-// event (generated pictures of its venue, front row, photographers' pit and backstage)
-// and the look that walks it, scrubbed by the scroll. To add a show, run
-// `make runway-scrub RUNWAY_SRC=<clip> RUNWAY_OUT=public/landing/events/<id>-walk`,
-// add its four pictures as `<id>-<venue|front|pit|backstage>.avif` and one entry here.
+// The real Nigerian fashion shows of Fashion Weeks and Runways, in calendar
+// order by their usual month (ruling R44; facts and sources in the handoff's
+// research/fashion-weeks-sources.md). Each show has the walk and the four
+// pictures (the runway, front row, photographers' pit, backstage) generated to
+// match its staging; none is a photograph of the show or of a real person. To
+// add a show, build its wide walk with `make runway-scrub RUNWAY_MODE=wide
+// RUNWAY_SRC=<16:9 clip> RUNWAY_OUT=<dir>/<art>-wide`, its portrait walk with the
+// same target at RUNWAY_MODE=crop on `<art>-wide-1080.mp4` (RUNWAY_OUT=<dir>/<art>-crop),
+// add its four pictures (`<art>-<venue|front|pit|backstage>.avif` at 600 by 400 and
+// `-full.avif` at 1600 by 1067), `<art>-still.avif` and `<art>-wide-still.avif`, upload
+// them to the media buckets with `make landing-media-upload` (see media.ts), list
+// them in public/landing/events/ASSET-LICENSES.md, and add one entry here.
+import { EVENTS_DIR } from "./media";
 import type { RunwayClip } from "./runway-clips";
 
 export type EventPictureKind = "venue" | "front" | "pit" | "backstage";
@@ -19,91 +27,188 @@ export const EVENT_PICTURES: readonly {
 
 export interface RunwayEvent {
   id: string;
+  /** The files' prefix under the media base's events folder (the walk, the still and the four pictures). */
+  art: string;
   name: string;
-  date: string;
+  /** The month the show usually runs, which is also the month of its next edition. */
+  month: string;
   city: string;
-  designer: string;
+  /** Only where a published source names it. */
+  venue?: string;
+  /** The generated look that walks. */
   look: string;
-  /** What the venue looks like, for the pictures' descriptions. */
-  venue: string;
+  /** Designers an organiser's own page lists for the show; omitted where none is published. */
+  designers?: string;
+  /** The portrait walk: the centre crop of the wide walk, for phones and portrait tablets. */
   clip: RunwayClip;
+  /** The 16:9 walk down the show's own runway: desktop and landscape tablets. */
+  wide: RunwayClip;
 }
 
 const SHAPE = { aspect: 720 / 1280, seconds: 10 } as const;
 
+function walk(art: string, name: string): RunwayClip {
+  return {
+    id: `${art}-crop`,
+    dir: EVENTS_DIR,
+    fashionWeek: name,
+    poster: `${EVENTS_DIR}/${art}-crop-first.avif`,
+    ...SHAPE,
+  };
+}
+
+const WIDE_SHAPE = { aspect: 16 / 9, seconds: 10 } as const;
+
+function wideWalk(art: string, name: string): RunwayClip {
+  return {
+    id: `${art}-wide`,
+    dir: EVENTS_DIR,
+    fashionWeek: name,
+    poster: `${EVENTS_DIR}/${art}-wide-first.avif`,
+    ...WIDE_SHAPE,
+  };
+}
+
 export const RUNWAY_EVENTS: readonly RunwayEvent[] = [
   {
-    id: "blue",
-    name: "Cobalt Couture Week",
-    date: "October 2027",
+    id: "egbaliganza",
+    art: "egba",
+    name: "Egbaliganza",
+    month: "March",
+    city: "Abeokuta",
+    venue: "Ake Palace grounds",
+    look: "Indigo Adire Blouse and Wrapper",
+    clip: walk("egba", "Egbaliganza"),
+    wide: wideWalk("egba", "Egbaliganza"),
+  },
+  {
+    id: "woven-threads",
+    art: "woven",
+    name: "Woven Threads",
+    month: "April",
     city: "Lagos",
-    designer: "Atelier Zainab",
-    look: "Blue Wax-Print Mermaid Gown",
-    venue: "a white runway between blush-pink drapes",
-    clip: {
-      id: "blue-walk",
-      dir: "/landing/events",
-      fashionWeek: "Cobalt Couture Week",
-      poster: "/landing/events/blue-walk-first.avif",
-      ...SHAPE,
-    },
+    venue: "Kofo Abayomi Street, Victoria Island",
+    look: "Hand-Woven Raffia and Aso-Oke Dress",
+    clip: walk("woven", "Woven Threads"),
+    wide: wideWalk("woven", "Woven Threads"),
   },
   {
-    id: "emerald",
-    name: "Emerald Hour Fashion Night",
-    date: "November 2027",
-    city: "Accra",
-    designer: "House of Adé",
-    look: "Emerald Lace Gown with Gold Corset",
-    venue: "a polished wood runway in a dark hall with warm spotlights",
-    clip: {
-      id: "runway-scrub",
-      dir: "/landing/runway",
-      fashionWeek: "Emerald Hour Fashion Night",
-      poster: "/landing/runway/runway-scrub-first.avif",
-      ...SHAPE,
-    },
+    id: "epic-fashion-week",
+    art: "epic",
+    name: "Epic Fashion Week",
+    month: "May",
+    city: "Lagos",
+    venue: "The Podium, Lekki",
+    look: "Patchwork Aso-Oke Jacket Dress",
+    clip: walk("epic", "Epic Fashion Week"),
+    wide: wideWalk("epic", "Epic Fashion Week"),
   },
   {
-    id: "agbada",
-    name: "Gold Thread Menswear Show",
-    date: "June 2027",
-    city: "London",
-    designer: "Kola Studio",
-    look: "White and Gold Agbada",
-    venue: "a wood runway between grey walls lit in warm gold",
-    clip: {
-      id: "agbada-walk",
-      dir: "/landing/events",
-      fashionWeek: "Gold Thread Menswear Show",
-      poster: "/landing/events/agbada-walk-first.avif",
-      ...SHAPE,
-    },
+    id: "uyo-fashion-week",
+    art: "uyo",
+    name: "Uyo Fashion Week",
+    month: "May",
+    city: "Uyo",
+    venue: "Tropicana Event Centre",
+    look: "Royal Blue and Gold Beaded Fusion Gown",
+    clip: walk("uyo", "Uyo Fashion Week"),
+    wide: wideWalk("uyo", "Uyo Fashion Week"),
   },
   {
-    id: "edo",
-    name: "Coral Crown Bridal Week",
-    date: "February 2028",
-    city: "Benin City",
-    designer: "Atelier Ifeoma",
+    id: "coal-city-fashion-experience",
+    art: "coal",
+    name: "Coal City Fashion Experience",
+    month: "June",
+    city: "Enugu",
+    look: "Black and Gold Isiagu-Print Dress",
+    clip: walk("coal", "Coal City Fashion Experience"),
+    wide: wideWalk("coal", "Coal City Fashion Experience"),
+  },
+  {
+    id: "lagos-bridal-show",
+    art: "edo",
+    name: "The Lagos Bridal Show",
+    month: "September",
+    city: "Lagos",
+    venue: "Federal Palace Hotel",
     look: "Edo Bride in Velvet and Coral Beads",
-    venue: "a sage-green runway in a carved-wood heritage hall",
-    clip: {
-      id: "edo-walk",
-      dir: "/landing/events",
-      fashionWeek: "Coral Crown Bridal Week",
-      poster: "/landing/events/edo-walk-first.avif",
-      ...SHAPE,
-    },
+    clip: walk("edo", "The Lagos Bridal Show"),
+    wide: wideWalk("edo", "The Lagos Bridal Show"),
+  },
+  {
+    id: "fashion-fables-runway-africa",
+    art: "emerald",
+    name: "Fashion Fables Runway Africa",
+    month: "October",
+    city: "Abuja",
+    venue: "The Blanc Grand Event Hall",
+    look: "Emerald Lace Gown with Gold Corset",
+    clip: walk("emerald", "Fashion Fables Runway Africa"),
+    wide: wideWalk("emerald", "Fashion Fables Runway Africa"),
+  },
+  {
+    id: "lagos-fashion-week",
+    art: "blue",
+    name: "Lagos Fashion Week",
+    month: "October",
+    city: "Lagos",
+    venue: "Federal Palace Hotel",
+    look: "Blue Wax-Print Mermaid Gown",
+    clip: walk("blue", "Lagos Fashion Week"),
+    wide: wideWalk("blue", "Lagos Fashion Week"),
+  },
+  {
+    id: "nigeria-fashion-week",
+    art: "nfw",
+    name: "Nigeria Fashion Week",
+    month: "October",
+    city: "Abuja",
+    look: "Saffron Cape Gown with Adire Print",
+    clip: walk("nfw", "Nigeria Fashion Week"),
+    wide: wideWalk("nfw", "Nigeria Fashion Week"),
+  },
+  {
+    id: "gtco-fashion-weekend",
+    art: "agbada",
+    name: "GTCO Fashion Weekend",
+    month: "November",
+    city: "Lagos",
+    venue: "GTCentre, Oniru",
+    look: "White and Gold Agbada",
+    designers:
+      "Tongoro, FIA, Ibrahim Fernandez, Washington Roberts, Sara Chraibi, Imane Ayissi, Sukeina, House of Marvee, Ohlanna Bu Zikora, Selam Fessahaye, Kim Shui, LaQuan Smith",
+    clip: walk("agbada", "GTCO Fashion Weekend"),
+    wide: wideWalk("agbada", "GTCO Fashion Weekend"),
+  },
+  {
+    id: "runway-coterie",
+    art: "coterie",
+    name: "Runway Coterie",
+    month: "November",
+    city: "Lagos",
+    venue: "Livespot Entertarium",
+    look: "Gold Corset Gown with Champagne Tulle Train",
+    clip: walk("coterie", "Runway Coterie"),
+    wide: wideWalk("coterie", "Runway Coterie"),
   },
 ];
 
 /** The show's still for Reduce Motion: the model mid-runway. */
-export function eventStill(id: string): string {
-  return `/landing/events/${id}-still.avif`;
+export function eventStill(art: string): string {
+  return `${EVENTS_DIR}/${art}-still.avif`;
 }
 
-/** A picture of a show's venue. */
-export function eventPicture(id: string, kind: EventPictureKind): string {
-  return `/landing/events/${id}-${kind}.avif`;
+/** A generated picture of a show's venue, 600 by 400, for the strip's thumbnails. */
+export function eventPicture(art: string, kind: EventPictureKind): string {
+  return `${EVENTS_DIR}/${art}-${kind}.avif`;
+}
+
+/** The same picture at 1600 by 1067, for the full-screen viewer. */
+export function eventPictureFull(art: string, kind: EventPictureKind): string {
+  return `${EVENTS_DIR}/${art}-${kind}-full.avif`;
+}
+
+/** The show's wide still for Reduce Motion: the model mid-runway, 16:9. */
+export function eventWideStill(art: string): string {
+  return `${EVENTS_DIR}/${art}-wide-still.avif`;
 }

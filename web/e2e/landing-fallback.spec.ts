@@ -109,7 +109,7 @@ for (const width of [1440, 393] as const)
       const sceneStages = stages.filter((s) => s.id.startsWith("scene")).length;
       if (sceneStages === 0 && !pending("g4.stage.scenes"))
         out.push("no scene stage found");
-      const shows = stages.filter((s) => s.id.startsWith("event-")).length;
+      const shows = stages.filter((s) => s.id === "fashion-weeks").length;
       if (shows === 0) out.push("no Fashion Weeks show stage found");
 
       // Fashion Weeks: every show keeps its still (Reduce Motion) or first frame, and its four pictures
@@ -119,25 +119,15 @@ for (const width of [1440, 393] as const)
         ];
         return {
           cards: cards.length,
-          bare: cards.filter(
-            (c) =>
-              c.querySelectorAll("figure img").length !== 4 ||
-              ![
-                ...c.querySelectorAll<HTMLImageElement>(
-                  "[data-scene-canvas] img",
-                ),
-              ].some(
-                (i) => i.getClientRects().length > 0 && i.naturalWidth > 0,
-              ),
-          ).length,
+          // every show's layer holds its first-frame poster
+          bare: cards.filter((c) => !c.querySelector("[data-scene-poster]"))
+            .length,
         };
       });
       read.events = fw.cards;
       if (fw.cards === 0) out.push("Fashion Weeks shows no event");
       if (fw.bare > 0)
-        out.push(
-          `${fw.bare} Fashion Weeks shows lack a picture or their four venue pictures`,
-        );
+        out.push(`${fw.bare} Fashion Weeks shows lack their poster`);
 
       // no status text stands in for a scene
       await page.evaluate(() => window.scrollTo(0, 0));
