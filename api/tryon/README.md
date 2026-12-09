@@ -2,7 +2,7 @@
 
 Drafts garments from the vault tailor measurements (women 18 including hip, men 14; owner ruling C24 and docs/flows/vault.md §2) and
 places them on a person's NAVER Labs Anny body (C5; SMPL and SMPL-X are not used). Python library
-and tools, no service: nothing here is deployed.
+and tools, plus the Kafka worker in `worker/`: nothing here is deployed.
 
 | Piece | What it does |
 | --- | --- |
@@ -90,7 +90,27 @@ Every photo post, and every designer sketch, becomes a draped 3D garment (R4, R1
 `tools/seed_garments.sh` builds the box meshes for `seed/designs/*.json`, the readings of 12 seeded posts (read by eye, not by the model).
 
 Limits: the drape is a transfer, not a new simulation, so a body far from the reference one (very different height) gets a plausible, not tailored, drape;
-GarmentCode has no outer robes, capes, lace or print, so those posts read as their nearest plain garment; the Kafka bridge that feeds `run_job` is not built yet.
+GarmentCode has no outer robes, capes, lace or print, so those posts read as their nearest plain garment; the Kafka worker (below) feeds `run_job`.
+
+## Kafka worker (`worker/`)
+
+`make worker` (`python -m worker`) consumes `apparule.tryon.garment_requested` from `cuelabs.requests` (group `apparule-tryon`), runs `post3d.run_job`
+and answers `apparule.tryon.garment_result` on `cuelabs.results`, keyed by job id and carrying the request's `request_id`. Install `requirements-worker.txt`
+into a venv; `make test-worker` runs its tests (the Kafka-free logic needs a venv with jsonschema, `WORKER_PY`; the numpy parts run in `PY`).
+
+| Piece | What it does |
+| --- | --- |
+| `dispatcher.py`, `kafka_io.py` | Skips other products' records silently; offsets are committed after the handler returns (at-least-once). A store or bus fault is retried 3 times with exponential backoff, then the record goes to `TRYON_DLQ_TOPIC` as `{original, error_type, detail, attempts, at}` and the job is answered `failed`. An invalid record (schema, major, lane) is dead-lettered at once; if its job id and post or sketch id read, the job is answered `failed` too. |
+| `handler.py` | Pictures from the store into a scratch dir, the processor in a thread under `TRYON_JOB_TIMEOUT` (default 3000 s, cancelled and answered `failed`), then the preview, design and glb go to `<prefix>/media/garment3d/<post or sketch id>/<job id>.{preview.png,design.json,glb}`, `<prefix>` being everything before `/media/` in the first picture (refused when it is not the environment's `STORAGE_PREFIX`). The glb goes last. The draped cloth and the design stay in `TRYON_STORE` as `<job id>.cloth.npz` and `.design.json`, where `service.fit` reads them. |
+| Idempotence | A glb already in the store (with its design) republishes the result without a rebuild; a failed job leaves `<job id>.failed.json` and is republished as it was; a job already built locally is only re-uploaded. A failure that looks transient (timeout, ssh, connection) is tried once more inside the job's time limit; the reason sent is at most 200 characters, plain words. |
+| `drape.py` | `tools/garment_box.py` here, then rsync to `DRAPE_HOST` and `tools/drape_warp.py` over ssh (every ssh and rsync under `timeout`), the npz back, the last frame as the cloth. |
+| `design.py` | A vision model (`anthropic_vision`, an injected callable) reads the pictures against GarmentCode's parameter list (`GARMENTCODE_DIR/assets/design_params/default.yaml`); `post3d.check_design` rejects what is unknown or out of range. |
+| `processor.py` | `run_job` over those adapters, then `post3d.preview_png` (front view, flat shaded, transparent ground). |
+| `store.py` | `STORAGE_DRIVER` = `gcs`, `s3` (MinIO) or `local` (a directory, for dev and tests). |
+
+Environment: `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_SSL_CA`, `STORAGE_BUCKET`, `STORAGE_PREFIX`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`,
+`TRYON_STORE`, `DRAPE_HOST`, `DRAPE_REMOTE_DIR`, `DRAPE_ENV`, `DRAPE_PYTHON`, `DRAPE_STEPS`, `GARMENTCODE_DIR`, `TRYON_G3D_ROOT`, `ANTHROPIC_API_KEY`, `VISION_MODEL`,
+`TRYON_JOB_TIMEOUT`, `TRYON_DLQ_TOPIC`, `PORT` (health, default 8087: `/health`, `/ready`); the rest are in `worker/config.py`. `POSE_MODEL` is read but not used yet.
 
 ## Limits
 
