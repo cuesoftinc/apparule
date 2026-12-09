@@ -42,6 +42,25 @@ class _StubAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _PathAdapter extends _StubAdapter {
+  _PathAdapter(this.byPath) : super(const <String, dynamic>{});
+
+  final Map<String, Map<String, dynamic>> byPath;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString(
+    jsonEncode(byPath[options.path]),
+    200,
+    headers: <String, List<String>>{
+      Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+    },
+  );
+}
+
 class _StubMeasurements extends Fake implements MeasurementRepository {
   _StubMeasurements(this.sessions);
 
@@ -247,6 +266,44 @@ void main() {
       expect(body?.renders.back, 'https://cdn/back.jpg');
       expect(body?.modelUrl, 'https://cdn/body.glb');
       expect(body?.hasViews, isTrue);
+    });
+
+    test('GETs /api/v1/me/body: a fitted model, or null without one', () async {
+      final ready = _StubAdapter(<String, dynamic>{
+        'status': 'ready',
+        'model_url': 'https://cdn/fitted.glb',
+        'key': 'k1',
+      });
+      final model = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = ready,
+      ).body3d();
+      expect(ready.last?.path, '/api/v1/me/body');
+      expect(model?.url, 'https://cdn/fitted.glb');
+      expect(model?.key, 'k1');
+      final none = await BodyRepositoryApi(
+        Dio()
+          ..httpClientAdapter = _StubAdapter(<String, dynamic>{
+            'status': 'no_measurements',
+          }),
+      ).body3d();
+      expect(none, isNull);
+    });
+
+    test('the fitted model draws the body the sessions measure', () async {
+      final adapter = _PathAdapter(<String, Map<String, dynamic>>{
+        '/api/v1/me/body': <String, dynamic>{
+          'status': 'ready',
+          'model_url': 'https://cdn/fitted.glb',
+          'key': 'k1',
+        },
+        '/api/v1/me/sessions': page(<Map<String, dynamic>>[
+          wire('complete', 'mediapipe_2d_v2', 172.7, _women),
+        ]),
+      });
+      final body = await BodyRepositoryApi(
+        Dio()..httpClientAdapter = adapter,
+      ).currentBody();
+      expect(body?.modelUrl, 'https://cdn/fitted.glb');
     });
 
     test('an empty vault is a null body', () async {
