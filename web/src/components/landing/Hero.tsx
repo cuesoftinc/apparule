@@ -42,7 +42,7 @@ export function Hero() {
       >
         <div
           data-hero-copy=""
-          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) flex-col items-start min-[744px]:col-[1/5] min-[744px]:mx-0 min-[744px]:max-w-none min-[1180px]:col-[1/7]"
+          className="col-span-4 mx-auto flex w-full max-w-(--ln-hero-phone) flex-col items-start min-[744px]:col-[1/9] min-[744px]:mx-0 min-[744px]:max-w-none min-[1180px]:col-[1/7]"
         >
           <p className={`${ty("eyebrow")} mb-(--ln-eyebrow-gap)`}>
             {HERO.eyebrow}
