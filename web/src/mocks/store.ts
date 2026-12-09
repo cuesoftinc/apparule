@@ -35,6 +35,7 @@ import type {
   Review,
   ReviewPage,
   ReviewStatus,
+  UnderReviewItem,
   StaffDispute,
   ThreadMessage,
   UserSummary,
@@ -3589,6 +3590,28 @@ export class MockStore {
       throw new MockApiError("forbidden", "Only the owner can see this", 403);
     }
     return deepClone(row.review);
+  }
+
+  /** The caller's own held items, as GET /me/under-review lists them. */
+  underReviewItems(username: string): UnderReviewItem[] {
+    return this.reviews
+      .filter((r) => r.owner === username)
+      .map((r) => ({
+        id: r.review.post_id,
+        kind: r.review.kind ?? "post",
+        title: r.review.caption,
+        posted_at: r.review.created_at,
+        thumb_url: r.review.thumb_url,
+        step: r.review.step,
+        steps: r.review.steps,
+      }));
+  }
+
+  /** One held item of the caller's; not_found for anyone else's. */
+  underReviewItem(username: string, id: string): UnderReviewItem {
+    const item = this.underReviewItems(username).find((i) => i.id === id);
+    if (!item) throw new MockApiError("not_found", "Not found", 404);
+    return item;
   }
 
   /** Staff: orders under dispute with the payment held on each. */

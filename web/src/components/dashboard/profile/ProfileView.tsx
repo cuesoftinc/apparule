@@ -49,6 +49,8 @@ import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
+import { useUnderReview } from "@/controllers/use-under-review";
+import { UnderReviewBanner } from "./UnderReviewBanner";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
@@ -89,6 +91,7 @@ export function ProfileView({ username }: { username: string }) {
   const [blocking, setBlocking] = useState(false);
 
   const self = profile?.viewer_is_self ?? account?.username === username;
+  const held = useUnderReview(self);
   const isPrivate = profile?.is_private === true && !self;
   const designer = profile?.kind === "designer" ? profile : null;
   // A shopper's own Looks tab lists what they saved.
@@ -404,6 +407,7 @@ export function ProfileView({ username }: { username: string }) {
               className="mx-4 mb-1 w-fit"
             />
           ) : null}
+          {self ? <UnderReviewBanner items={held} /> : null}
           {self ? (
             profile ? (
               <YouShortcuts
