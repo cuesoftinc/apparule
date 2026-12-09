@@ -30,6 +30,9 @@ type chargeback struct {
 	Kind        string // opened | won | lost
 	ProviderRef string // the transaction or payment intent the dispute is on
 	Reference   string // a checkout reference, when the event names one
+	// LostCents is how much of the charge the provider took back when it ruled
+	// against the payment; 0 or the whole charge is a full loss.
+	LostCents int64
 }
 
 // onChargeback applies one dispute event inside a system transaction; an
@@ -91,7 +94,7 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 		}
 		return nil
 	case "lost":
-		return s.chargebackLost(ctx, tx, o, outcome)
+		return s.chargebackLost(ctx, tx, o, outcome, c.LostCents)
 	}
 	return nil
 }
@@ -99,8 +102,11 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 // chargebackLost books the money the provider took back: out of escrow when
 // it was still held, and out of the platform's own pocket when it had already
 // been paid out (the designer keeps what was sent).
-func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcome string) error {
+func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcome string, lost int64) error {
 	amount := o.Payment.AmountCents - o.Payment.RefundedCents
+	if lost > 0 && lost < amount {
+		return s.chargebackLostInPart(ctx, tx, o, outcome, lost)
+	}
 	lines := []repository.LedgerLine{{Account: "escrow", Amount: -amount}, {Account: "refund", Amount: amount}}
 	if o.Payment.State == "released" {
 		lines = []repository.LedgerLine{{Account: "refund", Amount: amount}, {Account: "platform_fee", Amount: -amount}}
@@ -143,12 +149,59 @@ func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.
 	return nil
 }
 
+// chargebackLostInPart books a loss smaller than the charge: the provider took
+// back `lost`, which counts as a refund of that part, and the rest is released
+// as it would be after a dispute settled in part (commerce is told the part
+// already refunded, so it refunds nothing and pays out the rest less its fee).
+func (s *Services) chargebackLostInPart(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcome string, lost int64) error {
+	lines := []repository.LedgerLine{{Account: "escrow", Amount: -lost}, {Account: "refund", Amount: lost}}
+	if o.Payment.State == "released" {
+		lines = []repository.LedgerLine{{Account: "refund", Amount: lost}, {Account: "platform_fee", Amount: -lost}}
+		slog.ErrorContext(ctx, "chargeback lost in part after the payout; the platform bears it", "step", "payments.chargeback",
+			"request_id", o.ID, "amount_cents", lost)
+	}
+	if err := repository.AppendLedger(ctx, tx, outcome, o.ID, o.Payment.Currency, lines); err != nil {
+		return err
+	}
+	// Settled: nothing is frozen any more, and what the rest of the order does is its own.
+	if err := repository.SetChargeback(ctx, tx, o.ID, "won"); err != nil {
+		return err
+	}
+	o.Payment.Chargeback = "won"
+	if o.Payment.State == "held" {
+		// Still to be paid out: the part taken back is a refund, so the payout is the rest.
+		if err := repository.AddPaymentRefund(ctx, tx, o.ID, lost); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE request SET refund_cents = $2 WHERE id = $1`, o.ID, o.Payment.RefundedCents+lost); err != nil {
+			return err
+		}
+		o.RefundCents = o.Payment.RefundedCents + lost
+		o.Payment.RefundedCents += lost
+	}
+	text := fmt.Sprintf("The card issuer took back part of the payment for order #%s", o.OrderNumber)
+	for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
+		if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
+			return err
+		}
+	}
+	if o.Payment.State == "held" && o.Status == "delivered" {
+		eventID, at, err := repository.AddOrderEvent(ctx, tx, o.ID, "payout_retry", "system")
+		if err != nil {
+			return err
+		}
+		return s.publishTransition(ctx, tx, o, "delivered", "delivered", "system", eventID, at)
+	}
+	return nil
+}
+
 // stripeChargeback reads a Stripe dispute event; ok is false for one that is not a dispute's open or close.
 func stripeChargeback(eventType string, object json.RawMessage) (chargeback, bool) {
 	var d struct {
 		ID            string `json:"id"`
 		PaymentIntent string `json:"payment_intent"`
 		Status        string `json:"status"`
+		Amount        int64  `json:"amount"`
 	}
 	if json.Unmarshal(object, &d) != nil || d.ID == "" || d.PaymentIntent == "" {
 		return chargeback{}, false
@@ -161,6 +214,7 @@ func stripeChargeback(eventType string, object json.RawMessage) (chargeback, boo
 		// Stripe closes a dispute won, lost, or (an inquiry that never became one) warning_closed.
 		if d.Status == "lost" {
 			c.Kind = "lost"
+			c.LostCents = d.Amount
 		} else {
 			c.Kind = "won"
 		}
@@ -172,23 +226,26 @@ func stripeChargeback(eventType string, object json.RawMessage) (chargeback, boo
 
 // paystackChargeback reads a Paystack dispute event.
 //
-// Source: Paystack's dispute API reference, https://paystack.com/docs/api/dispute/,
-// published from github.com/PaystackOSS/openapi (paths/dispute.yaml and
-// components/schemas/DisputeResolve.yaml). It names the statuses
-// awaiting-merchant-feedback, awaiting-bank-feedback, pending and resolved, and
-// the resolutions a merchant submits, merchant-accepted and declined.
-// The webhook page, https://paystack.com/docs/payments/webhooks/, is behind a
-// bot check that could not be read, so the event names charge.dispute.create,
-// charge.dispute.remind and charge.dispute.resolve and the resolution a
-// resolve event carries are not confirmed there. The code therefore settles
-// money only on the two documented resolutions (merchant-accepted is lost,
-// declined is won) and leaves any other resolution open, flagged for staff.
-// charge.dispute.remind changes nothing.
+// Sources: Paystack's own webhook samples, github.com/PaystackOSS/doc-code-snippets
+// at src/doc/payments/webhooks/events/ (charge-dispute-create.json,
+// charge-dispute-remind.json, charge-dispute-resolve.json), which name the events
+// charge.dispute.create, charge.dispute.remind and charge.dispute.resolve and give
+// the payload: data.id, data.refund_amount, data.currency, data.status,
+// data.resolution, data.transaction.{id,reference,amount}. The resolve sample
+// carries resolution "auto-accepted" (the merchant did not respond in time). The
+// dispute API reference, https://paystack.com/docs/api/dispute/ (source:
+// github.com/PaystackOSS/openapi, components/schemas/DisputeResolve.yaml), names
+// the resolutions a merchant submits: merchant-accepted and declined.
+// merchant-accepted and auto-accepted are a loss, declined a win; any other
+// resolution leaves the dispute open and flagged for staff. refund_amount is what
+// Paystack takes back: less than the charge is a partial loss. charge.dispute.remind
+// changes nothing.
 func paystackChargeback(eventType string, data json.RawMessage) (chargeback, bool) {
 	var d struct {
-		ID          json.Number `json:"id"`
-		Resolution  string      `json:"resolution"`
-		Transaction struct {
+		ID           json.Number `json:"id"`
+		Resolution   string      `json:"resolution"`
+		RefundAmount int64       `json:"refund_amount"`
+		Transaction  struct {
 			ID        json.Number `json:"id"`
 			Reference string      `json:"reference"`
 		} `json:"transaction"`
@@ -202,8 +259,9 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 		c.Kind = "opened"
 	case "charge.dispute.resolve":
 		switch strings.ToLower(d.Resolution) {
-		case "merchant-accepted":
+		case "merchant-accepted", "auto-accepted":
 			c.Kind = "lost"
+			c.LostCents = d.RefundAmount
 		case "declined":
 			c.Kind = "won"
 		default:
