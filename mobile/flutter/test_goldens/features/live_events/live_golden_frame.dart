@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/in_memory_persistence.dart';
 
 /// A screen of the family in a window of [size], on the fake data at the
@@ -29,6 +30,7 @@ import '../../helpers/in_memory_persistence.dart';
 Widget liveFrame(
   Widget screen,
   Size size, {
+  String path = '/runways',
   bool designer = false,
   EventRepository? eventRepository,
   LiveRepository? liveRepository,
@@ -60,16 +62,15 @@ Widget liveFrame(
       delegates: appLocalizationsDelegates,
       child: Builder(
         builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            size: size,
-            disableAnimations: true,
-          ),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(size: size, disableAnimations: true),
           child: WindowInfo(
             size: size,
             child: SizedBox(
               width: size.width,
               height: size.height,
-              child: screen,
+              child: adaptiveFrame(screen, size, path: path),
             ),
           ),
         ),
