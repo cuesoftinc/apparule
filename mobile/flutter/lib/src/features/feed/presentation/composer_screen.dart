@@ -270,36 +270,37 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       style: typography.label.copyWith(color: colors.textSecondary),
     );
     // The picture grid: the tile shape and gap of every grid of pictures
-    // (C86), three across on a phone; a wider pane takes more columns.
-    List<Widget> tiles() => <Widget>[
-      for (final (index, item) in _media.indexed)
-        _MediaTile(
-          image: seedMediaImage(item.url),
-          stripLabel: _posting
-              ? l10n.composerUploading
-              : (_refusals.containsKey(item) ? l10n.composerNotAccepted : null),
-          removeLabel: l10n.composerRemovePhoto(index + 1),
-          // Null handler while the publish is in flight: the dot stays
-          // painted (frame parity), taps are ignored.
-          onRemove: _posting
-              ? null
-              : () => setState(() {
-                  _refusals.remove(item);
-                  _media.removeAt(index);
-                }),
-        ),
-      if (_media.length < ComposerScreen.maxPhotos)
-        _AddTile(
-          label: l10n.composerAddPhotos,
-          onTap: _posting ? null : _addPhotos,
-        ),
-    ];
-    Widget grid({int columns = 3}) => GridView(
+    // (C86), three across, so on an iPad the tiles fill the photos pane.
+    Widget grid() => GridView(
       shrinkWrap: true,
       padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: photoGridDelegate(columns: columns),
-      children: tiles(),
+      gridDelegate: photoGridDelegate(columns: 3),
+      children: <Widget>[
+        for (final (index, item) in _media.indexed)
+          _MediaTile(
+            image: seedMediaImage(item.url),
+            stripLabel: _posting
+                ? l10n.composerUploading
+                : (_refusals.containsKey(item)
+                      ? l10n.composerNotAccepted
+                      : null),
+            removeLabel: l10n.composerRemovePhoto(index + 1),
+            // Null handler while the publish is in flight: the dot stays
+            // painted (frame parity), taps are ignored.
+            onRemove: _posting
+                ? null
+                : () => setState(() {
+                    _refusals.remove(item);
+                    _media.removeAt(index);
+                  }),
+          ),
+        if (_media.length < ComposerScreen.maxPhotos)
+          _AddTile(
+            label: l10n.composerAddPhotos,
+            onTap: _posting ? null : _addPhotos,
+          ),
+      ],
     );
     final refusalCards = <Widget>[
       for (final (index, item) in _media.indexed)
@@ -321,11 +322,17 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       l10n.composerCaptionLabel,
       style: typography.label.copyWith(color: colors.textPrimary),
     );
-    Widget captionField({int minLines = 2, int maxLines = 5}) => TextField(
+    Widget captionField({
+      int? minLines = 2,
+      int? maxLines = 5,
+      bool expands = false,
+    }) => TextField(
       controller: _caption,
       readOnly: _posting,
-      minLines: minLines,
-      maxLines: maxLines,
+      minLines: expands ? null : minLines,
+      maxLines: expands ? null : maxLines,
+      expands: expands,
+      textAlignVertical: TextAlignVertical.top,
       maxLength: 500,
       style: typography.body.copyWith(color: colors.textPrimary),
       cursorColor: colors.accentDefault,
@@ -370,7 +377,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       final photos = LayoutBuilder(
         builder: (context, box) {
           final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
-          final columns = box.maxWidth >= 600 ? 4 : 3;
           return ListView(
             padding: EdgeInsets.fromLTRB(
               margin,
@@ -391,7 +397,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 const SizedBox(height: AppSpaceTokens.s12),
                 limits,
               ] else
-                grid(columns: columns),
+                grid(),
               ...refusalCards,
             ],
           );
@@ -408,14 +414,29 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         // The photos are the post: they take most of a tall window.
         portraitPreviewShare: 0.58,
         primary: <Widget>[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              captionLabel,
-              captionField(minLines: 6, maxLines: 10),
-            ],
-          ),
+          if (AdaptiveMetrics.isLandscape(context.windowSize))
+            // Landscape: the caption takes the pane's rows above the
+            // snapshot and Post.
+            CreatorGrow(
+              minHeight: 180,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  captionLabel,
+                  Expanded(child: captionField(expands: true)),
+                ],
+              ),
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                captionLabel,
+                captionField(minLines: 6, maxLines: 10),
+              ],
+            ),
         ],
         secondary: <Widget>[if (snapshotOffered) snapshot],
         actions: postButton,

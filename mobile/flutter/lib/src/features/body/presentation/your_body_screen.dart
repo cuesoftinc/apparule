@@ -44,12 +44,18 @@ class YourBodyScreen extends ConsumerStatefulWidget {
     this.onTryLooks,
     this.profile,
     this.showTryLooks = true,
+    this.showBack = true,
+    this.photos = const <({ImageProvider<Object> image, String label})>[],
     this.platform,
     this.surfaceBuilder = modelViewerSurface,
     super.key,
   });
 
   final VoidCallback? onBack;
+
+  /// The bar's back: off where the page beside it carries the one back of
+  /// the window (the capture result's panes).
+  final bool showBack;
 
   /// "Retake": back into the capture flow.
   final VoidCallback? onRetake;
@@ -63,6 +69,10 @@ class YourBodyScreen extends ConsumerStatefulWidget {
 
   /// Draws "Try Looks on Your Body" under the body; off for an unsaved scan.
   final bool showTryLooks;
+
+  /// The photos the body was built from (the capture result's two), shown
+  /// under the read-outs where there is no 3D view to draw.
+  final List<({ImageProvider<Object> image, String label})> photos;
   final AppPlatform? platform;
   final BodyViewerSurfaceBuilder surfaceBuilder;
 
@@ -105,7 +115,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       // "Built from Your 2 Photos" only over a body that was built.
       eyebrow: withEyebrow ? l10n.yourBodyEyebrow(2) : null,
       heading: l10n.yourBodyHeading,
-      onBack: _back,
+      onBack: widget.showBack ? _back : null,
       backLabel: l10n.bodyBack,
       trailing: withRetake
           ? AppHeaderAction(
@@ -130,8 +140,9 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
 
     return body.when(
       skipLoadingOnReload: true,
+      // No body is built yet: no "Built from Your 2 Photos" over bones.
       loading: () => FitScreenFrame(
-        header: _header(context, withRetake: false),
+        header: _header(context, withRetake: false, withEyebrow: false),
         bottom: const FitBone(height: 52, radius: 12),
         children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
       ),
@@ -182,8 +193,10 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
                   onViewerFailed: () => setState(() => _viewerFailed = true),
                 ),
               )
-            else
+            else ...<Widget>[
               _RegionMeasurements(body: profile),
+              if (widget.photos.isNotEmpty) _BuiltFrom(photos: widget.photos),
+            ],
             if (_viewerFailed)
               _ViewerFailedNote(
                 onRetry: () => setState(() {
@@ -196,6 +209,63 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+/// "Built from Your 2 Photos": the photos themselves, each in its own 3:4
+/// shape with its label, side by side under the read-outs.
+class _BuiltFrom extends StatelessWidget {
+  const _BuiltFrom({required this.photos});
+
+  final List<({ImageProvider<Object> image, String label})> photos;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s20,
+        0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          for (final photo in photos)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  AspectRatio(
+                    aspectRatio: 3 / 4,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        context.appRadii.card,
+                      ),
+                      child: ColoredBox(
+                        color: colors.bgRaised,
+                        child: Image(
+                          image: photo.image,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    photo.label,
+                    style: type.label.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -233,11 +303,12 @@ class _RegionMeasurements extends StatelessWidget {
               value: formatCm(body.waistCm),
             ),
           ),
-          // A body without a hip (a scan from before C24) shows no hips.
-          if (body.hipCm case final hip?)
-            Expanded(
-              child: AppStat(label: l10n.yourBodyHips, value: formatCm(hip)),
+          Expanded(
+            child: AppStat(
+              label: l10n.yourBodyHips,
+              value: formatCm(body.hipCm),
             ),
+          ),
         ],
       ),
     );

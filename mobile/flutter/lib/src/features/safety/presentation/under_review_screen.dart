@@ -16,9 +16,9 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/presentation/whole_picture.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -154,9 +154,6 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     final picture = image == null
         ? const SizedBox.expand()
         : WholePicture(image: image);
-    final copy = ready
-        ? _Ready(item: _item, wide: true)
-        : const _Skeletons(wide: true);
     final actions = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,6 +162,9 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     );
     final window = context.windowSize;
     if (AdaptiveMetrics.isLandscape(window)) {
+      final copy = ready
+          ? _Ready(item: _item, wide: true)
+          : const _Skeletons(wide: true);
       return AdaptiveMediaPage(
         topRow: header,
         ground: context.pageGround,
@@ -178,9 +178,9 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     final page = MediaQuery.sizeOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final content = page.width - 2 * margin;
-    final actionsWidth = AdaptiveMetrics.actionsColumnWidth(content);
-    // Two columns once the page holds two readable ones; loading keeps one.
-    final split = ready && content >= _splitWidth;
+    // Two columns at every portrait width, so the copy reaches both page
+    // margins; loading draws the same two columns.
+    final columnWidth = (content - AdaptiveMetrics.columnGap) / 2;
     final bottom = MediaQuery.paddingOf(context).bottom.clamp(
       AdaptiveMediaPage.bottomRoom,
       double.infinity,
@@ -219,77 +219,50 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                     bottom,
                   ),
                   sliver: SliverToBoxAdapter(
-                    child: split
-                        // The item's status in one column; what happens next
-                        // and the actions in the other.
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Expanded(
-                                child: _Ready(
+                    // The item's status in one column; what happens next and
+                    // the actions in the other.
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        SizedBox(
+                          width: columnWidth + 2 * AppSpaceTokens.s16,
+                          child: ready
+                              ? _Ready(
                                   item: _item,
                                   wide: true,
                                   part: _ReadyPart.status,
+                                )
+                              : const _Skeletons(wide: true),
+                        ),
+                        const SizedBox(
+                          width:
+                              AdaptiveMetrics.columnGap -
+                              2 * AppSpaceTokens.s16,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              if (ready)
+                                _Ready(
+                                  item: _item,
+                                  wide: true,
+                                  part: _ReadyPart.next,
+                                )
+                              else
+                                const _NextSkeletons(),
+                              const SizedBox(height: AppSpaceTokens.s24),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpaceTokens.s16,
                                 ),
-                              ),
-                              const SizedBox(
-                                width:
-                                    AdaptiveMetrics.columnGap -
-                                    AppSpaceTokens.s16,
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    _Ready(
-                                      item: _item,
-                                      wide: true,
-                                      part: _ReadyPart.next,
-                                    ),
-                                    const SizedBox(height: AppSpaceTokens.s24),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpaceTokens.s16,
-                                      ),
-                                      child: actions,
-                                    ),
-                                  ],
-                                ),
+                                child: actions,
                               ),
                             ],
-                          )
-                        // One column at a readable width, the actions under
-                        // it.
-                        : Align(
-                            alignment: AlignmentDirectional.topStart,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth:
-                                    AdaptiveMetrics.readableWidth +
-                                    2 * AppSpaceTokens.s16,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  copy,
-                                  const SizedBox(height: AppSpaceTokens.s24),
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: AppSpaceTokens.s16,
-                                    ),
-                                    child: Align(
-                                      alignment: AlignmentDirectional.topStart,
-                                      child: SizedBox(
-                                        width: actionsWidth,
-                                        child: actions,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -303,9 +276,6 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
   /// The share of a portrait window the picture takes; the copy and the
   /// actions beside it take the rest.
   static const double _portraitMediaShare = 0.6;
-
-  /// The content width from which the copy reads in two columns.
-  static const double _splitWidth = 760;
 
   @override
   Widget build(BuildContext context) {
@@ -352,6 +322,32 @@ class _Skeletons extends StatelessWidget {
         ),
         const Skeleton.block(width: 340, height: 3, radius: 2),
         const Skeleton.block(width: 150, height: 12, radius: 6),
+      ],
+    ),
+  );
+}
+
+/// The loading form of the "what happens next" column of a wide portrait
+/// page: its heading and the three lines.
+class _NextSkeletons extends StatelessWidget {
+  const _NextSkeletons();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(
+      AppSpaceTokens.s16,
+      AppSpaceTokens.s8,
+      AppSpaceTokens.s16,
+      0,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Skeleton.block(width: 140, height: 14, radius: 6),
+        Skeleton.block(width: 260, height: 12, radius: 6),
+        Skeleton.block(width: 240, height: 12, radius: 6),
+        Skeleton.block(width: 250, height: 12, radius: 6),
       ],
     ),
   );

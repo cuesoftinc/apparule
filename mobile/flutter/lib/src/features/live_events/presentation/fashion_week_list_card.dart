@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
@@ -34,6 +35,7 @@ class FashionWeekListCard extends ConsumerWidget {
             ),
       actionLabel: l10n.fashionWeeksViewShows,
       onPressed: () => openLiveWeek(context, week.id),
+      selected: LiveListPane.selectedOf(context) == week.id,
     );
   }
 }

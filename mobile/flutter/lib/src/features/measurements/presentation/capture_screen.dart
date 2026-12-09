@@ -28,6 +28,7 @@ import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -281,11 +282,30 @@ class CaptureScreen extends ConsumerWidget {
       child: body == null
           ? scaffold
           : SplitPanes(
-              primaryWidth: (width) => 429,
+              // The 3D body takes its share of the window (C84), its stage
+              // drawn at the pane's size, not the phone card's.
+              primaryWidth: (width) =>
+                  (width * 0.42).clamp(429.0, 560.0).roundToDouble(),
               divider: false,
               primary: YourBodyScreen(
                 profile: body,
                 showTryLooks: false,
+                // One back in the window: the measurements' own.
+                showBack: false,
+                // No 3D view of an unsaved scan yet: the two photos it is
+                // built from fill the pane under the read-outs.
+                photos: <({ImageProvider<Object> image, String label})>[
+                  if (state.frontPhoto case final front?)
+                    (
+                      image: MemoryImage(front.bytes),
+                      label: context.l10n.photoCheckFrontPhoto,
+                    ),
+                  if (state.sidePhoto case final side?)
+                    (
+                      image: MemoryImage(side.bytes),
+                      label: context.l10n.photoCheckSidePhoto,
+                    ),
+                ],
                 onBack: back,
                 onRetake: viewModel.retakeSession,
               ),
@@ -639,21 +659,34 @@ class _CameraStep extends StatelessWidget {
                             double.infinity,
                           ),
                         ),
+                        // The step and its tips from the card's top, the
+                        // controls on the card's foot, as the camera's own
+                        // edges, never a block floating mid-pane.
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            stepIndicator,
-                            const SizedBox(height: AppSpaceTokens.s24),
-                            hairline,
-                            const SizedBox(height: AppSpaceTokens.s16),
                             Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: AppSpaceTokens.s12,
-                              children: tips,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                const SizedBox(height: AppSpaceTokens.s12),
+                                stepIndicator,
+                                const SizedBox(height: AppSpaceTokens.s24),
+                                hairline,
+                                const SizedBox(height: AppSpaceTokens.s16),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: AppSpaceTokens.s12,
+                                  children: tips,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: AppSpaceTokens.s32),
-                            controls,
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpaceTokens.s32,
+                              ),
+                              child: controls,
+                            ),
                           ],
                         ),
                       ),
@@ -964,7 +997,9 @@ class _ProcessingStep extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, box) => Center(
                   child: SizedBox(
-                    width: math.min(box.maxWidth * 0.6, box.maxHeight * 0.62),
+                    // The landmark card as large as the media holds (its
+                    // 3:4 card), never a small card in a wide ground.
+                    width: math.min(box.maxWidth * 0.8, box.maxHeight * 0.66),
                     child: ProcessingConstellation(
                       state: ProcessingState.processing,
                       showStatus: false,
@@ -1011,8 +1046,10 @@ class _ProcessingStep extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: AppSpaceTokens.s8,
                           children: <Widget>[
-                            SizedBox(
-                              height: 260,
+                            // The photo's own 3:4 shape; it shimmers while
+                            // it decodes, never a bare tile.
+                            AspectRatio(
+                              aspectRatio: 3 / 4,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(
                                   context.appRadii.card,
@@ -1023,6 +1060,11 @@ class _ProcessingStep extends StatelessWidget {
                                     image: MemoryImage(bytes),
                                     fit: BoxFit.cover,
                                     excludeFromSemantics: true,
+                                    frameBuilder:
+                                        (context, child, frame, sync) =>
+                                            frame == null && !sync
+                                            ? const SkeletonFill()
+                                            : child,
                                   ),
                                 ),
                               ),

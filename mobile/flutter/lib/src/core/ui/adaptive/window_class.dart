@@ -102,61 +102,12 @@ abstract final class AdaptiveMetrics {
   static const double splitStart = railClearIos + railGap;
   static const double splitEndGap = 16;
 
-  /// The widest a column centred on the whole window can be without going
-  /// under the rail.
-  static double columnFit(double windowWidth, double clear) =>
-      windowWidth - 2 * (clear + railGap);
-
-  /// A centred content column, never under the rail: 468 at 744 growing to
-  /// 528 at 834 (two thirds per point), 561 from 840 up.
-  static double columnWidth(double windowWidth, double clear) {
-    final target = windowWidth >= WindowClass.expandedMin
-        ? 561.0
-        : (468 + (windowWidth - 744) * 2 / 3).roundToDouble();
-    final fit = columnFit(windowWidth, clear);
-    return target < fit ? target : fit;
-  }
-
   /// The profile pane beside the looks (expanded).
   static const double profilePane = 369;
 
-  /// Discover's column: the standard column under 840, up to 960 from 840
-  /// up.
-  static double discoverWidth(
-    double windowWidth,
-    WindowClass windowClass,
-    double clear,
-  ) {
-    if (!windowClass.isExpanded) return columnWidth(windowWidth, clear);
-    final fit = columnFit(windowWidth, clear);
-    return fit < 960 ? fit : 960;
-  }
-
-  /// Post detail beside its details (expanded): media 579 plus details 420,
-  /// from the split start to the room beside the rail.
+  /// Post detail beside its details (expanded): media 579 to details 420.
   static const double postMedia = 579;
   static const double postDetails = 420;
-  static double postWidth(
-    double windowWidth,
-    double clear, {
-    double leftInset = 0,
-  }) {
-    final room = windowWidth - splitStart - leftInset - splitEndGap;
-    const full = postMedia + postDetails;
-    return room < full ? room : full;
-  }
-
-  /// The post frame's left edge: centred on the window, never before the
-  /// split start.
-  static double postLeft(
-    double windowWidth,
-    double width, {
-    double leftInset = 0,
-  }) {
-    final centred = (windowWidth - width) / 2;
-    final start = splitStart + leftInset;
-    return centred < start ? start : centred;
-  }
 
   /// Picture grid columns on Discover: 3 under 840, 4 from 840.
   static int gridColumns(WindowClass windowClass) =>

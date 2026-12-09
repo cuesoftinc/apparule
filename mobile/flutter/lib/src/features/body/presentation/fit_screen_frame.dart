@@ -3,11 +3,14 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:flutter/rendering.dart' show RenderFittedBox;
 import 'package:material_ui/material_ui.dart';
 
 /// The page both fit screens (Your Body, Try On) draw on: the ground colour,
 /// the header, the content, then the bottom action pinned to the bottom edge
-/// (Figma `Spacer` then `Actions` and `Order Bar`). Short content scrolls.
+/// (Figma `Spacer` then `Actions` and `Order Bar`), or on an iPad window
+/// directly under the content, so a tall pane has no band of ground between
+/// them (C84). Short content scrolls.
 class FitScreenFrame extends StatelessWidget {
   const FitScreenFrame({
     required this.header,
@@ -24,6 +27,7 @@ class FitScreenFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final inline = !context.windowClass.isCompact;
     return Scaffold(
       backgroundColor: context.pageGround,
       body: SafeArea(
@@ -40,17 +44,18 @@ class FitScreenFrame extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         ...children,
-                        const Spacer(),
+                        if (!inline) const Spacer(),
                         if (bottom != null)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(
+                            padding: EdgeInsets.fromLTRB(
                               AppSpaceTokens.s20,
-                              AppSpaceTokens.s8,
+                              inline ? AppSpaceTokens.s20 : AppSpaceTokens.s8,
                               AppSpaceTokens.s20,
                               AppSpaceTokens.s4,
                             ),
                             child: bottom,
                           ),
+                        if (inline) const Spacer(),
                       ],
                     ),
                   ),
@@ -88,13 +93,56 @@ class FitStageBlock extends StatelessWidget {
         AppSpaceTokens.s20,
         0,
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: alignment,
-        child: child,
-      ),
+      // An iPad window: the canvas grows to the pane's width (up to 60% of
+      // the window's height), never the phone card in a wide pane (C84).
+      child: context.windowClass.isCompact
+          ? FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child)
+          : ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              ),
+              child: _GrowingFittedBox(alignment: alignment, child: child),
+            ),
     );
   }
+}
+
+/// A [FittedBox] that reports its scaled height to intrinsic passes, so the
+/// frame's fill-remaining sliver sizes a grown stage without overflow.
+class _GrowingFittedBox extends FittedBox {
+  const _GrowingFittedBox({required super.alignment, required super.child});
+
+  @override
+  RenderFittedBox createRenderObject(BuildContext context) =>
+      _RenderGrowingFittedBox(
+        fit: fit,
+        alignment: alignment,
+        textDirection: Directionality.maybeOf(context),
+        clipBehavior: clipBehavior,
+      );
+}
+
+class _RenderGrowingFittedBox extends RenderFittedBox {
+  _RenderGrowingFittedBox({
+    super.fit,
+    super.alignment,
+    super.textDirection,
+    super.clipBehavior,
+  });
+
+  double _scaledHeight(double width) {
+    final box = child;
+    if (box == null || !width.isFinite) return 0;
+    final natural = box.getMaxIntrinsicWidth(double.infinity);
+    if (natural <= 0) return 0;
+    return box.getMaxIntrinsicHeight(natural) * width / natural;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _scaledHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _scaledHeight(width);
 }
 
 /// A loading placeholder block: a [Skeleton] sweep laid out where the

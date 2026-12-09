@@ -138,13 +138,15 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
                   style: typography.body.copyWith(color: colors.textSecondary),
                 ),
                 ...form,
+                // An iPad window: the buttons directly under the field,
+                // Delete My Account first, as Delete Account (1005:15781).
+                if (wide) youInlineActions(actions),
               ],
             ),
           ),
         ),
       ),
-      // An iPad window: one line at the end, each at its designed size.
-      actions: youActions(context, actions),
+      actions: wide ? const <Widget>[] : actions,
     );
     return wide ? YouInset(child: page) : page;
   }

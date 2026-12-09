@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -28,11 +29,40 @@ class ProfileHeaderSkeleton extends StatelessWidget {
       physics: NeverScrollableScrollPhysics(),
       slivers: <Widget>[
         SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
-        SliverToBoxAdapter(child: SizedBox(height: 48)),
+        SliverToBoxAdapter(child: ProfileTabsSkeleton()),
         ProfileTilesSkeleton(),
       ],
     );
   }
+}
+
+/// The tabs row's loading drawing: three tab labels over the hairline, so a
+/// loading profile keeps the loaded page's tabs between its header and grid.
+class ProfileTabsSkeleton extends StatelessWidget {
+  const ProfileTabsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.appColors.lineHairline)),
+    ),
+    child: const SizedBox(
+      height: 48,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The header's loading drawing alone (avatar and three stats, name, bio and

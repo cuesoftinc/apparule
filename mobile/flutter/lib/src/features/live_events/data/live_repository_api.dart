@@ -3,6 +3,7 @@ import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/features/live_events/data/live_json.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real live calls over `/api/v1` (api.md §2.9): the Live ring and the
@@ -162,9 +163,25 @@ class LiveRepositoryApi implements LiveRepository {
 /// event, RSVP, creating an event, attendees and fashion weeks. A fashion
 /// week's id is its slug.
 class EventRepositoryApi implements EventRepository {
-  EventRepositoryApi({required this._dio});
+  EventRepositoryApi({required this._dio, MediaUploader? uploader})
+    : _uploader = uploader ?? MediaUploader(_dio);
 
   final Dio _dio;
+  final MediaUploader _uploader;
+
+  @override
+  Future<String> uploadCover(
+    String source, {
+    void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
+  }) => mapApiErrors(
+    () => _uploader.upload(
+      UploadSource(source),
+      kind: 'event_cover',
+      onProgress: onProgress,
+      onSafetyCheckStarting: onSafetyCheckStarting,
+    ),
+  );
 
   @override
   Future<List<Event>> events({String? fashionWeekId}) => mapApiErrors(
@@ -211,6 +228,7 @@ class EventRepositoryApi implements EventRepository {
     String timezone = 'UTC',
     String country = '',
     bool online = false,
+    String? coverMediaId,
   }) => mapApiErrors(() async {
     final created = await _dio.post<Map<String, dynamic>>(
       '/api/v1/events',
@@ -232,6 +250,7 @@ class EventRepositoryApi implements EventRepository {
             'country': country,
           },
         'fashion_week': ?fashionWeekId,
+        'cover_media_id': ?coverMediaId,
       },
     );
     final id = created.data!['id'] as String;

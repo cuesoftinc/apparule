@@ -10,13 +10,16 @@ import 'package:material_ui/material_ui.dart';
 /// 500 card with the figure at (20.5, 85). The shared [AppTryOnStage] draws
 /// the iOS frame only (353 x 400, figure at (12, 36)); this keeps the same
 /// parts and takes the Android frame's coordinates, which are the ones
-/// inside the card border.
+/// inside the card border. [scale] grows the card, the figure and the
+/// leaders as [AppTryOnStage.scale] does; the read-outs and the tag keep
+/// their designed size.
 class TryOnStageAndroid extends StatelessWidget {
   const TryOnStageAndroid({
     required this.callouts,
     required this.previewLabel,
     this.image,
     this.semanticLabel,
+    this.scale = 1,
     super.key,
   });
 
@@ -31,15 +34,20 @@ class TryOnStageAndroid extends StatelessWidget {
   final ImageProvider<Object>? image;
   final String? semanticLabel;
 
+  /// How many times its canvas the card is drawn; 1 on a phone.
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
+    final size = canvas * scale;
+    final figure = figureSize * scale;
 
     return Container(
-      width: canvas.width,
-      height: canvas.height,
+      width: size.width,
+      height: size.height,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.bgSurface,
@@ -50,19 +58,19 @@ class TryOnStageAndroid extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           Positioned.fromRect(
-            rect: figureOrigin & figureSize,
+            rect: figureOrigin * scale & figure,
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
                 AppPhotoSlot(
                   image: image,
-                  width: figureSize.width,
-                  height: figureSize.height,
+                  width: figure.width,
+                  height: figure.height,
                   semanticLabel: semanticLabel,
                 ),
                 for (final callout in callouts)
                   AppFitRing(
-                    bounds: callout.ring,
+                    bounds: callout.ringAt(scale),
                     fit: callout.fit,
                     tinted: callout.fit == AppFit.tight,
                   ),
@@ -70,22 +78,22 @@ class TryOnStageAndroid extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: turntableOrigin.dx,
-            top: turntableOrigin.dy,
-            child: const AppTurntable(),
+            left: turntableOrigin.dx * scale,
+            top: turntableOrigin.dy * scale,
+            child: AppTurntable(width: 170 * scale, height: 20 * scale),
           ),
           for (final callout in callouts) ...<Widget>[
             Positioned.fill(
               child: AppLeader(
-                points: callout.leader,
+                points: callout.leaderAt(scale),
                 color: callout.fit == AppFit.tight
                     ? colors.stateTight
                     : colors.stateFits,
               ),
             ),
             Positioned(
-              left: callout.readoutOrigin.dx,
-              top: callout.readoutOrigin.dy,
+              left: callout.readoutAt(scale).dx,
+              top: callout.readoutAt(scale).dy,
               child: AppFitReadout(
                 title: callout.title,
                 detail: callout.detail,
@@ -93,8 +101,9 @@ class TryOnStageAndroid extends StatelessWidget {
               ),
             ),
           ],
+          // The tag keeps its designed distance from the card's right edge.
           Positioned(
-            left: previewLeft,
+            left: size.width - (canvas.width - previewLeft),
             top: 13,
             child: AppBadge(label: previewLabel, kind: AppBadgeKind.preview3d),
           ),

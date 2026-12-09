@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/try_on_stage.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -26,7 +27,8 @@ import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
-import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.dart';
+import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
@@ -194,7 +196,19 @@ final List<_Page> _pages = <_Page>[
     '/under-review/$_post',
     state: true,
   ),
-  const _Page('try on no body', '/', before: _tryOn, state: true),
+  // The sample vault's scans now build a body (C24 gave them hips): no
+  // body is a viewer without one.
+  _Page(
+    'try on no body',
+    '/',
+    overrides: <Override>[
+      bodyRepositoryProvider.overrideWithValue(
+        const BodyRepositoryFake(body: null),
+      ),
+    ],
+    before: _tryOn,
+    state: true,
+  ),
 ];
 
 /// Home and Discover while they load: the grids of loading cards and tiles
@@ -639,7 +653,9 @@ void _expectSheet(
     }
   }
   const run = 12;
-  var left = 0;
+  // The card is found right of the rail: the rail's own column (its labels'
+  // soft edges) is held to the probes above.
+  var left = (railEnd.ceil() + 3) ~/ 2 * 2;
   while (left < w && colCount[left] < run) {
     left += 2;
   }
@@ -702,6 +718,34 @@ void main() {
         });
       }
 
+      testWidgets('try on draws its stage text at the designed size', (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          _pages.firstWhere((p) => p.name == 'try on'),
+          size.size,
+        );
+        // The iPad stage grows its figure, never its read-outs and tag: a
+        // stage lifted from the phone and scaled as a picture scales them.
+        final texts = find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is AppTryOnStage || w is TryOnStageAndroid,
+          ),
+          matching: find.byType(RichText),
+        );
+        expect(texts, findsWidgets, reason: 'try on draws no stage text');
+        for (final element in texts.evaluate()) {
+          final box = element.renderObject! as RenderBox;
+          final scale = box.getTransformTo(null).getMaxScaleOnAxis();
+          expect(
+            scale,
+            closeTo(1, 0.01),
+            reason: 'a stage label is drawn at $scale times its designed size',
+          );
+        }
+      });
+
       for (final page in _loading) {
         testWidgets('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
@@ -716,6 +760,13 @@ void main() {
           await _open(tester, sheet.page, size.size, runBefore: false);
           final railEnd = _railEnd(tester);
           await expectWholeScreen(tester, reason: '${sheet.name}: the page');
+          // The page's pictures decode first: a deep link rebuilds the page
+          // under the sheet with them drawn, so the shot to compare with must
+          // have them too.
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 300)),
+          );
+          await tester.pumpAndSettle();
           final before = await _grab(tester);
           await sheet.open(tester);
           expect(tester.takeException(), isNull);

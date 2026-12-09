@@ -208,13 +208,9 @@ void main() {
           final grid = tester.widget<SliverGrid>(grids.first);
           final delegate =
               grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-          final margin = AdaptiveMetrics.pageMargin(size.size.width);
-          final content = phone
-              ? 0.0
-              : size.size.width - _railRight(tester) - 2 * margin;
           expect(
             delegate.crossAxisCount,
-            phone ? 3 : FeedPageLayout.gridColumns(content),
+            phone ? 3 : AdaptiveMetrics.gridColumns(WindowClass.of(size.size)),
           );
         });
 

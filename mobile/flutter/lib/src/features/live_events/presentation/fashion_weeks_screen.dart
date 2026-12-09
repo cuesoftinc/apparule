@@ -78,6 +78,8 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
             (index > 1 && w.country == countries[index - 2]))
           w,
     ];
+    // The detail beside the list follows the filter.
+    LiveListShown.report(context, <String>[for (final w in shown) w.id]);
     return ListView(
       padding: appScrollPadding(
         context,
@@ -215,18 +217,23 @@ class _WideWeeksSkeleton extends StatelessWidget {
             runGap: AppSpaceTokens.s24,
             children: <Widget>[
               for (var i = 0; i < 2 * columns; i++)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s8,
-                  children: <Widget>[
-                    LiveBar(
-                      width: w,
-                      height: w / FashionWeekCard.wideCoverAspect,
-                      radius: 16,
-                    ),
-                    const LiveBar(width: 220, height: 20),
-                    const LiveBar(width: 160, height: 14),
-                  ],
+                // Beside a detail the first week is the open one: its card
+                // stands on the selected plate, as it will once loaded.
+                AppSelectedPlate(
+                  selected: i == 0 && LiveLayout.inListPane(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      LiveBar(
+                        width: w,
+                        height: w / FashionWeekCard.wideCoverAspect,
+                        radius: 16,
+                      ),
+                      const LiveBar(width: 220, height: 20),
+                      const LiveBar(width: 160, height: 14),
+                    ],
+                  ),
                 ),
             ],
           );

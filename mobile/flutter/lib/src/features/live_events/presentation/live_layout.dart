@@ -6,24 +6,50 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Marks a list drawn as the list pane of a list-and-detail page (Events,
-/// Fashion Weeks): its rows open in the detail pane beside it and its
-/// content keeps the pane's own 20 px sides.
+/// Fashion Weeks): its rows open in the detail pane beside it, the row of
+/// the [selected] event or week is marked as open, and its content keeps
+/// the pane's own 20 px sides.
 class LiveListPane extends InheritedWidget {
   const LiveListPane({
     required this.onEvent,
     required this.onWeek,
     required super.child,
+    this.selected,
     super.key,
   });
 
   final ValueChanged<String>? onEvent;
   final ValueChanged<String>? onWeek;
 
+  /// The id of the event or week open in the detail pane.
+  final String? selected;
+
   static LiveListPane? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<LiveListPane>();
 
+  /// The id open beside the list, or null outside a list pane; the row
+  /// asking rebuilds when it changes.
+  static String? selectedOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LiveListPane>()?.selected;
+
   @override
-  bool updateShouldNotify(LiveListPane oldWidget) => false;
+  bool updateShouldNotify(LiveListPane oldWidget) =>
+      oldWidget.selected != selected;
+}
+
+/// Hands a list-and-detail page the ids its list shows under the chosen
+/// filter, in order, so the detail never shows an item the filter hid.
+class LiveListShown extends InheritedWidget {
+  const LiveListShown({required this.onShown, required super.child, super.key});
+
+  final ValueChanged<List<String>> onShown;
+
+  /// Reports [ids] to the page around the list, if any.
+  static void report(BuildContext context, List<String> ids) =>
+      context.getInheritedWidgetOfExactType<LiveListShown>()?.onShown(ids);
+
+  @override
+  bool updateShouldNotify(LiveListShown oldWidget) => false;
 }
 
 /// The whole-screen measures of the live and event pages on medium and
@@ -53,7 +79,7 @@ abstract final class LiveLayout {
 
   /// A Live Tile keeps the phone tile's portrait shape on the iPad, so a
   /// standing figure shows whole (the Figma iPad Runways tiles).
-  static const double tileAspect = 170 / 260;
+  static const double liveTileAspect = 170 / 260;
 
   /// A stretched tile is never squarer than the photos it shows (4:5).
   static const double widestTileAspect = 0.8;
@@ -129,7 +155,7 @@ abstract final class LiveLayout {
   }) {
     if (!wide(context)) return phoneTileHeight;
     final cap = maxHeight ?? MediaQuery.sizeOf(context).height * 0.56;
-    final tall = width / tileAspect;
+    final tall = width / liveTileAspect;
     final least = width / widestTileAspect;
     return math.max(math.min(tall, cap), least).roundToDouble();
   }

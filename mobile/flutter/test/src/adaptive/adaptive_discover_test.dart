@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart' show AppPhoto;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
-import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +39,7 @@ const List<Size> _windows = <Size>[
 ) {
   final margin = AdaptiveMetrics.pageMargin(window.width);
   final content = window.width - railRight - 2 * margin;
-  final columns = FeedPageLayout.gridColumns(content);
+  final columns = AdaptiveMetrics.gridColumns(WindowClass.of(window));
   // the one tile (C86): only the column count changes with the width
   final tile = (content - (columns - 1) * photoGridGap) / columns;
   return (

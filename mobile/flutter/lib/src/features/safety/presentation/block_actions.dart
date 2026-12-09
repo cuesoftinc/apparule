@@ -5,6 +5,7 @@ import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
@@ -101,6 +102,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(eventsListProvider)
       ..invalidate(eventDetailProvider)
       ..invalidate(guestListProvider)
+      ..invalidate(fashionWeeksListProvider)
       ..invalidate(fashionWeekDetailProvider)
       ..invalidate(lookProvider)
       ..invalidate(blockedAccountsProvider);

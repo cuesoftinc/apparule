@@ -140,6 +140,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       onBack: () => leaveScreen(context),
                     ),
                   AsyncError() => YouLoadFailed(
+                    picture: YouStatePictures.looks,
                     message: l10n.screenLoadFailed,
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(profileViewModelProvider),

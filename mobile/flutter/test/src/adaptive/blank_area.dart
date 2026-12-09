@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
+import 'package:material_ui/material_ui.dart'
+    show EditableText, Element, InputDecorator, Scaffold, Theme;
 
 /// The six iPad windows the capture, creation and player pages are checked
 /// at (C84): iPad mini, iPad Air and the 12.9 inch iPad Pro, each in
@@ -71,6 +72,17 @@ bool _groundCell(
   return other * 100 <= samples;
 }
 
+/// The whole box [text] is typed in: its decorated field (border and
+/// padding included) where it has one.
+Element _fieldOf(Element text) {
+  Element? field;
+  text.visitAncestorElements((ancestor) {
+    if (ancestor.widget is InputDecorator) field = ancestor;
+    return field == null;
+  });
+  return field ?? text;
+}
+
 /// Reads the window's pixels and finds its largest blank patch.
 Future<BlankArea> measureBlankArea(WidgetTester tester) async {
   final colors = Theme.of(
@@ -93,11 +105,26 @@ Future<BlankArea> measureBlankArea(WidgetTester tester) async {
     rgba = (await image.toByteData())!.buffer.asUint8List();
     image.dispose();
   });
+  // A text box is where the person writes (a caption grown to its pane): a
+  // control, never empty ground, however little is typed in it yet.
+  final boxes = <Rect>[
+    for (final element in find.byType(EditableText).evaluate())
+      if (_fieldOf(element).renderObject case final RenderBox box?
+          when box.hasSize)
+        box.localToGlobal(Offset.zero) & box.size,
+  ];
   final cols = width ~/ blankCell;
   final rows = height ~/ blankCell;
   final blank = List<bool>.filled(cols * rows, false);
   for (var r = 0; r < rows; r++) {
     for (var c = 0; c < cols; c++) {
+      final cell = Rect.fromLTWH(
+        (c * blankCell).toDouble(),
+        (r * blankCell).toDouble(),
+        blankCell.toDouble(),
+        blankCell.toDouble(),
+      );
+      if (boxes.any((box) => box.overlaps(cell))) continue;
       blank[r * cols + c] = _groundCell(
         rgba,
         width,

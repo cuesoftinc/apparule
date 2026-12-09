@@ -58,10 +58,16 @@ class RsvpControl extends StatelessWidget {
                     Icon(AppIcons.check, size: 14, color: colors.textOnAccent),
                     const SizedBox(width: 4),
                   ],
-                  Text(
-                    label,
-                    style: context.appType.label.copyWith(
-                      color: on ? colors.textOnAccent : colors.textPrimary,
+                  // Large text in a narrow pane: the label ends in an
+                  // ellipsis inside the pill, never past it.
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.appType.label.copyWith(
+                        color: on ? colors.textOnAccent : colors.textPrimary,
+                      ),
                     ),
                   ),
                 ],

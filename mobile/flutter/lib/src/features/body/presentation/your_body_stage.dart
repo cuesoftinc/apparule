@@ -260,8 +260,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
     final body = widget.body;
     final l10n = context.l10n;
 
-    // A body without a hip (a scan from before C24) draws no hips read-out.
-    final readouts = <({BodyRegion region, double? cm})>[
+    final readouts = <({BodyRegion region, double cm})>[
       (region: body.torsoRegion, cm: body.torsoCm),
       (region: BodyRegion.waist, cm: body.waistCm),
       (region: BodyRegion.hips, cm: body.hipCm),
@@ -285,18 +284,16 @@ class _YourBodyStageState extends State<YourBodyStage> {
         children: <Widget>[
           Positioned.fromRect(rect: spec.figure, child: _figure(context, spec)),
           for (var i = 0; i < spec.leaders.length; i++)
-            if (readouts[i].cm != null)
-              Positioned.fill(child: AppLeader(points: spec.leaders[i])),
+            Positioned.fill(child: AppLeader(points: spec.leaders[i])),
           for (var i = 0; i < readouts.length; i++)
-            if (readouts[i].cm case final cm?)
-              Positioned(
-                left: spec.statOrigins[i].dx,
-                top: spec.statOrigins[i].dy,
-                child: AppStat(
-                  label: _regionLabel(context, readouts[i].region),
-                  value: formatCm(cm),
-                ),
+            Positioned(
+              left: spec.statOrigins[i].dx,
+              top: spec.statOrigins[i].dy,
+              child: AppStat(
+                label: _regionLabel(context, readouts[i].region),
+                value: formatCm(readouts[i].cm),
               ),
+            ),
           Positioned(
             left: spec.tagLeft,
             top: AppSpaceTokens.s12 + 1,

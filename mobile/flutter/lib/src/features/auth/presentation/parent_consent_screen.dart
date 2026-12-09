@@ -21,6 +21,7 @@ import 'package:apparule/src/features/auth/domain/parent_consent.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -183,7 +184,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
     }
     final canSend = value != null && value.waiting;
 
-    return AppHeaderPage(
+    final page = AppHeaderPage(
       surface: true,
       heading: l10n.parentConsentRow,
       backLabel: l10n.settingsBack,
@@ -260,6 +261,9 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
           ),
       ],
     );
+    // A held account's only screen fills the iPad window at the page
+    // margins (C84); in Settings it is the detail pane's page.
+    return widget.held ? YouInset(child: page) : page;
   }
 }
 

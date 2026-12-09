@@ -157,7 +157,13 @@ void main() {
     testWidgets('${entry.key} maps an API 500 to the designed error and '
         'Retry asks again', (tester) async {
       final repository = _FailingProfiles(500);
-      await tester.pumpApp(entry.value(), profileRepository: repository);
+      // The default test window takes the iPad layout, whose error state
+      // shows a picture: its sweep stands still so the pumps settle.
+      await tester.pumpApp(
+        entry.value(),
+        profileRepository: repository,
+        reducedMotion: true,
+      );
       await expectDesignedError(tester);
 
       final before = repository.calls;

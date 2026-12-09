@@ -63,6 +63,20 @@ abstract class EventRepository {
     /// An online event carries no venue: its venue, city and country are not
     /// sent.
     bool online = false,
+
+    /// The cover photo's media id from [uploadCover]; none keeps the
+    /// event without a cover.
+    String? coverMediaId,
+  });
+
+  /// Uploads an event's cover photo (a device path or a bundled asset)
+  /// through the gate and answers its media id for [create].
+  Future<String> uploadCover(
+    String source, {
+    void Function(double fraction)? onProgress,
+
+    /// The safety check is starting after a quiet spell; the photo goes again.
+    void Function()? onSafetyCheckStarting,
   });
 
   /// Usernames going to an event.

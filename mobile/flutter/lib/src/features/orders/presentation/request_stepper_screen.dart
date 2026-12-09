@@ -279,11 +279,12 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     );
   }
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -364,7 +365,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 country: _country,
                 phone: _phone,
                 needBy: _needBy,
-                onPickNeedBy: () => unawaited(_pickNeedBy(context)),
+                onPickNeedBy: (field) =>
+                    unawaited(_pickNeedBy(context, anchor: field)),
                 onFieldChanged: () => setState(() {}),
                 budgetBelowBase: below,
                 turnaroundDays: turnaround,
@@ -669,11 +671,12 @@ class _DetailsStep extends StatelessWidget {
   /// ISO 4217 code of the post's price; the budget field shows its symbol.
   final String currency;
 
-  Future<void> _pickNeedBy(BuildContext context) async {
+  Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.requestNeedByLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -715,12 +718,14 @@ class _DetailsStep extends StatelessWidget {
           AppBanner(message: l10n.requestBudgetWarning, tone: BannerTone.warn),
         ],
         const SizedBox(height: AppSpaceTokens.s16),
-        AppSelectField(
-          label: l10n.requestNeedByLabel,
-          icon: LucideIcons.calendar,
-          value: needBy == null ? null : formatMonthDayYear(needBy!),
-          hintText: l10n.requestNeedByHint,
-          onPressed: () => _pickNeedBy(context),
+        Builder(
+          builder: (field) => AppSelectField(
+            label: l10n.requestNeedByLabel,
+            icon: LucideIcons.calendar,
+            value: needBy == null ? null : formatMonthDayYear(needBy!),
+            hintText: l10n.requestNeedByHint,
+            onPressed: () => _pickNeedBy(context, anchor: field),
+          ),
         ),
         if (turnaroundDays case final days?) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),

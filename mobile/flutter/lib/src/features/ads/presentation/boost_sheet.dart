@@ -276,6 +276,9 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
   }) {
     final media = _post?.media;
     return YouMediaScaffold(
+      // The boost is a few short controls: in portrait the post's picture
+      // takes the room they leave, so no blank band sits above Boost.
+      portraitMediaShare: 0.66,
       media: YouCoverImage(
         image: media == null || media.isEmpty
             ? null

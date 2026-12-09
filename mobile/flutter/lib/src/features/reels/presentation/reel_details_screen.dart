@@ -302,9 +302,19 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
       hintText: l10n.reelLookHint,
       onPressed: options.isEmpty ? null : () => unawaited(_pickLook(options)),
     );
+    // The tagged look's own price in its currency; before a look is tagged,
+    // or for one with no price (and so no currency), the empty field reads in
+    // the designer's looks' currency, else the viewer's.
+    final currency = switch (look?.currency) {
+      final String code when code.isNotEmpty => code,
+      _ => switch (options.firstOrNull?.currency) {
+        final String code when code.isNotEmpty => code,
+        _ => ref.watch(viewerCurrencyProvider) ?? '',
+      },
+    };
     final price = MoneyInput(
       controller: _price,
-      currency: look?.currency ?? 'NGN',
+      currency: currency,
       label: l10n.reelPriceLabel,
       helperText: l10n.reelPriceHelper,
       readOnly: true,
@@ -396,19 +406,9 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   ? null
                   : () => unawaited(_pickLook(options)),
             ),
-            // The tagged look's own price in its currency; before a look is
-            // tagged, or for one with no price (and so no currency), the
-            // empty field reads in the designer's looks' currency, else the
-            // viewer's.
             MoneyInput(
               controller: _price,
-              currency: switch (look?.currency) {
-                final String code when code.isNotEmpty => code,
-                _ => switch (options.firstOrNull?.currency) {
-                  final String code when code.isNotEmpty => code,
-                  _ => ref.watch(viewerCurrencyProvider) ?? '',
-                },
-              },
+              currency: currency,
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,

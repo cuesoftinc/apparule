@@ -71,8 +71,10 @@ final FutureProvider<AdsTotals> adsTotalsProvider =
 enum _Filter { all, active, scheduled, ended }
 
 /// Ads Manager: the stat row, the status filter and a row per campaign, with
-/// New Campaign pinned at the bottom. States: loading skeleton, empty, error
-/// with retry, no access (not a designer, or under 18) and populated.
+/// New Campaign pinned at the bottom on a phone and directly under the rows
+/// on an iPad window (the Figma iPad Ads Manager frames). States: loading
+/// skeleton, empty, error with retry, no access (not a designer, or under 18)
+/// and populated.
 ///
 /// On an expanded window the list stands beside the open campaign (Figma
 /// Ads Manager landscape, 127-1097); [openId] is the campaign a Campaign
@@ -126,14 +128,29 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         state.error is NoAccessError &&
         (state.error! as NoAccessError).reason == 'age_band';
     final campaigns = state.value;
+    final wideWindow =
+        context.windowClass.isExpanded && !PaneBack.inPane(context);
     final panes =
-        context.windowClass.isExpanded &&
-        !PaneBack.inPane(context) &&
-        campaigns != null &&
-        campaigns.any(_opensDetail);
+        wideWindow && campaigns != null && campaigns.any(_opensDetail);
+    // Loading on a window that shows the detail beside the list: the
+    // loading drawing keeps both panes, as the loaded page has them.
+    final loadingPanes = wideWindow && state.isLoading && campaigns == null;
     final open = !panes
         ? null
         : _selected ?? widget.openId ?? campaigns.firstWhere(_opensDetail).id;
+    final create = denied || !adsOn
+        ? const <Widget>[]
+        : <Widget>[
+            Button(
+              label: AdsText.newCampaign,
+              icon: AppIcons.plus,
+              expand: true,
+              onPressed: () => const AdsCreateRoute().push<void>(context),
+            ),
+          ];
+    // An iPad window: New Campaign directly under the rows, so no band of
+    // ground stands between the list and a button at the window's foot.
+    final inline = isYouWide(context);
     final manager = AppScreen(
       title: AdsText.managerTitle,
       onBack: () =>
@@ -147,34 +164,25 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: AdsText.receipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: youActions(
-        context,
-        denied || !adsOn
-            ? const <Widget>[]
-            : <Widget>[
-                Button(
-                  label: AdsText.newCampaign,
-                  icon: AppIcons.plus,
-                  expand: true,
-                  onPressed: () => const AdsCreateRoute().push<void>(context),
-                ),
-              ],
-      ),
+      actions: inline ? const <Widget>[] : create,
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => switch (ads) {
           CapabilityAnswer.pending => const _Skeleton(),
           CapabilityAnswer.unreachable => const CapabilityRetryBody(),
-          CapabilityAnswer.on || CapabilityAnswer.off => EmptyStateBody(
-            kind: EmptyStateKind.adsNoCampaigns,
-            title: buy ? null : 'No campaigns',
-            body: adsOn
-                ? null
-                : buy
-                ? 'Boosting posts isn’t available yet.'
-                : 'Boosting posts isn’t available.',
-            onCta: adsOn
-                ? () => const AdsCreateRoute().push<void>(context)
-                : null,
+          CapabilityAnswer.on || CapabilityAnswer.off => YouStatePicture(
+            picture: YouStatePictures.looks,
+            child: EmptyStateBody(
+              kind: EmptyStateKind.adsNoCampaigns,
+              title: buy ? null : 'No campaigns',
+              body: adsOn
+                  ? null
+                  : buy
+                  ? 'Boosting posts isn’t available yet.'
+                  : 'Boosting posts isn’t available.',
+              onCta: adsOn
+                  ? () => const AdsCreateRoute().push<void>(context)
+                  : null,
+            ),
           ),
         },
         AsyncData(:final value) => _Body(
@@ -183,6 +191,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           onFilter: (f) => setState(() => _filter = f),
           open: open,
           onOpen: panes ? (id) => setState(() => _selected = id) : null,
+          actions: inline ? create : const <Widget>[],
         ),
         AsyncError() when minor => const EmptyStateBody(
           kind: EmptyStateKind.adsMinor,
@@ -192,6 +201,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
           onCta: () => const DesignerOnboardingRoute().push<void>(context),
         ),
         AsyncError() => YouLoadFailed(
+          picture: YouStatePictures.looks,
           message: AdsText.loadFailed,
           retryLabel: AdsText.retry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),
@@ -199,7 +209,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         _ => const _Skeleton(),
       },
     );
-    if (!panes) return YouInset(child: manager);
+    if (!panes && !loadingPanes) return YouInset(child: manager);
     return SplitPanes(
       // The list grows with large text so its rows keep their badge.
       primaryWidth: (width) {
@@ -209,13 +219,21 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         return (width * 0.38).clamp(floor, roof).roundToDouble();
       },
       primary: manager,
-      secondary: PaneBack(
-        onBack: () {},
-        child: KeyedSubtree(
-          key: ValueKey<String>(open!),
-          child: AdsCampaignScreen(id: open),
-        ),
-      ),
+      secondary: panes
+          ? PaneBack(
+              onBack: () {},
+              child: KeyedSubtree(
+                key: ValueKey<String>(open!),
+                child: AdsCampaignScreen(id: open),
+              ),
+            )
+          : const SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: 56),
+                child: CampaignDetailSkeleton(),
+              ),
+            ),
     );
   }
 }
@@ -256,9 +274,13 @@ class _Body extends ConsumerWidget {
     required this.onFilter,
     this.open,
     this.onOpen,
+    this.actions = const <Widget>[],
   });
 
   final List<Campaign> campaigns;
+
+  /// The page's buttons drawn under the rows (an iPad window).
+  final List<Widget> actions;
   final _Filter filter;
   final ValueChanged<_Filter> onFilter;
 
@@ -313,7 +335,7 @@ class _Body extends ConsumerWidget {
       );
     }
 
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       onRefresh: () async {
         ref
           ..invalidate(adsCampaignsProvider)
@@ -321,6 +343,7 @@ class _Body extends ConsumerWidget {
         await ref.read(adsCampaignsProvider.future);
       },
       child: ListView(
+        shrinkWrap: actions.isNotEmpty,
         padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
         children: <Widget>[
           Padding(
@@ -393,5 +416,7 @@ class _Body extends ConsumerWidget {
         ],
       ),
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 }

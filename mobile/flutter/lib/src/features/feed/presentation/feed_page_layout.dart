@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/reel_grid_tile.dart' show photoGridGap;
 import 'package:material_ui/material_ui.dart';
 
 /// The whole-screen measures of the feed and discovery pages on medium and
@@ -29,15 +28,4 @@ abstract final class FeedPageLayout {
   /// card keeps [minCardWidth].
   static int feedColumns(double content) =>
       ((content + cardGap) / (minCardWidth + cardGap)).floor().clamp(2, 3);
-
-  /// The narrowest a Discover tile grows to before the grid adds a column.
-  static const double minTileWidth = 190;
-
-  /// Discover's photo columns across [content]: three on an iPad mini in
-  /// portrait up to six on the 12.9 inch iPad in landscape.
-  static int gridColumns(double content) =>
-      ((content + photoGridGap) / (minTileWidth + photoGridGap)).floor().clamp(
-        3,
-        6,
-      );
 }

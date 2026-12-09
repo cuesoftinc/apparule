@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -595,7 +596,8 @@ double eventCoverHeight(BuildContext context) => PaneBack.inPane(context)
           .roundToDouble();
 
 /// An event across an iPad page or detail pane: the cover as a band across
-/// the top, then the details, the answer, About and the host in one column
+/// the top (a rounded card inside the margins in the detail pane), then
+/// the details, the answer, About and the host in one column
 /// with the action pinned at the foot, or, on a wide body, the details and
 /// the action beside About and the host.
 class _WideEvent extends StatelessWidget {
@@ -687,11 +689,9 @@ class _WideEvent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: <Widget>[
-                  SizedBox(height: eventCoverHeight(context), child: cover),
-                  Padding(
+              child: LayoutBuilder(
+                builder: (context, list) {
+                  final body = Padding(
                     padding: EdgeInsets.fromLTRB(
                       margin,
                       AppSpaceTokens.s16,
@@ -699,8 +699,47 @@ class _WideEvent extends StatelessWidget {
                       AppSpaceTokens.s24,
                     ),
                     child: content,
-                  ),
-                ],
+                  );
+                  return ListView(
+                    padding: EdgeInsets.zero,
+                    children: <Widget>[
+                      // In the detail pane the cover is a card inside the
+                      // pane's margins, its corners rounded, over the
+                      // details.
+                      if (PaneBack.inPane(context)) ...<Widget>[
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            margin,
+                            MediaQuery.paddingOf(context).top +
+                                AppSpaceTokens.s16,
+                            margin,
+                            0,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              context.appRadii.lg,
+                            ),
+                            child: SizedBox(
+                              height: eventCoverHeight(context),
+                              child: cover,
+                            ),
+                          ),
+                        ),
+                        body,
+                      ]
+                      // On its own page the cover is a band from edge to
+                      // edge that takes every row the details leave, so a
+                      // tall window has no empty lower half (C84).
+                      else
+                        MediaFillColumn(
+                          media: cover,
+                          content: body,
+                          viewport: list.maxHeight,
+                          minMedia: eventCoverHeight(context),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
             if (!two)

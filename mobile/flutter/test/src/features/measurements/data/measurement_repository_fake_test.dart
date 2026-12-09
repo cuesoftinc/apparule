@@ -67,9 +67,10 @@ void main() {
       expect(shoulder.name, 'shoulder');
       expect(shoulder.valueCm, 42.5);
       expect(shoulder.confidence, 0.93);
-      // The seeded recent scan predates the hip field (sessions are
-      // immutable) and has exactly one low-confidence row (waist).
-      expect(recent.measurements, hasLength(17));
+      // The seeded recent scan carries the women's full set with hip
+      // (C24, 18 measures) and exactly one low-confidence row (waist).
+      expect(recent.measurements, hasLength(18));
+      expect(recent.measurements.map((m) => m.name), contains('hip'));
       final waist = recent.measurements.firstWhere((m) => m.name == 'waist');
       expect(waist.confidence, 0.68);
     });
@@ -78,7 +79,7 @@ void main() {
       final sessions = await repository().vaultSessions();
       final manual = sessions.firstWhere((s) => s.isManual);
 
-      expect(manual.measurements, hasLength(8));
+      expect(manual.measurements, hasLength(9));
       expect(
         manual.measurements.map((m) => m.confidence),
         everyElement(isNull),
@@ -373,7 +374,9 @@ void main() {
 
       final lines = csv.trim().split('\n');
       expect(lines.first, 'Measurement,Inches,Centimetres');
-      expect(lines, hasLength(9));
+      // The header and the manual session's nine rows, hip included (C24).
+      expect(lines, hasLength(10));
+      expect(lines, contains(startsWith('Hip,')));
       expect(lines[1], startsWith('Shoulder,'));
       expect(lines[1], contains('42.2 cm'));
     });

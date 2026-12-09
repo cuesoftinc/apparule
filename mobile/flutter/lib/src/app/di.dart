@@ -296,7 +296,9 @@ List<Override> fakeRepositoryOverrides({
         profileRepository ??
         (apiAuth
             ? ProfileRepositoryApi(dio: ref.watch(apiClientProvider))
-            : ProfileRepositoryFake());
+            : ProfileRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+              ));
     return _settingsStates ? ProfileRepositoryStates(inner) : inner;
   }),
   earningsRepositoryProvider.overrideWith(

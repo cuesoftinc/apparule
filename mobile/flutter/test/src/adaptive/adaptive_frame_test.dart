@@ -33,53 +33,78 @@ Future<Rect> _contentRect(
 }
 
 void main() {
-  const rightOfRail = AdaptiveMetrics.railClearIos + AdaptiveMetrics.railGap;
-
-  // A column frame: New Message keeps one at every iPad width.
-  const column = '/messages/new';
-
-  group('AdaptiveFrame columns are centred on the window', () {
+  // C84: no route is the phone screen lifted into a centred column. Every
+  // route of the app takes the region beside the rail, or the whole window
+  // where it has no rail, at every iPad width and on both platforms.
+  group('AdaptiveFrame never frames a phone column', () {
+    const paths = <String>[
+      '/',
+      '/discover',
+      '/explore',
+      '/post/p',
+      '/post/p/comments',
+      '/under-review/r',
+      '/reels',
+      '/stories/own',
+      '/create/post',
+      '/create/story',
+      '/create/reel',
+      '/create/reel/details',
+      '/create/reel/posting',
+      '/messages',
+      '/messages/new',
+      '/messages/c1',
+      '/messages/order/o1',
+      '/notifications',
+      '/orders',
+      '/orders/o1',
+      '/request/p1',
+      '/profile',
+      '/profile/edit',
+      '/profile/someone/followers',
+      '/settings',
+      '/settings/account',
+      '/settings/parent-approval',
+      '/parent-approval',
+      '/vault',
+      '/capture',
+      '/earnings',
+      '/designer/onboarding',
+      '/ads',
+      '/ads/new',
+      '/ads/a1',
+      '/runways',
+      '/events',
+      '/events/e1',
+      '/events/new',
+      '/fashion-weeks',
+      '/live/go',
+      '/live/l1',
+      '/signin',
+      '/welcome',
+      '/onboarding/age',
+    ];
     for (final size in adaptiveSizes.where((s) => s.size.width >= 600)) {
-      testWidgets('${size.name}: a column route', (tester) async {
-        final rect = await _contentRect(tester, size.size, column);
-        expect(rect.center.dx, closeTo(size.size.width / 2, 0.5));
-        expect(rect.left, greaterThanOrEqualTo(rightOfRail));
+      testWidgets('${size.name}: every route', (tester) async {
+        for (final platform in AppPlatform.values) {
+          for (final path in paths) {
+            final rect = await _contentRect(
+              tester,
+              size.size,
+              path,
+              platform: platform,
+            );
+            final spec = adaptiveSpecFor(path, WindowClass.of(size.size));
+            final clear = spec.rail
+                ? AdaptiveMetrics.railClear(ios: platform.isIos)
+                : 0.0;
+            final where = '$path on ${platform.name}';
+            expect(rect.left, clear, reason: where);
+            expect(rect.right, size.size.width, reason: where);
+          }
+        }
       });
     }
-
-    testWidgets('the frame widths are the Figma ones', (tester) async {
-      final widths = <double>{
-        for (final size in <Size>[
-          const Size(744, 1133),
-          const Size(834, 1194),
-          const Size(1133, 744),
-        ])
-          (await _contentRect(tester, size, column)).width,
-      };
-      expect(widths, <double>{468, 528, 561});
-    });
-
-    testWidgets('a column never goes under the rail from 600 up', (
-      tester,
-    ) async {
-      for (final width in <double>[600, 640, 700, 780, 839, 840, 900, 1024]) {
-        for (final platform in AppPlatform.values) {
-          final rect = await _contentRect(
-            tester,
-            Size(width, 900),
-            column,
-            platform: platform,
-          );
-          final clear = AdaptiveMetrics.railClear(ios: platform.isIos);
-          expect(rect.left, greaterThanOrEqualTo(clear), reason: '$width');
-          expect(
-            rect.right,
-            lessThanOrEqualTo(width - clear),
-            reason: '$width',
-          );
-        }
-      }
-    });
   });
 
   group('AdaptiveFrame regions start after the rail', () {

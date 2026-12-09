@@ -4,18 +4,24 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Image, Scaffold, Theme;
+import 'package:material_ui/material_ui.dart'
+    show Element, Image, Scaffold, Theme;
 
 /// The stricter C84 checks of the Live, Runways and Events family, beyond
 /// the blank-column bands: a full-width header, cover or skeleton bar must
-/// not let a centred phone column under it pass, buttons keep their
-/// designed size, and wide crops keep a person's head.
+/// not let a centred phone column under it pass, a page that should fill
+/// the window reaches its foot, buttons and fields keep their designed
+/// size, and wide crops keep a person's head and garment.
 
 /// The share of a page's content bands that must reach a side.
 const double kEdgeShare = 0.6;
@@ -34,7 +40,11 @@ const double _span = 0.88;
 /// page margin of the left edge (or the rail) or of the right edge, or
 /// spans [_span] of the room, rather than standing clear of both as a
 /// centred column does.
-typedef EdgeReach = ({double share, int bands});
+///
+/// `blankFoot` is the share of the window's height under the lowest
+/// content: the empty band [measureEdgeReach]'s share never sees, since
+/// it reads only bands that hold content.
+typedef EdgeReach = ({double share, int bands, double blankFoot});
 
 int _rgb(Color c) =>
     ((c.r * 255).round() << 16) |
@@ -91,6 +101,7 @@ Future<EdgeReach> measureEdgeReach(WidgetTester tester) async {
   final room = width - start;
   var bands = 0;
   var reaching = 0;
+  var lowest = -1;
   for (var top = 0; top < height; top += _band) {
     var first = width;
     var last = -1;
@@ -99,6 +110,7 @@ Future<EdgeReach> measureEdgeReach(WidgetTester tester) async {
         if (!ground((y * width + x) * 4)) {
           if (x < first) first = x;
           if (x > last) last = x;
+          if (y > lowest) lowest = y;
         }
       }
     }
@@ -113,7 +125,66 @@ Future<EdgeReach> measureEdgeReach(WidgetTester tester) async {
         panes.any((p) => first >= p && first <= p + 16 + 2);
     if (reaches || last - first >= room * _span) reaching++;
   }
-  return (share: reaching / (bands == 0 ? 1 : bands), bands: bands);
+  return (
+    share: reaching / (bands == 0 ? 1 : bands),
+    bands: bands,
+    blankFoot: lowest < 0 ? 1.0 : (height - 1 - lowest) / height,
+  );
+}
+
+/// The most of the window's height a page that fills the window (a form
+/// beside its picture, the Runways sections) leaves blank under its
+/// lowest content.
+const double kMostBlankFoot = 0.15;
+
+/// Fails when the page's content stops short of the window's foot,
+/// leaving more than [kMostBlankFoot] of the height blank under it: a
+/// form or a row of tiles in the top of an otherwise empty page.
+Future<void> expectFillsToFoot(
+  WidgetTester tester, {
+  required String reason,
+}) async {
+  final reach = await measureEdgeReach(tester);
+  expect(reach.bands, greaterThan(0), reason: '$reason: read no content');
+  expect(
+    reach.blankFoot,
+    lessThanOrEqualTo(kMostBlankFoot),
+    reason:
+        '$reason: the lowest ${(reach.blankFoot * 100).round()}% of the '
+        'window is blank under the content',
+  );
+}
+
+/// The widest share of the window a field runs to: past it the phone's
+/// form is stretched across the page.
+const double kWidestField = 0.6;
+
+/// Fails when a text field or a select runs past [kWidestField] of the
+/// window's width. Returns how many fields it read.
+int expectFieldsAtDesignedWidth(
+  WidgetTester tester, {
+  required String reason,
+}) {
+  final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+  final fields = <Element>[
+    ...find.byType(AppTextField).evaluate(),
+    ...find.byType(UnderlineSelect).evaluate(),
+  ];
+  var read = 0;
+  for (final element in fields) {
+    final box = element.renderObject as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) continue;
+    read++;
+    expect(
+      box.size.width,
+      lessThanOrEqualTo(window.width * kWidestField + 0.5),
+      reason:
+          '$reason: a ${element.widget.runtimeType} is '
+          '${box.size.width.round()} px wide, stretched across the '
+          '${window.width.round()} px window',
+    );
+  }
+  return read;
 }
 
 /// Fails when less than [kEdgeShare] of the page's bands of content reach
@@ -153,13 +224,44 @@ int expectButtonsAtDesignedSize(WidgetTester tester, {required String reason}) {
 }
 
 /// Fails when a cover-fitted photo is cropped to a wide band without
-/// keeping the top of the picture (a fashion photo's head), or a Live
-/// Tile is not portrait. Returns how many photos and tiles it read.
+/// keeping the top of the picture (a fashion photo's head), when a wide
+/// crop keeps less than [FocusPhoto.leastKeptHeight] of the photo's
+/// height (read from the decoded picture), when the iPad event band does
+/// not show its photo whole, or when a Live Tile is not portrait. Returns
+/// how many photos and tiles it read.
 int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
   var read = 0;
+  // The event band on the iPad is far wider than any photo: it shows the
+  // photo whole (C84), so neither a face nor the garment is cut.
+  for (final element in find.byType(EventCover).evaluate()) {
+    final cover = element.widget as EventCover;
+    final box = element.renderObject as RenderBox?;
+    if (cover.cover == null || box == null || !box.hasSize) continue;
+    read++;
+    expect(
+      find
+          .descendant(
+            of: find.byWidget(cover),
+            matching: find.byType(WholePicture),
+          )
+          .evaluate()
+          .isNotEmpty,
+      isTrue,
+      reason:
+          '$reason: the ${box.size.width.round()} by '
+          '${box.size.height.round()} event band crops its photo instead '
+          'of showing it whole',
+    );
+  }
   for (final element in find.byType(Image).evaluate()) {
     final image = element.widget as Image;
     if (image.fit != BoxFit.cover) continue;
+    // A whole picture's blurred fill is a backdrop, not a crop.
+    final inWhole = find
+        .ancestor(of: find.byWidget(image), matching: find.byType(WholePicture))
+        .evaluate()
+        .isNotEmpty;
+    if (inWhole) continue;
     final box = element.renderObject as RenderBox?;
     if (box == null || !box.hasSize || box.size.height < 40) continue;
     final aspect = box.size.width / box.size.height;
@@ -182,6 +284,23 @@ int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
           '${box.size.height.round()} photo crops from its centre, so a '
           "standing figure's head is cut off",
     );
+    if (box case final RenderImage render) {
+      final picture = render.image;
+      if (picture != null) {
+        final kept = FocusPhoto.keptHeight(
+          Size(picture.width.toDouble(), picture.height.toDouble()),
+          box.size,
+        );
+        expect(
+          kept,
+          greaterThanOrEqualTo(FocusPhoto.leastKeptHeight),
+          reason:
+              '$reason: a ${box.size.width.round()} by '
+              '${box.size.height.round()} crop keeps '
+              "${(kept * 100).round()}% of its photo's height",
+        );
+      }
+    }
   }
   for (final element in find.byType(LiveTile).evaluate()) {
     final box = element.renderObject! as RenderBox;

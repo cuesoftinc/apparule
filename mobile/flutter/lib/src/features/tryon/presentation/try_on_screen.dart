@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -229,7 +230,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
       loading: () => _WideTryOnFrame(
         header: _header(context),
         ios: ios,
-        stage: const _TryOnBones(stageOnly: true),
+        stage: (scale) => _TryOnBones(stageOnly: true, scale: scale),
         details: const <Widget>[_TryOnBones(optionsOnly: true)],
         bottom: const _OrderBarBones(),
       ),
@@ -262,12 +263,15 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
         return _WideTryOnFrame(
           header: _header(context, look: look),
           ios: ios,
-          // Without a draped render the fit is read out where the stage is.
+          // Without a draped render the fit is read out where the stage is,
+          // at its designed size.
           stage: drawsRender
-              ? _Stage(data: data, platform: widget.platform)
-              : data.readouts.isNotEmpty
-              ? _FitList(readouts: data.readouts)
-              : const _NoFitRead(),
+              ? (scale) =>
+                    _Stage(data: data, platform: widget.platform, scale: scale)
+              : (_) => data.readouts.isNotEmpty
+                    ? _FitList(readouts: data.readouts)
+                    : const _NoFitRead(),
+          scaledStage: drawsRender,
           details: <Widget>[
             if (look.sizeLabel.isNotEmpty || look.sizeNote.isNotEmpty)
               _FitSummary(look: look, hug: true),
@@ -281,7 +285,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ],
           paneExtra: <Widget>[
             if (drawsRender && data.readouts.isNotEmpty)
-              _FitTable(readouts: data.readouts),
+              _FitTable(readouts: data.readouts, fill: true),
           ],
           bottom: _OrderBar(
             look: look,
@@ -370,11 +374,17 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
 /// The page of Try On on a medium or expanded window: [header] across the
 /// top, then the [stage] beside the [details] and [bottom] (landscape) or
 /// above them (portrait), or a [state] centred in place of all three.
+///
+/// A [scaledStage] is drawn at the scale the room allows: its canvas, figure
+/// and leaders grow, while its read-outs and tag keep their designed type
+/// size (never the phone canvas enlarged as a picture). Any other stage (the
+/// fit read as a list) is drawn at its designed size, centred.
 class _WideTryOnFrame extends StatelessWidget {
   const _WideTryOnFrame({
     required this.header,
     required this.ios,
     this.stage,
+    this.scaledStage = true,
     this.details = const <Widget>[],
     this.paneExtra = const <Widget>[],
     this.bottom,
@@ -383,10 +393,13 @@ class _WideTryOnFrame extends StatelessWidget {
 
   final Widget header;
   final bool ios;
-  final Widget? stage;
+
+  /// The stage drawn at a scale of its canvas.
+  final Widget Function(double scale)? stage;
+  final bool scaledStage;
   final List<Widget> details;
 
-  /// Drawn after [details] in the landscape pane only.
+  /// Drawn after [details] in the landscape pane only, in its own card.
   final List<Widget> paneExtra;
   final Widget? bottom;
   final Widget? state;
@@ -403,6 +416,22 @@ class _WideTryOnFrame extends StatelessWidget {
   /// and the stage takes the rest.
   static double _paneWidth(double windowWidth) =>
       (windowWidth * 0.36).clamp(460.0, 500.0).roundToDouble();
+
+  /// A group of the landscape pane on the surface card; a [grow] card takes
+  /// the height it is given and shares it among its [children].
+  static Widget _card(List<Widget> children, {bool grow = false}) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+    child: AppSurface(
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
+      child: Column(
+        mainAxisSize: grow ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final child in children) grow ? Expanded(child: child) : child,
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -424,11 +453,25 @@ class _WideTryOnFrame extends StatelessWidget {
         ),
       );
     } else {
-      final canvas = ios ? AppTryOnStage.canvas : const Size(372, 500);
+      final canvas = ios ? AppTryOnStage.canvas : TryOnStageAndroid.canvas;
       final landscape = AdaptiveMetrics.isLandscape(window);
-      // The stage grows to the room it is given, whole, centred in it.
       final stageBox = LayoutBuilder(
         builder: (context, box) {
+          final draw = stage;
+          if (draw == null) return const SizedBox.shrink();
+          if (!scaledStage) {
+            return Center(
+              child: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AdaptiveMetrics.readableWidth,
+                  ),
+                  child: draw(1),
+                ),
+              ),
+            );
+          }
+          // The stage grows to the room it is given, whole, centred in it.
           final scale = <double>[
             box.maxWidth / canvas.width,
             box.maxHeight / canvas.height,
@@ -443,9 +486,7 @@ class _WideTryOnFrame extends StatelessWidget {
             child: SizedBox(
               width: canvas.width * scale,
               height: canvas.height * scale,
-              child: FittedBox(
-                child: SizedBox.fromSize(size: canvas, child: stage),
-              ),
+              child: draw(scale),
             ),
           );
         },
@@ -468,9 +509,12 @@ class _WideTryOnFrame extends StatelessWidget {
         double.infinity,
       );
       if (landscape) {
-        // Landscape: the stage fills the height at the left; the header
-        // tops the pane beside it, with the options and the order bar
-        // centred together under it.
+        // Landscape: the stage fills the height at the left; the pane
+        // beside it reads from the top: the header, the options and the fit
+        // read on their cards, and the order bar at the pane's end. The fit
+        // read takes the rows between the options and the order bar, its
+        // read-outs spread down it, so no part of the pane is left as one
+        // empty block (C84).
         body = Padding(
           padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
           child: Row(
@@ -492,24 +536,43 @@ class _WideTryOnFrame extends StatelessWidget {
                   children: <Widget>[
                     header,
                     Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: bottomRoom),
-                        child: LayoutBuilder(
-                          builder: (context, box) => SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: box.maxHeight,
-                              ),
+                      child: LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          padding: EdgeInsets.only(
+                            top: AppSpaceTokens.s8,
+                            bottom: bottomRoom,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight:
+                                  (box.maxHeight -
+                                          AppSpaceTokens.s8 -
+                                          bottomRoom)
+                                      .clamp(0.0, double.infinity),
+                            ),
+                            child: IntrinsicHeight(
                               child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: <Widget>[
-                                  options,
-                                  ...paneExtra,
-                                  if (order != null) ...<Widget>[
-                                    const SizedBox(height: AppSpaceTokens.s32),
-                                    order,
-                                  ],
+                                  _card(details),
+                                  if (paneExtra.isNotEmpty)
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: AppSpaceTokens.s24,
+                                        ),
+                                        child: _card(paneExtra, grow: true),
+                                      ),
+                                    )
+                                  else
+                                    const Spacer(),
+                                  if (order != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpaceTokens.s32,
+                                      ),
+                                      child: order,
+                                    ),
                                 ],
                               ),
                             ),
@@ -584,10 +647,13 @@ String _regionLabel(BuildContext context, BodyRegion region) {
 /// The stage with one callout per read-out: the shared iOS stage, or the
 /// Android drawing.
 class _Stage extends StatelessWidget {
-  const _Stage({required this.data, required this.platform});
+  const _Stage({required this.data, required this.platform, this.scale = 1});
 
   final TryOnData data;
   final AppPlatform? platform;
+
+  /// How many times its canvas the stage is drawn (the iPad stage).
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -612,12 +678,13 @@ class _Stage extends StatelessWidget {
     final image = seedMediaImageOrNull(data.look.renderUrl);
     if (ios) {
       return SizedBox(
-        width: AppTryOnStage.canvas.width,
+        width: AppTryOnStage.canvas.width * scale,
         child: AppTryOnStage(
           callouts: callouts,
           image: image,
           previewLabel: l10n.tryOnPreviewTag,
           semanticLabel: data.look.title,
+          scale: scale,
         ),
       );
     }
@@ -626,6 +693,7 @@ class _Stage extends StatelessWidget {
       image: image,
       previewLabel: l10n.tryOnPreviewTag,
       semanticLabel: data.look.title,
+      scale: scale,
     );
   }
 }
@@ -697,12 +765,16 @@ class _NoFitRead extends StatelessWidget {
   }
 }
 
-/// The fit read-outs as a list beside the stage on an iPad in landscape:
-/// each region with the customer's measurement and whether the look fits it.
+/// The fit read-outs as a list beside the stage on an iPad in landscape, on
+/// its card: each region with the customer's measurement (the measurement
+/// figure style) and whether the look fits it.
 class _FitTable extends StatelessWidget {
-  const _FitTable({required this.readouts});
+  const _FitTable({required this.readouts, this.fill = false});
 
   final List<TryOnReadout> readouts;
+
+  /// The rows share the height the table is given (the landscape pane).
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -712,7 +784,7 @@ class _FitTable extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
+        AppSpaceTokens.s20,
         AppSpaceTokens.s20,
         0,
       ),
@@ -726,51 +798,59 @@ class _FitTable extends StatelessWidget {
               style: type.bodyStrong.copyWith(color: colors.textPrimary),
             ),
           ),
-          const SizedBox(height: AppSpaceTokens.s4),
+          const SizedBox(height: AppSpaceTokens.s8),
           for (final (index, readout) in readouts.indexed) ...<Widget>[
             if (index > 0)
               ColoredBox(
                 color: colors.lineHairline,
                 child: const SizedBox(height: 1),
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpaceTokens.s10,
-              ),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpaceTokens.s12,
-                runSpacing: AppSpaceTokens.s4,
-                children: <Widget>[
-                  Text(
-                    _regionLabel(context, readout.region),
-                    style: type.body.copyWith(color: colors.textPrimary),
+            _grown(
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: _rowHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpaceTokens.s12,
                   ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  child: Row(
                     spacing: AppSpaceTokens.s12,
-                    runSpacing: AppSpaceTokens.s4,
                     children: <Widget>[
-                      Text(
-                        formatCm(readout.bodyCm),
-                        style: type.body.copyWith(
-                          color: colors.textSecondary,
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: <Widget>[
+                            Text(
+                              _regionLabel(context, readout.region),
+                              style: type.body.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              formatCm(readout.bodyCm),
+                              style: type.measureFigure.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      AppBadge(
-                        label: readout.fit == FitVerdict.tight
-                            ? l10n.tryOnTightAt(
-                                _regionLabel(context, readout.region),
-                              )
-                            : l10n.tryOnFitsYou,
-                        kind: readout.fit == FitVerdict.tight
-                            ? AppBadgeKind.tight
-                            : AppBadgeKind.fitsYou,
+                      Flexible(
+                        child: AppBadge(
+                          label: readout.fit == FitVerdict.tight
+                              ? l10n.tryOnTightAt(
+                                  _regionLabel(context, readout.region),
+                                )
+                              : l10n.tryOnFitsYou,
+                          kind: readout.fit == FitVerdict.tight
+                              ? AppBadgeKind.tight
+                              : AppBadgeKind.fitsYou,
+                        ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -778,6 +858,12 @@ class _FitTable extends StatelessWidget {
       ),
     );
   }
+
+  /// [row] taking its share of a [fill] table's height.
+  Widget _grown(Widget row) => fill ? Expanded(child: row) : row;
+
+  /// One region's row: its name over the measurement figure.
+  static const double _rowHeight = 72;
 }
 
 /// Figma `Fit Summary` (29:612): the size and the made-to-measure note. The
@@ -1028,7 +1114,15 @@ class _OrderBar extends StatelessWidget {
 /// The loading layout: the stage card, the fit summary and the two option
 /// rows, in the places the loaded screen puts them.
 class _TryOnBones extends StatelessWidget {
-  const _TryOnBones({this.stageOnly = false, this.optionsOnly = false});
+  const _TryOnBones({
+    this.stageOnly = false,
+    this.optionsOnly = false,
+    this.scale = 1,
+  });
+
+  /// How many times its canvas the stage card is drawn, as the loaded
+  /// stage is.
+  final double scale;
 
   /// Only the stage card (the wide page draws it apart from the options).
   final bool stageOnly;
@@ -1039,7 +1133,8 @@ class _TryOnBones extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ios = AppPlatform.resolve(context).isIos;
-    final stage = ios ? const Size(353, 400) : const Size(372, 500);
+    final stage =
+        (ios ? AppTryOnStage.canvas : TryOnStageAndroid.canvas) * scale;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
@@ -1054,9 +1149,13 @@ class _TryOnBones extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           Positioned(
-            left: ios ? 12 : 20.5,
-            top: ios ? 36 : 85,
-            child: FitBone(width: 150, height: 330, radius: radii.lg),
+            left: (ios ? 12 : 20.5) * scale,
+            top: (ios ? 36 : 85) * scale,
+            child: FitBone(
+              width: 150 * scale,
+              height: 330 * scale,
+              radius: radii.lg,
+            ),
           ),
         ],
       ),
