@@ -622,13 +622,35 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if r.Status != 200 || r.json(t)["status"] != "ready" || r.json(t)["image_url"] != "https://signed.test/"+key {
 		t.Fatalf("ready: %d %s", r.Status, r.Raw)
 	}
-	// GET reads the latest asked for, which is the men's portrait still rendering.
-	if g := portrait("GET").json(t); g["status"] != "rendering" || g["person_kind"] != "photo" || g["image_url"] != nil {
-		t.Fatalf("latest: %v", g)
+	if g := portrait("GET").json(t); g["status"] != "ready" || g["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("current portrait: %v", g)
 	}
+	// The wearer's portrait still rendering is not the current one while the profile says women.
 	e.finish(t, men[0])
-	if g := portrait("GET").json(t); g["status"] != "ready" || !strings.Contains(g["image_url"].(string), "tryon-render") {
-		t.Fatalf("latest when ready: %v", g)
+
+	// Measuring again with another photo: the old picture is not returned, a new one is asked for.
+	e.vaultSession(t, v, "apparule/test/captures/portrait-front-2.jpg")
+	if got := portrait("GET"); strings.TrimSpace(string(got.Raw)) != "null" {
+		t.Fatalf("a stale portrait after measuring again: %s", got.Raw)
+	}
+	if r := portrait("POST"); r.Status != 202 || r.json(t)["status"] != "rendering" {
+		t.Fatalf("new photo: %d %s", r.Status, r.Raw)
+	}
+	if again := e.outbox(t, kafka.EventTryOnRenderRequested); len(again) != 1 || again[0]["person"].(map[string]any)["key"] != "apparule/test/captures/portrait-front-2.jpg" {
+		t.Fatalf("request for the new photo: %v", again)
+	}
+	if g := portrait("GET").json(t); g["status"] != "rendering" {
+		t.Fatalf("the new portrait: %v", g)
+	}
+	// A session with no photo leaves no portrait to show.
+	e.vaultSession(t, v, "")
+	if got := portrait("GET"); strings.TrimSpace(string(got.Raw)) != "null" {
+		t.Fatalf("portrait with no photo: %s", got.Raw)
+	}
+	// The same file captured again is a new photo version: the old picture does not carry over.
+	e.vaultSession(t, v, front)
+	if got := portrait("GET"); strings.TrimSpace(string(got.Raw)) != "null" {
+		t.Fatalf("a portrait of an earlier capture of the same file: %s", got.Raw)
 	}
 	// A portrait is never another account's, never on a look, and nobody else reads it.
 	if got := e.call(t, e.other, "GET", "/api/v1/me/measure/portrait", nil); strings.TrimSpace(string(got.Raw)) != "null" {
@@ -671,5 +693,57 @@ func TestPortraitsShareTheDayLimitAndHaveAnHourLimitOfTheirOwn(t *testing.T) {
 	}
 	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "lace"}); r.Status != 429 {
 		t.Fatalf("the fifth in 24 hours: %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestALookPictureMadeFromAnOldPhotoIsNotShownOnceThePhotoChanged(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	e.vaultSession(t, v, "apparule/test/captures/old.jpg")
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.render(t, v, nil)
+	key := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	if rr, _ := e.renderOf(t, v).(map[string]any); rr["status"] != "ready" || rr["person_kind"] != "photo" || rr["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("current photo: %v", rr)
+	}
+	// Measuring again with a new photo: the look shows no picture, and asking makes a new one.
+	e.vaultSession(t, v, "apparule/test/captures/new.jpg")
+	if got := e.renderOf(t, v); got != nil {
+		t.Fatalf("a picture of the old photo: %v", got)
+	}
+	if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "photo" {
+		t.Fatalf("new photo: %d %s", r.Status, r.Raw)
+	}
+	ev := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(ev) != 1 || ev[0]["person"].(map[string]any)["key"] != "apparule/test/captures/new.jpg" {
+		t.Fatalf("request: %v", ev)
+	}
+	e.finish(t, ev[0])
+	if rr, _ := e.renderOf(t, v).(map[string]any); rr["status"] != "ready" {
+		t.Fatalf("the new picture: %v", rr)
+	}
+	// A session with no photo: a picture made from a photo has nothing to match.
+	e.vaultSession(t, v, "")
+	if got := e.renderOf(t, v); got != nil {
+		t.Fatalf("a photo picture with no photo left: %v", got)
+	}
+}
+
+func TestNotNowOnTheConsentFallsToTheBodyForALookAndToNothingForAPortrait(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	e.vaultSession(t, v, "apparule/test/captures/f.jpg")
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": false})
+	if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "body" {
+		t.Fatalf("look, consent false: %d %s", r.Status, r.Raw)
+	}
+	if ev := e.outbox(t, kafka.EventTryOnRenderRequested); len(ev) != 1 || ev[0]["person"].(map[string]any)["kind"] != "body" {
+		t.Fatalf("request: %v", ev)
+	}
+	if r := e.call(t, v, "POST", "/api/v1/me/measure/portrait", nil); r.Status != 409 || r.errCode(t) != "consent_required" {
+		t.Fatalf("portrait, consent false: %d %s", r.Status, r.Raw)
+	}
+	if len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatal("a refused portrait sent a request")
 	}
 }

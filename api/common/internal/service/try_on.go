@@ -38,7 +38,10 @@ func (s *Services) TryOn(ctx context.Context, p *Principal, postID string) (*mod
 		if err != nil {
 			return err
 		}
-		garment, render = facts.Garment3D, facts.Render
+		garment = facts.Garment3D
+		if render, err = s.currentRender(ctx, tx, p, postID, facts.Render, garment); err != nil {
+			return err
+		}
 		out, err = tryOnLook(ctx, tx, p, post, facts)
 		return err
 	})
@@ -144,7 +147,10 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 		if err != nil {
 			return err
 		}
-		garment, render = facts.Garment3D, facts.Render
+		garment = facts.Garment3D
+		if render, err = s.currentRender(ctx, tx, p, postID, facts.Render, garment); err != nil {
+			return err
+		}
 		out, err = tryOnLook(ctx, tx, p, post, facts)
 		return err
 	})

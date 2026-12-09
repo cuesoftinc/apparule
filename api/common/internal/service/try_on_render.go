@@ -99,20 +99,56 @@ func renderChoice(g *model.TryOnGarment, in RenderInput) (*string, error) {
 	return nil, tryOnInvalid("colour_id", "Pick one of the look's colours")
 }
 
+// latestFront is the caller's latest complete vault session and its confirmed
+// front photo; the session is nil when there is none and the photo is nil
+// when the session has none.
+func latestFront(ctx context.Context, tx pgx.Tx, p *Principal) (*repository.SessionRow, *repository.Asset, error) {
+	sessionID, err := repository.LatestCompleteSession(ctx, tx, p.SelfCustomerID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	session, err := repository.GetSession(ctx, tx, sessionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	assets, err := repository.ListAssets(ctx, tx, session.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if a, ok := assets["front"]; ok && a.Stage == "confirmed" {
+		return session, &a, nil
+	}
+	return session, nil, nil
+}
+
+// currentRender is r when it still shows the caller as they are now: a picture
+// made from a photo is dropped once the latest front photo is another one (or
+// gone), or the garment, fabric or colour moved on; nil otherwise.
+func (s *Services) currentRender(ctx context.Context, tx pgx.Tx, p *Principal, postID string, r *repository.TryOnRenderRow, garment *repository.Garment3DRow) (*repository.TryOnRenderRow, error) {
+	if r == nil || r.PersonKind != "photo" {
+		return r, nil
+	}
+	_, front, err := latestFront(ctx, tx, p)
+	if err != nil || front == nil || garment == nil || garment.GLBKey == nil {
+		return nil, err
+	}
+	person := &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID}
+	if renderVariantHash(person, postID, *garment.GLBKey, r.FabricID, r.ColourID) != r.VariantHash {
+		return nil, nil
+	}
+	return r, nil
+}
+
 // choosePerson chooses who the picture is made on: the shopper's own front
 // photo from their latest saved session when they agreed to it going to a
 // try-on provider and keep photo processing on, else their body when that
 // session carries a height, bust, waist and hips; nil when neither.
 func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, garment *repository.Garment3DRow) (*renderPerson, error) {
-	sessionID, err := repository.LatestCompleteSession(ctx, tx, p.SelfCustomerID)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	session, err := repository.GetSession(ctx, tx, sessionID)
-	if err != nil {
+	session, front, err := latestFront(ctx, tx, p)
+	if err != nil || session == nil {
 		return nil, err
 	}
 	wearer := wearerFor(garment, session.Template)
@@ -120,14 +156,8 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 	if err != nil {
 		return nil, err
 	}
-	if consented && processing {
-		assets, err := repository.ListAssets(ctx, tx, session.ID)
-		if err != nil {
-			return nil, err
-		}
-		if front, ok := assets["front"]; ok && front.Stage == "confirmed" {
-			return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
-		}
+	if consented && processing && front != nil {
+		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
 	}
 	girths, ok := bodyGirthsOf(session)
 	if !ok || len(girths) != 3 {
@@ -475,29 +505,34 @@ func consentRequired(what string) *Error {
 	return e
 }
 
-// portraitPerson is the caller's own front photo from their latest saved
-// session. A portrait never falls back to the body: no photo is no_person,
-// and a photo the caller has not agreed to send, or keeps photo processing
-// off for, is consent_required.
+// portraitSource is the caller's own front photo from their latest saved
+// session, with the wearer the vault profile implies. A portrait never falls
+// back to the body: no photo is no_person.
+func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
+	session, front, err := latestFront(ctx, tx, p)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil || front == nil {
+		return nil, noPerson()
+	}
+	template, err := repository.SelfTemplate(ctx, tx, p.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if template == nil {
+		template = session.Template
+	}
+	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(template)}, nil
+}
+
+// portraitPerson is portraitSource once the caller has agreed to the photo
+// going to a try-on provider and keeps photo processing on; otherwise
+// consent_required.
 func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
-	sessionID, err := repository.LatestCompleteSession(ctx, tx, p.SelfCustomerID)
-	if errors.Is(err, repository.ErrNotFound) {
-		return nil, noPerson()
-	}
+	person, err := s.portraitSource(ctx, tx, p)
 	if err != nil {
 		return nil, err
-	}
-	session, err := repository.GetSession(ctx, tx, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	assets, err := repository.ListAssets(ctx, tx, session.ID)
-	if err != nil {
-		return nil, err
-	}
-	front, ok := assets["front"]
-	if !ok || front.Stage != "confirmed" {
-		return nil, noPerson()
 	}
 	consented, _, processing, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 	if err != nil {
@@ -509,14 +544,7 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 	case !processing:
 		return nil, consentRequired("photo_processing")
 	}
-	template, err := repository.SelfTemplate(ctx, tx, p.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	if template == nil {
-		template = session.Template
-	}
-	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(template)}, nil
+	return person, nil
 }
 
 // portraitVariantHash names one portrait: the photo and its version, and the
@@ -554,12 +582,22 @@ func (s *Services) RenderPortrait(ctx context.Context, p *Principal) (*model.Try
 	return s.renderView(ctx, row), nil
 }
 
-// Portrait is GET /me/measure/portrait: the caller's latest portrait, nil
-// before they asked for one.
+// Portrait is GET /me/measure/portrait: the caller's portrait of their
+// current front photo (and wearer), nil before they asked for one and after
+// they measured again, when the older picture shows a photo that is no longer
+// the latest.
 func (s *Services) Portrait(ctx context.Context, p *Principal) (*model.TryOnRender, error) {
 	var row *repository.TryOnRenderRow
-	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		row, err = repository.LatestPortrait(ctx, tx, p.AccountID)
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		person, err := s.portraitSource(ctx, tx, p)
+		var apiErr *Error
+		if errors.As(err, &apiErr) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		row, err = repository.GetTryOnRender(ctx, tx, p.AccountID, "", portraitVariantHash(person))
 		return err
 	})
 	if err != nil {
