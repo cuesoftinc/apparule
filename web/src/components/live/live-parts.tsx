@@ -9,6 +9,8 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { formatCount } from "@/lib/format";
 import type {
   EventItem,
@@ -52,6 +54,18 @@ export function LiveColumn({
   );
 }
 
+const SECTION_HEAD =
+  "mt-5 flex items-center justify-between md:mt-8 md:min-h-10";
+
+/** A section head while it loads: the head's own box and a title bar. */
+export function SectionHeadSkeleton() {
+  return (
+    <div aria-hidden className={SECTION_HEAD}>
+      <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
+    </div>
+  );
+}
+
 export function SectionHead({
   title,
   actionLabel,
@@ -73,7 +87,7 @@ export function SectionHead({
   const classes =
     "cursor-pointer rounded-card px-1 py-0.5 md:-mr-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className="mt-5 flex items-center justify-between md:mt-8 md:min-h-10">
+    <div className={SECTION_HEAD}>
       <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
         {title}
       </h2>
@@ -135,7 +149,7 @@ type TileSource =
   | { kind: "upcoming"; stream: LiveStream }
   | { kind: "replay"; replay: LiveReplay };
 
-/** A stream as a 260 px tile: badge and count over the still, host and title under it. */
+/** A stream as a 3:4 tile: badge and count over the still, host and title under it. */
 export function LiveTile({ source }: { source: TileSource }) {
   const host =
     source.kind === "replay" ? source.replay.designer : source.stream.host;
@@ -155,7 +169,10 @@ export function LiveTile({ source }: { source: TileSource }) {
       data-testid="live-tile"
       data-kind={source.kind}
       aria-label={`${host.display_name}, ${title}`}
-      className="group relative isolate block h-[260px] min-w-0 cursor-pointer md:aspect-[4/5] md:h-auto overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+      className={clsx(
+        TILE_ASPECT,
+        "group relative isolate block min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+      )}
     >
       {image ? (
         <Image
@@ -212,6 +229,26 @@ export function LiveTile({ source }: { source: TileSource }) {
   );
 }
 
+/** One stream tile while it loads: the tile's own shape. */
+export function LiveTileSkeleton() {
+  return <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />;
+}
+
+/** The tile grid while it loads: the same grid, a first screen of tile shapes. */
+export function TileGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div aria-hidden data-testid="tile-grid-skeleton">
+      <TileGrid label="Loading">
+        {Array.from({ length: count }, (_, i) => (
+          <div role="listitem" key={i}>
+            <LiveTileSkeleton />
+          </div>
+        ))}
+      </TileGrid>
+    </div>
+  );
+}
+
 export function TileGrid({
   children,
   label,
@@ -263,6 +300,36 @@ export function DateBlock({
   );
 }
 
+/** The next event's card while it loads: the card's own cover shape, title and line, going count and the two chips. */
+export function EventCardSkeleton() {
+  return (
+    <article
+      aria-hidden
+      data-testid="event-card-skeleton"
+      className="flex flex-col"
+    >
+      <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />
+      <div className="-mb-1 mt-2 px-1 py-1">
+        <span className="flex h-[22px] items-center">
+          <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
+        </span>
+        <span className="mt-0.5 flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[140px] rounded-pill" />
+        </span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+        <span className="flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[72px] rounded-pill" />
+        </span>
+        <span className="flex gap-2">
+          <SkeletonBlock className="h-8 w-[94px] rounded-pill" />
+          <SkeletonBlock className="h-8 w-[70px] rounded-pill" />
+        </span>
+      </div>
+    </article>
+  );
+}
+
 /** The next event as a card: cover with its Date Block, title, line, going count and the RSVP chips. */
 export function EventCard({
   event,
@@ -283,7 +350,10 @@ export function EventCard({
     >
       <Link
         href={href}
-        className="group relative block h-[189px] cursor-pointer overflow-hidden md:max-[879px]:h-[240px] rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none"
+        className={clsx(
+          TILE_ASPECT,
+          "group relative block w-full cursor-pointer overflow-hidden rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none",
+        )}
         aria-label={`${event.title}, ${eventCardLine(event)}`}
       >
         {event.cover_url ? (
@@ -374,6 +444,38 @@ export function EventRow({
   );
 }
 
+const WEEK_CARD = "block rounded-2xl px-1 py-1 md:-mx-1 md:-my-1";
+
+/** A fashion week card while it loads: the card's wrapper, its tile-shaped cover, name, line and counts. */
+export function FashionWeekCardSkeleton({ tall = false }: { tall?: boolean }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="fashion-week-card-skeleton"
+      className={WEEK_CARD}
+    >
+      <SkeletonBlock
+        className={clsx(
+          TILE_ASPECT,
+          "w-full rounded-2xl",
+          tall && "max-w-[420px]",
+        )}
+      />
+      <span className="mt-3 block px-1">
+        <span className="flex h-[22px] items-center">
+          <SkeletonBlock className="h-2.5 w-[120px] rounded-pill" />
+        </span>
+        <span className="mt-0.5 flex h-[18px] items-center">
+          <SkeletonBlock className="h-2 w-[86px] rounded-pill" />
+        </span>
+      </span>
+      <span className="mt-3 flex h-[22px] items-center px-1">
+        <SkeletonBlock className="h-2 w-[110px] rounded-pill" />
+      </span>
+    </div>
+  );
+}
+
 /**
  * A fashion week as a card: cover, name, city and dates, counts and View
  * Shows; a week with no runway and no event offers no View Shows (it would
@@ -395,7 +497,7 @@ export function FashionWeekCard({
   paneSelected?: boolean;
   /** Without a link, View Shows is a button that runs this. */
   onShowRunways?: () => void;
-  /** The open week's own card: a taller cover from 744. */
+  /** The open week's own card in a wide pane: its cover keeps the tile shape and stops at 420 px wide. */
   tall?: boolean;
   className?: string;
 }) {
@@ -409,8 +511,9 @@ export function FashionWeekCard({
     <>
       <span
         className={clsx(
-          "relative block h-[140px] overflow-hidden rounded-2xl bg-raised",
-          tall && "md:h-[240px]",
+          TILE_ASPECT,
+          "relative block w-full overflow-hidden rounded-2xl bg-raised",
+          tall && "max-w-[420px]",
         )}
       >
         {week.cover_url ? (
@@ -452,7 +555,8 @@ export function FashionWeekCard({
   // From 744 the card's 4 px padding bleeds, so its cover sits on the
   // content edge and covers are one gap apart, as the tiles are.
   const classes = clsx(
-    "block rounded-2xl px-1 py-1 transition-colors duration-120 ease-standard motion-reduce:transition-none md:-mx-1 md:-my-1",
+    WEEK_CARD,
+    "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     href && "cursor-pointer hover:bg-hover active:bg-pressed",
     selected && "bg-raised",
     paneSelected && !selected && "min-[880px]:bg-raised",

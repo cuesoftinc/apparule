@@ -13,7 +13,7 @@ import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
 import type { Load } from "@/controllers/use-live";
 import type { FashionWeek } from "@/models/entities/live";
@@ -23,6 +23,8 @@ import {
   LiveTile,
   SectionHead,
   TileGrid,
+  FashionWeekCardSkeleton,
+  TileGridSkeleton,
 } from "./live-parts";
 import {
   ItemTitleRow,
@@ -95,49 +97,32 @@ function Chips({
   );
 }
 
+/** The week list, loaded or loading: one column, two across from 744 to 879, where the list has the width to itself. */
+const WEEKS_LIST =
+  "mt-4 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-2 min-[880px]:flex";
+
 function ListSkeleton() {
-  // Mirrors the cards: cover, name, line and counts, one gap apart (two
-  // across from 744 to 879, where the list has the width to itself).
   return (
-    <div
-      aria-hidden
-      data-testid="fashion-weeks-skeleton"
-      className="mt-4 md:mt-0 md:grid md:grid-cols-2 md:gap-4 min-[880px]:flex min-[880px]:flex-col"
-    >
+    <ul aria-hidden data-testid="fashion-weeks-skeleton" className={WEEKS_LIST}>
       {[0, 1].map((i) => (
-        <div key={i} className={i ? "mt-6 md:mt-0" : undefined}>
-          <Skeleton kind="media" className="h-[140px] rounded-2xl" />
-          <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
-          <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
-          <SkeletonBlock className="mt-3 hidden h-2 w-[110px] rounded-pill md:block" />
-        </div>
+        <li key={i}>
+          <FashionWeekCardSkeleton />
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
 function PaneSkeleton() {
+  // The open week as loaded: its card, the Runways and Events chips, the tiles.
   return (
-    <div
-      aria-hidden
-      data-testid="fashion-week-skeleton"
-      className="mt-2 md:mt-0"
-    >
-      <Skeleton kind="media" className="h-[140px] rounded-2xl md:h-[240px]" />
-      <SkeletonBlock className="mt-3 h-2.5 w-[120px] rounded-pill" />
-      <SkeletonBlock className="mt-3 h-2 w-[86px] rounded-pill" />
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(212px,1fr))] md:grid-rows-[auto] md:gap-x-4 md:gap-y-0 md:overflow-hidden md:[grid-auto-rows:0]">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton
-            key={i}
-            kind="media"
-            className={clsx(
-              "h-[260px] rounded-2xl md:aspect-[4/5] md:h-auto",
-              i > 1 && "max-md:hidden",
-            )}
-          />
-        ))}
+    <div aria-hidden data-testid="fashion-week-skeleton">
+      <FashionWeekCardSkeleton tall />
+      <div className="mt-4 flex gap-2">
+        <SkeletonBlock className="h-8 w-[84px] rounded-pill" />
+        <SkeletonBlock className="h-8 w-[70px] rounded-pill" />
       </div>
+      <TileGridSkeleton />
     </div>
   );
 }
@@ -427,10 +412,7 @@ export function FashionWeeksScreen({
               ) : null}
               {weeks ? (
                 <>
-                  <ul
-                    className="mt-4 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-2 min-[880px]:flex"
-                    aria-label="Fashion weeks"
-                  >
+                  <ul className={WEEKS_LIST} aria-label="Fashion weeks">
                     {shown.map((week) => (
                       <li key={week.id}>
                         <FashionWeekCard

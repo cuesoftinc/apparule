@@ -18,6 +18,7 @@ import {
   Repeat2,
 } from "lucide-react";
 import { formatCount } from "@/lib/format";
+import { TILE_ASPECT } from "./tile-shape";
 import { Skeleton } from "./Skeleton";
 
 export interface GridTileProps {
@@ -63,7 +64,8 @@ export function GridTile({
       aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative block aspect-[129.667/172] w-full cursor-pointer overflow-hidden bg-border/30",
+        "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
+        TILE_ASPECT,
         className,
       )}
     >

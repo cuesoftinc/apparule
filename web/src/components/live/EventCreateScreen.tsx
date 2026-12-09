@@ -13,7 +13,8 @@ import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
@@ -59,6 +60,9 @@ function dayLabel(day: string): string {
   return `${weekday} ${labelYmd(day)}`;
 }
 
+/** The cover picker: the tile shape at every width, 280 px at most. */
+const COVER_PICKER = `${TILE_ASPECT} relative w-full max-w-[280px] overflow-hidden rounded-2xl bg-raised`;
+
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
 function FormSkeleton() {
   return (
@@ -69,9 +73,8 @@ function FormSkeleton() {
     >
       <span className="sr-only">Publishing your event</span>
       <div data-form-row="picture" className="mt-6 md:mt-0">
-        <Skeleton
-          kind="media"
-          className="h-[60px] rounded-card md:aspect-[2/1] md:h-auto md:rounded-2xl min-[900px]:aspect-video"
+        <SkeletonBlock
+          className={clsx(COVER_PICKER, "border border-transparent")}
         />
       </div>
       <div className="flex min-w-0 flex-col">
@@ -283,19 +286,18 @@ export function EventCreateScreen() {
                 data-form-row="picture"
                 onClick={() => picker.current?.click()}
                 className={clsx(
-                  "mt-6 flex h-[60px] w-full cursor-pointer items-center gap-3 border-b border-border text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none",
-                  // From 744 the cover is a picture-sized drop target.
-                  "md:relative md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video md:flex-col md:justify-center md:gap-2 md:overflow-hidden md:rounded-2xl md:border md:border-dashed md:border-line-strong md:bg-raised md:text-center md:font-semibold",
-                  cover && "md:border-solid md:border-transparent",
+                  COVER_PICKER,
+                  "mt-6 flex cursor-pointer md:mt-0 flex-col items-center justify-center gap-2 border border-dashed border-line-strong text-center text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none",
+                  cover && "border-solid border-transparent",
                 )}
               >
                 {cover ? (
-                  <span className="relative size-10 shrink-0 overflow-hidden rounded-card bg-raised md:absolute md:inset-0 md:size-full md:rounded-none">
+                  <span className="absolute inset-0 size-full overflow-hidden bg-raised">
                     <Image
                       src={cover.url}
                       alt=""
                       fill
-                      sizes="(min-width: 744px) 640px, 40px"
+                      sizes="280px"
                       className="object-cover"
                       unoptimized
                     />
@@ -310,7 +312,7 @@ export function EventCreateScreen() {
                 <span
                   className={clsx(
                     cover &&
-                      "md:absolute md:bottom-3 md:left-3 md:rounded-pill md:bg-media-pill md:px-3 md:py-1.5 md:text-caption md:text-on-media",
+                      "absolute bottom-3 left-3 rounded-pill bg-media-pill px-3 py-1.5 text-caption text-on-media",
                   )}
                 >
                   {cover

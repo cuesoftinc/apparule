@@ -13,7 +13,7 @@ import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
   EVENT_CITIES,
   useEvent,
@@ -23,7 +23,7 @@ import {
 } from "@/controllers/use-events";
 import type { EventItem } from "@/models/entities/live";
 import { EventDetail, EventDetailSkeleton, RsvpChips } from "./EventDetail";
-import { EventCard, EventRow } from "./live-parts";
+import { EventCard, EventCardSkeleton, EventRow } from "./live-parts";
 import {
   ItemTitleRow,
   LIVE_PHONE_COLUMN,
@@ -95,27 +95,7 @@ function ListSkeleton() {
   // width to itself. Lock: e2e/split-pages.spec.ts.
   return (
     <div aria-hidden data-testid="events-skeleton" className="mt-4 md:mt-0">
-      <Skeleton
-        kind="media"
-        className="h-[189px] rounded-2xl md:max-[879px]:h-[240px]"
-      />
-      <div className="-mb-1 mt-2 px-1 py-1">
-        <span className="flex h-[22px] items-center">
-          <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
-        </span>
-        <span className="mt-0.5 flex h-[18px] items-center">
-          <SkeletonBlock className="h-2.5 w-[140px] rounded-pill" />
-        </span>
-      </div>
-      <div className="mt-3 flex items-center justify-between gap-2 px-1">
-        <span className="flex h-[18px] items-center">
-          <SkeletonBlock className="h-2.5 w-[72px] rounded-pill" />
-        </span>
-        <span className="flex gap-2">
-          <SkeletonBlock className="h-8 w-[94px] rounded-pill" />
-          <SkeletonBlock className="h-8 w-[70px] rounded-pill" />
-        </span>
-      </div>
+      <EventCardSkeleton />
       <div className="mt-5 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex">
         {[0, 1, 2, 3].map((i) => (
           <div

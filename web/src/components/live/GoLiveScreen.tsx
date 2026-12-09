@@ -12,7 +12,8 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
@@ -46,15 +47,12 @@ function Preview() {
       data-testid="live-preview"
       data-form-row="picture"
       data-camera={camera.status}
-      className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
+      className={clsx(
+        TILE_ASPECT,
+        "relative mt-2 w-full max-w-[280px] overflow-hidden rounded-2xl bg-raised md:mt-0",
+      )}
     >
-      <Image
-        src={STILL}
-        alt=""
-        fill
-        sizes="(min-width: 900px) 640px, 100vw"
-        className="object-cover"
-      />
+      <Image src={STILL} alt="" fill sizes="280px" className="object-cover" />
       <CameraVideo
         stream={camera.media}
         className={clsx(
@@ -153,9 +151,8 @@ function FormSkeleton() {
     >
       <span className="sr-only">Starting your stream</span>
       <div data-form-row="picture" className="mt-2 md:mt-0">
-        <Skeleton
-          kind="media"
-          className="h-[200px] rounded-2xl md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
+        <SkeletonBlock
+          className={clsx(TILE_ASPECT, "w-full max-w-[280px] rounded-2xl")}
         />
       </div>
       <div className="flex min-w-0 flex-col">

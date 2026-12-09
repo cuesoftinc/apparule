@@ -6,13 +6,11 @@
 // the title at the content edge, the tiles a grid across the column and the
 // fashion weeks side by side; states centre in the space left. Under 744
 // the phone layout is kept as drawn.
-import clsx from "clsx";
 import { Radio } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { CapabilityState } from "@/components/ui/CapabilityState";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
@@ -20,7 +18,15 @@ import {
   PageBody,
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
-import { FashionWeekCard, LiveTile, SectionHead, TileGrid } from "./live-parts";
+import {
+  FashionWeekCard,
+  FashionWeekCardSkeleton,
+  LiveTile,
+  SectionHead,
+  SectionHeadSkeleton,
+  TileGrid,
+  TileGridSkeleton,
+} from "./live-parts";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
@@ -74,51 +80,31 @@ function Chips({
   );
 }
 
+/** The page body, loaded or loading: the first section head sits on the toolbar from 744. */
+const BODY =
+  "px-4 pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0 md:[&>[data-testid=runways-skeleton]>div:first-child]:mt-0";
+
+/** The Fashion Weeks row: a phone shows the next week; wider screens a row of them. */
+const WEEKS_ROW = "mt-3 grid gap-4 md:mt-4 md:grid-cols-2 lg:grid-cols-3";
+
+const weekSlot = (i: number) =>
+  i === 0 ? undefined : i === 1 ? "max-md:hidden" : "max-lg:hidden";
+
 function RunwaysSkeleton() {
-  // Mirrors the loaded page: a section head, the tile grid, then the weeks.
-  const head = "flex items-center md:min-h-10";
+  // The loaded page's own parts as skeletons: a section head, the tile grid,
+  // a section head, the week row.
   return (
-    <div
-      aria-hidden
-      data-testid="runways-skeleton"
-      className="mt-6 px-4 md:mt-0 md:px-0"
-    >
-      <div className={head}>
-        <SkeletonBlock className="h-2.5 w-[68px] rounded-pill" />
-      </div>
-      {/* One row of tiles at any column count: later rows take no height. */}
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(212px,1fr))] md:gap-x-4 md:gap-y-0 md:grid-rows-[auto] md:overflow-hidden md:[grid-auto-rows:0]">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton
-            key={i}
-            kind="media"
-            className={clsx(
-              "h-[260px] rounded-2xl md:aspect-[4/5] md:h-auto",
-              i > 1 && "max-md:hidden",
-            )}
-          />
-        ))}
-      </div>
-      <div className={clsx(head, "mt-6 md:mt-8")}>
-        <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
-      </div>
-      {/* The week cards: cover, name, line and counts, one gap apart. */}
-      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div aria-hidden data-testid="runways-skeleton">
+      <SectionHeadSkeleton />
+      <TileGridSkeleton />
+      <SectionHeadSkeleton />
+      <ul className={WEEKS_ROW}>
         {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className={clsx(
-              i === 1 && "max-md:hidden",
-              i === 2 && "max-lg:hidden",
-            )}
-          >
-            <Skeleton kind="media" className="h-[140px] rounded-2xl" />
-            <SkeletonBlock className="mt-3 hidden h-2.5 w-[120px] rounded-pill md:block" />
-            <SkeletonBlock className="mt-3 hidden h-2 w-[86px] rounded-pill md:block" />
-            <SkeletonBlock className="mt-3 hidden h-2 w-[110px] rounded-pill md:block" />
-          </div>
+          <li key={i} className={weekSlot(i)}>
+            <FashionWeekCardSkeleton />
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -178,7 +164,7 @@ function Loaded({
       <PageToolbar label="Runways filters" className="max-md:px-4">
         <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
       </PageToolbar>
-      <PageBody className="px-4 pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0">
+      <PageBody className={BODY}>
         {!liveOn && filter !== "replays" ? (
           <CapabilityState name="live" className="py-8" />
         ) : null}
@@ -208,19 +194,9 @@ function Loaded({
               actionLabel="See All"
               href="/dashboard/fashion-weeks"
             />
-            {/* A phone shows the next week; wider screens a row of them. */}
-            <ul className="mt-3 grid gap-4 md:mt-4 md:grid-cols-2 lg:grid-cols-3">
+            <ul className={WEEKS_ROW}>
               {data.weeks.slice(0, 3).map((week, i) => (
-                <li
-                  key={week.id}
-                  className={
-                    i === 0
-                      ? undefined
-                      : i === 1
-                        ? "max-md:hidden"
-                        : "max-lg:hidden"
-                  }
-                >
+                <li key={week.id} className={weekSlot(i)}>
                   <FashionWeekCard
                     week={week}
                     href={`/dashboard/fashion-weeks/${week.slug}`}
@@ -273,7 +249,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
             <PageToolbar label="Runways filters" className="max-md:px-4">
               <Chips filter="all" onChange={() => undefined} disabled />
             </PageToolbar>
-            <PageBody>
+            <PageBody className={BODY}>
               <RunwaysSkeleton />
             </PageBody>
           </>
