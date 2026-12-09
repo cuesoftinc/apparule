@@ -56,16 +56,17 @@ export interface PostDetailViewProps {
 }
 
 /**
- * Where each part sits on the two-column grid: the pages split from 744,
- * the dialog from 1024 (one column under it).
+ * Where each part sits on the two-column grid: the pages and the dialog
+ * split from 1024 (one column under it, so one post has one layout at one
+ * width however it was opened).
  */
 const PLACE = {
   page: {
-    bar: "md:col-start-2 md:row-start-1",
-    head: "md:col-start-2 md:row-start-2",
-    media: "md:col-start-1 md:row-start-1 md:row-span-4",
-    body: "md:col-start-2 md:row-start-3",
-    foot: "md:col-start-2 md:row-start-4",
+    bar: "lg:col-start-2 lg:row-start-1",
+    head: "lg:col-start-2 lg:row-start-2",
+    media: "lg:col-start-1 lg:row-start-1 lg:row-span-4",
+    body: "lg:col-start-2 lg:row-start-3",
+    foot: "lg:col-start-2 lg:row-start-4",
   },
   dialog: {
     bar: "lg:col-start-2 lg:row-start-1",
@@ -142,7 +143,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
     <div className={clsx("relative min-h-0", className)}>
       <div
         data-testid="post-detail-media"
-        className="relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30 md:max-h-full"
+        className="relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30 md:max-h-full md:max-lg:max-h-[max(360px,calc(100dvh-300px))]"
       >
         <Image
           src={media[index]?.url ?? ""}
@@ -226,9 +227,8 @@ function PostSkeleton({
         <div
           className={clsx(
             "aspect-[4/5] w-full",
-            variant === "page"
-              ? "md:h-full md:max-h-full"
-              : "lg:h-full lg:max-h-full",
+            "md:max-lg:max-h-[max(360px,calc(100dvh-300px))]",
+            "lg:h-full lg:max-h-full",
           )}
         >
           <Skeleton kind="media" className="h-full rounded-card" />
@@ -261,9 +261,9 @@ function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
     return "grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
-    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-w-[630px] lg:max-w-[1080px] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] min-[1024px]:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
   }
-  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+  return "mx-auto grid min-h-[calc(100vh-6rem)] w-full grid-cols-1 md:max-w-[630px] lg:mx-0 lg:h-screen lg:min-h-0 lg:max-w-none lg:grid-cols-[579px_minmax(0,1fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
 }
 
 export function PostDetailView({
@@ -407,7 +407,7 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-[44px]">
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 lg:col-start-2 lg:row-start-1 lg:pt-[44px]">
       <p className="text-body text-text-2">
         Sign in to request this outfit made to your measurements.
       </p>
@@ -482,7 +482,7 @@ export function PostDetailView({
         post={post}
         className={clsx(
           PLACE[variant].media,
-          variant === "page" && !signedOut && "md:flex md:items-center",
+          variant === "page" && !signedOut && "lg:flex lg:items-center",
           // the picture sits on the middle of its pane, never top-pinned
           // over an empty band
           variant === "dialog" &&
@@ -496,8 +496,8 @@ export function PostDetailView({
           variant === "dialog"
             ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
             : signedOut
-              ? "md:col-start-2 md:row-start-3 md:row-span-2"
-              : clsx(PLACE.page.body, "md:overflow-y-auto"),
+              ? "lg:col-start-2 lg:row-start-3 lg:row-span-2"
+              : clsx(PLACE.page.body, "lg:overflow-y-auto"),
         )}
       >
         <ActionRow
@@ -592,10 +592,9 @@ export function PostDetailView({
         <div
           className={clsx(
             PLACE[variant].foot,
-            // the tablet dialog scrolls as one column: the composer stays
-            // at its foot
-            variant === "dialog" &&
-              "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev",
+            // a tablet post scrolls as one column: the composer stays at
+            // its foot
+            "md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10 md:max-lg:bg-bg-elev",
           )}
         >
           {composer}
