@@ -387,16 +387,15 @@ class Estimator:
         return Estimate(self.crotch_height() * self.height_cm, (*HIPS, *KNEES, *ANKLES))
 
     def _leg_girth(self, y_front: float, landmarks: tuple[int, ...]) -> Estimate | None:
-        """A leg's girth at a front row: each leg's own run (the legs are split at the crotch and the arms are out), the mean of the two, over
-        the side view's leg depth at the same height above the floor."""
+        """A leg's girth at a front row: each leg's own width (split by its outer edge, arms out), over the side view's depth at the same
+        height above the sole."""
         f, s = self.front, self.side
+        up = f.height_fraction(y_front)
+        if up is None:
+            return None
+        _, y_side = self.rows(up)
+        widths = [w for w in (f.leg_width("left", y_front), f.leg_width("right", y_front)) if w is not None]
         near = near_side(s.detection)
-        if y_front < f.knee_y:
-            xs = [(f.px_x(g.LEFT_HIP) + f.px_x(g.LEFT_KNEE)) / 2, (f.px_x(g.RIGHT_HIP) + f.px_x(g.RIGHT_KNEE)) / 2]
-        else:
-            xs = [f.px_x(g.LEFT_KNEE), f.px_x(g.RIGHT_KNEE)]
-        widths = [w for w in (f.trunk_width(y_front, x) for x in xs) if w is not None]
-        y_side = self.side_row(y_front)
         x_side = (s.px_x(near["hip"]) + s.px_x(near["knee"])) / 2 if y_side < s.knee_y else s.px_x(near["knee"])
         depth = s.run_width(y_side, x_side)
         if not widths or depth is None:

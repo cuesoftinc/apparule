@@ -15,8 +15,8 @@ class GirthModel:
     bmi: float = 0.0  # cm per kg/m2; 0 for the model without a weight
 
     def predict(self, profile: list[tuple[float, float]], bmi: float | None) -> float:
-        cm = self.intercept + sum(c * w for c, (w, _) in zip(self.widths, profile))
-        cm += sum(c * d for c, (_, d) in zip(self.depths, profile))
+        cm = self.intercept + sum(c * w for c, (w, _) in zip(self.widths, profile, strict=False))
+        cm += sum(c * d for c, (_, d) in zip(self.depths, profile, strict=False))
         if self.bmi and bmi is not None:
             cm += self.bmi * bmi
         return cm
@@ -35,10 +35,10 @@ MODELS: dict[tuple[str, str, bool], GirthModel] = {
     ("hip", "women", True): GirthModel("trunk", (0.4800, 0.5200, 0.5600), 11.160, (-0.0280, 0.2446, 1.6842), (0.1447, 0.0659, 0.2266), 0.6611),
     ("hip", "men", False): GirthModel("trunk", (0.4800, 0.5200, 0.5600), 2.616, (0.0206, 0.0328, 2.4236), (0.1963, 0.0536, 0.3654), 0.0000),
     ("hip", "men", True): GirthModel("trunk", (0.4800, 0.5200, 0.5600), 7.606, (-0.0771, 0.0074, 2.1474), (-0.0230, -0.0051, 0.2996), 0.5796),
-    ("thigh", "women", False): GirthModel("leg", (0.3600, 0.3800, 0.4000), -0.316, (1.4196, 0.3357, 0.9942), (-0.8870, 0.9082, 0.8045), 0.0000),
-    ("thigh", "women", True): GirthModel("leg", (0.3600, 0.3800, 0.4000), 6.494, (-0.1648, 0.1778, 0.9519), (-0.7859, 0.7987, 0.6652), 0.7958),
-    ("thigh", "men", False): GirthModel("leg", (0.3600, 0.3800, 0.4000), 11.427, (-0.3186, 0.3781, 2.2980), (0.2655, -0.0773, 0.0998), 0.0000),
-    ("thigh", "men", True): GirthModel("leg", (0.3600, 0.3800, 0.4000), 13.716, (-0.7590, 0.3190, 2.1441), (0.1483, -0.0532, 0.0665), 0.3379),
+    ("thigh", "women", False): GirthModel("leg", (0.3400, 0.3600, 0.3800), 0.736, (0.5786, 1.0549, 1.0301), (-0.0288, -0.6204, 1.4363), 0.0000),
+    ("thigh", "women", True): GirthModel("leg", (0.3400, 0.3600, 0.3800), 9.419, (-0.5347, 0.4554, 0.6871), (-0.0528, -0.3246, 1.0112), 0.8376),
+    ("thigh", "men", False): GirthModel("leg", (0.3400, 0.3600, 0.3800), 9.699, (-0.1356, 0.1697, 2.3783), (0.3366, -0.0716, 0.0847), 0.0000),
+    ("thigh", "men", True): GirthModel("leg", (0.3400, 0.3600, 0.3800), 13.654, (-0.7606, 0.2425, 2.0452), (0.1480, -0.0030, 0.0443), 0.3813),
     ("biceps", "women", False): GirthModel("arm", (), 23.282, (1.1490,), (), 0.0000),
     ("biceps", "women", True): GirthModel("arm", (), 10.157, (0.1522,), (), 0.8399),
     ("biceps", "men", False): GirthModel("arm", (), 18.798, (1.9034,), (), 0.0000),

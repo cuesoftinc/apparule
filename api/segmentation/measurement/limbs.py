@@ -56,9 +56,23 @@ def limb_width(mask: np.ndarray, a: Point, b: Point, t: float, outward: float, l
     p = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
     out = _march(mask, p, tuple(n), limit)
     if out < 2.0:
-        return None
+        snapped = _snap(mask, p, n, limit)
+        if snapped is None:
+            return None
+        return _march(mask, snapped, tuple(n), limit) + _march(mask, snapped, tuple(-n), limit) - 1.0
     inner = _march(mask, p, tuple(-n), limit)
     return out + inner if inner < 1.8 * out else 2.0 * out
+
+
+def _snap(mask: np.ndarray, p: Point, n: np.ndarray, limit: float) -> Point | None:
+    """The nearest mask pixel to `p` along the normal `n` within `limit` pixels (a landmark that sits just off the limb)."""
+    h, w = mask.shape
+    for s in range(1, int(limit) + 1):
+        for sign in (1.0, -1.0):
+            x, y = int(round(p[0] + sign * n[0] * s)), int(round(p[1] + sign * n[1] * s))
+            if 0 <= x < w and 0 <= y < h and mask[y, x]:
+                return (float(x), float(y))
+    return None
 
 
 def remove_limb(mask: np.ndarray, a: Point, b: Point, width: float) -> np.ndarray:

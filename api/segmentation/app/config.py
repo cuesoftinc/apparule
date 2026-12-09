@@ -137,7 +137,7 @@ class Calibration:
     under_bust_height: float = 0.68
     waist_height: float = 0.62
     hip_height: float = 0.52
-    thigh_height: float = 0.38
+    thigh_height: float = 0.36
     # The crotch's share of the stature above the sole (0.47 on our synthetic bodies) and the band a mask-read crotch must fall in.
     crotch_height: float = 0.47
     crotch_height_band: tuple[float, float] = (0.42, 0.50)
