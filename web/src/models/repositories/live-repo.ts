@@ -8,6 +8,7 @@ import type {
   LiveComment,
   LiveHome,
   LiveIngest,
+  LiveLoad,
   LiveStartInput,
   LiveStream,
   LiveSummary,
@@ -37,7 +38,11 @@ export const liveRepo = {
 
   /** POST /live/{id}/join: counts the viewer once, hands out the playback. */
   join: (id: string) =>
-    apiFetch<{ playback: { manifest_url: string } }>(`/v1/live/${id}/join`, {
+    apiFetch<{
+      playback: { manifest_url: string };
+      playback_kind?: "hls" | "ll_hls";
+      load?: LiveLoad;
+    }>(`/v1/live/${id}/join`, {
       method: "POST",
     }),
 

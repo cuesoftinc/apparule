@@ -9,6 +9,13 @@ import { ade, comment, stream } from "./fixtures";
 const get = vi.fn();
 const comments = vi.fn();
 const end = vi.fn();
+vi.mock("@/models/repositories/live-scale-repo", () => ({
+  liveScaleRepo: {
+    looks: () => Promise.resolve([]),
+    showLook: vi.fn(),
+    clip: vi.fn(),
+  },
+}));
 vi.mock("@/models/repositories/live-repo", () => ({
   liveRepo: {
     stream: (...a: unknown[]) => get(...a),

@@ -15,6 +15,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { RunwayControls } from "./LiveScale";
 import {
   CameraVideo,
   REACTIONS,
@@ -190,6 +191,7 @@ export function BroadcastScreen({ id }: { id: string }) {
                   <Video size={22} aria-hidden />
                 )}
               </button>
+              <RunwayControls id={id} startedAt={stream.started_at} />
               <span className="flex-1" />
               <button
                 type="button"

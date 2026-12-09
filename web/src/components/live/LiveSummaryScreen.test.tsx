@@ -8,6 +8,9 @@ import { stream, summary } from "./fixtures";
 const getSummary = vi.fn();
 const get = vi.fn();
 const publish = vi.fn();
+vi.mock("@/models/repositories/live-scale-repo", () => ({
+  liveScaleRepo: { highlights: () => Promise.resolve([]) },
+}));
 vi.mock("@/models/repositories/live-repo", () => ({
   liveRepo: {
     summary: (...a: unknown[]) => getSummary(...a),

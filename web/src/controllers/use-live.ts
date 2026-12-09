@@ -50,7 +50,13 @@ export function useRunways() {
 }
 
 export type ViewerPhase =
-  "loading" | "live" | "upcoming" | "ended" | "unavailable" | "error";
+  | "loading"
+  | "live"
+  | "upcoming"
+  | "ended"
+  | "unavailable"
+  | "ticket"
+  | "error";
 
 export interface ViewerState {
   phase: ViewerPhase;
@@ -58,6 +64,8 @@ export interface ViewerState {
   comments: LiveComment[];
   reconnecting: boolean;
   offline: boolean;
+  /** The event whose ticket opens a ticketed room (phase "ticket"). */
+  ticketEventId?: string | null;
 }
 
 /** LV2: one room. Joins once, then reads the chat and the count every 3 s. */
@@ -73,9 +81,11 @@ export function useLiveViewer(id: string) {
 
   useEffect(() => {
     let alive = true;
+    let seen: LiveStream | null = null;
     (async () => {
       try {
         const stream = await liveRepo.stream(id);
+        seen = stream;
         if (!alive) return;
         if (stream.status === "scheduled" || stream.status === "preparing") {
           setState({
@@ -104,14 +114,35 @@ export function useLiveViewer(id: string) {
         if (!alive) return;
         setState({
           phase: "live",
-          stream: { ...stream, playback: joined.playback },
+          stream: {
+            ...stream,
+            playback: joined.playback,
+            playback_kind: joined.playback_kind ?? stream.playback_kind,
+            load: joined.load ?? stream.load,
+          },
           comments: page.items,
           reconnecting: false,
           offline: false,
         });
       } catch (error) {
         if (!alive) return;
-        if (error instanceof ApiError && error.status === 410) {
+        if (
+          error instanceof ApiError &&
+          error.status === 403 &&
+          error.details?.reason === "ticket_required"
+        ) {
+          setState({
+            phase: "ticket",
+            stream: seen,
+            comments: [],
+            reconnecting: false,
+            offline: false,
+            ticketEventId:
+              typeof error.details.event_id === "string"
+                ? error.details.event_id
+                : (seen?.event_id ?? null),
+          });
+        } else if (error instanceof ApiError && error.status === 410) {
           setState((s) => ({ ...s, phase: "ended", reconnecting: false }));
         } else if (error instanceof ApiError && error.status === 404) {
           setState((s) => ({ ...s, phase: "unavailable" }));
@@ -130,6 +161,11 @@ export function useLiveViewer(id: string) {
   }, [id, attempt]);
 
   const live = state.phase === "live";
+  // A crowded room asks clients to read the chat less often.
+  const every = Math.max(
+    ROOM_POLL_MS,
+    state.stream?.load?.poll_comments_ms ?? 0,
+  );
   useEffect(() => {
     if (!live) return;
     let alive = true;
@@ -141,7 +177,11 @@ export function useLiveViewer(id: string) {
             stream.status === "live"
               ? {
                   ...s,
-                  stream: { ...stream, playback: s.stream?.playback },
+                  stream: {
+                    ...stream,
+                    playback: s.stream?.playback,
+                    playback_kind: s.stream?.playback_kind,
+                  },
                   comments: page.items,
                   reconnecting: false,
                 }
@@ -157,12 +197,12 @@ export function useLiveViewer(id: string) {
           }
         },
       );
-    }, ROOM_POLL_MS);
+    }, every);
     return () => {
       alive = false;
       clearInterval(timer);
     };
-  }, [id, live]);
+  }, [id, live, every]);
 
   const retry = useCallback(() => {
     setState((s) => ({ ...s, phase: "loading", reconnecting: false }));
