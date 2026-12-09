@@ -130,7 +130,8 @@ func AnonymousRead(r *http.Request) bool {
 	case strings.HasPrefix(path, "fashion-weeks/"):
 		return singleSegment(strings.TrimPrefix(path, "fashion-weeks/"))
 	case strings.HasPrefix(path, "events/"):
-		return singleSegment(strings.TrimPrefix(path, "events/"))
+		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "events/"), "/")
+		return singleSegment(id) && (rest == "" || rest == "ticket-tiers")
 	case strings.HasPrefix(path, "posts/"):
 		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "posts/"), "/")
 		return singleSegment(id) && (rest == "" || rest == "comments")

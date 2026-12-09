@@ -258,13 +258,31 @@ func (s *Services) Reposts(ctx context.Context, p *Principal, username, cursor s
 // Tagged is the Tagged tab: the looks designers tagged the account in, newest
 // first, under the same profile and visibility rules as the Reposts tab.
 func (s *Services) Tagged(ctx context.Context, p *Principal, username, cursor string, limit int) (model.Page[model.FeedItem], error) {
+	return s.taggedPage(ctx, p, username, cursor, limit, false)
+}
+
+// ModelTaggedPosts is GET /models/{username}/tagged-posts: the looks that tag the model as wearing them.
+func (s *Services) ModelTaggedPosts(ctx context.Context, p *Principal, username, cursor string, limit int) (model.Page[model.FeedItem], error) {
+	return s.taggedPage(ctx, p, username, cursor, limit, true)
+}
+
+func (s *Services) taggedPage(ctx context.Context, p *Principal, username, cursor string, limit int, modelOnly bool) (model.Page[model.FeedItem], error) {
 	out := model.Page[model.FeedItem]{Items: []model.FeedItem{}}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		accountID, _, err := visibleProfile(ctx, tx, p, username)
 		if err != nil {
 			return err
 		}
-		ids, times, err := repository.TaggedIDs(ctx, tx, p.AccountID, accountID, decodeRepostCursor(cursor), limit+1)
+		if modelOnly {
+			if err := s.modelShown(ctx, tx, p, accountID); err != nil {
+				return err
+			}
+		}
+		tagged := repository.TaggedIDs
+		if modelOnly {
+			tagged = repository.TaggedModelIDs
+		}
+		ids, times, err := tagged(ctx, tx, p.AccountID, accountID, decodeRepostCursor(cursor), limit+1)
 		if err != nil {
 			return err
 		}

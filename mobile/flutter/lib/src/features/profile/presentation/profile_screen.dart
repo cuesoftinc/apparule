@@ -16,7 +16,9 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -26,6 +28,7 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The You tab: the signed-in account's own profile (Figma `Profile · Own
@@ -60,6 +63,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final colors = context.appColors;
     final state = ref.watch(profileViewModelProvider);
     final own = state.value;
+    final hostAccess = ref.watch(hostAccessProvider);
+    final viewer = ref.watch(signedInViewerProvider).value;
 
     final appHeader = AppHeader(
       style: AppHeaderStyle.profile,
@@ -103,6 +108,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             AppIcons.bag,
             'Orders',
             () => const OrdersRoute().go(context),
+          ),
+          ProfileMenuEntry(
+            AppIcons.calendar,
+            l10n.organiserEventsTitle,
+            () => unawaited(const EventsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
+            LucideIcons.ticket,
+            l10n.ticketMineTitle,
+            () => unawaited(const TicketsRoute().push<void>(context)),
+          ),
+          if (hostAccess != null && hostAccess.events)
+            ProfileMenuEntry(
+              AppIcons.calendar,
+              l10n.organiserMyEventsTitle,
+              () => unawaited(const MyEventsRoute().push<void>(context)),
+            ),
+          if (viewer?.isDesigner ?? false)
+            ProfileMenuEntry(
+              AppIcons.bell,
+              l10n.inviteInboxTitle,
+              () => unawaited(
+                const EventInviteInboxRoute().push<void>(context),
+              ),
+            ),
+          ProfileMenuEntry(
+            LucideIcons.users,
+            l10n.modelsTitle,
+            () => unawaited(const ModelsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
+            AppIcons.calendar,
+            l10n.bookingInboxTitle,
+            () => unawaited(const BookingsRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
             AppIcons.settings,

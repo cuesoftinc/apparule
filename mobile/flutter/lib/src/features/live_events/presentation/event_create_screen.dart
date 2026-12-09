@@ -30,6 +30,7 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,10 +41,15 @@ final FutureProvider<List<FashionWeek>> _weeksProvider =
     );
 
 /// Event Create (Figma 419:10445): name, date, time, location and an optional
-/// fashion week, then Publish Event. Designer accounts and staff only; a form
+/// fashion week, then Publish Event or Save Draft; with an event to edit, the
+/// same form saves its changes. Organiser and designer accounts and staff
+/// only; a form
 /// that cannot publish says what to fix and keeps what was typed.
 class EventCreateScreen extends ConsumerStatefulWidget {
-  const EventCreateScreen({super.key});
+  const EventCreateScreen({this.editId, super.key});
+
+  /// The event this form edits; null creates a new one.
+  final String? editId;
 
   @override
   ConsumerState<EventCreateScreen> createState() => _EventCreateScreenState();
@@ -56,6 +62,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   TimeOfDay _time = const TimeOfDay(hour: 19, minute: 0);
   FashionWeek? _week;
   bool _tried = false;
+  bool _seeded = false;
   bool _saving = false;
   bool _denied = false;
   String? _serverError;
@@ -75,6 +82,31 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     super.dispose();
   }
 
+  bool get _editing => widget.editId != null;
+
+  /// Fills the form once from the event being edited.
+  void _seed(Event event, List<FashionWeek> weeks) {
+    _seeded = true;
+    _name.text = event.title;
+    _where.text = event.online || event.venue.isEmpty
+        ? ''
+        : '${event.venue}, ${event.city}';
+    _day = DateTime(
+      event.startsAt.year,
+      event.startsAt.month,
+      event.startsAt.day,
+    );
+    _time = TimeOfDay(
+      hour: event.startsAt.hour,
+      minute: event.startsAt.minute,
+    );
+    _week = weeks.where((w) => w.id == event.fashionWeekId).firstOrNull;
+    _coverPath = event.coverAsset.isEmpty ? null : event.coverAsset;
+    _editedEvent = event;
+  }
+
+  Event? _editedEvent;
+
   DateTime _startsAt(DateTime now) {
     final day = _day ?? DateTime(now.year, now.month, now.day);
     return DateTime(day.year, day.month, day.day, _time.hour, _time.minute);
@@ -83,9 +115,8 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final viewer = ref.watch(signedInViewerProvider);
-    final denied =
-        _denied || (viewer.value != null && !viewer.value!.canHostEvents);
+    final access = ref.watch(hostAccessProvider);
+    final denied = _denied || (access != null && !access.events);
     if (denied && LiveLayout.wide(context)) {
       return LiveGatePage(
         title: l10n.eventCreateTitle,
@@ -109,7 +140,27 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     }
     final now = ref.watch(clockProvider)();
     // D72: a host under 18 sets no venue, so their event is online.
-    final online = !(viewer.value?.canSetEventVenue ?? true);
+    final online = !(access?.venue ?? true);
+    final editing = _editing
+        ? ref.watch(eventDetailProvider(widget.editId!))
+        : null;
+    if (editing != null && !_seeded) {
+      final loaded = editing.value;
+      if (loaded == null) {
+        return LivePage(
+          title: l10n.organiserEditTitle,
+          body: editing.hasError
+              ? LiveLoadFailed(
+                  title: l10n.eventErrorTitle,
+                  onRetry: () =>
+                      ref.invalidate(eventDetailProvider(widget.editId!)),
+                )
+              : const _CreateSkeleton(),
+        );
+      }
+      _seed(loaded, ref.watch(_weeksProvider).value ?? const <FashionWeek>[]);
+    }
+    final title = _editing ? l10n.organiserEditTitle : l10n.eventCreateTitle;
     final nameMissing = _name.text.trim().isEmpty;
     final past = !_startsAt(now).isAfter(now);
     final placeMissing = !online && _place == null;
@@ -119,13 +170,16 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       placeMissing,
     ].where((p) => p).length;
     final showErrors = _tried && problems > 0;
+    final mainLabel = _editing
+        ? l10n.organiserSaveChanges
+        : l10n.eventCreatePublish;
     if (_saving && LiveLayout.wide(context)) {
       return _wide(
         context,
         notice: null,
         fields: const <Widget>[_CreateSkeleton(scrolls: false)],
         action: Button(
-          label: l10n.eventCreatePublish,
+          label: mainLabel,
           kind: ButtonKind.secondary,
           expand: true,
           onPressed: null,
@@ -134,11 +188,11 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     }
     if (_saving) {
       return LivePage(
-        title: l10n.eventCreateTitle,
+        title: title,
         body: const _CreateSkeleton(),
         actions: <Widget>[
           Button(
-            label: l10n.eventCreatePublish,
+            label: mainLabel,
             kind: ButtonKind.secondary,
             expand: true,
             onPressed: null,
@@ -211,11 +265,23 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       week,
     ];
     final publish = Button(
-      label: l10n.eventCreatePublish,
+      label: mainLabel,
       expand: true,
       // A cover on its way up is waited for.
-      onPressed: _coverProgress != null ? null : () => unawaited(_publish(now)),
+      onPressed: _coverProgress != null
+          ? null
+          : () => unawaited(_publish(now, publish: !_editing)),
     );
+    final saveDraft = _editing
+        ? null
+        : Button(
+            label: l10n.organiserSaveDraft,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: _coverProgress != null
+                ? null
+                : () => unawaited(_publish(now, publish: false)),
+          );
     if (LiveLayout.wide(context)) {
       final problem = showErrors || _serverError != null;
       return _wide(
@@ -240,11 +306,18 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
               )
             : null,
         fields: fields,
-        action: publish,
+        action: saveDraft == null
+            ? publish
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[publish, saveDraft],
+              ),
       );
     }
     return LivePage(
-      title: l10n.eventCreateTitle,
+      title: title,
       body: ListView(
         padding: appScrollPadding(
           context,
@@ -279,7 +352,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           ...fields,
         ],
       ),
-      actions: <Widget>[publish],
+      actions: <Widget>[publish, ?saveDraft],
     );
   }
 
@@ -305,7 +378,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       ?notice,
     ];
     return LiveCardFormPage(
-      title: context.l10n.eventCreateTitle,
+      title: _editing
+          ? context.l10n.organiserEditTitle
+          : context.l10n.eventCreateTitle,
       cardAspect: null,
       card: _cover(context),
       form: Column(
@@ -471,11 +546,12 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     return (venue: venue, city: city);
   }
 
-  Future<void> _publish(DateTime now) async {
+  Future<void> _publish(DateTime now, {required bool publish}) async {
     final name = _name.text.trim();
     final startsAt = _startsAt(now);
     final viewer = ref.read(signedInViewerProvider).value;
-    final online = !(viewer?.canSetEventVenue ?? true);
+    final access = ref.read(hostAccessProvider);
+    final online = !(access?.venue ?? true);
     final place = _place;
     setState(() {
       _tried = true;
@@ -489,21 +565,45 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         : ref.read(deviceRegionProvider) ?? '';
     setState(() => _saving = true);
     try {
-      final event = await ref
-          .read(eventRepositoryProvider)
-          .create(
-            title: name,
-            startsAt: startsAt,
-            venue: place?.venue ?? '',
-            city: place?.city ?? '',
-            country: online ? '' : country,
-            online: online,
-            fashionWeekId: _week?.id,
-            coverMediaId: _coverId,
-          );
-      ref.invalidate(eventsListProvider);
+      final repo = ref.read(eventRepositoryProvider);
+      final Event event;
+      if (_editing) {
+        event = await repo.update(
+          widget.editId!,
+          title: name,
+          startsAt: startsAt,
+          venue: place?.venue ?? '',
+          city: place?.city ?? '',
+          country: online ? '' : country,
+          online: online,
+          fashionWeekId: _week?.id,
+          coverMediaId: _coverId,
+          description: _editedEvent?.description ?? '',
+          timezone: _editedEvent?.timezone ?? 'UTC',
+        );
+      } else {
+        event = await repo.create(
+          title: name,
+          startsAt: startsAt,
+          venue: place?.venue ?? '',
+          city: place?.city ?? '',
+          country: online ? '' : country,
+          online: online,
+          fashionWeekId: _week?.id,
+          coverMediaId: _coverId,
+          publish: publish,
+        );
+      }
+      ref
+        ..invalidate(eventsListProvider)
+        ..invalidate(myEventsProvider)
+        ..invalidate(eventDetailProvider(event.id));
       if (!mounted) return;
-      EventRoute(id: event.id).pushReplacement(context);
+      if (_editing) {
+        leaveScreen(context);
+      } else {
+        EventRoute(id: event.id).pushReplacement(context);
+      }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {

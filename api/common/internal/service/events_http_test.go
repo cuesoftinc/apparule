@@ -63,7 +63,7 @@ func TestEventCreationRules(t *testing.T) {
 	if r := e.call(t, nil, "POST", "/events", e.eventBody(start, nil)); r.Status != 401 {
 		t.Fatalf("signed out: %d", r.Status)
 	}
-	if r := e.call(t, shopper, "POST", "/events", e.eventBody(start, nil)); r.Status != 403 || r.detail(t, "reason") != "designer_required" {
+	if r := e.call(t, shopper, "POST", "/events", e.eventBody(start, nil)); r.Status != 403 || r.detail(t, "reason") != "organiser_required" {
 		t.Fatalf("a shopper creates an event: %d %s", r.Status, r.Body)
 	}
 	r := e.call(t, adult, "POST", "/events", e.eventBody(start, map[string]any{"title": "  Aso Oke Runway  "}))

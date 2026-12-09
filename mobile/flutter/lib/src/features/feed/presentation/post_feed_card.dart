@@ -28,6 +28,7 @@ import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart'
 import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
     show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/models/presentation/model_tag_chips.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -236,6 +237,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                     () => unawaited(
                       RequestRoute(postId: post.id).push<void>(context),
                     ),
+                onEditTags:
+                    viewer != null && viewer.owns(post.designer.username)
+                    ? () => unawaited(editPostModelTags(context, ref, post))
+                    : null,
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
@@ -284,9 +289,18 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         }),
       ),
     );
-    return ad == null
+    if (ad != null) {
+      return AdImpressionTracker(serveId: ad.serveId, child: card);
+    }
+    return widget.part == FeedPostPart.media || modelTagsOf(ref, post).isEmpty
         ? card
-        : AdImpressionTracker(serveId: ad.serveId, child: card);
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              card,
+              ModelTagChips(post: post),
+            ],
+          );
   }
 
   /// The call to action of a sponsored card: the look, the advertiser's

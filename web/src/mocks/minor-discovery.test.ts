@@ -156,6 +156,7 @@ describe("an adult does not discover a 13 to 17 account (D72)", () => {
       online: true,
       fashion_week: week,
     });
+    live.patchEvent(host, made.id, { status: "published" });
     band(host, "13_17");
     const seen = (who: string) => ({
       list: live

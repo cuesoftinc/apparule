@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
+import { ModelChips } from "@/components/models/ModelChips";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
@@ -339,6 +340,7 @@ export function PostCard({
           ) : null}
         </p>
       </div>
+      <ModelChips models={post.model_tags} className="px-4 pt-1" />
       {post.comment_count > 0 ? (
         <div className="flex min-h-11 items-center px-4">
           <button

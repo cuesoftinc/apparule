@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'post.freezed.dart';
@@ -63,5 +64,8 @@ abstract class Post with _$Post {
     /// tailored for) — the vault session's id at publish time. Seed
     /// posts and snapshot-less publishes carry `null`.
     String? snapshotSessionId,
+
+    /// The models tagged in this look.
+    @Default(<ModelRef>[]) List<ModelRef> modelTags,
   }) = _Post;
 }

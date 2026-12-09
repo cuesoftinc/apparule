@@ -67,7 +67,98 @@ abstract class EventRepository {
     /// The cover photo's media id from [uploadCover]; none keeps the
     /// event without a cover.
     String? coverMediaId,
+
+    /// False keeps the event a draft only its host sees.
+    bool publish = true,
   });
+
+  /// The viewer's own events: drafts, published, cancelled and past.
+  Future<List<Event>> myEvents();
+
+  /// Changes a draft or published event (the host only).
+  Future<Event> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
+    String country = '',
+    bool online = false,
+    String? coverMediaId,
+  });
+
+  /// Moves a draft to published.
+  Future<Event> publish(String id);
+
+  /// Cancels a draft or published event; its guests are told.
+  Future<Event> cancel(String id);
+
+  /// Deletes a draft.
+  Future<void> deleteDraft(String id);
+
+  /// An event's ticket tiers, cheapest first.
+  Future<List<TicketTier>> ticketTiers(String eventId);
+
+  Future<TicketTier> createTier(
+    String eventId, {
+    required String name,
+    required int priceMinor,
+    required String currency,
+    required int quantity,
+  });
+
+  Future<TicketTier> updateTier(
+    String tierId, {
+    required String name,
+    required int priceMinor,
+    required int quantity,
+  });
+
+  /// Deletes a tier; refused once it has sold.
+  Future<void> deleteTier(String tierId);
+
+  /// What an event's tickets sold (the host only).
+  Future<TicketSales> sales(String eventId);
+
+  /// Starts buying [quantity] tickets of [tierId]. A free
+  /// tier answers an order already paid.
+  Future<TicketCheckout> checkout(
+    String eventId, {
+    required String tierId,
+    required int quantity,
+  });
+
+  /// Settles the order from the provider's own answer; the order stays
+  /// pending until the payment is done.
+  Future<TicketVerification> verifyPayment(String orderId, {String? reference});
+
+  /// The viewer's tickets, newest first.
+  Future<List<MyTicket>> myTickets();
+
+  /// Invites a designer to an event (the host only).
+  Future<EventInvite> inviteDesigner(
+    String eventId, {
+    required String username,
+    String message = '',
+  });
+
+  /// The invites a host sent for an event.
+  Future<List<EventInvite>> eventInvites(String eventId);
+
+  /// Withdraws a pending invite (the host only).
+  Future<void> withdrawInvite(String inviteId);
+
+  /// The invites sent to the viewer, pending first; [state] limits to one.
+  Future<List<EventInvite>> myInvites({InviteState? state});
+
+  /// Accepts a pending invite: the viewer joins the event's line-up.
+  Future<EventInvite> acceptInvite(String inviteId);
+
+  Future<EventInvite> declineInvite(String inviteId);
 
   /// Uploads an event's cover photo (a device path or a bundled asset)
   /// through the gate and answers its media id for [create].

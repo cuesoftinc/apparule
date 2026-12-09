@@ -9,6 +9,7 @@ import type { Post, ReportReason } from "@/models";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
+import { useOnModelTags, withModelTags } from "./model-tag-events";
 
 export function usePost(id: string | null) {
   const [post, setPost] = useState<Post | null>(null);
@@ -46,6 +47,9 @@ export function usePost(id: string | null) {
 
   // The post-block step: a blocked author's look reads as unavailable.
   useOnBlockChange(() => void load());
+  useOnModelTags((change) =>
+    setPost((p) => (p ? withModelTags(p, change) : p)),
+  );
 
   /** Optimistic like (MI-1/2 + MI-18 rollback). */
   const toggleLike = useCallback(async () => {

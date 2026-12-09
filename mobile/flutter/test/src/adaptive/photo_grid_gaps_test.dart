@@ -18,6 +18,8 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/models/data/models_repository_fake.dart';
+import 'package:apparule/src/features/models/presentation/models_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
@@ -30,6 +32,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/pump_app.dart';
 import 'adaptive_helpers.dart';
 
 /// Every picture grid is one standard (C86): tiles of the Figma `Reel Grid
@@ -1200,6 +1203,26 @@ void main() {
       }
       expect(offenders, isEmpty);
     });
+  });
+
+  group('the model grids', () {
+    for (final size in _windows) {
+      testWidgets('Models grid at ${_name(size)}', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpApp(
+          const ModelsScreen(),
+          reducedMotion: true,
+          modelsRepository: ModelsRepositoryFake(),
+        );
+        await tester.pumpAndSettle();
+        _expectPaintedPictureGrids(tester, where: 'Models ${_name(size)}');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   // Runs after every screen test above: each picture grid of lib must have
