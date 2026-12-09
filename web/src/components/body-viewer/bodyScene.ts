@@ -193,7 +193,13 @@ export const THEME_LOOK: Record<
     exposure: number;
   }
 > = {
-  light: { shadow: 0.025, contact: 0.36, rim: 0.5, rimDeep: 0.5, exposure: 1.0 },
+  light: {
+    shadow: 0.025,
+    contact: 0.36,
+    rim: 0.5,
+    rimDeep: 0.5,
+    exposure: 1.0,
+  },
   dark: { shadow: 0.04, contact: 0.72, rim: 1.5, rimDeep: 0.15, exposure: 1.1 },
 };
 
