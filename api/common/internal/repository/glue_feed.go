@@ -212,7 +212,7 @@ func AgeBandOf(ctx context.Context, tx pgx.Tx, accountID string) (string, error)
 }
 
 func SetAgeBand(ctx context.Context, tx pgx.Tx, accountID, band string) error {
-	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now() WHERE id = $1`, accountID, band)
+	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now(), is_private = is_private OR $2 = '13_17' WHERE id = $1`, accountID, band)
 	return err
 }
 

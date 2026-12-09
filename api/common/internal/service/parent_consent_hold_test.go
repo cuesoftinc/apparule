@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -334,5 +336,18 @@ func TestALinkDecidesNothingOnceTheBandChanged(t *testing.T) {
 	}
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": tokB, "decision": "approve"}); st != 410 {
 		t.Fatalf("a closed link after the adult answer: %d %v", st, body)
+	}
+}
+
+// A 13 to 17 account starts private, and cannot go live.
+func TestATeenAccountIsPrivateFromTheAnswer(t *testing.T) {
+	g := glueSetup(t)
+	kemi := g.teen(t, "tiwa", "tiwa-mum@example.com")
+	var private bool
+	g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT is_private FROM account WHERE id = $1`, kemi.AccountID).Scan(&private)
+	})
+	if !private {
+		t.Fatal("a 13 to 17 account was not private")
 	}
 }
