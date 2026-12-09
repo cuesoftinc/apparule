@@ -15,17 +15,6 @@ abstract final class FeedPageLayout {
   /// lines up with the page margin.
   static double phoneInset(BuildContext context) => margin(context) - 16;
 
-  /// The narrowest a Home card grows to before the grid drops a column.
-  static const double minCardWidth = 300;
-
-  /// The gap between two Home cards in a row.
-  static const double cardGap = 24;
-
-  /// The gap between two rows of Home cards.
+  /// The gap between two Home posts.
   static const double rowGap = 16;
-
-  /// Home's columns across [content]: two on an iPad mini, three once each
-  /// card keeps [minCardWidth].
-  static int feedColumns(double content) =>
-      ((content + cardGap) / (minCardWidth + cardGap)).floor().clamp(2, 3);
 }

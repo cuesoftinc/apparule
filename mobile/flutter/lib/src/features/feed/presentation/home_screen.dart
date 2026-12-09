@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
@@ -255,9 +256,8 @@ class _HomeList extends ConsumerWidget {
 }
 
 /// Home on a medium or expanded window (C84): the story tray across the
-/// page and the feed as rows of two or three cards from the rail to the
-/// window's right edge, never the phone column. Loading mirrors the grid
-/// (the loaded rings stay above the loading cards); Empty and Error sit
+/// page and the feed as ONE column at the web card width (C121).
+/// Loading mirrors the column (the loaded rings stay above the loading cards); Empty and Error sit
 /// centred in the room under the tray.
 class _WideHomeList extends ConsumerWidget {
   const _WideHomeList({
@@ -267,15 +267,6 @@ class _WideHomeList extends ConsumerWidget {
     required this.trayLoaded,
     required this.feedCard,
   });
-
-  /// The "Reposted by" line above a reposted card's header.
-  static const double _repostLine = 44;
-
-  static bool _reposted(FeedItem item) => switch (item) {
-    FeedPostItem(:final repostedBy) => repostedBy != null,
-    FeedReelItem(:final repostedBy) => repostedBy != null,
-    _ => false,
-  };
 
   final FeedTab tab;
   final AsyncValue<HomeFeedPages> feed;
@@ -298,26 +289,16 @@ class _WideHomeList extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final content = constraints.maxWidth - 2 * margin;
-        final columns = FeedPageLayout.feedColumns(content);
-        Widget row(List<Widget> cards, {required bool first}) => Padding(
+        // The feed is a stream: ONE column at the web card width (C121).
+        final side = StreamLayout.side(constraints.maxWidth, margin: margin);
+        Widget row(Widget card, {required bool first}) => Padding(
           padding: EdgeInsets.fromLTRB(
-            margin,
+            side,
             first ? AppSpaceTokens.s8 : FeedPageLayout.rowGap,
-            margin,
+            side,
             0,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (var c = 0; c < columns; c++) ...<Widget>[
-                if (c > 0) const SizedBox(width: FeedPageLayout.cardGap),
-                Expanded(
-                  child: c < cards.length ? cards[c] : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
+          child: card,
         );
 
         return switch (feed) {
@@ -344,32 +325,16 @@ class _WideHomeList extends ConsumerWidget {
                 context,
                 const EdgeInsets.only(bottom: AppSpaceTokens.s24),
               ),
-              itemCount: (value.items.length / columns).ceil() + 1,
+              itemCount: value.items.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) return trayRow(StoryTrayState.defaultState);
-                final start = (index - 1) * columns;
-                final end = (start + columns).clamp(0, value.items.length);
-                if (end >= value.items.length - 2 && value.hasMore) {
+                final at = index - 1;
+                if (at >= value.items.length - 2 && value.hasMore) {
                   unawaited(
                     ref.read(homeFeedListProvider(tab).notifier).loadMore(),
                   );
                 }
-                final items = value.items.sublist(start, end);
-                // A card under a "Reposted by" line pushes its media down:
-                // the others in its row drop by the line, so the media tops
-                // stay level.
-                final anyRepost = items.any(_reposted);
-                return row(<Widget>[
-                  for (final item in items)
-                    anyRepost && !_reposted(item)
-                        ? Padding(
-                            padding: const EdgeInsets.only(
-                              top: _repostLine,
-                            ),
-                            child: feedCard(item),
-                          )
-                        : feedCard(item),
-                ], first: index == 1);
+                return row(feedCard(value.items[at]), first: index == 1);
               },
             ),
           ),
@@ -395,10 +360,10 @@ class _WideHomeList extends ConsumerWidget {
                     : StoryTrayState.loading,
               ),
               for (var r = 0; r < 2; r++)
-                row(<Widget>[
-                  for (var c = 0; c < columns; c++)
-                    const SkeletonRow(kind: SkeletonRowKind.feedPost),
-                ], first: r == 0),
+                row(
+                  const SkeletonRow(kind: SkeletonRowKind.feedPost),
+                  first: r == 0,
+                ),
             ],
           ),
         };
