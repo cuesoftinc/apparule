@@ -10,6 +10,7 @@ import { payoutsAvailable } from "@/models";
 import { useUnits } from "@/controllers/use-units";
 import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
+import { useT } from "@/i18n/I18nProvider";
 import { Banner } from "@/components/ui/Banner";
 import {
   PARENT_APPROVAL,
@@ -80,12 +81,13 @@ export function SettingsList({
   const auth = useAuth();
   const { preference } = useTheme();
   const parentConsent = auth.account?.parent_consent ?? null;
+  const t = useT();
   const row = (item: SettingsNavItem) => (
     <SettingsRow
       key={item.pane}
       icon={item.icon}
-      title={item.title}
-      subtitle={item.subtitle}
+      title={t(item.title)}
+      subtitle={item.subtitle ? t(item.subtitle) : undefined}
       href={item.href}
       selected={active === item.pane}
       testId={`settings-row-${item.pane}`}
@@ -113,7 +115,7 @@ export function SettingsList({
             </Banner>
           </div>
         ) : null}
-        <SectionHead>{ACCOUNT_SECTION.title}</SectionHead>
+        <SectionHead>{t(ACCOUNT_SECTION.title)}</SectionHead>
         {parentConsent ? (
           <SettingsRow
             icon={ShieldCheck}
@@ -125,29 +127,29 @@ export function SettingsList({
           />
         ) : null}
         {ACCOUNT_SECTION.items.map(row)}
-        <SectionHead>App</SectionHead>
+        <SectionHead>{t("settingsAppSection")}</SectionHead>
         <SettingsRow
           icon={APPEARANCE_ITEM.icon}
-          title={APPEARANCE_ITEM.title}
-          value={THEME_LABEL[preference]}
+          title={t(APPEARANCE_ITEM.title)}
+          value={t(THEME_LABEL[preference])}
           href={APPEARANCE_ITEM.href}
           selected={active === "appearance"}
           testId="settings-row-appearance"
         />
         <SettingsRow
           icon={HEIGHT_ICON}
-          title="Height Unit"
-          subtitle="Enter and show your height"
+          title={t("Height Unit")}
+          subtitle={t("Enter and show your height")}
           trailing={<HeightUnitSwitch />}
           chevron={false}
         />
         <SettingsRow
           icon={HELP_ICON}
-          title="Help and Support"
+          title={t("Help and Support")}
           href={SUPPORT_HREF}
           external
         />
-        <SectionHead>{DESIGNER_SECTION.title}</SectionHead>
+        <SectionHead>{t(DESIGNER_SECTION.title)}</SectionHead>
         {payoutsAvailable(auth.account)
           ? DESIGNER_SECTION.items.map(row)
           : DESIGNER_SECTION.items
@@ -167,7 +169,7 @@ export function SettingsList({
         <div className="min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:bg-bg">
           <SettingsRow
             icon={ArrowLeft}
-            title="Log Out"
+            title={t("Log Out")}
             chevron={false}
             testId="settings-log-out"
             onClick={() => {

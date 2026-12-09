@@ -1,0 +1,30 @@
+{
+  "webLanguageSection": {
+    "en": "Language",
+    "fr": "Langue",
+    "pt": "Idioma",
+    "sw": "Lugha",
+    "ar": "اللغة"
+  },
+  "webLanguageDevice": {
+    "en": "Device Language",
+    "fr": "Langue de l’appareil",
+    "pt": "Idioma do dispositivo",
+    "sw": "Lugha ya kifaa",
+    "ar": "لغة الجهاز"
+  },
+  "webThemeSection": {
+    "en": "Theme",
+    "fr": "Thème",
+    "pt": "Tema",
+    "sw": "Mandhari",
+    "ar": "السمة"
+  },
+  "webMatchDevice": {
+    "en": "Match your device",
+    "fr": "Suivre votre appareil",
+    "pt": "Igual ao dispositivo",
+    "sw": "Fuata kifaa chako",
+    "ar": "مطابقة جهازك"
+  }
+}
