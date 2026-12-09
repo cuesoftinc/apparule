@@ -1,0 +1,121 @@
+"use client";
+
+// The two questions the Photo tab asks: may the shopper's own photo go to the
+// try-on provider (once), and delete their pictures of this look.
+import { useState } from "react";
+import { DialogAction } from "@/components/dashboard/vault/DialogAction";
+import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
+
+export const CONSENT_COPY =
+  "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.";
+
+export function TryOnConsentDialog({
+  open,
+  onAllow,
+  onNotNow,
+  onClose,
+}: {
+  open: boolean;
+  onAllow: () => Promise<void>;
+  onNotNow: () => Promise<void>;
+  /** Closed with the close control: the question stays, asked again from the picture's box. */
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState<"allow" | "not_now" | null>(null);
+  const run = async (which: "allow" | "not_now", fn: () => Promise<void>) => {
+    setBusy(which);
+    try {
+      await fn();
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title="Use Your Photo for Try On"
+      size="sm"
+      testId="try-on-consent"
+    >
+      <div className="flex flex-col gap-5 p-6">
+        <p className="text-body text-text">{CONSENT_COPY}</p>
+        <div className="flex flex-col gap-3 sm:flex-row-reverse">
+          <DialogAction
+            className="flex-1"
+            loading={busy === "allow"}
+            disabled={busy !== null}
+            onClick={() => void run("allow", onAllow)}
+          >
+            Allow
+          </DialogAction>
+          <DialogAction
+            kind="secondary"
+            className="flex-1"
+            loading={busy === "not_now"}
+            disabled={busy !== null}
+            onClick={() => void run("not_now", onNotNow)}
+          >
+            Not Now
+          </DialogAction>
+        </div>
+      </div>
+    </VaultDialog>
+  );
+}
+
+export function TryOnDeleteDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Delete This Picture"
+      size="sm"
+      testId="try-on-delete"
+    >
+      <div className="flex flex-col gap-5 p-6">
+        <p className="text-body text-text">
+          Your pictures of this look are removed from our servers. You can make
+          a new one any time.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row-reverse">
+          <DialogAction
+            kind="danger"
+            className="flex-1"
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onConfirm();
+              } finally {
+                setBusy(false);
+                onOpenChange(false);
+              }
+            }}
+          >
+            Delete
+          </DialogAction>
+          <DialogAction
+            kind="secondary"
+            className="flex-1"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </DialogAction>
+        </div>
+      </div>
+    </VaultDialog>
+  );
+}

@@ -9,6 +9,12 @@ export const TRY_ON_GRID =
 
 export const TRY_ON_STAGE_HEIGHT = "h-[520px]";
 
+/** The Photo tab's picture box: the look's 4:5 portrait, 416 x 520 at its widest, as tall as the 3D stage. */
+export const TRY_ON_PHOTO_BOX = "aspect-[4/5] w-full max-w-[416px]";
+
+/** The lines under the picture, reserved so a loaded or loading panel is the same height. */
+export const TRY_ON_PHOTO_FOOT = "min-h-[84px]";
+
 export function TryOnLayout({
   stage,
   controls,

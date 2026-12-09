@@ -13,6 +13,9 @@ const repo = vi.hoisted(() => ({
   look: vi.fn(),
   fit: vi.fn(),
   saveChoice: vi.fn(),
+  render: vi.fn(),
+  deleteRender: vi.fn(),
+  setConsent: vi.fn(),
 }));
 vi.mock("@/models/repositories/try-on-repo", async (orig) => ({
   ...(await orig<typeof import("@/models/repositories/try-on-repo")>()),
@@ -72,6 +75,10 @@ const slots = (root: HTMLElement) =>
 beforeEach(() => {
   vi.clearAllMocks();
   repo.saveChoice.mockResolvedValue({});
+  // This file is the 3D screen: no pictures made here (the Photo tab has its own file).
+  repo.render.mockRejectedValue(
+    new ApiError("capability_unavailable", "off", 503),
+  );
 });
 
 describe("TryOnView", () => {
@@ -93,7 +100,7 @@ describe("TryOnView", () => {
   it("skeleton and loaded screen have the same parts in the same order (R35)", async () => {
     repo.look.mockResolvedValue(look({}));
     repo.fit.mockResolvedValue(FIT_READY);
-    const utils = render(<TryOnSkeleton />);
+    const utils = render(<TryOnSkeleton tabs={false} />);
     const expected = slots(utils.container);
     utils.unmount();
     const { container } = render(<TryOnView postId="p1" />);
