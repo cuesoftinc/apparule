@@ -212,8 +212,8 @@ export function BecomeDesignerPane() {
               className="w-full"
             >
               {application.phase === "error"
-                ? "Try Again"
-                : "Submit Application"}
+                ? t("Try Again")
+                : t("Submit Application")}
             </Button>
           </div>
         </form>

@@ -148,7 +148,9 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
   return (
     <section
-      aria-label={`Order thread with ${counterparty || "the designer"}`}
+      aria-label={t("Order thread with {name}", {
+        name: counterparty || t("the designer"),
+      })}
       data-testid="order-thread-pane"
       data-drill-in=""
       className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
@@ -178,7 +180,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
           <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
-            {counterparty || "Order thread"}
+            {counterparty || t("Order thread")}
           </h2>
           {order ? (
             <p className="truncate text-micro text-text-2 md:text-body">

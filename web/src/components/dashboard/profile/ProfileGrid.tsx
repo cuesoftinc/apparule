@@ -156,7 +156,7 @@ export function ProfileGrid({
         <div className={centred}>
           <ErrorState
             master
-            title={`Couldn’t load ${TAB_NAME[tab]}`}
+            title={t("Couldn’t load {tab}", { tab: t(TAB_NAME[tab]) })}
             onRetry={onRetry}
           />
         </div>

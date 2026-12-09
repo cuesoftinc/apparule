@@ -142,7 +142,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
                   loading={acting === "end"}
                   onClick={() => void end()}
                 >
-                  {actionError ? "Try Again" : "End Campaign"}
+                  {actionError ? t("Try Again") : t("End Campaign")}
                 </Button>
                 <Link
                   href={`${ADS_HOME}/${campaign.id}`}

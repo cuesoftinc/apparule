@@ -49,6 +49,7 @@ export function ReceiptRow({
   receipt: AdReceipt;
   href: string;
 }) {
+  const t = useT();
   const note = receiptVatNote(receipt);
   const date = formatDayMonthYear(receipt.issued_at);
   return (
@@ -63,7 +64,7 @@ export function ReceiptRow({
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-semibold text-text">
-            {receipt.campaign_name ?? "Ad campaign"}
+            {receipt.campaign_name ?? t("Ad campaign")}
           </span>
           <span className="truncate text-micro text-text-2 lg:hidden">
             {date} · {receipt.number}

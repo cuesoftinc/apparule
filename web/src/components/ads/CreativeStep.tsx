@@ -131,8 +131,8 @@ export function CreativeStep() {
             role="radiogroup"
             aria-label={
               draft.creativeKind === "story"
-                ? "Picture for the story ad"
-                : "Look to promote"
+                ? t("Picture for the story ad")
+                : t("Look to promote")
             }
             className="mt-4 grid max-w-[352px] grid-cols-3 gap-2"
           >

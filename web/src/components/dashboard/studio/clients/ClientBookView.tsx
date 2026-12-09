@@ -173,8 +173,8 @@ export function ClientBookView() {
                 data-testid="clients-show-more"
               >
                 {list.loadMoreFailed
-                  ? "Couldn’t load more. Try Again"
-                  : "Show More"}
+                  ? t("Couldn’t load more. Try Again")
+                  : t("Show More")}
               </Button>
             </div>
           ) : null}

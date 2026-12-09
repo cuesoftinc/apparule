@@ -232,8 +232,12 @@ export function WeightField({
         className={clsx("text-caption", invalid ? "text-error" : "text-text-2")}
       >
         {invalid
-          ? `Enter a weight from ${weightRangeText(system)}.`
-          : `Optional. Adds accuracy to ${forClient ? "their" : "your"} girth measures.`}
+          ? t("Enter a weight from {range}.", {
+              range: weightRangeText(system),
+            })
+          : forClient
+            ? t("Optional. Adds accuracy to their girth measures.")
+            : t("Optional. Adds accuracy to your girth measures.")}
       </p>
     </div>
   );

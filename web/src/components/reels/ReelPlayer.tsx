@@ -271,7 +271,7 @@ export function ReelPlayer({
   const soundToggle = (
     <button
       type="button"
-      aria-label={muted ? "Sound off" : "Sound on"}
+      aria-label={muted ? t("Sound off") : t("Sound on")}
       aria-pressed={!muted}
       onClick={onToggleMuted}
       className={clsx(
@@ -320,7 +320,7 @@ export function ReelPlayer({
               muted={muted}
               playsInline
               preload="auto"
-              aria-label={reel.caption || "Reel"}
+              aria-label={reel.caption || t("Reel")}
               onTimeUpdate={(e) => {
                 const el = e.currentTarget;
                 if (el.duration > 0) setProgress(el.currentTime / el.duration);
@@ -332,7 +332,7 @@ export function ReelPlayer({
           ) : poster ? (
             <Image
               src={poster}
-              alt={reel.caption || "Reel"}
+              alt={reel.caption || t("Reel")}
               fill
               priority
               sizes="(min-width: 744px) 480px, 100vw"
@@ -365,7 +365,7 @@ export function ReelPlayer({
         {reduced && !failed && !processing ? (
           <button
             type="button"
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing ? t("Pause") : t("Play")}
             onClick={() => setManual(!playing)}
             className={clsx(
               "absolute start-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
@@ -441,7 +441,9 @@ export function ReelPlayer({
         <div className="mt-2 flex items-center gap-2 px-3">
           <Link
             href={`/dashboard/${designer.username}`}
-            aria-label={`${designer.display_name}’s profile`}
+            aria-label={t("{displayName}’s profile", {
+              displayName: designer.display_name,
+            })}
             className="rounded-pill"
           >
             <Avatar
@@ -469,7 +471,7 @@ export function ReelPlayer({
                 : "border-on-media-soft hover:bg-white/15 active:bg-white/25",
             )}
           >
-            {designer.viewer_follows ? "Following" : "Follow"}
+            {designer.viewer_follows ? t("Following") : t("Follow")}
           </button>
         </div>
         {reel.caption ? (

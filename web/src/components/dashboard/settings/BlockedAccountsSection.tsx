@@ -77,7 +77,9 @@ export function BlockedAccountsSection() {
                 size="sm"
                 loading={working === account.username}
                 disabled={working !== null && working !== account.username}
-                aria-label={`Unblock @${account.username}`}
+                aria-label={t("Unblock @{username}", {
+                  username: account.username,
+                })}
                 onClick={() => void onUnblock(account.username)}
               >
                 {t("Unblock")}

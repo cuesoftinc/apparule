@@ -93,7 +93,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
 
   return (
     <OrderPane
-      title={`Order ${order.order_number}`}
+      title={t("Order {orderNumber}", { orderNumber: order.order_number })}
       onBack={toOrder}
       backLabel="Back to order"
       drillIn
@@ -113,7 +113,9 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           <>
             <SettingsRow
               icon={Ruler}
-              title={`Snapshot · ${measurements.length} values`}
+              title={t("Snapshot · {count} values", {
+                count: measurements.length,
+              })}
               subtitle={measuredOn}
               chevron={measurements.length > SHOWN}
               onClick={

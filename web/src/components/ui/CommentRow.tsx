@@ -49,7 +49,9 @@ export function CommentRow({
       {authorHref ? (
         <Link
           href={authorHref}
-          aria-label={`${comment.author.username}'s profile`}
+          aria-label={t("{username}'s profile", {
+            username: comment.author.username,
+          })}
           data-testid="comment-author-avatar"
           className="shrink-0"
         >
@@ -107,7 +109,7 @@ export function CommentRow({
       </div>
       <button
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onToggleLike}
         disabled={posting}

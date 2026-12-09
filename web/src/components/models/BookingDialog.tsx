@@ -110,7 +110,7 @@ export function BookingDialog({
       <Sheet
         open={open}
         onOpenChange={onOpenChange}
-        title={`Book ${displayName}`}
+        title={t("Book {displayName}", { displayName: displayName })}
         centered
         size="narrow"
       >

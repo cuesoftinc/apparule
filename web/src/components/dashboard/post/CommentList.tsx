@@ -75,7 +75,9 @@ function Row({
     >
       <Link
         href={profile}
-        aria-label={`${comment.author.username}'s profile`}
+        aria-label={t("{username}'s profile", {
+          username: comment.author.username,
+        })}
         className="grid size-11 shrink-0 place-items-center rounded-pill"
       >
         <Avatar
@@ -94,7 +96,7 @@ function Row({
             {comment.author.username}
           </Link>
           <span className="text-text-2">
-            {posting ? "Posting…" : formatAgo(comment.created_at)}
+            {posting ? t("Posting…") : formatAgo(comment.created_at)}
           </span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
@@ -106,7 +108,9 @@ function Row({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            aria-label={`Reply to ${comment.author.username}`}
+            aria-label={t("Reply to {username}", {
+              username: comment.author.username,
+            })}
             onClick={onReply}
             disabled={posting}
             className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
@@ -116,7 +120,9 @@ function Row({
           {onReport && !posting ? (
             <button
               type="button"
-              aria-label={`Report ${comment.author.username}'s comment`}
+              aria-label={t("Report {username}'s comment", {
+                username: comment.author.username,
+              })}
               onClick={onReport}
               className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
             >
@@ -127,7 +133,7 @@ function Row({
       </div>
       <button
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onLike}
         disabled={posting}

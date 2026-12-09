@@ -171,10 +171,12 @@ export function AudienceStep() {
             <div className="flex flex-col">
               <p className="text-body font-semibold text-text">
                 {size === null
-                  ? "Your audience is ready"
+                  ? t("Your audience is ready")
                   : size < 1000
-                    ? "Under 1,000 people can see this"
-                    : `About ${formatReach(size)} people can see this`}
+                    ? t("Under 1,000 people can see this")
+                    : t("About {reach} people can see this", {
+                        reach: formatReach(size),
+                      })}
               </p>
               <p className="text-caption text-text-2">
                 {t(

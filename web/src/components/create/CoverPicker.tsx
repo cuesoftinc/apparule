@@ -45,7 +45,7 @@ export function CoverPicker({
             type="button"
             role="radio"
             aria-checked={selected === index}
-            aria-label={`Cover ${index + 1}`}
+            aria-label={t("Cover {number}", { number: index + 1 })}
             onClick={() => onSelect(index)}
             className={clsx(
               "relative aspect-[62/86] w-[62px] min-w-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",

@@ -101,6 +101,7 @@ function SectionHead({
   title: string;
   seeAll?: { label?: string; href?: string; onClick?: () => void };
 }) {
+  const t = useT();
   // From 744 the link's padding bleeds, so it ends on the content edge.
   const link =
     "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-me-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
@@ -113,12 +114,12 @@ function SectionHead({
       </h2>
       {seeAll?.href ? (
         <Link href={seeAll.href} className={link}>
-          {seeAll.label ?? "See All"}
+          {seeAll.label ?? t("See All")}
           <ChevronRight size={16} aria-hidden />
         </Link>
       ) : seeAll?.onClick ? (
         <button type="button" onClick={seeAll.onClick} className={link}>
-          {seeAll.label ?? "See All"}
+          {seeAll.label ?? t("See All")}
           <ChevronRight size={16} aria-hidden />
         </button>
       ) : null}
@@ -203,7 +204,10 @@ export function ExploreView() {
           <GridTile
             src={post.media[0]?.url ?? ""}
             alt={
-              post.media[0]?.alt_text ?? `Look by ${post.designer.display_name}`
+              post.media[0]?.alt_text ??
+              t("Look by {displayName}", {
+                displayName: post.designer.display_name,
+              })
             }
             likeCount={post.like_count}
             commentCount={post.comment_count}
@@ -268,7 +272,7 @@ export function ExploreView() {
         <PageState className={PHONE_ERROR}>
           <ErrorState
             master
-            title={offline ? "You are offline" : "Couldn't load Discover"}
+            title={offline ? t("You are offline") : t("Couldn't load Discover")}
             body={
               offline
                 ? "Couldn't load this. Try again in a moment."
@@ -414,7 +418,9 @@ export function ExploreView() {
               <PageState className={PHONE_EMPTY}>
                 <EmptyState
                   context="explore"
-                  title={`No looks match “${explore.submitted}”`}
+                  title={t("No looks match “{submitted}”", {
+                    submitted: explore.submitted ?? "",
+                  })}
                   line="Try a style, a fabric or a city."
                   ctaLabel="Clear Search"
                   onCta={explore.clearSearch}

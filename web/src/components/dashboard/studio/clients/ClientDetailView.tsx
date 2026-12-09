@@ -109,14 +109,27 @@ function SharingPanel({
       >
         <p className="text-body text-text-2">
           {active
-            ? `@${share.username} shares their measurements with you. They update when @${share.username} measures again.`
+            ? t(
+                "@{username} shares their measurements with you. They update when @{username2} measures again.",
+                { username: share.username, username2: share.username },
+              )
             : pending
               ? share.requested_by === "designer"
-                ? `You asked @${share.username} to share. Their measurements show once they agree.`
-                : `@${share.username} is waiting for you.`
+                ? t(
+                    "You asked @{username} to share. Their measurements show once they agree.",
+                    { username: share.username },
+                  )
+                : t("@{username} is waiting for you.", {
+                    username: share.username,
+                  })
               : share
-                ? `@${share.username} stopped sharing. Ask again to see their measurements.`
-                : "Link their Apparule account to see their measurements, with their consent. They can stop at any time."}
+                ? t(
+                    "@{username} stopped sharing. Ask again to see their measurements.",
+                    { username: share.username },
+                  )
+                : t(
+                    "Link their Apparule account to see their measurements, with their consent. They can stop at any time.",
+                  )}
         </p>
         {active || pending ? (
           <Button
@@ -126,7 +139,9 @@ function SharingPanel({
             onClick={onStop}
             data-testid="share-stop"
           >
-            {active ? "Stop Reading Their Measurements" : "Cancel Request"}
+            {active
+              ? t("Stop Reading Their Measurements")
+              : t("Cancel Request")}
           </Button>
         ) : (
           <Button
@@ -168,7 +183,7 @@ function HistoryRow({
         <span className="text-micro text-text-2">
           {session.measurements.length} {t("measures")}
           {body ? ` · ${body}` : ""}
-          {session.status === "pending_save" ? " · not saved" : ""}
+          {session.status === "pending_save" ? ` · ${t("not saved")}` : ""}
         </span>
         {note ? (
           <span className="text-micro text-warn-text">{note}</span>
@@ -178,7 +193,9 @@ function HistoryRow({
         <button
           type="button"
           onClick={onDelete}
-          aria-label={`Delete the ${DATE.format(new Date(session.created_at))} session`}
+          aria-label={t("Delete the {date} session", {
+            date: DATE.format(new Date(session.created_at)),
+          })}
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
         >
           <Trash2 size={18} aria-hidden />
@@ -518,8 +535,10 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               {detail.orders.length === 0 ? (
                 <p className="text-body text-text-2">
                   {detail.share?.status === "active"
-                    ? "No orders with this client yet."
-                    : "Orders show here once the client links their Apparule account."}
+                    ? t("No orders with this client yet.")
+                    : t(
+                        "Orders show here once the client links their Apparule account.",
+                      )}
                 </p>
               ) : (
                 <ul data-testid="client-orders">
@@ -599,8 +618,8 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   data-testid="client-measure"
                 >
                   {detail.latest.length === 0
-                    ? "Take Measurements"
-                    : "Measure Again"}
+                    ? t("Take Measurements")
+                    : t("Measure Again")}
                 </DialogAction>
               </div>
               {swavesText ? (

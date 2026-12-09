@@ -46,6 +46,7 @@ export function ReelsLoading() {
 // 76 px header, with the same room kept at the foot (more on a phone, where
 // the floating tab bar covers the player's bottom).
 export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
+  const t = useT();
   const following = tab === "following";
   return (
     <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]">
@@ -53,18 +54,20 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
         <Play size={26} />
       </span>
       <h2 className="font-display text-[18px] font-medium leading-[22px]">
-        {following ? "Follow designers to see their Reels" : "No Reels yet"}
+        {following
+          ? t("Follow designers to see their Reels")
+          : t("No Reels yet")}
       </h2>
       <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
         {following
-          ? "Reels from the designers you follow show up here."
-          : "New Reels from designers show up here."}
+          ? t("Reels from the designers you follow show up here.")
+          : t("New Reels from designers show up here.")}
       </p>
       <Link
         href="/dashboard/explore"
         className="inline-flex h-11 w-40 items-center justify-center rounded-card bg-raised text-body font-semibold text-text transition-transform duration-120 ease-standard hover:bg-hover active:scale-[0.98] motion-reduce:transition-none"
       >
-        {following ? "Find Designers" : "Discover"}
+        {following ? t("Find Designers") : t("Discover")}
       </Link>
     </div>
   );

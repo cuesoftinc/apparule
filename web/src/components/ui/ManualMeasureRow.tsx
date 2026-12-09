@@ -7,6 +7,7 @@
 import clsx from "clsx";
 import { CM_PER_IN } from "@/lib/format";
 import { Input, type MeasureUnit } from "./Input";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ManualMeasureRowProps {
   /** Measurement name, e.g. "shoulder" — label renders humanized. */
@@ -45,6 +46,7 @@ export function ManualMeasureRow({
   active = false,
   className,
 }: ManualMeasureRowProps) {
+  const t = useT();
   const display =
     valueCm === null
       ? ""
@@ -79,7 +81,7 @@ export function ManualMeasureRow({
         </span>
         <Input
           kind="numeric"
-          aria-label={`${humanizeMeasureName(name)} value`}
+          aria-label={t("{name} value", { name: humanizeMeasureName(name) })}
           value={display}
           onChange={(e) => onChange(parse(e.target.value))}
           unit={unit}
@@ -107,7 +109,7 @@ export function ManualMeasureRow({
         </div>
         <input
           type="range"
-          aria-label={`${humanizeMeasureName(name)} slider`}
+          aria-label={t("{name} slider", { name: humanizeMeasureName(name) })}
           min={min}
           max={max}
           step={0.5}

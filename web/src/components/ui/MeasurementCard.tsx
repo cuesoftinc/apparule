@@ -62,7 +62,7 @@ export function MeasurementCard({
         </span>
         <span className="flex h-5 items-center gap-1 rounded-pill border border-border px-2 text-micro font-semibold text-text-2">
           <SourceIcon size={12} aria-hidden />
-          {source === "scan" ? "Scan" : "Manual"}
+          {source === "scan" ? t("Scan") : t("Manual")}
         </span>
       </div>
       <span className="tnum text-title-lg font-semibold text-text">

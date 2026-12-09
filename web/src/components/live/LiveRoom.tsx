@@ -204,7 +204,9 @@ export function RoomComments({
             {report ? (
               <button
                 type="button"
-                aria-label={`Report ${c.author.display_name}'s comment`}
+                aria-label={t("Report {displayName}'s comment", {
+                  displayName: c.author.display_name,
+                })}
                 onClick={report}
                 className="ms-auto grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media-soft opacity-0 transition-[opacity,background-color] duration-120 ease-standard hover:bg-scrim/40 hover:text-on-media focus-visible:opacity-100 active:bg-scrim/60 group-hover:opacity-100 motion-reduce:transition-none [@media(pointer:coarse)]:opacity-100"
               >

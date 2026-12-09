@@ -279,7 +279,10 @@ function LiveRoom({
   const look = stream.look;
   return (
     <RoomDialog
-      label={`${stream.host.display_name}: ${stream.title}`}
+      label={t("{name}: {text}", {
+        name: stream.host.display_name,
+        text: stream.title,
+      })}
       onClose={onClose}
     >
       <RoomCard>
@@ -467,7 +470,9 @@ function Upcoming({ stream }: { stream: LiveStream }) {
         bodyClassName="max-w-[280px]"
         kind="empty"
         icon={Radio}
-        title={`${stream.host.display_name} is not live yet`}
+        title={t("{displayName} is not live yet", {
+          displayName: stream.host.display_name,
+        })}
         body={
           when
             ? `The runway show starts ${when}. We will remind you when it begins.`

@@ -145,7 +145,7 @@ function Loaded({
           </p>
           <p className="text-caption text-text-2">
             {postFailed
-              ? "Couldn't post the replay"
+              ? t("Couldn't post the replay")
               : REPLAY_LINE[summary.replay.state]}
           </p>
           {busy ? (
@@ -167,7 +167,7 @@ function Loaded({
         summary.replay.state !== "published" &&
         summary.replay.state !== "none" ? (
           <Button loading={posting} onClick={onPost}>
-            {postFailed ? "Try Again" : "Post as Reel"}
+            {postFailed ? t("Try Again") : t("Post as Reel")}
           </Button>
         ) : null}
         <Link

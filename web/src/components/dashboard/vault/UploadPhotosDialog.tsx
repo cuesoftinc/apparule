@@ -63,8 +63,13 @@ export function UploadPhotosDialog({
         {rows.length === 0 ? (
           <p className="text-body text-text-2">
             {clientName
-              ? `Have ${clientName} stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from their body. Upload one photo from the front and one from the side. They keep their clothes on — a photo that shows nudity can't be used.`
-              : "Stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from your body. Upload one photo from the front and one from the side. Keep your clothes on — a photo that shows nudity can't be used."}
+              ? t(
+                  "Have {clientName} stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from their body. Upload one photo from the front and one from the side. They keep their clothes on — a photo that shows nudity can't be used.",
+                  { clientName: clientName },
+                )
+              : t(
+                  "Stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from your body. Upload one photo from the front and one from the side. Keep your clothes on — a photo that shows nudity can't be used.",
+                )}
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-4">

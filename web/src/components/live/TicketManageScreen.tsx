@@ -69,11 +69,12 @@ function TierDialog({
   onSave: (draft: Draft) => Promise<boolean>;
   failure: string | null;
 }) {
+  const t = useT();
   return (
     <Sheet
       open={draft !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={draft?.id ? "Edit Tier" : "Add Tier"}
+      title={draft?.id ? t("Edit Tier") : t("Add Tier")}
       centered
     >
       {draft ? (
@@ -166,7 +167,7 @@ function TierForm({
         </p>
       ) : null}
       <Button type="submit" className="mt-3 w-full" loading={busy}>
-        {draft.id ? "Save Tier" : "Add Tier"}
+        {draft.id ? t("Save Tier") : t("Add Tier")}
       </Button>
       <AdsCurrencyDialog
         open={picking}
@@ -396,7 +397,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                     </span>
                   </span>
                   <PillButton
-                    aria-label={`Edit ${tier.name}`}
+                    aria-label={t("Edit {name}", { name: tier.name })}
                     onClick={() => {
                       editor.clearFailure();
                       setDraft({
@@ -412,7 +413,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                     {t("Edit")}
                   </PillButton>
                   <PillButton
-                    aria-label={`Remove ${tier.name}`}
+                    aria-label={t("Remove {name}", { name: tier.name })}
                     disabled={tier.sold > 0}
                     onClick={() => void editor.remove(tier.id)}
                   >

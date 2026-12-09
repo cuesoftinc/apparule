@@ -160,7 +160,11 @@ export function FollowListDialog({
         ) : list.failed ? (
           <ErrorState
             master
-            title={`Couldn’t load ${active}`}
+            title={
+              active === "followers"
+                ? t("Couldn’t load followers")
+                : t("Couldn’t load following")
+            }
             onRetry={list.retry}
           />
         ) : list.rows.length === 0 ? (
@@ -169,8 +173,8 @@ export function FollowListDialog({
             icon={Users}
             title={
               active === "followers"
-                ? "No followers yet"
-                : "Not following anyone yet"
+                ? t("No followers yet")
+                : t("Not following anyone yet")
             }
             line={
               active === "followers"

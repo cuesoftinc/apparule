@@ -258,13 +258,19 @@ export const ComposerMedia = forwardRef<
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
                 <img
                   src={photo.previewUrl}
-                  alt={`Photo ${index + 1} of ${photos.length}`}
+                  alt={t("Photo {number} of {total}", {
+                    number: index + 1,
+                    total: photos.length,
+                  })}
                   draggable={false}
                   className="size-full cursor-grab object-cover"
                 />
                 <button
                   type="button"
-                  aria-label={`Photo ${index + 1}: press Alt and an arrow key to move it`}
+                  aria-label={t(
+                    "Photo {number}: press Alt and an arrow key to move it",
+                    { number: index + 1 },
+                  )}
                   disabled={disabled}
                   onKeyDown={(event) => {
                     if (!event.altKey) return;
@@ -284,7 +290,7 @@ export const ComposerMedia = forwardRef<
                 />
                 <button
                   type="button"
-                  aria-label={`Remove photo ${index + 1}`}
+                  aria-label={t("Remove photo {number}", { number: index + 1 })}
                   disabled={disabled}
                   onClick={() => onRemove(photo.localId)}
                   className="absolute end-1 top-1 grid size-11 cursor-pointer place-items-center"

@@ -101,6 +101,7 @@ export function PortfolioTile({
   /** The tile opens its picture full screen. */
   onOpen?: () => void;
 }) {
+  const t = useT();
   const date = new Date(`${item.occurred_on}T00:00:00`).toLocaleDateString(
     "en-GB",
     { month: "short", year: "numeric" },
@@ -136,7 +137,7 @@ export function PortfolioTile({
       <button
         type="button"
         data-testid="portfolio-tile"
-        aria-label={`Open ${item.title}`}
+        aria-label={t("Open {title}", { title: item.title })}
         onClick={onOpen}
         className={clsx(
           shape,
@@ -154,7 +155,7 @@ export function PortfolioTile({
       {onRemove ? (
         <button
           type="button"
-          aria-label={`Remove ${item.title}`}
+          aria-label={t("Remove {title}", { title: item.title })}
           onClick={onRemove}
           className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
         >

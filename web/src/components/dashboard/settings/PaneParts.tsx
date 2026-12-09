@@ -123,10 +123,11 @@ export function ListSkeleton({
   /** Inside a skeleton that already announces the load. */
   bare?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       aria-busy={bare ? undefined : "true"}
-      aria-label={bare ? undefined : "Loading"}
+      aria-label={bare ? undefined : t("Loading")}
       role={bare ? undefined : "status"}
       className="flex flex-col gap-6 px-4 py-2"
     >

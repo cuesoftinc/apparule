@@ -175,15 +175,20 @@ export function MeasurementsPanel({
               )}
             >
               {confidence.lowCount === 0
-                ? "High Confidence"
+                ? t("High Confidence")
                 : confidence.lowCount === 1
-                  ? "1 Field to Verify"
-                  : `${confidence.lowCount} Fields to Verify`}
+                  ? t("1 Field to Verify")
+                  : t("{lowCount} Fields to Verify", {
+                      lowCount: confidence.lowCount,
+                    })}
             </span>
             <span className="text-caption text-text-2">
               {confidence.lowCount === 0
-                ? `Most fields are within ${accuracyText(system)}. Check the sleeve with a tape for best accuracy.`
-                : "Check these with a tape for best accuracy."}
+                ? t(
+                    "Most fields are within {accuracy}. Check the sleeve with a tape for best accuracy.",
+                    { accuracy: accuracyText(system) },
+                  )
+                : t("Check these with a tape for best accuracy.")}
             </span>
           </div>
         </div>
@@ -255,7 +260,12 @@ export function MeasurementsPanel({
                 type="button"
                 onClick={onRowClick}
                 data-testid={`measure-row-${metric.name}`}
-                aria-label={`${name} ${text}${low ? ", verify with a tape" : ""}, view history`}
+                aria-label={t(
+                  low
+                    ? "{name} {text}, verify with a tape, view history"
+                    : "{name} {text}, view history",
+                  { name, text },
+                )}
                 // from 744 the names start on the column's edge; the hover
                 // band keeps its 4 px past it
                 className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"

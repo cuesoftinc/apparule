@@ -58,7 +58,7 @@ export function CommentComposer({
             <button
               key={emoji}
               type="button"
-              aria-label={`React ${emoji}`}
+              aria-label={t("React {emoji}", { emoji: emoji })}
               onClick={() => react(emoji)}
               className="grid size-11 cursor-pointer place-items-center rounded-pill font-display text-[20px] font-medium transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
             >

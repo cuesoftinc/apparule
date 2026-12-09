@@ -56,7 +56,7 @@ export function ModelsScreen() {
               }
               className={ACTION}
             >
-              {isModel ? "My Portfolio" : "Become a Model"}
+              {isModel ? t("My Portfolio") : t("Become a Model")}
             </Link>
           </>
         }
@@ -99,7 +99,9 @@ export function ModelsScreen() {
               context="profile"
               icon={Users}
               title={
-                searching ? "No models match that search" : "No models yet"
+                searching
+                  ? t("No models match that search")
+                  : t("No models yet")
               }
               line={
                 searching

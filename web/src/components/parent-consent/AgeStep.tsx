@@ -151,7 +151,7 @@ export function AgeStep() {
               disabled={!canSubmit}
               className="w-full"
             >
-              {teen ? "Send Consent Request" : "Continue"}
+              {teen ? t("Send Consent Request") : t("Continue")}
             </Button>
             <Button
               kind="link"

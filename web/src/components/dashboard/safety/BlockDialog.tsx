@@ -74,7 +74,7 @@ export function BlockDialog({
     <VaultDialog
       open={open}
       onOpenChange={change}
-      title={`Block ${target.name}?`}
+      title={t("Block {name}?", { name: target.name })}
       size="report"
       testId="block-dialog"
     >
@@ -115,9 +115,9 @@ export function BlockDialog({
           onClick={() => void submit()}
         >
           {working ? (
-            "Blocking…"
+            t("Blocking…")
           ) : failed ? (
-            "Try Again"
+            t("Try Again")
           ) : (
             <>
               {t("Block")} {target.name}

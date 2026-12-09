@@ -61,14 +61,16 @@ export function PostingRow({
           <>
             <span className="tnum text-micro text-text-2">
               {phase === "uploading"
-                ? `Uploading · ${percent}%`
+                ? t("Uploading · {percent}%", { percent: percent })
                 : phase === "starting"
                   ? SAFETY_STARTING_LINE
-                  : "Checking it follows our rules"}
+                  : t("Checking it follows our rules")}
             </span>
             <span
               role="progressbar"
-              aria-label={phase === "uploading" ? "Upload progress" : "Check"}
+              aria-label={
+                phase === "uploading" ? t("Upload progress") : t("Check")
+              }
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={phase === "uploading" ? percent : undefined}

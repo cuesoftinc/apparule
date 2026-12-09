@@ -713,7 +713,7 @@ describe("Apparule Child Safety Standards", () => {
     expect(profile).toContain("l10n.blockSheetAction('@${profile.username}'),");
     expect(profile).toContain("showBlockSheet(");
     expect(APP(`${lib}/profile/presentation/profile_parts.dart`)).toMatch(
-      /icon: AppIcons\.more,[\s\S]*?semanticLabel: 'More',/,
+      /icon: AppIcons\.more,[\s\S]*?semanticLabel: context\.l10n\.storyMenuLabel,/,
     );
     expect(way("A Message or Person")?.kinds).toEqual(["message", "account"]);
     expect(CHILD_SAFETY_PAGE.report.subtitle).toBe(

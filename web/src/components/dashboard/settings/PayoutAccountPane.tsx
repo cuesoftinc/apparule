@@ -235,7 +235,9 @@ export function PayoutAccountPane() {
         />
       ) : !where.banks.available ? (
         <Unavailable
-          title={`Payouts aren’t available in ${countryName(where.banks.country)} yet`}
+          title={t("Payouts aren’t available in {country} yet", {
+            country: countryName(where.banks.country),
+          })}
           body="Your looks and requests work as usual."
         />
       ) : (
@@ -258,8 +260,12 @@ export function PayoutAccountPane() {
             <>
               <p className="text-body-lg text-text-2">
                 {where.banks.country === "NG"
-                  ? "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack."
-                  : "Payouts go to a bank account in your verified name. We check it with Paystack."}
+                  ? t(
+                      "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack.",
+                    )
+                  : t(
+                      "Payouts go to a bank account in your verified name. We check it with Paystack.",
+                    )}
               </p>
               <LineField label={t("Bank")}>
                 {() => (

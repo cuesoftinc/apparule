@@ -67,7 +67,9 @@ function Row({
       {account.is_designer && !attendee.followed ? (
         <button
           type="button"
-          aria-label={`Follow ${account.display_name}`}
+          aria-label={t("Follow {displayName}", {
+            displayName: account.display_name,
+          })}
           onClick={() => onFollow(account.username)}
           className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
@@ -140,12 +142,22 @@ export function AttendeesScreen({ id }: { id: string }) {
             className="mt-1 flex gap-2"
           >
             <ChoiceChip
-              label={`Going${ev ? ` ${formatCount(ev.going_count)}` : ""}`}
+              label={
+                ev
+                  ? t("Going {count}", { count: formatCount(ev.going_count) })
+                  : t("Going")
+              }
               selected={tab === "going"}
               onClick={() => setTab("going")}
             />
             <ChoiceChip
-              label={`Interested${ev ? ` ${formatCount(ev.interested_count)}` : ""}`}
+              label={
+                ev
+                  ? t("Interested {count}", {
+                      count: formatCount(ev.interested_count),
+                    })
+                  : t("Interested")
+              }
               selected={tab === "interested"}
               onClick={() => setTab("interested")}
             />
@@ -217,8 +229,8 @@ export function AttendeesScreen({ id }: { id: string }) {
               className="my-auto"
               title={
                 tab === "going"
-                  ? "No one has said Going yet"
-                  : "No one is interested yet"
+                  ? t("No one has said Going yet")
+                  : t("No one is interested yet")
               }
               body="Share the event so people can RSVP."
               actionLabel="Share Event"

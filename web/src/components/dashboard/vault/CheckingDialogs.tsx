@@ -36,6 +36,7 @@ export function CheckingDialog({
   /** The safety check is starting after a quiet spell; the photos are sent again. */
   safetyStarting?: boolean;
 }) {
+  const t = useT();
   // The bar eases toward 90 percent while the photos are read.
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -51,7 +52,11 @@ export function CheckingDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={who ? `Checking ${who}’s Photos` : "Checking Your Photos"}
+      title={
+        who
+          ? t("Checking {who}’s Photos", { who: who })
+          : t("Checking Your Photos")
+      }
       size="lg"
       testId="checking-dialog"
     >
@@ -70,18 +75,23 @@ export function CheckingDialog({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body font-semibold text-text">
             {safetyStarting
-              ? "Starting the safety check"
+              ? t("Starting the safety check")
               : who
-                ? `Checking ${who}’s photos`
-                : "Checking your photos"}
+                ? t("Checking {who}’s photos", { who: who })
+                : t("Checking your photos")}
           </span>
           <span
             className="text-caption text-text-2"
             data-testid="capture-processing-detail"
           >
             {safetyStarting
-              ? `It starts up after a quiet spell, which can take up to two minutes. We send ${who ? `${who}’s` : "your"} photos again as soon as it answers.`
-              : "Checking it follows our rules"}
+              ? t(
+                  who
+                    ? "It starts up after a quiet spell, which can take up to two minutes. We send {who}’s photos again as soon as it answers."
+                    : "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+                  { who: who ?? "" },
+                )
+              : t("Checking it follows our rules")}
           </span>
           <div
             aria-hidden

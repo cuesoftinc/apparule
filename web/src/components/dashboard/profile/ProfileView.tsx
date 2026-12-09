@@ -412,7 +412,7 @@ export function ProfileView({ username }: { username: string }) {
       />
       <ProfileMenuSheet
         open={menuOpen}
-        title={self ? "Your Profile" : `@${username}`}
+        title={self ? t("Your Profile") : `@${username}`}
         entries={menu}
         onClose={() => setMenuOpen(false)}
       />

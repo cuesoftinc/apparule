@@ -130,12 +130,12 @@ export function Composer({
               {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
               <img
                 src={p.url}
-                alt={`Photo ${i + 1} to send`}
+                alt={t("Photo {number} to send", { number: i + 1 })}
                 className="size-16 rounded-card bg-raised object-cover"
               />
               <button
                 type="button"
-                aria-label={`Remove photo ${i + 1}`}
+                aria-label={t("Remove photo {number}", { number: i + 1 })}
                 onClick={() => removePhoto(i)}
                 className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
               >
@@ -182,7 +182,7 @@ export function Composer({
           maxLength={1000}
           autoFocus={autoFocus}
           aria-label={t("Message")}
-          placeholder={lockedReason ?? "Message"}
+          placeholder={lockedReason ?? t("Message")}
           className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed"
         />
         {ready ? (

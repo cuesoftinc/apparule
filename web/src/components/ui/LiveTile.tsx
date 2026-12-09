@@ -11,6 +11,7 @@ import { CalendarDays, Eye } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export type LiveTileKind = "live" | "upcoming" | "replay";
 
@@ -44,6 +45,7 @@ export function LiveTile({
   skeleton = false,
   className,
 }: LiveTileProps) {
+  const t = useT();
   if (skeleton) {
     return (
       <Skeleton
@@ -60,7 +62,16 @@ export function LiveTile({
       href={href}
       data-kind={kind}
       data-testid="live-tile"
-      aria-label={`${kind === "live" ? "Live now" : kind === "upcoming" ? "Upcoming" : "Replay"}: ${title} by ${hostName}`}
+      aria-label={t("{kind}: {title} by {host}", {
+        kind:
+          kind === "live"
+            ? t("Live now")
+            : kind === "upcoming"
+              ? t("Upcoming")
+              : t("Replay"),
+        title,
+        host: hostName,
+      })}
       className={clsx(
         "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-[16px] bg-border/30",
         "transition-transform duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
@@ -91,7 +102,7 @@ export function LiveTile({
           )}
         >
           <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-          {kind === "live" ? "LIVE" : "Replay"}
+          {kind === "live" ? t("LIVE") : t("Replay")}
         </span>
       )}
       {kind !== "upcoming" && viewers !== undefined ? (

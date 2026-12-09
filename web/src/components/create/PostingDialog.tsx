@@ -99,7 +99,7 @@ export function PostingDialog({
         <CreatorState
           kind="locked"
           state="posting-gone"
-          title={`${subject.gone} are not available`}
+          title={t("{gone} are not available", { gone: t(subject.gone) })}
           body={
             job.limitHit
               ? job.kind === "story"
@@ -160,7 +160,10 @@ export function PostingDialog({
           <p role="alert" className="px-4 text-center text-micro text-error">
             {job.message && job.message !== ""
               ? job.message
-              : `Your ${subject.noun} was saved as a draft. Try again when you are back online.`}
+              : t(
+                  "Your {noun} was saved as a draft. Try again when you are back online.",
+                  { noun: t(subject.noun) },
+                )}
           </p>
         ) : (
           <p className="px-4 text-center text-micro text-text-2">

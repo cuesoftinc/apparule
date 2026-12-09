@@ -49,7 +49,7 @@ export function CommunityCard({
               <span className="tnum">
                 {memberCount.toLocaleString("en-NG")} {t("members")}
               </span>
-              {" · fit checks & dev chat, daily"}
+              {` · ${t("fit checks & dev chat, daily")}`}
             </>
           )}
         </p>

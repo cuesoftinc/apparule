@@ -69,11 +69,14 @@ function QuoteChip({
   mine: boolean;
   onJumpTo?: (id: string) => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       data-testid="reply-quote"
-      aria-label={`Go to the message you replied to: ${quote.deleted ? "Message deleted" : quote.text}`}
+      aria-label={t("Go to the message you replied to: {text}", {
+        text: quote.deleted ? t("Message deleted") : quote.text,
+      })}
       onClick={() => onJumpTo?.(quote.id)}
       className={clsx(
         "block max-w-[232px] rounded-card border-s-[3px] bg-raised px-2.5 py-1.5 text-start text-micro transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
@@ -87,7 +90,7 @@ function QuoteChip({
         </span>
       ) : null}
       <span className="block truncate text-text-2">
-        {quote.deleted ? "Message deleted" : quote.text}
+        {quote.deleted ? t("Message deleted") : quote.text}
       </span>
     </button>
   );
@@ -113,6 +116,7 @@ function PhotoGrid({
   failed: boolean;
   onOpen: (index: number) => void;
 }) {
+  const t = useT();
   const shown = photos.slice(0, 4);
   const extra = photos.length - shown.length;
   return (
@@ -130,7 +134,10 @@ function PhotoGrid({
         <button
           key={photo.id}
           type="button"
-          aria-label={`Open photo ${i + 1} of ${photos.length}`}
+          aria-label={t("Open photo {number} of {total}", {
+            number: i + 1,
+            total: photos.length,
+          })}
           onClick={() => onOpen(i)}
           className={clsx(
             "relative block cursor-pointer overflow-hidden bg-border",
@@ -363,7 +370,7 @@ export function ChatBubble({
           </button>
         ) : (
           <span className="text-micro text-text-2">
-            {state === "sending" ? "Sending…" : "Sent"}
+            {state === "sending" ? t("Sending…") : t("Sent")}
           </span>
         )
       ) : null}
@@ -386,11 +393,12 @@ export function TypingBubble({
   src?: string | null;
   name: string;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="typing-bubble"
       role="status"
-      aria-label={`${name} is typing`}
+      aria-label={t("{name} is typing", { name: name })}
       className="flex items-end gap-2 px-4 py-1"
     >
       <Face src={src} name={name} size={24} />

@@ -156,7 +156,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
 
   return (
     <OrderPane
-      title={`Order ${order.order_number}`}
+      title={t("Order {orderNumber}", { orderNumber: order.order_number })}
       onBack={toIndex}
       testId="order-detail"
       footer={
@@ -240,7 +240,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       <ConfirmDialog
         open={dialog === "cancel"}
         onOpenChange={(open) => setDialog(open ? "cancel" : null)}
-        title={order.status === "quoted" ? "Decline Quote?" : "Cancel Request?"}
+        title={
+          order.status === "quoted" ? t("Decline Quote?") : t("Cancel Request?")
+        }
         body={
           order.status === "quoted"
             ? "The order will be cancelled and the designer notified."

@@ -87,15 +87,17 @@ export function FeedSidebar({
                 </p>
                 <p className="truncate text-micro text-text-2">
                   {latestComplete
-                    ? `Measured ${formatAgoPhrase(latestComplete.created_at)}`
-                    : "No measurements yet"}
+                    ? t("Measured {ago}", {
+                        ago: formatAgoPhrase(latestComplete.created_at),
+                      })
+                    : t("No measurements yet")}
                 </p>
               </div>
               <Link
                 href="/dashboard/measure"
                 className="rounded-card px-2 py-1 font-display text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
-                {latestComplete ? "Retake" : "Measure"}
+                {latestComplete ? t("Retake") : t("Measure")}
               </Link>
             </>
           )}

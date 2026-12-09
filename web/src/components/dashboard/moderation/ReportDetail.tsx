@@ -304,7 +304,7 @@ export function ReportDetail({
 
   return (
     <article
-      aria-label={`Report: ${report.subject_id}`}
+      aria-label={t("Report: {subjectId}", { subjectId: report.subject_id })}
       data-testid="report-detail"
       // from 744 the section titles and rows meet the pane's content edge,
       // as the Settings panes do; from 880 the article fills the pane and

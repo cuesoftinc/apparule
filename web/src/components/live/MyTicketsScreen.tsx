@@ -107,7 +107,9 @@ export function MyTicketsScreen() {
                         {ticket.code}
                       </span>
                       <PillButton
-                        aria-label={`Copy code ${ticket.code}`}
+                        aria-label={t("Copy code {code}", {
+                          code: ticket.code,
+                        })}
                         onClick={() => {
                           void copyText(ticket.code);
                           showToast({

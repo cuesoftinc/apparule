@@ -56,7 +56,7 @@ export function SharedLookCard({
   return (
     <Link
       href={`/p/${post.id}`}
-      aria-label={`View look: ${lookTitle(post.caption)}`}
+      aria-label={t("View look: {title}", { title: lookTitle(post.caption) })}
       data-testid="shared-look"
       className={clsx(
         box,
@@ -92,7 +92,7 @@ export function SharedLookCard({
           <span className="tnum text-micro font-semibold text-on-media">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
-              : "Quote on request"}
+              : t("Quote on request")}
           </span>
           {post.fits_you ? (
             <span className="flex items-center gap-1 rounded-pill bg-fits-tint px-2.5 py-1 text-micro font-semibold text-fits">

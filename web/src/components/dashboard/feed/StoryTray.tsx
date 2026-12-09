@@ -98,7 +98,7 @@ export function StoryTray({
             type="button"
             onClick={() => onOpenOwn(ownItem !== undefined)}
             data-kind={ownItem ? "own" : "own-add"}
-            aria-label={ownItem ? "Your story" : "Add to your story"}
+            aria-label={ownItem ? t("Your story") : t("Add to your story")}
             className={BUTTON}
           >
             <StoryRing

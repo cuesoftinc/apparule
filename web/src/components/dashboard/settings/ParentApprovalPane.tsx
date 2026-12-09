@@ -189,7 +189,7 @@ export function ParentApprovalView({
                     <p className="text-caption text-text-2">
                       {declinedBy !== null
                         ? DECLINED_ONLY
-                        : "A new link replaces the one sent before."}
+                        : t("A new link replaces the one sent before.")}
                     </p>
                   )}
                 </div>

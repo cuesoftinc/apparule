@@ -114,7 +114,7 @@ export function ModerationView() {
   ) : listed.length === 0 ? (
     <StatePanel
       kind="empty"
-      title={tab === "open" ? "No open reports" : "Nothing actioned yet"}
+      title={tab === "open" ? t("No open reports") : t("Nothing actioned yet")}
       body={
         tab === "open"
           ? "New reports show up here."

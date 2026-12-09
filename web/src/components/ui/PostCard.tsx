@@ -144,7 +144,12 @@ export function PostCard({
           <Repeat2 size={14} aria-hidden />
           {t("Reposted by")} {post.reposted_by.account.display_name}
           {post.reposted_by.others > 0
-            ? ` and ${post.reposted_by.others} other${post.reposted_by.others === 1 ? "" : "s"}`
+            ? ` ${t(
+                post.reposted_by.others === 1
+                  ? "and 1 other"
+                  : "and {count} others",
+                { count: post.reposted_by.others },
+              )}`
             : ""}
         </p>
       ) : null}
@@ -295,7 +300,7 @@ export function PostCard({
         <span className="tnum font-display text-body-lg font-bold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
-            : "Quote on request"}
+            : t("Quote on request")}
         </span>
         {approx ? (
           <span className="text-micro text-text-2">{approx}</span>

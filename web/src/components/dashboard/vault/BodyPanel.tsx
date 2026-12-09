@@ -200,7 +200,11 @@ export function BodyPanel({
             type="button"
             onClick={onEditHeight}
             data-testid="height-stat"
-            aria-label={`Height ${built?.heightCm ? formatHeight(built.heightCm, system) : "not set"}, edit`}
+            aria-label={t("Height {value}, edit", {
+              value: built?.heightCm
+                ? formatHeight(built.heightCm, system)
+                : t("not set"),
+            })}
             className="-mx-1 cursor-pointer rounded-card px-1 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
           >
             <span className="block text-caption text-text-2">

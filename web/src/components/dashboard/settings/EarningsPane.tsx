@@ -191,7 +191,7 @@ export function EarningsPane() {
       className="inline-flex h-8 items-center rounded-pill bg-text/5 px-3 text-caption font-medium text-text"
     >
       {lapsed
-        ? "Payout Account Needs Checking"
+        ? t("Payout Account Needs Checking")
         : `${payoutAccount?.bank_name} ••${payoutAccount?.account_last4}${
             payoutAccount?.kyc_state === "verified" ? " Verified" : " Pending"
           }`}
@@ -274,10 +274,10 @@ export function EarningsPane() {
                   className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
                 >
                   {connectState === "none"
-                    ? "Set Up Payouts"
+                    ? t("Set Up Payouts")
                     : connectState === "needs_info"
-                      ? "Update Details"
-                      : "Continue Setup"}
+                      ? t("Update Details")
+                      : t("Continue Setup")}
                 </Link>
               )
             ) : lapsed ? (
@@ -321,8 +321,10 @@ export function EarningsPane() {
               </p>
               <p className="max-w-64 text-body text-text-2">
                 {paid
-                  ? "When a customer pays for an outfit, it shows here."
-                  : "This account doesn't take requests, so no payments will show here."}
+                  ? t("When a customer pays for an outfit, it shows here.")
+                  : t(
+                      "This account doesn't take requests, so no payments will show here.",
+                    )}
               </p>
             </div>
           ) : (

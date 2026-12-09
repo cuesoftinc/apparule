@@ -115,7 +115,9 @@ function Row({
         <div className="mt-2 flex items-center gap-4">
           <button
             type="button"
-            aria-label={`Reply to ${comment.author.username}`}
+            aria-label={t("Reply to {username}", {
+              username: comment.author.username,
+            })}
             onClick={onReply}
             className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
           >
@@ -124,7 +126,9 @@ function Row({
           {onReport && !posting ? (
             <button
               type="button"
-              aria-label={`Report ${comment.author.username}'s comment`}
+              aria-label={t("Report {username}'s comment", {
+                username: comment.author.username,
+              })}
               onClick={onReport}
               className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
             >
@@ -135,7 +139,7 @@ function Row({
       </div>
       <button
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onLike}
         className="flex w-9 shrink-0 flex-col items-center gap-0.5 rounded-card py-1 text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
@@ -368,7 +372,7 @@ export function ReelCommentsPanel({
             <button
               key={emoji}
               type="button"
-              aria-label={`React ${emoji}`}
+              aria-label={t("React {emoji}", { emoji: emoji })}
               onClick={() => react(emoji)}
               className="grid size-11 place-items-center rounded-pill text-[22px] transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
             >

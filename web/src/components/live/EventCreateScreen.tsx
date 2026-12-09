@@ -205,7 +205,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       <CreatorPage
         testId="event-create"
         state="denied"
-        title={editId ? "Edit Event" : "New Event"}
+        title={editId ? t("Edit Event") : t("New Event")}
         drillIn={EVENTS_LIST}
       >
         <PageState>
@@ -215,10 +215,10 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
             icon={Calendar}
             title={
               notYours
-                ? "This isn't your event"
+                ? t("This isn't your event")
                 : access === "minor"
-                  ? "Hosting is for accounts aged 18 and over"
-                  : "Events are for organisers and designers"
+                  ? t("Hosting is for accounts aged 18 and over")
+                  : t("Events are for organisers and designers")
             }
             body={
               notYours
@@ -323,7 +323,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     <CreatorPage
       testId="event-create"
       state={busy || loadingEdit ? "saving" : "ready"}
-      title={editId ? "Edit Event" : "New Event"}
+      title={editId ? t("Edit Event") : t("New Event")}
       drillIn={EVENTS_LIST}
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
@@ -407,9 +407,9 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                     ? cover.uploading
                       ? cover.starting
                         ? SAFETY_STARTING_LINE
-                        : "Uploading…"
-                      : "Change Cover Photo"
-                    : "Add Cover Photo"}
+                        : t("Uploading…")
+                      : t("Change Cover Photo")
+                    : t("Add Cover Photo")}
                 </span>
               </button>
               {coverError ? (
@@ -484,8 +484,8 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                 data-form-row="submit"
               >
                 {editId && loaded?.status !== "draft"
-                  ? "Save Event"
-                  : "Publish Event"}
+                  ? t("Save Event")
+                  : t("Publish Event")}
               </Button>
               {editId && loaded?.status !== "draft" ? null : (
                 <Button

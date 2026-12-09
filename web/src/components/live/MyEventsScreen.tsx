@@ -140,8 +140,8 @@ export function MyEventsScreen() {
               icon={Lock}
               title={
                 access === "minor"
-                  ? "Hosting is for accounts aged 18 and over"
-                  : "Events are for organisers and designers"
+                  ? t("Hosting is for accounts aged 18 and over")
+                  : t("Events are for organisers and designers")
               }
               body={
                 access === "minor"
@@ -231,7 +231,9 @@ export function MyEventsScreen() {
           ) : null}
           {status === "ready" && shown.length > 0 ? (
             <TileGrid
-              label={`${TABS.find((t) => t.key === active)?.label} events`}
+              label={t("{tab} events", {
+                tab: t(TABS.find((tab) => tab.key === active)?.label ?? ""),
+              })}
             >
               {shown.map((event) => (
                 <div role="listitem" key={event.id}>

@@ -134,7 +134,7 @@ export function InviteInboxScreen() {
                       data-testid="invite-message"
                       className="mt-2 line-clamp-2 h-10 px-0.5 text-caption text-text-2"
                     >
-                      {invite.message || "No message."}
+                      {invite.message || t("No message.")}
                     </p>
                     <div className="mt-1 flex h-8 items-center gap-2 px-0.5">
                       <PillButton

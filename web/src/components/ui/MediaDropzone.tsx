@@ -62,7 +62,10 @@ export function MediaDropzone({
           // filename meta.
           <>
             <span className="tnum text-body font-semibold text-text">
-              {uploadingLabel ?? `Uploading… ${Math.round(progress * 100)}%`}
+              {uploadingLabel ??
+                t("Uploading… {percent}%", {
+                  percent: Math.round(progress * 100),
+                })}
             </span>
             <span className="h-1 w-40 overflow-hidden rounded-pill bg-border">
               <span
@@ -157,7 +160,7 @@ export function MediaUploadTile({
       <button
         type="button"
         onClick={onEditAlt}
-        aria-label={altText ? "Edit alt text" : "Add alt text"}
+        aria-label={altText ? t("Edit alt text") : t("Add alt text")}
         className={clsx(
           "absolute bottom-1 start-1 flex items-center gap-1 rounded-pill px-1.5 py-0.5 text-micro font-semibold",
           altText ? "bg-black/40 text-white" : "bg-warn text-on-accent",

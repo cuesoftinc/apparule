@@ -145,7 +145,7 @@ export function MessageActionsDialog({
                   <button
                     key={emoji}
                     type="button"
-                    aria-label={`React ${emoji}`}
+                    aria-label={t("React {emoji}", { emoji: emoji })}
                     aria-pressed={reaction === emoji}
                     onClick={() => {
                       onReact(entry, emoji);

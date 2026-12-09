@@ -102,7 +102,7 @@ export function ReelSideActions({
     >
       <Action
         tone={tone}
-        label={reel.liked ? "Unlike" : "Like"}
+        label={reel.liked ? t("Unlike") : t("Like")}
         pressed={reel.liked}
         count={reel.like_count}
         onClick={onLike}
@@ -124,7 +124,7 @@ export function ReelSideActions({
       {sponsored ? null : (
         <Action
           tone={tone}
-          label={reel.reposted ? "Remove repost" : "Repost"}
+          label={reel.reposted ? t("Remove repost") : t("Repost")}
           pressed={reel.reposted}
           count={reel.repost_count}
           onClick={onRepost}
@@ -146,7 +146,7 @@ export function ReelSideActions({
       </Action>
       <Action
         tone={tone}
-        label={reel.saved ? "Remove from saved" : "Save"}
+        label={reel.saved ? t("Remove from saved") : t("Save")}
         pressed={reel.saved}
         count={reel.save_count ?? 0}
         onClick={onSave}

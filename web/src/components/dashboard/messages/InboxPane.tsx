@@ -191,7 +191,9 @@ export function InboxPane({
                 role="searchbox"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
-                placeholder={unreadOnly ? "Search unread messages" : "Search"}
+                placeholder={
+                  unreadOnly ? t("Search unread messages") : t("Search")
+                }
                 aria-label={t("Search messages")}
                 autoComplete="off"
                 enterKeyHint="search"
@@ -236,7 +238,7 @@ export function InboxPane({
                         : "text-text-2 hover:bg-hover active:bg-pressed",
                     )}
                   >
-                    {f === "primary" ? "Primary" : "Requests"}
+                    {f === "primary" ? t("Primary") : t("Requests")}
                     {f === "requests" && requestsUnread && folder !== f ? (
                       <UnreadDot className="size-1.5" />
                     ) : null}
@@ -266,8 +268,8 @@ export function InboxPane({
                 icon={<CircleAlert size={24} aria-hidden />}
                 title={
                   folder === "requests"
-                    ? "Couldn’t load your requests"
-                    : "Couldn’t load your inbox"
+                    ? t("Couldn’t load your requests")
+                    : t("Couldn’t load your inbox")
                 }
                 body="Check your connection and try again."
                 action={

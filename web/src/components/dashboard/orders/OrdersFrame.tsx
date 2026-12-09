@@ -212,7 +212,9 @@ function FrameBody({ children }: { children: ReactNode }) {
               <EmptyState
                 context="orders"
                 title={
-                  role === "designer" ? "No requests yet" : "No orders yet"
+                  role === "designer"
+                    ? t("No requests yet")
+                    : t("No orders yet")
                 }
                 line={
                   role === "designer"

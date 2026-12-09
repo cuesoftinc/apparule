@@ -68,9 +68,10 @@ export function OrderPane({
   footer?: ReactNode;
   testId?: string;
 }) {
+  const t = useT();
   return (
     <section
-      aria-label={typeof title === "string" ? title : "Order"}
+      aria-label={typeof title === "string" ? title : t("Order")}
       data-testid={testId}
       data-drill-in={drillIn || undefined}
       className="flex min-w-0 flex-1 flex-col pb-28 md:pb-6 min-[880px]:h-full min-[880px]:min-h-0 min-[880px]:pb-0"

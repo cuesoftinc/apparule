@@ -128,7 +128,9 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               id="invite-new-heading"
               className="text-body font-semibold text-text"
             >
-              {hostEvent ? `For ${hostEvent.title}` : "New Invite"}
+              {hostEvent
+                ? t("For {title}", { title: hostEvent.title })
+                : t("New Invite")}
             </h2>
             <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
@@ -192,7 +194,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                         </span>
                         <span className="truncate text-caption text-text-2">
                           @{d.username}
-                          {already ? " · Invited" : ""}
+                          {already ? ` · ${t("Invited")}` : ""}
                         </span>
                       </span>
                     </button>
@@ -221,7 +223,11 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               loading={invites.busy}
               onClick={() => void send()}
             >
-              {picked ? `Invite ${picked.display_name}` : "Send Invite"}
+              {picked
+                ? t("Invite {displayName}", {
+                    displayName: picked.display_name,
+                  })
+                : t("Send Invite")}
             </Button>
           </section>
           <section aria-labelledby="invite-list-heading" className="min-w-0">
@@ -273,7 +279,9 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                     </span>
                     {r.state === "pending" ? (
                       <PillButton
-                        aria-label={`Withdraw invite to ${r.invitee.display_name}`}
+                        aria-label={t("Withdraw invite to {displayName}", {
+                          displayName: r.invitee.display_name,
+                        })}
                         onClick={() => void invites.withdraw(r.id)}
                       >
                         {t("Withdraw")}

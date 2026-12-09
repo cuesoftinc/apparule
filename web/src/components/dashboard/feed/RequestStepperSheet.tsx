@@ -167,7 +167,7 @@ export function RequestStepperSheet({
     <Sheet
       open={post !== null}
       onOpenChange={close}
-      title={createdOrder ? "Request Sent" : "Request This Outfit"}
+      title={createdOrder ? t("Request Sent") : t("Request This Outfit")}
       centered
       onBack={!createdOrder && step > 0 ? back : undefined}
       stepper={
@@ -212,8 +212,8 @@ export function RequestStepperSheet({
               role="alert"
               title={
                 duplicate
-                  ? "You already have an open request for this outfit."
-                  : "Couldn't send your request"
+                  ? t("You already have an open request for this outfit.")
+                  : t("Couldn't send your request")
               }
               line={
                 duplicate
@@ -332,7 +332,9 @@ export function RequestStepperSheet({
                   <>
                     <SettingsRow
                       icon={Ruler}
-                      title={`Snapshot · ${selectedSession.measurements.length} values`}
+                      title={t("Snapshot · {count} values", {
+                        count: selectedSession.measurements.length,
+                      })}
                       subtitle={`${format(new Date(selectedSession.created_at), "MMM d, yyyy")} · scan`}
                       chevron
                       onClick={() => setSnapshotOpen((v) => !v)}
@@ -419,7 +421,7 @@ export function RequestStepperSheet({
                 onClick={() => void submit()}
                 data-testid="stepper-submit"
               >
-                {submitting ? "Submitting…" : "Submit Request"}
+                {submitting ? t("Submitting…") : t("Submit Request")}
               </Button>
             )}
           </footer>

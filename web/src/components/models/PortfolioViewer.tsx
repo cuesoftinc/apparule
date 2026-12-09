@@ -55,7 +55,7 @@ export function PortfolioViewer({
           className="fixed inset-0 z-50 flex flex-col outline-none"
         >
           <RadixDialog.Title className="sr-only">
-            {item?.title ?? "Portfolio"}
+            {item?.title ?? t("Portfolio")}
           </RadixDialog.Title>
           <div className="relative min-h-0 flex-1">
             {item?.media_url ? (

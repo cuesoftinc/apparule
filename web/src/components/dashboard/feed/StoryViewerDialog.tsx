@@ -53,6 +53,7 @@ export interface StoryViewerDialogProps {
 }
 
 export function StoryViewerDialog(props: StoryViewerDialogProps) {
+  const t = useT();
   const { username, onClose } = props;
   return (
     <RadixDialog.Root
@@ -68,7 +69,9 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none [--card-h:min(741px,calc(100dvh-108px))]"
         >
           <RadixDialog.Title className="sr-only">
-            {username ? `Story by ${username}` : "Story"}
+            {username
+              ? t("Story by {username}", { username: username })
+              : t("Story")}
           </RadixDialog.Title>
           {username ? (
             <ViewerBody key={username} {...props} username={username} />
@@ -297,7 +300,7 @@ function ViewerBody({
           >
             <Image
               src={story.media_url}
-              alt={story.text_overlay ?? "Story"}
+              alt={story.text_overlay ?? t("Story")}
               fill
               priority
               sizes="(max-width: 743px) 100vw, 420px"
@@ -436,8 +439,8 @@ function ViewerBody({
                 </span>
                 <h2 className="font-display text-body-lg font-bold text-text">
                   {isOwn
-                    ? "Couldn't load your story"
-                    : "Couldn't load this story"}
+                    ? t("Couldn't load your story")
+                    : t("Couldn't load this story")}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
                   {t("Check your connection and try again.")}
@@ -526,7 +529,7 @@ function ViewerBody({
                 className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none placeholder:text-on-media-soft focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
               />
               <IconControl
-                label={hearted ? "Reaction sent" : "Send a heart"}
+                label={hearted ? t("Reaction sent") : t("Send a heart")}
                 pressed={hearted}
                 onClick={() => void sendReply({ reaction: "heart" })}
               >
@@ -694,11 +697,12 @@ function SideCard({
   side: "left" | "right";
   onClick: () => void;
 }) {
+  const t = useT();
   if (!url) return null;
   return (
     <button
       type="button"
-      aria-label={side === "left" ? "Previous account" : "Next account"}
+      aria-label={side === "left" ? t("Previous account") : t("Next account")}
       onClick={onClick}
       className={clsx(
         "absolute top-1/2 hidden -translate-y-1/2 cursor-pointer overflow-hidden rounded-card opacity-60 transition-opacity duration-120 ease-standard hover:opacity-80 motion-reduce:transition-none md:block",

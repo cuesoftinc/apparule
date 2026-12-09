@@ -141,7 +141,7 @@ function LookDialog({
                 </span>
               ) : null}
               <span className="min-w-0 truncate text-body font-semibold text-text">
-                {row.post ? lookLabel(row.post) : "None"}
+                {row.post ? lookLabel(row.post) : t("None")}
               </span>
             </button>
           </li>
@@ -216,8 +216,8 @@ export function GoLiveScreen() {
             icon={Radio}
             title={
               access === "minor"
-                ? "Live is for accounts aged 18 and over"
-                : "Live is for designers and organisers"
+                ? t("Live is for accounts aged 18 and over")
+                : t("Live is for designers and organisers")
             }
             body={
               access === "minor"

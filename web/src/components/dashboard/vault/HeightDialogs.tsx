@@ -121,7 +121,7 @@ export function HeightStepDialog({
       open={open}
       onOpenChange={onOpenChange}
       onBack={onBack}
-      title={who ? `${who}’s Height` : "Your Height"}
+      title={who ? t("{who}’s Height", { who: who }) : t("Your Height")}
       size="sm"
       testId="height-step-dialog"
     >

@@ -47,7 +47,10 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
             <img
               data-testid="lightbox-photo"
               src={photo.url}
-              alt={`Photo ${at + 1} of ${photos.length}`}
+              alt={t("Photo {number} of {total}", {
+                number: at + 1,
+                total: photos.length,
+              })}
               className="max-h-full max-w-full object-contain"
             />
           ) : null}

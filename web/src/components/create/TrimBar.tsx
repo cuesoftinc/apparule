@@ -80,7 +80,7 @@ export function TrimBar({
     <button
       type="button"
       role="slider"
-      aria-label={edge === "start" ? "Trim start" : "Trim end"}
+      aria-label={edge === "start" ? t("Trim start") : t("Trim end")}
       aria-orientation="horizontal"
       aria-valuemin={0}
       aria-valuemax={Math.round(clipMs / 1000)}

@@ -5,6 +5,7 @@
 // (slow/standard tokens); the numeral pops per tick. Reduced motion: static
 // arc + numeral swap only.
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CountdownRingProps {
   value: 1 | 2 | 3;
@@ -18,6 +19,7 @@ export function CountdownRing({
   size = 96,
   className,
 }: CountdownRingProps) {
+  const t = useT();
   const stroke = 4;
   const r = (size - stroke) / 2;
   const c = size / 2;
@@ -27,7 +29,7 @@ export function CountdownRing({
   return (
     <div
       role="timer"
-      aria-label={`Capturing in ${value}`}
+      aria-label={t("Capturing in {value}", { value: value })}
       data-value={value}
       className={clsx("relative grid place-items-center", className)}
       style={{ width: size, height: size }}

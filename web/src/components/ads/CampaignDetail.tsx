@@ -152,7 +152,9 @@ export function CampaignDetailPane({
           className="md:my-auto"
           kind={state.offline ? "offline" : "error"}
           title={
-            state.offline ? "You are offline" : "Couldn’t load this campaign"
+            state.offline
+              ? t("You are offline")
+              : t("Couldn’t load this campaign")
           }
           body="Check your connection and try again."
           actionLabel="Try Again"
@@ -248,7 +250,7 @@ export function CampaignDetailPane({
             {t("Reach per Day")}
           </h2>
           <p className="text-caption text-text-2">
-            {unshown ? "Data appears once the ad runs" : chart.summary}
+            {unshown ? t("Data appears once the ad runs") : chart.summary}
           </p>
           <div className="mt-4">
             <DailyChart values={chart.values} dayLabels={chart.labels} />

@@ -153,7 +153,9 @@ export function StoryEditScreen({
             kind="error"
             state="edit-error"
             title={
-              video ? "Couldn’t read this video" : "Couldn’t open this photo"
+              video
+                ? t("Couldn’t read this video")
+                : t("Couldn’t open this photo")
             }
             body={
               video
@@ -291,7 +293,7 @@ export function StoryEditScreen({
                 <button
                   type="button"
                   onClick={onTagLook ?? undefined}
-                  aria-label={`Tagged look: ${look.title}`}
+                  aria-label={t("Tagged look: {title}", { title: look.title })}
                   className="flex h-11 max-w-full cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-body font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
                 >
                   <Shirt size={18} aria-hidden />
@@ -308,7 +310,12 @@ export function StoryEditScreen({
                 {canEveryone ? (
                   <button
                     type="button"
-                    aria-label={`Audience: ${audience === "followers" ? "Followers" : "Everyone"}. Press to change.`}
+                    aria-label={t("Audience: {audience}. Press to change.", {
+                      audience:
+                        audience === "followers"
+                          ? t("Followers")
+                          : t("Everyone"),
+                    })}
                     data-testid="story-audience"
                     onClick={() =>
                       onAudience(
@@ -317,7 +324,7 @@ export function StoryEditScreen({
                     }
                     className="inline-flex h-8 cursor-pointer items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
                   >
-                    {audience === "followers" ? "Followers" : "Everyone"}
+                    {audience === "followers" ? t("Followers") : t("Everyone")}
                   </button>
                 ) : (
                   <span

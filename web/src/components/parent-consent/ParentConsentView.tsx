@@ -160,7 +160,7 @@ function LinkBody({
       <div className="flex flex-col gap-6">
         <Notice
           icon={<CircleCheck size={28} aria-hidden className="text-success" />}
-          title={`You approved ${name}'s account`}
+          title={t("You approved {name}'s account", { name: name })}
           body={`${name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.`}
         />
         {error ? (
@@ -185,7 +185,7 @@ function LinkBody({
     return (
       <Notice
         icon={<CircleX size={28} aria-hidden />}
-        title={`You declined ${name}'s account`}
+        title={t("You declined {name}'s account", { name: name })}
         body={`${name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.`}
       />
     );

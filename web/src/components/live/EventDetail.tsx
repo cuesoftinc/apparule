@@ -359,7 +359,7 @@ function EventBody({
                   : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
               )}
             >
-              {event.host_followed ? "Following" : "Follow"}
+              {event.host_followed ? t("Following") : t("Follow")}
             </button>
           )}
         </div>

@@ -207,7 +207,7 @@ function StepperHeader({ stepper }: { stepper: SheetStepper }) {
         ))}
       </div>
       <p aria-current="step" className="pt-3 text-body text-text-2">
-        {stepper.label ?? "Step"} · {stepper.current + 1} {t("of")} {total}
+        {stepper.label ?? t("Step")} · {stepper.current + 1} {t("of")} {total}
         <span className="sr-only"> · {stepper.steps[stepper.current]}</span>
       </p>
     </div>

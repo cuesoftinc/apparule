@@ -559,7 +559,7 @@ export function PostDetailView({
           <span className="tnum font-display text-body-lg font-bold text-text">
             {post.base_price_cents !== null
               ? formatMoney(post.base_price_cents, post.currency)
-              : "Quote on request"}
+              : t("Quote on request")}
           </span>
           {approx ? (
             <span className="text-micro text-text-2">{approx}</span>

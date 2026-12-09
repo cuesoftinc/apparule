@@ -171,7 +171,9 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
         <button
           type="button"
           aria-pressed={on}
-          aria-label={`Send to ${r.account.display_name}`}
+          aria-label={t("Send to {displayName}", {
+            displayName: r.account.display_name,
+          })}
           onClick={() => toggle(r)}
           className={clsx(
             "flex h-16 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-start transition-colors duration-120 ease-standard focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
@@ -267,7 +269,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 {others.length > 0 ? (
                   <>
                     <p className={SECTION}>
-                      {searching ? "Results" : "People You Follow"}
+                      {searching ? t("Results") : t("People You Follow")}
                     </p>
                     <ul aria-label={t("People")}>{others.map(row)}</ul>
                   </>
@@ -333,7 +335,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                 onClick={() => void send()}
                 className="w-full"
               >
-                {status === "sending" ? "Sending…" : "Send"}
+                {status === "sending" ? t("Sending…") : t("Send")}
               </Button>
             </div>
           )}

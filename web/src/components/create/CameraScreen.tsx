@@ -309,7 +309,7 @@ export function CameraScreen({
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
           <RadixDialog.Title className="sr-only">
-            {kind === "story" ? "Story Creator" : "Reel Creator"}
+            {kind === "story" ? t("Story Creator") : t("Reel Creator")}
           </RadixDialog.Title>
           <div
             className={clsx(
@@ -445,7 +445,7 @@ export function CameraScreen({
                       if (mode !== kind) onKind(mode);
                     }}
                   >
-                    {mode === "story" ? "Story" : "Reel"}
+                    {mode === "story" ? t("Story") : t("Reel")}
                   </ModeChip>
                 ))}
               </div>
@@ -466,7 +466,9 @@ export function CameraScreen({
                 </button>
                 <button
                   type="button"
-                  aria-label={photoShutter ? "Take photo" : "Hold to record"}
+                  aria-label={
+                    photoShutter ? t("Take photo") : t("Hold to record")
+                  }
                   aria-pressed={recording}
                   disabled={!ready && !starting}
                   data-testid="creator-shutter"

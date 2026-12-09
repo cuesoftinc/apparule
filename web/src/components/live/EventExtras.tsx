@@ -139,8 +139,8 @@ export function TicketPanel({ event }: { event: EventItem }) {
         >
           <p className="text-body font-semibold text-text">
             {order.quantity === 1
-              ? "You have a ticket"
-              : `You have ${order.quantity} tickets`}
+              ? t("You have a ticket")
+              : t("You have {quantity} tickets", { quantity: order.quantity })}
           </p>
           <ul
             aria-label={t("Ticket codes")}
@@ -194,19 +194,19 @@ export function TicketPanel({ event }: { event: EventItem }) {
             aria-label={t("Ticket type")}
             className="mt-4 flex flex-col gap-2"
           >
-            {rows.map((t) => {
-              const soldOut = tierAvailability(t) === "sold_out";
-              const on = tier?.id === t.id;
+            {rows.map((row) => {
+              const soldOut = tierAvailability(row) === "sold_out";
+              const on = tier?.id === row.id;
               return (
                 <button
-                  key={t.id}
+                  key={row.id}
                   type="button"
                   role="radio"
                   aria-checked={on}
                   disabled={soldOut}
                   data-testid="ticket-tier"
                   onClick={() => {
-                    setPicked(t.id);
+                    setPicked(row.id);
                     setQuantity(1);
                   }}
                   className={clsx(
@@ -229,14 +229,16 @@ export function TicketPanel({ event }: { event: EventItem }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-semibold text-text">
-                      {t.name}
+                      {row.name}
                     </span>
                     <span className="block text-caption text-text-2">
-                      {soldOut ? "Sold out" : `${t.remaining} left`}
+                      {soldOut
+                        ? t("Sold out")
+                        : t("{remaining} left", { remaining: row.remaining })}
                     </span>
                   </span>
                   <span className="tnum text-body font-semibold text-text">
-                    {price(t)}
+                    {price(row)}
                   </span>
                 </button>
               );
@@ -254,7 +256,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
             >
               {tier
                 ? total === 0
-                  ? "Free"
+                  ? t("Free")
                   : formatMoney(total, tier.currency)
                 : "-"}
             </span>
@@ -276,9 +278,9 @@ export function TicketPanel({ event }: { event: EventItem }) {
           >
             {tier
               ? tier.price_minor === 0
-                ? "Get Tickets"
-                : "Buy Tickets"
-              : "Sold Out"}
+                ? t("Get Tickets")
+                : t("Buy Tickets")
+              : t("Sold Out")}
           </Button>
         </>
       ) : null}
@@ -336,13 +338,15 @@ export function InviteNotice({ event }: { event: EventItem }) {
       <div className="min-w-0 flex-1">
         <p className="text-body font-semibold text-text">
           {invite.state === "pending"
-            ? "You're invited to show at this event"
-            : "You're in the line-up"}
+            ? t("You're invited to show at this event")
+            : t("You're in the line-up")}
         </p>
         <p className="text-caption text-text-2">
           {invite.state === "pending"
-            ? `${event.host.display_name} invited you.`
-            : "Your looks can link to this event."}
+            ? t("{displayName} invited you.", {
+                displayName: event.host.display_name,
+              })
+            : t("Your looks can link to this event.")}
         </p>
       </div>
       {invite.state === "pending" ? (

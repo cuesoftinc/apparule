@@ -168,7 +168,7 @@ export function BroadcastScreen({ id }: { id: string }) {
               <button
                 type="button"
                 aria-label={
-                  camera.muted ? "Unmute microphone" : "Mute microphone"
+                  camera.muted ? t("Unmute microphone") : t("Mute microphone")
                 }
                 aria-pressed={camera.muted}
                 onClick={camera.toggleMute}
@@ -183,7 +183,7 @@ export function BroadcastScreen({ id }: { id: string }) {
               <button
                 type="button"
                 aria-label={
-                  camera.cameraOff ? "Turn camera on" : "Turn camera off"
+                  camera.cameraOff ? t("Turn camera on") : t("Turn camera off")
                 }
                 aria-pressed={camera.cameraOff}
                 onClick={camera.toggleCamera}

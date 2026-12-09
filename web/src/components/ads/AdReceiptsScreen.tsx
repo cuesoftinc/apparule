@@ -110,7 +110,9 @@ export function AdReceiptsScreen() {
             <ChoiceChip
               key={code}
               label={currencySymbol(code)}
-              aria-label={`Receipts in ${currencySymbol(code)}`}
+              aria-label={t("Receipts in {symbol}", {
+                symbol: currencySymbol(code),
+              })}
               selected={currency === code}
               onClick={() => setCurrency(code)}
             />

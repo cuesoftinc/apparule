@@ -91,7 +91,7 @@ export function ActionRow({
       className={clsx("flex items-center", className)}
     >
       <Action
-        label={liked ? "Unlike" : "Like"}
+        label={liked ? t("Unlike") : t("Like")}
         pressed={liked}
         count={likeCount}
         onClick={() => {
@@ -116,7 +116,7 @@ export function ActionRow({
       </Action>
       {hideRepost ? null : (
         <Action
-          label={reposted ? "Undo repost" : "Repost"}
+          label={reposted ? t("Undo repost") : t("Repost")}
           pressed={reposted}
           count={repostCount}
           onClick={onToggleRepost}
@@ -128,11 +128,13 @@ export function ActionRow({
         <Send size={24} />
       </Action>
       <span aria-live="polite" className="sr-only">
-        {liked ? `Liked. ${likeCount} likes` : `${likeCount} likes`}
+        {liked
+          ? t("Liked. {likeCount} likes", { likeCount: likeCount })
+          : t("{likeCount} likes", { likeCount: likeCount })}
       </span>
       <span className="flex-1" />
       <Action
-        label={saved ? "Remove from saved" : "Save"}
+        label={saved ? t("Remove from saved") : t("Save")}
         pressed={saved}
         onClick={() => {
           setSaveDip(true);

@@ -192,7 +192,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
         {DURATIONS.map((d) => (
           <ChoiceChip
             key={d}
-            label={`${d} Days`}
+            label={t("{d} Days", { d: d })}
             selected={days === d}
             onClick={() => setDays(d)}
           />
@@ -215,8 +215,10 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       ) : null}
       <Button loading={busy} onClick={() => void boost()}>
         {failure
-          ? "Try Again"
-          : `Boost for ${formatMoney(budget, rate.currency)}`}
+          ? t("Try Again")
+          : t("Boost for {amount}", {
+              amount: formatMoney(budget, rate.currency),
+            })}
       </Button>
     </div>
   );

@@ -203,7 +203,7 @@ export function ReelDetailsDialog({
               onClick={onPost}
               data-testid="reel-post"
             >
-              {checkFailed ? "Try Again" : "Post Reel"}
+              {checkFailed ? t("Try Again") : t("Post Reel")}
             </Button>
           </div>
         </div>

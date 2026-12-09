@@ -55,12 +55,13 @@ const DEFAULT_LINKS: MarketingNavLink[] = [
 // both read starCount off the same useGithubStars seam, neutral "Star" in
 // TEST_MODE/failure (accuracy standard: no invented counts).
 function StarBadgeLabel({ starCount }: { starCount: number | null }) {
+  const t = useT();
   return (
     <>
       <GitHubMark size={14} />
       <Star size={12} className="text-warn" />
       <span className="tnum">
-        {starCount === null ? "Star" : starCount.toLocaleString("en-NG")}
+        {starCount === null ? t("Star") : starCount.toLocaleString("en-NG")}
       </span>
     </>
   );
@@ -176,7 +177,7 @@ export function MarketingNav({
           </Button>
           <button
             type="button"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-label={menuOpen ? t("Close menu") : t("Open menu")}
             aria-expanded={menuOpen}
             aria-controls="home-nav-menu"
             data-testid="nav-menu-button"

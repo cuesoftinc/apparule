@@ -175,8 +175,8 @@ export function EmailCodeForm({
           type={phone ? "tel" : "email"}
           autoComplete={phone ? "tel" : "email"}
           inputMode={phone ? "tel" : "email"}
-          aria-label={phone ? "Phone number" : "Email address"}
-          placeholder={phone ? "+234 801 234 5678" : "you@example.com"}
+          aria-label={phone ? t("Phone number") : t("Email address")}
+          placeholder={phone ? "+234 801 234 5678" : t("you@example.com")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={busy}
@@ -184,7 +184,9 @@ export function EmailCodeForm({
       ) : (
         <>
           <p className="text-center text-caption text-text-2">
-            {t("We")} {phone ? "texted" : "sent"} {t("a six-digit code to")}{" "}
+            {phone
+              ? t("We texted a six-digit code to")
+              : t("We sent a six-digit code to")}{" "}
             <span className="font-semibold text-text">{email.trim()}</span>.
           </p>
           <Input
@@ -223,9 +225,9 @@ export function EmailCodeForm({
       >
         {step === "email"
           ? phone
-            ? "Continue with Phone"
-            : "Continue with Email"
-          : "Sign In"}
+            ? t("Continue with Phone")
+            : t("Continue with Email")
+          : t("Sign In")}
       </Button>
 
       {step === "code" ? (
@@ -239,7 +241,7 @@ export function EmailCodeForm({
             }}
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
           >
-            {phone ? "Use a Different Number" : "Use a Different Email"}
+            {phone ? t("Use a Different Number") : t("Use a Different Email")}
           </button>
           <button
             type="button"
@@ -248,8 +250,8 @@ export function EmailCodeForm({
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start disabled:cursor-not-allowed disabled:opacity-40"
           >
             {resendIn > 0
-              ? `Send a New Code (${resendIn}s)`
-              : "Send a New Code"}
+              ? t("Send a New Code ({resendIn}s)", { resendIn: resendIn })
+              : t("Send a New Code")}
           </button>
         </div>
       ) : null}

@@ -5,6 +5,7 @@
 import { type ButtonHTMLAttributes } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ChipKind = "default" | "selected" | "removable";
 
@@ -34,6 +35,7 @@ export function Chip({
   disabled,
   ...rest
 }: ChipProps) {
+  const t = useT();
   if (kind === "removable") {
     // Removable = two REAL buttons in a pill container — a button may not
     // own interactive descendants, and the ✕ must be keyboard-reachable
@@ -60,7 +62,7 @@ export function Chip({
         </button>
         <button
           type="button"
-          aria-label={`Remove ${label}`}
+          aria-label={t("Remove {label}", { label: label })}
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();

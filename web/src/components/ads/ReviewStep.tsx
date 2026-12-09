@@ -198,7 +198,7 @@ export function ReviewStep() {
           </div>
         </div>
         <AdsContinue loading={submitting} onClick={() => void submit()}>
-          {failure ? "Try Again" : "Submit for Review"}
+          {failure ? t("Try Again") : t("Submit for Review")}
         </AdsContinue>
       </div>
     </AdsStepFrame>

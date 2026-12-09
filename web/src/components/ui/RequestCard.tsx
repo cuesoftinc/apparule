@@ -68,7 +68,8 @@ export function RequestCard({
             {order.post.caption}
           </span>
           <span className="truncate text-micro text-text-2">
-            {role === "customer" ? "Designer" : "Customer"} · {counterparty}
+            {role === "customer" ? t("Designer") : t("Customer")} ·{" "}
+            {counterparty}
           </span>
         </span>
         <span className="flex items-center justify-between gap-2 @md:shrink-0 @md:justify-end @md:gap-4">
@@ -96,7 +97,10 @@ export function RequestCard({
       data-status={order.status}
       data-selected={selected || undefined}
       aria-current={selected ? "true" : undefined}
-      aria-label={`Order ${order.order_number}, ${order.post.caption}`}
+      aria-label={t("Order {orderNumber}, {caption}", {
+        orderNumber: order.order_number,
+        caption: order.post.caption,
+      })}
       className={classes}
     >
       {body}

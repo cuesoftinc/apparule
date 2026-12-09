@@ -131,6 +131,7 @@ export function ViewerCount({
   plain?: boolean;
   className?: string;
 }) {
+  const t = useT();
   return (
     <span
       className={clsx(
@@ -139,7 +140,7 @@ export function ViewerCount({
         !plain && "bg-media-pill",
         className,
       )}
-      aria-label={`${formatCount(count)} watching`}
+      aria-label={t("{count} watching", { count: formatCount(count) })}
     >
       <Eye size={13} aria-hidden />
       {formatCount(count)}

@@ -180,7 +180,9 @@ export function ReelCard({
       <header className="flex items-center gap-3 px-4 py-3">
         <Link
           href={`/dashboard/${designer.username}`}
-          aria-label={`${designer.display_name}’s profile`}
+          aria-label={t("{displayName}’s profile", {
+            displayName: designer.display_name,
+          })}
           className="rounded-pill"
         >
           <Avatar
@@ -198,7 +200,9 @@ export function ReelCard({
             {designer.display_name}
           </Link>
           <p className="truncate text-caption text-text-2">
-            {sponsored ? "Sponsored · Made to Measure" : "Made to Measure"}
+            {sponsored
+              ? t("Sponsored · Made to Measure")
+              : t("Made to Measure")}
           </p>
         </div>
       </header>
@@ -217,14 +221,14 @@ export function ReelCard({
             loop
             playsInline
             preload="metadata"
-            aria-label={reel.caption || "Reel"}
+            aria-label={reel.caption || t("Reel")}
             onError={() => setClipFailed(true)}
             className="absolute inset-0 size-full object-cover"
           />
         ) : poster ? (
           <Image
             src={poster}
-            alt={reel.caption || "Reel"}
+            alt={reel.caption || t("Reel")}
             fill
             sizes="(min-width: 744px) 630px, 100vw"
             className="object-cover"
@@ -248,7 +252,7 @@ export function ReelCard({
         ) : null}
         <button
           type="button"
-          aria-label={muted ? "Sound off" : "Sound on"}
+          aria-label={muted ? t("Sound off") : t("Sound on")}
           aria-pressed={!muted}
           onClick={() => setMuted((m) => !m)}
           className="absolute bottom-3 end-3 grid size-11 place-items-center rounded-pill text-on-media transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors hover:after:bg-immersive/80"
@@ -261,7 +265,7 @@ export function ReelCard({
 
       <div className="flex items-center gap-3 px-4 pt-1">
         <CountButton
-          label={reel.liked ? "Unlike" : "Like"}
+          label={reel.liked ? t("Unlike") : t("Like")}
           pressed={reel.liked}
           count={reel.like_count}
           onClick={onLike}
@@ -280,7 +284,7 @@ export function ReelCard({
         </CountButton>
         {sponsored ? null : (
           <CountButton
-            label={reel.reposted ? "Remove repost" : "Repost"}
+            label={reel.reposted ? t("Remove repost") : t("Repost")}
             pressed={reel.reposted}
             count={reel.repost_count}
             onClick={onRepost}
@@ -301,7 +305,7 @@ export function ReelCard({
         <span className="flex-1" />
         <button
           type="button"
-          aria-label={reel.saved ? "Remove from saved" : "Save"}
+          aria-label={reel.saved ? t("Remove from saved") : t("Save")}
           aria-pressed={reel.saved}
           onClick={onSave}
           className="grid size-11 place-items-center rounded-pill text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none"

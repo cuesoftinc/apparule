@@ -171,7 +171,7 @@ function FiltersBody({
             />
           ))}
           <Chip
-            label={viewerCity ?? "Near Me"}
+            label={viewerCity ?? t("Near Me")}
             kind={draft.nearMe ? "selected" : "default"}
             onClick={() => set({ nearMe: !draft.nearMe })}
           />

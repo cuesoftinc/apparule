@@ -54,6 +54,7 @@ export function Chip({
   person: Recipient;
   onRemove: () => void;
 }) {
+  const t = useT();
   return (
     <span
       data-testid="person-chip"
@@ -67,7 +68,9 @@ export function Chip({
       {person.account.display_name}
       <button
         type="button"
-        aria-label={`Remove ${person.account.display_name}`}
+        aria-label={t("Remove {displayName}", {
+          displayName: person.account.display_name,
+        })}
         onClick={onRemove}
         className="grid size-5 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
       >
@@ -266,7 +269,7 @@ export function PeopleDialog({
               data-testid="people-working"
               className="flex flex-1 items-center justify-center text-body text-text-2"
             >
-              {mode === "group" ? "Creating your group…" : "One moment…"}
+              {mode === "group" ? t("Creating your group…") : t("One moment…")}
             </div>
           ) : status === "limited" ? (
             <div className="flex flex-1 items-center justify-center">
@@ -291,8 +294,8 @@ export function PeopleDialog({
                 tone="error"
                 title={
                   mode === "group"
-                    ? "Couldn’t create the group"
-                    : "Couldn’t send"
+                    ? t("Couldn’t create the group")
+                    : t("Couldn’t send")
                 }
                 body="Check your connection and try again."
                 action={
@@ -356,7 +359,7 @@ export function PeopleDialog({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={
-                    group ? "Add people you follow" : "Search people"
+                    group ? t("Add people you follow") : t("Search people")
                   }
                   aria-label={t("Search people")}
                   autoComplete="off"

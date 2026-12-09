@@ -217,7 +217,7 @@ export function GroupInfoPanel({
           </p>
           <p className="text-micro text-text-2">
             {active.length} {t("members · Created by")}{" "}
-            {owner?.account.display_name ?? "an Apparule account"}
+            {owner?.account.display_name ?? t("an Apparule account")}
           </p>
         </div>
         {viewerIsOwner ? (
@@ -259,7 +259,7 @@ export function GroupInfoPanel({
                   {m.account.display_name}
                 </span>
                 <span className="truncate text-micro text-text-2">
-                  {m.role === "owner" ? "Group owner" : "Member"}
+                  {m.role === "owner" ? t("Group owner") : t("Member")}
                 </span>
               </span>
               {m.role === "owner" ? (
@@ -271,7 +271,9 @@ export function GroupInfoPanel({
                 <Popover
                   trigger={
                     <RoundButton
-                      label={`Member options for ${m.account.display_name}`}
+                      label={t("Member options for {displayName}", {
+                        displayName: m.account.display_name,
+                      })}
                     >
                       <Ellipsis size={24} aria-hidden />
                     </RoundButton>

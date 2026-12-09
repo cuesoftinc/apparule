@@ -310,7 +310,9 @@ export function ComposerView() {
                       {t("Profile Location")}
                     </Link>{" "}
                     {t("to price a look in your own currency.")}
-                    {paid ? " Until then, each request is quoted." : null}
+                    {paid
+                      ? ` ${t("Until then, each request is quoted.")}`
+                      : null}
                   </span>
                 )
               }
@@ -419,7 +421,11 @@ export function ComposerView() {
       >
         <PostingRow
           thumb={first?.previewUrl ?? null}
-          title={`Uploading ${count} ${count === 1 ? "photo" : "photos"}`}
+          title={
+            count === 1
+              ? t("Uploading 1 photo")
+              : t("Uploading {count} photos", { count })
+          }
           phase={composer.safetyStarting ? "starting" : "uploading"}
           fraction={composer.fraction}
           cancelLabel="Cancel Upload"

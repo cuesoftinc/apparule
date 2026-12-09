@@ -156,7 +156,7 @@ export function ReportDialog({
               className="mt-3.5 w-full"
               disabled={choiceKey === null || sending}
             >
-              {failed ? "Try Again" : "Submit Report"}
+              {failed ? t("Try Again") : t("Submit Report")}
             </DialogAction>
           </form>
         )}

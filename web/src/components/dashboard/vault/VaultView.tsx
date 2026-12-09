@@ -280,7 +280,7 @@ export function VaultView({
     <>
       <MeasurementsHeader onBack={back} className="flex md:hidden" />
       <PageHeader
-        title={measure ? "Measure" : "Vault"}
+        title={measure ? t("Measure") : t("Vault")}
         hideOnPhone
         actions={<VaultHelpLink className="-me-2" />}
       />

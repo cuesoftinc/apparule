@@ -44,7 +44,12 @@ export function CaptureResults({
         </h2>
         <span
           data-testid="confidence-summary"
-          title={`${count} measurement${count === 1 ? "" : "s"} · ${Math.round(mean * 100)}% average confidence`}
+          title={t(
+            count === 1
+              ? "{count} measurement · {percent}% average confidence"
+              : "{count} measurements · {percent}% average confidence",
+            { count, percent: Math.round(mean * 100) },
+          )}
           className={clsx(
             "inline-flex h-6 items-center rounded-pill px-2 text-micro font-semibold",
             lowCount > 0
@@ -52,7 +57,9 @@ export function CaptureResults({
               : "bg-fits-tint text-success-text",
           )}
         >
-          {lowCount > 0 ? `${lowCount} low confidence` : "High confidence"}
+          {lowCount > 0
+            ? t("{lowCount} low confidence", { lowCount: lowCount })
+            : t("High confidence")}
         </span>
       </header>
 
