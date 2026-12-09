@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from pygltflib import Material, PbrMetallicRoughness, TextureInfo
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
@@ -262,3 +262,37 @@ def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_
     z = np.load(cloth_npz)
     v = transfer(z["v"].astype(float), z["f"], z["ref"].astype(float), new_body_v, new_body_f)
     return write_glb(out, v, z["f"], new_body_v, new_body_f, base_colour, {"refit": True})
+
+
+SKIN_RGB = (140, 97, 71)
+LIGHT = np.array([-0.35, 0.5, 0.8]) / np.linalg.norm([-0.35, 0.5, 0.8])  # from the front, upper left
+
+
+def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, colour: str, size: tuple[int, int] = (480, 720)) -> bytes:
+    """Front view of the garment on its body as a PNG on a transparent ground: every triangle flat shaded, painted far to near.
+
+    Frame as `write_glb` takes it (y up, +z front, cm); the camera looks down -z so +x is to the right.
+    """
+    w, h = size
+    ss = 2  # supersampled, then reduced, for smooth edges
+    verts = np.vstack([body_v, cloth_v]).astype(float)
+    faces = np.vstack([body_f, cloth_f + len(body_v)])
+    base = np.vstack([np.tile(SKIN_RGB, (len(body_f), 1)), np.tile([int(colour[i : i + 2], 16) for i in (1, 3, 5)], (len(cloth_f), 1))]).astype(float)
+    lo, hi = verts.min(0), verts.max(0)
+    margin = 0.05
+    scale = min(w * ss * (1 - 2 * margin) / max(hi[0] - lo[0], 1e-6), h * ss * (1 - 2 * margin) / max(hi[1] - lo[1], 1e-6))
+    px = (verts[:, 0] - (lo[0] + hi[0]) / 2) * scale + w * ss / 2
+    py = h * ss * (1 - margin) - (verts[:, 1] - lo[1]) * scale
+    tri = verts[faces]
+    normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    shade = 0.55 + 0.45 * np.abs(normal @ LIGHT)  # cloth is two sided, so a flipped normal shades the same
+    rgb = np.clip(base * shade[:, None], 0, 255).astype(int)
+    img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    for i in np.argsort(tri[:, :, 2].mean(1)):
+        fill = (*map(int, rgb[i]), 255)
+        draw.polygon([(px[j], py[j]) for j in faces[i]], fill=fill, outline=fill)
+    out = io.BytesIO()
+    img.resize((w, h), Image.LANCZOS).save(out, "PNG")
+    return out.getvalue()
