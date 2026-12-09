@@ -1819,6 +1819,10 @@
   "@homeMessagesLabel": {
     "description": "Home header: opens Messages (the messages icon beside the notifications heart)."
   },
+  "homeMessagesUnreadLabel": "Messages, unread",
+  "@homeMessagesUnreadLabel": {
+    "description": "Home header messages icon while a chat or order update is unread."
+  },
   "youShortcutOrders": "Orders",
   "@youShortcutOrders": {
     "description": "You tab shortcut row: opens Orders."

@@ -117,7 +117,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           size: AppIconButtonSize.l,
                           style: AppIconButtonStyle.bare,
                           unreadDot: ordersBadge > 0 || unreadChats > 0,
-                          semanticLabel: l10n.homeMessagesLabel,
+                          semanticLabel: ordersBadge > 0 || unreadChats > 0
+                              ? l10n.homeMessagesUnreadLabel
+                              : l10n.homeMessagesLabel,
                           onPressed: () =>
                               const MessagesRoute().push<void>(context),
                         ),

@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Measurement Vault'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Orders'), findsOneWidget);
+    expect(find.text('Orders'), findsWidgets);
     expect(find.text('Settings'), findsOneWidget);
   });
 

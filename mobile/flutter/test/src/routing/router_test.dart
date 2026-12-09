@@ -77,6 +77,7 @@ void main() {
       ) async {
         await pumpBootedApp(
           tester,
+          reducedMotion: true,
           preferences: <String, Object>{_temiAnswered: false},
         );
 
@@ -222,18 +223,18 @@ void main() {
       matching: find.bySemanticsLabel(label),
     );
 
+    await tester.tap(tab('Discover'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreScreen), findsOneWidget);
+
+    await tester.tap(tab('Measure'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultScreen), findsOneWidget);
+
     await tester.tap(tab('Reels'));
     // The Reels track repeats while the tab shows, so it never settles.
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ReelsScreen), findsOneWidget);
-
-    await tester.tap(tab('Messages'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MessagesScreen), findsOneWidget);
-
-    await tester.tap(tab('Discover'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ExploreScreen), findsOneWidget);
 
     await tester.tap(tab('You'));
     await tester.pumpAndSettle();
