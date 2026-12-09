@@ -20,6 +20,6 @@ func (h *AuthHandler) Providers(w http.ResponseWriter, _ *http.Request) {
 		Google: h.cfg.Auth.GoogleClientID != "",
 		Apple:  h.apple != nil,
 		Email:  true,
-		Phone:  h.svc.PhoneEnabled(),
+		Phone:  h.svc != nil && h.svc.PhoneEnabled(),
 	})
 }
