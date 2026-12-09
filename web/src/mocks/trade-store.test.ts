@@ -183,6 +183,31 @@ describe("press kit images and replays", () => {
     ).toHaveLength(0);
   });
 
+  it("keeps an event's press kit editable by its host and hidden until shown", () => {
+    const kit = call("GET", "events/e1/press-kit")!.body as {
+      id: string;
+      can_edit: boolean;
+    };
+    expect(kit.can_edit).toBe(true);
+    call("PUT", "events/e1/press-kit", { bio: "Lagos show", published: false });
+    expect(code(() => call("GET", "events/e1/press-kit", {}, "reader"))).toBe(
+      "404 not_found",
+    );
+    expect(
+      code(() => call("PUT", "events/e1/press-kit", { bio: "x" }, "reader")),
+    ).toBe("403 forbidden");
+    call("PUT", "events/e1/press-kit", { bio: "Lagos show", published: true });
+    const seen = call("GET", "events/e1/press-kit", {}, "reader")!.body as {
+      bio: string;
+      can_edit: boolean;
+    };
+    expect(seen).toMatchObject({ bio: "Lagos show", can_edit: false });
+    const image = call("POST", `press-kits/${kit.id}/images`, {
+      media_id: "m1",
+    })!.body as { id: string };
+    expect(image.id).toBeTruthy();
+  });
+
   it("holds replays back from unverified press", () => {
     call("PUT", "me/press-profile", { outlet: "Vogue Africa" });
     expect(code(() => call("GET", "press/replays"))).toBe("403 forbidden");

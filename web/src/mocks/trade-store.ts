@@ -44,6 +44,17 @@ export class TradeStore {
     return `${prefix}-${(this.n += 1)}`;
   }
 
+  /** A kit the actor can edit: their own, or an event's when they host. */
+  private kitById(actor: string, id: string): PressKit {
+    const own = this.kits.get(actor);
+    if (own?.id === id) return own;
+    const event = [...this.kits.entries()].find(
+      ([key, kit]) => key.startsWith("event:") && kit.id === id,
+    );
+    if (event && actor === "kiki.adeyemi") return event[1];
+    throw new MockApiError("not_found", "Not found", 404);
+  }
+
   private need(username: string, role: "press" | "buyer") {
     if (!getModelsStore().hasRole(username, role)) {
       throw new MockApiError(
@@ -255,10 +266,48 @@ export class TradeStore {
         throw new MockApiError("not_found", "Not found", 404);
       return ok(kit);
     }
+    if ((r = m(/^events\/([^/]+)\/press-kit$/))) {
+      const key = `event:${r[1]}`;
+      const host = actor === "kiki.adeyemi";
+      if (method === "PUT") {
+        if (!host) throw new MockApiError("forbidden", "Hosts only", 403);
+        const kit: PressKit = {
+          id: this.kits.get(key)?.id ?? this.id("kit"),
+          published: Boolean(body.published),
+          bio: String(body.bio ?? ""),
+          contact: {
+            name: String(body.contact_name ?? ""),
+            email: String(body.contact_email ?? ""),
+            phone: String(body.contact_phone ?? ""),
+          },
+          contact_held: false,
+          images: this.kits.get(key)?.images ?? [],
+          can_edit: true,
+        };
+        this.kits.set(key, kit);
+        return ok(kit);
+      }
+      if (method === "GET") {
+        let kit = this.kits.get(key);
+        if (!kit && host) {
+          kit = {
+            id: this.id("kit"),
+            published: false,
+            bio: "",
+            contact: null,
+            contact_held: false,
+            images: [],
+            can_edit: true,
+          };
+          this.kits.set(key, kit);
+        }
+        if (!kit || (!kit.published && !host))
+          throw new MockApiError("not_found", "Not found", 404);
+        return ok({ ...kit, can_edit: host });
+      }
+    }
     if ((r = m(/^press-kits\/([^/]+)\/images$/)) && method === "POST") {
-      const kit = this.kits.get(actor);
-      if (!kit || kit.id !== r[1])
-        throw new MockApiError("not_found", "Not found", 404);
+      const kit = this.kitById(actor, r[1]);
       const image = {
         id: this.id("img"),
         caption: String(body.caption ?? ""),
@@ -271,9 +320,7 @@ export class TradeStore {
       (r = m(/^press-kits\/([^/]+)\/images\/([^/]+)$/)) &&
       method === "DELETE"
     ) {
-      const kit = this.kits.get(actor);
-      if (!kit || kit.id !== r[1])
-        throw new MockApiError("not_found", "Not found", 404);
+      const kit = this.kitById(actor, r[1]);
       kit.images = kit.images.filter((i) => i.id !== r![2]);
       return ok(undefined, 204);
     }

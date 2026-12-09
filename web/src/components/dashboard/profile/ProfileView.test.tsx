@@ -303,7 +303,7 @@ describe("another account's profile", () => {
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
-  it("More offers Share Profile, Request an Outfit, Report and Block", async () => {
+  it("More offers Share Profile, Request an Outfit, Press Kit, Report and Block", async () => {
     setup(designer("atelier.zainab"));
     renderView("atelier.zainab");
     await userEvent.click(screen.getByRole("button", { name: "More" }));
@@ -315,6 +315,7 @@ describe("another account's profile", () => {
     ).toEqual([
       "Share Profile",
       "Request an Outfit",
+      "Press Kit",
       "Report Profile",
       "Block @atelier.zainab",
     ]);

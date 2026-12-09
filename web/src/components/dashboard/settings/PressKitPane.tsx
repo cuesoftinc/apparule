@@ -16,9 +16,16 @@ import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
 
-function KitForm({ initial }: { initial: PressKit }) {
+export type KitState = ReturnType<typeof usePressKit>;
+
+export function KitForm({
+  initial,
+  kit,
+}: {
+  initial: PressKit;
+  kit: KitState;
+}) {
   const t = useT();
-  const kit = usePressKit();
   const files = useRef<HTMLInputElement>(null);
   const [bio, setBio] = useState(initial.bio);
   const [name, setName] = useState(initial.contact?.name ?? "");
@@ -157,7 +164,7 @@ export function PressKitPane() {
       ) : kit.kit === null ? (
         <PaneError title={t("pressLoadFailedTitle")} onRetry={kit.reload} />
       ) : (
-        <KitForm initial={kit.kit} />
+        <KitForm initial={kit.kit} kit={kit} />
       )}
     </section>
   );

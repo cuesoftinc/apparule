@@ -18,6 +18,7 @@ import {
   Settings,
   Share2,
   Shirt,
+  Image as ImageIcon,
   Wallet,
 } from "lucide-react";
 import type { Post, ProfileTab, ProfileTileData } from "@/models";
@@ -220,6 +221,18 @@ export function ProfileView({ username }: { username: string }) {
                 label: N_("Request an Outfit"),
                 icon: Shirt,
                 onSelect: () => setRequestPost(posts[0]),
+              },
+            ]
+          : []),
+        ...(designer
+          ? [
+              {
+                label: N_("Press Kit"),
+                icon: ImageIcon,
+                onSelect: () =>
+                  router.push(
+                    `/dashboard/designers/${encodeURIComponent(username)}/press-kit`,
+                  ),
               },
             ]
           : []),
