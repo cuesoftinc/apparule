@@ -4,7 +4,7 @@ package router
 // guardian has approved it: waiting, declined or expired) may call: what its
 // Parent Approval screen needs to show the state and the parent's answer (the
 // notices list only the parent approval kinds for it), send the link again,
-// keep the push that tells it the answer, and delete the account. Signing out is
+// keep the push that tells it the answer, read its measurement share requests (pending until the parent answers), and delete the account. Signing out is
 // outside /api/v1. The parent's own link needs no session. Every other route
 // refuses a held account with parent_consent_pending (handler.AwaitingParent);
 // TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount locks this list.
@@ -15,6 +15,7 @@ var parentOpen = map[string]bool{
 	"POST /api/v1/me/deletion":             true,
 	"POST /api/v1/me/devices":              true,
 	"DELETE /api/v1/me/devices":            true,
+	"GET /api/v1/me/measurement-shares":    true,
 	"GET /api/v1/notifications":            true,
 	"POST /api/v1/notifications/read":      true,
 	"POST /api/v1/parent-consent/open":     true,

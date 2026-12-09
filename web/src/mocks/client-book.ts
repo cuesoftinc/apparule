@@ -501,11 +501,7 @@ export class ClientBook {
     const target = this.host.accounts.find(
       (a) => a.username.toLowerCase() === name,
     );
-    if (
-      !target ||
-      target.username === designer ||
-      target.age_band === "13_17"
-    ) {
+    if (!target || target.username === designer || target.age_band === null) {
       throw new MockApiError(
         "validation_failed",
         "No Apparule account has that username",
@@ -576,10 +572,10 @@ export class ClientBook {
   // -- the client's side ---------------------------------------------------
 
   private minorCheck(username: string) {
-    if (this.host.accountByUsername(username).age_band === "13_17") {
+    if (this.host.accountByUsername(username).age_band === null) {
       throw new MockApiError(
         "minor_cannot_share",
-        "Sharing measurements with a designer is for accounts aged 18 and over",
+        "Answer the age question before sharing measurements with a designer",
         403,
       );
     }

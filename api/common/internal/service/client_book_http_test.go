@@ -349,14 +349,125 @@ func TestClientSharesFirstAndMinorsCannot(t *testing.T) {
 		t.Fatalf("sharing twice made %d entries", got)
 	}
 
+	// An account that has not answered the age question cannot share.
+	unknown := e.user(t, "unknown")
+	if r := e.call(t, unknown, "POST", "/api/v1/me/measurement-shares", map[string]any{"designer": ada.Username}); r.Status != 403 || r.errCode(t) != "minor_cannot_share" {
+		t.Fatalf("unanswered age: %d %s", r.Status, r.Raw)
+	}
+	// A 13 to 17 account whose parent approved can, and lands in the book.
 	teen := e.user(t, "teen")
 	e.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, teen.AccountID)
-	if r := e.call(t, teen, "POST", "/api/v1/me/measurement-shares", map[string]any{"designer": ada.Username}); r.Status != 403 || r.errCode(t) != "minor_cannot_share" {
-		t.Fatalf("minor: %d %s", r.Status, r.Raw)
+	if r := e.call(t, teen, "POST", "/api/v1/me/measurement-shares", map[string]any{"designer": ada.Username}); r.Status != 201 || r.json(t)["status"] != "active" {
+		t.Fatalf("approved teen: %d %s", r.Status, r.Raw)
 	}
-	cl := e.newClient(t, ada, "Teen")
-	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+cl+"/share", map[string]any{"username": teen.Username}); r.Status != 422 {
-		t.Fatalf("asking a minor: %d", r.Status)
+}
+
+func (e *srEnv) glue() *glue {
+	return &glue{signinEnv: e.signinEnv, srv: e.srv, tokens: e.tokens}
+}
+
+func (e *srEnv) myShares(t *testing.T, who *service.Principal) []map[string]any {
+	t.Helper()
+	r := e.call(t, who, "GET", "/api/v1/me/measurement-shares", nil)
+	if r.Status != 200 {
+		t.Fatalf("my shares: %d %s", r.Status, r.Raw)
+	}
+	return r.items(t)
+}
+
+func (e *srEnv) shareStatus(t *testing.T, d *service.Principal, client string) string {
+	t.Helper()
+	r := e.call(t, d, "GET", "/api/v1/designer/clients/"+client, nil)
+	if r.Status != 200 {
+		t.Fatalf("client: %d %s", r.Status, r.Raw)
+	}
+	return r.json(t)["share"].(map[string]any)["status"].(string)
+}
+
+// R51: a designer's request to a 13 to 17 account waits, shown on both sides,
+// until the linked parent approves; only then can the teen agree. A held teen
+// cannot start or accept a share.
+func TestATeenSharesOnlyOnceTheParentApproves(t *testing.T) {
+	e := srSetup(t)
+	g := e.glue()
+	ada := e.cbDesigner(t, "ada")
+	teen := g.teen(t, "tomi", "tomi-mum@example.com")
+	cl := e.newClient(t, ada, "Tomi")
+
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+cl+"/share", map[string]any{"username": teen.Username}); r.Status != 200 {
+		t.Fatalf("asking a teen: %d %s", r.Status, r.Raw)
+	}
+	if got := e.shareStatus(t, ada, cl); got != "pending" {
+		t.Fatalf("designer side: %s", got)
+	}
+	mine := e.myShares(t, teen)
+	if len(mine) != 1 || mine[0]["status"] != "pending" {
+		t.Fatalf("teen side: %v", mine)
+	}
+	id := mine[0]["id"].(string)
+	if r := e.call(t, teen, "POST", "/api/v1/me/measurement-shares/"+id+"/accept", nil); r.Status != 403 || r.errReason(t) != "parent_consent_pending" {
+		t.Fatalf("held teen accepts: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, teen, "POST", "/api/v1/me/measurement-shares", map[string]any{"designer": ada.Username}); r.Status != 403 || r.errReason(t) != "parent_consent_pending" {
+		t.Fatalf("held teen shares: %d %s", r.Status, r.Raw)
+	}
+	if got := e.shareStatus(t, ada, cl); got != "pending" {
+		t.Fatalf("still waiting: %s", got)
+	}
+
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tomi-mum@example.com"), "decision": "approve"}); st != 200 {
+		t.Fatalf("approve: %d %v", st, body)
+	}
+	teen = g.refresh(t, teen)
+	if r := e.call(t, teen, "POST", "/api/v1/me/measurement-shares/"+id+"/accept", nil); r.Status != 200 || r.json(t)["status"] != "active" {
+		t.Fatalf("approved teen accepts: %d %s", r.Status, r.Raw)
+	}
+	if got := e.shareStatus(t, ada, cl); got != "active" {
+		t.Fatalf("designer side after: %s", got)
+	}
+}
+
+// R51: a parent's decline ends the waiting request, and a parent's later
+// withdrawal ends a running share, on both sides.
+func TestAParentDeclineEndsTheShareRequest(t *testing.T) {
+	e := srSetup(t)
+	g := e.glue()
+	ada := e.cbDesigner(t, "ada")
+
+	waiting := g.teen(t, "wale", "wale-mum@example.com")
+	c1 := e.newClient(t, ada, "Wale")
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+c1+"/share", map[string]any{"username": waiting.Username}); r.Status != 200 {
+		t.Fatalf("ask: %d %s", r.Status, r.Raw)
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "wale-mum@example.com"), "decision": "decline"}); st != 200 {
+		t.Fatalf("decline: %d %v", st, body)
+	}
+	if got := e.shareStatus(t, ada, c1); got != "declined" {
+		t.Fatalf("designer side: %s", got)
+	}
+	if mine := e.myShares(t, g.refresh(t, waiting)); len(mine) != 1 || mine[0]["status"] != "declined" {
+		t.Fatalf("teen side: %v", mine)
+	}
+
+	running := g.teen(t, "ife", "ife-mum@example.com")
+	c2 := e.newClient(t, ada, "Ife")
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+c2+"/share", map[string]any{"username": running.Username}); r.Status != 200 {
+		t.Fatalf("ask: %d %s", r.Status, r.Raw)
+	}
+	link := g.consentLink(t, "ife-mum@example.com")
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": link, "decision": "approve"}); st != 200 {
+		t.Fatalf("approve: %d %v", st, body)
+	}
+	running = g.refresh(t, running)
+	id := e.myShares(t, running)[0]["id"].(string)
+	if r := e.call(t, running, "POST", "/api/v1/me/measurement-shares/"+id+"/accept", nil); r.Status != 200 {
+		t.Fatalf("accept: %d %s", r.Status, r.Raw)
+	}
+	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": link, "decision": "withdraw"}); st != 200 {
+		t.Fatalf("withdraw: %d %v", st, body)
+	}
+	if got := e.shareStatus(t, ada, c2); got != "revoked" {
+		t.Fatalf("withdrawn: %s", got)
 	}
 }
 

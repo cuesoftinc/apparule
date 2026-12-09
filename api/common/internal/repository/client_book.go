@@ -317,3 +317,25 @@ func DeleteShare(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM client_share WHERE id = $1`, id)
 	return err
 }
+
+// AgeBandRead reads the stored band without locking the row, "" until the
+// account answers.
+func AgeBandRead(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var band *string
+	if err := tx.QueryRow(ctx, `SELECT age_band FROM account WHERE id = $1`, accountID).Scan(&band); err != nil {
+		return "", translate(err)
+	}
+	if band == nil {
+		return "", nil
+	}
+	return *band, nil
+}
+
+// EndSharesOfClient ends every open share the account is the client of: a
+// request waiting for a parent reads declined, a running share reads revoked.
+// A parent's decline or withdrawal calls it.
+func EndSharesOfClient(ctx context.Context, tx pgx.Tx, clientAccountID string) error {
+	_, err := tx.Exec(ctx, `UPDATE client_share SET status = CASE status WHEN 'pending' THEN 'declined' ELSE 'revoked' END, revoked_at = now()
+		WHERE client_account_id = $1 AND status IN ('pending', 'active')`, clientAccountID)
+	return err
+}

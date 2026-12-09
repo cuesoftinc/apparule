@@ -504,6 +504,11 @@ func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, t
 		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, decision); err != nil {
 			return err
 		}
+		if decision == repository.ParentConsentDeclined {
+			if err := repository.EndSharesOfClient(ctx, tx, req.AccountID); err != nil {
+				return err
+			}
+		}
 		text := "Your parent or guardian approved your account. You can now post, message, measure and order."
 		if decision == repository.ParentConsentDeclined {
 			text = "Your parent or guardian declined your account. You can ask them again from Parent Approval."
@@ -538,6 +543,9 @@ func (s *Services) withdrawParentConsent(ctx context.Context, viewer *Principal,
 			return err
 		}
 		if err := repository.SetParentConsentState(ctx, tx, req.AccountID, repository.ParentConsentDeclined); err != nil {
+			return err
+		}
+		if err := repository.EndSharesOfClient(ctx, tx, req.AccountID); err != nil {
 			return err
 		}
 		if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_declined", PayloadRef: req.Username, RefKind: "account",
