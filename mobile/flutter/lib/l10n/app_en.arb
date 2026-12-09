@@ -335,6 +335,22 @@
   "vaultFreshnessAging": "Aging",
   "vaultFreshnessStale": "Stale",
   "vaultRetake": "Retake",
+  "homeSideMeasure": "Measure",
+  "@homeSideMeasure": {
+    "description": "Home side column (iPad, from 1024): the freshness card's action when the vault holds no measurements."
+  },
+  "homeSideNoMeasurements": "No measurements yet",
+  "@homeSideNoMeasurements": {
+    "description": "Home side column freshness card line when the vault is empty."
+  },
+  "homeSideSuggestedTitle": "Suggested Designers",
+  "@homeSideSuggestedTitle": {
+    "description": "Home side column heading over the designers the viewer does not follow yet."
+  },
+  "homeSideSuggestedEmpty": "You follow everyone we know — explore for more.",
+  "@homeSideSuggestedEmpty": {
+    "description": "Home side column line when no designer is left to suggest."
+  },
   "vaultRetakeSheetTitle": "Retake Your Measurements",
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
@@ -1908,10 +1924,6 @@
   "reelsFindDesigners": "Find Designers",
   "@reelsFindDesigners": {
     "description": "Reels empty state button."
-  },
-  "reelsFilterLabel": "Filter Reels",
-  "@reelsFilterLabel": {
-    "description": "Reels header filter button label."
   },
   "reelsEmptyTitle": "Follow designers to see their Reels",
   "@reelsEmptyTitle": {

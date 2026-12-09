@@ -80,7 +80,7 @@ void main() {
         }
       });
 
-      testWidgets('the header has the tabs and the filter, no plus', (
+      testWidgets('the header has the tabs and no plus or dead filter', (
         tester,
       ) async {
         await _open(tester, size.size);
@@ -89,7 +89,7 @@ void main() {
           of: find.byType(AppHeader),
           matching: find.byType(AppIconButton),
         );
-        expect(buttons, findsOneWidget);
+        expect(buttons, findsNothing);
         expect(find.text('Following'), findsOneWidget);
         final header = tester.getRect(find.byType(AppHeader));
         final card = tester.getRect(find.byType(ReelPlayer).first);

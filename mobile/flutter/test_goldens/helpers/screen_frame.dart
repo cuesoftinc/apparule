@@ -15,15 +15,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import 'adaptive_golden.dart';
 import 'in_memory_persistence.dart';
 
 /// Frames a SCREEN for a golden scenario: phone-sized box (or [size], for a
 /// part that is not a whole screen), the fake provider set, and the l10n
 /// delegates (alchemist's harness supplies the MaterialApp + theme around
-/// this).
+/// this). A medium or expanded [size] is framed in the real AdaptiveFrame
+/// with the rail [path] gets (adaptive_golden.dart).
 Widget screenFrame(
   Widget screen, {
   Size size = const Size(390, 844),
+  String path = '/',
   List<Override> overrides = const <Override>[],
   AuthRepository? authRepository,
   CameraService? cameraService,
@@ -68,7 +71,7 @@ Widget screenFrame(
             child: SizedBox(
               width: size.width,
               height: size.height,
-              child: screen,
+              child: adaptiveFrame(screen, size, path: path),
             ),
           ),
         ),

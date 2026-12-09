@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -129,8 +130,11 @@ Future<void> shareText(
   String copiedSnack,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  final origin = shareOrigin(context);
   try {
-    await SharePlus.instance.share(ShareParams(text: text));
+    await SharePlus.instance.share(
+      ShareParams(text: text, sharePositionOrigin: origin),
+    );
   } on Object {
     await Clipboard.setData(ClipboardData(text: text));
     showAppToastOn(messenger, copiedSnack, kind: ToastKind.success);

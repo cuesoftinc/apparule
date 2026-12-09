@@ -29,6 +29,7 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -665,7 +666,7 @@ class _Results extends ConsumerWidget {
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             childCount: designers.length,
-            (context, index) => _DesignerRow(designer: designers[index]),
+            (context, index) => DesignerRow(designer: designers[index]),
           ),
         ),
       );
@@ -689,7 +690,7 @@ class _Results extends ConsumerWidget {
             for (final designer in designers)
               SizedBox(
                 width: cell,
-                child: _DesignerRow(designer: designer),
+                child: DesignerRow(designer: designer),
               ),
           ],
         ),
@@ -750,59 +751,6 @@ class _RunwayTile extends StatelessWidget {
                 : LiveViewerRoute(id: card.id))
             .push<void>(context),
       ),
-    );
-  }
-}
-
-class _DesignerRow extends ConsumerWidget {
-  const _DesignerRow({required this.designer});
-
-  final DesignerSummary designer;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The row body opens the profile; the chip carries the MI-7 morph,
-    // optimistic through FollowGraphController's overlay (D02/D19) with
-    // unfollow armed behind the confirm sheet.
-    final l10n = context.l10n;
-    final follows =
-        ref.watch(followGraphControllerProvider)[designer.username] ??
-        designer.viewerFollows;
-    final image = seedMediaImageOrNull(designer.avatarUrl);
-    return PersonRow(
-      name: designer.displayName,
-      meta: designer.locality,
-      image: image,
-      verified: designer.verified,
-      following: follows,
-      followLabel: l10n.exploreFollow,
-      followingLabel: l10n.exploreFollowing,
-      onPressed: () =>
-          PublicProfileRoute(username: designer.username).push<void>(context),
-      onFollowTap: () async {
-        if (!follows) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: true),
-          );
-          return;
-        }
-        final confirmed = await showUnfollowConfirmSheet(
-          context,
-          username: designer.username,
-          image: image,
-        );
-        if (confirmed && context.mounted) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: false),
-          );
-        }
-      },
     );
   }
 }

@@ -102,6 +102,7 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
     required this.now,
     this.platform,
     this.panel = false,
+    this.keyboardLift = 0,
     this.onCommented,
     super.key,
   });
@@ -114,6 +115,10 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
 
   /// Drawn beside the player on an expanded window, not as a sheet.
   final bool panel;
+
+  /// How far the software keyboard covers the panel's foot: the composer
+  /// rides up by it.
+  final double keyboardLift;
   final AppPlatform? platform;
 
   @override
@@ -206,7 +211,12 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
         ? BorderRadius.circular(context.appRadii.xl)
         : BorderRadius.vertical(top: Radius.circular(context.appRadii.xl));
     Widget framed(Widget child) {
-      if (widget.panel) return child;
+      if (widget.panel) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: widget.keyboardLift),
+          child: child,
+        );
+      }
       if (card) {
         return Padding(
           padding: EdgeInsets.only(bottom: media.viewInsets.bottom),

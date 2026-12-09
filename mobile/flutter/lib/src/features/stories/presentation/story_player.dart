@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -29,6 +30,10 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// The key of your own story's player: it carries the player's state between
+/// the phone page and the tablet viewer when the window crosses 600.
+final GlobalKey ownStoryPlayerKey = GlobalKey(debugLabel: 'own story player');
 
 /// StoryPlayer — one account's stories as the Figma `Story Viewer` frames
 /// draw them: a 9:16 picture with its scrims, the progress segments, the
@@ -189,10 +194,13 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _sync();
   }
 
-  Future<void> _share() async {
+  Future<void> _share(BuildContext button) async {
     final link = 'https://apparule.cuesoft.io/stories/${widget.group.username}';
+    final origin = shareOrigin(button);
     try {
-      await SharePlus.instance.share(ShareParams(text: link));
+      await SharePlus.instance.share(
+        ShareParams(text: link, sharePositionOrigin: origin),
+      );
     } on Object {
       return;
     }
@@ -436,7 +444,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                     setState(() => _liked = !_liked);
                     if (_liked) unawaited(_send(reaction: '❤️'));
                   },
-                  onShare: () => unawaited(_share()),
+                  onShare: (button) => unawaited(_share(button)),
                 ),
         ),
       ],

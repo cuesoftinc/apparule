@@ -11,6 +11,7 @@ import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
@@ -24,10 +25,6 @@ class _SeededDraft extends EmailSignInDraft {
     ),
   );
 }
-
-/// The iPad mini in portrait and in landscape.
-const Size _portrait = Size(744, 1133);
-const Size _landscape = Size(1133, 744);
 
 /// One sign-in step on the iPad (C84): the whole window in portrait and in
 /// landscape, the Welcome hero beside or above the step; both themes.
@@ -43,6 +40,7 @@ void _ipadGolden(
     child: screenFrame(
       screen,
       size: size,
+      path: '/signin',
       overrides: overrides,
       authRepository: signedIn
           ? AuthRepositoryFake(initialSession: AuthRepositoryFake.seedSession)
@@ -55,10 +53,7 @@ void _ipadGolden(
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        scenario('iPad portrait', _portrait),
-        scenario('iPad landscape', _landscape),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(scenario)],
     ),
   );
 }

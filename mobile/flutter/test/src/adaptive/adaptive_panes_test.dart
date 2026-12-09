@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
@@ -9,7 +12,6 @@ import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
-import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -230,16 +232,15 @@ void main() {
           expect(back, findsOneWidget);
           if (expanded) {
             expect(
-              find.descendant(
-                of: find.byType(YourBodyScreen),
-                matching: back,
-              ),
+              find.descendant(of: find.byType(YourBodyScreen), matching: back),
               findsOneWidget,
             );
           }
         });
 
-        testWidgets('home: rows of cards across the page', (tester) async {
+        testWidgets('home: one feed column at the web card width', (
+          tester,
+        ) async {
           await _open(tester, size.size, '/', scale: scale);
           final post = find.byType(FeedPost);
           expect(post, findsWidgets);
@@ -250,10 +251,13 @@ void main() {
           }
           final margin = AdaptiveMetrics.pageMargin(size.size.width);
           final content = size.size.width - _railRight(tester) - 2 * margin;
-          final columns = FeedPageLayout.feedColumns(content);
-          final card =
-              (content - (columns - 1) * FeedPageLayout.cardGap) / columns;
-          expect(width, closeTo(card, 1));
+          expect(width, closeTo(math.min(content, StreamLayout.maxWidth), 1));
+          // One column: every card in view starts at the same x.
+          final lefts = <double>{
+            for (final card in post.evaluate())
+              tester.getTopLeft(find.byWidget(card.widget)).dx.roundToDouble(),
+          };
+          expect(lefts, hasLength(1));
         });
       });
     }

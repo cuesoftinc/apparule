@@ -3,6 +3,7 @@ import 'package:apparule/src/features/messaging/presentation/messages_screen.dar
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
@@ -10,11 +11,15 @@ import '../../helpers/screen_frame.dart';
 /// thread or post on an iPad mini in portrait and in landscape. Both
 /// themes.
 void main() {
-  GoldenTestScenario scenario(String label, Widget screen, Size size) =>
-      GoldenTestScenario(
-        name: label,
-        child: screenFrame(screen, size: size),
-      );
+  GoldenTestScenario scenario(
+    String label,
+    Widget screen,
+    Size size, {
+    String path = '/messages',
+  }) => GoldenTestScenario(
+    name: label,
+    child: screenFrame(screen, size: size, path: path),
+  );
 
   themedGoldenTest(
     'MessagesScreen iPad',
@@ -23,15 +28,8 @@ void main() {
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
-        scenario(
-          'iPad portrait',
-          const MessagesScreen(),
-          const Size(744, 1133),
-        ),
-        scenario(
-          'iPad landscape',
-          const MessagesScreen(),
-          const Size(1133, 744),
+        ...adaptiveScenarios(
+          (label, size) => scenario(label, const MessagesScreen(), size),
         ),
       ],
     ),
@@ -44,15 +42,13 @@ void main() {
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
-        scenario(
-          'iPad portrait',
-          const NotificationsScreen(),
-          const Size(744, 1133),
-        ),
-        scenario(
-          'iPad landscape',
-          const NotificationsScreen(),
-          const Size(1133, 744),
+        ...adaptiveScenarios(
+          (label, size) => scenario(
+            label,
+            const NotificationsScreen(),
+            size,
+            path: '/notifications',
+          ),
         ),
       ],
     ),

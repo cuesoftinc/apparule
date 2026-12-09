@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -235,6 +237,10 @@ const int maxBlankRows = 200;
 /// [right] false leaves the right band to the caller: a page whose Figma
 /// master centres its detail in the pane checks that centring instead.
 ///
+/// [stream] marks the Home post feed (C121): ONE column at the feed's card
+/// width, centred, so each side may be blank by the margin plus what the
+/// column leaves of the region.
+///
 /// [rows] adds the inner band check; the You pages turn it on, other
 /// families once their pages are checked against it.
 Future<void> expectWholeScreen(
@@ -242,10 +248,15 @@ Future<void> expectWholeScreen(
   String? reason,
   bool right = true,
   bool rows = false,
+  bool stream = false,
 }) async {
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
-  final allowed = AdaptiveMetrics.pageMargin(window.width) + _edgeSlack;
   final bands = await measureBlankBands(tester);
+  final spare = stream
+      ? math.max(0.0, (window.width - bands.start - StreamLayout.maxWidth) / 2)
+      : 0.0;
+  final allowed =
+      (AdaptiveMetrics.pageMargin(window.width) + _edgeSlack + spare).ceil();
   final where = reason == null ? '' : '$reason: ';
   expect(
     bands.left,

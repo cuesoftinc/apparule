@@ -4,10 +4,12 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -52,6 +54,41 @@ class SettingsScreen extends ConsumerWidget {
     // A failed load is one state across the region, not an error per pane.
     if (wide && !failed && context.windowClass.isExpanded) {
       return const SettingsSplit();
+    }
+    // Narrowed from the panes with a page open: that page stays, its state
+    // kept, with Back to the list.
+    final open = wide ? ref.watch(selectedSettingsPageProvider) : null;
+    if (open != null) {
+      void close() =>
+          ref.read(selectedSettingsPageProvider.notifier).select(null);
+      return ColoredBox(
+        color: context.appColors.bgSurface,
+        child: Column(
+          children: <Widget>[
+            SafeArea(
+              bottom: false,
+              child: AppHeader(
+                title: l10n.settingsTitle,
+                backLabel: l10n.settingsBack,
+                onBack: close,
+              ),
+            ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: PaneBack(
+                  onBack: close,
+                  child: KeyedSubtree(
+                    key: GlobalObjectKey(open),
+                    child: open.screen,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     final page = AppHeaderPage(

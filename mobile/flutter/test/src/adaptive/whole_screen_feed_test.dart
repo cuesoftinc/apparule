@@ -112,7 +112,12 @@ class _Page {
     this.state = false,
     this.list = false,
     this.designer = false,
+    this.stream = false,
   });
+
+  /// The Home post feed (C121): one column, so a side may be blank by what
+  /// the column leaves of the region and the empty-block rule does not apply.
+  final bool stream;
 
   final String name;
   final String path;
@@ -164,8 +169,13 @@ Future<void> _tryOn(WidgetTester tester) async {
 }
 
 final List<_Page> _pages = <_Page>[
-  const _Page('home', '/'),
-  _Page('home for you', '/', before: _tap(find.text('For You'))),
+  const _Page('home', '/', stream: true),
+  _Page(
+    'home for you',
+    '/',
+    before: _tap(find.text('For You')),
+    stream: true,
+  ),
   const _Page('discover', '/discover'),
   _Page(
     'explore results',
@@ -215,7 +225,7 @@ final List<_Page> _pages = <_Page>[
 /// Home and Discover while they load: the grids of loading cards and tiles
 /// across the page.
 const List<_Page> _loading = <_Page>[
-  _Page('home loading', '/', feed: _Feed.loading),
+  _Page('home loading', '/', feed: _Feed.loading, stream: true),
   _Page('discover loading', '/discover', explore: _Feed.loading),
 ];
 
@@ -708,8 +718,14 @@ void main() {
           if (page.state) {
             _expectCentredState(tester, page.name);
           } else {
-            await expectWholeScreen(tester, reason: page.name);
-            if (!page.list) await _expectNoBlankBlock(tester, page);
+            await expectWholeScreen(
+              tester,
+              reason: page.name,
+              stream: page.stream,
+            );
+            if (!page.list && !page.stream) {
+              await _expectNoBlankBlock(tester, page);
+            }
           }
         });
 

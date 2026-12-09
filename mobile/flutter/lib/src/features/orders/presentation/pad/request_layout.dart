@@ -56,7 +56,7 @@ class RequestPadLayout extends StatelessWidget {
   /// The phone parts' own side inset (AppHeader, the step bodies).
   static const double partInset = AppSpaceTokens.s16;
 
-  Widget _media(BuildContext context) {
+  Widget _media(BuildContext context, {required BoxFit fit}) {
     final picture = image;
     return SizedBox.expand(
       key: mediaKey,
@@ -65,7 +65,7 @@ class RequestPadLayout extends StatelessWidget {
         // The look's box shimmers until the look loads.
         child: picture == null
             ? const AppBone(height: double.infinity)
-            : Image(image: picture, fit: BoxFit.cover, semanticLabel: title),
+            : Image(image: picture, fit: fit, semanticLabel: title),
       ),
     );
   }
@@ -78,7 +78,16 @@ class RequestPadLayout extends StatelessWidget {
       backgroundColor: context.appColors.bgGround,
       body: Row(
         children: <Widget>[
-          Expanded(child: _media(context)),
+          // A portrait window's picture box is narrow and tall: the look shows
+          // whole there; landscape keeps edge to edge.
+          Expanded(
+            child: _media(
+              context,
+              fit: window.height > window.width
+                  ? BoxFit.contain
+                  : BoxFit.cover,
+            ),
+          ),
           SizedBox(
             width: paneWidth(window),
             child: SafeArea(

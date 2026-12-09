@@ -57,6 +57,9 @@ class AppShell extends StatelessWidget {
     // From medium up the side rail replaces the bottom bar.
     final rail = context.windowClass.hasRail;
     return Scaffold(
+      // Reels keeps its player at size under the keyboard; its comments
+      // panel lifts its own composer.
+      resizeToAvoidBottomInset: !(rail && onMedia),
       extendBody: ios && !rail,
       body: navigationShell,
       // Reels is always drawn on its dark immersive ground, in Light too.

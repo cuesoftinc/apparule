@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -253,10 +254,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            MenuItem(
-              icon: AppIcons.megaphone,
-              label: 'Boost Reel',
-              onPressed: () => Navigator.of(context).pop(true),
+            Builder(
+              builder: (sheet) => MenuItem(
+                icon: AppIcons.megaphone,
+                label: 'Boost Reel',
+                onPressed: () => Navigator.of(sheet).pop(true),
+              ),
             ),
           ],
         ),
@@ -287,8 +290,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   /// Send To: the reel's link goes into each chosen chat, or out to other
   /// apps through Share Link.
-  Future<void> _share(Reel reel) => showSendToSheet(
-    context,
+  Future<void> _share(Reel reel, BuildContext button) => showSendToSheet(
+    button,
     ref,
     ShareTarget(
       id: reel.id,
@@ -473,6 +476,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                           reelId: current.id,
                           now: ref.read(clockProvider)(),
                           panel: true,
+                          keyboardLift: math.max<double>(
+                            0,
+                            MediaQuery.viewInsetsOf(context).bottom -
+                                (size.height - height) / 2,
+                          ),
                           onCommented: () => unawaited(_recount(current.id)),
                         ),
                 ),
@@ -525,14 +533,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ],
         selected: _tab,
         onChanged: _select,
-      ),
-      trailing: AppIconButton(
-        icon: AppIcons.filter,
-        size: AppIconButtonSize.l,
-        style: AppIconButtonStyle.bare,
-        iconColor: ink,
-        semanticLabel: l10n.reelsFilterLabel,
-        onPressed: () {},
       ),
     );
   }
@@ -719,7 +719,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               );
             },
             onRepost: () => unawaited(_repost(reel)),
-            onShare: () => unawaited(_share(reel)),
+            onShare: (button) => unawaited(_share(reel, button)),
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
