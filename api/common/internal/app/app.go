@@ -18,6 +18,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -60,6 +61,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
 	}
+	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
 	services.ServeCampaign = services.ServeCampaignOf
@@ -125,4 +127,14 @@ func (a *App) Close() {
 	if a.Rooms != nil {
 		_ = a.Rooms.Close()
 	}
+}
+
+// segmentationMesher asks api/segmentation for a body .glb.
+type segmentationMesher struct {
+	waker *wake.Waker
+	base  string
+}
+
+func (m segmentationMesher) BodyMesh(ctx context.Context, request []byte) ([]byte, error) {
+	return m.waker.PostJSON(ctx, m.base, "/internal/body-mesh", request, 150*time.Second)
 }

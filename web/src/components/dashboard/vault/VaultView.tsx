@@ -323,6 +323,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
             system={units.system}
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}
+            refreshKey={bodySession?.id}
           />
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel

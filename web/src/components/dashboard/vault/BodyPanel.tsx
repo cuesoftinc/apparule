@@ -6,10 +6,9 @@
 // Front, Side and Back views, and the Height, Shoulder and Trouser Length
 // figures. Height opens Edit Height.
 import clsx from "clsx";
-import { User } from "lucide-react";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
-import { env } from "@/config/env";
+import { Body3D } from "@/components/body-viewer/Body3D";
 import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
 import type { Freshness } from "@/models";
@@ -23,8 +22,6 @@ const VIEW_LABEL: Record<View, string> = {
   side: "Side",
   back: "Back",
 };
-
-const src = (view: View) => `/demo/body-render-${view}.jpg`;
 
 export interface BodyFigures {
   /** name to cm, from the session the preview was built from. */
@@ -42,6 +39,8 @@ export interface BodyPanelProps {
   system: UnitSystem;
   onRetake: () => void;
   onEditHeight: () => void;
+  /** Change it to read the 3D body again (after a retake or a correction). */
+  refreshKey?: string | number;
 }
 
 // From 900 the preview card spans its column with the figures under it; at
@@ -64,6 +63,7 @@ export function BodyPanel({
   system,
   onRetake,
   onEditHeight,
+  refreshKey,
 }: BodyPanelProps) {
   const [view, setView] = useState<View>("front");
   const values = built?.valuesCm ?? {};
@@ -77,7 +77,6 @@ export function BodyPanel({
     { label: "Waist", cm: values.waist, top: 151 },
     { label: "Hips", cm: values.hip, top: 195 },
   ];
-  const others = VIEWS.filter((v) => v !== view);
 
   return (
     <section
@@ -131,33 +130,15 @@ export function BodyPanel({
             3D Preview
           </span>
           <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
-            <div className="relative aspect-[200/327]">
-              <div className="size-full overflow-hidden rounded-[16px] bg-border/40">
-                {env.testMode ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- static render fixture
-                  <img
-                    src={src(view)}
-                    alt={`${VIEW_LABEL[view]} view of your 3D body`}
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-center text-text-2">
-                    <User size={48} aria-hidden />
-                  </div>
-                )}
-              </div>
-              <svg
-                aria-hidden
-                viewBox="0 0 200 327"
-                className="pointer-events-none absolute inset-0 size-full overflow-visible text-accent-start"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1"
-              >
-                <polyline points="110,69 214,69" />
-                <polyline points="77,138 139,138 139,167 214,167" />
-                <polyline points="70,174 142,174 142,212 214,212" />
-              </svg>
+            <div className="relative aspect-[200/327]" data-testid="body-3d">
+              <Body3D
+                view={view}
+                controls={false}
+                stageClassName="h-full"
+                className="size-full [&>div]:h-full"
+                refreshKey={refreshKey}
+                onMeasure={onRetake}
+              />
             </div>
             <div className="relative">
               {callouts.map((c) => (
@@ -172,29 +153,6 @@ export function BodyPanel({
                   </span>
                 </div>
               ))}
-              <div className="absolute bottom-0 left-1 flex gap-2">
-                {others.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-label={`${VIEW_LABEL[v]} view`}
-                    onClick={() => setView(v)}
-                    className="flex cursor-pointer flex-col items-center gap-1 text-micro text-text-2 transition-opacity duration-120 ease-standard hover:opacity-80 active:opacity-60 motion-reduce:transition-none"
-                  >
-                    <span className="grid h-[68px] w-12 place-items-center overflow-hidden rounded-card bg-border/40">
-                      {env.testMode ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- static render fixture
-                        <img
-                          src={src(v)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : null}
-                    </span>
-                    {VIEW_LABEL[v]}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
           <div
