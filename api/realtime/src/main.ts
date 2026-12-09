@@ -1,3 +1,4 @@
+import "./tracer";
 import { audienceFor } from "./audience";
 import { RedisBus } from "./bus";
 import { loadConfig } from "./config";
