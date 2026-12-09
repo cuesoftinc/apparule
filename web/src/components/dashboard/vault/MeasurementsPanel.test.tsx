@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { Check, CircleAlert } from "lucide-react";
 import type { Measurement } from "@/models";
 import {
   MeasurementsPanel,
@@ -84,6 +86,32 @@ describe("MeasurementsPanel", () => {
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
       "3 Fields to Verify",
     );
+  });
+
+  it("fields to verify show the alert glyph on the tight tint, high confidence the check", () => {
+    const markup = (icon: ReactElement) => {
+      const { container, unmount } = render(icon);
+      const html = container.innerHTML.replace(/ class="[^"]*"/, "");
+      unmount();
+      return html;
+    };
+    const glyphSvg = () =>
+      screen
+        .getByTestId("confidence-glyph")
+        .innerHTML.replace(/ class="[^"]*"/, "");
+    for (const lowCount of [1, 3]) {
+      setup({ confidence: { lowCount } });
+      const glyph = screen.getByTestId("confidence-glyph");
+      expect(glyph).toHaveAttribute("data-glyph", "alert");
+      expect(glyphSvg()).toBe(markup(<CircleAlert size={18} />));
+      expect(glyph).toHaveClass("bg-tight-tint", "text-tight");
+      cleanup();
+    }
+    setup();
+    const glyph = screen.getByTestId("confidence-glyph");
+    expect(glyph).toHaveAttribute("data-glyph", "check");
+    expect(glyphSvg()).toBe(markup(<Check size={18} />));
+    expect(glyph).toHaveClass("bg-fits-tint", "text-success");
   });
 
   it("tape values carry no confidence banner", () => {

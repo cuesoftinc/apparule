@@ -6,7 +6,7 @@
 // Delete All. From 744 a left-aligned section title; Help sits on the page
 // header there and on the phone header below 744.
 import clsx from "clsx";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {
@@ -141,14 +141,20 @@ export function MeasurementsPanel({
         >
           <span
             aria-hidden
+            data-testid="confidence-glyph"
+            data-glyph={confidence.lowCount > 0 ? "alert" : "check"}
             className={clsx(
               "grid size-9 shrink-0 place-items-center rounded-pill",
               confidence.lowCount > 0
-                ? "bg-warn/14 text-warn"
+                ? "bg-tight-tint text-tight"
                 : "bg-fits-tint text-success",
             )}
           >
-            <Check size={18} />
+            {confidence.lowCount > 0 ? (
+              <CircleAlert size={18} />
+            ) : (
+              <Check size={18} />
+            )}
           </span>
           <div className="flex min-w-0 flex-col">
             <span
