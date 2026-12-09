@@ -18,7 +18,7 @@ from benchmark.synth.render import Look, camera
 
 FRAME = (720, 960)  # width, height of a person mask (3:4 portrait)
 STYLES = ("skin", "fitted", "loose_top", "loose")
-STYLE_WEIGHTS = (0.3, 0.35, 0.15, 0.2)
+STYLE_WEIGHTS = (0.45, 0.4, 0.07, 0.08)  # the capture guide asks for fitted clothes: loose ones are the minority
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,7 @@ def draw_clothes(rng: np.random.Generator) -> Clothes:
     style = STYLES[int(rng.choice(len(STYLES), p=STYLE_WEIGHTS))]
     top, bottom = {
         "skin": (0.0, 0.0),
-        "fitted": (rng.uniform(0.3, 1.3), rng.uniform(0.3, 1.2)),
+        "fitted": (rng.uniform(0.2, 0.8), rng.uniform(0.2, 0.8)),
         "loose_top": (rng.uniform(2.0, 7.0), rng.uniform(0.3, 1.2)),
         "loose": (rng.uniform(2.0, 7.0), rng.uniform(1.5, 6.0)),
     }[style]
