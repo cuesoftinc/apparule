@@ -360,6 +360,11 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		}
 		msg["payment"] = pay
 	}
+	// A card dispute with the provider holds the money: nothing is paid out or
+	// refunded while it is open, and a lost one already took the money back.
+	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
+		return nil
+	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
@@ -934,6 +939,14 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		id, received, stored, err := repository.InsertProviderEvent(ctx, tx, "paystack", hex.EncodeToString(sum[:]), evt.Event, evt.Data)
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
+		}
+		if strings.HasPrefix(evt.Event, "charge.dispute.") {
+			if c, ok := paystackChargeback(evt.Event, evt.Data); ok {
+				if err := s.onChargeback(ctx, tx, c); err != nil {
+					return err
+				}
+			}
+			return repository.MarkProviderEvent(ctx, tx, id, evt.Event)
 		}
 		if evt.Event == "charge.success" && strings.HasPrefix(data.Reference, "tkt_") {
 			return s.settleTicketWebhook(ctx, tx, evt.Data)

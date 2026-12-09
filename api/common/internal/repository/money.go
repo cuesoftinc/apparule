@@ -385,7 +385,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
-			coalesce(po.updated_at, p.updated_at), r.status, r.shipped_at, r.refund_cents, p.refunded_cents
+			coalesce(po.updated_at, p.updated_at), r.status, r.shipped_at, r.refund_cents, p.refunded_cents, p.chargeback
 		FROM payment p JOIN request r ON r.id = p.request_id LEFT JOIN payout po ON po.request_id = r.id
 		WHERE r.designer_id = $1 AND p.state IN ('held', 'released')`, designerID)
 	if err != nil {
@@ -393,20 +393,24 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 	}
 	defer rows.Close()
 	type line struct {
-		id, number, state, currency, status string
-		amount, net, fee, refunded          int64
-		transferRef                         *string
-		paidAt, releasedAt                  time.Time
-		shippedAt                           *time.Time
+		id, number, state, currency, status, chargeback string
+		amount, net, fee, refunded                      int64
+		transferRef                                     *string
+		paidAt, releasedAt                              time.Time
+		shippedAt                                       *time.Time
 	}
 	var lines []line
 	for rows.Next() {
 		var l line
 		var payoutState *string
 		var agreed int64
+		var chargebackState *string
 		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &l.amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt,
-			&l.status, &l.shippedAt, &agreed, &l.refunded); err != nil {
+			&l.status, &l.shippedAt, &agreed, &l.refunded, &chargebackState); err != nil {
 			return nil, err
+		}
+		if chargebackState != nil {
+			l.chargeback = *chargebackState
 		}
 		if l.state == "held" {
 			// Not paid out yet: what the designer will get is the charge less
@@ -436,7 +440,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		if l.state == "held" {
 			entry := model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
 				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt}
-			frozen := l.status == "disputed"
+			frozen := l.status == "disputed" || l.chargeback == "open"
 			if frozen {
 				entry.ID, entry.Kind = "txn-frozen-"+l.id, "escrow_frozen"
 			} else if l.status == "shipped" && l.shippedAt != nil {
@@ -476,4 +480,19 @@ func sortEntries(list []model.EarningsEntry) {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}
+}
+
+// PaymentByProviderRef finds the order a provider's transaction id (a Paystack
+// transaction, a Stripe payment intent) or a checkout reference belongs to.
+func PaymentByProviderRef(ctx context.Context, tx pgx.Tx, providerRef, reference string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT request_id::text FROM payment WHERE (provider_ref = $1 AND $1 <> '') OR (reference = $2 AND $2 <> '') LIMIT 1`,
+		providerRef, reference).Scan(&id)
+	return id, translate(err)
+}
+
+// SetChargeback records where a card dispute stands on a payment.
+func SetChargeback(ctx context.Context, tx pgx.Tx, requestID, state string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET chargeback = $2, chargeback_at = now(), updated_at = now() WHERE request_id = $1`, requestID, state)
+	return err
 }

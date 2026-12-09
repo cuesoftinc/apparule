@@ -37,7 +37,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
 	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
-	r.refund_cents, pay.refunded_cents, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id)`
+	r.refund_cents, pay.refunded_cents, pay.chargeback, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id)`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -54,6 +54,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	var disputeDetail *string
 	var payID, payProvider, payState, payCurrency *string
 	var payAmount, payFee, payRefunded *int64
+	var payChargeback *string
 	err := r.Scan(&o.ID, &o.OrderNumber, &postID, &o.Post.Caption, &o.PostThumbKey,
 		&o.Customer.ID, &o.Customer.Username, &o.Customer.AvatarURL,
 		&o.Designer.ID, &o.DesignerAccountID, &o.Designer.Username, &o.Designer.AvatarURL,
@@ -62,7 +63,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
 		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
-		&o.RefundCents, &payRefunded, &o.Reviewed)
+		&o.RefundCents, &payRefunded, &payChargeback, &o.Reviewed)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -81,6 +82,9 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee}
 		if payRefunded != nil {
 			o.Payment.RefundedCents = *payRefunded
+		}
+		if payChargeback != nil {
+			o.Payment.Chargeback = *payChargeback
 		}
 	}
 	o.Events = []model.OrderEvent{}
@@ -320,8 +324,8 @@ func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Du
 // order is retried at most `tries` times, wait apart.
 func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries int) ([]string, error) {
 	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
-		WHERE r.status = 'delivered' AND p.state = 'held' AND `+notSeeded+`
-			AND r.terminal_at < now() - make_interval(secs => $1)
+		WHERE r.status = 'delivered' AND p.state = 'held' AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost'
+			AND `+notSeeded+` AND r.terminal_at < now() - make_interval(secs => $1)
 			AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry'
 				AND e.created_at > now() - make_interval(secs => $1))
 			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $2

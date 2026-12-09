@@ -9,6 +9,12 @@ SELECT set_config('app.bypass_rls', 'on', true);
 ALTER TABLE payment
   ADD COLUMN refunded_cents bigint NOT NULL DEFAULT 0,
   ADD CONSTRAINT payment_refunded_within CHECK (refunded_cents >= 0 AND refunded_cents <= amount_cents);
+-- A card dispute opened with the provider (a chargeback): open freezes the
+-- payment and blocks its payout; won clears it; lost means the provider took
+-- the money back.
+ALTER TABLE payment
+  ADD COLUMN chargeback text CHECK (chargeback IN ('open', 'won', 'lost')),
+  ADD COLUMN chargeback_at timestamptz;
 ALTER TABLE request
   ADD COLUMN refund_cents bigint NOT NULL DEFAULT 0 CHECK (refund_cents >= 0);
 

@@ -1,0 +1,196 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+)
+
+// Card disputes (chargebacks), from Stripe's charge.dispute.created and
+// charge.dispute.closed and Paystack's charge.dispute.create and
+// charge.dispute.resolve. While one is open the payment is frozen and its
+// payout (or refund) is held back; won clears it and sends the held payout;
+// lost means the provider took the money back, so the escrow is drawn down
+// into the refund account and the order refunded without a second refund.
+
+var chargebackNamespace = uuid.MustParse("b3c5d1e0-4a7f-4c2e-9d18-6f0a2c8e5b17")
+
+// chargeback is one dispute event, whichever provider sent it.
+type chargeback struct {
+	Provider    string
+	DisputeID   string
+	Kind        string // opened | won | lost
+	ProviderRef string // the transaction or payment intent the dispute is on
+	Reference   string // a checkout reference, when the event names one
+}
+
+// onChargeback applies one dispute event inside a system transaction; an
+// event already applied, or one for a payment that is not an order's, is a no-op.
+func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) error {
+	requestID, err := repository.PaymentByProviderRef(ctx, tx, c.ProviderRef, c.Reference)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil // an ad charge, a ticket, or a payment this ledger never held
+	}
+	if err != nil {
+		return err
+	}
+	outcome := uuid.NewSHA1(chargebackNamespace, []byte(c.Provider+":"+c.DisputeID+":"+c.Kind)).String()
+	reason := "chargeback_" + c.Kind
+	payload, _ := json.Marshal(map[string]string{"provider": c.Provider, "dispute": c.DisputeID, "kind": c.Kind})
+	fresh, err := repository.RecordOutcome(ctx, tx, outcome, "chargeback_"+c.Kind, &requestID, nil, &reason, payload)
+	if err != nil || !fresh {
+		return err
+	}
+	o, err := repository.LockOrder(ctx, tx, requestID)
+	if err != nil {
+		return err
+	}
+	if o.Payment == nil {
+		return nil
+	}
+	switch c.Kind {
+	case "opened":
+		if o.Payment.Chargeback == "lost" {
+			return nil
+		}
+		if err := repository.SetChargeback(ctx, tx, o.ID, "open"); err != nil {
+			return err
+		}
+		text := fmt.Sprintf("The card issuer disputed the payment for order #%s; the money is frozen until it is settled", o.OrderNumber)
+		for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
+			if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	case "won":
+		if err := repository.SetChargeback(ctx, tx, o.ID, "won"); err != nil {
+			return err
+		}
+		o.Payment.Chargeback = "won"
+		// What was held back goes out now: the payout of a delivered order, or the refund of a refunded one.
+		if o.Payment.State == "held" && (o.Status == "delivered" || o.Status == "refunded") {
+			eventID, at, err := repository.AddOrderEvent(ctx, tx, o.ID, "payout_retry", "system")
+			if err != nil {
+				return err
+			}
+			return s.publishTransition(ctx, tx, o, o.Status, o.Status, "system", eventID, at)
+		}
+		return nil
+	case "lost":
+		return s.chargebackLost(ctx, tx, o, outcome)
+	}
+	return nil
+}
+
+// chargebackLost books the money the provider took back: out of escrow when
+// it was still held, and out of the platform's own pocket when it had already
+// been paid out (the designer keeps what was sent).
+func (s *Services) chargebackLost(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcome string) error {
+	amount := o.Payment.AmountCents - o.Payment.RefundedCents
+	lines := []repository.LedgerLine{{Account: "escrow", Amount: -amount}, {Account: "refund", Amount: amount}}
+	if o.Payment.State == "released" {
+		lines = []repository.LedgerLine{{Account: "refund", Amount: amount}, {Account: "platform_fee", Amount: -amount}}
+		slog.ErrorContext(ctx, "chargeback lost after the payout; the platform bears it", "step", "payments.chargeback",
+			"request_id", o.ID, "amount_cents", amount)
+	}
+	if err := repository.AppendLedger(ctx, tx, outcome, o.ID, o.Payment.Currency, lines); err != nil {
+		return err
+	}
+	if err := repository.SetChargeback(ctx, tx, o.ID, "lost"); err != nil {
+		return err
+	}
+	o.Payment.Chargeback = "lost"
+	if o.Payment.State == "held" {
+		if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
+			return err
+		}
+		// An order still in flight ends refunded (through disputed, the one way
+		// the lifecycle reaches refunded from work in progress); the guard in
+		// publishTransition sends no second refund to the provider.
+		switch o.Status {
+		case "paid", "in_progress", "shipped":
+			reasonOther := "other"
+			if err := s.move(ctx, tx, o, "disputed", "system", repository.OrderChange{DisputeReason: &reasonOther}); err != nil {
+				return err
+			}
+			fallthrough
+		case "disputed":
+			if err := s.move(ctx, tx, o, "refunded", "system", repository.OrderChange{}); err != nil {
+				return err
+			}
+		}
+	}
+	text := fmt.Sprintf("The card issuer ruled against the payment for order #%s; it was returned to the cardholder", o.OrderNumber)
+	for _, to := range []string{o.DesignerAccountID, o.CustomerAccountID} {
+		if err := s.partyNote(ctx, tx, o, to, "status_change", text, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stripeChargeback reads a Stripe dispute event; ok is false for one that is not a dispute's open or close.
+func stripeChargeback(eventType string, object json.RawMessage) (chargeback, bool) {
+	var d struct {
+		ID            string `json:"id"`
+		PaymentIntent string `json:"payment_intent"`
+		Status        string `json:"status"`
+	}
+	if json.Unmarshal(object, &d) != nil || d.ID == "" || d.PaymentIntent == "" {
+		return chargeback{}, false
+	}
+	c := chargeback{Provider: "stripe", DisputeID: d.ID, ProviderRef: d.PaymentIntent}
+	switch eventType {
+	case "charge.dispute.created":
+		c.Kind = "opened"
+	case "charge.dispute.closed":
+		// Stripe closes a dispute won, lost, or (an inquiry that never became one) warning_closed.
+		if d.Status == "lost" {
+			c.Kind = "lost"
+		} else {
+			c.Kind = "won"
+		}
+	default:
+		return chargeback{}, false
+	}
+	return c, true
+}
+
+// paystackChargeback reads a Paystack dispute event. A dispute the merchant
+// accepted is lost; one Paystack declined is won.
+func paystackChargeback(eventType string, data json.RawMessage) (chargeback, bool) {
+	var d struct {
+		ID          json.Number `json:"id"`
+		Resolution  string      `json:"resolution"`
+		Transaction struct {
+			ID        json.Number `json:"id"`
+			Reference string      `json:"reference"`
+		} `json:"transaction"`
+	}
+	if json.Unmarshal(data, &d) != nil || (d.Transaction.ID == "" && d.Transaction.Reference == "") {
+		return chargeback{}, false
+	}
+	c := chargeback{Provider: "paystack", DisputeID: d.ID.String(), ProviderRef: d.Transaction.ID.String(), Reference: d.Transaction.Reference}
+	switch eventType {
+	case "charge.dispute.create":
+		c.Kind = "opened"
+	case "charge.dispute.resolve":
+		if strings.Contains(strings.ToLower(d.Resolution), "accept") {
+			c.Kind = "lost"
+		} else {
+			c.Kind = "won"
+		}
+	default:
+		return chargeback{}, false
+	}
+	return c, true
+}

@@ -456,6 +456,8 @@ type Payment struct {
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
 	// RefundedCents is what has gone back to the shopper from a dispute settled in part.
 	RefundedCents int64 `json:"refunded_cents"`
+	// Chargeback is a card dispute with the provider: open (frozen), won or lost; empty when none.
+	Chargeback string `json:"chargeback,omitempty"`
 }
 
 type Party struct {
