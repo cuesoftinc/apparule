@@ -254,3 +254,136 @@ func TestCloudflareAdapterSpeaksTheDocumentedShapes(t *testing.T) {
 		t.Fatal("an error from the API passed as success")
 	}
 }
+
+func TestPollReportsTheEncoderComingAndGoingWithoutAWebhook(t *testing.T) {
+	be := NewFake()
+	g, out, _ := newGateway(t, be)
+	ctx := context.Background()
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	if err := g.Poll(ctx); err != nil || len(out.sent) != 1 {
+		t.Fatalf("a channel with no encoder reports nothing: %v %v", err, out.states())
+	}
+	be.SetLive("fake-1", true)
+	if err := g.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.states(); got[len(got)-1] != "ingest_connected" || out.sent[len(out.sent)-1].msg.StreamID != streamID {
+		t.Fatalf("states %v", got)
+	}
+	n := len(out.sent)
+	_ = g.Poll(ctx)
+	if len(out.sent) != n {
+		t.Fatalf("a second poll said it again: %v", out.states())
+	}
+	be.SetLive("fake-1", false)
+	_ = g.Poll(ctx)
+	if got := out.states(); got[len(got)-1] != "ingest_lost" {
+		t.Fatalf("states %v", got)
+	}
+	// An ended stream is not asked about, and leaves the poller's list.
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	n = len(out.sent)
+	be.SetLive("fake-1", true)
+	_ = g.Poll(ctx)
+	_ = g.Poll(ctx)
+	if len(out.sent) != n || len(g.watched(ctx)) != 0 {
+		t.Fatalf("an ended stream is still watched: %v %v", out.states(), g.watched(ctx))
+	}
+}
+
+func TestPollFetchesARecordingThatWasNotReadyAtTheEnd(t *testing.T) {
+	be := NewFake()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	g, out, _ := newGateway(t, be)
+	g.cfg.Now = func() time.Time { return now }
+	g.cfg.RecordingWait = 0
+	ctx := context.Background()
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	be.Channels["fake-1"].Recording = nil
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	if got := out.states(); got[len(got)-1] != "ended" || len(g.watched(ctx)) != 1 {
+		t.Fatalf("pending recording is not kept: %v %v", got, g.watched(ctx))
+	}
+	_ = g.Poll(ctx)
+	if got := out.states(); got[len(got)-1] != "ended" {
+		t.Fatalf("a recording that is not ready was announced: %v", got)
+	}
+	be.Channels["fake-1"].Recording = []byte("mp4")
+	if err := g.Poll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.states(); got[len(got)-1] != "recording_ready" {
+		t.Fatalf("states %v", got)
+	}
+	n := len(out.sent)
+	_ = g.Poll(ctx)
+	if len(out.sent) != n || len(g.watched(ctx)) != 0 {
+		t.Fatalf("announced twice or still watched: %v", out.states())
+	}
+}
+
+func TestPollGivesUpOnARecordingAfterAnHour(t *testing.T) {
+	be := NewFake()
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	g, out, _ := newGateway(t, be)
+	g.cfg.Now = func() time.Time { return now }
+	g.cfg.RecordingWait = 0
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	be.Channels["fake-1"].Recording = nil
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	now = now.Add(61 * time.Minute)
+	be.Channels["fake-1"].Recording = []byte("mp4")
+	_ = g.Poll(context.Background())
+	if got := out.states(); got[len(got)-1] != "ended" || len(g.watched(context.Background())) != 0 {
+		t.Fatalf("a recording an hour late was still fetched: %v", got)
+	}
+}
+
+func TestWithNoWebhookSecretTheRouteRefusesEverything(t *testing.T) {
+	g, out, _ := newGateway(t, NewFake())
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	body := `{"data":{"event_type":"live_input.connected","input_id":"fake-1"}}`
+	for name, h := range map[string]http.Handler{
+		"off":             WebhookOff(),
+		"an empty secret": WebhookHandler(g, "", func() time.Time { return now }),
+	} {
+		srv := httptest.NewServer(h)
+		for _, sig := range []string{sign("", now, body), sign("whsec", now, body), ""} {
+			req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(body))
+			req.Header.Set("Webhook-Signature", sig)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Body.Close()
+			if res.StatusCode != 401 && res.StatusCode != 403 {
+				t.Fatalf("%s accepted a request: %d", name, res.StatusCode)
+			}
+		}
+		srv.Close()
+	}
+	if len(out.sent) != 1 {
+		t.Fatalf("a refused webhook reached the lane: %v", out.states())
+	}
+}
+
+func TestCloudflareConnectedReadsTheNewestRecordingState(t *testing.T) {
+	state := "live-inprogress"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/acct/stream/live_inputs/in1/videos", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"success":true,"result":[{"uid":"v","status":{"state":%q}}]}`, state)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	cf := NewCloudflare("acct", "tok", "abc")
+	cf.Base = srv.URL
+	on, err := cf.Connected(context.Background(), "in1")
+	if err != nil || !on {
+		t.Fatalf("live-inprogress: %v %v", on, err)
+	}
+	state = "ready"
+	if on, _ := cf.Connected(context.Background(), "in1"); on {
+		t.Fatal("a finished recording reads as connected")
+	}
+}

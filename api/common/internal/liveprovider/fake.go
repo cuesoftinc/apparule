@@ -20,6 +20,8 @@ type FakeChannel struct {
 	Key    string
 	Closed bool
 	Clips  [][2]int
+	// Live is whether an encoder is sending, as Connected reports it.
+	Live bool
 	// Recording is what Recording returns once the channel is closed; nil means never ready.
 	Recording []byte
 	LengthS   int
@@ -87,4 +89,23 @@ func (f *Fake) Clip(_ context.Context, channel string, startS, endS int) (Video,
 	}
 	c.Clips = append(c.Clips, [2]int{startS, endS})
 	return Video{MP4: []byte(fmt.Sprintf("clip %d-%d", startS, endS)), DurationS: endS - startS}, nil
+}
+
+func (f *Fake) Connected(_ context.Context, channel string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := f.Channels[channel]
+	if c == nil {
+		return false, fmt.Errorf("fake: no channel %s", channel)
+	}
+	return c.Live && !c.Closed, nil
+}
+
+// SetLive makes the encoder of a channel come or go, for tests.
+func (f *Fake) SetLive(channel string, on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c := f.Channels[channel]; c != nil {
+		c.Live = on
+	}
 }

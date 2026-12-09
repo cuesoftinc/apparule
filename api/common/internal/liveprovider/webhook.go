@@ -38,3 +38,11 @@ func WebhookHandler(g *Gateway, secret string, now func() time.Time) http.Handle
 		w.WriteHeader(http.StatusNoContent)
 	})
 }
+
+// WebhookOff is the route where no webhook secret is set: it refuses every
+// request, and the gateway polls instead.
+func WebhookOff() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "webhook not enabled", http.StatusForbidden)
+	})
+}

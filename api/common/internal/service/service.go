@@ -26,6 +26,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 // Error is a client-facing error with a stable code (engineering.md §1).
@@ -105,6 +106,9 @@ type Services struct {
 	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
 	Cueprise CuepriseClient
 
+	// LiveWebhook passes the channel provider's webhook (raw body and signature) to the live provider service;
+	// nil where there is none.
+	LiveWebhook func(ctx context.Context, body []byte, signature string) (*wake.Answer, error)
 	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
 	LiveTickets TicketGate
 	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.

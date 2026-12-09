@@ -81,6 +81,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
+	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
 	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
 	// Cloud Scheduler's invoker and the other services' accounts; it answers

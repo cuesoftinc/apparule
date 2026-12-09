@@ -17,6 +17,9 @@ type Backend interface {
 	// Recording is the finished recording of a closed channel as MP4 bytes and
 	// its length; ErrNotReady while the service is still preparing it.
 	Recording(ctx context.Context, channel string) (Video, error)
+	// Connected reports whether an encoder is sending to the channel now; the
+	// gateway polls it where the service's webhook is not wired.
+	Connected(ctx context.Context, channel string) (bool, error)
 	// Clip cuts [StartS, EndS] of the channel's recording, live or finished, as MP4 bytes.
 	Clip(ctx context.Context, channel string, startS, endS int) (Video, error)
 }

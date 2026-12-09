@@ -138,6 +138,16 @@ func (c *Cloudflare) Close(ctx context.Context, channel string) error {
 	return c.do(ctx, http.MethodPut, "/live_inputs/"+channel, map[string]any{"enabled": false}, nil)
 }
 
+// Connected reads the newest recording of the input: Cloudflare marks it
+// live-inprogress while an encoder sends.
+func (c *Cloudflare) Connected(ctx context.Context, channel string) (bool, error) {
+	var list []cfVideo
+	if err := c.do(ctx, http.MethodGet, "/live_inputs/"+channel+"/videos", nil, &list); err != nil {
+		return false, err
+	}
+	return len(list) > 0 && list[0].Status.State == "live-inprogress", nil
+}
+
 type cfVideo struct {
 	UID      string  `json:"uid"`
 	Duration float64 `json:"duration"`

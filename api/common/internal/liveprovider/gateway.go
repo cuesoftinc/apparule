@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 )
 
@@ -29,6 +30,8 @@ type Gateway struct {
 	be    Backend
 	blobs Blobs
 	out   Emitter
+	// mu guards the index of channels the poller watches.
+	mu sync.Mutex
 }
 
 func NewGateway(cfg GatewayConfig, be Backend, blobs Blobs, out Emitter) *Gateway {
@@ -50,6 +53,11 @@ type gatewayChannel struct {
 	Channel   string    `json:"channel"`
 	Ended     bool      `json:"ended"`
 	StartedAt time.Time `json:"started_at,omitempty"`
+	// Connected is the encoder state last reported; PendingRecording is set when
+	// the recording was not ready as the stream ended and is still waited for.
+	Connected        bool      `json:"connected,omitempty"`
+	PendingRecording bool      `json:"pending_recording,omitempty"`
+	EndedAt          time.Time `json:"ended_at,omitempty"`
 }
 
 func (g *Gateway) key(id string) string {
@@ -73,7 +81,39 @@ func (g *Gateway) save(ctx context.Context, c *gatewayChannel) error {
 	if err := g.blobs.Put(ctx, g.key(c.StreamID), raw, "application/json"); err != nil {
 		return err
 	}
-	return g.blobs.Put(ctx, g.byChannel(c.Channel), []byte(c.StreamID), "text/plain")
+	if err := g.blobs.Put(ctx, g.byChannel(c.Channel), []byte(c.StreamID), "text/plain"); err != nil {
+		return err
+	}
+	return g.track(ctx, c.StreamID, !c.Ended || c.PendingRecording)
+}
+
+func (g *Gateway) indexKey() string { return g.blobs.Prefix() + "/live/_channels/watched.json" }
+
+// watched is the streams the poller still follows: open ones and ended ones whose recording is pending.
+func (g *Gateway) watched(ctx context.Context) []string {
+	raw, err := g.blobs.Get(ctx, g.indexKey())
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	_ = json.Unmarshal(raw, &ids)
+	return ids
+}
+
+func (g *Gateway) track(ctx context.Context, id string, on bool) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	ids, next := g.watched(ctx), []string{}
+	for _, x := range ids {
+		if x != id {
+			next = append(next, x)
+		}
+	}
+	if on {
+		next = append(next, id)
+	}
+	raw, _ := json.Marshal(next)
+	return g.blobs.Put(ctx, g.indexKey(), raw, "application/json")
 }
 
 func (g *Gateway) emit(ctx context.Context, requestID string, msg StateMessage) error {
@@ -174,7 +214,11 @@ func (g *Gateway) end(ctx context.Context, requestID string, req Request) error 
 	if err := g.emit(ctx, requestID, StateMessage{StreamID: req.StreamID, State: "ended", Reason: reason}); err != nil {
 		return err
 	}
-	return g.publishRecording(ctx, c)
+	c.EndedAt = g.cfg.Now()
+	if err := g.publishRecording(ctx, c); err != nil {
+		return err
+	}
+	return g.save(ctx, c)
 }
 
 // publishRecording waits for the backend's recording, stores it under the
@@ -184,9 +228,14 @@ func (g *Gateway) publishRecording(ctx context.Context, c *gatewayChannel) error
 	for {
 		m, err := g.be.Recording(ctx, c.Channel)
 		if err == nil {
+			c.PendingRecording = false
 			return g.announce(ctx, c.StreamID, "recording.mp4", "recording_ready", "", m)
 		}
-		if !errors.Is(err, ErrNotReady) || !g.cfg.Now().Before(deadline) {
+		if !errors.Is(err, ErrNotReady) {
+			return nil
+		}
+		if !g.cfg.Now().Before(deadline) {
+			c.PendingRecording = true // the poller keeps asking
 			return nil
 		}
 		select {
@@ -237,4 +286,80 @@ func (g *Gateway) encoder(ctx context.Context, channel, state string) error {
 		return nil //nolint:nilerr // a channel this gateway never opened
 	}
 	return g.emit(ctx, "", StateMessage{StreamID: string(raw), State: state})
+}
+
+// recordingGiveUp is how long after an end a pending recording is still asked for.
+const recordingGiveUp = time.Hour
+
+// Poll reads, for every stream it watches, what the service's webhook would
+// have reported: an encoder coming or going, and a recording that was not ready
+// at the end. It is the provider's way where no webhook is wired.
+func (g *Gateway) Poll(ctx context.Context) error {
+	var errs []error
+	for _, id := range g.watched(ctx) {
+		c, err := g.load(ctx, id)
+		if err != nil || c == nil {
+			continue
+		}
+		if !c.Ended {
+			on, err := g.be.Connected(ctx, c.Channel)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", id, err))
+				continue
+			}
+			if on != c.Connected {
+				c.Connected = on
+				state := "ingest_lost"
+				if on {
+					state = "ingest_connected"
+				}
+				if err := g.save(ctx, c); err != nil {
+					errs = append(errs, err)
+					continue
+				}
+				errs = append(errs, g.emit(ctx, "", StateMessage{StreamID: id, State: state}))
+			}
+			continue
+		}
+		if !c.PendingRecording {
+			errs = append(errs, g.track(ctx, id, false))
+			continue
+		}
+		if g.cfg.Now().Sub(c.EndedAt) > recordingGiveUp {
+			c.PendingRecording = false
+			errs = append(errs, g.save(ctx, c))
+			continue
+		}
+		m, err := g.be.Recording(ctx, c.Channel)
+		if errors.Is(err, ErrNotReady) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", id, err))
+			continue
+		}
+		c.PendingRecording = false
+		if err := g.announce(ctx, id, "recording.mp4", "recording_ready", "", m); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		errs = append(errs, g.save(ctx, c))
+	}
+	return errors.Join(errs...)
+}
+
+// Run polls every interval until ctx ends.
+func (g *Gateway) Run(ctx context.Context, every time.Duration, onError func(error)) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := g.Poll(ctx); err != nil && onError != nil {
+				onError(err)
+			}
+		}
+	}
 }
