@@ -251,7 +251,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('message actions: a centred 340 card, react and copy', (
+      testWidgets('message actions: a centred 360 card, react and copy', (
         tester,
       ) async {
         await _open(tester, size, '/messages/conv-obi');
@@ -261,7 +261,7 @@ void main() {
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
         final card = _card(tester, 'Reply');
-        expect(card.width, 340);
+        expect(card.width, 360);
         final chat = tester.getRect(find.byType(ChatScreen));
         expect(card.center.dx, closeTo(chat.center.dx, 1));
         expect(
@@ -509,7 +509,7 @@ void main() {
         expect(find.text('View Profile'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
         final card = _card(tester, 'View Profile');
-        expect(card.width, 340);
+        expect(card.width, 360);
         expect(card.center.dx, closeTo(size.width / 2, 1));
         await tester.tapAt(const Offset(8, 8));
         await _settle(tester);

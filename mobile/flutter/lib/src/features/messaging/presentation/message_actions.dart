@@ -300,7 +300,7 @@ class _AreaOverlayState extends State<_AreaOverlay> {
   final GlobalKey _card = GlobalKey();
   double? _cardTop;
 
-  static const double _cardWidth = 340;
+  static const double _cardWidth = kMenuCardWidth;
   static const double _bubblesFromTop = 168;
   static const double _reactionsFromTop = 116;
   static const double _reactionsWidth = 8 * 44;
