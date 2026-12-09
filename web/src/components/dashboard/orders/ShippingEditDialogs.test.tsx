@@ -122,7 +122,7 @@ describe("CustomsDialog", () => {
         onSubmit={onSubmit}
       />,
     );
-    expect(screen.getByLabelText("Declared value (NGN)")).toHaveValue("40000");
+    expect(screen.getByLabelText("Declared value (₦)")).toHaveValue("40000");
     expect(screen.getByText(/Six, eight or ten digits/)).toBeInTheDocument();
     const contents = screen.getByLabelText("Contents");
     await userEvent.clear(contents);

@@ -69,6 +69,10 @@ export function useConversation(id: string, viewerId: string | null) {
   const [stale, setStale] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [reactions, setReactions] = useState<Record<string, string>>({});
+  const reactionsRef = useRef(reactions);
+  useEffect(() => {
+    reactionsRef.current = reactions;
+  }, [reactions]);
   const readUpTo = useRef<string | null>(null);
   const everLoaded = useRef(false);
   const replyChecks = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -81,6 +85,15 @@ export function useConversation(id: string, viewerId: string | null) {
           saved.set(id, { conversation: conv, messages });
           setConversation(conv);
           setLatest(messages);
+          setReactions((prev) => {
+            const next = { ...prev };
+            for (const m of messages) {
+              if (m.my_reaction) next[m.id] = m.my_reaction;
+              else if (m.my_reaction === null || m.my_reaction === undefined)
+                delete next[m.id];
+            }
+            return next;
+          });
           if (!everLoaded.current) {
             everLoaded.current = true;
             setBefore(page.next_cursor);
@@ -243,14 +256,31 @@ export function useConversation(id: string, viewerId: string | null) {
     [id],
   );
 
-  const react = useCallback((messageId: string, emoji: string) => {
-    setReactions((prev) => {
-      const next = { ...prev };
-      if (next[messageId] === emoji) delete next[messageId];
-      else next[messageId] = emoji;
-      return next;
-    });
-  }, []);
+  // A reaction is saved at once and put back when the API refuses it.
+  const react = useCallback(
+    (messageId: string, emoji: string) => {
+      const had = reactionsRef.current[messageId];
+      const removing = had === emoji;
+      setReactions((prev) => {
+        const next = { ...prev };
+        if (removing) delete next[messageId];
+        else next[messageId] = emoji;
+        return next;
+      });
+      const saved = removing
+        ? messagesRepo.unreact(id, messageId)
+        : messagesRepo.react(id, messageId, emoji);
+      saved.catch(() =>
+        setReactions((prev) => {
+          const next = { ...prev };
+          if (had === undefined) delete next[messageId];
+          else next[messageId] = had;
+          return next;
+        }),
+      );
+    },
+    [id],
+  );
 
   const accept = useCallback(async () => {
     const conv = await messagesRepo.accept(id);

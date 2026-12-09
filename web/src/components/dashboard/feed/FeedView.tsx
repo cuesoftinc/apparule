@@ -43,7 +43,12 @@ const TABS = [
   { key: "for_you", label: N_("For You") },
 ] as const;
 
-export function FeedView() {
+/** `initialStory` opens that account's stories, as a shared story link does. */
+export function FeedView({
+  initialStory = null,
+}: {
+  initialStory?: string | null;
+}) {
   const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
@@ -70,7 +75,7 @@ export function FeedView() {
   // Comments open the in-app post modal (B2's IG desktop pattern) — never a
   // full navigation out to the public /p permalink (P1 UX pass).
   const [openPostId, setOpenPostId] = useState<string | null>(null);
-  const [storyUser, setStoryUser] = useState<string | null>(null);
+  const [storyUser, setStoryUser] = useState<string | null>(initialStory);
 
   const unseenByName = useMemo(
     () =>

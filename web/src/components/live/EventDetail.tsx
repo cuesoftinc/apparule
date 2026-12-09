@@ -340,14 +340,22 @@ function EventBody({
           <TicketPanel key={event.id} event={event} />
         ) : null}
         {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
-        {event.is_host || pressRole ? (
+        <div className="mt-4 flex flex-wrap gap-2">
           <Link
-            href={`${EVENTS_HOME}/${event.id}/press`}
-            className="mt-4 inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            href={`${EVENTS_HOME}/${event.id}/press-kit`}
+            className="inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
-            {t("pressAccreditationsTitle")}
+            {t("pressKitTitle")}
           </Link>
-        ) : null}
+          {event.is_host || pressRole ? (
+            <Link
+              href={`${EVENTS_HOME}/${event.id}/press`}
+              className="inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            >
+              {t("pressAccreditationsTitle")}
+            </Link>
+          ) : null}
+        </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar
             size={44}

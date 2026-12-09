@@ -12,6 +12,7 @@ import {
   messagesRepo,
   type InboxFolder,
 } from "@/models/repositories/messages-repo";
+import { hiddenConversations } from "@/lib/hidden-conversations";
 import { useOnBlockChange } from "./block-events";
 
 export const INBOX_POLL_MS = 15_000;
@@ -127,8 +128,9 @@ export function useInbox(folder: InboxFolder) {
   }, [folder, state]);
 
   const current = state && state.folder === folder ? state : null;
+  const hidden = hiddenConversations();
   return {
-    items: current?.items ?? [],
+    items: (current?.items ?? []).filter((item) => !hidden.has(item.id)),
     loading: current === null,
     error: current?.failed === true,
     hasMore: Boolean(current?.next),

@@ -146,6 +146,34 @@ export function useWholesaleSettings() {
   };
 }
 
+/** The designer's own looks with their wholesale price (the phone app's Your Looks). */
+export function useWholesaleLooks() {
+  const { state, reload } = useLoad(
+    async () => (await wholesaleRepo.mine()).looks ?? [],
+    "wholesale-looks",
+  );
+  const saver = useSaver();
+  return {
+    state,
+    reload,
+    busy: saver.busy,
+    failure: saver.failure,
+    save: async (
+      postId: string,
+      body: { price_minor: number; currency: string; min_units: number },
+    ) => {
+      const done = await saver.run(() => wholesaleRepo.saveLook(postId, body));
+      if (done !== null) reload();
+      return done !== null;
+    },
+    remove: async (postId: string) => {
+      const done = await saver.run(() => wholesaleRepo.removeLook(postId));
+      if (done !== null) reload();
+      return done !== null;
+    },
+  };
+}
+
 export function useInquiries() {
   const { state, reload } = useLoad(
     async () => (await wholesaleRepo.inquiries()).items,
@@ -214,8 +242,24 @@ export function useEventPress(eventId: string) {
 }
 
 /** The signed-in designer's press kit: text, contacts and approved pictures. */
-export function usePressKit() {
-  const { state, reload } = useLoad(() => pressRepo.myKit(), "press-kit");
+/** Whose press kit: the signed-in designer's own, another designer's, or an event's. */
+export type PressKitTarget =
+  | { kind: "me" }
+  | { kind: "designer"; username: string }
+  | { kind: "event"; id: string };
+
+const kitKey = (target: PressKitTarget) =>
+  target.kind === "me"
+    ? "press-kit"
+    : `press-kit-${target.kind}-${target.kind === "designer" ? target.username : target.id}`;
+
+export function usePressKit(target: PressKitTarget = { kind: "me" }) {
+  const { state, reload } = useLoad(() => {
+    if (target.kind === "designer")
+      return pressRepo.designerKit(target.username);
+    if (target.kind === "event") return pressRepo.eventKit(target.id);
+    return pressRepo.myKit();
+  }, kitKey(target));
   const saver = useSaver();
   const kit: PressKit | null = state.status === "ready" ? state.data : null;
   return {
@@ -225,7 +269,11 @@ export function usePressKit() {
     busy: saver.busy,
     failure: saver.failure,
     save: async (body: PressKitWrite) => {
-      const saved = await saver.run(() => pressRepo.saveKit(body));
+      const saved = await saver.run(() =>
+        target.kind === "event"
+          ? pressRepo.saveEventKit(target.id, body)
+          : pressRepo.saveKit(body),
+      );
       if (saved) reload();
       return saved !== null;
     },

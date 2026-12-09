@@ -191,8 +191,8 @@ export type ProfileTilesState =
   | { status: "ready"; tiles: ProfileTileData[] };
 
 /**
- * The Reels, Reposts and Tagged tabs. Nothing tags an account yet (no
- * endpoint), so Tagged is always the empty list.
+ * The Reels, Reposts, Tagged and Shop tabs. Tagged lists the looks the
+ * account is tagged in; like the phone app it keeps the posts, not Reels.
  */
 export function useProfileTiles(
   username: string,
@@ -236,7 +236,13 @@ export function useProfileTiles(
                   href: item.url,
                 })),
               )
-            : Promise.resolve([]);
+            : profilesRepo
+                .tagged(username)
+                .then((page) =>
+                  page.items
+                    .filter((item) => !isReel(item))
+                    .map((item) => postTile(item as Post)),
+                );
     load.then(
       (tiles) => {
         if (!cancelled) setSettled({ key, tiles });

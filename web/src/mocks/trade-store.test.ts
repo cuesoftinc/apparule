@@ -152,6 +152,35 @@ describe("buyers and wholesale", () => {
   });
 });
 
+describe("wholesale looks", () => {
+  it("prices a look for buyers and takes the price back", () => {
+    const read = () =>
+      (
+        call("GET", "me/wholesale")!.body as {
+          looks: { post_id: string; price_minor: number | null }[];
+        }
+      ).looks.find((l) => l.post_id === "look-1")!;
+    expect(read().price_minor).toBeNull();
+    call("PUT", "me/wholesale/looks/look-1", {
+      price_minor: 48_000,
+      currency: "NGN",
+      min_units: 6,
+    });
+    expect(read().price_minor).toBe(48_000);
+    expect(
+      code(() =>
+        call("PUT", "me/wholesale/looks/look-1", {
+          price_minor: 0,
+          currency: "NGN",
+          min_units: 1,
+        }),
+      ),
+    ).toBe("422 validation_failed");
+    call("DELETE", "me/wholesale/looks/look-1");
+    expect(read().price_minor).toBeNull();
+  });
+});
+
 describe("press kit images and replays", () => {
   it("adds and removes a kit picture for its owner only", () => {
     const kit = call("GET", `designers/${actor}/press-kit`)!.body as {
@@ -181,6 +210,31 @@ describe("press kit images and replays", () => {
         }
       ).images,
     ).toHaveLength(0);
+  });
+
+  it("keeps an event's press kit editable by its host and hidden until shown", () => {
+    const kit = call("GET", "events/e1/press-kit")!.body as {
+      id: string;
+      can_edit: boolean;
+    };
+    expect(kit.can_edit).toBe(true);
+    call("PUT", "events/e1/press-kit", { bio: "Lagos show", published: false });
+    expect(code(() => call("GET", "events/e1/press-kit", {}, "reader"))).toBe(
+      "404 not_found",
+    );
+    expect(
+      code(() => call("PUT", "events/e1/press-kit", { bio: "x" }, "reader")),
+    ).toBe("403 forbidden");
+    call("PUT", "events/e1/press-kit", { bio: "Lagos show", published: true });
+    const seen = call("GET", "events/e1/press-kit", {}, "reader")!.body as {
+      bio: string;
+      can_edit: boolean;
+    };
+    expect(seen).toMatchObject({ bio: "Lagos show", can_edit: false });
+    const image = call("POST", `press-kits/${kit.id}/images`, {
+      media_id: "m1",
+    })!.body as { id: string };
+    expect(image.id).toBeTruthy();
   });
 
   it("holds replays back from unverified press", () => {

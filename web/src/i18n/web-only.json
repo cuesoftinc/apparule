@@ -11548,5 +11548,26 @@
     "pt": "{length} × {width} × {height} cm (estimativa)",
     "sw": "{length} × {width} × {height} cm (makadirio)",
     "ar": "{length} × {width} × {height} سم (تقدير)"
+  },
+  "webText1635": {
+    "en": "Search results",
+    "fr": "Résultats de recherche",
+    "pt": "Resultados da pesquisa",
+    "sw": "Matokeo ya utafutaji",
+    "ar": "نتائج البحث"
+  },
+  "webText1636": {
+    "en": "Ad hidden. You will not see it again.",
+    "fr": "Annonce masquée. Vous ne la verrez plus.",
+    "pt": "Anúncio ocultado. Você não o verá novamente.",
+    "sw": "Tangazo limefichwa. Hutaliona tena.",
+    "ar": "تم إخفاء الإعلان. لن تراه مرة أخرى."
+  },
+  "webText1637": {
+    "en": "Could not hide this ad. Try again.",
+    "fr": "Impossible de masquer cette annonce. Réessayez.",
+    "pt": "Não foi possível ocultar este anúncio. Tente novamente.",
+    "sw": "Imeshindwa kuficha tangazo hili. Jaribu tena.",
+    "ar": "تعذر إخفاء هذا الإعلان. حاول مرة أخرى."
   }
 }

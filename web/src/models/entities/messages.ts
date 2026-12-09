@@ -106,7 +106,8 @@ export interface ChatMessage {
   /** Every photo of an image message, in order. */
   attachments?: MessageAttachment[];
   shared_ref?: SharedRef;
-  reaction?: string;
+  /** The emoji the viewer reacted with; absent when none. */
+  my_reaction?: string | null;
   reply_to_id?: string | null;
   /** The message a reply answers, read for the viewer. */
   reply_to?: ReplyQuote;

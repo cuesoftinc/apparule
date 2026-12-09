@@ -112,14 +112,27 @@ export interface Report {
  */
 export interface ReviewStatus {
   post_id: string;
+  /** What is held; absent reads as a post. */
+  kind?: "post" | "story";
   caption: string;
   thumb_url: string | null;
   created_at: string;
   /** 1 to `steps`: Submitted, In Review, Decision, Done. */
   step: number;
   steps: number;
-  /** Why it is held, in plain words. */
+  /** Why it is held, in plain words; empty when the API gives none. */
   reason: string;
+}
+
+/** One row of GET /api/v1/me/under-review: the caller's own item held for a check. */
+export interface UnderReviewItem {
+  id: string;
+  kind: "post" | "story";
+  title: string;
+  posted_at: string;
+  thumb_url: string | null;
+  step: number;
+  steps: number;
 }
 
 /** One row of GET /api/v1/blocks: an account the caller blocked, newest first. */

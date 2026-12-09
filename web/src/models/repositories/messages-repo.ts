@@ -138,6 +138,20 @@ export const messagesRepo = {
       method: "DELETE",
     }),
 
+  /** PUT /v1/conversations/{id}/messages/{mid}/reaction — the viewer's one reaction. */
+  react: (id: string, messageId: string, emoji: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "PUT", json: { emoji } },
+    ),
+
+  /** DELETE /v1/conversations/{id}/messages/{mid}/reaction — takes it back. */
+  unreact: (id: string, messageId: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "DELETE" },
+    ),
+
   /** POST /v1/conversations/{id}/read — the monotonic read marker. */
   markRead: (id: string, messageId: string) =>
     apiFetch<void>(`/v1/conversations/${enc(id)}/read`, {

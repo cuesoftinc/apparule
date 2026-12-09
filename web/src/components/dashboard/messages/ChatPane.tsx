@@ -12,6 +12,7 @@ import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import { INBOX_REFRESH_EVENT } from "@/controllers/use-inbox";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   useConversation,
@@ -20,6 +21,12 @@ import {
 } from "@/controllers/use-conversation";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
+import {
+  isMessagingRestricted,
+  MessagingRestrictedBanner,
+  RestrictedComposer,
+} from "../safety/MessagingRestricted";
+import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
@@ -32,6 +39,7 @@ import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { hideConversation } from "@/lib/hidden-conversations";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
@@ -114,6 +122,35 @@ export function ChatPane({ id }: { id: string }) {
     }
   };
 
+  // Staff restricted this account: the composer is replaced, reading stays.
+  const restrictedUntil = isMessagingRestricted(
+    account?.messaging_restricted_until,
+  )
+    ? account!.messaging_restricted_until!
+    : null;
+  const askForReview = async () => {
+    try {
+      await moderationRepo.askRestrictionReview();
+      toast(tNow("We will take another look and tell you what we decide."));
+    } catch {
+      toast(tNow("Couldn’t send the request. Try again."), "error");
+    }
+  };
+
+  // A request is declined; a direct chat the API keeps leaves this inbox.
+  const deleteConversation = () => {
+    if (requestFrom) {
+      void runAnswer(chat.decline, () => {
+        toast("Request declined");
+        back();
+      });
+      return;
+    }
+    hideConversation(id);
+    window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    back();
+  };
+
   const copy = async (entry: ChatEntry) => {
     const text =
       entry.message.body ??
@@ -171,6 +208,7 @@ export function ChatPane({ id }: { id: string }) {
         setReport({ kind: "conversation", id, blocks: blockTarget })
       }
       onBlock={() => setBlockOpen(true)}
+      onDelete={deleteConversation}
     />
   );
 
@@ -322,6 +360,14 @@ export function ChatPane({ id }: { id: string }) {
               })
             }
           />
+        ) : restrictedUntil ? (
+          <div className="flex flex-col gap-3 px-4 pb-3">
+            <MessagingRestrictedBanner
+              until={restrictedUntil}
+              onAskForReview={() => void askForReview()}
+            />
+            <RestrictedComposer />
+          </div>
         ) : (
           <Composer
             key={id}
