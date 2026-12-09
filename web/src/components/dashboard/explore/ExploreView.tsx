@@ -30,7 +30,11 @@ import { formatEventStart } from "@/lib/format";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
+import {
+  GridTile,
+  PICTURE_COLUMNS,
+  PICTURE_GRID,
+} from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
@@ -54,7 +58,7 @@ import {
 
 /** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
 const PAD = "px-4 md:px-0";
-const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
+const GRID = `${PICTURE_GRID} ${PICTURE_COLUMNS}`;
 const DESIGNERS_SHOWN = 3;
 
 function SectionHead({

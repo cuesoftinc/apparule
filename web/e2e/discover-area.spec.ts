@@ -381,7 +381,7 @@ test.describe("permalink on iPad portrait", () => {
 });
 
 test.describe("tablet 1024 and phone 390", () => {
-  test("1024: the rail is compact and the grid keeps four columns", async ({
+  test("1024: the rail is compact and the grid fills the row with 150 px tiles", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
