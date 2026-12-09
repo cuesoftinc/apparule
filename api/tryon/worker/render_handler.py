@@ -35,6 +35,7 @@ GENERIC = "The picture could not be made."
 NETWORK = "The render service connection failed."
 TOO_LONG = "The picture took too long to make."
 MISSING = "A picture for this look was not found."
+NO_LOOK = "Your body look is not set yet."
 KEEP_RENDERED = 8
 BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
 PORTRAIT_CATEGORY = {"female": "one-pieces", "male": "auto"}  # the provider's garment category of the stock picture
@@ -72,8 +73,8 @@ class _Guard:
             self.messages.add(GENERIC)
             raise RenderError(GENERIC) from None
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto") -> bytes:
-        return self.call(self._provider.render, person, garment, self._category or category)
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        return self.call(self._provider.render, person, garment, self._category or category, hints)
 
 
 class _Ports:
@@ -93,12 +94,28 @@ class _Ports:
 
 
 def default_person_body(job: dict) -> bytes:
-    """A front portrait of the 3D body built from the job's measures (needs Anny and torch)."""
+    """A front portrait of the shopper's 3D body, built from the job's measures for their own sex and drawn in their skin tone and hair (needs Anny and torch)."""
     from tryon import render, service
 
-    m = job["measures"]
-    v, f = service.default_body_for({k: float(m[k]) for k in ("height", "bust", "waist", "hips")}, job["wearer"])
-    return render.body_portrait(v, f)
+    m, look = job["measures"], job["look"]
+    v, f = service.default_body_for({k: float(m[k]) for k in ("height", "bust", "waist", "hips")}, look["sex"])
+    wrap = look["hair"] in render.WRAPS
+    hair_hex = (render.WRAP_HEX if wrap else render.HAIR_HEX).get(look["hair_colour"])
+    return render.body_portrait(v, f, skin_hex=render.SKIN_HEX[look["skin_tone"]], hair_hex=hair_hex, hair_style=look["hair"])
+
+
+def look_hints(job: dict) -> dict | None:
+    """What a prompt-taking provider is told about the person of a drawn body: the shopper's own look."""
+    look = job.get("look")
+    if not look:
+        return None
+    return {"sex": "woman" if look["sex"] == "female" else "man", "skin_tone": look["skin_tone"], "hair": look["hair"], "hair_colour": look["hair_colour"]}
+
+
+def _usable_look(look: object) -> bool:
+    from tryon import render
+
+    return isinstance(look, dict) and look.get("sex") in ("female", "male") and look.get("skin_tone") in render.SKIN_HEX
 
 
 def make_provider(config: Config):
@@ -150,6 +167,8 @@ class RenderHandler:
                 raise JobRefused("The picture is outside this environment.")
             if data["purpose"] == "portrait" and data["person"]["kind"] != "photo":
                 raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body
+            if data["person"]["kind"] == "body" and not _usable_look(data.get("look")):
+                raise JobRefused(NO_LOOK)  # a drawn body without the shopper's look would be someone else
             person = data["person"]
             if person["kind"] == "photo" and not is_under(person["key"], prefix):
                 raise JobRefused("The picture is outside this environment.")
@@ -275,7 +294,7 @@ class RenderHandler:
             photo = Image.open(io.BytesIO(garment))
             return render.garment_picture(photo, Image.open(io.BytesIO(cleaned)) if cleaned else None, job["colour_hex"])
 
-        result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job))
+        result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints)
         if result["status"] == "ready" and ports.picture is not None:
             return ports.picture, None
         reason = result.get("reason")

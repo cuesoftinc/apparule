@@ -60,7 +60,7 @@ class Spy:
         self.delay = 0.0
         self.categories: list[str] = []
 
-    def render(self, person, garment, category="auto"):
+    def render(self, person, garment, category="auto", hints=None):
         self.categories.append(category)
         step = self.script[min(len(self.calls), len(self.script) - 1)]
         self.calls.append((person, garment, category))

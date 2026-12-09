@@ -29,12 +29,32 @@ class RenderError(RuntimeError):
     """The provider could not make the picture; the message is safe to show as a reason."""
 
 
+# The eight skin tones, light to deep (sRGB of each tone's skin albedo, as the apps draw them), and the hair and head wrap colours.
+SKIN_HEX = {
+    "very_light": "#ebc5b0",
+    "light": "#d2ab94",
+    "light_medium": "#b99279",
+    "medium": "#9c765c",
+    "medium_deep": "#825e44",
+    "deep": "#68462e",
+    "very_deep": "#51331d",
+    "ebony": "#3e2310",
+}
+HAIR_HEX = {"black": "#14100e", "dark_brown": "#2e1e16", "brown": "#4e3422", "auburn": "#68301c", "burgundy": "#4a1622", "blonde": "#b08852", "grey": "#969492", "white": "#dedcd6"}
+WRAP_HEX = {"ivory": "#d6cec0", "black": "#222123", "navy": "#263252", "sage": "#84947c", "terracotta": "#b0624c", "dusty_rose": "#c49290"}
+WRAPS = ("hijab", "head_wrap")
+BIG_HAIR = ("afro", "twists", "locs", "braids")
+
+
 class Provider(Protocol):
     name: str
     cost_usd: float
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto") -> bytes:
-        """JPEG or PNG bytes of the person wearing the garment."""
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        """JPEG or PNG bytes of the person wearing the garment.
+
+        `hints` says who the person is when the person picture is a drawn body, not a photo: {sex: 'woman'|'man', skin_tone, hair, hair_colour}.
+        A provider that takes a prompt turns it into text (see `PromptProvider`); one that works from the pictures alone ignores it."""
 
 
 def _data_uri(b: bytes) -> str:
@@ -75,7 +95,9 @@ class FashnProvider:
         with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310
             return r.read(20 << 20)
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto") -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        # FASHN is image-conditioned and takes no prompt: `hints` is ignored on purpose. The person's identity (skin tone, build) comes from the
+        # person picture, which for a no-photo render is the body drawn in the shopper's skin tone (`body_portrait(skin_hex=...)`).
         if category not in CATEGORIES:
             raise ValueError(category)
         started = self._http(
@@ -100,18 +122,78 @@ class FashnProvider:
         raise RenderError("provider timed out")
 
 
-class FakeProvider:
-    """For tests and local runs: returns the person picture with a tint, and records its calls."""
+SKIN_WORDS = {
+    "very_light": "very light-skinned",
+    "light": "light-skinned",
+    "light_medium": "light-medium-skinned",
+    "medium": "medium-skinned",
+    "medium_deep": "medium-deep-skinned",
+    "deep": "deep-skinned",
+    "very_deep": "very deep-skinned",
+    "ebony": "ebony-skinned",
+}
+
+
+def _words(identifier: str) -> str:
+    return identifier.replace("_", " ")
+
+
+def _article(word: str) -> str:
+    return "an" if word[:1].lower() in ("a", "e", "i", "o", "u") else "a"
+
+
+class PromptProvider:
+    """A base for providers that take a text prompt next to the pictures (a hosted image editor, Vertex): `render` builds the prompt from the hints
+    and hands it to `generate`. Nothing here is a provider by itself."""
+
+    name = "prompt"
+    cost_usd = 0.0
+
+    @staticmethod
+    def prompt(hints: dict | None) -> str | None:
+        """'a deep-skinned woman with black bob hair, keep this person's skin tone, gender and build'; None without hints."""
+        if not hints:
+            return None
+        tone = str(hints.get("skin_tone") or "")
+        adjective = SKIN_WORDS.get(tone) or (_words(tone) + " skin tone" if tone else "")
+        who = f"{_article(adjective or 'person')} {adjective + ' ' if adjective else ''}{hints.get('sex') or 'person'}"
+        hair, colour = str(hints.get("hair") or ""), _words(str(hints.get("hair_colour") or ""))
+        if hair == "bald":
+            look = " with a shaved head"
+        elif hair in WRAPS:
+            look = f" wearing {_article(colour)} {colour} {_words(hair)}"
+        elif hair:
+            look = f" with {colour} {_words(hair)} hair".replace("with  ", "with ")
+        else:
+            look = ""
+        return f"{who}{look}, keep this person's skin tone, gender and build"
+
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        return self.generate(person, garment, category, self.prompt(hints))
+
+    def generate(self, person: bytes, garment: bytes, category: str, prompt: str | None) -> bytes:
+        raise NotImplementedError
+
+
+class FakeProvider(PromptProvider):
+    """For tests and local runs: returns the person picture with a tint, and records its calls and hints."""
 
     name = "fake"
     cost_usd = 0.0
 
     def __init__(self, fail: str | None = None):
         self.calls: list[tuple[int, int, str]] = []
+        self.hints: list[dict | None] = []
+        self.prompts: list[str | None] = []
         self._fail = fail
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto") -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        self.hints.append(hints)
+        return super().render(person, garment, category, hints)
+
+    def generate(self, person: bytes, garment: bytes, category: str, prompt: str | None) -> bytes:
         self.calls.append((len(person), len(garment), category))
+        self.prompts.append(prompt)
         if self._fail:
             raise RenderError(self._fail)
         im = Image.open(io.BytesIO(person)).convert("RGB")
@@ -141,8 +223,22 @@ def garment_picture(photo: Image.Image, cleaned: Image.Image | None, colour_hex:
     return buf.getvalue()
 
 
-def body_portrait(body_v: np.ndarray, body_f: np.ndarray, size: tuple[int, int] = (768, 1152)) -> bytes:
-    """A front picture of a body mesh (cm, y up, +z front) in a neutral studio tone: the person image when the shopper has no photo."""
+def _rgb(hex_colour: str) -> tuple[int, int, int]:
+    return tuple(int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))  # type: ignore[return-value]
+
+
+def body_portrait(
+    body_v: np.ndarray,
+    body_f: np.ndarray,
+    size: tuple[int, int] = (768, 1152),
+    skin_hex: str | None = None,
+    hair_hex: str | None = None,
+    hair_style: str | None = None,
+) -> bytes:
+    """A front picture of a body mesh (cm, y up, +z front): the person image when the shopper has no photo.
+
+    The body is drawn in `skin_hex` (a neutral studio tone without it), so the provider is handed the shopper's own skin tone; a cap-shaped block of
+    `hair_hex` marks the hair (`hair_style` 'bald' draws none, an afro-type style a fuller one, a hijab or head wrap a covering one)."""
     from PIL import ImageDraw
 
     w, h = size
@@ -157,12 +253,30 @@ def body_portrait(body_v: np.ndarray, body_f: np.ndarray, size: tuple[int, int] 
     z = (p0[:, 2] + p1[:, 2] + p2[:, 2]) / 3
     img = Image.new("RGB", size, (236, 236, 238))
     dr = ImageDraw.Draw(img)
+    skin = np.array(_rgb(skin_hex) if skin_hex else (196, 160, 136))
     for i in np.argsort(z):
-        c = tuple(int(x) for x in np.array([196, 160, 136]) * shade[i])
+        c = tuple(int(x) for x in skin * shade[i])
         dr.polygon([tuple(xy[j]) for j in body_f[i]], fill=c)
+    if hair_hex and hair_style != "bald":
+        _hair_cap(dr, v, sc, cx, size, hair_hex, hair_style or "")
     out = io.BytesIO()
     img.save(out, format="JPEG", quality=92)
     return out.getvalue()
+
+
+def _hair_cap(dr, v: np.ndarray, sc: float, cx: float, size: tuple[int, int], hair_hex: str, style: str) -> None:
+    """A dome of hair colour on the head: its width from the head's own vertices, its hairline a little below the crown."""
+    w, h = size
+    top = v[:, 1].max()
+    height = top - v[:, 1].min()
+    head = v[v[:, 1] > top - 0.10 * height]
+    half = (head[:, 0].max() - head[:, 0].min()) / 2
+    centre = (head[:, 0].max() + head[:, 0].min()) / 2
+    wide, rise, drop = (1.3, 0.02, 0.05) if style in BIG_HAIR else (1.12, 0.012, 0.075) if style in WRAPS else (0.98, 0.004, 0.045)
+    crown, hairline = top + rise * height, top - drop * height
+    x0, x1 = (centre - half * wide - cx) * sc + w / 2, (centre + half * wide - cx) * sc + w / 2
+    y_crown, y_line = h * 0.96 - crown * sc, h * 0.96 - hairline * sc
+    dr.pieslice([x0, y_crown, x1, y_line + (y_line - y_crown)], 180, 360, fill=_rgb(hair_hex))
 
 
 class Store(Protocol):
@@ -170,7 +284,14 @@ class Store(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None: ...
 
 
-def handle_render(job: dict, store: Store, provider: Provider, garment_image: Callable[[dict], bytes], person_body: Callable[[dict], bytes]) -> dict:
+def handle_render(
+    job: dict,
+    store: Store,
+    provider: Provider,
+    garment_image: Callable[[dict], bytes],
+    person_body: Callable[[dict], bytes],
+    look_hints: Callable[[dict], dict | None] | None = None,
+) -> dict:
     """tryon.render_requested to a tryon.render_result payload.
 
     `garment_image(job)` gives the garment picture for the job (the cleaned post photo, recoloured for a colour switch);
@@ -180,7 +301,7 @@ def handle_render(job: dict, store: Store, provider: Provider, garment_image: Ca
     base = {"job_id": job["job_id"], "post_id": job["post_id"], "account_id": job["account_id"]}
     try:
         person = store.get(job["person"]["key"]) if job["person"]["kind"] == "photo" else person_body(job)
-        picture = provider.render(person, garment_image(job), "auto")
+        picture = provider.render(person, garment_image(job), "auto", look_hints(job) if look_hints and job["person"]["kind"] == "body" else None)
         prefix = job["garment_image_key"].split("/media/", 1)[0]
         key = f"{prefix}/media/tryon-render/{job['account_id']}/{job['job_id']}.jpg"
         store.put(key, picture, "image/jpeg")
