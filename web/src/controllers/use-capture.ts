@@ -212,7 +212,7 @@ export function useCapture(
       setPreviewUrl(null);
       return "qc";
     },
-    [],
+    [clientId],
   );
 
   const save = useCallback(async () => {
