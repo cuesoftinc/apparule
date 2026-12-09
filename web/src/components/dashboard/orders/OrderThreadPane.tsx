@@ -10,34 +10,24 @@
 // over a message. The header is the pane's own: the arrow back to the order
 // (a drill-in, at every width, its glyph on the content edge), then the
 // counterparty, with no phone divider.
-import {
-  Fragment,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
-import {
-  ArrowUp,
-  ChevronLeft,
-  MessageSquare,
-  MoreHorizontal,
-} from "lucide-react";
+import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
+import { quoteFor } from "@/lib/thread-quote";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
+import { Composer } from "@/components/dashboard/messages/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "./OrdersSkeletons";
@@ -100,7 +90,8 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   const order = detail.order;
   const { role, viewerPartyId, counterparty } = useViewerRole(order);
   const thread = useThread(orderId, viewerPartyId);
-  const [draft, setDraft] = useState("");
+  const [replyTarget, setReplyTarget] = useState<OutgoingMessage | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
   const items = useMemo<Item[]>(() => {
@@ -136,13 +127,21 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
     );
   }
 
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    setDraft("");
-    void thread.send(body);
+  const send = (text: string, photos: File[]) => {
+    const body = text.trim();
+    if (!body && photos.length === 0) return;
+    setPhotoError(null);
+    void thread.send(body, photos, replyTarget);
+    setReplyTarget(null);
   };
+
+  const jumpTo = (messageId: string) => {
+    const el = document.getElementById(`thread-message-${messageId}`);
+    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  };
+
+  const nameOf = (m: OutgoingMessage) =>
+    m.author_id === viewerPartyId ? t("You") : counterparty;
 
   const lastNote = items.map((i) => i.type).lastIndexOf("note");
   const failed = Boolean(detail.error) || thread.error;
@@ -269,7 +268,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 >
                   {newDay ? <Pill>{dayLabel(item.at)}</Pill> : null}
                   {item.type === "message" ? (
-                    <div className="flex items-end gap-2">
+                    <div
+                      id={`thread-message-${item.message.id}`}
+                      className="flex items-end gap-2"
+                    >
                       {item.message.author_id !== viewerPartyId && order ? (
                         <Avatar
                           size={32}
@@ -290,6 +292,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                         text={item.message.body}
                         content={item.message.image_url ? "image" : "text"}
                         imageUrl={item.message.image_url ?? undefined}
+                        photos={photosOf(item.message)}
+                        quote={quoteOf(item.message)}
+                        onJumpTo={jumpTo}
+                        onReply={() => setReplyTarget(item.message)}
                         timestamp={item.message.created_at}
                         state={
                           item.message.state === "sent"
@@ -329,35 +335,49 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         )}
       </div>
 
-      <form
-        onSubmit={send}
-        className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 md:static md:pb-0"
-      >
-        <label htmlFor="thread-draft" className="sr-only">
-          {t("Message")} {counterparty}
-        </label>
-        <div className="flex h-12 flex-1 items-center rounded-pill border border-border ps-5 pe-1.5 transition-colors duration-120 ease-standard focus-within:border-accent motion-reduce:transition-none">
-          <input
-            id="thread-draft"
-            placeholder={t("Message")}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={1000}
-            autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
-          />
-          <button
-            type="submit"
-            aria-label={t("Send")}
-            disabled={draft.trim().length === 0}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed enabled:active:scale-90 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
-          >
-            <ArrowUp size={20} aria-hidden />
-          </button>
-        </div>
-      </form>
+      <div className="sticky bottom-[76px] z-10 shrink-0 bg-bg md:static">
+        {photoError ? (
+          <p role="alert" className="px-4 pt-2 text-caption text-error">
+            {photoError}
+          </p>
+        ) : null}
+        <Composer
+          label={`${t("Message")} ${counterparty}`}
+          onSend={send}
+          onPhotoRejected={setPhotoError}
+          replyingTo={
+            replyTarget
+              ? {
+                  name: nameOf(replyTarget),
+                  preview: quoteFor(replyTarget).preview,
+                }
+              : null
+          }
+          onCancelReply={() => setReplyTarget(null)}
+        />
+      </div>
     </section>
   );
+}
+
+/** A photo message's pictures, in order. */
+function photosOf(
+  m: OutgoingMessage,
+): { id: string; url: string }[] | undefined {
+  if (m.attachments && m.attachments.length > 0) return m.attachments;
+  return undefined;
+}
+
+/** The quote a reply carries, in the shape the bubble draws. */
+function quoteOf(m: OutgoingMessage) {
+  const q = m.reply_to;
+  if (!q) return null;
+  return {
+    id: q.id,
+    author: q.sender?.display_name ?? null,
+    text: q.preview,
+    deleted: q.deleted,
+  };
 }
 
 /** The order card the thread posts at a status change: View Order opens it. */

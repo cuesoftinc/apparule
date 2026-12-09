@@ -6,6 +6,7 @@ import type { MockStore } from "./store";
 import {
   accountStories,
   deleteStory,
+  hideStoryAd,
   markSeen,
   replyToStory,
   sponsoredPostId,
@@ -22,12 +23,38 @@ describe("tray", () => {
   it("a viewer with no story gets no own ring; followed designers lead live then unseen", () => {
     const tray = storyTray(store, "kiki.adeyemi");
     expect(tray.some((i) => i.own)).toBe(false);
-    expect(tray.map((i) => i.account.username)).toEqual([
-      "maisonbisi",
-      "amara.designs",
-    ]);
+    expect(
+      tray.filter((i) => !i.sponsored).map((i) => i.account.username),
+    ).toEqual(["maisonbisi", "amara.designs"]);
     expect(tray[0]!.has_live).toBe(true);
     expect(tray.every((i) => i.unseen)).toBe(true);
+  });
+
+  it("a sponsored group ends a short tray, carries the ad and leaves once hidden", () => {
+    const tray = storyTray(store, "kiki.adeyemi");
+    const ad = tray[tray.length - 1]!;
+    expect(ad.sponsored).toMatchObject({
+      label: "Sponsored",
+      kind: "promoted_post",
+    });
+    expect(ad.sponsored!.media_url).toBeTruthy();
+    expect(ad.sponsored!.advertiser.username).toBe(ad.account.username);
+    hideStoryAd(store, ad.sponsored!.serve_id);
+    expect(storyTray(store, "kiki.adeyemi").some((i) => i.sponsored)).toBe(
+      false,
+    );
+  });
+
+  it("a blocked pair is never served the other's sponsored group", () => {
+    const first = storyTray(store, "kiki.adeyemi").find((i) => i.sponsored)!;
+    const viewer = store.accountByUsername("kiki.adeyemi");
+    const advertiser = store.accountByUsername(first.account.username);
+    store.blocks.add(`${viewer.id}:${advertiser.id}`);
+    expect(
+      storyTray(store, "kiki.adeyemi").some(
+        (i) => i.sponsored?.advertiser.username === first.account.username,
+      ),
+    ).toBe(false);
   });
 
   it("an author with a story gets the own ring first", () => {

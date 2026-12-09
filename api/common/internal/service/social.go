@@ -687,13 +687,17 @@ type BlockSource struct {
 // account is never told, and the row changes nothing the blocker reads
 // (flows/trust-safety.md §3).
 func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
-	return s.as(ctx, p, func(tx pgx.Tx) error {
+	var created string
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
 			return err
 		}
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
+		}
+		if ok, wait := s.Limiter.Take(ctx, "block|"+p.AccountID+"|"+id, 1, ratelimit.Rule{Name: "block_toggle", Max: blockTogglesPerMinute, Window: time.Minute}); !ok {
+			return rateLimited(wait, "Too many changes; try again shortly")
 		}
 		var name, detail string
 		if on {
@@ -716,13 +720,31 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 		if !changed {
 			return nil
 		}
+		created = id
 		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
+	if err == nil && created != "" {
+		// Both sides' sockets ask again about their live rooms; nothing is closed and nothing is shown to either person.
+		// One signal per blocker and target pair every few seconds (a new pair always signals); the rooms are also rechecked on api/realtime's own timer.
+		if g, ok := s.Pings.(Rechecker); ok {
+			if ok, _ := s.Limiter.Take(ctx, "recheck|"+p.AccountID+"|"+created, 1, ratelimit.Rule{Name: "block_recheck", Max: 1, Window: blockRecheckGap}); ok {
+				g.Recheck(ctx, []string{p.AccountID, created})
+			}
+		}
+	}
+	return err
 }
 
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as
 // reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
 const blockSignalsPerHour = reportsPerHour
+
+// blockTogglesPerMinute bounds how often one person can flip a block on one
+// account, and blockRecheckGap how often a block signals api/realtime for it.
+const (
+	blockTogglesPerMinute = 10
+	blockRecheckGap       = 5 * time.Second
+)
 
 // blockSignal files the staff row for a new block, once while one is open.
 func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName, detail string) error {

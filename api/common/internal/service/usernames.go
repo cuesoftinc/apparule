@@ -13,7 +13,7 @@ var reservedUsernames = map[string]bool{
 	"events": true, "explore": true, "favicon.ico": true, "icon.svg": true, "live": true,
 	"llms.txt": true, "manifest.webmanifest": true, "measure": true, "messages": true, "models": true, "notifications": true,
 	"orders": true, "press": true, "profile": true, "reels": true, "review": true, "robots.txt": true,
-	"settings": true, "signin": true, "sitemap.xml": true, "studio": true, "support": true, "tickets": true, "vault": true,
+	"settings": true, "signin": true, "sitemap.xml": true, "stories": true, "studio": true, "support": true, "tickets": true, "vault": true,
 }
 
 // usernameReserved reports whether name is an app page's or a root route's name, in any case.

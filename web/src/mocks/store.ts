@@ -35,6 +35,7 @@ import type {
   Review,
   ReviewPage,
   ReviewStatus,
+  UnderReviewItem,
   StaffDispute,
   ThreadMessage,
   UserSummary,
@@ -2966,14 +2967,53 @@ export class MockStore {
 
   messagesFor(orderId: string, username: string): ThreadMessage[] {
     this.order(orderId, username); // party check
+    const thread = this.messages
+      .filter((m) => m.request_id === orderId)
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+      );
     return deepClone(
-      this.messages
-        .filter((m) => m.request_id === orderId)
-        .sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-        ),
+      thread.map((m) => {
+        const quoted = m.reply_to_id
+          ? thread.find((q) => q.id === m.reply_to_id)
+          : undefined;
+        return quoted
+          ? { ...m, reply_to: this.threadQuote(quoted, orderId) }
+          : m;
+      }),
     );
+  }
+
+  /** The quote a reply carries: the text, else "Photo" or "N photos", and who wrote it. */
+  private threadQuote(
+    quoted: ThreadMessage,
+    orderId: string,
+  ): NonNullable<ThreadMessage["reply_to"]> {
+    const order = this.orders.find((o) => o.id === orderId)!;
+    const author =
+      quoted.author_id === order.designer.id
+        ? this.accounts.find((a) => a.username === order.designer.username)
+        : this.accounts.find((a) => a.id === quoted.author_id);
+    const photos = quoted.attachments?.length ?? (quoted.image_url ? 1 : 0);
+    const text =
+      quoted.body.length > 120 ? `${quoted.body.slice(0, 120)}…` : quoted.body;
+    return {
+      id: quoted.id,
+      ...(author
+        ? {
+            sender: {
+              id: author.id,
+              username: author.username,
+              display_name: author.display_name,
+              avatar_url: author.avatar_url,
+            },
+          }
+        : {}),
+      kind: photos > 0 ? "image" : "text",
+      preview: text || (photos > 1 ? `${photos} photos` : "Photo"),
+      deleted: false,
+    };
   }
 
   addMessage(
@@ -2981,12 +3021,33 @@ export class MockStore {
     username: string,
     body: string,
     imageUrl: string | null,
+    extra: { mediaIds?: string[]; replyToId?: string | null } = {},
   ): ThreadMessage {
     this.order(orderId, username); // party check
-    if (!body || body.length > 1000) {
+    const mediaIds =
+      extra.mediaIds && extra.mediaIds.length > 0 ? extra.mediaIds : [];
+    if (
+      mediaIds.length > 10 ||
+      new Set(mediaIds).size !== mediaIds.length ||
+      (mediaIds.length === 0 && !body) ||
+      body.length > 1000
+    ) {
       throw new MockApiError(
         "validation_failed",
         "Message body must be 1-1000 characters",
+        422,
+      );
+    }
+    for (const mediaId of mediaIds) this.getMedia(mediaId);
+    if (
+      extra.replyToId &&
+      !this.messages.some(
+        (m) => m.id === extra.replyToId && m.request_id === orderId,
+      )
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can only reply to a message in this thread",
         422,
       );
     }
@@ -3000,7 +3061,16 @@ export class MockStore {
       request_id: orderId,
       author_id: authorIsDesigner ? designer.id : account.id,
       body,
-      image_url: imageUrl,
+      image_url: mediaIds[0] ? `/api/mock/v1/media/${mediaIds[0]}` : imageUrl,
+      ...(mediaIds.length > 0
+        ? {
+            attachments: mediaIds.map((mediaId) => ({
+              id: mediaId,
+              url: `/api/mock/v1/media/${mediaId}`,
+            })),
+          }
+        : {}),
+      reply_to_id: extra.replyToId ?? null,
       created_at: new Date().toISOString(),
     };
     this.messages.push(message);
@@ -3017,7 +3087,10 @@ export class MockStore {
         created_at: new Date(Date.now() + 1).toISOString(),
       });
     }
-    return deepClone(message);
+    const [saved] = this.messagesFor(orderId, username).filter(
+      (m) => m.id === message.id,
+    );
+    return deepClone(saved ?? message);
   }
 
   // -- notifications --------------------------------------------------------
@@ -3589,6 +3662,28 @@ export class MockStore {
       throw new MockApiError("forbidden", "Only the owner can see this", 403);
     }
     return deepClone(row.review);
+  }
+
+  /** The caller's own held items, as GET /me/under-review lists them. */
+  underReviewItems(username: string): UnderReviewItem[] {
+    return this.reviews
+      .filter((r) => r.owner === username)
+      .map((r) => ({
+        id: r.review.post_id,
+        kind: r.review.kind ?? "post",
+        title: r.review.caption,
+        posted_at: r.review.created_at,
+        thumb_url: r.review.thumb_url,
+        step: r.review.step,
+        steps: r.review.steps,
+      }));
+  }
+
+  /** One held item of the caller's; not_found for anyone else's. */
+  underReviewItem(username: string, id: string): UnderReviewItem {
+    const item = this.underReviewItems(username).find((i) => i.id === id);
+    if (!item) throw new MockApiError("not_found", "Not found", 404);
+    return item;
   }
 
   /** Staff: orders under dispute with the payment held on each. */

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import type { CustomsItem, ShippingGarment, ShippingParcel } from "@/models";
 import { ApiError } from "@/lib/api";
-import { inputToMinor, minorToInput } from "@/lib/format";
+import { currencySymbol, inputToMinor, minorToInput } from "@/lib/format";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -340,8 +340,8 @@ export function CustomsDialog({
                 )}
               </LineField>
               <LineField
-                label={tNow("Declared value ({currency})", {
-                  currency: currency,
+                label={tNow("Declared value ({symbol})", {
+                  symbol: currencySymbol(currency),
                 })}
                 helper="What the pieces are worth in total. It starts at the price you quoted and can’t be more than the price of the order; the parcel is insured at this value."
                 error={errors[key("declared_cents")]}

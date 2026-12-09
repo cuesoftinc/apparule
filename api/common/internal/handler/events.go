@@ -189,3 +189,19 @@ func (h *Handlers) UpdateFashionWeek(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.UpdateFashionWeek(r.Context(), principal(r), r.PathValue("id"), in)
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+func (h *Handlers) SetFashionWeekPicture(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		MediaID string `json:"media_id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SetFashionWeekPicture(r.Context(), principal(r), r.PathValue("id"), r.PathValue("kind"), in.MediaID)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClearFashionWeekPicture(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.ClearFashionWeekPicture(r.Context(), principal(r), r.PathValue("id"), r.PathValue("kind"))
+	h.respond(w, r, http.StatusOK, out, err)
+}

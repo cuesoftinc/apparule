@@ -10,6 +10,7 @@ import type {
   EventStatus,
   EventWrite,
   FashionWeek,
+  FashionWeekPicture,
   LiveComment,
   LiveHome,
   LiveIngest,
@@ -429,6 +430,23 @@ function seedEvents(now: number): StoredEvent[] {
   }
   return events;
 }
+
+/** The strip of a week's page (R55): the API sends only the filled slots, in order. */
+const WEEK_PICTURES: Record<string, FashionWeekPicture[] | undefined> = {
+  "africa-fashion-week-nigeria": [
+    { kind: "runway", url: COVER.show },
+    { kind: "front_row", url: COVER.nigeria },
+    { kind: "pit", url: COVER.edo },
+    {
+      kind: "backstage",
+      url: "/landing/fashion-weeks/accra-fashion-week.webp",
+    },
+  ],
+  "accra-fashion-week": [
+    { kind: "runway", url: "/landing/fashion-weeks/accra-fashion-week.webp" },
+    { kind: "backstage", url: COVER.show },
+  ],
+};
 
 function seedWeeks(now: number): FashionWeek[] {
   const ymd = (ms: number) => iso(ms).slice(0, 10);
@@ -1779,6 +1797,7 @@ export class LiveStore {
       ...JSON.parse(JSON.stringify(week)),
       runway_count: runways.length,
       event_count: events.length,
+      pictures: WEEK_PICTURES[slug],
       events,
       runways,
     };

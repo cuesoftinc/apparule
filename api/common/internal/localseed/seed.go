@@ -1035,7 +1035,7 @@ func (r *run) createOrder(tx pgx.Tx, customer string, plan orderPlan, st *postSt
 		if fromDesigner {
 			author = designerAccount
 		}
-		mid, _, err := repository.InsertMessage(r.ctx, tx, id, author, fromDesigner, m.Body, nil)
+		mid, _, err := repository.InsertMessage(r.ctx, tx, repository.NewThreadMessage{RequestID: id, AuthorAccountID: author, ByDesigner: fromDesigner, Body: m.Body})
 		if err != nil {
 			return "", err
 		}

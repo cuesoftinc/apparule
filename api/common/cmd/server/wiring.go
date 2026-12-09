@@ -91,6 +91,8 @@ func assembleSettle(in settleParts) *settleWiring {
 			return cfg.Wake.Segmentation
 		case kafka.EventTryOnRenderRequested, kafka.EventTryOnGarmentRequested:
 			return cfg.Wake.TryOn
+		case kafka.EventMediaTranscodeRequested:
+			return cfg.Wake.Media
 		}
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}

@@ -156,6 +156,15 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Uri.parse(json['url'] as String);
   }
 
+  @override
+  Future<Uri> connectDashboardLink() async {
+    final json = (await _dio.post<Map<String, dynamic>>(
+      '$_payoutPath/connect/dashboard',
+      data: <String, Object?>{},
+    )).data!;
+    return Uri.parse(json['url'] as String);
+  }
+
   /// Polls the payout account until it leaves `pending` or carries a
   /// refusal reason.
   Future<Map<String, dynamic>> _settled() async {

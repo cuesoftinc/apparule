@@ -32,6 +32,10 @@ export class TradeStore {
   press = new Map<string, PressProfile>();
   buyers = new Map<string, BuyerProfile>();
   kits = new Map<string, PressKit>();
+  lookPrices = new Map<
+    string,
+    { price_minor: number; currency: string; min_units: number }
+  >();
   terms = new Map<string, WholesaleTerms>();
   accreditations: (Accreditation & { press_username: string; host: string })[] =
     [];
@@ -42,6 +46,17 @@ export class TradeStore {
   private n = 0;
   private id(prefix: string) {
     return `${prefix}-${(this.n += 1)}`;
+  }
+
+  /** A kit the actor can edit: their own, or an event's when they host. */
+  private kitById(actor: string, id: string): PressKit {
+    const own = this.kits.get(actor);
+    if (own?.id === id) return own;
+    const event = [...this.kits.entries()].find(
+      ([key, kit]) => key.startsWith("event:") && kit.id === id,
+    );
+    if (event && actor === "kiki.adeyemi") return event[1];
+    throw new MockApiError("not_found", "Not found", 404);
   }
 
   private need(username: string, role: "press" | "buyer") {
@@ -255,10 +270,48 @@ export class TradeStore {
         throw new MockApiError("not_found", "Not found", 404);
       return ok(kit);
     }
+    if ((r = m(/^events\/([^/]+)\/press-kit$/))) {
+      const key = `event:${r[1]}`;
+      const host = actor === "kiki.adeyemi";
+      if (method === "PUT") {
+        if (!host) throw new MockApiError("forbidden", "Hosts only", 403);
+        const kit: PressKit = {
+          id: this.kits.get(key)?.id ?? this.id("kit"),
+          published: Boolean(body.published),
+          bio: String(body.bio ?? ""),
+          contact: {
+            name: String(body.contact_name ?? ""),
+            email: String(body.contact_email ?? ""),
+            phone: String(body.contact_phone ?? ""),
+          },
+          contact_held: false,
+          images: this.kits.get(key)?.images ?? [],
+          can_edit: true,
+        };
+        this.kits.set(key, kit);
+        return ok(kit);
+      }
+      if (method === "GET") {
+        let kit = this.kits.get(key);
+        if (!kit && host) {
+          kit = {
+            id: this.id("kit"),
+            published: false,
+            bio: "",
+            contact: null,
+            contact_held: false,
+            images: [],
+            can_edit: true,
+          };
+          this.kits.set(key, kit);
+        }
+        if (!kit || (!kit.published && !host))
+          throw new MockApiError("not_found", "Not found", 404);
+        return ok({ ...kit, can_edit: host });
+      }
+    }
     if ((r = m(/^press-kits\/([^/]+)\/images$/)) && method === "POST") {
-      const kit = this.kits.get(actor);
-      if (!kit || kit.id !== r[1])
-        throw new MockApiError("not_found", "Not found", 404);
+      const kit = this.kitById(actor, r[1]);
       const image = {
         id: this.id("img"),
         caption: String(body.caption ?? ""),
@@ -271,9 +324,7 @@ export class TradeStore {
       (r = m(/^press-kits\/([^/]+)\/images\/([^/]+)$/)) &&
       method === "DELETE"
     ) {
-      const kit = this.kits.get(actor);
-      if (!kit || kit.id !== r[1])
-        throw new MockApiError("not_found", "Not found", 404);
+      const kit = this.kitById(actor, r[1]);
       kit.images = kit.images.filter((i) => i.id !== r![2]);
       return ok(undefined, 204);
     }
@@ -322,12 +373,46 @@ export class TradeStore {
         next_cursor: null,
       });
     }
+    if ((r = m(/^me\/wholesale\/looks\/([^/]+)$/))) {
+      if (method === "PUT") {
+        const price = Number(body.price_minor);
+        const units = Number(body.min_units);
+        if (
+          !(price > 0) ||
+          !(units >= 1) ||
+          !/^[A-Z]{3}$/.test(String(body.currency))
+        ) {
+          throw new MockApiError("validation_failed", "Invalid price", 422);
+        }
+        this.lookPrices.set(`${actor}:${r[1]}`, {
+          price_minor: price,
+          currency: String(body.currency),
+          min_units: units,
+        });
+        return ok({ post_id: r[1], visible: true });
+      }
+      if (method === "DELETE") {
+        this.lookPrices.delete(`${actor}:${r[1]}`);
+        return ok(undefined, 204);
+      }
+    }
     if (path === "me/wholesale") {
       if (method === "GET") {
-        return ok({
-          terms: this.terms.get(actor) ?? defaultTerms(),
-          looks: [],
+        const looks = [
+          { post_id: "look-1", caption: "Ankara Wrap Dress" },
+          { post_id: "look-2", caption: "Aso Oke Set" },
+        ].map((look) => {
+          const price = this.lookPrices.get(`${actor}:${look.post_id}`);
+          return {
+            ...look,
+            image_url: null,
+            price_minor: price?.price_minor ?? null,
+            currency: price?.currency ?? this.terms.get(actor)?.currency ?? "",
+            min_units: price?.min_units ?? 1,
+            visible: Boolean(price),
+          };
         });
+        return ok({ terms: this.terms.get(actor) ?? defaultTerms(), looks });
       }
       if (method === "PUT") {
         const t = { ...defaultTerms(), ...(body as Partial<WholesaleTerms>) };

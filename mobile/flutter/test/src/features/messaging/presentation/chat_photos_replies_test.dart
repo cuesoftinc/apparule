@@ -17,7 +17,7 @@ const String _line =
 void main() {
   late ConversationRepositoryFake repo;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {String id = 'conv-obi'}) async {
     tester.view
       ..physicalSize = const Size(393, 852)
       ..devicePixelRatio = 1;
@@ -25,7 +25,7 @@ void main() {
     repo = ConversationRepositoryFake();
     await tester.pumpApp(
       reducedMotion: true,
-      const ChatScreen(id: 'conv-obi'),
+      ChatScreen(id: id),
       conversationRepository: repo,
       mediaPickerService: MediaPickerServiceFake(),
     );
@@ -101,5 +101,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Replying to'), findsNothing);
     expect(find.byType(MessageBubble), findsWidgets);
+  });
+
+  testWidgets('an order thread takes photos and replies like a chat', (
+    tester,
+  ) async {
+    await open(tester, id: 'conv-order-1042');
+    expect(find.bySemanticsLabel('Photos'), findsOneWidget);
+    expect(find.bySemanticsLabel('Camera'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Photos'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Remove Photo'), findsNWidgets(3));
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Open Photo'), findsNWidgets(3));
+
+    await tester.drag(find.text('Quote sent, ₦45,000'), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Replying to'), findsOneWidget);
   });
 }

@@ -9,11 +9,15 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
+const me = vi.hoisted(() => ({
+  account: { id: "kiki", username: "kiki.adeyemi" } as Record<string, unknown>,
+}));
 vi.mock("@/auth/AuthContext", () => ({
-  useAuth: () => ({
-    status: "signed_in",
-    account: { id: "kiki", username: "kiki.adeyemi" },
-  }),
+  useAuth: () => ({ status: "signed_in", account: me.account }),
+}));
+const askReview = vi.hoisted(() => vi.fn());
+vi.mock("@/models/repositories/moderation-repo", () => ({
+  moderationRepo: { askRestrictionReview: askReview },
 }));
 const showToast = vi.fn();
 vi.mock("../toast-context", () => ({
@@ -33,6 +37,7 @@ vi.mock("@/controllers/use-conversation", () => ({
   useConversation: (...a: unknown[]) => useConversationMock(...a),
 }));
 
+import { hiddenConversations } from "@/lib/hidden-conversations";
 import { ChatPane } from "./ChatPane";
 
 const acc = (id: string, name: string) => ({
@@ -109,6 +114,8 @@ const show = (over: Record<string, unknown> = {}) => {
 };
 
 beforeEach(() => {
+  me.account = { id: "kiki", username: "kiki.adeyemi" };
+  askReview.mockReset();
   useConversationMock.mockReset();
   push.mockReset();
   showToast.mockReset();
@@ -124,6 +131,30 @@ describe("ChatPane", () => {
     expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
+  });
+
+  it("a restricted account reads but cannot write, and can ask for a review", async () => {
+    me.account = {
+      id: "kiki",
+      username: "kiki.adeyemi",
+      messaging_restricted_until: "2999-01-01T00:00:00Z",
+    };
+    askReview.mockResolvedValue(undefined);
+    show();
+    expect(screen.getByTestId("messaging-restricted")).toBeInTheDocument();
+    expect(screen.getByTestId("restricted-composer")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ask for Review" }),
+    );
+    expect(askReview).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "We will take another look and tell you what we decide.",
+        }),
+      ),
+    );
   });
 
   it("sends from the composer", async () => {
@@ -282,10 +313,26 @@ describe("ChatPane", () => {
     await userEvent.click(
       screen.getAllByRole("button", { name: "Message options" })[0]!,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    // The menu's Reply is the last: each bubble also carries its own Reply control.
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Reply" }).at(-1)!,
+    );
     expect(screen.getByTestId("reply-chip")).toHaveTextContent(
       "Replying to Nneka Obi",
     );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "Yes{Enter}",
+    );
+    expect(c.send).toHaveBeenCalledWith("Yes", "1", []);
+  });
+
+  it("each bubble has a Reply control that quotes it, for the keyboard", async () => {
+    const c = show();
+    const first = screen.getAllByRole("button", { name: "Reply" })[0]!;
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByTestId("reply-chip")).toBeInTheDocument();
     await userEvent.type(
       screen.getByRole("textbox", { name: "Message" }),
       "Yes{Enter}",
@@ -348,6 +395,18 @@ describe("ChatPane", () => {
     expect(screen.getByTestId("report-dialog")).toHaveTextContent(
       "Report Conversation",
     );
+  });
+
+  it("Delete Conversation in the header menu hides a direct chat for the session", async () => {
+    window.sessionStorage.clear();
+    push.mockClear();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete Conversation" }),
+    );
+    expect(hiddenConversations().has("c1")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/dashboard/messages");
   });
 
   it("chosen photos and the reply target go to send", async () => {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -26,6 +27,41 @@ type fakeConnect struct {
 	links    []string
 	account  service.ConnectAccount
 	failLink bool
+	// Closing: funds is what HasBalance says; deleteErr and rejectErr fail those calls; calls records them.
+	funds                bool
+	deleteErr, rejectErr error
+	calls                []string
+	dashboard            error
+}
+
+func (f *fakeConnect) LoginLink(_ context.Context, id string) (*model.DashboardLink, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.dashboard != nil {
+		return nil, f.dashboard
+	}
+	return &model.DashboardLink{URL: "https://connect.stripe.test/express/" + id}, nil
+}
+
+func (f *fakeConnect) HasBalance(_ context.Context, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "balance "+id)
+	return f.funds, nil
+}
+
+func (f *fakeConnect) Delete(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "delete "+id)
+	return f.deleteErr
+}
+
+func (f *fakeConnect) Reject(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "reject "+id)
+	return f.rejectErr
 }
 
 func (f *fakeConnect) CreateAccount(_ context.Context, designerID, country, _ string) (*service.ConnectAccount, error) {
@@ -202,6 +238,198 @@ func TestConnectClientSendsStripesRequests(t *testing.T) {
 		"accounts type=express country=GB transfers=true key=true auth=Bearer sk_test_orders",
 		"links account=acct_real_1 type=account_onboarding return=https://apparule.test/dashboard/settings/payout?connect=return refresh=https://apparule.test/dashboard/settings/payout?connect=refresh",
 	}
+	if !reflect.DeepEqual(seen, want) {
+		t.Fatalf("requests:\n%v\nwant\n%v", seen, want)
+	}
+}
+
+func accountUpdated(id string, active bool) string {
+	caps := "inactive"
+	if active {
+		caps = "active"
+	}
+	return fmt.Sprintf(`{"id":%q,"type":"account.updated","account":"acct_test_1","data":{"object":{"id":"acct_test_1","details_submitted":true,"payouts_enabled":%t,"capabilities":{"transfers":%q},"requirements":{"currently_due":[],"past_due":[]}}}}`, id, active, caps)
+}
+
+// The designer is told once, when payouts turn on: not on a repeat event, and
+// not while the account is still being checked.
+func TestConnectTellsTheDesignerWhenPayoutsTurnOn(t *testing.T) {
+	e, _ := stripeOrders(t)
+	fake := &fakeConnect{}
+	e.s.Connect = fake
+	ctx := context.Background()
+	us := designerIn(t, e, "connect-notify", "US")
+	if _, err := e.s.StartConnectOnboarding(ctx, us, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	send := func(event string) {
+		t.Helper()
+		if err := e.s.ReceiveStripeWebhook(ctx, []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ready := func() (n int) {
+		for _, m := range e.outbox(t, kafka.EventNotificationsCreated) {
+			if m["kind"] == "payout_ready" && m["account_id"] == us.AccountID {
+				ref, _ := m["ref"].(map[string]any)
+				recipient, _ := m["recipient"].(map[string]any)
+				if ref["kind"] != "account" || recipient["email"] != "connect-notify@example.com" {
+					t.Fatalf("notification %v", m)
+				}
+				n++
+			}
+		}
+		return n
+	}
+	send(accountUpdated("evt_n_1", false))
+	if n := ready(); n != 0 {
+		t.Fatalf("told before payouts were on: %d", n)
+	}
+	send(accountUpdated("evt_n_2", true))
+	if n := ready(); n != 1 {
+		t.Fatalf("told %d times when payouts turned on", n)
+	}
+	send(accountUpdated("evt_n_3", true))
+	if n := ready(); n != 0 {
+		t.Fatalf("told again by a repeat event: %d", n)
+	}
+	// The row the activity sheet lists.
+	var rows int
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'payout_ready'`, us.AccountID).Scan(&rows)
+	})
+	if rows != 1 {
+		t.Fatalf("%d activity rows", rows)
+	}
+}
+
+func TestConnectDashboardLink(t *testing.T) {
+	e, _ := stripeOrders(t)
+	fake := &fakeConnect{}
+	e.s.Connect = fake
+	ctx := context.Background()
+	us := designerIn(t, e, "connect-dash", "US")
+	if _, err := e.s.ConnectDashboardLink(ctx, us); code(err) != "connect_not_started" {
+		t.Fatalf("before an account exists: %v", err)
+	}
+	if _, err := e.s.StartConnectOnboarding(ctx, us, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	link, err := e.s.ConnectDashboardLink(ctx, us)
+	if err != nil || link.URL != "https://connect.stripe.test/express/acct_test_1" {
+		t.Fatalf("link %+v %v", link, err)
+	}
+	fake.dashboard = &service.StripeStatusError{Status: 400}
+	if _, err := e.s.ConnectDashboardLink(ctx, us); code(err) != "dashboard_unavailable" {
+		t.Fatalf("before onboarding is done: %v", err)
+	}
+	fake.dashboard = fmt.Errorf("down")
+	if _, err := e.s.ConnectDashboardLink(ctx, us); code(err) != "provider_unavailable" {
+		t.Fatalf("Stripe down: %v", err)
+	}
+}
+
+// A designer's Stripe account goes with the Apparule account: deleted when
+// empty, rejected when Stripe will not delete it, let go when it holds funds,
+// and the account waits for the next sweep when Stripe cannot be told.
+func TestConnectAccountIsClosedWhenTheDesignerDeletesTheirAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		funds     bool
+		deleteErr error
+		outcome   string
+		calls     string
+	}{
+		{"empty is deleted", false, nil, "deleted", "balance acct_test_1,delete acct_test_1"},
+		{"refused deletion is rejected", false, &service.StripeStatusError{Status: 400}, "rejected", "balance acct_test_1,delete acct_test_1,reject acct_test_1"},
+		{"funds are let go", true, nil, "detached", "balance acct_test_1"},
+		{"already gone", false, &service.StripeStatusError{Status: 404}, "absent", "balance acct_test_1,delete acct_test_1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := signinSetup(t)
+			e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+			e.s.Config.Ads.PublicWebURL = "https://apparule.test"
+			fake := &fakeConnect{funds: tc.funds, deleteErr: tc.deleteErr}
+			e.s.Connect = fake
+			p := designerIn(t, e.env, "connect-close", "GB")
+			if _, err := e.s.StartConnectOnboarding(context.Background(), p, "", ""); err != nil {
+				t.Fatal(err)
+			}
+			e.deleteAndAge(t, p)
+			if err := e.sweeper().Retention(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(fake.calls, ","); got != tc.calls {
+				t.Fatalf("calls %q, want %q", got, tc.calls)
+			}
+			if n := e.one(t, `SELECT count(*) FROM designer_profile WHERE stripe_account_id IS NOT NULL`); n != 0 {
+				t.Fatalf("%d profiles still name a Stripe account", n)
+			}
+			if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1 AND display_name <> 'Deleted user'`, p.AccountID); n != 0 {
+				t.Fatalf("the account was not purged (%s)", tc.outcome)
+			}
+		})
+	}
+}
+
+func TestConnectAccountHoldsTheDeletionWhileStripeCannotBeTold(t *testing.T) {
+	e := signinSetup(t)
+	e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+	e.s.Config.Ads.PublicWebURL = "https://apparule.test"
+	fake := &fakeConnect{deleteErr: fmt.Errorf("Stripe request failed")}
+	e.s.Connect = fake
+	ctx := context.Background()
+	p := designerIn(t, e.env, "connect-held", "GB")
+	if _, err := e.s.StartConnectOnboarding(ctx, p, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	e.deleteAndAge(t, p)
+	if err := e.sweeper().Retention(ctx); err == nil {
+		t.Fatal("a sweep that could not close the Stripe account reported success")
+	}
+	if n := e.one(t, `SELECT count(*) FROM designer_profile WHERE stripe_account_id = 'acct_test_1'`); n != 1 {
+		t.Fatal("the reference to the Stripe account was lost while Stripe was unreachable")
+	}
+	if n := e.one(t, `SELECT count(*) FROM account WHERE id = $1`, p.AccountID); n != 1 {
+		t.Fatal("the account was purged before its Stripe account was closed")
+	}
+	fake.deleteErr = nil
+	if err := e.sweeper().Retention(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.one(t, `SELECT count(*) FROM designer_profile WHERE stripe_account_id IS NOT NULL`); n != 0 {
+		t.Fatal("the next sweep did not close it")
+	}
+}
+
+// The real client reads the connected account's own balance, deletes with
+// DELETE, and asks for a login link and a rejection the way Stripe documents.
+func TestConnectClientClosesAsStripeDocuments(t *testing.T) {
+	e, _ := stripeOrders(t)
+	var seen []string
+	e.s.StripeHTTPClient = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		form := url.Values{}
+		if r.Body != nil {
+			b, _ := io.ReadAll(r.Body)
+			form, _ = url.ParseQuery(string(b))
+		}
+		reply := `{}`
+		switch {
+		case r.URL.Path == "/v1/balance":
+			reply = `{"available":[{"amount":0,"currency":"gbp"}],"pending":[{"amount":0,"currency":"gbp"}]}`
+		case r.Method == http.MethodDelete:
+			reply = `{"id":"acct_x","deleted":true}`
+		case strings.HasSuffix(r.URL.Path, "/login_links"):
+			reply = `{"url":"https://connect.stripe.test/express/x"}`
+		}
+		seen = append(seen, fmt.Sprintf("%s %s as=%q reason=%q", r.Method, r.URL.Path, r.Header.Get("Stripe-Account"), form.Get("reason")))
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(reply)), Request: r}, nil
+	})}
+	ctx := context.Background()
+	if _, err := e.s.CloseConnectAccount(ctx, "acct_x"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`GET /v1/balance as="acct_x" reason=""`, `DELETE /v1/accounts/acct_x as="" reason=""`}
 	if !reflect.DeepEqual(seen, want) {
 		t.Fatalf("requests:\n%v\nwant\n%v", seen, want)
 	}

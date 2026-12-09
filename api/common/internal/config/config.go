@@ -66,6 +66,9 @@ type Config struct {
 	// SettleInvokerEmails are the other service accounts (uploads) that may
 	// call POST /internal/settle, on top of the scheduler's.
 	SettleInvokerEmails []string
+	// RealtimeInvokerEmail is api/realtime's service account, the only caller of
+	// POST /internal/realtime/audience; unset fails the route closed.
+	RealtimeInvokerEmail string
 
 	// OnCloudRun is true where CPU is allocated only while a request runs
 	// (S-14): nothing publishes or consumes in the background there.
@@ -191,6 +194,8 @@ type Wake struct {
 	Live string
 	// TryOn is the try on worker, which consumes the try on requests and sleeps between them.
 	TryOn string
+	// Media is api/media, settled after common publishes a transcode request for it.
+	Media string
 }
 
 type Redis struct {
@@ -352,6 +357,7 @@ func Load() (*Config, error) {
 		SchedulerAudience:     strings.TrimRight(strings.TrimSpace(os.Getenv("SCHEDULER_AUDIENCE")), "/"),
 		SchedulerInvokerEmail: strings.TrimSpace(os.Getenv("SCHEDULER_INVOKER_EMAIL")),
 		SettleInvokerEmails:   split(os.Getenv("SETTLE_INVOKERS")),
+		RealtimeInvokerEmail:  strings.TrimSpace(os.Getenv("REALTIME_INVOKER")),
 		OnCloudRun:            os.Getenv("K_SERVICE") != "",
 		Kafka: Kafka{
 			Brokers:  split(need("KAFKA_BROKERS")),
@@ -383,6 +389,7 @@ func Load() (*Config, error) {
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
 			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
 			TryOn:        strings.TrimSpace(os.Getenv("WAKE_TRYON_URL")),
+			Media:        strings.TrimSpace(os.Getenv("WAKE_MEDIA_URL")),
 		},
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),

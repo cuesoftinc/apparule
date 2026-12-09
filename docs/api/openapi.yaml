@@ -474,11 +474,11 @@ paths:
   /api/v1/requests/{id}/dispute:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/messages:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message (<=1000 chars); image_url names an attachment uploaded through /attachments/tickets", requestBody: { content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] } } } } } }, responses: { "201": { description: Message } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message } } }
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: Thread, responses: { "200": { description: Page } } }
 
   /api/v1/requests/{id}/attachments/tickets:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Reserve a thread attachment upload (parties only), responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Reserve thread photo uploads (parties only): body {count} 1 to 10, default 1", responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
   /api/v1/media/tickets:
     post:
       tags: ["social", "stories", "reels"]
@@ -529,6 +529,16 @@ paths:
         "422": { description: "payout_country_missing | payout_route_not_stripe (details.route is paystack or none) | validation_failed (a return address off the web app)" }
         "502": { description: "provider_unavailable: Stripe could not be reached" }
         "503": { description: "payouts_unavailable: Stripe is not switched on (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)" }
+  /api/v1/designer/payout-account/connect/dashboard:
+    post:
+      tags: [designer]
+      summary: "A one-time link into the designer's Stripe Express dashboard (balance, payouts, bank details); needs an account from the connect call above"
+      responses:
+        "200": { description: "One-time dashboard link", content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string, format: uri } } } } } }
+        "403": { description: "designer_profile_required | payouts_unavailable (the store review account)" }
+        "409": { description: "connect_not_started (no account yet) | dashboard_unavailable (Stripe will not issue one until onboarding is done)" }
+        "502": { description: "provider_unavailable: Stripe could not be reached" }
+        "503": { description: "payouts_unavailable: Stripe is not switched on" }
   /api/v1/designer/payout-account/resolve:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:
@@ -1234,6 +1244,27 @@ paths:
         "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
         "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/staff/fashion-weeks/{id}/pictures/{kind}:
+    put:
+      tags: ["events"]
+      summary: "Staff fill one slot of the week's picture strip with an event_cover upload"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["runway", "front_row", "pit", "backstage"]}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid"}}}}}}
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["events"]
+      summary: "Staff empty one slot of the picture strip"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["runway", "front_row", "pit", "backstage"]}}]
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/rate-card:
     get:
       tags: ["ads"]
@@ -1798,7 +1829,7 @@ components:
     Rsvp: {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["going", "interested"]}, "remind": {"type": "boolean", "default": true}}}
     Attendee: {"type": "object", "required": ["account", "state", "created_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["going", "interested"]}, "created_at": {"type": "string", "format": "date-time"}, "followed": {"type": "boolean", "description": "the host follows this designer"}, "city": {"type": "string", "description": "where the person says they live"}}}
     AttendeePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Attendee"}}, "next_cursor": {"type": ["string", "null"]}}}
-    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "cover_url": {"type": ["string", "null"], "description": "signed picture of the week"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
+    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "cover_url": {"type": ["string", "null"], "description": "signed picture of the week"}, "pictures": {"type": "array", "description": "the strip under the caption (R55), in order; only filled slots appear; single-week read only", "items": {"type": "object", "required": ["kind", "url"], "properties": {"kind": {"enum": ["runway", "front_row", "pit", "backstage"]}, "url": {"type": "string", "description": "signed"}}}}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
     FashionWeekWrite: {"type": "object", "required": ["slug", "name", "city", "country", "starts_on", "ends_on", "source_url"], "properties": {"slug": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string", "format": "uri"}, "cover_media_id": {"type": "string", "format": "uuid", "description": "an event_cover upload by the staff member"}}}
     AdAudience: {"type": "object", "description": "Targeting is a rule, never a list of people; the age band is fixed to 18 and over (D78). interests needs style_tags or regions (422 audience_invalid).", "required": ["kind"], "properties": {"kind": {"enum": ["everyone", "followers", "interests"]}, "regions": {"type": "array", "items": {"type": "object", "required": ["country"], "properties": {"country": {"type": "string", "description": "ISO 3166-1 alpha-2"}, "state": {"type": "string"}, "city": {"type": "string"}}}}, "style_tags": {"type": "array", "items": {"type": "string"}}}}
     AdCreative: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["promoted_post", "story_ad"]}, "post_id": {"type": "string", "format": "uuid", "description": "promoted_post: an own post or Reel"}, "media_id": {"type": "string", "format": "uuid", "description": "story_ad: a media batch item of kind ad_creative"}, "media_url": {"type": "string", "description": "story_ad: a signed URL of the picture, on reads only"}, "headline": {"type": "string", "maxLength": 40}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "review_state": {"enum": ["pending", "approved", "rejected"]}, "rejection_reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}

@@ -92,6 +92,8 @@ export const messagesRepo = {
     id: string,
     files: File[],
     onSafetyCheckStarting?: () => void,
+    /** An order thread takes its photos through the order's own ticket. */
+    scope: "conversations" | "requests" = "conversations",
   ): Promise<string[]> => {
     if (env.testMode) {
       const ids: string[] = [];
@@ -108,7 +110,7 @@ export const messagesRepo = {
       return ids;
     }
     const batch = await apiFetch<AttachmentBatch>(
-      `/v1/conversations/${enc(id)}/attachments/tickets`,
+      `/v1/${scope}/${enc(id)}/attachments/tickets`,
       { method: "POST", json: { count: files.length } },
     );
     const upload = batch.upload!;
@@ -137,6 +139,20 @@ export const messagesRepo = {
     apiFetch<void>(`/v1/conversations/${enc(id)}/messages/${enc(messageId)}`, {
       method: "DELETE",
     }),
+
+  /** PUT /v1/conversations/{id}/messages/{mid}/reaction — the viewer's one reaction. */
+  react: (id: string, messageId: string, emoji: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "PUT", json: { emoji } },
+    ),
+
+  /** DELETE /v1/conversations/{id}/messages/{mid}/reaction — takes it back. */
+  unreact: (id: string, messageId: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "DELETE" },
+    ),
 
   /** POST /v1/conversations/{id}/read — the monotonic read marker. */
   markRead: (id: string, messageId: string) =>

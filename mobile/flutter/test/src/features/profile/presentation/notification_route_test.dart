@@ -36,6 +36,10 @@ void main() {
         expect(route, isA<EarningsRoute>());
         expect(route, isNot(isA<OrderDetailRoute>()));
       },
+      // Payouts turning on opens the payout screen.
+      NotificationKind.payoutReady: (route) {
+        expect(route, isA<PayoutAccountRoute>());
+      },
       NotificationKind.follow: (route) {
         route as PublicProfileRoute;
         expect(route.username, 'maisonadaora');

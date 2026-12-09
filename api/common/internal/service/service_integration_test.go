@@ -790,7 +790,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 
 	// An attachment moves out of tmp/ with no connection held, and the thread
 	// lists it signed.
-	att, err := e.s.StartAttachment(ctx, customer, order.ID)
+	att, err := e.s.StartAttachment(ctx, customer, order.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -803,7 +803,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("attachment batch: %v %+v", err, attBatch)
 	}
 	attURL := "/api/v1/media/" + attBatch.Items[0].ID
-	msg, err := e.s.AddMessage(ctx, customer, order.ID, "See the sleeve", &attURL)
+	msg, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: "See the sleeve", ImageURL: &attURL})
 	if err != nil || msg.ImageURL == nil || !strings.HasPrefix(*msg.ImageURL, "https://signed.test/apparule/test/attachments/"+order.ID+"/") {
 		t.Fatalf("attachment message: %v %+v", err, msg)
 	}
@@ -818,7 +818,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 
 	// A message whose second transaction fails (the upload row vanished while
 	// the image was copying) leaves no copy behind.
-	att2, err := e.s.StartAttachment(ctx, customer, order.ID)
+	att2, err := e.s.StartAttachment(ctx, customer, order.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -835,7 +835,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 			return err
 		})
 	})
-	if _, err := e.s.AddMessage(ctx, customer, order.ID, "Another", &att2URL); err == nil {
+	if _, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: "Another", ImageURL: &att2URL}); err == nil {
 		t.Fatal("a message naming a vanished upload must fail")
 	}
 	if len(e.store.objects) != before {

@@ -23,6 +23,10 @@ export interface ComposerProps {
   replyingTo?: { name: string; preview: string } | null;
   onCancelReply?: () => void;
   autoFocus?: boolean;
+  /** The field's accessible name; "Message" when not given. */
+  label?: string;
+  /** Called on each keystroke in the field (the typing frame, throttled by the caller). */
+  onTyping?: () => void;
 }
 
 export function Composer({
@@ -32,6 +36,8 @@ export function Composer({
   replyingTo,
   onCancelReply,
   autoFocus = false,
+  label,
+  onTyping,
 }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState("");
@@ -177,11 +183,14 @@ export function Composer({
         <input
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) onTyping?.();
+          }}
           disabled={locked}
           maxLength={1000}
           autoFocus={autoFocus}
-          aria-label={t("Message")}
+          aria-label={label ?? t("Message")}
           placeholder={lockedReason ?? t("Message")}
           className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed"
         />

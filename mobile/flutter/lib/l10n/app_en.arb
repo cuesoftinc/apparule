@@ -1731,6 +1731,10 @@
   "@connectActionUpdate": {
     "description": "Stripe Connect button when Stripe needs more information."
   },
+  "connectActionDashboard": "Open Stripe Dashboard",
+  "@connectActionDashboard": {
+    "description": "Stripe Connect button that opens the designer's Stripe Express dashboard."
+  },
   "connectDone": "Done",
   "@connectDone": {
     "description": "Stripe Connect payouts, the button once the account is active."
@@ -2173,6 +2177,10 @@
   "homeStoryYours": "Your Story",
   "@homeStoryYours": {
     "description": "Story tray: the viewer's own ring."
+  },
+  "homeStorySponsored": "Sponsored",
+  "@homeStorySponsored": {
+    "description": "Story tray: the caption under a sponsored group's ring."
   },
   "homeStoriesEmptyHint": "Follow designers to see their stories here",
   "@homeStoriesEmptyHint": {
@@ -3783,6 +3791,11 @@
     }
   },
   "fashionWeeksNote": "Dates come from each organiser’s public calendar.",
+  "fashionWeekPicturesLabel": "Show Pictures",
+  "fashionWeekPictureRunway": "The Runway",
+  "fashionWeekPictureFrontRow": "Front Row",
+  "fashionWeekPicturePit": "Photographers’ Pit",
+  "fashionWeekPictureBackstage": "Backstage",
   "fashionWeeksEmptyTitle": "No fashion weeks listed yet",
   "fashionWeeksEmptyBody": "We are adding Nigerian and African fashion weeks. Check back soon.",
   "fashionWeeksEmptyAction": "Browse Events",

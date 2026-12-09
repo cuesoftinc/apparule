@@ -27,6 +27,8 @@ export const env = {
    * - the API client targets the in-app mock server (/api/mock).
    */
   testMode,
+  /** Sockets run against the real backend only: never in TEST_MODE or under the test runner. */
+  realtime: !testMode && process.env.NODE_ENV !== "test",
 } as const;
 
 // A production server listens on 8080 itself, so a localhost default there loops back into this proxy.

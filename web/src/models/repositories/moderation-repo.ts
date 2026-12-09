@@ -10,6 +10,7 @@ import type {
   ReviewStatus,
   DisputeOutcome,
   StaffDispute,
+  UnderReviewItem,
 } from "../entities/moderation";
 
 export const moderationRepo = {
@@ -89,7 +90,27 @@ export const moderationRepo = {
       json: { action, ...input },
     }),
 
-  /** GET /api/v1/posts/{id}/review — the owner of a held post only. */
-  reviewStatus: (postId: string) =>
-    apiFetch<ReviewStatus>(`/v1/posts/${postId}/review`),
+  /** POST /api/v1/me/restriction/review — Ask for Review of a messaging restriction. */
+  askRestrictionReview: () =>
+    apiFetch<void>("/v1/me/restriction/review", { method: "POST" }),
+
+  /** GET /api/v1/me/under-review: the caller's own items held for a check. */
+  underReview: () => apiFetch<Page<UnderReviewItem>>("/v1/me/under-review"),
+
+  /** GET /api/v1/me/under-review/{id}: one held item, or not_found for anyone else's. */
+  reviewStatus: async (id: string): Promise<ReviewStatus> => {
+    const item = await apiFetch<UnderReviewItem>(
+      `/v1/me/under-review/${encodeURIComponent(id)}`,
+    );
+    return {
+      post_id: item.id,
+      kind: item.kind,
+      caption: item.title,
+      thumb_url: item.thumb_url,
+      created_at: item.posted_at,
+      step: item.step,
+      steps: item.steps,
+      reason: "",
+    };
+  },
 };

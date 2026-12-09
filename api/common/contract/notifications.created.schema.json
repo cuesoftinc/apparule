@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/notifications.created.schema.json",
   "title": "apparule.notifications.created",
-  "description": "common (outbox) -> commerce, on cuelabs.requests. common wrote a NOTIFICATION row (the source of truth, data-model.md §6.4); commerce delivers it: FCM push for the kinds in order-lifecycle.md §4, a silent push for capture results, Brevo email for money events only, social kinds coalesced. Delivery is best-effort. Key: account id.",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. common wrote a NOTIFICATION row (the source of truth, data-model.md §6.4); commerce delivers it: FCM push for the kinds in order-lifecycle.md §4, a silent push for capture results, Brevo email for money events and payout_ready only, social kinds coalesced. Delivery is best-effort. Key: account id.",
   "type": "object",
   "required": ["notification_id", "account_id", "kind", "created_at", "recipient"],
   "additionalProperties": false,

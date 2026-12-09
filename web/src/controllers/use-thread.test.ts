@@ -5,6 +5,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 const messages = vi.fn();
 const sendMessage = vi.fn();
+const uploadPhotos = vi.fn();
+vi.mock("@/models/repositories/messages-repo", () => ({
+  messagesRepo: { uploadPhotos: (...a: unknown[]) => uploadPhotos(...a) },
+}));
 vi.mock("@/models/repositories/orders-repo", () => ({
   ordersRepo: {
     messages: (...a: unknown[]) => messages(...a),
@@ -26,25 +30,87 @@ const msg = (id: string, author: string, at = Date.now()) => ({
 beforeEach(() => {
   messages.mockReset();
   sendMessage.mockReset();
+  uploadPhotos.mockReset();
 });
 
 describe("useThread", () => {
   it("loads history and appends optimistic sends", async () => {
     const history = msg("m1", "des-a", Date.now() - 60_000);
     messages.mockResolvedValue({ items: [history], next_cursor: null });
-    sendMessage.mockImplementation(async (_id: string, body: string) => {
-      const sent = { ...msg("m2", "acc-kiki"), body };
-      messages.mockResolvedValue({
-        items: [history, sent],
-        next_cursor: null,
-      });
-      return sent;
-    });
+    sendMessage.mockImplementation(
+      async (_id: string, input: { body: string }) => {
+        const sent = { ...msg("m2", "acc-kiki"), body: input.body };
+        messages.mockResolvedValue({
+          items: [history, sent],
+          next_cursor: null,
+        });
+        return sent;
+      },
+    );
     const { result } = renderHook(() => useThread("req-1", "acc-kiki"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(() => result.current.send("hello"));
     expect(result.current.messages.map((m) => m.id)).toContain("m2");
     expect(result.current.typing).toBe(false);
+  });
+
+  it("uploads photos through the order's tickets, then sends them with the reply", async () => {
+    const history = msg("m1", "des-a", Date.now() - 60_000);
+    messages.mockResolvedValue({ items: [history], next_cursor: null });
+    uploadPhotos.mockResolvedValue(["p1", "p2"]);
+    sendMessage.mockImplementation(async () => ({
+      ...msg("m2", "acc-kiki"),
+      body: "",
+      attachments: [
+        { id: "p1", url: "https://x/1" },
+        { id: "p2", url: "https://x/2" },
+      ],
+      reply_to_id: "m1",
+    }));
+    const { result } = renderHook(() => useThread("req-1", "acc-kiki"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const files = [
+      new File(["a"], "a.jpg", { type: "image/jpeg" }),
+      new File(["b"], "b.jpg", { type: "image/jpeg" }),
+    ];
+    await act(() => result.current.send("", files, history));
+    expect(uploadPhotos).toHaveBeenCalledWith(
+      "req-1",
+      files,
+      undefined,
+      "requests",
+    );
+    expect(sendMessage).toHaveBeenCalledWith("req-1", {
+      body: "",
+      mediaIds: ["p1", "p2"],
+      replyToId: "m1",
+    });
+    expect(result.current.messages.at(-1)).toMatchObject({
+      id: "m2",
+      state: "sent",
+    });
+  });
+
+  it("a failed photo send keeps its photos and its reply for the retry", async () => {
+    const history = msg("m1", "des-a", Date.now() - 60_000);
+    messages.mockResolvedValue({ items: [history], next_cursor: null });
+    uploadPhotos.mockRejectedValueOnce(new Error("offline"));
+    uploadPhotos.mockResolvedValue(["p1"]);
+    sendMessage.mockResolvedValue({ ...msg("m2", "acc-kiki"), body: "" });
+    const { result } = renderHook(() => useThread("req-1", "acc-kiki"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const file = new File(["a"], "a.jpg", { type: "image/jpeg" });
+    await act(() => result.current.send("", [file], history));
+    const failed = result.current.messages.at(-1)!;
+    expect(failed.state).toBe("failed");
+    expect(failed.reply_to?.id).toBe("m1");
+    await act(() => result.current.retry(failed));
+    expect(uploadPhotos).toHaveBeenCalledTimes(2);
+    expect(sendMessage).toHaveBeenCalledWith("req-1", {
+      body: "",
+      mediaIds: ["p1"],
+      replyToId: "m1",
+    });
   });
 
   it("holds the scripted reply behind the typing pulse (MI-17)", async () => {

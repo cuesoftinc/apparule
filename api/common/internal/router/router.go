@@ -92,6 +92,11 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	if settle != nil {
 		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
 	}
+	// api/realtime asks who may see a typing frame; only its own account may.
+	if h.RealtimeGuard != nil {
+		root.Handle("POST /internal/realtime/audience", h.RealtimeGuard(http.HandlerFunc(h.RealtimeAudience)))
+		root.Handle("POST /internal/realtime/live-access", h.RealtimeGuard(http.HandlerFunc(h.RealtimeLiveAccess)))
+	}
 	root.Handle("/api/v1/", auth(api))
 
 	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))
@@ -245,17 +250,18 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/posts/{id}/reviews":                   h.PostReviews,
 
 		// Designer.
-		"POST /api/v1/designer-profile":                h.EnableDesigner,
-		"GET /api/v1/designer/earnings":                h.Earnings,
-		"GET /api/v1/designer/payout-account":          h.PayoutAccount,
-		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
-		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
-		"POST /api/v1/designer/payout-account/connect": h.StartConnectOnboarding,
-		"GET /api/v1/designer/banks":                   h.PayoutBanks,
-		"GET /api/v1/designer/cueprise-store":          h.MyCuepriseStore,
-		"PUT /api/v1/designer/cueprise-store":          h.ConnectCuepriseStore,
-		"DELETE /api/v1/designer/cueprise-store":       h.DisconnectCuepriseStore,
-		"GET /api/v1/profiles/{username}/shop":         h.Shop,
+		"POST /api/v1/designer-profile":                          h.EnableDesigner,
+		"GET /api/v1/designer/earnings":                          h.Earnings,
+		"GET /api/v1/designer/payout-account":                    h.PayoutAccount,
+		"POST /api/v1/designer/payout-account":                   h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/resolve":           h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/connect":           h.StartConnectOnboarding,
+		"POST /api/v1/designer/payout-account/connect/dashboard": h.ConnectDashboard,
+		"GET /api/v1/designer/banks":                             h.PayoutBanks,
+		"GET /api/v1/designer/cueprise-store":                    h.MyCuepriseStore,
+		"PUT /api/v1/designer/cueprise-store":                    h.ConnectCuepriseStore,
+		"DELETE /api/v1/designer/cueprise-store":                 h.DisconnectCuepriseStore,
+		"GET /api/v1/profiles/{username}/shop":                   h.Shop,
 
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,
@@ -269,33 +275,35 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
 		// (middleware.Authenticate lets those reads through).
-		"GET /api/v1/live":                       h.LiveList,
-		"POST /api/v1/live":                      h.CreateLive,
-		"POST /api/v1/live/{id}/ingest":          h.LiveIngest,
-		"POST /api/v1/live/{id}/start":           h.StartLive,
-		"POST /api/v1/live/{id}/end":             h.EndLive,
-		"GET /api/v1/live/{id}":                  h.Live,
-		"GET /api/v1/live/{id}/summary":          h.LiveSummary,
-		"POST /api/v1/live/{id}/join":            h.JoinLive,
-		"GET /api/v1/live/{id}/comments":         h.LiveComments,
-		"POST /api/v1/live/{id}/comments":        h.PostLiveComment,
-		"POST /api/v1/live/{id}/pin":             h.PinLiveComment,
-		"POST /api/v1/live/{id}/reactions":       h.LiveReact,
-		"POST /api/v1/live/{id}/slow-mode":       h.LiveSlowMode,
-		"POST /api/v1/live/{id}/replay":          h.PublishReplay,
-		"POST /api/v1/moderation/live/{id}/cut":  h.CutLive,
-		"GET /api/v1/events":                     h.Events,
-		"POST /api/v1/events":                    h.CreateEvent,
-		"GET /api/v1/events/{id}":                h.Event, // also {id}.ics
-		"PATCH /api/v1/events/{id}":              h.UpdateEvent,
-		"DELETE /api/v1/events/{id}":             h.DeleteEvent,
-		"POST /api/v1/events/{id}/rsvp":          h.SetRsvp,
-		"DELETE /api/v1/events/{id}/rsvp":        h.ClearRsvp,
-		"GET /api/v1/events/{id}/attendees":      h.Attendees,
-		"GET /api/v1/fashion-weeks":              h.FashionWeeks,
-		"GET /api/v1/fashion-weeks/{slug}":       h.FashionWeek,
-		"POST /api/v1/staff/fashion-weeks":       h.CreateFashionWeek,
-		"PATCH /api/v1/staff/fashion-weeks/{id}": h.UpdateFashionWeek,
+		"GET /api/v1/live":                                        h.LiveList,
+		"POST /api/v1/live":                                       h.CreateLive,
+		"POST /api/v1/live/{id}/ingest":                           h.LiveIngest,
+		"POST /api/v1/live/{id}/start":                            h.StartLive,
+		"POST /api/v1/live/{id}/end":                              h.EndLive,
+		"GET /api/v1/live/{id}":                                   h.Live,
+		"GET /api/v1/live/{id}/summary":                           h.LiveSummary,
+		"POST /api/v1/live/{id}/join":                             h.JoinLive,
+		"GET /api/v1/live/{id}/comments":                          h.LiveComments,
+		"POST /api/v1/live/{id}/comments":                         h.PostLiveComment,
+		"POST /api/v1/live/{id}/pin":                              h.PinLiveComment,
+		"POST /api/v1/live/{id}/reactions":                        h.LiveReact,
+		"POST /api/v1/live/{id}/slow-mode":                        h.LiveSlowMode,
+		"POST /api/v1/live/{id}/replay":                           h.PublishReplay,
+		"POST /api/v1/moderation/live/{id}/cut":                   h.CutLive,
+		"GET /api/v1/events":                                      h.Events,
+		"POST /api/v1/events":                                     h.CreateEvent,
+		"GET /api/v1/events/{id}":                                 h.Event, // also {id}.ics
+		"PATCH /api/v1/events/{id}":                               h.UpdateEvent,
+		"DELETE /api/v1/events/{id}":                              h.DeleteEvent,
+		"POST /api/v1/events/{id}/rsvp":                           h.SetRsvp,
+		"DELETE /api/v1/events/{id}/rsvp":                         h.ClearRsvp,
+		"GET /api/v1/events/{id}/attendees":                       h.Attendees,
+		"GET /api/v1/fashion-weeks":                               h.FashionWeeks,
+		"GET /api/v1/fashion-weeks/{slug}":                        h.FashionWeek,
+		"POST /api/v1/staff/fashion-weeks":                        h.CreateFashionWeek,
+		"PATCH /api/v1/staff/fashion-weeks/{id}":                  h.UpdateFashionWeek,
+		"PUT /api/v1/staff/fashion-weeks/{id}/pictures/{kind}":    h.SetFashionWeekPicture,
+		"DELETE /api/v1/staff/fashion-weeks/{id}/pictures/{kind}": h.ClearFashionWeekPicture,
 		// Ads (flows/ads.md, api.md §2.10).
 		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
 		"POST /api/v1/ads/estimate":                          h.AdEstimate,

@@ -223,6 +223,15 @@ export interface Attendee {
   city?: string;
 }
 
+/** The four slots of a week's picture strip (R55), in strip order. */
+export type FashionWeekPictureKind =
+  "runway" | "front_row" | "pit" | "backstage";
+
+export interface FashionWeekPicture {
+  kind: FashionWeekPictureKind;
+  url: string;
+}
+
 export interface FashionWeek {
   id: string;
   slug: string;
@@ -232,6 +241,8 @@ export interface FashionWeek {
   starts_on: string;
   ends_on: string;
   cover_url?: string | null;
+  /** The strip under the caption, in order; filled slots only, on the single-week read. */
+  pictures?: FashionWeekPicture[];
   runway_count?: number;
   event_count?: number;
   events?: EventItem[];

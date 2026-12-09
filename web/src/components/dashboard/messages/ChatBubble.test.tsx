@@ -363,6 +363,75 @@ describe("photos and quotes", () => {
   });
 });
 
+describe("ChatBubble swipe to reply", () => {
+  const drag = async (el: HTMLElement, dx: number, dy = 0) => {
+    await userEvent.pointer([
+      {
+        keys: "[MouseLeft>]",
+        target: el,
+        coords: { clientX: 200, clientY: 100 },
+      },
+      { coords: { clientX: 200 + dx / 2, clientY: 100 + dy / 2 } },
+      { coords: { clientX: 200 + dx, clientY: 100 + dy } },
+      { keys: "[/MouseLeft]" },
+    ]);
+  };
+  const bubble = () => screen.getByText("Can you make it in ivory?");
+
+  it("a received bubble dragged toward the end past the threshold replies", async () => {
+    const onReply = vi.fn();
+    const e = entry();
+    render(<ChatBubble entry={e} {...noop} onReply={onReply} />);
+    await drag(bubble(), 90);
+    expect(onReply).toHaveBeenCalledTimes(1);
+    expect(onReply).toHaveBeenCalledWith(e);
+  });
+
+  it("a sent bubble replies when dragged toward the start", async () => {
+    const onReply = vi.fn();
+    render(
+      <ChatBubble entry={entry({ mine: true })} {...noop} onReply={onReply} />,
+    );
+    await drag(bubble(), -90);
+    expect(onReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("a short drag, the wrong way or a vertical scroll does not reply", async () => {
+    const onReply = vi.fn();
+    render(<ChatBubble entry={entry()} {...noop} onReply={onReply} />);
+    await drag(bubble(), 30);
+    await drag(bubble(), -90);
+    await drag(bubble(), 20, 120);
+    expect(onReply).not.toHaveBeenCalled();
+  });
+
+  it("a deleted or unsent message cannot be swiped, and a bubble without a reply handler has no control", async () => {
+    const onReply = vi.fn();
+    const { rerender } = render(
+      <ChatBubble
+        entry={entry({ state: "failed", mine: true })}
+        {...noop}
+        onReply={onReply}
+      />,
+    );
+    await drag(bubble(), -90);
+    expect(onReply).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    rerender(<ChatBubble entry={entry()} {...noop} />);
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("the Reply control is a real button the keyboard reaches", async () => {
+    const onReply = vi.fn();
+    render(<ChatBubble entry={entry()} {...noop} onReply={onReply} />);
+    await userEvent.tab();
+    const reply = screen.getByRole("button", { name: "Reply" });
+    expect(reply).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onReply).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("TypingBubble and DateDivider", () => {
   it("the typing bubble is a labelled status with three dots", () => {
     render(<TypingBubble name="Nneka Obi" />);

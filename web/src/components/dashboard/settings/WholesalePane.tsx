@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useWholesaleSettings } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleTerms } from "@/models/entities/trade";
+import { WholesaleLooks } from "./WholesaleLooks";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
@@ -125,7 +126,10 @@ export function WholesalePane() {
           onRetry={settings.reload}
         />
       ) : (
-        <TermsForm initial={settings.state.data} />
+        <>
+          <TermsForm initial={settings.state.data} />
+          <WholesaleLooks />
+        </>
       )}
     </section>
   );

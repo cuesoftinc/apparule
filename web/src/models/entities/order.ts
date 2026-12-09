@@ -1,6 +1,7 @@
 // REQUEST (commission order) + satellites — data-model.md §5/§6.3/§6.5 and
 // docs/order-lifecycle.md §1 (the state machine below is that contract).
 
+import type { AccountRef } from "./reel";
 import type { Review } from "./review";
 
 export type OrderStatus =
@@ -89,9 +90,21 @@ export interface ThreadMessage {
   id: string;
   request_id: string;
   author_id: string;
-  /** ≤ 1000 chars; images only as attachments (order-lifecycle §5). */
+  /** ≤ 1000 chars, empty on a photo-only message; images only as attachments (order-lifecycle §5). */
   body: string;
+  /** The first photo. */
   image_url: string | null;
+  /** Every photo, in order (at most ten). */
+  attachments?: { id: string; url: string }[];
+  reply_to_id?: string | null;
+  /** The message a reply answers, from the same thread. */
+  reply_to?: {
+    id: string;
+    sender?: AccountRef;
+    kind: "text" | "image";
+    preview: string;
+    deleted: boolean;
+  };
   created_at: string;
 }
 

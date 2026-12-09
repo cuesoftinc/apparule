@@ -283,12 +283,20 @@ func HasOrderEvent(ctx context.Context, tx pgx.Tx, requestID, kind string) (bool
 type MessageRow struct {
 	model.ThreadMessage
 	MediaKey *string
+	// AttachIDs and AttachKeys are the photos in order.
+	AttachIDs  []string
+	AttachKeys []string
+	// AuthorAccountID is who wrote it, ThreadMessage.AuthorID being the designer's profile for a designer.
+	AuthorAccountID string
 }
 
 func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limit int) ([]MessageRow, error) {
 	rows, err := tx.Query(ctx, `SELECT t.id, t.request_id,
 			CASE WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
-			t.body, m.object_key, t.created_at
+			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text,
+			coalesce((SELECT array_agg(a.media_id::text ORDER BY a.position) FROM thread_message_attachment a WHERE a.message_id = t.id), '{}'),
+			coalesce((SELECT array_agg(am.object_key ORDER BY a.position) FROM thread_message_attachment a JOIN media am ON am.id = a.media_id
+				WHERE a.message_id = t.id), '{}')
 		FROM thread_message t JOIN request r ON r.id = t.request_id LEFT JOIN media m ON m.id = t.media_id
 		WHERE t.request_id = $1 ORDER BY t.created_at, t.id OFFSET $2 LIMIT $3`, requestID, offset, limit)
 	if err != nil {
@@ -296,16 +304,79 @@ func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limi
 	}
 	return collect(rows, func(r pgx.Row) (*MessageRow, error) {
 		var m MessageRow
-		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt)
+		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt, &m.ReplyToID, &m.AuthorAccountID, &m.AttachIDs, &m.AttachKeys)
 	})
 }
 
-func InsertMessage(ctx context.Context, tx pgx.Tx, requestID, authorAccountID string, byDesigner bool, body string, mediaID *string) (string, time.Time, error) {
+// NewThreadMessage is one message to add to an order's thread.
+type NewThreadMessage struct {
+	RequestID       string
+	AuthorAccountID string
+	ByDesigner      bool
+	Body            string
+	// MediaIDs are the photos in order; the first is thread_message.media_id.
+	MediaIDs  []string
+	ReplyToID *string
+}
+
+func InsertMessage(ctx context.Context, tx pgx.Tx, m NewThreadMessage) (string, time.Time, error) {
 	var id string
 	var at time.Time
-	err := tx.QueryRow(ctx, `INSERT INTO thread_message (request_id, author_account_id, author_is_designer, body, media_id)
-		VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`, requestID, authorAccountID, byDesigner, body, mediaID).Scan(&id, &at)
-	return id, at, err
+	var first *string
+	if len(m.MediaIDs) > 0 {
+		first = &m.MediaIDs[0]
+	}
+	err := tx.QueryRow(ctx, `INSERT INTO thread_message (request_id, author_account_id, author_is_designer, body, media_id, reply_to_id)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at`, m.RequestID, m.AuthorAccountID, m.ByDesigner, m.Body, first, m.ReplyToID).Scan(&id, &at)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	for i, media := range m.MediaIDs {
+		if _, err := tx.Exec(ctx, `INSERT INTO thread_message_attachment (message_id, media_id, position) VALUES ($1, $2, $3)`, id, media, i); err != nil {
+			return "", time.Time{}, err
+		}
+	}
+	return id, at, nil
+}
+
+// PhotosInThreads counts how many of the media are already attached to a
+// message of an order thread or of a conversation.
+func PhotosInThreads(ctx context.Context, tx pgx.Tx, mediaIDs []string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM thread_message_attachment WHERE media_id::text = ANY($1))
+		+ (SELECT count(*) FROM message_attachment WHERE media_id::text = ANY($1))`, mediaIDs).Scan(&n)
+	return n, err
+}
+
+// ThreadQuoted is a message of an order thread as a reply quotes it.
+type ThreadQuoted struct {
+	ID              string
+	AuthorAccountID string
+	Body            string
+	Photos          int
+}
+
+// QuotedThreadMessages reads the messages of one order's thread that replies
+// quote; an id that is not a message of that thread is absent.
+func QuotedThreadMessages(ctx context.Context, tx pgx.Tx, requestID string, ids []string) (map[string]ThreadQuoted, error) {
+	out := map[string]ThreadQuoted{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT t.id::text, t.author_account_id::text, t.body,
+			(SELECT count(*) FROM thread_message_attachment a WHERE a.message_id = t.id)
+		FROM thread_message t WHERE t.request_id = $1 AND t.id::text = ANY($2)`, requestID, ids)
+	if err != nil {
+		return nil, err
+	}
+	list, err := collect(rows, func(r pgx.Row) (*ThreadQuoted, error) {
+		var q ThreadQuoted
+		return &q, r.Scan(&q.ID, &q.AuthorAccountID, &q.Body, &q.Photos)
+	})
+	for _, q := range list {
+		out[q.ID] = q
+	}
+	return out, err
 }
 
 // ── Sweeps (§6.7) ───────────────────────────────────────────────────────

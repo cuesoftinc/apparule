@@ -98,6 +98,8 @@ export interface MsgRow {
   /** Hidden until this instant: the scripted reply that follows a typing pulse. */
   visible_at: number;
   deleted: boolean;
+  /** The viewer's reaction. */
+  my_reaction?: string;
 }
 
 export interface ChatState {
@@ -718,6 +720,7 @@ function messageView(store: MockStore, m: MsgRow, c: ConvRow): ChatMessage {
     ...(m.shared_ref && !m.deleted ? { shared_ref: m.shared_ref } : {}),
     reply_to_id: m.reply_to_id ?? null,
     ...(quoteOf(store, m, held) ? { reply_to: quoteOf(store, m, held)! } : {}),
+    ...(m.my_reaction ? { my_reaction: m.my_reaction } : {}),
     created_at: new Date(m.created_at).toISOString(),
     deleted: m.deleted,
   };
@@ -885,6 +888,25 @@ export function deleteMessage(
   delete m.image_url;
   delete m.attachments;
   delete m.shared_ref;
+}
+
+/** PUT or DELETE .../messages/{id}/reaction: the viewer's one reaction. */
+export function setReaction(
+  store: MockStore,
+  id: string,
+  messageId: string,
+  viewer: string,
+  emoji: string | null,
+): void {
+  mine(store, viewer, id);
+  const m = store.chat.messages.find(
+    (x) => x.id === messageId && x.conversation_id === id,
+  );
+  if (!m || m.deleted) {
+    throw new MockApiError("not_found", "Message not found", 404);
+  }
+  if (emoji === null) delete m.my_reaction;
+  else m.my_reaction = emoji;
 }
 
 export function markRead(store: MockStore, id: string, viewer: string): void {

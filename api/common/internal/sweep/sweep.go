@@ -235,6 +235,10 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	connectHeld, err := s.closeConnectBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// Unsaved results (24 h) and abandoned failures go with their images.
 		k, err := idList(ctx, tx, `SELECT a.object_key FROM capture_asset a JOIN measurement_session s ON s.id = a.session_id
@@ -314,6 +318,9 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 	if appleHeld > 0 {
 		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
 	}
+	if connectHeld > 0 {
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on their Stripe account closing", connectHeld))
+	}
 	return errors.Join(purgeErr, storeErr)
 }
 
@@ -365,6 +372,37 @@ func (s *Sweeper) revokeAppleBeforePurge(ctx context.Context, counts map[string]
 	}
 	counts["apple_revoked"] = revoked
 	counts["apple_held"] = held
+	return held, nil
+}
+
+// closeConnectBeforePurge ends the Stripe Connect account of every designer
+// due for purge, one at a time and outside the purge transaction: deleted when
+// empty, rejected when Stripe will not delete it, let go when it holds funds
+// (service.CloseConnectAccount). An account Stripe could not be told about
+// keeps its reference and stays pending; the count of those is returned so the
+// sweep reports partial.
+func (s *Sweeper) closeConnectBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	var accounts []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		accounts, err = idList(ctx, tx, `SELECT d.stripe_account_id FROM account a JOIN designer_profile d ON d.account_id = a.id
+			WHERE `+settledDeletion+` AND d.stripe_account_id IS NOT NULL ORDER BY a.id`)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var held int64
+	for _, id := range accounts {
+		outcome, err := s.Services.CloseConnectAccount(ctx, id)
+		if err != nil {
+			slog.ErrorContext(ctx, "stripe account close before purge failed", "step", "sweep", "error", err)
+			held++
+			continue
+		}
+		counts["connect_"+outcome]++
+	}
+	counts["connect_held"] = held
 	return held, nil
 }
 

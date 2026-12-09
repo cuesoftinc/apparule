@@ -209,7 +209,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// The thread opens with what was asked and the measurements attached (R5, R14).
-		if _, _, err := repository.InsertMessage(ctx, tx, id, p.AccountID, false, openingMessage(o, values), nil); err != nil {
+		if _, _, err := repository.InsertMessage(ctx, tx, repository.NewThreadMessage{RequestID: id, AuthorAccountID: p.AccountID, Body: openingMessage(o, values)}); err != nil {
 			return err
 		}
 		if err := s.publishTransition(ctx, tx, o, "", "requested", "customer", eventID, at); err != nil {
@@ -750,14 +750,60 @@ func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, out
 
 // ── Threads ─────────────────────────────────────────────────────────────
 
+// threadQuotes builds what each reply of an order thread quotes: a short
+// preview of the message it answers (the text, else "Photo" or "N photos")
+// and who wrote it. A quoted message that is gone leaves no quote.
+func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string, replyTo []string) (map[string]*model.ReplyQuote, error) {
+	quoted, err := repository.QuotedThreadMessages(ctx, tx, requestID, replyTo)
+	if err != nil || len(quoted) == 0 {
+		return nil, err
+	}
+	var authors []string
+	for _, q := range quoted {
+		authors = append(authors, q.AuthorAccountID)
+	}
+	peers, err := repository.PeersByID(ctx, tx, authors)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]*model.ReplyQuote{}
+	for id, q := range quoted {
+		row := repository.QuotedRow{ID: q.ID, Kind: "text", Photos: q.Photos}
+		if q.Photos > 0 {
+			row.Kind = "image"
+		}
+		if q.Body != "" {
+			row.Body = &q.Body
+		}
+		quote := &model.ReplyQuote{ID: id, Kind: row.Kind, Preview: quotePreview(row, false)}
+		if peer, ok := peers[q.AuthorAccountID]; ok {
+			ref := peer.AccountRef
+			quote.Sender = &ref
+		}
+		out[id] = quote
+	}
+	return out, nil
+}
+
 func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging) (any, error) {
 	var rows []repository.MessageRow
+	var quotes map[string]*model.ReplyQuote
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if _, err := repository.GetOrder(ctx, tx, id); err != nil {
 			return err // party check (RLS)
 		}
 		var err error
 		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1)
+		if err != nil {
+			return err
+		}
+		var replies []string
+		for _, m := range rows {
+			if m.ReplyToID != nil {
+				replies = append(replies, *m.ReplyToID)
+			}
+		}
+		quotes, err = s.threadQuotes(ctx, tx, id, replies)
 		return err
 	})
 	if err != nil {
@@ -766,29 +812,69 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 	var list []model.ThreadMessage
 	for _, m := range rows { // signed after the transaction closes
 		msg := m.ThreadMessage
-		if m.MediaKey != nil {
-			url, err := s.Store.SignedURL(ctx, *m.MediaKey, time.Hour)
+		msg.Attachments = []model.MessageAttachment{}
+		keys := m.AttachKeys
+		if len(keys) == 0 && m.MediaKey != nil {
+			keys = []string{*m.MediaKey}
+		}
+		for i, key := range keys {
+			url, err := s.Store.SignedURL(ctx, key, time.Hour)
 			if err != nil {
 				return page([]model.ThreadMessage(nil), pg), err
 			}
-			msg.ImageURL = &url
+			if i == 0 {
+				msg.ImageURL = &url
+			}
+			a := model.MessageAttachment{URL: url}
+			if i < len(m.AttachIDs) {
+				a.ID = m.AttachIDs[i]
+			}
+			msg.Attachments = append(msg.Attachments, a)
+		}
+		if m.ReplyToID != nil {
+			msg.ReplyTo = quotes[*m.ReplyToID]
 		}
 		list = append(list, msg)
 	}
 	return page(list, pg), nil
 }
 
-// AddMessage posts to an order thread (≤ 1000 chars; images only as
-// attachments uploaded through a ticket; order-lifecycle.md §5).
-func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string, imageURL *string) (*model.ThreadMessage, error) {
-	body = strings.TrimSpace(body)
-	if body == "" || len([]rune(body)) > 1000 {
+// ThreadInput is POST /requests/{id}/messages: text and/or photos (up to ten,
+// uploaded through attachment tickets and named by media_ids; image_url names
+// one), optionally replying to an earlier message of the thread.
+type ThreadInput struct {
+	Body      string   `json:"body"`
+	ImageURL  *string  `json:"image_url"`
+	MediaIDs  []string `json:"media_ids"`
+	ReplyToID string   `json:"reply_to_id"`
+}
+
+// AddMessage posts to an order thread (≤ 1000 chars, or photos alone; photos
+// only as attachments uploaded through a ticket; order-lifecycle.md §5).
+func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in ThreadInput) (*model.ThreadMessage, error) {
+	body := strings.TrimSpace(in.Body)
+	var photos []string
+	for _, m := range in.MediaIDs {
+		photos = append(photos, strings.ToLower(strings.TrimSpace(m)))
+	}
+	if len(photos) == 0 && in.ImageURL != nil && *in.ImageURL != "" {
+		photos = []string{strings.ToLower(mediaIDFromURL(*in.ImageURL))}
+	}
+	if len(photos) > 0 {
+		if err := checkPhotoIDs(photos); err != nil {
+			return nil, err
+		}
+	}
+	if len([]rune(body)) > 1000 || (body == "" && len(photos) == 0) {
 		return nil, invalid("Message body must be 1-1000 characters")
 	}
+	replyTo := strings.ToLower(strings.TrimSpace(in.ReplyToID))
+	if replyTo != "" && !validID(replyTo) {
+		return nil, invalid("reply_to_id must be a message id")
+	}
 	var out *model.ThreadMessage
-	var mediaKey *string
-	var staged *repository.MediaRow // the tmp upload to move into the order's folder
-	var dst string
+	var keys []string        // each photo's object key, in order
+	var staged []stagedImage // the tmp uploads to move into the order's folder
 	copied := false
 	post := func(tx pgx.Tx) error {
 		o, err := repository.GetOrder(ctx, tx, id)
@@ -800,44 +886,69 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string
 		if byDesigner {
 			other = o.CustomerAccountID
 		}
-		// Blocks lock the thread to order-essential messages; here that
-		// means the thread stays open but no new attachments (§6.2).
-		blocked, err := repository.Blocked(ctx, tx, p.AccountID, other)
-		if err != nil {
-			return err
-		}
-		var mediaID *string
-		mediaKey, staged = nil, nil
-		if imageURL != nil && *imageURL != "" {
-			if blocked {
-				return newErr(http.StatusForbidden, "forbidden", "Attachments are off for this thread")
-			}
-			mid := mediaIDFromURL(*imageURL)
-			rows, err := repository.GetMedia(ctx, tx, []string{mid})
+		keys, staged = nil, nil
+		if len(photos) > 0 {
+			// Blocks lock the thread to order-essential messages; here that
+			// means the thread stays open but no new attachments (§6.2).
+			blocked, err := repository.Blocked(ctx, tx, p.AccountID, other)
 			if err != nil {
 				return err
 			}
-			if len(rows) != 1 || rows[0].AccountID != p.AccountID || rows[0].Kind != "attachment" ||
-				rows[0].RequestID == nil || *rows[0].RequestID != id {
+			if blocked {
+				return newErr(http.StatusForbidden, "forbidden", "Attachments are off for this thread")
+			}
+			rows, err := repository.GetMedia(ctx, tx, photos)
+			if err != nil {
+				return err
+			}
+			byID := map[string]repository.MediaRow{}
+			for _, r := range rows {
+				byID[r.ID] = r
+			}
+			used, err := repository.PhotosInThreads(ctx, tx, photos)
+			if err != nil {
+				return err
+			}
+			if len(byID) != len(photos) || used > 0 {
 				return invalid("Attach an image you uploaded for this order")
 			}
-			mediaID, mediaKey = &mid, &rows[0].Key
-			if rows[0].Stage == "tmp" {
-				dst = fmt.Sprintf("%s/attachments/%s/%s.jpg", s.Store.Prefix(), id, mid)
-				if copied {
-					if err := repository.ConfirmMedia(ctx, tx, mid, dst); err != nil {
-						return err
-					}
-					mediaKey = &dst
-				} else {
-					staged = &rows[0]
+			for _, mid := range photos {
+				r := byID[mid]
+				if r.AccountID != p.AccountID || r.Kind != "attachment" || r.RequestID == nil || *r.RequestID != id {
+					return invalid("Attach an image you uploaded for this order")
 				}
+				key := r.Key
+				if r.Stage == "tmp" {
+					dst := fmt.Sprintf("%s/attachments/%s/%s.jpg", s.Store.Prefix(), id, mid)
+					if copied {
+						if err := repository.ConfirmMedia(ctx, tx, mid, dst); err != nil {
+							return err
+						}
+						key = dst
+					} else {
+						staged = append(staged, stagedImage{ID: mid, TmpKey: r.Key, Dst: dst})
+					}
+				}
+				keys = append(keys, key)
 			}
 		}
-		if staged != nil {
+		if replyTo != "" {
+			quoted, err := repository.QuotedThreadMessages(ctx, tx, id, []string{replyTo})
+			if err != nil {
+				return err
+			}
+			if _, ok := quoted[replyTo]; !ok {
+				return invalid("You can only reply to a message in this thread")
+			}
+		}
+		if len(staged) > 0 {
 			return nil // validated only; the copy runs outside the transaction
 		}
-		msgID, at, err := repository.InsertMessage(ctx, tx, id, p.AccountID, byDesigner, body, mediaID)
+		nm := repository.NewThreadMessage{RequestID: id, AuthorAccountID: p.AccountID, ByDesigner: byDesigner, Body: body, MediaIDs: photos}
+		if replyTo != "" {
+			nm.ReplyToID = &replyTo
+		}
+		msgID, at, err := repository.InsertMessage(ctx, tx, nm)
 		if err != nil {
 			return err
 		}
@@ -845,45 +956,73 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id, body string
 		if byDesigner {
 			author = o.Designer.ID
 		}
-		out = &model.ThreadMessage{ID: msgID, RequestID: id, AuthorID: author, Body: body, CreatedAt: at}
+		out = &model.ThreadMessage{ID: msgID, RequestID: id, AuthorID: author, Body: body, Attachments: []model.MessageAttachment{}, CreatedAt: at}
+		if replyTo != "" {
+			out.ReplyToID = &replyTo
+			quotes, err := s.threadQuotes(ctx, tx, id, []string{replyTo})
+			if err != nil {
+				return err
+			}
+			out.ReplyTo = quotes[replyTo]
+		}
 		return nil
 	}
 	if err := s.as(ctx, p, post); err != nil {
 		return nil, err
 	}
-	if staged != nil {
-		// The object copy holds no connection; the second pass re-checks the
-		// order and the media row before it confirms and posts.
-		tmpKey := staged.Key
-		if err := s.Store.Copy(ctx, tmpKey, dst); err != nil {
-			return nil, err
+	if len(staged) > 0 {
+		// The object copies hold no connection; the second pass re-checks the
+		// order and the media rows before it confirms and posts.
+		pending := staged
+		for i, st := range pending {
+			if err := s.Store.Copy(ctx, st.TmpKey, st.Dst); err != nil {
+				for _, done := range pending[:i] {
+					s.dropUnreferenced(ctx, done.Dst)
+				}
+				return nil, err
+			}
 		}
 		copied = true
 		if err := s.as(ctx, p, post); err != nil {
-			s.dropUnreferenced(ctx, dst)
+			for _, st := range pending {
+				s.dropUnreferenced(ctx, st.Dst)
+			}
 			return nil, err
 		}
-		_ = s.Store.Delete(ctx, tmpKey)
+		for _, st := range pending {
+			_ = s.Store.Delete(ctx, st.TmpKey)
+		}
 	}
-	if mediaKey != nil {
-		url, err := s.Store.SignedURL(ctx, *mediaKey, time.Hour)
+	for i, key := range keys {
+		url, err := s.Store.SignedURL(ctx, key, time.Hour)
 		if err != nil {
 			return nil, err
 		}
-		out.ImageURL = &url
+		if i == 0 {
+			out.ImageURL = &url
+		}
+		out.Attachments = append(out.Attachments, model.MessageAttachment{ID: photos[i], URL: url})
 	}
 	return out, nil
 }
 
-// StartAttachment reserves an attachment upload for a party of the order.
-func (s *Services) StartAttachment(ctx context.Context, p *Principal, id string) (*model.MediaBatch, error) {
+// StartAttachment reserves count image uploads (one by default, at most ten)
+// for a party of the order, through the same attachment gate as a chat's
+// photos: the same size caps and the same photo check.
+func (s *Services) StartAttachment(ctx context.Context, p *Principal, id string, count int) (*model.MediaBatch, error) {
+	if count < 0 || count > maxPhotos {
+		return nil, invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
+	}
+	if count == 0 {
+		count = 1
+	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		_, err := repository.GetOrder(ctx, tx, id)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	return s.startBatch(ctx, p, "attachment", &id, 1)
+	return s.startBatch(ctx, p, "attachment", &id, count)
 }
 
 // ── Designer earnings and payout account (pages.md B8, B9) ──────────────

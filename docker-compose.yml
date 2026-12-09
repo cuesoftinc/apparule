@@ -147,6 +147,8 @@ services:
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
       KAFKA_SSL_CA: ${KAFKA_SSL_CA:-}
       REDIS_HOST: ${REDIS_HOST:-redis}
+      # The socket URL the app is given with its ticket; empty answers 503 and the apps poll.
+      REALTIME_URL: ${REALTIME_URL:-ws://localhost:8086/v1/socket}
       REDIS_PORT: ${REDIS_PORT:-6379}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       STORAGE_BUCKET: ${STORAGE_BUCKET:-apparule-local}
@@ -321,6 +323,28 @@ services:
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
     depends_on:
       common:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The WebSocket gateway (api/realtime): verifies the ws_ticket common signs and
+  # forwards Redis pings. Typing needs common's internal route and a Google ID
+  # token, so locally COMMON_URL stays empty and typing is off.
+  realtime:
+    build:
+      context: .
+      dockerfile: api/realtime/Dockerfile
+    image: cuesoft/apparule-api-realtime:latest
+    ports:
+      - "8086:8086"
+    environment:
+      PORT: "8086"
+      WS_TICKET_PUBLIC_KEYS: ${UPLOAD_TICKET_PUBLIC_KEYS:?set UPLOAD_TICKET_PUBLIC_KEYS in .env}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      ALLOWED_ORIGINS: ${REALTIME_ALLOWED_ORIGINS:-http://localhost:3000}
+    depends_on:
+      redis:
         condition: service_healthy
     restart: unless-stopped
 

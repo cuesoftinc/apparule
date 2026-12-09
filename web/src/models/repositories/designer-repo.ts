@@ -107,6 +107,13 @@ export const designerRepo = {
       { method: "POST", json: {} },
     ),
 
+  /** POST /api/v1/designer/payout-account/connect/dashboard — a one-time Stripe Express dashboard link. */
+  connectDashboard: () =>
+    apiFetch<{ url: string }>("/v1/designer/payout-account/connect/dashboard", {
+      method: "POST",
+      json: {},
+    }),
+
   /** GET /api/v1/designer/banks — where payouts reach for this designer. */
   banks: () => apiFetch<PayoutBanks>("/v1/designer/banks"),
 

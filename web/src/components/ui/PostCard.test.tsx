@@ -207,7 +207,12 @@ describe("PostCard (Figma Feed Post)", () => {
           sponsored: {
             serve_id: "serve-1",
             label: "Sponsored",
-            advertiser: "Amara Designs",
+            advertiser: {
+              id: "acct-amara",
+              username: "amaradesigns",
+              display_name: "Amara Designs",
+              avatar_url: null,
+            },
             cta: "Request this outfit",
             expires_at: "2026-12-07T00:00:00Z",
           },

@@ -1,20 +1,30 @@
 "use client";
 
 // Conversation controller (DM3 to DM7): the thread, optimistic send with
-// rollback and retry (MI-18, SI-3), a refresh every 5 s while the thread is
-// open, request answers and the group's members and mute. Messages the
+// rollback and retry (MI-18, SI-3), a refresh on every socket ping (every 5 s
+// while the socket is down) while the thread is open, typing frames, request answers and the group's members and mute. Messages the
 // client has already seen are kept, so a failed refresh shows "the messages
 // we saved" beside a banner instead of an empty screen.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { ChatMessage, Conversation } from "@/models";
 import { messagesRepo } from "@/models/repositories/messages-repo";
+import { realtime } from "@/lib/realtime";
 import { INBOX_REFRESH_EVENT } from "./use-inbox";
+import {
+  pollEvery,
+  useRealtimeConnected,
+  useRealtimeFrames,
+} from "./use-realtime";
 
 export const THREAD_POLL_MS = 5_000;
 /** The scripted counterparty reply lands after a typing pulse (SI-3). */
 const REPLY_CHECK_MS = 1_900;
 const TYPING_CHECK_MS = 250;
+/** Someone who sent no typing frame for this long is no longer typing. */
+const TYPING_EXPIRES_MS = 5_000;
+/** Our own typing frame goes out at most this often. */
+const TYPING_SEND_GAP_MS = 3_000;
 
 const saved = new Map<
   string,
@@ -69,8 +79,18 @@ export function useConversation(id: string, viewerId: string | null) {
   const [stale, setStale] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [reactions, setReactions] = useState<Record<string, string>>({});
+  const reactionsRef = useRef(reactions);
+  useEffect(() => {
+    reactionsRef.current = reactions;
+  }, [reactions]);
   const readUpTo = useRef<string | null>(null);
   const everLoaded = useRef(false);
+  const connected = useRealtimeConnected();
+  const [typers, setTypers] = useState<Record<string, true>>({});
+  const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>(
+    {},
+  );
+  const typedAt = useRef(0);
   const replyChecks = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const load = useCallback(
@@ -81,6 +101,15 @@ export function useConversation(id: string, viewerId: string | null) {
           saved.set(id, { conversation: conv, messages });
           setConversation(conv);
           setLatest(messages);
+          setReactions((prev) => {
+            const next = { ...prev };
+            for (const m of messages) {
+              if (m.my_reaction) next[m.id] = m.my_reaction;
+              else if (m.my_reaction === null || m.my_reaction === undefined)
+                delete next[m.id];
+            }
+            return next;
+          });
           if (!everLoaded.current) {
             everLoaded.current = true;
             setBefore(page.next_cursor);
@@ -115,12 +144,48 @@ export function useConversation(id: string, viewerId: string | null) {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), THREAD_POLL_MS);
+    const timer = setInterval(
+      () => void load(),
+      pollEvery(connected, THREAD_POLL_MS),
+    );
     return () => {
       clearInterval(timer);
       replyChecks.current.forEach(clearTimeout);
     };
-  }, [load]);
+  }, [load, connected]);
+
+  useEffect(() => {
+    const timers = typingTimers.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
+
+  useRealtimeFrames((frame) => {
+    if (frame.conversation_id !== id) return;
+    if (frame.t === "inbox.updated") {
+      void load();
+    } else if (frame.t === "typing" && frame.account_id) {
+      const who = frame.account_id;
+      // Each frame restarts the sender's clock; quiet for a while clears it.
+      clearTimeout(typingTimers.current[who]);
+      setTypers((prev) => ({ ...prev, [who]: true }));
+      typingTimers.current[who] = setTimeout(() => {
+        setTypers((prev) => {
+          const next = { ...prev };
+          delete next[who];
+          return next;
+        });
+      }, TYPING_EXPIRES_MS);
+    }
+  });
+
+  /** The composer calls this on each keystroke; one typing frame goes out every few seconds. */
+  const notifyTyping = useCallback(() => {
+    const now = Date.now();
+    if (now - typedAt.current < TYPING_SEND_GAP_MS) return;
+    if (realtime.send({ t: "typing", conversation_id: id })) {
+      typedAt.current = now;
+    }
+  }, [id]);
 
   const reload = useCallback(() => {
     setLoaded(false);
@@ -243,14 +308,31 @@ export function useConversation(id: string, viewerId: string | null) {
     [id],
   );
 
-  const react = useCallback((messageId: string, emoji: string) => {
-    setReactions((prev) => {
-      const next = { ...prev };
-      if (next[messageId] === emoji) delete next[messageId];
-      else next[messageId] = emoji;
-      return next;
-    });
-  }, []);
+  // A reaction is saved at once and put back when the API refuses it.
+  const react = useCallback(
+    (messageId: string, emoji: string) => {
+      const had = reactionsRef.current[messageId];
+      const removing = had === emoji;
+      setReactions((prev) => {
+        const next = { ...prev };
+        if (removing) delete next[messageId];
+        else next[messageId] = emoji;
+        return next;
+      });
+      const saved = removing
+        ? messagesRepo.unreact(id, messageId)
+        : messagesRepo.react(id, messageId, emoji);
+      saved.catch(() =>
+        setReactions((prev) => {
+          const next = { ...prev };
+          if (had === undefined) delete next[messageId];
+          else next[messageId] = had;
+          return next;
+        }),
+      );
+    },
+    [id],
+  );
 
   const accept = useCallback(async () => {
     const conv = await messagesRepo.accept(id);
@@ -337,7 +419,9 @@ export function useConversation(id: string, viewerId: string | null) {
     loading: !loaded && !loadFailed,
     failed: loadFailed && !loaded,
     stale,
-    typing: (conversation?.typing?.length ?? 0) > 0,
+    typing:
+      (conversation?.typing?.length ?? 0) > 0 || Object.keys(typers).length > 0,
+    notifyTyping,
     reactions,
     hasEarlier: before !== null,
     reload,

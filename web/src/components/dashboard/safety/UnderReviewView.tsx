@@ -176,11 +176,16 @@ function Status({
       <div className="flex min-w-0 flex-col">
         <BannerRow
           tone="warn"
-          title={t("Your post is under review")}
+          title={
+            review.kind === "story"
+              ? t("Your story is under review")
+              : t("Your post is under review")
+          }
           testId="review-banner"
           className="mt-8 md:mt-0"
         >
-          {review.reason}
+          {review.reason ||
+            t("A person is taking a look at it. Usually within a day.")}
         </BannerRow>
         <div className="flex items-center gap-3 pt-4">
           <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40 md:size-20">

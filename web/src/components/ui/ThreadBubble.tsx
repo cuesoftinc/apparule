@@ -7,7 +7,16 @@
 // side-aligned; older-than-today messages carry the date.
 import clsx from "clsx";
 import Image from "next/image";
+import { Reply } from "lucide-react";
+import { useState } from "react";
 import { formatDateTimeUtc, formatTimeUtc, isSameUtcDay } from "@/lib/format";
+import {
+  PhotoGrid,
+  QuoteChip,
+  type Quote,
+} from "@/components/dashboard/messages/ChatBubble";
+import { PhotoLightbox } from "@/components/dashboard/messages/PhotoLightbox";
+import { useSwipeToReply } from "./use-swipe-to-reply";
 import { useT } from "@/i18n/I18nProvider";
 
 export type ThreadBubbleContent = "text" | "image" | "typing";
@@ -23,6 +32,13 @@ export interface ThreadBubbleProps {
   timestamp?: string | null;
   onRetry?: () => void;
   className?: string;
+  /** A photo message's pictures in order, drawn as the chat draws them. */
+  photos?: { id: string; url: string }[];
+  /** The message this one answers, above the bubble. */
+  quote?: Quote | null;
+  onJumpTo?: (messageId: string) => void;
+  /** Reply by swiping the bubble sideways or with the Reply control. */
+  onReply?: () => void;
 }
 
 export function ThreadBubble({
@@ -34,9 +50,22 @@ export function ThreadBubble({
   timestamp,
   onRetry,
   className,
+  photos,
+  quote,
+  onJumpTo,
+  onReply,
 }: ThreadBubbleProps) {
   const t = useT();
   const sent = side === "sent";
+  const [viewing, setViewing] = useState<number | null>(null);
+  const gallery = photos && photos.length > 0 ? photos : null;
+  const replyable =
+    Boolean(onReply) && state === "sent" && content !== "typing";
+  const swipe = useSwipeToReply({
+    enabled: replyable,
+    mine: sent,
+    onReply: () => onReply?.(),
+  });
   // B3 frame: bare "HH:mm" under each bubble; messages from an earlier day
   // prefix the date (the OrderTimelineRow idiom) so times stay meaningful.
   const showTimestamp = Boolean(
@@ -53,46 +82,116 @@ export function ThreadBubble({
         className,
       )}
     >
+      {quote ? (
+        <QuoteChip quote={quote} mine={sent} onJumpTo={onJumpTo} />
+      ) : null}
       <div
+        {...swipe.bind}
         className={clsx(
-          // Figma Thread Bubble: sent = accent fill, received = hairline
-          // fill; sending fades.
-          "max-w-[75%] overflow-hidden rounded-2xl text-body",
-          content !== "image" && "px-4 py-2.5",
-          sent ? "bg-accent text-on-accent" : "bg-border text-text",
-          content === "image" &&
-            (sent ? "border-4 border-accent" : "border-4 border-border"),
-          state === "sending" && content !== "typing" && "opacity-60",
+          "group relative flex max-w-full items-end gap-1",
+          sent && "flex-row-reverse",
+          !swipe.dragging &&
+            "transition-transform duration-120 ease-standard motion-reduce:transition-none",
         )}
       >
-        {content === "typing" ? (
+        {replyable ? (
           <span
-            data-testid="typing-dots"
-            aria-label={t("responding…")}
-            className="flex items-center gap-1 py-1"
+            aria-hidden
+            data-testid="swipe-cue"
+            style={{ opacity: swipe.progress }}
+            className={clsx(
+              "pointer-events-none absolute top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-accent-tint text-accent-pressed",
+              sent ? "-end-9" : "-start-9",
+            )}
           >
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="size-1.5 rounded-pill bg-text-2 animate-[typing-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
-                style={{ animationDelay: `${i * 150}ms` }}
-              />
-            ))}
+            <Reply size={16} aria-hidden />
           </span>
-        ) : content === "image" && imageUrl ? (
-          <span className="relative block h-48 w-56 max-w-full">
-            <Image
-              src={imageUrl}
-              alt=""
-              fill
-              sizes="224px"
-              className="object-cover"
+        ) : null}
+        {gallery ? (
+          <span
+            className={clsx(
+              "flex max-w-[75%] flex-col gap-1",
+              sent ? "items-end" : "items-start",
+              state === "sending" && "opacity-60",
+            )}
+          >
+            <PhotoGrid
+              photos={gallery}
+              mine={sent}
+              failed={state === "failed"}
+              onOpen={setViewing}
             />
+            {text ? (
+              <span
+                className={clsx(
+                  "rounded-2xl px-4 py-2.5 text-body",
+                  sent ? "bg-accent text-on-accent" : "bg-border text-text",
+                )}
+              >
+                {text}
+              </span>
+            ) : null}
           </span>
         ) : (
-          text
+          <div
+            className={clsx(
+              // Figma Thread Bubble: sent = accent fill, received = hairline
+              // fill; sending fades.
+              "max-w-[75%] overflow-hidden rounded-2xl text-body",
+              content !== "image" && "px-4 py-2.5",
+              sent ? "bg-accent text-on-accent" : "bg-border text-text",
+              content === "image" &&
+                (sent ? "border-4 border-accent" : "border-4 border-border"),
+              state === "sending" && content !== "typing" && "opacity-60",
+            )}
+          >
+            {content === "typing" ? (
+              <span
+                data-testid="typing-dots"
+                aria-label={t("responding…")}
+                className="flex items-center gap-1 py-1"
+              >
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="size-1.5 rounded-pill bg-text-2 animate-[typing-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none"
+                    style={{ animationDelay: `${i * 150}ms` }}
+                  />
+                ))}
+              </span>
+            ) : content === "image" && imageUrl ? (
+              <span className="relative block h-48 w-56 max-w-full">
+                <Image
+                  src={imageUrl}
+                  alt=""
+                  fill
+                  sizes="224px"
+                  className="object-cover"
+                />
+              </span>
+            ) : (
+              text
+            )}
+          </div>
         )}
+        {replyable ? (
+          <button
+            type="button"
+            aria-label={t("Reply")}
+            onClick={onReply}
+            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
+          >
+            <Reply size={16} aria-hidden />
+          </button>
+        ) : null}
       </div>
+      {gallery ? (
+        <PhotoLightbox
+          photos={gallery}
+          index={viewing}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
       {showTimestamp ? (
         <time
           dateTime={timestamp!}

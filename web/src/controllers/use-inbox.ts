@@ -1,7 +1,8 @@
 "use client";
 
-// Inbox controller (DM1, DM2): one folder at a time, a quiet refresh every 15 s
-// while the screen is open (api.md §2.5: the poll the app falls back to), the
+// Inbox controller (DM1, DM2): one folder at a time, a refresh on every socket
+// ping and, while the socket is down, a quiet refresh every 15 s while the
+// screen is open (api.md §2.5: the poll the app falls back to), the
 // unread counts for the Requests dot, and whether Requests holds anything at
 // all while Primary is empty (an empty Primary waits for that answer, so the
 // page draws its layout once). A folder's answer that lands after the person
@@ -12,7 +13,13 @@ import {
   messagesRepo,
   type InboxFolder,
 } from "@/models/repositories/messages-repo";
+import { hiddenConversations } from "@/lib/hidden-conversations";
 import { useOnBlockChange } from "./block-events";
+import {
+  pollEvery,
+  useRealtimeConnected,
+  useRealtimeFrames,
+} from "./use-realtime";
 
 export const INBOX_POLL_MS = 15_000;
 /** A thread tells the open inbox to refresh at once (a send, an answer). */
@@ -34,6 +41,7 @@ export function useInbox(folder: InboxFolder) {
   // true or false once Requests has been read; null while unknown or failed
   const [hasRequests, setHasRequests] = useState<boolean | null>(null);
   const shown = useRef(folder);
+  const connected = useRealtimeConnected();
 
   const load = useCallback(() => {
     const current = () => shown.current === folder;
@@ -91,19 +99,27 @@ export function useInbox(folder: InboxFolder) {
   useEffect(() => {
     shown.current = folder;
     void load();
-    const timer = setInterval(() => void load(), INBOX_POLL_MS);
+    const timer = setInterval(
+      () => void load(),
+      pollEvery(connected, INBOX_POLL_MS),
+    );
     const onRefresh = () => void load();
     window.addEventListener(INBOX_REFRESH_EVENT, onRefresh);
     return () => {
       clearInterval(timer);
       window.removeEventListener(INBOX_REFRESH_EVENT, onRefresh);
     };
-  }, [load, folder]);
+  }, [load, folder, connected]);
 
   const reload = useCallback(() => {
     setState(null);
     return load();
   }, [load]);
+
+  // A ping says a conversation changed; the rows are read again.
+  useRealtimeFrames((frame) => {
+    if (frame.t === "inbox.updated") void load();
+  });
 
   // The post-block step: a blocked person's direct chat leaves the inbox.
   useOnBlockChange(() => void load());
@@ -127,8 +143,9 @@ export function useInbox(folder: InboxFolder) {
   }, [folder, state]);
 
   const current = state && state.folder === folder ? state : null;
+  const hidden = hiddenConversations();
   return {
-    items: current?.items ?? [],
+    items: (current?.items ?? []).filter((item) => !hidden.has(item.id)),
     loading: current === null,
     error: current?.failed === true,
     hasMore: Boolean(current?.next),

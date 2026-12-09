@@ -10,6 +10,7 @@ const attachPayoutAccount = vi.fn();
 const banks = vi.fn();
 const payoutAccount = vi.fn();
 const connectOnboarding = vi.fn();
+const connectDashboard = vi.fn();
 const NIGERIA = {
   country: "NG",
   available: true,
@@ -27,6 +28,7 @@ vi.mock("@/models/repositories/designer-repo", () => ({
     banks: () => banks(),
     payoutAccount: () => payoutAccount(),
     connectOnboarding: () => connectOnboarding(),
+    connectDashboard: () => connectDashboard(),
   },
 }));
 vi.mock("@/auth/AuthContext", () => ({
@@ -55,6 +57,7 @@ beforeEach(() => {
   banks.mockReset();
   payoutAccount.mockReset();
   connectOnboarding.mockReset();
+  connectDashboard.mockReset();
   banks.mockResolvedValue(NIGERIA);
   refreshAccount.mockReset();
   push.mockReset();
@@ -306,6 +309,34 @@ describe("PayoutAccountPane", () => {
       ).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
       expect(push).toHaveBeenCalledWith("/dashboard/earnings");
+    });
+
+    it("opens the Stripe dashboard once an account exists, never before", async () => {
+      banks.mockResolvedValue(US);
+      payoutAccount.mockResolvedValue(account({ state: "none", due: [] }));
+      const none = render(<PayoutAccountPane />);
+      await screen.findByRole("button", { name: "Set Up Payouts" });
+      expect(
+        screen.queryByRole("button", { name: "Open Stripe Dashboard" }),
+      ).not.toBeInTheDocument();
+      none.unmount();
+
+      payoutAccount.mockResolvedValue(account({ state: "active", due: [] }));
+      connectDashboard.mockRejectedValue(
+        new ApiError(
+          "dashboard_unavailable",
+          "Finish setting up payouts.",
+          409,
+        ),
+      );
+      render(<PayoutAccountPane />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Open Stripe Dashboard" }),
+      );
+      expect(connectDashboard).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Finish setting up payouts.",
+      );
     });
 
     it("says so when Stripe cannot be opened", async () => {

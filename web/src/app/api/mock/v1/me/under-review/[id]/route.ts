@@ -1,5 +1,5 @@
-// Mock: GET /api/v1/posts/{id}/review — where a held post's review stands,
-// for its owner only (flows/trust-safety.md §1, "Under review").
+// Mock: GET /api/v1/me/under-review/{id}: one held item of the caller's, or
+// not_found for anyone else's.
 import { actorUsername, handle, jsonResponse } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
 
@@ -8,6 +8,6 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
-    return jsonResponse(getStore().reviewStatus(actorUsername(request), id));
+    return jsonResponse(getStore().underReviewItem(actorUsername(request), id));
   });
 }
