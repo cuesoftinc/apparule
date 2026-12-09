@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/golden_themes.dart';
 
-/// EmptyState (Figma 54:459) — `kind` ×6 with canonical copy/CTA kinds,
-/// both themes.
+/// EmptyState (Figma 54:459) — every `kind` with canonical copy and its
+/// CTAs (a button draws only when the screen gives it a handler), both
+/// themes.
 void main() {
   themedGoldenTest(
     'EmptyState matrix',
@@ -16,7 +17,14 @@ void main() {
         for (final kind in EmptyStateKind.values)
           GoldenTestScenario(
             name: kind.name,
-            child: SizedBox(width: 340, child: EmptyState(kind: kind)),
+            child: SizedBox(
+              width: 340,
+              child: EmptyState(
+                kind: kind,
+                onCta: () {},
+                onSecondaryCta: () {},
+              ),
+            ),
           ),
       ],
     ),

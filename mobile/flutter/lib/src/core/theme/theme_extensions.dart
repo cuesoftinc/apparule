@@ -1,141 +1,347 @@
 // One ThemeExtension per token group (mobile-implementation.md §7):
-// color / spacing / radius / type, plus motion for the shared MI
-// duration/easing tokens. Values come exclusively from the generated
-// token classes under tokens/ (never raw hexes — web-implementation.md §1
-// discipline applied to Flutter theming) and, for type/easing, from the
-// written contract in design.md §2.
+// color / spacing / radius / type, plus motion for the shared duration and
+// easing tokens. Values come exclusively from the generated token classes
+// under tokens/ (read from Figma file A) — never raw hexes.
 import 'dart:ui' show lerpDouble;
 
 import 'package:apparule/src/core/theme/tokens/color_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Color tokens (design.md §2) — one field per Figma variable.
+/// Color tokens — one field per Figma variable of file A (Light and Dark use
+/// the same names). Components read these names; the old-design names at the
+/// bottom of the class are compatibility getters for screens not yet moved.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
-    required this.bg,
-    required this.bgElev,
-    required this.border,
-    required this.text,
-    required this.text2,
-    required this.accentStart,
-    required this.accentEnd,
-    required this.onAccent,
-    required this.link,
-    required this.like,
-    required this.success,
-    required this.warn,
-    required this.error,
-    required this.accentText,
-    required this.successText,
-    required this.warnText,
-    required this.text2Text,
+    required this.bgGround,
+    required this.bgSurface,
+    required this.bgRaised,
+    required this.lineHairline,
+    required this.lineStrong,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textOnAccent,
+    required this.textOnMedia,
+    required this.accentDefault,
+    required this.accentPressed,
+    required this.accentTint,
+    required this.stateFits,
+    required this.stateFitsTint,
+    required this.stateTight,
+    required this.stateTightTint,
+    required this.stateDanger,
+    required this.focusRing,
+    required this.overlayHover,
+    required this.overlayPressed,
+    required this.appleFill,
+    required this.appleText,
+    required this.appleStateLayer,
+    required this.googleFill,
+    required this.googleStroke,
+    required this.googleText,
+    required this.googleStateLayer,
+    required this.garmentIndigo,
+    required this.garmentRose,
+    required this.garmentSage,
+    required this.garmentIvory,
+    required this.violetSoft,
+    required this.stateLiveBadge,
+    required this.textOnMediaSoft,
+    required this.overlayScrim,
+    required this.overlayScrimMid,
+    required this.overlayScrimClear,
+    required this.overlayMediaTrack,
+    required this.glassBar,
+    required this.glassPill,
+    required this.glassRim,
+    required this.glassTint,
+    required this.glassEdge,
+    required this.bgImmersive,
+    required this.overlayShadow,
+    required this.bgSurfaceClear,
+    required this.mediaPill,
   });
 
-  final Color bg;
-  final Color bgElev;
-  final Color border;
-  final Color text;
-  final Color text2;
-  final Color accentStart;
-  final Color accentEnd;
-  final Color onAccent;
-  final Color link;
-  final Color like;
-  final Color success;
-  final Color warn;
-  final Color error;
-  final Color accentText;
-  final Color successText;
-  final Color warnText;
-  final Color text2Text;
+  final Color bgGround;
+  final Color bgSurface;
+  final Color bgRaised;
+  final Color lineHairline;
+  final Color lineStrong;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textOnAccent;
+  final Color textOnMedia;
+  final Color accentDefault;
+  final Color accentPressed;
+  final Color accentTint;
+  final Color stateFits;
+  final Color stateFitsTint;
+  final Color stateTight;
+  final Color stateTightTint;
+  final Color stateDanger;
+  final Color focusRing;
+  final Color overlayHover;
+  final Color overlayPressed;
+  final Color appleFill;
+  final Color appleText;
+  final Color appleStateLayer;
+  final Color googleFill;
+  final Color googleStroke;
+  final Color googleText;
+  final Color googleStateLayer;
+  final Color garmentIndigo;
+  final Color garmentRose;
+  final Color garmentSage;
+  final Color garmentIvory;
+  final Color violetSoft;
+  final Color stateLiveBadge;
+  final Color textOnMediaSoft;
+  final Color overlayScrim;
+  final Color overlayScrimMid;
+  final Color overlayScrimClear;
+  final Color overlayMediaTrack;
+  final Color glassBar;
+  final Color glassPill;
+  final Color glassRim;
+  final Color glassTint;
+  final Color glassEdge;
+  final Color bgImmersive;
+  final Color overlayShadow;
+  final Color bgSurfaceClear;
+  final Color mediaPill;
 
   static const AppColors light = AppColors(
-    bg: AppColorTokensLight.bg,
-    bgElev: AppColorTokensLight.bgElev,
-    border: AppColorTokensLight.border,
-    text: AppColorTokensLight.text,
-    text2: AppColorTokensLight.text2,
-    accentStart: AppColorTokensLight.accentStart,
-    accentEnd: AppColorTokensLight.accentEnd,
-    onAccent: AppColorTokensLight.onAccent,
-    link: AppColorTokensLight.link,
-    like: AppColorTokensLight.like,
-    success: AppColorTokensLight.success,
-    warn: AppColorTokensLight.warn,
-    error: AppColorTokensLight.error,
-    accentText: AppColorTokensLight.accentText,
-    successText: AppColorTokensLight.successText,
-    warnText: AppColorTokensLight.warnText,
-    text2Text: AppColorTokensLight.text2Text,
+    bgGround: AppColorTokensLight.bgGround,
+    bgSurface: AppColorTokensLight.bgSurface,
+    bgRaised: AppColorTokensLight.bgRaised,
+    lineHairline: AppColorTokensLight.lineHairline,
+    lineStrong: AppColorTokensLight.lineStrong,
+    textPrimary: AppColorTokensLight.textPrimary,
+    textSecondary: AppColorTokensLight.textSecondary,
+    textOnAccent: AppColorTokensLight.textOnAccent,
+    textOnMedia: AppColorTokensLight.textOnMedia,
+    accentDefault: AppColorTokensLight.accentDefault,
+    accentPressed: AppColorTokensLight.accentPressed,
+    accentTint: AppColorTokensLight.accentTint,
+    stateFits: AppColorTokensLight.stateFits,
+    stateFitsTint: AppColorTokensLight.stateFitsTint,
+    stateTight: AppColorTokensLight.stateTight,
+    stateTightTint: AppColorTokensLight.stateTightTint,
+    stateDanger: AppColorTokensLight.stateDanger,
+    focusRing: AppColorTokensLight.focusRing,
+    overlayHover: AppColorTokensLight.overlayHover,
+    overlayPressed: AppColorTokensLight.overlayPressed,
+    appleFill: AppColorTokensLight.appleFill,
+    appleText: AppColorTokensLight.appleText,
+    appleStateLayer: AppColorTokensLight.appleStateLayer,
+    googleFill: AppColorTokensLight.googleFill,
+    googleStroke: AppColorTokensLight.googleStroke,
+    googleText: AppColorTokensLight.googleText,
+    googleStateLayer: AppColorTokensLight.googleStateLayer,
+    garmentIndigo: AppColorTokensLight.garmentIndigo,
+    garmentRose: AppColorTokensLight.garmentRose,
+    garmentSage: AppColorTokensLight.garmentSage,
+    garmentIvory: AppColorTokensLight.garmentIvory,
+    violetSoft: AppColorTokensLight.violetSoft,
+    stateLiveBadge: AppColorTokensLight.stateLiveBadge,
+    textOnMediaSoft: AppColorTokensLight.textOnMediaSoft,
+    overlayScrim: AppColorTokensLight.overlayScrim,
+    overlayScrimMid: AppColorTokensLight.overlayScrimMid,
+    overlayScrimClear: AppColorTokensLight.overlayScrimClear,
+    overlayMediaTrack: AppColorTokensLight.overlayMediaTrack,
+    glassBar: AppColorTokensLight.glassBar,
+    glassPill: AppColorTokensLight.glassPill,
+    glassRim: AppColorTokensLight.glassRim,
+    glassTint: AppColorTokensLight.glassTint,
+    glassEdge: AppColorTokensLight.glassEdge,
+    bgImmersive: AppColorTokensLight.bgImmersive,
+    overlayShadow: AppColorTokensLight.overlayShadow,
+    bgSurfaceClear: AppColorTokensLight.bgSurfaceClear,
+    mediaPill: AppColorTokensLight.mediaPill,
   );
 
   static const AppColors dark = AppColors(
-    bg: AppColorTokensDark.bg,
-    bgElev: AppColorTokensDark.bgElev,
-    border: AppColorTokensDark.border,
-    text: AppColorTokensDark.text,
-    text2: AppColorTokensDark.text2,
-    accentStart: AppColorTokensDark.accentStart,
-    accentEnd: AppColorTokensDark.accentEnd,
-    onAccent: AppColorTokensDark.onAccent,
-    link: AppColorTokensDark.link,
-    like: AppColorTokensDark.like,
-    success: AppColorTokensDark.success,
-    warn: AppColorTokensDark.warn,
-    error: AppColorTokensDark.error,
-    accentText: AppColorTokensDark.accentText,
-    successText: AppColorTokensDark.successText,
-    warnText: AppColorTokensDark.warnText,
-    text2Text: AppColorTokensDark.text2Text,
+    bgGround: AppColorTokensDark.bgGround,
+    bgSurface: AppColorTokensDark.bgSurface,
+    bgRaised: AppColorTokensDark.bgRaised,
+    lineHairline: AppColorTokensDark.lineHairline,
+    lineStrong: AppColorTokensDark.lineStrong,
+    textPrimary: AppColorTokensDark.textPrimary,
+    textSecondary: AppColorTokensDark.textSecondary,
+    textOnAccent: AppColorTokensDark.textOnAccent,
+    textOnMedia: AppColorTokensDark.textOnMedia,
+    accentDefault: AppColorTokensDark.accentDefault,
+    accentPressed: AppColorTokensDark.accentPressed,
+    accentTint: AppColorTokensDark.accentTint,
+    stateFits: AppColorTokensDark.stateFits,
+    stateFitsTint: AppColorTokensDark.stateFitsTint,
+    stateTight: AppColorTokensDark.stateTight,
+    stateTightTint: AppColorTokensDark.stateTightTint,
+    stateDanger: AppColorTokensDark.stateDanger,
+    focusRing: AppColorTokensDark.focusRing,
+    overlayHover: AppColorTokensDark.overlayHover,
+    overlayPressed: AppColorTokensDark.overlayPressed,
+    appleFill: AppColorTokensDark.appleFill,
+    appleText: AppColorTokensDark.appleText,
+    appleStateLayer: AppColorTokensDark.appleStateLayer,
+    googleFill: AppColorTokensDark.googleFill,
+    googleStroke: AppColorTokensDark.googleStroke,
+    googleText: AppColorTokensDark.googleText,
+    googleStateLayer: AppColorTokensDark.googleStateLayer,
+    garmentIndigo: AppColorTokensDark.garmentIndigo,
+    garmentRose: AppColorTokensDark.garmentRose,
+    garmentSage: AppColorTokensDark.garmentSage,
+    garmentIvory: AppColorTokensDark.garmentIvory,
+    violetSoft: AppColorTokensDark.violetSoft,
+    stateLiveBadge: AppColorTokensDark.stateLiveBadge,
+    textOnMediaSoft: AppColorTokensDark.textOnMediaSoft,
+    overlayScrim: AppColorTokensDark.overlayScrim,
+    overlayScrimMid: AppColorTokensDark.overlayScrimMid,
+    overlayScrimClear: AppColorTokensDark.overlayScrimClear,
+    overlayMediaTrack: AppColorTokensDark.overlayMediaTrack,
+    glassBar: AppColorTokensDark.glassBar,
+    glassPill: AppColorTokensDark.glassPill,
+    glassRim: AppColorTokensDark.glassRim,
+    glassTint: AppColorTokensDark.glassTint,
+    glassEdge: AppColorTokensDark.glassEdge,
+    bgImmersive: AppColorTokensDark.bgImmersive,
+    overlayShadow: AppColorTokensDark.overlayShadow,
+    bgSurfaceClear: AppColorTokensDark.bgSurfaceClear,
+    mediaPill: AppColorTokensDark.mediaPill,
   );
 
-  /// The Apparule gradient — `accent-start` → `accent-end` (two variables;
-  /// Figma cannot bind a gradient stop to one, design.md §7).
+  /// The token set for [brightness].
+  static AppColors of(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  // Compatibility names of the previous design. The gradient is gone: both
+  // old accent stops are the one flat accent. Remove each getter once the
+  // screens using it read the Figma names above.
+  Color get bg => bgGround;
+  Color get bgElev => bgSurface;
+  Color get border => lineHairline;
+  Color get text => textPrimary;
+  Color get text2 => textSecondary;
+  Color get text2Text => textSecondary;
+  Color get accentStart => accentDefault;
+  Color get accentEnd => accentDefault;
+  Color get onAccent => textOnAccent;
+  Color get link => accentPressed;
+  Color get accentText => accentPressed;
+  Color get like => accentDefault;
+  Color get success => stateFits;
+  Color get successText => stateFits;
+  Color get warn => stateTight;
+  Color get warnText => stateTight;
+  Color get error => stateDanger;
+
+  /// Flat accent expressed as a gradient so existing call sites render the
+  /// one accent colour.
   LinearGradient get accentGradient =>
-      LinearGradient(colors: <Color>[accentStart, accentEnd]);
+      LinearGradient(colors: <Color>[accentDefault, accentDefault]);
 
   @override
   AppColors copyWith({
-    Color? bg,
-    Color? bgElev,
-    Color? border,
-    Color? text,
-    Color? text2,
-    Color? accentStart,
-    Color? accentEnd,
-    Color? onAccent,
-    Color? link,
-    Color? like,
-    Color? success,
-    Color? warn,
-    Color? error,
-    Color? accentText,
-    Color? successText,
-    Color? warnText,
-    Color? text2Text,
+    Color? bgGround,
+    Color? bgSurface,
+    Color? bgRaised,
+    Color? lineHairline,
+    Color? lineStrong,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textOnAccent,
+    Color? textOnMedia,
+    Color? accentDefault,
+    Color? accentPressed,
+    Color? accentTint,
+    Color? stateFits,
+    Color? stateFitsTint,
+    Color? stateTight,
+    Color? stateTightTint,
+    Color? stateDanger,
+    Color? focusRing,
+    Color? overlayHover,
+    Color? overlayPressed,
+    Color? appleFill,
+    Color? appleText,
+    Color? appleStateLayer,
+    Color? googleFill,
+    Color? googleStroke,
+    Color? googleText,
+    Color? googleStateLayer,
+    Color? garmentIndigo,
+    Color? garmentRose,
+    Color? garmentSage,
+    Color? garmentIvory,
+    Color? violetSoft,
+    Color? stateLiveBadge,
+    Color? textOnMediaSoft,
+    Color? overlayScrim,
+    Color? overlayScrimMid,
+    Color? overlayScrimClear,
+    Color? overlayMediaTrack,
+    Color? glassBar,
+    Color? glassPill,
+    Color? glassRim,
+    Color? glassTint,
+    Color? glassEdge,
+    Color? bgImmersive,
+    Color? overlayShadow,
+    Color? bgSurfaceClear,
+    Color? mediaPill,
   }) {
     return AppColors(
-      bg: bg ?? this.bg,
-      bgElev: bgElev ?? this.bgElev,
-      border: border ?? this.border,
-      text: text ?? this.text,
-      text2: text2 ?? this.text2,
-      accentStart: accentStart ?? this.accentStart,
-      accentEnd: accentEnd ?? this.accentEnd,
-      onAccent: onAccent ?? this.onAccent,
-      link: link ?? this.link,
-      like: like ?? this.like,
-      success: success ?? this.success,
-      warn: warn ?? this.warn,
-      error: error ?? this.error,
-      accentText: accentText ?? this.accentText,
-      successText: successText ?? this.successText,
-      warnText: warnText ?? this.warnText,
-      text2Text: text2Text ?? this.text2Text,
+      bgGround: bgGround ?? this.bgGround,
+      bgSurface: bgSurface ?? this.bgSurface,
+      bgRaised: bgRaised ?? this.bgRaised,
+      lineHairline: lineHairline ?? this.lineHairline,
+      lineStrong: lineStrong ?? this.lineStrong,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textOnAccent: textOnAccent ?? this.textOnAccent,
+      textOnMedia: textOnMedia ?? this.textOnMedia,
+      accentDefault: accentDefault ?? this.accentDefault,
+      accentPressed: accentPressed ?? this.accentPressed,
+      accentTint: accentTint ?? this.accentTint,
+      stateFits: stateFits ?? this.stateFits,
+      stateFitsTint: stateFitsTint ?? this.stateFitsTint,
+      stateTight: stateTight ?? this.stateTight,
+      stateTightTint: stateTightTint ?? this.stateTightTint,
+      stateDanger: stateDanger ?? this.stateDanger,
+      focusRing: focusRing ?? this.focusRing,
+      overlayHover: overlayHover ?? this.overlayHover,
+      overlayPressed: overlayPressed ?? this.overlayPressed,
+      appleFill: appleFill ?? this.appleFill,
+      appleText: appleText ?? this.appleText,
+      appleStateLayer: appleStateLayer ?? this.appleStateLayer,
+      googleFill: googleFill ?? this.googleFill,
+      googleStroke: googleStroke ?? this.googleStroke,
+      googleText: googleText ?? this.googleText,
+      googleStateLayer: googleStateLayer ?? this.googleStateLayer,
+      garmentIndigo: garmentIndigo ?? this.garmentIndigo,
+      garmentRose: garmentRose ?? this.garmentRose,
+      garmentSage: garmentSage ?? this.garmentSage,
+      garmentIvory: garmentIvory ?? this.garmentIvory,
+      violetSoft: violetSoft ?? this.violetSoft,
+      stateLiveBadge: stateLiveBadge ?? this.stateLiveBadge,
+      textOnMediaSoft: textOnMediaSoft ?? this.textOnMediaSoft,
+      overlayScrim: overlayScrim ?? this.overlayScrim,
+      overlayScrimMid: overlayScrimMid ?? this.overlayScrimMid,
+      overlayScrimClear: overlayScrimClear ?? this.overlayScrimClear,
+      overlayMediaTrack: overlayMediaTrack ?? this.overlayMediaTrack,
+      glassBar: glassBar ?? this.glassBar,
+      glassPill: glassPill ?? this.glassPill,
+      glassRim: glassRim ?? this.glassRim,
+      glassTint: glassTint ?? this.glassTint,
+      glassEdge: glassEdge ?? this.glassEdge,
+      bgImmersive: bgImmersive ?? this.bgImmersive,
+      overlayShadow: overlayShadow ?? this.overlayShadow,
+      bgSurfaceClear: bgSurfaceClear ?? this.bgSurfaceClear,
+      mediaPill: mediaPill ?? this.mediaPill,
     );
   }
 
@@ -143,28 +349,72 @@ class AppColors extends ThemeExtension<AppColors> {
   AppColors lerp(AppColors? other, double t) {
     if (other == null) return this;
     return AppColors(
-      bg: Color.lerp(bg, other.bg, t)!,
-      bgElev: Color.lerp(bgElev, other.bgElev, t)!,
-      border: Color.lerp(border, other.border, t)!,
-      text: Color.lerp(text, other.text, t)!,
-      text2: Color.lerp(text2, other.text2, t)!,
-      accentStart: Color.lerp(accentStart, other.accentStart, t)!,
-      accentEnd: Color.lerp(accentEnd, other.accentEnd, t)!,
-      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
-      link: Color.lerp(link, other.link, t)!,
-      like: Color.lerp(like, other.like, t)!,
-      success: Color.lerp(success, other.success, t)!,
-      warn: Color.lerp(warn, other.warn, t)!,
-      error: Color.lerp(error, other.error, t)!,
-      accentText: Color.lerp(accentText, other.accentText, t)!,
-      successText: Color.lerp(successText, other.successText, t)!,
-      warnText: Color.lerp(warnText, other.warnText, t)!,
-      text2Text: Color.lerp(text2Text, other.text2Text, t)!,
+      bgGround: Color.lerp(bgGround, other.bgGround, t)!,
+      bgSurface: Color.lerp(bgSurface, other.bgSurface, t)!,
+      bgRaised: Color.lerp(bgRaised, other.bgRaised, t)!,
+      lineHairline: Color.lerp(lineHairline, other.lineHairline, t)!,
+      lineStrong: Color.lerp(lineStrong, other.lineStrong, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textOnAccent: Color.lerp(textOnAccent, other.textOnAccent, t)!,
+      textOnMedia: Color.lerp(textOnMedia, other.textOnMedia, t)!,
+      accentDefault: Color.lerp(accentDefault, other.accentDefault, t)!,
+      accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,
+      accentTint: Color.lerp(accentTint, other.accentTint, t)!,
+      stateFits: Color.lerp(stateFits, other.stateFits, t)!,
+      stateFitsTint: Color.lerp(stateFitsTint, other.stateFitsTint, t)!,
+      stateTight: Color.lerp(stateTight, other.stateTight, t)!,
+      stateTightTint: Color.lerp(stateTightTint, other.stateTightTint, t)!,
+      stateDanger: Color.lerp(stateDanger, other.stateDanger, t)!,
+      focusRing: Color.lerp(focusRing, other.focusRing, t)!,
+      overlayHover: Color.lerp(overlayHover, other.overlayHover, t)!,
+      overlayPressed: Color.lerp(overlayPressed, other.overlayPressed, t)!,
+      appleFill: Color.lerp(appleFill, other.appleFill, t)!,
+      appleText: Color.lerp(appleText, other.appleText, t)!,
+      appleStateLayer: Color.lerp(appleStateLayer, other.appleStateLayer, t)!,
+      googleFill: Color.lerp(googleFill, other.googleFill, t)!,
+      googleStroke: Color.lerp(googleStroke, other.googleStroke, t)!,
+      googleText: Color.lerp(googleText, other.googleText, t)!,
+      googleStateLayer: Color.lerp(
+        googleStateLayer,
+        other.googleStateLayer,
+        t,
+      )!,
+      garmentIndigo: Color.lerp(garmentIndigo, other.garmentIndigo, t)!,
+      garmentRose: Color.lerp(garmentRose, other.garmentRose, t)!,
+      garmentSage: Color.lerp(garmentSage, other.garmentSage, t)!,
+      garmentIvory: Color.lerp(garmentIvory, other.garmentIvory, t)!,
+      violetSoft: Color.lerp(violetSoft, other.violetSoft, t)!,
+      stateLiveBadge: Color.lerp(stateLiveBadge, other.stateLiveBadge, t)!,
+      textOnMediaSoft: Color.lerp(textOnMediaSoft, other.textOnMediaSoft, t)!,
+      overlayScrim: Color.lerp(overlayScrim, other.overlayScrim, t)!,
+      overlayScrimMid: Color.lerp(overlayScrimMid, other.overlayScrimMid, t)!,
+      overlayScrimClear: Color.lerp(
+        overlayScrimClear,
+        other.overlayScrimClear,
+        t,
+      )!,
+      overlayMediaTrack: Color.lerp(
+        overlayMediaTrack,
+        other.overlayMediaTrack,
+        t,
+      )!,
+      glassBar: Color.lerp(glassBar, other.glassBar, t)!,
+      glassPill: Color.lerp(glassPill, other.glassPill, t)!,
+      glassRim: Color.lerp(glassRim, other.glassRim, t)!,
+      glassTint: Color.lerp(glassTint, other.glassTint, t)!,
+      glassEdge: Color.lerp(glassEdge, other.glassEdge, t)!,
+      bgImmersive: Color.lerp(bgImmersive, other.bgImmersive, t)!,
+      overlayShadow: Color.lerp(overlayShadow, other.overlayShadow, t)!,
+      bgSurfaceClear: Color.lerp(bgSurfaceClear, other.bgSurfaceClear, t)!,
+      mediaPill: Color.lerp(mediaPill, other.mediaPill, t)!,
     );
   }
 }
 
-/// Spacing tokens — the 4px base grid (design.md §2).
+/// Spacing tokens — the Figma space/N variables by pixel value, plus the
+/// grid-unit names of the previous design (s1 = 4 px ... s16 = 64 px) that
+/// existing screens read. New code reads [AppSpaceTokens] directly.
 @immutable
 class AppSpacing extends ThemeExtension<AppSpacing> {
   const AppSpacing({
@@ -188,14 +438,15 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
   final double s16;
 
   static const AppSpacing standard = AppSpacing(
-    s1: AppSpaceTokens.s1,
-    s2: AppSpaceTokens.s2,
-    s3: AppSpaceTokens.s3,
-    s4: AppSpaceTokens.s4,
-    s6: AppSpaceTokens.s6,
-    s8: AppSpaceTokens.s8,
-    s12: AppSpaceTokens.s12,
-    s16: AppSpaceTokens.s16,
+    s1: AppSpaceTokens.s4,
+    s2: AppSpaceTokens.s8,
+    s3: AppSpaceTokens.s12,
+    s4: AppSpaceTokens.s16,
+    s6: AppSpaceTokens.s24,
+    s8: AppSpaceTokens.s32,
+    // Off the Figma scale (max 40); kept for the screens that use them.
+    s12: 48,
+    s16: 64,
   );
 
   @override
@@ -237,130 +488,186 @@ class AppSpacing extends ThemeExtension<AppSpacing> {
   }
 }
 
-/// Radius tokens — 8px cards/sheets, full-round pills (design.md §2).
+/// Radius tokens — the Figma radius/* variables, plus the previous design's
+/// `card` and `pill` names that existing screens read (card is the Figma
+/// card radius, lg).
 @immutable
 class AppRadii extends ThemeExtension<AppRadii> {
-  const AppRadii({required this.card, required this.pill});
+  const AppRadii({
+    required this.xs,
+    required this.sm,
+    required this.md,
+    required this.lg,
+    required this.xl,
+    required this.xxl,
+    required this.xxxl,
+    required this.full,
+  });
 
-  final double card;
-  final double pill;
+  final double xs;
+  final double sm;
+  final double md;
+  final double lg;
+  final double xl;
+  final double xxl;
+  final double xxxl;
+  final double full;
 
   static const AppRadii standard = AppRadii(
-    card: AppRadiusTokens.card,
-    pill: AppRadiusTokens.pill,
+    xs: AppRadiusTokens.xs,
+    sm: AppRadiusTokens.sm,
+    md: AppRadiusTokens.md,
+    lg: AppRadiusTokens.lg,
+    xl: AppRadiusTokens.xl,
+    xxl: AppRadiusTokens.r2xl,
+    xxxl: AppRadiusTokens.r3xl,
+    full: AppRadiusTokens.full,
   );
+
+  double get card => lg;
+  double get pill => full;
 
   BorderRadius get cardRadius => BorderRadius.circular(card);
   BorderRadius get pillRadius => BorderRadius.circular(pill);
 
   @override
-  AppRadii copyWith({double? card, double? pill}) {
-    return AppRadii(card: card ?? this.card, pill: pill ?? this.pill);
+  AppRadii copyWith({
+    double? xs,
+    double? sm,
+    double? md,
+    double? lg,
+    double? xl,
+    double? xxl,
+    double? xxxl,
+    double? full,
+  }) {
+    return AppRadii(
+      xs: xs ?? this.xs,
+      sm: sm ?? this.sm,
+      md: md ?? this.md,
+      lg: lg ?? this.lg,
+      xl: xl ?? this.xl,
+      xxl: xxl ?? this.xxl,
+      xxxl: xxxl ?? this.xxxl,
+      full: full ?? this.full,
+    );
   }
 
   @override
   AppRadii lerp(AppRadii? other, double t) {
     if (other == null) return this;
     return AppRadii(
-      card: lerpDouble(card, other.card, t)!,
-      pill: lerpDouble(pill, other.pill, t)!,
+      xs: lerpDouble(xs, other.xs, t)!,
+      sm: lerpDouble(sm, other.sm, t)!,
+      md: lerpDouble(md, other.md, t)!,
+      lg: lerpDouble(lg, other.lg, t)!,
+      xl: lerpDouble(xl, other.xl, t)!,
+      xxl: lerpDouble(xxl, other.xxl, t)!,
+      xxxl: lerpDouble(xxxl, other.xxxl, t)!,
+      full: lerpDouble(full, other.full, t)!,
     );
   }
 }
 
-/// Type tokens — the design.md §2 scale (12/13/14/16/20/24/32, weights
-/// 400/600/700, tracking −0.25 at 24 / −0.5 at 32), named after the Figma
-/// local type styles (design.md §7). Colors are applied by the theme, not
-/// baked in here.
+/// Type tokens — the Figma text styles (Space Grotesk and Plus Jakarta
+/// Sans, letter spacing 0). Colours are applied by the consumer. The
+/// previous design's names at the bottom are compatibility getters.
 @immutable
 class AppTypography extends ThemeExtension<AppTypography> {
   const AppTypography({
-    required this.display32Bold,
-    required this.title24Bold,
-    required this.title20SemiBold,
-    required this.body16SemiBold,
-    required this.body16,
-    required this.body14,
-    required this.caption13,
-    required this.micro12,
+    required this.display,
+    required this.title,
+    required this.heading,
+    required this.barTitle,
+    required this.body,
+    required this.bodyStrong,
+    required this.label,
+    required this.caption,
+    required this.measureFigure,
+    required this.button,
+    required this.name,
+    required this.count,
+    required this.countLarge,
+    required this.price,
   });
 
-  final TextStyle display32Bold;
-  final TextStyle title24Bold;
-  final TextStyle title20SemiBold;
-  final TextStyle body16SemiBold;
-  final TextStyle body16;
-  final TextStyle body14;
-  final TextStyle caption13;
-  final TextStyle micro12;
+  final TextStyle display;
+  final TextStyle title;
+  final TextStyle heading;
+  final TextStyle barTitle;
+  final TextStyle body;
+  final TextStyle bodyStrong;
+  final TextStyle label;
+  final TextStyle caption;
+  final TextStyle measureFigure;
+  final TextStyle button;
+  final TextStyle name;
+  final TextStyle count;
+  final TextStyle countLarge;
+  final TextStyle price;
 
-  static const String fontFamily = 'Inter';
+  static const String displayFamily = 'Space Grotesk';
+  static const String bodyFamily = 'Plus Jakarta Sans';
 
   static const AppTypography standard = AppTypography(
-    display32Bold: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 32,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.5,
-    ),
-    title24Bold: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 24,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.25,
-    ),
-    title20SemiBold: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-    ),
-    body16SemiBold: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-    ),
-    body16: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 16,
-      fontWeight: FontWeight.w400,
-    ),
-    body14: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 14,
-      fontWeight: FontWeight.w400,
-    ),
-    caption13: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 13,
-      fontWeight: FontWeight.w400,
-    ),
-    micro12: TextStyle(
-      fontFamily: fontFamily,
-      fontSize: 12,
-      fontWeight: FontWeight.w400,
-    ),
+    display: AppTypeTokens.display,
+    title: AppTypeTokens.title,
+    heading: AppTypeTokens.heading,
+    barTitle: AppTypeTokens.barTitle,
+    body: AppTypeTokens.body,
+    bodyStrong: AppTypeTokens.bodyStrong,
+    label: AppTypeTokens.label,
+    caption: AppTypeTokens.caption,
+    measureFigure: AppTypeTokens.measureFigure,
+    button: AppTypeTokens.button,
+    name: AppTypeTokens.name,
+    count: AppTypeTokens.count,
+    countLarge: AppTypeTokens.countLarge,
+    price: AppTypeTokens.price,
   );
+
+  // Compatibility names of the previous design.
+  TextStyle get display32Bold => display;
+  TextStyle get title24Bold => title;
+  TextStyle get title20SemiBold => heading;
+  TextStyle get body16SemiBold => bodyStrong;
+  TextStyle get body16 => body;
+  TextStyle get body14 => body;
+  TextStyle get caption13 => caption;
+  TextStyle get micro12 => caption;
 
   @override
   AppTypography copyWith({
-    TextStyle? display32Bold,
-    TextStyle? title24Bold,
-    TextStyle? title20SemiBold,
-    TextStyle? body16SemiBold,
-    TextStyle? body16,
-    TextStyle? body14,
-    TextStyle? caption13,
-    TextStyle? micro12,
+    TextStyle? display,
+    TextStyle? title,
+    TextStyle? heading,
+    TextStyle? barTitle,
+    TextStyle? body,
+    TextStyle? bodyStrong,
+    TextStyle? label,
+    TextStyle? caption,
+    TextStyle? measureFigure,
+    TextStyle? button,
+    TextStyle? name,
+    TextStyle? count,
+    TextStyle? countLarge,
+    TextStyle? price,
   }) {
     return AppTypography(
-      display32Bold: display32Bold ?? this.display32Bold,
-      title24Bold: title24Bold ?? this.title24Bold,
-      title20SemiBold: title20SemiBold ?? this.title20SemiBold,
-      body16SemiBold: body16SemiBold ?? this.body16SemiBold,
-      body16: body16 ?? this.body16,
-      body14: body14 ?? this.body14,
-      caption13: caption13 ?? this.caption13,
-      micro12: micro12 ?? this.micro12,
+      display: display ?? this.display,
+      title: title ?? this.title,
+      heading: heading ?? this.heading,
+      barTitle: barTitle ?? this.barTitle,
+      body: body ?? this.body,
+      bodyStrong: bodyStrong ?? this.bodyStrong,
+      label: label ?? this.label,
+      caption: caption ?? this.caption,
+      measureFigure: measureFigure ?? this.measureFigure,
+      button: button ?? this.button,
+      name: name ?? this.name,
+      count: count ?? this.count,
+      countLarge: countLarge ?? this.countLarge,
+      price: price ?? this.price,
     );
   }
 
@@ -368,18 +675,20 @@ class AppTypography extends ThemeExtension<AppTypography> {
   AppTypography lerp(AppTypography? other, double t) {
     if (other == null) return this;
     return AppTypography(
-      display32Bold: TextStyle.lerp(display32Bold, other.display32Bold, t)!,
-      title24Bold: TextStyle.lerp(title24Bold, other.title24Bold, t)!,
-      title20SemiBold: TextStyle.lerp(
-        title20SemiBold,
-        other.title20SemiBold,
-        t,
-      )!,
-      body16SemiBold: TextStyle.lerp(body16SemiBold, other.body16SemiBold, t)!,
-      body16: TextStyle.lerp(body16, other.body16, t)!,
-      body14: TextStyle.lerp(body14, other.body14, t)!,
-      caption13: TextStyle.lerp(caption13, other.caption13, t)!,
-      micro12: TextStyle.lerp(micro12, other.micro12, t)!,
+      display: TextStyle.lerp(display, other.display, t)!,
+      title: TextStyle.lerp(title, other.title, t)!,
+      heading: TextStyle.lerp(heading, other.heading, t)!,
+      barTitle: TextStyle.lerp(barTitle, other.barTitle, t)!,
+      body: TextStyle.lerp(body, other.body, t)!,
+      bodyStrong: TextStyle.lerp(bodyStrong, other.bodyStrong, t)!,
+      label: TextStyle.lerp(label, other.label, t)!,
+      caption: TextStyle.lerp(caption, other.caption, t)!,
+      measureFigure: TextStyle.lerp(measureFigure, other.measureFigure, t)!,
+      button: TextStyle.lerp(button, other.button, t)!,
+      name: TextStyle.lerp(name, other.name, t)!,
+      count: TextStyle.lerp(count, other.count, t)!,
+      countLarge: TextStyle.lerp(countLarge, other.countLarge, t)!,
+      price: TextStyle.lerp(price, other.price, t)!,
     );
   }
 }

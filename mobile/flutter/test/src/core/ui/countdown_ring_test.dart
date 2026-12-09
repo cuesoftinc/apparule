@@ -8,9 +8,7 @@ void main() {
   group('CountdownRing', () {
     testWidgets('renders the tick numeral', (tester) async {
       for (final count in CountdownCount.values) {
-        await tester.pumpApp(
-          Center(child: CountdownRing(count: count)),
-        );
+        await tester.pumpApp(Center(child: CountdownRing(count: count)));
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('${count.value}'), findsOneWidget);
       }

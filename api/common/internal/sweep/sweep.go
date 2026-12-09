@@ -40,46 +40,42 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":  s.Captures,
-		"orders":    s.Orders,
-		"retention": s.Retention,
-		"reconcile": s.Reconcile,
-		"payments":  s.Payments,
+		"captures":        s.Captures,
+		"orders":          s.Orders,
+		"retention":       s.Retention,
+		"reconcile":       s.Reconcile,
+		"payments":        s.Payments,
+		"stories":         s.Stories,
+		"media":           s.Media,
+		"live_reaper":     s.Services.LiveReaper,
+		"event_reminders": s.Services.EventReminders,
+		// A parent's approval link: one reminder after three days, closed at a week.
+		"parent_consent": s.Services.ParentConsentSweep,
+		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
+		"ads_flush":    s.AdsFlush,
+		"ads_schedule": s.AdsSchedule,
+		// Evidence holds past 30 days; messaging and live add their parts in
+		// social_retention.go.
+		"social_retention": s.SocialRetention,
 	}
 }
 
+// paymentsBudget is how long one Payments pass starts new verifications: the
+// rest wait for the next pass, inside Cloud Scheduler's 60 s attempt deadline.
+const paymentsBudget = 45 * time.Second
+
 // Payments verifies a bounded mix of recent and retained pending Apparule attempts.
-// A session advisory lock prevents overlapping scheduler instances; database
-// settlement remains idempotent independently of this operational lock.
+// It holds no pooled connection between steps (the staging pool has one, so a
+// held connection plus a second acquire waits on itself). Overlapping passes
+// are safe: each reference is claimed by a conditional update, so only one
+// pass verifies it.
 func (s *Sweeper) Payments(ctx context.Context) error {
 	if s.Services.Config.Paystack.SecretKey == "" {
 		slog.InfoContext(ctx, "payment verification sweep skipped", "step", "sweep", "reason", "Paystack is not configured")
 		return nil
 	}
-	conn, err := s.DB.Pool.Acquire(ctx)
-	if err != nil {
-		return err
-	}
-	locked := false
-	defer func() {
-		if conn != nil {
-			if locked {
-				_, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(4672026)`)
-			}
-			conn.Release()
-		}
-	}()
-	var acquired bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(4672026)`).Scan(&acquired); err != nil {
-		return err
-	}
-	if !acquired {
-		slog.InfoContext(ctx, "payment verification sweep already running", "step", "sweep")
-		return nil
-	}
-	locked = true
 	var refs []string
-	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
 		limit := s.Limits.PaymentVerificationBatchSize
 		if limit < 1 {
@@ -91,8 +87,13 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	checked, skipped, failed := 0, 0, 0
-	for _, ref := range refs {
+	started := time.Now()
+	checked, skipped, failed, deferred := 0, 0, 0, 0
+	for i, ref := range refs {
+		if ctx.Err() != nil || time.Since(started) > paymentsBudget {
+			deferred = len(refs) - i
+			break
+		}
 		requested, verifyErr := s.Services.VerifyPendingPayment(ctx, ref)
 		if verifyErr != nil {
 			failed++
@@ -105,13 +106,7 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 			skipped++
 		}
 	}
-	slog.InfoContext(ctx, "payments swept", "step", "sweep", "eligible", len(refs), "checked", checked, "skipped", skipped, "failed", failed)
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_unlock(4672026)`); err != nil {
-		return err
-	}
-	locked = false
-	conn.Release()
-	conn = nil
+	slog.InfoContext(ctx, "payments swept", "step", "sweep", "eligible", len(refs), "checked", checked, "skipped", skipped, "failed", failed, "deferred", deferred)
 	s.settle(ctx)
 	return nil
 }
@@ -220,7 +215,11 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 func (s *Sweeper) Retention(ctx context.Context) error {
 	var keys []string
 	counts := map[string]int64{}
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// Unsaved results (24 h) and abandoned failures go with their images.
 		k, err := idList(ctx, tx, `SELECT a.object_key FROM capture_asset a JOIN measurement_session s ON s.id = a.session_id
 			WHERE s.status IN ('pending_save', 'failed_qc', 'failed') AND s.created_at < now() - interval '24 hours'`)
@@ -258,12 +257,23 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 				return err
 			}
 		}
+		// Held copies of unsure uploads leave as soon as their appeal can't be answered.
+		held, err := repository.ExpireAppeals(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("appeals: %w", err)
+		}
+		keys = append(keys, held...)
+		counts["appeal_copies"] = int64(len(held))
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
 			"snapshots":     func() (int64, error) { return repository.PruneSnapshots(ctx, tx) },
+			// A withdrawn or declined order's measurement copy goes 30 days after it closes.
+			"order_snapshots": func() (int64, error) { return repository.PruneWithdrawnSnapshots(ctx, tx, 30*24*time.Hour) },
+			// Provider events keep only the money fields (repository.ProviderEventFields).
+			"provider_events": func() (int64, error) { return repository.ScrubProviderEvents(ctx, tx) },
 			"tickets": func() (int64, error) {
 				tag, err := tx.Exec(ctx, `DELETE FROM upload_ticket WHERE expires_at < now() - interval '1 day'`)
 				return tag.RowsAffected(), err
@@ -275,50 +285,71 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			}
 			counts[name] = n
 		}
-		// Accounts in deletion_pending with nothing in flight are purged
-		// (flows/auth.md §4). Without order history the account and its
-		// vault go entirely; with it, the vault and social data go and the
-		// account row is anonymized, because the other party's orders still
-		// reference it.
-		settled := `a.deletion_state = 'deletion_pending' AND NOT EXISTS (SELECT 1 FROM request r
-			WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
-				AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
-			AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
-				WHERE d.account_id = a.id AND p.state = 'pending')`
-		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
-		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
-			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
-		if err != nil {
-			return err
-		}
-		keys = append(keys, k...)
-		tag, err = tx.Exec(ctx, `DELETE FROM account a WHERE `+settled+` AND NOT `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_deleted"] = tag.RowsAffected()
-		if _, err := tx.Exec(ctx, `DELETE FROM measurement_session s USING customer c, account a
-			WHERE c.id = s.customer_id AND a.id = c.account_id AND `+settled); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM post p USING designer_profile d, account a
-			WHERE d.id = p.designer_id AND a.id = d.account_id AND `+settled); err != nil {
-			return err
-		}
-		tag, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
-				username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
-				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
-			WHERE `+settled+` AND `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_anonymized"] = tag.RowsAffected()
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return s.sweepStore(ctx, keys, counts)
+	// Accounts in deletion_pending past their grace, with nothing in flight
+	// and Apple already told, are purged or anonymised (flows/auth.md §4).
+	purged, purgeErr := s.purgeDueAccounts(ctx, counts)
+	keys = append(keys, purged...)
+	storeErr := s.sweepStore(ctx, keys, counts)
+	if appleHeld > 0 {
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
+	}
+	return errors.Join(purgeErr, storeErr)
+}
+
+// settledDeletion matches accounts whose deletion is due: flagged longer ago
+// than the grace and with no order or payout in flight. A report about the
+// account never holds it back (purgeAccount).
+var settledDeletion = `a.deletion_state = 'deletion_pending'
+	AND a.deletion_requested_at <= now() - make_interval(secs => ` + fmt.Sprint(int64(service.DeletionGrace/time.Second)) + `)
+	AND NOT EXISTS (SELECT 1 FROM request r
+		WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
+			AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
+	AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = a.id AND p.state = 'pending')`
+
+// revokeAppleBeforePurge ends the Apple authorization of every account due for
+// purge that signed in with Apple, one at a time and outside the purge
+// transaction. An account Apple could not be told about keeps its token and
+// stays pending; the count of those is returned so the sweep reports partial.
+func (s *Sweeper) revokeAppleBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	type due struct {
+		id     string
+		sealed []byte
+	}
+	var list []due
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT a.id, a.apple_refresh_ciphertext FROM account a
+			WHERE `+settledDeletion+` AND a.apple_refresh_ciphertext IS NOT NULL`)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
+			var d due
+			err := r.Scan(&d.id, &d.sealed)
+			return d, err
+		})
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var revoked, held int64
+	for _, d := range list {
+		if err := s.Services.RevokeAppleOnPurge(ctx, d.id, d.sealed); err != nil {
+			slog.ErrorContext(ctx, "apple revoke before purge failed", "step", "sweep", "account", d.id, "error", err)
+			held++
+			continue
+		}
+		revoked++
+	}
+	counts["apple_revoked"] = revoked
+	counts["apple_held"] = held
+	return held, nil
 }
 
 // sweepStore removes the objects of the rows the retention pass deleted, then
@@ -344,6 +375,10 @@ func (s *Sweeper) sweepStore(ctx context.Context, keys []string, counts map[stri
 // objectGrace is how old a claim-check, tmp/ or unreferenced saved object must
 // be before the sweep removes it.
 const objectGrace = 24 * time.Hour
+
+// reviewGrace is how old a review/ object must be before the sweep removes it
+// whatever its row says: the longest an appeal may be held, with a day to spare.
+const reviewGrace = 15 * 24 * time.Hour
 
 // objectTally counts one pass of object deletions. A deletion counts as
 // deleted only once the store accepted it, as absent when the object was
@@ -404,9 +439,12 @@ func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, now time.Time
 	for _, k := range keys {
 		rowObjects.delete(ctx, s.Store, k, time.Time{})
 	}
-	cutoff := now.Add(-objectGrace)
 	var listFailed int64
-	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store)} {
+	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store), storage.ReviewPrefix(s.Store)} {
+		cutoff := now.Add(-objectGrace)
+		if prefix == storage.ReviewPrefix(s.Store) {
+			cutoff = now.Add(-reviewGrace)
+		}
 		objects, err := s.Store.List(ctx, prefix)
 		if err != nil {
 			listFailed++

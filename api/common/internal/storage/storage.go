@@ -73,11 +73,17 @@ func Open(ctx context.Context, cfg config.Storage) (Store, error) {
 // TmpPrefix is where api/uploads writes images.
 func TmpPrefix(s Store) string { return s.Prefix() + "/tmp/" }
 
+// ReviewPrefix holds the copies of an unsure upload while the person may appeal.
+func ReviewPrefix(s Store) string { return s.Prefix() + "/review/" }
+
 // CapturesPrefix holds saved capture images.
 func CapturesPrefix(s Store) string { return s.Prefix() + "/captures/" }
 
 // AttachmentsPrefix holds order thread attachments.
 func AttachmentsPrefix(s Store) string { return s.Prefix() + "/attachments/" }
+
+// EvidencePrefix is where a report's evidence hold keeps its copies (30 days).
+func EvidencePrefix(s Store) string { return s.Prefix() + "/evidence/" }
 
 // ComputePrefix holds claim-check payloads of bus messages.
 func ComputePrefix(s Store) string { return s.Prefix() + "/compute/" }

@@ -17,6 +17,9 @@ abstract class PublicProfile with _$PublicProfile {
     String? locality,
     @Default(false) bool isDesigner,
     @Default(false) bool verified,
+
+    /// A private account the viewer does not follow lists nothing.
+    @Default(false) bool isPrivate,
     @Default(0) int postsCount,
     @Default(0) int followersCount,
     @Default(0) int followingCount,

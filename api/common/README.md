@@ -13,10 +13,13 @@ the Python services send.
 cmd/server/            API + Kafka consumers + outbox publisher
 cmd/jobs/              one sweep by hand: captures | orders | payments | retention | reconcile | migrate
 cmd/ticketkey/         generates an upload-ticket key pair
+cmd/appleissuer/       test-only local Apple for sign-in (make apple-issuer); not in the image
 contract/              JSON Schemas for every Kafka message (all services validate against them)
 migrations/            forward-only SQL; Postgres with FORCE row-level security
 internal/config        typed env config (fails fast)
-internal/auth          Google OAuth code flow, session JWTs (X-1)
+internal/auth          Google and Apple OAuth flows, emailed codes, session JWTs (X-1)
+internal/mail          Brevo REST sender and a logging stub for the emailed code
+internal/currency      the one place an amount becomes text: symbol joined to the number, never an ISO code (C60)
 internal/middleware    request id, logs, CORS, auth → principal
 internal/router        the /api/v1 surface (the web mock's contract)
 internal/handler       thin HTTP handlers
@@ -58,7 +61,13 @@ internal/wake          settle calls to scaled-to-zero services
   variable unset 503, unknown job 404. The `captures` job ends with a settle.
 - **Settle** (S-14): `POST /internal/settle` drains common's consumers,
   publishes the outbox, settles segmentation and commerce, and drains again
-  for the results, for up to four rounds in 40 s. It answers
+  for the results, for up to four rounds in the first 30 s of a 40 s budget,
+  then settles again the services whose published rows no answer has confirmed
+  (`outbox.settled_at`) in the last 10 s, which the rounds cannot use. A
+  service that got no answer in 25 s is dispatched, not failed (Cloud Run
+  finishes the request, as staging's request logs show); the next pass confirms
+  it, which on staging (`captures` at `*/15`) is up to 15 minutes later. It
+  answers
   `{"caught_up","ms"}`. The caller's Google ID token must carry the audience
   `SCHEDULER_AUDIENCE` and the verified email `SCHEDULER_INVOKER_EMAIL` or one
   of `SETTLE_INVOKERS`. On Cloud Run (`K_SERVICE` set) nothing publishes

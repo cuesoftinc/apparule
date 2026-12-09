@@ -13,3 +13,18 @@ The first consumer is `API_URL` (`apiAuthRepositoryOverride()`): the origin
 that serves `/api/v1`, with no path and no trailing slash. It must be the
 same host as the API's `GOOGLE_REDIRECT_URI`, so the sign-in state cookie set
 when the browser tab opens reaches the Google callback.
+
+Keys the prod flavor file carries:
+
+- `API_URL`: the origin that serves `/api/v1`.
+- `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`: `761227574628`, the number of
+  the Google Cloud project `cuesoft-website` that the Play Console links
+  `io.cuesoft.apparule` to. It is not a secret; without it Android sends no
+  proof.
+
+The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
+prod build made without `API_URL` cannot sign anyone in.
+
+A store build's `env/prod.json` comes from `make mobile-store-env` and holds
+exactly these two keys; `make mobile-store-preflight` refuses any other
+(docs/mobile-release.md).

@@ -30,6 +30,7 @@ import (
 const (
 	EventCaptureUploaded       = "apparule.capture.uploaded"
 	EventMediaUploaded         = "apparule.media.uploaded"
+	EventModerationDecided     = "apparule.moderation.decided"
 	EventCaptureReady          = "apparule.capture.ready"
 	EventOrdersTransition      = "apparule.orders.transition"
 	EventPaymentsProviderEvent = "apparule.payments.provider_event"
@@ -38,6 +39,15 @@ const (
 	EventNotificationsCreated  = "apparule.notifications.created"
 	EventCaptureMeasured       = "apparule.capture.measured"
 	EventPaymentsOutcome       = "apparule.payments.outcome"
+
+	// The social set (docs/social-contract.md): transcoding, live channels, ads.
+	EventMediaTranscodeRequested = "apparule.media.transcode_requested"
+	EventMediaTranscodeResult    = "apparule.media.transcode_result"
+	EventLiveRequested           = "apparule.live.requested"
+	EventLiveState               = "apparule.live.state"
+	EventAdsSpendBatch           = "apparule.ads.spend_batch"
+	EventAdsCampaignState        = "apparule.ads.campaign_state"
+	EventAdsRefundRequested      = "apparule.ads.refund_requested"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -56,6 +66,7 @@ const Product = "apparule."
 var TopicFor = map[string]string{
 	EventCaptureUploaded:       TopicUploads,
 	EventMediaUploaded:         TopicUploads,
+	EventModerationDecided:     TopicUploads,
 	EventCaptureReady:          TopicRequests,
 	EventOrdersTransition:      TopicRequests,
 	EventPaymentsProviderEvent: TopicRequests,
@@ -64,6 +75,14 @@ var TopicFor = map[string]string{
 	EventNotificationsCreated:  TopicRequests,
 	EventCaptureMeasured:       TopicResults,
 	EventPaymentsOutcome:       TopicResults,
+
+	EventMediaTranscodeRequested: TopicRequests,
+	EventMediaTranscodeResult:    TopicResults,
+	EventLiveRequested:           TopicRequests,
+	EventLiveState:               TopicResults,
+	EventAdsSpendBatch:           TopicRequests,
+	EventAdsCampaignState:        TopicResults,
+	EventAdsRefundRequested:      TopicRequests,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.
@@ -231,8 +250,9 @@ type Consumer struct {
 	attempts int
 	backoff  time.Duration
 	running  atomic.Bool
-	// draining keeps two settles from fetching on one reader at once.
-	draining sync.Mutex
+	// drainSlot keeps two settles from fetching on one reader at once; a settle waits for it no longer than its budget.
+	drainSlot     chan struct{}
+	drainSlotOnce sync.Once
 	// idle overrides drainIdle (tests).
 	idle time.Duration
 	// caughtUp answers whether the group has committed everything on the topic.
@@ -303,10 +323,15 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		}
 		return true, nil
 	}
-	c.draining.Lock()
-	defer c.draining.Unlock()
 	bctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
+	c.drainSlotOnce.Do(func() { c.drainSlot = make(chan struct{}, 1) })
+	select {
+	case c.drainSlot <- struct{}{}:
+		defer func() { <-c.drainSlot }()
+	case <-bctx.Done():
+		return false, nil // another settle held the reader for the whole budget
+	}
 	idle := c.idle
 	if idle == 0 {
 		idle = drainIdle

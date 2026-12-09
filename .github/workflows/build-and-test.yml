@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The pixel measurements of the landing slideshow (web-e2e-glyph) start here, once per integration batch.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ concurrency:
 
 jobs:
   changes:
-    name: changes · mobile inputs
+    name: changes · mobile and video sandbox inputs
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -23,22 +25,38 @@ jobs:
       pull-requests: read
     outputs:
       mobile: ${{ steps.filter.outputs.mobile }}
+      body3d: ${{ steps.filter.outputs.body3d }}
+      video_sandbox: ${{ steps.filter.outputs.video_sandbox }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The mobile jobs read only mobile/ and this workflow.
-      - name: Detect mobile changes
+      # Each filtered job reads only its own paths and this workflow.
+      - name: Detect changes
         id: filter
         uses: dorny/paths-filter@v4
         with:
           filters: |
             mobile:
               - 'mobile/**'
+              # The store feature graphic's words (test/store/store_graphics_test.dart).
+              - 'web/src/components/landing/landing-content.ts'
+              - '.github/workflows/build-and-test.yml'
+            body3d:
+              - 'api/segmentation/body3d/**'
+              - 'api/segmentation/tests_body3d/**'
+              - 'api/segmentation/requirements-body3d.txt'
+              - 'Makefile'
+              - '.github/workflows/build-and-test.yml'
+            video_sandbox:
+              - 'api/uploads/**'
+              - 'deploy/helm/**'
+              - 'scripts/seccomp-profile.py'
+              - 'Makefile'
               - '.github/workflows/build-and-test.yml'
 
   release-identity:
-    name: release · DD_VERSION on every deploy
+    name: release · DD_VERSION and Artifact Registry on every deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -47,6 +65,32 @@ jobs:
 
       - name: Check deploy statements
         run: make check-dd-version
+
+      - name: Check deploy images
+        run: make check-deploy-registry
+
+      - name: Test deploy scripts
+        run: make test-deploy-scripts
+
+      - name: Check the production release trigger
+        run: make check-production-release
+
+      - name: Test production release scripts
+        run: make test-production-release-scripts
+
+  credential-scripts:
+    name: scripts · no secret in a command's arguments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check scripts pass no secret as an argument
+        run: make check-secret-args
+
+      - name: Run the credential scripts against stub curl, gcloud and psql
+        run: make test-credential-scripts
 
   common:
     name: api/common · vet + test + build
@@ -124,6 +168,52 @@ jobs:
       - name: Build
         run: npm run build
 
+  uploads-video-sandbox:
+    name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
+    needs: changes
+    if: needs.changes.outputs.video_sandbox == 'true'
+    # Ubuntu 26.04 refuses the nested-mount control the check needs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: The seccomp profile is the pinned Docker default plus the five calls
+        run: make check-seccomp-profile
+
+      - name: The chart refuses the sandbox without user namespaces
+        run: make check-helm
+
+      # Ubuntu 24.04 runners restrict unprivileged user namespaces through
+      # AppArmor (kernel.apparmor_restrict_unprivileged_userns); this is the
+      # documented switch. If namespaces still cannot be made the job fails
+      # here with the reason, it never skips the sandbox check.
+      - name: Allow unprivileged user namespaces
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          if ! unshare --user --map-root-user true; then
+            echo "::error::This runner cannot create user namespaces, so the video sandbox cannot be checked"
+            exit 1
+          fi
+
+      # Not a gate: the kernel, the AppArmor switches and a nested user and mount
+      # namespace with a tmpfs mount on the host, so a failing control in the next
+      # step can be read against what this runner allows.
+      - name: Show what this runner allows a nested namespace to do
+        run: |
+          uname -r
+          grep -H . /proc/sys/kernel/apparmor_* /proc/sys/user/max_user_namespaces 2>/dev/null || true
+          unshare --user --map-root-user unshare --user --mount --map-root-user mount -t tmpfs none /mnt && echo "nested mount: ok" || echo "nested mount: refused"
+
+      # Docker's default AppArmor profile denies the mounts bubblewrap makes,
+      # so the container runs without it (SANDBOX_APPARMOR); its seccomp
+      # profile, dropped capabilities and masked paths are the ones shipped.
+      - name: Build the image and run the sandbox checks in it
+        run: make check-video-sandbox SANDBOX_APPARMOR=unconfined
+
   segmentation:
     name: api/segmentation · lint + test
     runs-on: ubuntu-latest
@@ -156,6 +246,73 @@ jobs:
       - name: Tests (validate against api/common/contract)
         run: pytest
 
+  body3d:
+    name: api/segmentation/body3d · real-Anny export tests
+    needs: changes
+    if: needs.changes.outputs.body3d == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APPARULE_BODY3D_ASSETS: ${{ github.workspace }}/.body3d-assets
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/segmentation/requirements-body3d.txt
+
+      - name: Cache CC0 assets (MakeHuman pack, HDRI)
+        id: assets
+        uses: actions/cache@v6
+        with:
+          path: .body3d-assets
+          key: body3d-assets-${{ hashFiles('api/segmentation/body3d/fetch_assets.py') }}
+
+      # CPU torch wheels; the default index would pull the CUDA build.
+      - name: Install dependencies
+        run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r api/segmentation/requirements-body3d.txt ruff
+
+      - name: Fetch assets
+        if: steps.assets.outputs.cache-hit != 'true'
+        working-directory: api/segmentation
+        run: python -m body3d.fetch_assets
+
+      - name: Tests, lint and format (no skips)
+        run: make verify-body3d BODY3D_PY=python
+
+  moderation:
+    name: api/moderation · lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/moderation
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/moderation/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (flat-coloured media, no model; validate against api/common/contract)
+        run: pytest
+
   commerce:
     name: api/commerce · lint + test
     runs-on: ubuntu-latest
@@ -183,6 +340,38 @@ jobs:
         run: ruff format --check .
 
       - name: Tests (validate against api/common/contract)
+        run: pytest
+
+  media:
+    name: api/media · lint + test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/media
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/media/requirements.txt
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
 
   web:
@@ -243,7 +432,7 @@ jobs:
         # The Azure apt mirror can stop resolving on hosted runners; fall back to the main archive, then to no system packages.
         run: |
           getent hosts azure.archive.ubuntu.com >/dev/null || echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-          npx playwright install --with-deps chromium || npx playwright install chromium
+          npx playwright install --with-deps chromium webkit || npx playwright install chromium webkit
 
       - name: E2E (Playwright, TEST_MODE)
         run: npm run test:e2e
@@ -258,6 +447,49 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+
+  web-e2e-glyph:
+    name: web · pixel measurements (${{ matrix.project }})
+    # Renders every landing event at several widths in two themes: run by hand per integration batch, never on a push.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [glyph-chromium, glyph-webkit]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (TEST_MODE)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_TEST_MODE: "true"
+
+      - name: Install Playwright browsers
+        run: |
+          getent hosts azure.archive.ubuntu.com >/dev/null || echo 'http://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          npx playwright install --with-deps chromium webkit || npx playwright install chromium webkit
+
+      - name: Pixel measurements (no retries)
+        run: npm run test:e2e:glyph -- --project=${{ matrix.project }}
+        env:
+          NEXT_PUBLIC_TEST_MODE: "true"
+          CI: "true"
 
   mobile:
     name: mobile · format + codegen + analyze + test

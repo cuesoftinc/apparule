@@ -1,41 +1,51 @@
 "use client";
 
-// Post-detail controller — powers the B2 post modal and the /p/{id}
-// permalink: post + comments, optimistic like/save/comment (MI-18), report.
+// Post-detail controller: powers the post dialog, the /p/{id} permalink and
+// the phone post page: the post, optimistic like, save and repost (MI-18),
+// the counted share and the comment count the thread keeps in step. The
+// thread itself is use-reel-comments (one endpoint for posts and Reels).
 import { useCallback, useEffect, useState } from "react";
-import type { Comment, Post, ReportReason } from "@/models";
+import type { Post, ReportReason } from "@/models";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { useOnBlockChange } from "./block-events";
 
 export function usePost(id: string | null) {
   const [post, setPost] = useState<Post | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Consumers mount one instance per post id (modal keyed by id, permalink
-  // route) — loading starts true and only promise callbacks set state
+  // Consumers mount one instance per post id (dialog keyed by id, permalink
+  // route): loading starts true and only promise callbacks set state
   // (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    Promise.all([postsRepo.get(id), postsRepo.comments(id)]).then(
-      ([fetchedPost, commentPage]) => {
-        if (cancelled) return;
-        setPost(fetchedPost);
-        setComments(commentPage.items);
+  const load = useCallback(() => {
+    if (!id) return Promise.resolve();
+    return postsRepo.get(id).then(
+      (fetched) => {
+        setPost(fetched);
+        setError(null);
         setLoading(false);
       },
       (e: unknown) => {
-        if (cancelled) return;
         setError(e instanceof Error ? e.message : "Failed to load post");
         setLoading(false);
       },
     );
-    return () => {
-      cancelled = true;
-    };
   }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** Event-handler retry: shows the skeleton again, then refetches. */
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    void load();
+  }, [load]);
+
+  // The post-block step: a blocked author's look reads as unavailable.
+  useOnBlockChange(() => void load());
 
   /** Optimistic like (MI-1/2 + MI-18 rollback). */
   const toggleLike = useCallback(async () => {
@@ -61,44 +71,59 @@ export function usePost(id: string | null) {
   const toggleSave = useCallback(async () => {
     if (!post) return;
     const was = post;
-    setPost({ ...was, saved: !was.saved });
+    const saved = !was.saved;
+    const saveCount = Math.max(0, (was.save_count ?? 0) + (saved ? 1 : -1));
+    setPost({ ...was, saved, save_count: saveCount });
     try {
       await (was.saved ? postsRepo.unsave(was.id) : postsRepo.save(was.id));
     } catch {
-      setPost((p) => (p ? { ...p, saved: was.saved } : p));
+      setPost((p) =>
+        p ? { ...p, saved: was.saved, save_count: was.save_count } : p,
+      );
       throw new Error("save_failed");
     }
   }, [post]);
 
-  /** Optimistic comment post (MI-18) — replaced by the server row. */
-  const addComment = useCallback(
-    async (body: string) => {
-      if (!id) return;
-      const optimistic: Comment = {
-        id: `optimistic-${Date.now()}`,
-        post_id: id,
-        author: { id: "me", username: "you", avatar_url: null },
-        body,
-        like_count: 0,
-        liked: false,
-        hidden_by_moderation: false,
-        created_at: new Date().toISOString(),
-      };
-      setComments((prev) => [...prev, optimistic]);
-      setPost((p) => (p ? { ...p, comment_count: p.comment_count + 1 } : p));
-      try {
-        const saved = await postsRepo.addComment(id, body);
-        setComments((prev) =>
-          prev.map((c) => (c.id === optimistic.id ? saved : c)),
-        );
-      } catch {
-        setComments((prev) => prev.filter((c) => c.id !== optimistic.id));
-        setPost((p) => (p ? { ...p, comment_count: p.comment_count - 1 } : p));
-        throw new Error("comment_failed");
-      }
-    },
-    [id],
-  );
+  /** Optimistic repost (C43 + MI-18 rollback). */
+  const toggleRepost = useCallback(async () => {
+    if (!post) return;
+    const was = post;
+    const reposted = !was.reposted;
+    const delta = reposted ? 1 : -1;
+    setPost({
+      ...was,
+      reposted,
+      repost_count: (was.repost_count ?? 0) + delta,
+    });
+    try {
+      await (reposted ? postsRepo.repost(was.id) : postsRepo.unrepost(was.id));
+    } catch {
+      setPost((p) =>
+        p
+          ? {
+              ...p,
+              reposted: was.reposted,
+              repost_count: was.repost_count ?? 0,
+            }
+          : p,
+      );
+      throw new Error("repost_failed");
+    }
+  }, [post]);
+
+  /** Counts one share (the link was copied or sent). */
+  const share = useCallback(async () => {
+    if (!id) return;
+    const answer = await postsRepo.share(id);
+    setPost((p) => (p ? { ...p, share_count: answer.share_count } : p));
+  }, [id]);
+
+  /** The thread posted or failed a comment: keep the header count in step. */
+  const bumpComments = useCallback((delta: number) => {
+    setPost((p) =>
+      p ? { ...p, comment_count: Math.max(0, p.comment_count + delta) } : p,
+    );
+  }, []);
 
   /** Report post (SOC-009) — PostCard ⋯ overflow. */
   const report = useCallback(
@@ -111,12 +136,14 @@ export function usePost(id: string | null) {
 
   return {
     post,
-    comments,
     loading,
     error,
+    retry,
     toggleLike,
     toggleSave,
-    addComment,
+    toggleRepost,
+    share,
+    bumpComments,
     report,
   };
 }

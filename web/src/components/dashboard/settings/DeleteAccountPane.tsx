@@ -1,0 +1,242 @@
+"use client";
+
+// Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
+// The account is removed after 30 days; signing in before then cancels it.
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Heart, Image as ImageIcon, Send, User } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
+import { DELETE_ACCOUNT_PATH } from "@/lib/support";
+import { useSettingsData } from "./settings-context";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
+import {
+  Bone,
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+} from "./PaneParts";
+
+const ACCOUNT_HREF = "/dashboard/settings/account";
+
+// What the sweep deletes, in the words the public page and the app use (lib/account-deletion.ts).
+const GONE = [
+  { icon: User, ...DELETED.profile },
+  { icon: ImageIcon, ...DELETED.photos },
+  { icon: Heart, ...DELETED.activity },
+  { icon: Send, ...DELETED.messages },
+].map(({ icon, title, short }) => ({ icon, title, detail: short }));
+
+export function DeleteAccountPane() {
+  const settings = useSettingsData();
+  const router = useRouter();
+  return (
+    <DeleteAccountView
+      loading={settings.loading}
+      loadFailed={
+        !settings.loading && Boolean(settings.error || !settings.account)
+      }
+      onReload={() => void settings.reload()}
+      requestDeletion={settings.requestDeletion}
+      deleting={settings.deleting}
+      onKeep={() => router.push(ACCOUNT_HREF)}
+    />
+  );
+}
+
+/**
+ * The Delete Account steps on their own, for Settings and for the Parent
+ * Approval screen of a held account (which has no Settings).
+ */
+export function DeleteAccountView({
+  loading,
+  loadFailed,
+  onReload,
+  requestDeletion,
+  deleting,
+  onKeep,
+}: {
+  loading: boolean;
+  loadFailed: boolean;
+  onReload: () => void;
+  requestDeletion: () => Promise<unknown>;
+  deleting: boolean;
+  onKeep: () => void;
+}) {
+  const auth = useAuth();
+  const router = useRouter();
+  const [step, setStep] = useState<"review" | "confirm">("review");
+  const [typed, setTyped] = useState("");
+  const [failed, setFailed] = useState(false);
+  const armed = typed.trim() === "DELETE";
+
+  const remove = async () => {
+    setFailed(false);
+    try {
+      await requestDeletion();
+      await auth.signOut();
+      router.replace("/signin");
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Delete Account"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="delete-pane"
+    >
+      <PaneHeader
+        title="Delete Account"
+        onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
+      />
+      {loadFailed ? (
+        <>
+          <PaneError title="Couldn't load your account" onRetry={onReload} />
+          <div className="px-4 pb-8">
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
+              Keep My Account
+            </Button>
+          </div>
+        </>
+      ) : step === "review" ? (
+        <div className="flex flex-1 flex-col gap-2 px-4 pb-8 pt-2">
+          <p className="text-body-lg text-text-2">
+            Your account is deleted after 30 days, and signing in before then
+            cancels it.
+          </p>
+          <h2 className="pt-1 text-caption font-semibold text-text-2">
+            What Gets Deleted
+          </h2>
+          {loading ? (
+            <ul
+              role="status"
+              aria-busy="true"
+              aria-label="Loading"
+              className="flex flex-col gap-4 py-2"
+            >
+              {GONE.map((row) => (
+                <li key={row.title} className="flex items-center gap-3">
+                  <Bone className="size-5 shrink-0 rounded-pill" />
+                  <Bone className="h-3 w-[190px] rounded-pill" />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {GONE.map(({ icon: Icon, title, detail }) => (
+                <li key={title} className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-pill bg-accent-start/12 text-accent-start">
+                    <Icon size={18} aria-hidden />
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="text-body-lg font-medium text-text">
+                      {title}
+                    </span>
+                    <span className="text-caption text-text-2">{detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h2 className="pt-1 text-caption font-semibold text-text-2">
+            What Is Kept
+          </h2>
+          <p className="text-caption text-text-2">{KEPT_NOTE}</p>
+          <Link
+            href={`${DELETE_ACCOUNT_PATH}#${KEPT_ANCHOR}`}
+            className="cursor-pointer self-start text-caption font-semibold text-link hover:underline"
+          >
+            Read the Account Deletion Page
+          </Link>
+          <div className="mt-auto flex flex-col gap-3 pt-10">
+            <Button
+              kind="destructive"
+              disabled={loading}
+              className="w-full"
+              onClick={() => setStep("confirm")}
+              data-testid="delete-my-account"
+            >
+              Delete My Account
+            </Button>
+            <Button kind="quiet" className="w-full" onClick={onKeep}>
+              Keep My Account
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (armed && !deleting) void remove();
+          }}
+        >
+          <p className="text-body-lg text-text-2">
+            Are you sure? Type DELETE below to confirm. You will be signed out
+            everywhere.
+          </p>
+          <LineField
+            label="Confirmation"
+            helper={
+              failed ? undefined : "You have 30 days to change your mind."
+            }
+            error={
+              failed ? "Couldn't delete your account. Try again." : undefined
+            }
+          >
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                value={typed}
+                autoComplete="off"
+                autoCapitalize="characters"
+                disabled={deleting}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  setFailed(false);
+                }}
+                data-testid="delete-confirm-input"
+                className={lineInputClass(failed)}
+              />
+            )}
+          </LineField>
+          {deleting ? (
+            <div
+              role="status"
+              className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
+            >
+              <Spinner size={28} kind="gradient" />
+              Deleting your account
+            </div>
+          ) : null}
+          <div className="mt-auto flex flex-col gap-3 pt-10">
+            <Button
+              type="submit"
+              kind="destructive"
+              disabled={!armed}
+              loading={deleting}
+              className="w-full"
+              data-testid="confirm-delete-all"
+            >
+              Delete My Account
+            </Button>
+            <Button
+              type="button"
+              kind="quiet"
+              className="w-full"
+              onClick={onKeep}
+            >
+              Keep My Account
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

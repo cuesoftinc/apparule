@@ -142,13 +142,14 @@ abstract class SnapshotMeasurement with _$SnapshotMeasurement {
 }
 
 /// The measurement snapshot frozen at `requested` (order-lifecycle.md §1:
-/// later vault changes never mutate an order).
+/// later vault changes never mutate an order). An erased copy has no
+/// measurements, method or date.
 @freezed
 abstract class OrderSnapshot with _$OrderSnapshot {
   const factory OrderSnapshot({
     required String method,
-    required DateTime measuredAt,
     required List<SnapshotMeasurement> measurements,
+    DateTime? measuredAt,
   }) = _OrderSnapshot;
 }
 
@@ -165,10 +166,8 @@ abstract class OrderEvent with _$OrderEvent {
 /// The dispute record while an order is `disputed`.
 @freezed
 abstract class OrderDispute with _$OrderDispute {
-  const factory OrderDispute({
-    required DisputeReason reason,
-    String? detail,
-  }) = _OrderDispute;
+  const factory OrderDispute({required DisputeReason reason, String? detail}) =
+      _OrderDispute;
 }
 
 /// Escrow state (order-lifecycle.md §3; web `Payment.state` parity).
@@ -212,10 +211,10 @@ abstract class Order with _$Order {
 
     /// The signed-in viewer's side (drives the C8 role tabs + actions).
     required OrderRole viewerRole,
+    required String currency,
     @Default('') String notes,
     int? budgetCents,
     int? quoteCents,
-    @Default('NGN') String currency,
     DateTime? dueAt,
     String? tracking,
     DeclineReason? declineReason,

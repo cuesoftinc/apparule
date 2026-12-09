@@ -1,0 +1,148 @@
+// The Settings list (Figma file A, Web pages 09): sections, rows and the
+// route each row opens. `pane` is the key the frame highlights.
+import {
+  BarChart3,
+  Bell,
+  CreditCard,
+  Eye,
+  Lock,
+  MapPin,
+  MessageSquare,
+  Ruler,
+  Sparkles,
+  User,
+  type LucideIcon,
+} from "lucide-react";
+import { SUPPORT_PATH } from "@/lib/support";
+
+export type SettingsPane =
+  | "profile"
+  | "account"
+  | "parent"
+  | "notifications"
+  | "privacy"
+  | "location"
+  | "appearance"
+  | "designer"
+  | "payout"
+  | "earnings";
+
+export interface SettingsNavItem {
+  pane: SettingsPane;
+  title: string;
+  subtitle?: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+export interface SettingsNavSection {
+  title: string;
+  items: SettingsNavItem[];
+}
+
+export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
+export const SETTINGS_HOME = "/dashboard/settings";
+export const SUPPORT_HREF = SUPPORT_PATH;
+
+export const ACCOUNT_SECTION: SettingsNavSection = {
+  title: "Account",
+  items: [
+    {
+      pane: "profile",
+      title: "Edit Profile",
+      subtitle: "Name, bio and photo",
+      href: "/dashboard/settings/profile",
+      icon: User,
+    },
+    {
+      pane: "account",
+      title: "Account and Data",
+      subtitle: "Download, connections and deletion",
+      href: "/dashboard/settings/account",
+      icon: Lock,
+    },
+    {
+      pane: "notifications",
+      title: "Notifications",
+      subtitle: "Push and email alerts",
+      href: "/dashboard/settings/notifications",
+      icon: Bell,
+    },
+    {
+      pane: "privacy",
+      title: "Privacy and Consent",
+      subtitle: "Model training and consent history",
+      href: "/dashboard/settings/privacy",
+      icon: Lock,
+    },
+    {
+      pane: "location",
+      title: "Profile Location",
+      subtitle: "Used to recommend nearby designers",
+      href: "/dashboard/settings/location",
+      icon: MapPin,
+    },
+  ],
+};
+
+export const APPEARANCE_ITEM: SettingsNavItem = {
+  pane: "appearance",
+  title: "Appearance",
+  href: "/dashboard/settings/appearance",
+  icon: Eye,
+};
+
+export const HEIGHT_ICON = Ruler;
+export const HELP_ICON = MessageSquare;
+
+export const DESIGNER_SECTION: SettingsNavSection = {
+  title: "Designers",
+  items: [
+    {
+      pane: "designer",
+      title: "Become a Designer",
+      subtitle: "Sell made to measure looks",
+      href: "/dashboard/settings/designer",
+      icon: Sparkles,
+    },
+    {
+      pane: "payout",
+      title: "Payout Account",
+      subtitle: "Bank account for your earnings",
+      href: "/dashboard/settings/payout",
+      icon: CreditCard,
+    },
+    {
+      pane: "earnings",
+      title: "Earnings",
+      subtitle: "Balance, escrow and payouts",
+      href: "/dashboard/earnings",
+      icon: BarChart3,
+    },
+  ],
+};
+
+/** Which pane a pathname shows; the index shows Account and Data. */
+export function paneForPath(pathname: string): SettingsPane {
+  if (pathname.startsWith("/dashboard/earnings")) return "earnings";
+  if (pathname.startsWith("/dashboard/designer/onboarding")) return "payout";
+  const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
+  if (rest === "parent-approval") return "parent";
+  const known: SettingsPane[] = [
+    "profile",
+    "account",
+    "notifications",
+    "privacy",
+    "location",
+    "appearance",
+    "designer",
+    "payout",
+  ];
+  return (known as string[]).includes(rest)
+    ? (rest as SettingsPane)
+    : "account";
+}
+
+export function isSettingsIndex(pathname: string): boolean {
+  return /^\/dashboard\/settings\/?$/.test(pathname);
+}

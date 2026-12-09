@@ -14,6 +14,7 @@
 | `api/uploads` (Node) | Cloud Run service `apparule-api-uploads` | infrastructure-as-code stack |
 | `api/segmentation` (Python) | Cloud Run service `apparule-api-segmentation` | infrastructure-as-code stack |
 | `api/commerce` (Python) | Cloud Run service `apparule-api-commerce` | infrastructure-as-code stack |
+| `api/moderation` (Python) | Cloud Run service `apparule-api-moderation`, authenticated only, no ingress; called only by `api/uploads` | infrastructure-as-code stack |
 | `web` (Next.js) | **Firebase App Hosting** | App Hosting backend |
 | Postgres, Valkey | a managed Postgres instance and a managed Valkey instance (database `apparule`; keys `apparule:*`) | infrastructure-as-code |
 | Kafka | a shared managed Kafka service (X-11); three lanes; SASL user `apparule` with topic ACLs | infrastructure-as-code; a sibling product keeps it awake |
@@ -59,7 +60,10 @@ calls carry a Cloud Run ID token).
   created paused until the handlers are deployed.
 - GitHub: the `Sandbox` environment of `cuesoftinc/apparule` gets the
   variables `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`
-  and `GCP_DEPLOY_SERVICE_ACCOUNT`.
+  and `GCP_DEPLOY_SERVICE_ACCOUNT`; the `Production` environment, made by the
+  cuesoft-iac apparule stack for project `apparule-website`, gets the same four
+  plus `FIREBASE_APPHOSTING_BACKEND_ID` and `FIREBASE_PROJECT_ID`, and admits
+  only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`.
 - Secrets flow from **your secrets manager** (project `apparule`, config `stg`) into Cloud
   Run env; the repo's `.env.example` files document every name, your secrets manager owns
   the values.
@@ -68,20 +72,38 @@ calls carry a Cloud Run ID token).
 
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
-| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,uploads,segmentation,commerce}` (tags: sha, `latest`), then in the `Sandbox` environment authenticates by WIF and points the Cloud Run services at the new **digests**; fails unless every new revision is Ready and `common` answers `/ready` |
+| `build-and-test.yml` | PRs **and** push to `main` | per service: Go vet + tests (with a Postgres service for the RLS suite), uploads typecheck/lint/test/build, ruff + pytest for segmentation, moderation and commerce, web and mobile gates — **no deploy, no image push** (X-6) |
+| `release.yml` | **push to `main` touching `api/**`** | builds and pushes `cuesoft/apparule-api-{common,moderation,uploads,segmentation,commerce}` (tags: sha, `latest`; segmentation with `WITH_ANNY=true`, so it carries the Anny fit, its pinned weights and its model cache), then in the `Sandbox` environment authenticates by WIF, copies each **digest** to the project's Artifact Registry and points the Cloud Run services at them; fails unless every new revision is Ready and `common` answers `/ready`; then records the digest each service runs, read back from Cloud Run, as the artifact `staging-digests` |
+| `release-production.yml` | **a published release of a tag `vX.Y.Z` on a commit of `main`** (never a draft, prerelease, push, pull request or dispatch) | from `main`'s scripts, never the tag's, and signing in only after the gate: in the `Production` environment promotes the digests the staging run recorded (no rebuild) into the `apparule-website` Artifact Registry, points the five Cloud Run services at them with `DD_VERSION=vX.Y.Z`, and fails unless every new revision is Ready, takes all traffic, runs that digest with zero minimum instances and `common` answers `/ready`; then rolls the web backend `apparule-website` out from the release commit and fails unless that rollout succeeded, takes all traffic and the site answers ([runbook §8.1](deploy-runbook.md#81-production-release-release-productionyml)) |
 
-**Gating (X-6, revised 2026-10-27):** `stg` (sandbox) is the only
-environment. A merge to `main` that touches `api/**` deploys the API services
-to the sandbox; review and merge rights on `main` are the gate. The deploy job
-runs in the `Sandbox` environment, which holds the WIF variables. No version
-tags: images carry the commit sha and `latest`. The web keeps App Hosting rollouts.
+**Gating (X-6):** two environments. Staging (`stg`, the sandbox project): a
+merge to `main` that touches `api/**` deploys the API services there; review
+and merge rights on `main` are the gate, the deploy job runs in the `Sandbox`
+environment, which holds the WIF variables, and images carry the commit sha and
+`latest`. Production (`prd`, project `apparule-website`): only a published
+`vX.Y.Z` release on `main` deploys, from the `Production` environment, and only
+the digests staging recorded running; the job refuses any other event, ref or
+project, and `make check-production-release` fails the build if the workflow
+could run from anything else, ran a script from the tag's tree, signed in
+before its gate, or if another workflow declares an environment but `Sandbox`.
+The staging web keeps App Hosting rollouts from `main`; the production web
+backend keeps rollouts disabled and rolls only from the release workflow.
 
 Two hard-won rules, non-negotiable:
 
-1. **Deploy by digest, never by tag** — Cloud Run pulls Docker Hub images
-   through the `mirror.gcr.io` cache, which has served stale manifests for
-   tags.
+1. **Deploy by digest from Artifact Registry, never by tag and never from
+   Docker Hub** — Cloud Run pulls Docker Hub images through the `mirror.gcr.io`
+   cache, which has served stale manifests for tags and lagged fresh digests
+   (616 retried deploys, each after a revision that could not pull its image,
+   in 31 of the 41 release runs from 27 Oct to 7 Dec 2026, counted over all
+   55 attempts including re-runs). The deploy job copies each digest into
+   `<region>-docker.pkg.dev/<project>/cuesoft`, proves the registry serves it
+   and its linux/amd64 image, and only then deploys it;
+   `make check-deploy-registry` and `make test-deploy-scripts` fail the build
+   otherwise, and `make check-deploy-registry` also fails when the segmentation
+   image is built without `WITH_ANNY=true`. A copy that cannot push (no repository, or no write access for
+   the deploy account) stops the release before the first deploy, so every
+   service keeps its serving revision.
 2. **WIF only** (`google-github-actions/auth`) — no JSON keys.
 
 ## 4. Runtime contract (Cloud Run) **[Decided]**
@@ -106,19 +128,95 @@ runs after a response: no background publisher, consumer loop or timer
   has drained its consumer group within its budget (`caught_up` says whether it
   finished). `common` settles `segmentation` or `commerce`; `uploads` settles
   `common` after each upload. Base URLs come from `WAKE_<TARGET>_URL`; a call
-  waits at most 25 s (uploads: 30 s) and a failed one is only logged.
+  waits at most 25 s (uploads: 30 s). A target that is still starting does not
+  answer in that time, and the design relies on Cloud Run finishing a request
+  after its caller gave up, so a call that was sent and timed out is logged as
+  `settle dispatched` (information); a call that could not be sent (including
+  a failed ID token fetch) is `settle failed` (warning). That Cloud Run keeps
+  running the request is observed, not a documented guarantee: on staging on
+  5 Dec 2026 `common` gave up on a cold `commerce` after 25 s (05:15:32Z; the
+  event this code logs as `settle dispatched`) and `commerce`'s request log
+  shows that request finishing with 200 after 104.5 s (`settled` at
+  05:16:52Z); none of the apparule services has a 499 in 30 days of request
+  logs. `segmentation` does not rely on it for a cold start: on Cloud Run it
+  drains its consumer group (up to 60 s) before it opens its port, while the
+  start still has CPU, so the capture whose settle started it is measured by
+  the start itself; its start-up probe waits up to 600 s (`startupSeconds` in
+  the IaC stack). A drain fetches up to 500 records at a time: other products'
+  records on the shared lanes are skipped and committed together, and each of
+  the service's own is committed as soon as it is handled, so a backlog costs a
+  broker round trip per batch, not per record.
+- `common` keeps in the outbox (`settled_at`) which published rows a settle has
+  covered: an answer with `caught_up` after the rows were published covers
+  them. Every settle pass ends by settling again the target of any row still
+  uncovered 45 s after it was published (`settling again what no settle has
+  confirmed`), and warns `published rows still unhandled` for rows uncovered
+  after 10 minutes. The record is in Postgres, so it survives `common` scaling
+  to zero. The pass reserves the last 10 s of its budget for this recheck, so a
+  deep backlog cannot starve it. A pass runs for every upload (uploads settles
+  `common`) and for every `captures` run, so the durable retry waits for the
+  next of those: about a minute where `captures` runs every minute, and up to
+  15 minutes on staging, where it runs at `*/15`.
 - `POST /internal/settle` on `common` drains its own consumers, publishes the
   outbox and settles downstream, for up to four rounds in 40 s, so the
-  results a settle caused are handled in the same call.
-- The `captures` job runs a settle after its sweep, so work stuck anywhere
-  drains within a minute.
+  results a settle caused are handled in the same call. It runs to its budget
+  even when the caller stops waiting.
+- The `captures` job (and `payments`, where it is scheduled) runs a settle
+  after its work, so work stuck anywhere drains at the next pass. On staging
+  Cloud Scheduler gives each job a 60 s attempt deadline and runs `captures`
+  at `*/15`, `orders` at `0 * * * *` and `reconcile` at `15 * * * *`; there is
+  no `payments` job there.
+- `commerce` and `segmentation` reach the Kafka brokers through a small gate
+  (`kafka/startup.py`): Direct VPC egress through Cloud NAT can delay the
+  first connections of a new instance by a minute or more, and an unanswered
+  connect holds one of the instance's NAT ports (64 by default) for about 30 s
+  (`tcpTransitoryIdleTimeoutSec` 30 on `static-egress-us-central1`). Before
+  the first connect to a host the gate probes it with 1 s TCP connects. At
+  most one probe or connect to a host is outstanding, and after each failed
+  attempt the next waits 0.5, 1, 2, then 4 s. Every aiokafka connect goes
+  through it, including the ones to the brokers the cluster advertises after
+  the bootstrap. The bound is per host, and the gate probes every bootstrap
+  host: N hosts hold N times it (staging has one). Worst case, 8 ports per
+  host are held in the first 30 s and 6 in each 30 s after. A refused connect
+  frees its port at once, so it costs only its attempts: at most 10 attempts in
+  30 s (at 0, 0.5, 1.5, 3.5 and 7.5 s, then every 4 s), 16 % of the 64 per
+  host, each free again at once. A probe that answered holds one more port
+  for 120 s (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect
+  that completes TCP and then fails (TLS, SASL or API version error): with the
+  4 s backoff about 30 such ports are held at once per host.
+- A probe that answered does not carry the next connect: on 26 of 54
+  commerce cold starts (5 to 7 Dec 2026) the first connect after it lost its
+  first packets for 1.3 to 31.4 s, and 5 connects waited out the whole 40 s
+  `request_timeout_ms` and failed. The gate abandons a connect after 2 s, then
+  4 s, then 8 s and dials a fresh socket after the backoff, without another
+  probe, until the 40 s have passed: one call starts at most 5 connects (at 0,
+  2.5, 7.5, 17.5 and 29.5 s once the probe answered). A connect lost at its
+  SYN holds its port until 30 s after its last SYN (37 s at most), so at most
+  6 ports per host are held at once with the answered probe; if every one
+  completes TCP and is then lost (TLS or SASL), each holds 120 s and the
+  150 s startup starts at most 14 in any 120 s, 15 ports with the probe, under
+  the 30 above. Each connect is cut to the time left in the 40 s. When a call
+  gives up, aiokafka logs the gate's reason in one of two lines: a bootstrap
+  connect logs `Unable connect to "<host>:<port>": <reason>` and a connect to
+  an advertised broker logs `Unable connect to node with id N: <reason>`. The
+  reason is `<host>:<port> did not answer` when no probe answered, otherwise
+  `<host>:<port> answered a probe S s ago, but N connects were lost in 40000 ms`,
+  where S counts from the probe that answered, which stays answered for the
+  life of the process (a call that gives up hours after the cold start says
+  so). After a rollout count both lines with the Cloud Logging query
+  `resource.type="cloud_run_revision" AND
+  resource.labels.service_name=("apparule-api-commerce" OR "apparule-api-segmentation")
+  AND jsonPayload.message:"Unable connect to"`. Startup gives up after 150 s.
 - `commerce` sends the push summary of a closed social window inside a settle
   (or when the next social notification arrives), not on a timer.
 
 `segmentation` and `commerce` check the caller themselves (`INTERNAL_AUDIENCE`,
 their own URL; `INTERNAL_INVOKERS`, `common`'s service account; 503 when either
 is unset). `common` accepts the scheduler's invoker and `SETTLE_INVOKERS`
-(the uploads account) with audience `SCHEDULER_AUDIENCE`. Compose and Helm run
+(the uploads and segmentation accounts) with audience `SCHEDULER_AUDIENCE`:
+`segmentation` settles `common` after each capture result (`WAKE_COMMON_URL`),
+so a fit that outlasts common's own settle is read at once, not at the next
+captures pass, whose sweep would fail the session first after 180 s. Compose and Helm run
 every service all the time (no `K_SERVICE`): their publisher and consumers loop
 and no settle is issued.
 
@@ -129,7 +227,7 @@ or, when either is unset, 503.
 
 | Job | Schedule |
 | --- | --- |
-| `captures` | every minute |
+| `captures` | every minute (staging: every 15 minutes) |
 | `orders` | hourly |
 | `reconcile` | hourly |
 | `retention` | daily |

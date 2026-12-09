@@ -7,14 +7,14 @@ import type { Metadata } from "next";
 import { HomeNavBar } from "@/components/home/HomeNavBar";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 import { ScalarApiReferenceLazy } from "@/components/docs/ScalarApiReferenceLazy";
+import { pageMetadata } from "@/data/seo";
 
 const DESCRIPTION =
   "Interactive reference for the Apparule API — every endpoint, schema and error envelope, rendered live from the repo's OpenAPI document.";
 
-export const metadata: Metadata = {
-  title: "API reference — Apparule",
-  description: DESCRIPTION,
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata("/docs/api", "API reference — Apparule", DESCRIPTION);
+}
 
 export default function ApiReferencePage() {
   return (
@@ -47,25 +47,16 @@ export default function ApiReferencePage() {
             >
               Cuesoft Inc.
             </a>{" "}
-            2026. Apparule.{" "}
+            2026. Apparule™ is a Product of{" "}
             <a
-              href="https://cuelabs.cuesoft.io"
+              href="https://cuesoft.io"
               target="_blank"
               rel="noreferrer"
               className="hover:text-text"
             >
-              CueLABS™ Division
-            </a>
-            .{" "}
-            <a
-              href="https://github.com/cuesoftinc/apparule/blob/main/LICENSE"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-text"
-            >
-              MIT License
-            </a>
-            .
+              Cuesoft Inc.
+            </a>{" "}
+            All Rights Reserved.
           </span>
         </div>
       </footer>

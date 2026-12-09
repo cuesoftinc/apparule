@@ -1,0 +1,154 @@
+"use client";
+
+// Profile Location (B7, X-10 tier 1): optional city, state and country used
+// to recommend nearby designers; never shown on the profile. No country is
+// assumed: a city or state waits for one, and a country alone is a location
+// (payouts need only it). The countries are the API's (GET /countries).
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import type { ProfileLocation } from "@/models";
+import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
+import { useToasts } from "../toast-context";
+import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+import { FormSkeleton } from "./PaneParts";
+import { SETTINGS_HOME } from "./settings-nav";
+import { useSettingsData } from "./settings-context";
+import { useCountries } from "@/controllers/use-countries";
+import { countryOptions } from "@/models/entities/reference";
+
+/** The select's first option: no country, so no location unless named. */
+const NO_COUNTRY = "none";
+
+export function LocationPane() {
+  const { account, loading, error, reload, updateAccount } = useSettingsData();
+  const router = useRouter();
+  const { showToast } = useToasts();
+  const [draft, setDraft] = useState<Partial<ProfileLocation> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const countries = useCountries();
+
+  const value: Partial<ProfileLocation> =
+    draft ?? account?.profile_location ?? {};
+  const edit = (patch: Partial<ProfileLocation>) => {
+    setSaveError(false);
+    setDraft({ ...value, ...patch });
+  };
+  const named = Boolean(value.city?.trim() || value.state?.trim());
+  const complete = Boolean(value.country) || !named;
+
+  const save = async () => {
+    setSaving(true);
+    setSaveError(false);
+    try {
+      const city = value.city?.trim() ?? "";
+      const state = value.state?.trim() ?? "";
+      await updateAccount({
+        profile_location: value.country
+          ? {
+              city: city || state,
+              state: state || city,
+              country: value.country,
+            }
+          : null,
+      });
+      setDraft(null);
+      showToast({ kind: "success", message: "Location saved" });
+    } catch {
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section
+      aria-label="Profile Location"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="location-pane"
+    >
+      <PaneHeader
+        title="Profile Location"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {loading ? (
+        <FormSkeleton fields={3} />
+      ) : error || !account ? (
+        <PaneError
+          title="Couldn't load your location"
+          onRetry={() => void reload()}
+        />
+      ) : (
+        <form
+          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft !== null && complete && !saving) void save();
+          }}
+        >
+          <p className="text-body-lg text-text-2">
+            Optional. Used to recommend designers near you; it is never shown on
+            your profile.
+          </p>
+          <LineField label="City">
+            {({ id }) => (
+              <input
+                id={id}
+                value={value.city ?? ""}
+                autoComplete="address-level2"
+                onChange={(e) => edit({ city: e.target.value })}
+                className={lineInputClass()}
+              />
+            )}
+          </LineField>
+          <LineField label="State">
+            {({ id }) => (
+              <input
+                id={id}
+                value={value.state ?? ""}
+                autoComplete="address-level1"
+                onChange={(e) => edit({ state: e.target.value })}
+                className={lineInputClass()}
+              />
+            )}
+          </LineField>
+          <LineField label="Country">
+            {() => (
+              <Select
+                variant="line"
+                aria-label="Country"
+                options={[
+                  { value: NO_COUNTRY, label: "Not set" },
+                  ...countryOptions(countries, value.country),
+                ]}
+                value={value.country || undefined}
+                placeholder="Select your country"
+                onValueChange={(country) =>
+                  edit({
+                    country: country === NO_COUNTRY ? undefined : country,
+                  })
+                }
+              />
+            )}
+          </LineField>
+          {saveError ? (
+            <p role="alert" className="text-caption text-error">
+              Couldn&apos;t save your location. Try again.
+            </p>
+          ) : null}
+          <Button
+            type="submit"
+            kind="gradient-primary"
+            disabled={draft === null || !complete}
+            loading={saving}
+            className="w-full"
+          >
+            Save Location
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}

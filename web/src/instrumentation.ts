@@ -1,3 +1,5 @@
+import { addressSigningProblems, env, serverEnv } from "./config/env";
+
 const floors = { debug: 0, info: 1, warn: 2, error: 3 } as const;
 
 type Level = keyof typeof floors;
@@ -26,6 +28,33 @@ export async function register(): Promise<void> {
               );
             };
     }
+    await requireAddressSigning();
+  }
+}
+
+// On Cloud Run: refuse to start without the address settings or when common
+// rejects the secret; a check that cannot be made is only a warning.
+async function requireAddressSigning(): Promise<void> {
+  if (env.testMode) return;
+  const problems = addressSigningProblems();
+  for (const problem of problems) console.error(problem);
+  if (problems.length > 0)
+    throw new Error(`refusing to start: ${problems.join("; ")}`);
+  const { apiUrl, clientAddressSecret, originProofSecret } = serverEnv();
+  if (!originProofSecret)
+    console.warn(
+      "ORIGIN_PROOF_SECRET is unset: no request is proven to come through Cloudflare, so every web caller from a Cloudflare edge is not attributed and shares this server's one sign-in source (a warning a minute says how many)",
+    );
+  const { checkSigningWithCommon } = await import("./lib/client-address");
+  switch (await checkSigningWithCommon(apiUrl, clientAddressSecret)) {
+    case "rejected":
+      throw new Error(
+        "refusing to start: common does not accept CLIENT_ADDRESS_SECRET; it must equal common's and the two clocks must agree within 2 minutes",
+      );
+    case "unknown":
+      console.warn(
+        "common did not say whether it accepts CLIENT_ADDRESS_SECRET; start went ahead and common logs 'client address not verified' if it does not",
+      );
   }
 }
 

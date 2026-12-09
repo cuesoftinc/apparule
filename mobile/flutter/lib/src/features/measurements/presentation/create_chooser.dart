@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
-import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -31,13 +33,18 @@ class _CreateChooserBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // The designer state flips the Post-an-outfit subtitle (M-11);
-    // profileViewModel derives it from the earnings repository.
+    // The designer state flips the Post-an-outfit subtitle (M-11), read
+    // from the signed-in account.
     final designer =
-        ref.watch(profileViewModelProvider).value?.designerEnabled ?? false;
+        ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s20,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -52,24 +59,27 @@ class _CreateChooserBody extends ConsumerWidget {
               unawaited(launchCaptureFlow(context, ref));
             },
           ),
-          const SizedBox(height: 12),
-          ChoiceCard(
-            icon: LucideIcons.shirt,
-            title: l10n.createChooserPostTitle,
-            subtitle: designer
-                ? l10n.createChooserPostMetaDesigner
-                : l10n.createChooserPostMetaNonDesigner,
-            onTap: () {
-              Navigator.of(context).pop();
-              // Designer-gated (M-11): designers compose (C15),
-              // everyone else lands on become-a-designer (C13).
-              unawaited(
-                designer
-                    ? const ComposerRoute().push<void>(context)
-                    : const DesignerOnboardingRoute().push<void>(context),
-              );
-            },
-          ),
+          // A look is offered only where the deployment takes photos.
+          if (ref.capabilityAllows(Capability.uploadsImages)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            ChoiceCard(
+              icon: LucideIcons.shirt,
+              title: l10n.createChooserPostTitle,
+              subtitle: designer
+                  ? l10n.createChooserPostMetaDesigner
+                  : l10n.createChooserPostMetaNonDesigner,
+              onTap: () {
+                Navigator.of(context).pop();
+                // Designer-gated (M-11): designers compose (C15),
+                // everyone else lands on become-a-designer (C13).
+                unawaited(
+                  designer
+                      ? const ComposerRoute().push<void>(context)
+                      : const DesignerOnboardingRoute().push<void>(context),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

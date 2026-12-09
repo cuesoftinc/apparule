@@ -14,6 +14,11 @@ enum EarningsErrorCode {
 
   /// Missing/invalid form input (web 422 `validation_failed`).
   validationFailed,
+
+  /// The API never takes payout details for this account (403, reason
+  /// `payouts_unavailable`) — the C13 unavailable state, which no retry
+  /// or edit can change.
+  payoutsUnavailable,
 }
 
 /// Repository-boundary earnings failure carrying a UI-mappable [code].

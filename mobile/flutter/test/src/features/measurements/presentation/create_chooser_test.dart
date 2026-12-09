@@ -5,23 +5,27 @@ import 'package:apparule/src/features/earnings/presentation/designer_onboarding_
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/open_create_chooser.dart';
 
 /// The ➕ create chooser (M-11, canvas 548:2725): the centre tab opens a
-/// two-option sheet — "Take measurements" preserves the guide-first-run
-/// capture entry; "Post an outfit" is designer-gated (C13 for
+/// two-option sheet — "Take Measurements" preserves the guide-first-run
+/// capture entry; "Post an Outfit" is designer-gated (C13 for
 /// non-designers; designers see the fit-data subtitle and route to the
 /// C15 composer).
 void main() {
   Future<void> bootAndOpenChooser(
     WidgetTester tester, {
-    String viewer = 'kiki.adeyemi',
+    String viewer = 'temi.adeyemi',
     Map<String, Object> preferences = const <String, Object>{},
+    SignedInViewer? signedInViewer,
   }) async {
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -30,20 +34,20 @@ void main() {
         resolveDelay: Duration.zero,
       ),
       preferences: preferences,
+      signedInViewer: signedInViewer,
     );
-    await tester.tap(find.bySemanticsLabel('Create'));
-    await tester.pumpAndSettle();
+    await openCreateChooser(tester);
   }
 
-  testWidgets('the ➕ tab opens the two-option chooser sheet (never a '
+  testWidgets('the chooser sheet shows the two options (never a '
       'direct camera push)', (tester) async {
     await bootAndOpenChooser(tester);
 
     expect(find.text('Create'), findsWidgets);
     expect(find.byType(ChoiceCard), findsNWidgets(2));
-    expect(find.text('Take measurements'), findsOneWidget);
+    expect(find.text('Take Measurements'), findsOneWidget);
     expect(find.text('Two photos — about a minute'), findsOneWidget);
-    expect(find.text('Post an outfit'), findsOneWidget);
+    expect(find.text('Post an Outfit'), findsOneWidget);
     // No capture surface yet — the chooser interposes.
     expect(find.byType(CaptureScreen), findsNothing);
     expect(find.byType(CaptureGuideScreen), findsNothing);
@@ -53,7 +57,7 @@ void main() {
       'flag logic survives behind the chooser)', (tester) async {
     await bootAndOpenChooser(tester);
 
-    await tester.tap(find.text('Take measurements'));
+    await tester.tap(find.text('Take Measurements'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CaptureGuideScreen), findsOneWidget);
@@ -66,7 +70,7 @@ void main() {
       preferences: <String, Object>{'capture_guide_seen': true},
     );
 
-    await tester.tap(find.text('Take measurements'));
+    await tester.tap(find.text('Take Measurements'));
     // The viewfinder animates (MI-12) — bounded pumps.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -82,7 +86,7 @@ void main() {
     expect(find.text('Become a designer to post'), findsOneWidget);
     expect(find.text('Share a look with its fit data'), findsNothing);
 
-    await tester.tap(find.text('Post an outfit'));
+    await tester.tap(find.text('Post an Outfit'));
     await tester.pumpAndSettle();
 
     expect(find.byType(DesignerOnboardingScreen), findsOneWidget);
@@ -90,15 +94,31 @@ void main() {
 
   testWidgets('Post an outfit (designer) carries the fit-data subtitle and '
       'routes to the C15 composer', (tester) async {
-    await bootAndOpenChooser(tester, viewer: 'amara.designs');
+    await bootAndOpenChooser(tester, viewer: 'maisonadaora');
 
     expect(find.text('Share a look with its fit data'), findsOneWidget);
     expect(find.text('Become a designer to post'), findsNothing);
 
-    await tester.tap(find.text('Post an outfit'));
+    await tester.tap(find.text('Post an Outfit'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ComposerScreen), findsOneWidget);
     expect(find.byType(DesignerOnboardingScreen), findsNothing);
+  });
+
+  testWidgets('the designer gate is the signed-in account from /me, not the '
+      'payout-account status', (tester) async {
+    await bootAndOpenChooser(
+      tester,
+      signedInViewer: const SignedInViewer(
+        id: 'acct-ada',
+        username: 'ada.okafor',
+        displayName: 'Ada Okafor',
+        isDesigner: true,
+      ),
+    );
+
+    expect(find.text('Share a look with its fit data'), findsOneWidget);
+    expect(find.text('Become a designer to post'), findsNothing);
   });
 }

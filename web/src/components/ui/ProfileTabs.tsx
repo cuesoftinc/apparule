@@ -1,0 +1,101 @@
+"use client";
+
+// ProfileTabs — Figma "Profile Tabs" (527:4788): four icon tabs under the
+// profile header, Looks · Reels · Reposts · Tagged. Each is a 48px target with
+// hover, pressed and focus states; the selected one carries a 2px accent
+// underline, 40px wide and centred. Roving tabindex with the arrow keys.
+import clsx from "clsx";
+import { Play, Repeat2, Shirt, User, type LucideIcon } from "lucide-react";
+import { useRef, type KeyboardEvent } from "react";
+import type { ProfileTab } from "@/models";
+
+export const PROFILE_TABS: {
+  key: ProfileTab;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { key: "looks", label: "Looks", icon: Shirt },
+  { key: "reels", label: "Reels", icon: Play },
+  { key: "reposts", label: "Reposts", icon: Repeat2 },
+  { key: "tagged", label: "Tagged", icon: User },
+];
+
+export interface ProfileTabsProps {
+  selected: ProfileTab;
+  onSelect: (tab: ProfileTab) => void;
+  className?: string;
+}
+
+export function ProfileTabs({
+  selected,
+  onSelect,
+  className,
+}: ProfileTabsProps) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = PROFILE_TABS.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? (index + 1) % PROFILE_TABS.length
+        : event.key === "ArrowLeft"
+          ? (index + last) % PROFILE_TABS.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    const tab = PROFILE_TABS[next];
+    onSelect(tab.key);
+    refs.current[tab.key]?.focus();
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Profile"
+      data-testid="profile-tabs"
+      className={clsx("flex h-12 items-stretch", className)}
+    >
+      {PROFILE_TABS.map((tab, index) => {
+        const active = tab.key === selected;
+        const Icon = tab.icon;
+        return (
+          <button
+            key={tab.key}
+            ref={(node) => {
+              refs.current[tab.key] = node;
+            }}
+            role="tab"
+            type="button"
+            aria-selected={active}
+            aria-label={tab.label}
+            id={`profile-tab-${tab.key}`}
+            aria-controls="profile-panel"
+            data-tab={tab.key}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onSelect(tab.key)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+            className={clsx(
+              "relative grid flex-1 place-items-center rounded-[4px]",
+              "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+              "hover:bg-hover active:bg-pressed",
+              active ? "text-text" : "text-text-2 hover:text-text",
+            )}
+          >
+            <Icon size={24} aria-hidden />
+            {active ? (
+              <span
+                data-testid="tab-indicator"
+                aria-hidden
+                className="absolute bottom-0 left-1/2 h-0.5 w-10 -translate-x-1/2 bg-accent"
+              />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

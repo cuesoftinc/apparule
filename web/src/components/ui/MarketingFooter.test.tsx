@@ -39,28 +39,30 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
     render(<MarketingFooter />);
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute(
       "href",
-      "https://privacy.cuesoft.io",
+      "https://privacy.cuesoft.io/apparule/",
     );
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute(
       "href",
-      "https://terms.cuesoft.io",
+      "https://terms.cuesoft.io/apparule/",
     );
     expect(screen.getByRole("link", { name: "Status" })).toHaveAttribute(
       "href",
       "https://status.cuesoft.io",
     );
-    // verbatim: © Cuesoft Inc. 2026. Apparule. CueLABS™ Division. MIT License.
-    expect(screen.getByRole("link", { name: "Cuesoft Inc." })).toHaveAttribute(
-      "href",
-      "https://cuesoft.io",
-    );
+    // verbatim: © Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.
+    const makerLinks = screen.getAllByRole("link", { name: "Cuesoft Inc." });
+    expect(makerLinks).toHaveLength(2);
+    for (const link of makerLinks) {
+      expect(link).toHaveAttribute("href", "https://cuesoft.io");
+    }
     expect(
-      screen.getByRole("link", { name: "CueLABS™ Division" }),
-    ).toHaveAttribute("href", "https://cuelabs.cuesoft.io");
-    expect(screen.getByRole("link", { name: "MIT License" })).toHaveAttribute(
-      "href",
-      "https://github.com/cuesoftinc/apparule/blob/main/LICENSE",
-    );
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent ===
+            "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Security policy/ }),
     ).toHaveAttribute(
@@ -69,9 +71,12 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
     );
   });
 
-  it("renders the language selector", () => {
-    render(<MarketingFooter />);
-    expect(screen.getByLabelText("Language")).toBeInTheDocument();
+  it("renders the language selector as the designed Select, never a native <select>", () => {
+    const { container } = render(<MarketingFooter />);
+    const trigger = screen.getByRole("combobox", { name: "Language" });
+    expect(trigger).toHaveTextContent("English");
+    expect(trigger).toHaveClass("cursor-pointer");
+    expect(container.querySelector("select, datalist, option")).toBeNull();
   });
 
   it("groups Security policy with the language selector in the legal bar's right cluster (Figma 98:1248)", () => {
@@ -83,8 +88,8 @@ describe("MarketingFooter (§8.2b marketing, parity canon 2026-07-19)", () => {
       screen.getByRole("link", { name: /Security policy/ }),
     );
     expect(cluster).toContainElement(screen.getByLabelText("Language"));
-    expect(cluster).not.toContainElement(
-      screen.getByRole("link", { name: "MIT License" }),
-    );
+    for (const link of screen.getAllByRole("link", { name: "Cuesoft Inc." })) {
+      expect(cluster).not.toContainElement(link);
+    }
   });
 });

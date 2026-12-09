@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
-const nextConfig: NextConfig = {
+const baseConfig: NextConfig = {
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",
@@ -18,10 +19,22 @@ const nextConfig: NextConfig = {
     deviceSizes: [384, 640, 960],
     imageSizes: [128],
   },
-  // The dev indicator's default bottom-left position can sit
-  // over app chrome during local `next dev` runs — bottom-right stays clear
-  // of content.
-  devIndicators: { position: "bottom-right" },
+  // The dev indicator sits bottom-right, clear of the rail; in TEST_MODE (the
+  // browser suite's dev server) it is off, because it covers bottom-right
+  // controls such as a thread's Send button, which a production build never has.
+  devIndicators:
+    process.env.NEXT_PUBLIC_TEST_MODE === "true"
+      ? false
+      : { position: "bottom-right" },
 };
 
-export default nextConfig;
+// `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
+export default function config(phase: string): NextConfig {
+  const pageExtensions = ["tsx", "ts", "jsx", "js"];
+  return phase === PHASE_DEVELOPMENT_SERVER
+    ? {
+        ...baseConfig,
+        pageExtensions: [...pageExtensions, "dev.tsx", "dev.ts"],
+      }
+    : { ...baseConfig, pageExtensions };
+}

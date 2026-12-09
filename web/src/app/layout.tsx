@@ -1,27 +1,73 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/design/ThemeProvider";
 import { AuthProvider } from "@/auth/AuthContext";
 import SkipLink from "@/components/ui/SkipLink";
+import { ToastProvider } from "@/components/dashboard/toast-context";
+import {
+  CUESOFT_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  openGraph,
+  twitter,
+} from "@/data/seo";
+import { structuredData } from "@/data/structured-data";
+import { isOpenSourceEdition } from "@/lib/edition";
+import { siteUrl } from "@/lib/site";
 
-// Design-system type (design.md §2): Inter — the family the Figma library
-// renders — self-hosted via next/font (variable font, so the ramp's
-// 400/600/700 are all real weights, no synthetic bolding). Exposed as a CSS
-// variable consumed by the token layer (--ap-font-sans), which keeps the
-// system stack as fallback.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Design-system type (Figma file A): Plus Jakarta Sans for body and labels,
+// Space Grotesk for names, titles, counts and prices; self-hosted via
+// next/font and exposed as CSS variables for the token layer.
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+});
+const grotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-grotesk",
+});
 
-export const metadata: Metadata = {
-  // Absolute base for og/twitter images, canonicals and other metadata
-  // URLs (SEO plumbing).
-  metadataBase: new URL("https://apparule.cuesoft.io"),
-  title: "Apparule",
-  description:
-    "Precision measurement meets social fashion — capture your measurements, discover designers, commission outfits.",
-  // Every route's canonical is its own path, resolved against metadataBase.
-  alternates: { canonical: "./" },
-};
+const KEYWORDS = [
+  SITE_NAME,
+  "fashion social app",
+  "made to measure",
+  "body measurements",
+  "3D body",
+  "designers",
+];
+
+// A function, not a constant: the edition and origin are read when the page is built.
+export function generateMetadata(): Metadata {
+  return {
+    // Absolute base for og/twitter images, canonicals and other metadata urls.
+    metadataBase: new URL(siteUrl()),
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+    applicationName: SITE_NAME,
+    keywords: isOpenSourceEdition()
+      ? [...KEYWORDS, "open source", "self-hosted"]
+      : KEYWORDS,
+    authors: [{ name: "Cuesoft", url: CUESOFT_URL }],
+    creator: "Cuesoft",
+    publisher: "Cuesoft",
+    // Every route's canonical is its own path, resolved against metadataBase.
+    alternates: { canonical: "./" },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
+    },
+    openGraph: openGraph("/", SITE_TITLE, SITE_DESCRIPTION),
+    twitter: twitter(SITE_TITLE, SITE_DESCRIPTION),
+  };
+}
 
 export default function RootLayout({
   children,
@@ -33,7 +79,7 @@ export default function RootLayout({
     // before React hydrates the <html> element.
     <html
       lang="en"
-      className={`${inter.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${grotesk.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -41,11 +87,21 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-text">
+        {structuredData().map((node) => (
+          <script
+            key={String(node["@type"])}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(node) }}
+          />
+        ))}
         {/* first focusable on every route; targets the
             route's single <main id="main">. */}
         <SkipLink />
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {/* One toast host for every route: a toast survives a route change. */}
+            <ToastProvider>{children}</ToastProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

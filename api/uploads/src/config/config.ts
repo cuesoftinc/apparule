@@ -32,8 +32,48 @@ export interface Config {
    * shared-messaging.md). Empty where common always runs.
    */
   wakeCommonUrl: string;
-  /** True on Cloud Run: calls to common carry this service's ID token. */
+  /** True on Cloud Run: calls to common and moderation carry this service's ID token. */
   onCloudRun: boolean;
+  /**
+   * Which parts of uploading this deployment runs (the same switches api/common
+   * reports at GET /api/v1/capabilities). Without api/moderation nothing is
+   * stored, measurement photos included: the gate never fails open.
+   */
+  capabilities: {
+    /** Photos for posts, thread attachments, stories, ads, covers and measurements (needs the gate). */
+    uploadsImages: boolean;
+    /** Clips: the gate and the sandbox that re-encodes them. */
+    uploadsVideo: boolean;
+  };
+  /** The upload gate (ruling C25): api/moderation, asked before anything is stored. */
+  moderation: {
+    /** Empty where api/moderation is not deployed: see capabilities. */
+    url: string;
+    /** Past this a photo check fails closed (503); never an allow. */
+    timeoutMs: number;
+    /**
+     * Same, for a request that carries a video: it must outlast everything the
+     * gate may spend on one request (its CLASSIFY_QUEUE_SECONDS wait plus its
+     * REQUEST_DEADLINE_SECONDS, 8 + 90 s by default), so a valid long clip is
+     * never cut off while the gate is still working on it.
+     */
+    videoTimeoutMs: number;
+    /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
+    reviewRetentionHours: number;
+    /**
+     * The upload pause (flows/upload-gate.md section 9): this many refusals
+     * within an hour pause an account's uploads for `refusalPauseMinutes` from
+     * the latest. The same values as api/common's RefusalsPerHour and
+     * RefusalPause.
+     */
+    refusalsPerHour: number;
+    refusalPauseMinutes: number;
+  };
+  /** Clips (story, Reel, ad creative): what the re-encoder lets through. */
+  video: {
+    /** The longest clip accepted (ruling C64: 20 s); a story is held to 15 s as well. */
+    maxSeconds: number;
+  };
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -45,6 +85,19 @@ const required = (
 ): string => {
   const value = env[name]?.trim() ?? "";
   if (!value) missing.push(name);
+  return value;
+};
+
+const positive = (
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+): number => {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0)
+    throw new Error(`${name} must be a positive number`);
   return value;
 };
 
@@ -73,12 +126,19 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const bucket = required(env, "STORAGE_BUCKET", missing);
   const prefix = required(env, "STORAGE_PREFIX", missing);
   const keys = required(env, "UPLOAD_TICKET_PUBLIC_KEYS", missing);
+  const moderationUrl = (env.MODERATION_URL ?? "").trim();
   const driver = (
     env.STORAGE_DRIVER ?? "gcs"
   ).trim() as Config["storage"]["driver"];
   if (driver !== "gcs" && driver !== "s3")
     missing.push("STORAGE_DRIVER (gcs|s3)");
   if (driver === "s3") required(env, "STORAGE_ENDPOINT", missing);
+  const timeoutMs = positive(env, "MODERATION_TIMEOUT_MS", 10_000);
+  const videoTimeoutMs = positive(env, "MODERATION_VIDEO_TIMEOUT_MS", 105_000);
+  if (videoTimeoutMs < timeoutMs)
+    missing.push(
+      "MODERATION_VIDEO_TIMEOUT_MS (not below MODERATION_TIMEOUT_MS)",
+    );
   if (missing.length) {
     throw new Error(`missing or invalid configuration: ${missing.join(", ")}`);
   }
@@ -111,5 +171,22 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     contractDir: env.CONTRACT_DIR ?? "contract",
     wakeCommonUrl: (env.WAKE_COMMON_URL ?? "").trim(),
     onCloudRun: (env.K_SERVICE ?? "") !== "",
+    capabilities: {
+      uploadsImages: moderationUrl !== "",
+      uploadsVideo:
+        moderationUrl !== "" &&
+        (env.VIDEO_UPLOADS_ENABLED ?? "").trim().toLowerCase() !== "false",
+    },
+    moderation: {
+      url: moderationUrl.replace(/\/+$/, ""),
+      timeoutMs,
+      videoTimeoutMs,
+      reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
+      refusalsPerHour: positive(env, "REFUSALS_PER_HOUR", 5),
+      refusalPauseMinutes: positive(env, "REFUSAL_PAUSE_MINUTES", 60),
+    },
+    video: {
+      maxSeconds: positive(env, "VIDEO_MAX_SECONDS", 20),
+    },
   };
 };

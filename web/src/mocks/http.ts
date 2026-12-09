@@ -1,6 +1,7 @@
 // Shared plumbing for the mock route handlers (src/app/api/mock/*).
 // Errors use the ecosystem envelope with stable snake_case codes (api.md §4).
 import { NextResponse } from "next/server";
+import { currentUsername } from "./renames";
 
 export class MockApiError extends Error {
   constructor(
@@ -35,10 +36,24 @@ export function errorResponse(error: MockApiError): NextResponse {
   );
 }
 
-/** Wrap a handler body: MockApiError → envelope; anything else → 500. */
+/** True only when NEXT_PUBLIC_TEST_MODE is exactly "true"; read on every call. */
+export function mockApiOpen(): boolean {
+  return process.env.NEXT_PUBLIC_TEST_MODE === "true";
+}
+
+/** What every mock route answers outside TEST_MODE: an empty 404. */
+export function mockApiClosed(): NextResponse {
+  return new NextResponse(null, { status: 404 });
+}
+
+/**
+ * Wrap a handler body: closed outside TEST_MODE (every method, every mock
+ * route); MockApiError → envelope; anything else → 500.
+ */
 export async function handle(
   fn: () => Promise<NextResponse> | NextResponse,
 ): Promise<NextResponse> {
+  if (!mockApiOpen()) return mockApiClosed();
   try {
     return await fn();
   } catch (e) {
@@ -59,7 +74,7 @@ export async function handle(
  * the `x-mock-actor: <username>` header (e.g. designer flows).
  */
 export function actorUsername(request: Request): string {
-  return request.headers.get("x-mock-actor") ?? "kiki.adeyemi";
+  return currentUsername(request.headers.get("x-mock-actor") ?? "kiki.adeyemi");
 }
 
 export async function readJson<T>(request: Request): Promise<T> {

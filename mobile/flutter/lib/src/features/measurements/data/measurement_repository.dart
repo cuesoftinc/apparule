@@ -38,7 +38,24 @@ abstract class MeasurementRepository {
     /// A-10b: a scan maps the customer's FULL tailor template — the fake
     /// speaks the recalibrated-pipeline contract ahead of the backend.
     required MeasurementTemplate template,
+
+    /// Called each time the safety check is found starting (it scales to
+    /// zero) and the photos are about to be sent again.
+    void Function()? onSafetyCheckStarting,
+
+    /// The capture attempt's key (flows/vault.md §1): the same photos sent
+    /// again carry it, so the API answers the same session. A fresh one is
+    /// made when null.
+    String? idempotencyKey,
   });
+
+  /// Waits again on the session a submit stopped waiting for (its
+  /// [CaptureUnavailableException.sessionId]) and resolves to its result the
+  /// way [submitCapture] does. A `pipeline_busy` session is late, not
+  /// failed: it is kept and waited on again. A session that failed otherwise
+  /// or is gone is discarded and throws [CaptureUnavailableException]
+  /// without a session, so the capture sends the photos again.
+  Future<MeasurementSession> resumeCapture(String sessionId);
 
   /// "Save to vault": flips a pending session `complete` so C7 lists it.
   Future<MeasurementSession> saveSession(String sessionId);
@@ -50,6 +67,16 @@ abstract class MeasurementRepository {
   /// `method: manual` session — `confidence: null`, human truth isn't
   /// scored (capture-qc.md §4). Saves straight into the vault.
   Future<MeasurementSession> saveManualEntry(Map<String, double> valuesCm);
+
+  /// `PATCH /sessions/{id}/measurements`: appends a `manual_correction` row
+  /// for [name] and returns the session with that value replaced (no
+  /// confidence, so the Verify chip clears). Works on a `pending_save` or a
+  /// `complete` session.
+  Future<MeasurementSession> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  });
 
   /// Deletes a saved vault session (the C7 history sheet's per-session
   /// delete, pages.md C7 = B4). Unknown ids are a no-op — deletes are

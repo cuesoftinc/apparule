@@ -68,3 +68,7 @@ tmp/
 
 # ── Local copies of agent skills (installed per developer) ──
 .claude/skills/
+
+# ── Local seed photographs (make seed-images) ──
+/dev/seed/images/
+/dev/seed/reels/

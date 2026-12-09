@@ -1,0 +1,388 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/viewer_row.dart';
+import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Opens the Figma `Story Viewers` sheet (547:48922 iOS, 560:13699 Android)
+/// over the story [item]: the grabber, "Viewers", the Seen by line, a row per
+/// viewer newest first (a heart for a reaction, Replied opening the chat) and
+/// "Delete This Story". Only the author reaches it. Resolves true when the
+/// story was deleted.
+Future<bool> showStoryViewersSheet(
+  BuildContext context, {
+  required StoryItem item,
+}) async {
+  // From medium windows up it is a centred card on the window-wide host.
+  if (!context.windowClass.isCompact) {
+    final deleted = await showGeneralDialog<bool>(
+      context: ModalHost.contextFor(context),
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: kModalDim,
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, animation, secondaryAnimation) => Material(
+        type: MaterialType.transparency,
+        child: StoryViewersSheet(item: item),
+      ),
+    );
+    return deleted ?? false;
+  }
+  final deleted = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: kModalDim,
+    builder: (_) => StoryViewersSheet(item: item),
+  );
+  return deleted ?? false;
+}
+
+/// The sheet body; see [showStoryViewersSheet].
+class StoryViewersSheet extends ConsumerWidget {
+  const StoryViewersSheet({required this.item, this.platform, super.key});
+
+  final StoryItem item;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    final media = MediaQuery.of(context);
+    final viewers = ref.watch(storyViewersProvider(item.id));
+    final now = ref.read(clockProvider)();
+    final fixed = ios ? 560.0 : 579.0;
+    final height = fixed < media.size.height * 0.85
+        ? fixed
+        : media.size.height * 0.85;
+    final list = viewers.value;
+
+    final card = context.windowClass.hasRail;
+
+    Widget body(double region) {
+      Widget centred(Widget child) => card ? child : _centred(region, child);
+      if (viewers.hasError) {
+        return centred(
+          StateMessage(
+            kind: StateMessageKind.error,
+            icon: LucideIcons.circleAlert,
+            title: l10n.storyViewersErrorTitle,
+            body: l10n.storyLoadErrorBody,
+            actionLabel: l10n.homeTryAgain,
+            onAction: () => ref.invalidate(storyViewersProvider(item.id)),
+          ),
+        );
+      }
+      if (list == null) {
+        return Column(
+          spacing: card ? 12 : 0,
+          children: <Widget>[
+            for (var i = 0; i < 5; i++)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: card ? 0 : 6),
+                child: const Row(
+                  spacing: 12,
+                  children: <Widget>[
+                    Skeleton.block(width: 44, height: 44, round: true),
+                    Expanded(child: Skeleton.block(width: 100, height: 12)),
+                  ],
+                ),
+              ),
+          ],
+        );
+      }
+      if (list.isEmpty) {
+        return centred(
+          StateMessage(
+            kind: StateMessageKind.empty,
+            icon: AppIcons.eye,
+            title: l10n.storyViewersEmptyTitle,
+            body: l10n.storyViewersEmptyBody,
+          ),
+        );
+      }
+      final reactions = list.where((v) => v.reaction != null).length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              '${l10n.storySeenBy(item.viewCount ?? list.length)} · '
+              '${l10n.storyReactions(reactions)}',
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          for (final v in list)
+            ViewerRow(
+              name: v.displayName,
+              image: seedMediaImageOrNull(v.avatarAsset),
+              seenAgo: l10n.storyViewedAgo(formatAgo(v.seenAt, now: now)),
+              reaction: v.reaction,
+              replied: v.replied,
+              onPressed: v.replied
+                  ? () => unawaited(_openChat(context, ref, v))
+                  : () => unawaited(_openProfile(context, v)),
+            ),
+          MenuItem(
+            icon: AppIcons.close,
+            label: l10n.storyDelete,
+            kind: MenuItemKind.destructive,
+            dense: true,
+            onPressed: () => unawaited(_confirmDelete(context, ref)),
+          ),
+        ],
+      );
+    }
+
+    if (card) {
+      return _ViewersCard(title: l10n.storyViewersTitle, child: body(0));
+    }
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: SizedBox(
+        height: height,
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(context.appRadii.xl),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.bgSurface,
+              border: Border(top: BorderSide(color: colors.lineHairline)),
+            ),
+            child: Column(
+              children: <Widget>[
+                SizedBox(
+                  height: ios ? 28 : 48,
+                  child: Align(
+                    alignment: ios ? Alignment.center : Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: ios ? 0 : 22),
+                      child: Container(
+                        width: ios ? 36 : 32,
+                        height: ios ? 5 : 4,
+                        decoration: BoxDecoration(
+                          color: colors.lineStrong,
+                          borderRadius: BorderRadius.circular(
+                            context.appRadii.full,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      l10n.storyViewersTitle,
+                      textAlign: TextAlign.center,
+                      style: type.heading.copyWith(color: colors.textPrimary),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      child: body(box.maxHeight - 8),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: media.padding.bottom > 24 ? media.padding.bottom : 24,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [child] centred in the sheet's content region (the Figma `Content`),
+  /// [region] tall.
+  Widget _centred(double region, Widget child) => SizedBox(
+    height: region,
+    child: Center(child: child),
+  );
+
+  Future<void> _openProfile(BuildContext context, StoryViewer viewer) =>
+      PublicProfileRoute(username: viewer.username).push<void>(context);
+
+  Future<void> _openChat(
+    BuildContext context,
+    WidgetRef ref,
+    StoryViewer viewer,
+  ) async {
+    final conversation = await ref.read(conversationRepositoryProvider).create(
+      <String>[viewer.username],
+    );
+    if (!context.mounted) return;
+    Navigator.of(context).pop();
+    await ChatRoute(id: conversation.id).push<void>(context);
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final sure = await Sheet.show<bool>(
+      context,
+      title: l10n.storyDeleteTitle,
+      child: Builder(
+        builder: (context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l10n.storyDeleteBody,
+              textAlign: TextAlign.center,
+              style: context.appType.body.copyWith(
+                color: context.appColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Button(
+              label: l10n.storyDeleteConfirm,
+              kind: ButtonKind.destructive,
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+            const SizedBox(height: 8),
+            Button(
+              label: l10n.storyDeleteCancel,
+              kind: ButtonKind.quiet,
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    await ref.read(storyRepositoryProvider).delete(item.id);
+    storiesChanged(ref.invalidate);
+    if (context.mounted) Navigator.of(context).pop(true);
+  }
+}
+
+/// The iPad Viewers card (Figma Viewers Sheet): centred on the window, every
+/// corner 20, no grabber, the title on the head (a drag down on it
+/// dismisses), sized to its content up to 85% of the window height.
+class _ViewersCard extends StatefulWidget {
+  const _ViewersCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  State<_ViewersCard> createState() => _ViewersCardState();
+}
+
+class _ViewersCardState extends State<_ViewersCard> {
+  double _drag = 0;
+
+  void _update(DragUpdateDetails details) =>
+      setState(() => _drag = math.max(0, _drag + details.delta.dy));
+
+  void _end(DragEndDetails details) {
+    if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _drag = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final media = MediaQuery.of(context);
+    final radius = BorderRadius.circular(context.appRadii.xl);
+    return Padding(
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: Center(
+        child: Transform.translate(
+          offset: Offset(0, _drag),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: sheetCardWidth(media.size),
+              maxHeight: media.size.height * 0.85,
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: ColoredBox(
+                color: colors.bgSurface,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragUpdate: _update,
+                      onVerticalDragEnd: _end,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            widget.title,
+                            textAlign: TextAlign.center,
+                            style: type.heading.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 3, 16, 0),
+                        child: widget.child,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

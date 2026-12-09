@@ -33,15 +33,15 @@ void main() {
 
   group('parseAmountMinor', () {
     test('whole naira become kobo', () {
-      expect(parseAmountMinor('45,000'), 4500000);
+      expect(parseAmountMinor('45,000', currency: 'NGN'), 4500000);
     });
 
     test('fractions round to the nearest minor unit', () {
-      expect(parseAmountMinor('45,000.505'), 4500051);
+      expect(parseAmountMinor('45,000.505', currency: 'NGN'), 4500051);
     });
 
     test('null propagates', () {
-      expect(parseAmountMinor(''), isNull);
+      expect(parseAmountMinor('', currency: 'NGN'), isNull);
     });
   });
 }

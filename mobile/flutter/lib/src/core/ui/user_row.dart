@@ -1,8 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `UserRow` set's `trailing` axis — Follow (gradient) /
@@ -71,9 +74,10 @@ class UserRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    final row = Row(
+    Widget rowOf() => Row(
       children: <Widget>[
         Avatar(
           name: username,
@@ -81,7 +85,7 @@ class UserRow extends StatelessWidget {
           size: avatarSize,
           badge: verified ? AvatarBadge.designerVerified : AvatarBadge.none,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpaceTokens.s12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,9 +94,8 @@ class UserRow extends StatelessWidget {
                 username,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: typography.body14.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
+                style: typography.bodyStrong.copyWith(
+                  color: colors.textPrimary,
                 ),
               ),
               if (meta case final meta?)
@@ -100,7 +103,9 @@ class UserRow extends StatelessWidget {
                   meta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: typography.caption13.copyWith(color: colors.text2),
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
             ],
           ),
@@ -110,41 +115,47 @@ class UserRow extends StatelessWidget {
         // dead affordance.
         if (trailing != UserRowTrailing.none &&
             _trailingHandler != null) ...<Widget>[
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           // MI-7: the state swap cross-morphs 150ms (D55), labels off
           // the l10n catalog like every consumer surface (D69).
-          MorphSwap(
-            child: Button(
-              key: ValueKey<UserRowTrailing>(trailing),
-              label: trailing == UserRowTrailing.follow
-                  ? context.l10n.exploreFollow
-                  : context.l10n.exploreFollowing,
-              kind: trailing == UserRowTrailing.follow
-                  ? ButtonKind.gradientPrimary
-                  : ButtonKind.quiet,
-              size: ButtonSize.sm,
-              onPressed: _trailingHandler,
+          AppTrailingCap(
+            child: MorphSwap(
+              child: Button(
+                key: ValueKey<UserRowTrailing>(trailing),
+                label: trailing == UserRowTrailing.follow
+                    ? context.l10n.exploreFollow
+                    : context.l10n.exploreFollowing,
+                kind: trailing == UserRowTrailing.follow
+                    ? ButtonKind.primary
+                    : ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: _trailingHandler,
+              ),
             ),
           ),
         ],
       ],
     );
 
+    const padding = EdgeInsets.symmetric(
+      horizontal: AppSpaceTokens.s16,
+      vertical: AppSpaceTokens.s8,
+    );
     if (onTap == null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: row,
-      );
+      return Padding(padding: padding, child: rowOf());
     }
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: row,
-        ),
+    return AppPressable(
+      onPressed: onTap,
+      builder: (context, state) => Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Padding(padding: padding, child: rowOf()),
+          ...appControlOverlays(
+            context,
+            state,
+            radius: BorderRadius.circular(radii.md),
+          ),
+        ],
       ),
     );
   }

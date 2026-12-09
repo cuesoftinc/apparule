@@ -1,6 +1,7 @@
 import {
   type CallHandler,
   type ExecutionContext,
+  Inject,
   Injectable,
   type NestInterceptor,
 } from "@nestjs/common";
@@ -12,7 +13,11 @@ import {
   type TicketClaims,
   TicketService,
 } from "../ticket/ticket.service";
+import { assertKindAvailable } from "../capability/capability";
+import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
+import { VIDEO_TARGETS } from "../moderation/gate-kind";
+import type { ClipEdit } from "../video/normalise-video";
 
 /** Multipart framing around the file parts. */
 const MULTIPART_OVERHEAD = 64 * 1024;
@@ -27,7 +32,17 @@ export interface UploadedImage {
 export interface TicketedRequest extends Request {
   ticket: TicketClaims;
   images: UploadedImage[];
+  /** What the person kept of a clip and the cover they chose (seconds); empty for photos. */
+  clipEdit: ClipEdit;
+  /** A cover picture the person sent with a clip, in its own part. */
+  cover?: Express.Multer.File;
 }
+
+/** The largest cover picture, whatever the clip's own limit. */
+const MAX_COVER_BYTES = 10 * 1024 * 1024;
+
+/** The text parts a clip may carry next to its file. */
+const EDIT_FIELDS = ["trim_start", "trim_end", "cover_at"] as const;
 
 const poseField = (pose: Pose) => `image_${pose}`;
 
@@ -38,7 +53,10 @@ const poseField = (pose: Pose) => `image_${pose}`;
  */
 @Injectable()
 export class TicketUploadInterceptor implements NestInterceptor {
-  constructor(private readonly tickets: TicketService) {}
+  constructor(
+    private readonly tickets: TicketService,
+    @Inject(CONFIG) private readonly config: Pick<Config, "capabilities">,
+  ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const http = context.switchToHttp();
@@ -46,8 +64,15 @@ export class TicketUploadInterceptor implements NestInterceptor {
     const response = http.getResponse<Response>();
 
     const ticket = this.tickets.verify(request.header("upload-ticket"));
+    assertKindAvailable(this.config, ticket.target.kind);
     const declared = Number(request.header("content-length") ?? 0);
-    if (declared > ticket.max_files * ticket.max_bytes + MULTIPART_OVERHEAD) {
+    const clips = VIDEO_TARGETS.has(ticket.target.kind);
+    if (
+      declared >
+      ticket.max_files * ticket.max_bytes +
+        (clips ? MAX_COVER_BYTES : 0) +
+        MULTIPART_OVERHEAD
+    ) {
       throw tooLarge(ticket.max_bytes);
     }
     request.ticket = ticket;
@@ -58,15 +83,20 @@ export class TicketUploadInterceptor implements NestInterceptor {
             name: poseField(pose),
             maxCount: 1,
           }))
-        : [{ name: "images", maxCount: ticket.max_files }];
+        : [
+            { name: "images", maxCount: ticket.max_files },
+            ...(clips ? [{ name: "cover", maxCount: 1 }] : []),
+          ];
 
     const read = new Promise<void>((resolve, reject) => {
       multer({
         storage: multer.memoryStorage(),
         limits: {
           fileSize: ticket.max_bytes,
-          files: ticket.max_files,
-          fields: 0,
+          files: ticket.max_files + (clips ? 1 : 0),
+          fields: VIDEO_TARGETS.has(ticket.target.kind)
+            ? EDIT_FIELDS.length
+            : 0,
         },
       }).fields(fields)(request, response, (error: unknown) => {
         if (error instanceof MulterError && error.code === "LIMIT_FILE_SIZE") {
@@ -75,6 +105,13 @@ export class TicketUploadInterceptor implements NestInterceptor {
         if (error instanceof MulterError) return reject(wrongFields(ticket));
         if (error) return reject(error);
         try {
+          request.clipEdit = clipEdit(request.body as Record<string, unknown>);
+          const cover = (
+            request.files as Record<string, Express.Multer.File[]> | undefined
+          )?.cover?.[0];
+          if (cover && cover.size > MAX_COVER_BYTES)
+            throw tooLarge(MAX_COVER_BYTES);
+          if (cover && cover.size > 0) request.cover = cover;
           request.images = collect(
             ticket,
             request.files as Record<string, Express.Multer.File[]> | undefined,
@@ -88,6 +125,20 @@ export class TicketUploadInterceptor implements NestInterceptor {
     return from(read).pipe(switchMap(() => next.handle()));
   }
 }
+
+/** A text part is a plain non-negative number of seconds; anything else is refused. */
+const seconds = (value: unknown): number | undefined => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !/^\d{1,5}(\.\d{1,3})?$/.test(value))
+    throw new ApiError(422, "invalid_clip_edit", "That trim can't be used");
+  return Number(value);
+};
+
+const clipEdit = (body: Record<string, unknown> | undefined): ClipEdit => ({
+  start: seconds(body?.trim_start),
+  end: seconds(body?.trim_end),
+  cover: seconds(body?.cover_at),
+});
 
 const poseOf = (field: string | undefined): Pose | undefined =>
   field === "image_front"

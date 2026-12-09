@@ -101,6 +101,7 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 	if len(reference) < 5 || len(reference) > 100 || !strings.HasPrefix(reference, "apr_") {
 		return "", invalid("Invalid payment reference")
 	}
+	var provider, session string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		o, err := repository.OrderByReference(ctx, tx, reference)
 		if err != nil {
@@ -112,7 +113,16 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		if o.ID != requestID || o.Status != "quoted" || o.Payment == nil || o.Payment.State != "pending" || o.Reference == nil || *o.Reference != reference {
 			return conflict("payment_not_pending", "This payment is not pending")
 		}
-		claimed, err := repository.ClaimPaymentVerification(ctx, tx, reference)
+		provider, session, err = repository.PaymentAttemptCheckout(ctx, tx, reference)
+		if err != nil {
+			return err
+		}
+		// Stripe's session read is cheap and the app polls it every few seconds.
+		window := time.Minute
+		if provider == "stripe" {
+			window = 2 * time.Second
+		}
+		claimed, err := repository.ClaimPaymentVerificationWithin(ctx, tx, reference, window)
 		if err != nil {
 			return err
 		}
@@ -123,6 +133,9 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 	})
 	if err != nil {
 		return "", err
+	}
+	if provider == "stripe" {
+		return s.verifyStripeOrder(ctx, reference, session)
 	}
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {
@@ -189,6 +202,15 @@ func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction
 		if err != nil || !stored {
 			return err
 		}
+		if strings.HasPrefix(data.Reference, "adc_") {
+			adCharge, err := adChargeLookup(ctx, tx, data.Reference)
+			if err != nil || adCharge == nil {
+				return err
+			}
+			return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
+				"provider_event_id": id, "provider": "paystack", "event": "charge.success",
+				"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "ad_charge": adCharge})
+		}
 		order, err := repository.OrderByReference(ctx, tx, data.Reference)
 		if err != nil {
 			return err
@@ -220,4 +242,41 @@ func derefInt64(v *int64) int64 {
 		return 0
 	}
 	return *v
+}
+
+// paystackInitialize makes a hosted Paystack checkout and answers its address.
+func (s *Services) paystackInitialize(ctx context.Context, email string, amount int64, currency, reference, callback string) (string, error) {
+	if s.Config.Paystack.SecretKey == "" {
+		return "", errors.New("Paystack is not configured")
+	}
+	client := s.PaystackHTTPClient
+	if client == nil {
+		client = paystackHTTP
+	}
+	base := s.PaystackBaseURL
+	if base == "" {
+		base = paystackBaseURL
+	}
+	payload, _ := json.Marshal(map[string]any{"email": email, "amount": amount, "currency": currency, "reference": reference, "callback_url": callback})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/transaction/initialize", strings.NewReader(string(payload)))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("Paystack initialize failed: %w", err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Status bool `json:"status"`
+		Data   struct {
+			URL string `json:"authorization_url"`
+		} `json:"data"`
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || !out.Status || out.Data.URL == "" {
+		return "", fmt.Errorf("Paystack initialize returned HTTP %d", resp.StatusCode)
+	}
+	return out.Data.URL, nil
 }

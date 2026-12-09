@@ -1,0 +1,265 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One row of [MeasurementsView]: a measure, its canonical cm value, the
+/// Verify dot for a low-confidence read and the tap that opens the measure.
+typedef MeasurementEntry = ({
+  String name,
+  double valueCm,
+  bool verify,
+  VoidCallback? onTap,
+});
+
+/// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
+/// header with its trailing action and the page lead, the confidence
+/// read-out, the Women and Men switch with the in and cm switch, the scrolling
+/// list of Measurement Rows (a value and a chevron each) and the pinned
+/// action. The capture result and the vault are this one layout.
+class MeasurementsView extends StatefulWidget {
+  const MeasurementsView({
+    required this.title,
+    required this.heading,
+    required this.entries,
+    required this.onBack,
+    this.eyebrow,
+    this.trailingLabel,
+    this.onTrailing,
+    this.readout,
+    this.template,
+    this.onTemplateChanged,
+    this.initialUnit = MeasureUnit.inch,
+    this.onUnitChanged,
+    this.footer,
+    this.actions,
+    this.animate = false,
+    super.key,
+  });
+
+  final String title;
+
+  /// The page lead under the header; the expanded frames carry it on the 3D
+  /// body pane beside the list, so the list's header stands alone.
+  final String? eyebrow;
+  final String heading;
+  final List<MeasurementEntry> entries;
+  final VoidCallback onBack;
+
+  /// The header's trailing text action ("Help" on iOS, "History" on Android).
+  final String? trailingLabel;
+  final VoidCallback? onTrailing;
+
+  /// The Confidence / freshness read-out under the header.
+  final Widget? readout;
+
+  /// The template the rows come from; the Women and Men switch is drawn only
+  /// when [onTemplateChanged] is set.
+  final MeasurementTemplate? template;
+  final ValueChanged<MeasurementTemplate>? onTemplateChanged;
+
+  /// The unit the rows open in, and the listener for the in and cm switch.
+  final MeasureUnit initialUnit;
+  final ValueChanged<MeasureUnit>? onUnitChanged;
+
+  /// Scrolls with the list, after the last row.
+  final Widget? footer;
+
+  /// Pinned under the list.
+  final Widget? actions;
+
+  /// Rows rise in one after another (the capture result).
+  final bool animate;
+
+  @override
+  State<MeasurementsView> createState() => _MeasurementsViewState();
+}
+
+class _MeasurementsViewState extends State<MeasurementsView> {
+  late MeasureUnit _unit = widget.initialUnit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final template = widget.template;
+    final onTemplate = widget.onTemplateChanged;
+    final entries = widget.entries;
+
+    return Column(
+      children: <Widget>[
+        AppHeader(
+          style: AppHeaderStyle.largeTitle,
+          title: widget.title,
+          eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
+          heading: widget.heading,
+          onBack: widget.onBack,
+          backLabel: l10n.captureBack,
+          trailing: widget.trailingLabel == null
+              ? null
+              : AppHeaderAction(
+                  label: widget.trailingLabel!,
+                  onPressed: widget.onTrailing,
+                ),
+        ),
+        if (widget.readout != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: widget.readout,
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s4,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              if (template != null && onTemplate != null)
+                AppSegmentedControl<MeasurementTemplate>(
+                  segments: <(MeasurementTemplate, String)>[
+                    (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
+                    (MeasurementTemplate.men, l10n.manualTemplateMenShort),
+                  ],
+                  selected: template,
+                  onChanged: onTemplate,
+                )
+              else
+                const SizedBox.shrink(),
+              AppSegmentedControl<MeasureUnit>(
+                segments: <(MeasureUnit, String)>[
+                  (MeasureUnit.inch, l10n.resultsUnitIn),
+                  (MeasureUnit.cm, l10n.resultsUnitCm),
+                ],
+                selected: _unit,
+                onChanged: (unit) {
+                  setState(() => _unit = unit);
+                  widget.onUnitChanged?.call(unit);
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            children: <Widget>[
+              for (var i = 0; i < entries.length; i++)
+                if (widget.animate && !reduceMotion)
+                  _RiseIn(
+                    delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
+                    child: _Row(entry: entries[i], unit: _unit),
+                  )
+                else
+                  _Row(entry: entries[i], unit: _unit),
+              if (widget.footer != null) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s12),
+                widget.footer!,
+                const SizedBox(height: AppSpaceTokens.s12),
+              ],
+            ],
+          ),
+        ),
+        if (widget.actions != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s4,
+            ),
+            child: widget.actions,
+          ),
+      ],
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.entry, required this.unit});
+
+  final MeasurementEntry entry;
+  final MeasureUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppMeasurementRow(
+      label: humanizeMeasureName(entry.name),
+      value: formatCm(entry.valueCm, unit),
+      verify: entry.verify,
+      verifyLabel: entry.verify ? context.l10n.resultsVerify : null,
+      onPressed: entry.onTap,
+    );
+  }
+}
+
+class _RiseIn extends StatefulWidget {
+  const _RiseIn({required this.delay, required this.child});
+
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_RiseIn> createState() => _RiseInState();
+}
+
+class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late Animation<double> _t;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+    _timer = Timer(widget.delay, () {
+      if (mounted) unawaited(_controller.forward());
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = Theme.of(context).extension<AppMotion>()!;
+    _controller.duration = motion.entrance;
+    _t = CurvedAnimation(parent: _controller, curve: motion.standardEasing);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _t;
+    return AnimatedBuilder(
+      animation: t,
+      builder: (context, child) => Opacity(
+        opacity: t.value,
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - t.value)),
+          child: child,
+        ),
+      ),
+      child: widget.child,
+    );
+  }
+}

@@ -19,8 +19,8 @@ void main() {
           child: SizedBox(
             width: 390,
             child: UserRow(
-              username: 'tunde.o',
-              meta: 'Tunde Okonkwo · designer',
+              username: 'iyabo.asooke',
+              meta: 'Iyabo Aso-Oke House · designer',
               verified: true,
               trailing: UserRowTrailing.follow,
               onFollow: () {},
@@ -32,8 +32,8 @@ void main() {
           child: SizedBox(
             width: 390,
             child: UserRow(
-              username: 'amara.designs',
-              meta: 'Amara Okafor · designer',
+              username: 'maisonadaora',
+              meta: 'Adaora Okafor · designer',
               verified: true,
               trailing: UserRowTrailing.following,
               onFollowingTap: () {},
@@ -44,7 +44,7 @@ void main() {
           name: 'none (regular account)',
           child: const SizedBox(
             width: 390,
-            child: UserRow(username: 'ada.eze', meta: 'Ada Eze'),
+            child: UserRow(username: 'chloe.mr', meta: 'Chloe Mensah-Roberts'),
           ),
         ),
         GoldenTestScenario(
@@ -52,8 +52,8 @@ void main() {
           child: SizedBox(
             width: 390,
             child: UserRow(
-              username: 'maisonbisi',
-              meta: 'Maison Bisi · designer',
+              username: 'yabathreadclub',
+              meta: 'Yaba Thread Club · designer',
               avatarSize: AvatarSize.s32,
               trailing: UserRowTrailing.follow,
               onFollow: () {},

@@ -14,6 +14,9 @@ abstract class PostDesigner with _$PostDesigner {
     /// provider by `seedMediaImage` (core/utils); `null` renders initials.
     String? avatarUrl,
     @Default(false) bool verified,
+
+    /// The designer's city, for the Discover city filter.
+    String? locality,
   }) = _PostDesigner;
 }
 
@@ -21,10 +24,8 @@ abstract class PostDesigner with _$PostDesigner {
 /// mobile surfaces render).
 @freezed
 abstract class PostMedia with _$PostMedia {
-  const factory PostMedia({
-    required String url,
-    required String altText,
-  }) = _PostMedia;
+  const factory PostMedia({required String url, required String altText}) =
+      _PostMedia;
 }
 
 /// A published outfit post (data-model.md §5 POST; web mock seed parity —
@@ -41,14 +42,21 @@ abstract class Post with _$Post {
     required int commentCount,
     required DateTime createdAt,
 
-    /// Base price in kobo; `null` = "quote on request".
+    /// The ISO 4217 currency of [basePriceCents]: the designer's own, as the
+    /// API stores it.
+    required String currency,
+
+    /// Base price in minor units of [currency]; `null` = "quote on request".
     int? basePriceCents,
-    @Default('NGN') String currency,
     @Default(0) int turnaroundDays,
 
     /// Viewer-scoped engagement (web `viewPost` parity).
     @Default(false) bool liked,
     @Default(false) bool saved,
+    @Default(0) int repostCount,
+    @Default(0) int saveCount,
+    @Default(0) int shareCount,
+    @Default(false) bool reposted,
 
     /// The measurement-snapshot ref a C15 composer post carries when the
     /// attach toggle is ON (M-11: posts carry the fit data this look was

@@ -14,7 +14,7 @@ void main() {
       columns: 1,
       children: <Widget>[
         GoldenTestScenario(
-          name: 'root — gradient wordmark + trailing slot',
+          name: 'root — wordmark + trailing slot',
           child: const SizedBox(
             width: 390,
             child: AppTopBar(

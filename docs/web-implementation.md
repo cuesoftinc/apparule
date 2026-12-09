@@ -157,9 +157,9 @@ A7b; TEST_MODE and failures keep the neutral "Star" label), + theme
 toggle + a **Sign in** text link + the **Try Cloud** gradient primary CTA
 (→ /signin); nav and hero/A9c/comparison CTAs fire `try_cloud_click`.
 Footer is brand block + Product/Docs/Community/**Legal** columns (4/4/4/3
-links) + the verbatim legal bar ("© Cuesoft Inc. 2026. Apparule. CueLABS™
-Division. MIT License." — Cuesoft Inc., CueLABS™ Division and MIT License
-are inline links) with the security-policy affordance and language
+links) + the verbatim legal bar ("© Cuesoft Inc. 2026. Apparule™ is a
+Product of Cuesoft Inc. All Rights Reserved." — Cuesoft Inc. is an inline
+link to cuesoft.io) with the security-policy affordance and language
 selector. All external URLs are the verified-200 canon targets
 (`cuesoft.gitbook.io/apparule/*`, `discord.gg/CDfZxxrxbb`,
 `cuelabs.cuesoft.io`, `privacy/terms/status.cuesoft.io`); Discord channel
@@ -477,27 +477,35 @@ the canonical `apparule.cuesoft.io/dashboard` base **[Decided]**. This map
 resolves that notation **[Proposed]**: `/app/X` ⇒ `/dashboard/X`, with the
 feed at the base itself.
 
-| pages.md                              | Route                                                                                                                                   | Screen                                                                                                                                                                                          |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Part A (A1–A10 + A4b/A7b/A7c/A9b/A9c) | `/`                                                                                                                                     | Public home page                                                                                                                                                                                |
-| B2 permalink note                     | `/p/{post_id}`                                                                                                                          | Public post detail (MI-9 share target; request CTA for signed-in users)                                                                                                                         |
-| flows/auth.md §5                      | `/signin`                                                                                                                               | Single auth screen — GoogleAuthButton + legal links (Terms/Privacy open the canonical https://terms.cuesoft.io / https://privacy.cuesoft.io in a new tab) **[Decided 2026-07-18, route canon]** |
-| F0-8 / APP-004                        | `/docs/api`                                                                                                                             | Public API reference — Scalar embed rendering `docs/api/openapi.yaml` (served at `/docs/api/openapi.yaml`); marketing nav chrome, minimal legal strip **[Ratified 2026-07-20]**                 |
-| B1                                    | `/dashboard`                                                                                                                            | Feed (story rail, PostCard column, freshness + suggestions)                                                                                                                                     |
-| B2                                    | `/dashboard/explore`                                                                                                                    | Discover (masonry, filters, search-results state)                                                                                                                                               |
-| B3                                    | `/dashboard/orders` · `/dashboard/orders/{id}`                                                                                          | Requests & orders — tabs, detail (snapshot, thread, timeline, payment box, decline sheet, dispute flow)                                                                                         |
-| B4                                    | `/dashboard/vault`                                                                                                                      | Measurement vault                                                                                                                                                                               |
-| B5                                    | `/dashboard/create`                                                                                                                     | Post an outfit (designer) / creator upsell                                                                                                                                                      |
-| B6                                    | `/dashboard/{username}`                                                                                                                 | Profiles (designer / regular; followers/following sheets)                                                                                                                                       |
-| B7                                    | `/dashboard/settings` + sub-screens `/dashboard/settings/notifications` · `/dashboard/settings/privacy` · `/dashboard/settings/account` | Settings + the three 2026-07-18 sub-screens                                                                                                                                                     |
-| B7a                                   | `/dashboard/admin/moderation`                                                                                                           | Moderation queue (staff only)                                                                                                                                                                   |
-| B8                                    | `/dashboard/designer/onboarding`                                                                                                        | Designer onboarding & KYC                                                                                                                                                                       |
-| B9                                    | `/dashboard/earnings`                                                                                                                   | Earnings & payouts (designer)                                                                                                                                                                   |
+| pages.md                              | Route                                                                                                                                   | Screen                                                                                                                                                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Part A (A1–A10 + A4b/A7b/A7c/A9b/A9c) | `/`                                                                                                                                     | Public home page                                                                                                                                                                                                         |
+| B2 permalink note                     | `/p/{post_id}`                                                                                                                          | Public post detail (MI-9 share target; request CTA for signed-in users)                                                                                                                                                  |
+| B6 profile address                    | `/{username}`                                                                                                                           | Forwards to `/dashboard/{username}` (307); a reserved or impossible name is a 404                                                                                                                                        |
+| flows/auth.md §5                      | `/signin`                                                                                                                               | Single auth screen — GoogleAuthButton + legal links (Terms/Privacy open the Apparule pages https://terms.cuesoft.io/apparule/ / https://privacy.cuesoft.io/apparule/ in a new tab) **[Decided 2026-07-18, route canon]** |
+| F0-8 / APP-004                        | `/docs/api`                                                                                                                             | Public API reference — Scalar embed rendering `docs/api/openapi.yaml` (served at `/docs/api/openapi.yaml`); marketing nav chrome, minimal legal strip **[Ratified 2026-07-20]**                                          |
+| B1                                    | `/dashboard`                                                                                                                            | Feed (story rail, PostCard column, freshness + suggestions)                                                                                                                                                              |
+| B2                                    | `/dashboard/explore`                                                                                                                    | Discover (masonry, filters, search-results state)                                                                                                                                                                        |
+| B3                                    | `/dashboard/orders` · `/dashboard/orders/{id}`                                                                                          | Requests & orders — tabs, detail (snapshot, thread, timeline, payment box, decline sheet, dispute flow)                                                                                                                  |
+| B4                                    | `/dashboard/vault`                                                                                                                      | Measurement vault                                                                                                                                                                                                        |
+| B5                                    | `/dashboard/create`                                                                                                                     | Post an outfit (designer) / creator upsell                                                                                                                                                                               |
+| B6                                    | `/dashboard/{username}`                                                                                                                 | Profiles (designer / regular; followers/following sheets)                                                                                                                                                                |
+| B7                                    | `/dashboard/settings` + sub-screens `/dashboard/settings/notifications` · `/dashboard/settings/privacy` · `/dashboard/settings/account` | Settings + the three 2026-07-18 sub-screens                                                                                                                                                                              |
+| B7a                                   | `/dashboard/admin/moderation`                                                                                                           | Moderation queue (staff only)                                                                                                                                                                                            |
+| B8                                    | `/dashboard/designer/onboarding`                                                                                                        | Designer onboarding & KYC                                                                                                                                                                                                |
+| B9                                    | `/dashboard/earnings`                                                                                                                   | Earnings & payouts (designer)                                                                                                                                                                                            |
+| C10 activity                          | `/dashboard/notifications`                                                                                                              | Notifications (New over Earlier; posts open beside the list from 880, orders the order, the parent approval notices Parent Approval, report decisions the support page)                                                  |
 
 `/dashboard/{username}` is a dynamic segment; static siblings (explore,
 orders, …) win route precedence by App Router rules, and those segment
 names are reserved usernames at claim time (api.md `/me` — `409
-name_taken`). Part C (mobile) has no web routes — it is the Flutter phase
+name_taken`). `/{username}` is the profile's public address, the one the
+Settings helper shows on this deployment's host (`siteHost()`); it forwards
+to `/dashboard/{username}`, whose canonical and card url name `/{username}`.
+The site root's own routes and files (`api`, `auth`, `dashboard`, `dev`,
+`docs`, `signin`, `_next`, `robots.txt`, `sitemap.xml`,
+`manifest.webmanifest`, `llms.txt`, `favicon.ico`, `icon.svg`) are reserved
+too, and `src/lib/reserved-usernames.test.ts` fails on a new one that is not. Part C (mobile) has no web routes — it is the Flutter phase
 (§8).
 
 ## 5. TEST_MODE contract
@@ -586,7 +594,8 @@ the designs:
 `ATTRIBUTIONS.md`) alongside pre-generated responsive WebP variants
 (`<base>.w128/.w384/.w640/.w960.webp`, from
 `web/scripts/generate-demo-image-variants.mjs`; rerun it when the pool
-changes). All demo imagery renders through `next/image` with a custom
+changes, and `src/lib/demo-image-variants.test.ts` fails until it is). All
+pool imagery renders through `next/image` with a custom
 loader (`src/lib/demo-image-loader.ts`) that maps srcset widths onto those
 variant buckets — the deploy target (Firebase App Hosting adapter)
 disables Next's runtime optimizer, so `/_next/image` never exists in
@@ -642,26 +651,63 @@ tree (design.md §6).
 
 Discoverability layer (per-product values only):
 
+- **One origin** — `src/lib/site.ts` (`siteUrl`, `absoluteUrl`, `siteHost`)
+  is the only place a host is written: `https://apparule.cuesoft.io` on the
+  open-source edition, `https://apparule.com` on the commercial one, or
+  `NEXT_PUBLIC_SITE_URL` when set. Every canonical, sitemap entry, card url,
+  JSON-LD url, `/p/{post_id}` card url, `/{username}` profile address and
+  `/llms.txt` link is built from it.
 - **`src/app/sitemap.ts`** — public marketing routes only: `/` and
   `/docs/api`. No `/dashboard/*`, no `/signin`; `/p/{post_id}` permalinks
   are runtime content, not build-time sitemap entries.
-- **`src/app/robots.ts`** — allow `/`, disallow `/dashboard` and `/api`;
-  references `https://apparule.cuesoft.io/sitemap.xml`.
-- **Canonical** — root layout sets
-  `metadataBase = https://apparule.cuesoft.io` and
+- **`src/app/robots.ts`** — on the live host: allow `/`, disallow
+  `/dashboard` and `/api`, name the sitemap. Any other host (staging,
+  previews, localhost) and the commercial edition until `COMMERCIAL_LIVE` is
+  true get `Disallow: /`; an unresolvable host is served the live rules.
+- **Canonical** — root layout sets `metadataBase` from `siteUrl()` and
   `alternates.canonical = "./"`, so every route emits its own path as the
-  canonical URL.
-- **og/twitter card** — `src/app/opengraph-image.png` (1200×630, App Router
-  file convention): gradient wordmark + tagline on the light token canvas;
-  `twitter:card = summary_large_image`.
-- **Icons**, `src/app/favicon.ico` (16/32/48/256 PNG-in-ICO) and
-  `src/app/apple-icon.png` (180×180): white "A" on the accent gradient
-  tile (neither product's mark).
-- **Provenance** — all three binaries are generated from the design tokens
-  by `web/scripts/generate-brand-assets.mjs` (config keyed by package name; Inter via `INTER_WOFF2` or the official
-  distribution).
+  canonical URL; the landing, `/signin` and `/docs/api` set theirs from
+  `pageMetadata` (`src/data/seo.ts`).
+- **og/twitter card** — `public/og-image.png` (commercial) and
+  `public/og-image-open-source.png`, 1200×628, rendered by the Cuesoft design
+  system's `cuesoft-og-card` from `web/tools/og-card` (`make og`; the version
+  pin and both manifests live there, kept apart from the web app's own
+  `node_modules` so installing the web app needs no package token), on the
+  design system's Apparule product set: the violet field, the white wordmark,
+  an ink button and a look photo off the right edge (top right, the open-source
+  card carries the CueLABS lockup and the commercial card the Cuesoft mark). The copy is the landing hero's. `twitter:card = summary_large_image`, its image
+  mirrored from `openGraph.images`; `/p/{post_id}` keeps the post's own image.
+- **`/llms.txt`** — `src/app/llms.txt/route.ts`, text from `src/lib/llms.ts`
+  in the landing's words: the product summary, the pages (the open-source
+  edition adds Developers, Self-Host, Community and FAQ, the repository and
+  the Discord), About Cuesoft, contact and the estate.
+- **Structured data** — `src/data/structured-data.ts`: `SoftwareSourceCode`
+  (repository, MIT licence, author CueLABS™) on the open-source edition,
+  `SoftwareApplication` on the commercial one, and the Cuesoft `Organization`.
+- **Icons**, `src/app/favicon.ico` (16/32/48 PNG-in-ICO),
+  `src/app/apple-icon.png` (180×180) and `src/app/icon.svg` (the ring-a
+  from 32 px, the a alone at 24 px and below, Dark by
+  `prefers-color-scheme`): white Story mark on a Violet tile. The manifest
+  `theme_color` is #6D5BE8 and `background_color` #EEF1F6.
+- **Provenance** — `web/scripts/generate-brand-assets.mjs` writes the ring
+  and the a of `public/brand/mark.svg` into `src/app/icon.svg`, then draws
+  the two icon binaries from it (config keyed by package name; the sibling
+  products still render Inter via `INTER_WOFF2` or the official distribution,
+  and their cards there); `src/app/brand-assets.test.ts` fails when an icon
+  is not the last run's or a copy of the mark (web and mobile) drifts.
+- **Live phone patches** — `scripts/generate-live-phone-bg.mjs` samples the
+  colour behind each patch of `live-rects.json` from the phone pictures into
+  `live-bg.json`; `live-bg.test.ts` samples again and fails when they differ.
+- **Logo in the UI** — `src/components/ui/BrandWordmark.tsx` draws the
+  wordmark and the ring-a mark as inline outlined SVG (paths in
+  `brandArt.ts`, checked against `public/brand/` by its test), filled from
+  the `brand-mark` and `brand-ink` tokens; MarketingNav, MarketingFooter,
+  AppBar (root), NavRail (collapsed shows the mark), sign-in, error and
+  not-found use it, so both deployments show the same logo.
 - **Lock** — `web/e2e/seo.spec.ts` asserts
   sitemap 200 + exact route set, robots policy + sitemap reference,
-  canonical on `/`, og:image resolves 200 at 1200×630, twitter card, and
-  the served favicon's sha256 equals apparule's mark while differing from
-  both siblings'.
+  `/llms.txt`, canonical on `/`, og:image resolves 200 at 1200×628, twitter
+  card, and the served favicon's sha256 equals apparule's mark while
+  differing from both siblings'; the unit tests (`src/app/metadata.test.ts`,
+  `robots.test.ts`, `sitemap.test.ts`, `src/lib/llms.test.ts`,
+  `og-card.test.ts`) hold both editions.

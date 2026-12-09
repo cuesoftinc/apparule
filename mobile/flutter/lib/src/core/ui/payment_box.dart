@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,7 +30,7 @@ class PaymentBox extends StatelessWidget {
     required this.state,
     required this.role,
     required this.quoteCents,
-    this.currency = 'NGN',
+    required this.currency,
     this.showEscrowExplainer = false,
     this.onPay,
     this.onAction,
@@ -42,6 +43,7 @@ class PaymentBox extends StatelessWidget {
   /// Quote amount in kobo/cents.
   final int quoteCents;
 
+  /// ISO 4217 code of [quoteCents]; displayed as its symbol.
   final String currency;
 
   /// MI-15: the escrow explainer expands beneath on first payment.
@@ -67,14 +69,14 @@ class PaymentBox extends StatelessWidget {
     final fee = (quoteCents * feeRate).round();
     final net = quoteCents - fee;
     final shape = _shapeFor(
-      price: formatNaira(quoteCents, currency: currency),
-      fee: formatNaira(fee, currency: currency),
-      net: formatNaira(net, currency: currency),
+      price: formatMoney(quoteCents, currency: currency),
+      fee: formatMoney(fee, currency: currency),
+      net: formatMoney(net, currency: currency),
     );
     final iconColor = switch (shape.iconTone) {
-      _IconTone.success => colors.success,
-      _IconTone.warn => colors.warn,
-      _IconTone.error => colors.error,
+      _IconTone.success => colors.stateFits,
+      _IconTone.warn => colors.stateTight,
+      _IconTone.error => colors.stateDanger,
       null => null,
     };
 
@@ -83,13 +85,7 @@ class PaymentBox extends StatelessWidget {
     return Semantics(
       label: 'Payment',
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.bgElev,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(radii.card),
-        ),
+      child: AppSurface(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -103,8 +99,8 @@ class PaymentBox extends StatelessWidget {
                 Expanded(
                   child: Text(
                     shape.headline,
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
                       fontFeatures: tnum,
                     ),
                   ),
@@ -114,8 +110,8 @@ class PaymentBox extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               shape.body,
-              style: typography.caption13.copyWith(
-                color: colors.text2,
+              style: typography.caption.copyWith(
+                color: colors.textSecondary,
                 fontFeatures: tnum,
               ),
             ),
@@ -125,7 +121,7 @@ class PaymentBox extends StatelessWidget {
             // is state feedback, not an affordance, so `paying` renders
             // regardless.
             if (shape.cta case final cta?
-                when cta.kind == ButtonKind.gradientPrimary
+                when cta.kind == ButtonKind.primary
                     ? (onPay != null || cta.loading)
                     : onAction != null) ...<Widget>[
               const SizedBox(height: 8),
@@ -134,7 +130,7 @@ class PaymentBox extends StatelessWidget {
                 kind: cta.kind,
                 loading: cta.loading,
                 expand: true,
-                onPressed: cta.kind == ButtonKind.gradientPrimary
+                onPressed: cta.kind == ButtonKind.primary
                     ? onPay
                     : () => onAction!(cta.label),
               ),
@@ -172,8 +168,8 @@ class PaymentBox extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: colors.border.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(radii.card),
+              color: colors.bgRaised,
+              borderRadius: BorderRadius.circular(radii.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +179,7 @@ class PaymentBox extends StatelessWidget {
                   child: Icon(
                     LucideIcons.info,
                     size: 16,
-                    color: colors.text2,
+                    color: colors.textSecondary,
                   ),
                 ),
                 Expanded(
@@ -192,8 +188,8 @@ class PaymentBox extends StatelessWidget {
                     'designer — until you confirm delivery. If '
                     'anything goes wrong, you can open a dispute '
                     'and get refunded.',
-                    style: typography.caption13.copyWith(
-                      color: colors.text2,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
@@ -216,12 +212,12 @@ class PaymentBox extends StatelessWidget {
             ? _PaymentShape(
                 headline: 'Quote · $price',
                 body: 'Includes 10% platform fee · $fee',
-                cta: _PaymentCta('Pay $price', ButtonKind.gradientPrimary),
+                cta: _PaymentCta('Pay $price', ButtonKind.primary),
               )
             : _PaymentShape(
                 headline: 'Quote sent · $price',
                 body: 'You receive $net after the 10% platform fee',
-                cta: const _PaymentCta('Edit quote', ButtonKind.quiet),
+                cta: const _PaymentCta('Edit quote', ButtonKind.secondary),
               );
       case PaymentBoxState.paying:
         return customer
@@ -230,7 +226,7 @@ class PaymentBox extends StatelessWidget {
                 body: 'Confirming payment with your bank…',
                 cta: const _PaymentCta(
                   'Paying',
-                  ButtonKind.gradientPrimary,
+                  ButtonKind.primary,
                   loading: true,
                 ),
               )
@@ -260,7 +256,7 @@ class PaymentBox extends StatelessWidget {
                 iconTone: _IconTone.success,
                 headline: '$net released to you',
                 body: 'Payout arrives within 2 business days',
-                cta: const _PaymentCta('View payout', ButtonKind.quiet),
+                cta: const _PaymentCta('View payout', ButtonKind.secondary),
               );
       case PaymentBoxState.refunded:
         return customer
@@ -284,7 +280,7 @@ class PaymentBox extends StatelessWidget {
           body: 'Escrow is on hold while the dispute is reviewed',
           cta: _PaymentCta(
             customer ? 'View dispute' : 'Respond to dispute',
-            ButtonKind.quiet,
+            ButtonKind.secondary,
           ),
         );
     }
@@ -315,4 +311,85 @@ class _PaymentCta {
   final String label;
   final ButtonKind kind;
   final bool loading;
+}
+
+/// The Figma `Payment Box` State axis for an ad budget (285:3363).
+enum CheckoutState { checkout, paying, paid, error }
+
+/// CheckoutPaymentBox — the Figma `Payment Box` set (285:3363): paying an
+/// ad budget. Checkout shows the amount and a Pay button, Paying a
+/// spinner, Paid the receipt line, Error the reason with Try Again. The
+/// amount arrives through `formatMoney`.
+class CheckoutPaymentBox extends StatelessWidget {
+  const CheckoutPaymentBox({
+    required this.state,
+    required this.amount,
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+    this.message,
+    super.key,
+  });
+
+  final CheckoutState state;
+  final String amount;
+  final String title;
+  final String actionLabel;
+  final VoidCallback? onAction;
+
+  /// The receipt line (Paid) or the reason (Error).
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AppColors>()!;
+    final type = Theme.of(context).extension<AppTypography>()!;
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    final paid = state == CheckoutState.paid;
+    final error = state == CheckoutState.error;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        borderRadius: BorderRadius.circular(radii.lg),
+        border: Border.all(color: colors.lineHairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(title, style: type.label.copyWith(color: colors.textSecondary)),
+          const SizedBox(height: 4),
+          Text(
+            amount,
+            style: type.title.copyWith(
+              color: colors.textPrimary,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+          if (message != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              message!,
+              style: type.body.copyWith(
+                color: error
+                    ? colors.stateDanger
+                    : paid
+                    ? colors.stateFits
+                    : colors.textSecondary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (!paid)
+            Button(
+              label: actionLabel,
+              onPressed: state == CheckoutState.paying ? null : onAction,
+              loading: state == CheckoutState.paying,
+              expand: true,
+              kind: error ? ButtonKind.secondary : ButtonKind.primary,
+            ),
+        ],
+      ),
+    );
+  }
 }

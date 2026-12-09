@@ -1,7 +1,13 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header_page.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -11,11 +17,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// B7 sub-screen — Privacy & consent (canvas 207:7155): the AI-processing
-/// consent toggle (camera capture requires it; manual entry stays
-/// available), the 30-day photo-retention notice (data-model.md §4), the
-/// nearby-recommendations toggle (X-10 explainer copy), the consent
-/// history ledger, and the canonical privacy-policy link.
+/// B7 sub-screen — Privacy & consent: the AI-processing consent toggle
+/// (camera capture requires it; manual entry stays available), the 30-day
+/// photo-retention notice (data-model.md §4), the nearby-recommendations
+/// toggle (X-10 explainer copy), the consent history ledger and the
+/// canonical privacy-policy link, as flat rows under section heads. No Figma
+/// frame draws this screen: it takes the Settings row style.
 class PrivacySettingsScreen extends ConsumerWidget {
   const PrivacySettingsScreen({super.key});
 
@@ -24,23 +31,35 @@ class PrivacySettingsScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.settingsPrivacyRow,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const SettingsRoute().go(context);
-          }
-        },
-      ),
+    return AppHeaderPage(
+      surface: true,
+      heading: l10n.settingsPrivacyRow,
+      backLabel: l10n.settingsBack,
+      onBack: () {
+        if (PaneBack.close(context)) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const SettingsRoute().go(context);
+        }
+      },
       body: switch (state) {
         AsyncData(:final value?) => _PrivacyBody(profile: value),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
-        AsyncError(:final error) => Center(child: Text('$error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        AsyncError() => Center(
+          child: StateMessage(
+            kind: StateMessageKind.error,
+            icon: AppIcons.alertCircle,
+            title: l10n.settingsLoadFailedTitle,
+            body: l10n.settingsLoadFailedBody,
+            actionLabel: l10n.settingsLoadFailedRetry,
+            onAction: () => ref.invalidate(settingsViewModelProvider),
+          ),
+        ),
+        _ => const SingleChildScrollView(
+          physics: NeverScrollableScrollPhysics(),
+          child: AppFlatSkeleton(),
+        ),
       },
     );
   }
@@ -59,98 +78,66 @@ class _PrivacyBody extends ConsumerWidget {
     final typography = theme.extension<AppTypography>()!;
     final prefs = profile.privacyPrefs;
 
-    Widget sectionHeader(String text) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 4),
-      child: Text(
-        text,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
-        ),
-      ),
-    );
-
     Widget helper(String text) => Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s4,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+      ),
       child: Text(
         text,
-        style: typography.caption13.copyWith(color: colors.text2),
-      ),
-    );
-
-    Widget toggleRow({
-      required String label,
-      required bool value,
-      required ValueChanged<bool> onChanged,
-    }) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              label,
-              style: typography.body14.copyWith(color: colors.text),
-            ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged),
-        ],
+        style: typography.caption.copyWith(color: colors.textSecondary),
       ),
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
-        sectionHeader(l10n.privacyAiSection),
-        toggleRow(
-          label: l10n.privacyAiToggle,
+        AppSectionHead(l10n.privacyAiSection),
+        AppFlatRow.toggle(
+          icon: AppIcons.eye,
+          title: l10n.privacyAiToggle,
           value: prefs.aiProcessing,
           onChanged: (v) => ref
               .read(settingsViewModelProvider.notifier)
               .setPrivacyPrefs(prefs.copyWith(aiProcessing: v)),
         ),
         helper(l10n.privacyAiHelper),
-        sectionHeader(l10n.privacyRetentionSection),
+        AppSectionHead(l10n.privacyRetentionSection),
         helper(l10n.privacyRetentionBody),
-        const SizedBox(height: 12),
-        toggleRow(
-          label: l10n.privacyNearbyToggle,
+        AppFlatRow.toggle(
+          icon: AppIcons.mapPin,
+          title: l10n.privacyNearbyToggle,
           value: prefs.nearbyRecommendations,
           onChanged: (v) => ref
               .read(settingsViewModelProvider.notifier)
               .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
         helper(l10n.privacyNearbyHelper),
-        sectionHeader(l10n.privacyConsentSection),
+        AppSectionHead(l10n.privacySafetySection),
+        AppFlatRow(
+          icon: AppIcons.block,
+          title: l10n.blockedAccountsTitle,
+          detail: l10n.blockedAccountsRowMeta,
+          onPressed: () => const BlockedAccountsRoute().push<void>(context),
+        ),
+        AppSectionHead(l10n.privacyConsentSection),
         for (final record in profile.consent)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              l10n.privacyConsentLine(
-                switch (record.document) {
-                  'tos' => l10n.privacyConsentTos,
-                  'privacy' => l10n.privacyConsentPrivacy,
-                  final other => other,
-                },
-                formatMonthDayYear(record.acceptedAt),
-              ),
-              style: typography.caption13.copyWith(color: colors.text2),
-            ),
+          AppFlatRow(
+            icon: AppIcons.circleCheck,
+            title: l10n.privacyConsentLine(switch (record.document) {
+              'tos' => l10n.privacyConsentTos,
+              'privacy' => l10n.privacyConsentPrivacy,
+              final other => other,
+            }, formatMonthDayYear(record.acceptedAt)),
           ),
-        const SizedBox(height: 16),
-        Semantics(
-          link: true,
-          child: GestureDetector(
-            onTap: () => launchUrl(
-              Uri.parse('https://privacy.cuesoft.io'),
-              mode: LaunchMode.externalApplication,
-            ),
-            child: Text(
-              l10n.privacyReadPolicy,
-              style: typography.body14.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.link,
-              ),
-            ),
+        AppFlatRow(
+          icon: AppIcons.link,
+          title: l10n.helpPrivacyRow,
+          onPressed: () => launchUrl(
+            Uri.parse(kPrivacyUrl),
+            mode: LaunchMode.externalApplication,
           ),
         ),
       ],

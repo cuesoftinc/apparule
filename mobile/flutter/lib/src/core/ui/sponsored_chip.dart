@@ -1,0 +1,55 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// SponsoredChip — the Figma `Sponsored Chip` (276:850): a 26 px glass pill
+/// (megaphone, "Sponsored") in a 44 px hit area. Tapping opens Why am I
+/// seeing this when [onPressed] is set. It never animates and never hides
+/// (SI-6); every ad carries it.
+class SponsoredChip extends StatelessWidget {
+  const SponsoredChip({this.label = 'Sponsored', this.onPressed, super.key});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final radius = BorderRadius.circular(context.appRadii.full);
+    final pill = Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: colors.glassPill,
+        borderRadius: radius,
+        border: Border.all(color: colors.glassRim),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(AppIcons.megaphone, size: 12, color: colors.textOnMedia),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            maxLines: 1,
+            style: context.appType.label.copyWith(color: colors.textOnMedia),
+          ),
+        ],
+      ),
+    );
+    if (onPressed == null) {
+      return Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox(height: 44, child: Center(child: pill)),
+      );
+    }
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: radius,
+      semanticLabel: label,
+      builder: (context, state) =>
+          SizedBox(height: 44, child: Center(widthFactor: 1, child: pill)),
+    );
+  }
+}

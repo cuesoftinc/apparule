@@ -71,7 +71,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
           ),
           _ => const NotificationPrefs(),
         },
-        // A-10: the seed carries the template (web seed parity — kiki is
+        // A-10: the seed carries the template (web seed parity — temi is
         // "women"); tests override to null to reach the chooser.
         measurementTemplate: switch (me['measurement_template']) {
           'women' => MeasurementTemplate.women,
@@ -92,13 +92,11 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
             ConsentRecord(
               document: (entry as Map<String, dynamic>)['document'] as String,
               version: entry['version'] as String,
-              acceptedAt: seedDaysAgo(
-                now,
-                entry['accepted_days_ago'] as num,
-              ),
+              acceptedAt: seedDaysAgo(now, entry['accepted_days_ago'] as num),
             ),
         ],
         deletionPending: me['deletion_state'] == 'deletion_pending',
+        signInMethod: SignInMethod.fromWire(me['sign_in_method']),
       );
     }
   }

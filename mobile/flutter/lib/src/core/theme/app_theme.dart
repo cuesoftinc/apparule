@@ -1,9 +1,9 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Light + dark [ThemeData] built from the same token set
-/// (mobile-implementation.md §7; design.md §2's true-black dark palette).
-/// Components read tokens through the [ThemeExtension]s — never raw hexes.
+/// Light + dark [ThemeData] built from the Figma file A variables
+/// (mobile-implementation.md §7). Components read tokens through the
+/// [ThemeExtension]s — never raw hexes.
 abstract final class AppTheme {
   static ThemeData light() => _build(AppColors.light, Brightness.light);
 
@@ -13,73 +13,71 @@ abstract final class AppTheme {
     const typography = AppTypography.standard;
     final colorScheme = ColorScheme(
       brightness: brightness,
-      primary: colors.accentStart,
-      onPrimary: colors.onAccent,
-      secondary: colors.accentEnd,
-      onSecondary: colors.onAccent,
-      error: colors.error,
-      onError: colors.onAccent,
-      surface: colors.bg,
-      onSurface: colors.text,
-      surfaceContainerLow: colors.bgElev,
-      surfaceContainerHighest: colors.bgElev,
-      onSurfaceVariant: colors.text2,
-      outline: colors.border,
-      outlineVariant: colors.border,
+      primary: colors.accentDefault,
+      onPrimary: colors.textOnAccent,
+      secondary: colors.accentPressed,
+      onSecondary: colors.textOnAccent,
+      secondaryContainer: colors.accentTint,
+      onSecondaryContainer: colors.accentPressed,
+      error: colors.stateDanger,
+      onError: colors.textOnAccent,
+      surface: colors.bgGround,
+      onSurface: colors.textPrimary,
+      surfaceContainerLow: colors.bgSurface,
+      surfaceContainer: colors.bgSurface,
+      surfaceContainerHighest: colors.bgRaised,
+      onSurfaceVariant: colors.textSecondary,
+      outline: colors.lineStrong,
+      outlineVariant: colors.lineHairline,
     );
     final textTheme = TextTheme(
-      displaySmall: typography.display32Bold,
-      headlineSmall: typography.title24Bold,
-      titleLarge: typography.title20SemiBold,
-      titleMedium: typography.body16SemiBold,
-      bodyLarge: typography.body16,
-      bodyMedium: typography.body14,
-      bodySmall: typography.caption13,
-      labelLarge: typography.body16SemiBold,
-      labelMedium: typography.body14,
-      labelSmall: typography.micro12,
-    ).apply(bodyColor: colors.text, displayColor: colors.text);
+      displaySmall: typography.display,
+      headlineSmall: typography.title,
+      titleLarge: typography.heading,
+      titleMedium: typography.bodyStrong,
+      bodyLarge: typography.body,
+      bodyMedium: typography.body,
+      bodySmall: typography.caption,
+      labelLarge: typography.button,
+      labelMedium: typography.bodyStrong,
+      labelSmall: typography.label,
+    ).apply(bodyColor: colors.textPrimary, displayColor: colors.textPrimary);
 
     return ThemeData(
       brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: colors.bg,
-      fontFamily: AppTypography.fontFamily,
+      scaffoldBackgroundColor: colors.bgGround,
+      fontFamily: AppTypography.bodyFamily,
       textTheme: textTheme,
       dividerTheme: DividerThemeData(
-        color: colors.border,
+        color: colors.lineHairline,
         thickness: 1,
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.bg,
-        foregroundColor: colors.text,
+        backgroundColor: colors.bgGround,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: typography.title20SemiBold.copyWith(
-          color: colors.text,
-        ),
+        titleTextStyle: typography.heading.copyWith(color: colors.textPrimary),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.bg,
+        backgroundColor: colors.bgSurface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: Colors.transparent,
-        // Outline default / filled active carries the selection state
-        // (IG convention, design.md §2); the C-series tab-bar module in the
-        // design wave binds the exact per-state token spec.
+        indicatorColor: colors.accentTint,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? colors.text
-                : colors.text2,
+                ? colors.accentPressed
+                : colors.textSecondary,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => typography.micro12.copyWith(
+          (states) => typography.label.copyWith(
             color: states.contains(WidgetState.selected)
-                ? colors.text
-                : colors.text2,
+                ? colors.accentPressed
+                : colors.textSecondary,
           ),
         ),
       ),

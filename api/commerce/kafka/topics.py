@@ -12,10 +12,13 @@ ORDERS_TRANSITION = "apparule.orders.transition"
 PROVIDER_EVENT = "apparule.payments.provider_event"
 RECIPIENT_REQUESTED = "apparule.payouts.recipient_requested"
 RECONCILE_REQUESTED = "apparule.ledger.reconcile_requested"
+ADS_SPEND_BATCH = "apparule.ads.spend_batch"
+ADS_REFUND_REQUESTED = "apparule.ads.refund_requested"
 NOTIFICATION_CREATED = "apparule.notifications.created"
 
 # The event commerce sends.
 PAYMENTS_OUTCOME = "apparule.payments.outcome"
+ADS_CAMPAIGN_STATE = "apparule.ads.campaign_state"
 
 # Topics: the shared bus's lanes.
 TOPIC_UPLOADS = "cuelabs.uploads"
@@ -29,4 +32,7 @@ TOPIC_FOR = {
     RECONCILE_REQUESTED: TOPIC_REQUESTS,
     NOTIFICATION_CREATED: TOPIC_REQUESTS,
     PAYMENTS_OUTCOME: TOPIC_RESULTS,
+    ADS_SPEND_BATCH: TOPIC_REQUESTS,
+    ADS_REFUND_REQUESTED: TOPIC_REQUESTS,
+    ADS_CAMPAIGN_STATE: TOPIC_RESULTS,
 }

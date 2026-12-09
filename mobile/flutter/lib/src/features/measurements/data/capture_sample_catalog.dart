@@ -54,9 +54,7 @@ class CaptureSampleCatalog {
           CaptureSample(
             id: (entry as Map<String, dynamic>)['id'] as String,
             label: entry['label'] as String,
-            pose: CapturePose.fromWireName(
-              entry['pose'] as String? ?? 'front',
-            ),
+            pose: CapturePose.fromWireName(entry['pose'] as String? ?? 'front'),
             metrics: CaptureFrameMetrics.fromJson(
               entry['metrics'] as Map<String, dynamic>,
             ),

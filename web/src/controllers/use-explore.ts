@@ -1,64 +1,126 @@
 "use client";
 
-// Explore controller (B2): masonry browse via the explore feed, filter
-// chips (style tags + price bands — the api.md §5 contract set), submitted
-// search → sectioned results (Designers above Posts), and the
-// recent-searches dropdown (local view preference, capped at 5).
+// Discover controller (B2): the explore feed ranked by `near_me`, the shared
+// chip row and Filters dialog state (lib/discover-filters), submitted search →
+// sectioned results (Designers above Looks) and the recent-searches list
+// (local view preference, capped at 5).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserSummary } from "@/models";
 import type { ExploreFilters } from "@/models/repositories/feed-repo";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import {
+  applyFilters,
+  DEFAULT_FILTERS,
+  wantsProximity,
+  type DiscoverFilters,
+} from "@/lib/discover-filters";
+import { useOnBlockChange } from "./block-events";
 import { useFeed } from "./use-feed";
+import { useFxRates } from "./use-fx-rates";
 
 const RECENT_KEY = "apparule.explore.recent";
 const RECENT_MAX = 5;
 
-function readRecent(): string[] {
+export type RecentKind = "search" | "designer" | "place";
+export interface RecentSearch {
+  term: string;
+  kind: RecentKind;
+}
+
+const CITIES = [
+  "lagos",
+  "abuja",
+  "accra",
+  "ibadan",
+  "kano",
+  "enugu",
+  "port harcourt",
+  "nairobi",
+];
+
+/** A term that names a city reads as a place; everything else is a search. */
+export function recentKindOf(term: string): RecentKind {
+  const lower = term.toLowerCase();
+  return CITIES.some((c) => lower.includes(c)) ? "place" : "search";
+}
+
+function readRecent(): RecentSearch[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(RECENT_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((v) => typeof v === "string")
-      : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((v): RecentSearch[] => {
+      if (typeof v === "string") return [{ term: v, kind: recentKindOf(v) }];
+      if (
+        v &&
+        typeof v === "object" &&
+        typeof (v as RecentSearch).term === "string"
+      ) {
+        const kind = (v as RecentSearch).kind;
+        return [
+          {
+            term: (v as RecentSearch).term,
+            kind:
+              kind === "designer" || kind === "place" || kind === "search"
+                ? kind
+                : "search",
+          },
+        ];
+      }
+      return [];
+    });
   } catch {
     return [];
   }
 }
 
+/**
+ * GET /explore's query: the search and the proximity ranking. The price band
+ * narrows the loaded grid at the API's rates, as on the phone, so it is never
+ * sent with edges of its own (C72).
+ */
+export function exploreQuery(
+  submitted: string | null,
+  filters: DiscoverFilters,
+): ExploreFilters {
+  return {
+    q: submitted ?? undefined,
+    near_me: wantsProximity(filters) || undefined,
+  };
+}
+
 export function useExplore() {
   const [query, setQuery] = useState("");
-  /** Submitted query — swaps the masonry for sectioned results. */
+  /** Submitted query — swaps the grid for sectioned results. */
   const [submitted, setSubmitted] = useState<string | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
-  const [priceBand, setPriceBand] = useState<
-    "budget" | "mid" | "premium" | undefined
-  >(undefined);
-  /** Turnaround-time chip — max days, single-select like the price bands. */
-  const [maxTurnaround, setMaxTurnaround] = useState<number | undefined>(
-    undefined,
-  );
-  /** "Near me" chip — proximity ranking, never a hard gate (pages.md B2). */
-  const [nearMe, setNearMe] = useState(false);
+  const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
   // Lazy init: reads localStorage once; hydration-safe because the recent
-  // dropdown only renders after a client-side focus interaction.
-  const [recent, setRecent] = useState<string[]>(readRecent);
+  // list only renders after a client-side focus interaction.
+  const [recent, setRecent] = useState<RecentSearch[]>(readRecent);
   const [designers, setDesigners] = useState<UserSummary[]>([]);
   const [designersLoading, setDesignersLoading] = useState(false);
+  // Bumped by the post-block step, so a blocked designer leaves the results.
+  const [designersAttempt, setDesignersAttempt] = useState(0);
+  useOnBlockChange(() => setDesignersAttempt((n) => n + 1));
 
-  const filters: ExploreFilters = useMemo(
-    () => ({
-      q: submitted ?? undefined,
-      tags: tags.length > 0 ? tags : undefined,
-      price_band: priceBand,
-      max_turnaround_days: maxTurnaround,
-      near_me: nearMe || undefined,
-    }),
-    [submitted, tags, priceBand, maxTurnaround, nearMe],
+  const serverFilters: ExploreFilters = useMemo(
+    () => exploreQuery(submitted, filters),
+    [submitted, filters],
   );
 
-  const feed = useFeed("explore", filters);
+  const feed = useFeed("explore", serverFilters);
+  const rates = useFxRates();
+
+  const posts = useMemo(
+    () =>
+      applyFilters(feed.posts, filters, {
+        searching: submitted !== null,
+        rates,
+      }),
+    [feed.posts, filters, submitted, rates],
+  );
 
   // Designers section of the search-results state. Loading is armed in the
   // submit/clear handlers (react-hooks/set-state-in-effect); the effect only
@@ -79,38 +141,46 @@ export function useExplore() {
     return () => {
       cancelled = true;
     };
-  }, [submitted]);
+  }, [submitted, designersAttempt]);
 
-  const submit = useCallback((raw?: string) => {
-    const q = (raw ?? "").trim();
-    setQuery(q);
-    setSubmitted(q.length > 0 ? q : null);
-    setDesigners([]);
-    setDesignersLoading(q.length > 0);
-    if (q.length > 0) {
-      setRecent((prev) => {
-        const next = [q, ...prev.filter((r) => r !== q)].slice(0, RECENT_MAX);
-        try {
-          window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-        } catch {
-          // storage unavailable — dropdown just won't persist
-        }
-        return next;
-      });
-    }
+  const remember = useCallback((term: string, kind: RecentKind) => {
+    setRecent((prev) => {
+      const next = [
+        { term, kind },
+        ...prev.filter((r) => r.term !== term),
+      ].slice(0, RECENT_MAX);
+      try {
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        // storage unavailable — the list just won't persist
+      }
+      return next;
+    });
   }, []);
+
+  const submit = useCallback(
+    (raw?: string) => {
+      const q = (raw ?? "").trim();
+      setQuery(q);
+      setSubmitted(q.length > 0 ? q : null);
+      setDesigners([]);
+      setDesignersLoading(q.length > 0);
+      if (q.length > 0) remember(q, recentKindOf(q));
+    },
+    [remember],
+  );
+
+  /** A designer row opened from the results joins the recent list as a person. */
+  const rememberDesigner = useCallback(
+    (name: string) => remember(name, "designer"),
+    [remember],
+  );
 
   const clearSearch = useCallback(() => {
     setQuery("");
     setSubmitted(null);
     setDesigners([]);
     setDesignersLoading(false);
-  }, []);
-
-  const toggleTag = useCallback((tag: string) => {
-    setTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
-    );
   }, []);
 
   /** Optimistic MI-7 morph on a Designers-section row. */
@@ -139,20 +209,16 @@ export function useExplore() {
 
   return {
     ...feed,
+    posts,
     query,
     setQuery,
     submitted,
     submit,
     clearSearch,
     recent,
-    tags,
-    toggleTag,
-    priceBand,
-    setPriceBand,
-    maxTurnaround,
-    setMaxTurnaround,
-    nearMe,
-    setNearMe,
+    rememberDesigner,
+    filters,
+    setFilters,
     designers,
     designersLoading,
     toggleDesignerFollow,

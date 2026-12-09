@@ -5,6 +5,7 @@
 import type {
   Account,
   BankResolution,
+  BlockedAccount,
   Comment,
   CommissionRequest,
   DeclineReason,
@@ -14,21 +15,43 @@ import type {
   EarningsEntry,
   MeasurementSession,
   ModerationAction,
+  ModerationActionInput,
   Notification,
   NotificationKind,
   NotificationPrefs,
+  PrivacyPrefs,
   OrderStatus,
+  ParentConsentLink,
+  PayoutBanks,
   Post,
   PublicProfile,
   Report,
   ReportReason,
   ReportSubjectKind,
+  ReviewStatus,
   ThreadMessage,
   UserSummary,
 } from "@/models";
-import { canTransition } from "@/models";
+import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { CURRENCIES } from "@/lib/currencies.generated";
+import { currencyExponent } from "@/lib/format";
+import { currencyOfCountry } from "@/models/entities/reference";
+import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
+import {
+  parentConsentAs,
+  type ParentConsentFixture,
+} from "./parent-consent-fixtures";
+import { clearRenames, recordRename } from "./renames";
+import { seedChat, type ChatState } from "./messages-store";
+import {
+  seedStories,
+  seedViews,
+  sponsoredPostId,
+  type StoryRow,
+  type ViewRow,
+} from "./stories";
 import {
   daysAgo,
   seedAccounts,
@@ -39,13 +62,41 @@ import {
   seedOrders,
   seedPosts,
   seedReports,
+  seedReviews,
   seedSessions,
   seedThreadMessages,
   seedLikes,
   seedSaves,
 } from "./seed";
+import { uuid } from "@/lib/uuid";
+import { isReservedUsername } from "@/lib/reserved-usernames";
 
 const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const RENAME_EVERY_MS = 30 * 24 * 60 * 60 * 1000;
+// The switches PATCH /me accepts (api.md): the phone's set and the web's.
+const NOTIFICATION_KEYS = new Set([
+  "quotes",
+  "order_status",
+  "social",
+  "payouts",
+  "new_requests",
+  "new_followers",
+  "fresh_outfits",
+  "freshness_reminders",
+  "email_digest",
+  "likes",
+  "comments",
+  "messages",
+  "live_started",
+  "event_reminders",
+  "ads_and_offers",
+]);
+const PRIVACY_KEYS = new Set([
+  "ai_processing",
+  "nearby_recommendations",
+  "model_training",
+  "share_links",
+]);
 
 /**
  * QC failure taxonomy (capture-qc.md §1–2) with the canonical retake copy
@@ -58,6 +109,11 @@ const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
  */
 const QC_PRECHECKS: [code: string, guidance: string][] = [
   ["undecodable_image", "That image couldn't be read — try another photo"],
+  // The upload gate's safety check runs on the decoded photo before QC.
+  [
+    "refused_unsafe",
+    "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  ],
   ["low_resolution", "Move closer or use a higher-quality camera"],
   ["poor_lighting", "Find better lighting — avoid strong backlight"],
   ["blurry", "Hold steady and retake"],
@@ -65,7 +121,7 @@ const QC_PRECHECKS: [code: string, guidance: string][] = [
 
 /**
  * Recalibrated-scan mock output (A-10b [Decided 2026-07-30]): a scan maps
- * the customer's FULL tailor template — women (17) / men (14), flows/
+ * the customer's FULL tailor template — women (18) / men (14), flows/
  * vault.md §2 — ahead of the backend pipeline recalibration. Values are
  * deterministic canonical cm at the 168 cm reference height (the store
  * scales by input height); exactly one row per template scores <0.7 so
@@ -81,6 +137,7 @@ export const SCAN_RESULTS_CM: Record<
     ["under_bust", 86.2, 0.88],
     ["bust_span", 17.6, 0.84],
     ["waist", 78.1, 0.68],
+    ["hip", 100.4, 0.9],
     ["shoulder_to_bust_point", 26.1, 0.86],
     ["shoulder_to_under_bust", 34.6, 0.85],
     ["shoulder_to_waist", 41.2, 0.9],
@@ -121,6 +178,11 @@ export const QC_ORDER_FRONT: [code: string, guidance: string][] = [
   ["camera_tilt", "Hold the phone upright"],
   ["arms_position", "Keep arms slightly away from your body"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
 export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
@@ -134,24 +196,135 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   // Arms-relaxed replaces the front pose's arms-clearance rule, same slot.
   ["arms_position", "Let your arms hang relaxed at your sides"],
   ["too_far", "Move closer — fill more of the frame"],
+  // The estimator's own refusal comes after every pose row.
+  [
+    "not_measurable",
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ],
 ];
 
-/** Notification kind → the pref that gates it (pages.md B7 Notifications). */
-const KIND_TO_PREF: Record<NotificationKind, keyof NotificationPrefs> = {
-  quote: "quotes",
-  status_change: "order_status",
-  like: "social",
-  follow: "social",
-  comment: "social",
-  payout: "payouts",
+/** The notice each parent approval state comes with, worded as the API's. */
+const PARENT_NOTICE_OF: Partial<
+  Record<ParentConsentFixture, { kind: NotificationKind; text: string }>
+> = {
+  approved: {
+    kind: "parent_consent_approved",
+    text: "Your parent or guardian approved your account. You can now post, message, measure and order.",
+  },
+  declined: {
+    kind: "parent_consent_declined",
+    text: "Your parent or guardian declined your account. You can ask them again from Parent Approval.",
+  },
+  expired: {
+    kind: "parent_consent_expired",
+    text: "The link we emailed your parent or guardian expired. Send a new one from Parent Approval.",
+  },
 };
+
+/**
+ * Notification kind → the pref that gates it (pages.md B7 Notifications). The
+ * parent approval notices and report decisions (report_update) are about the
+ * account itself and always go, as in the API.
+ */
+const KIND_TO_PREF: Partial<Record<NotificationKind, keyof NotificationPrefs>> =
+  {
+    quote: "quotes",
+    status_change: "order_status",
+    like: "likes",
+    follow: "new_followers",
+    comment: "comments",
+    payout: "payouts",
+  };
+
+const REPORT_NOUNS: Record<string, string> = {
+  post: "post",
+  comment: "comment",
+  reel: "Reel",
+  story: "story",
+  account: "profile",
+  message: "message",
+  live: "live stream",
+  event: "event",
+  conversation: "conversation",
+  ad: "ad",
+};
+
+/**
+ * Which subjects each staff action applies to, as the API's staffActions;
+ * live_comment is a live report whose id is live_comment:{id}.
+ */
+const STAFF_ACTIONS: Record<string, readonly string[]> = {
+  hide_post: ["post", "reel", "comment", "live_comment"],
+  hide_story: ["story"],
+  hide_event: ["event"],
+  cut_live: ["live"],
+  pause_ad: ["ad"],
+  remove_message: ["message", "conversation"],
+  remove_member: ["conversation"],
+  restrict_messaging: [
+    "message",
+    "conversation",
+    "account",
+    "comment",
+    "story",
+    "post",
+    "reel",
+    "live",
+    "live_comment",
+  ],
+  suspend_account: [
+    "post",
+    "reel",
+    "comment",
+    "account",
+    "story",
+    "live",
+    "live_comment",
+    "event",
+    "message",
+    "conversation",
+    "ad",
+  ],
+  dismiss: [
+    "post",
+    "reel",
+    "comment",
+    "account",
+    "story",
+    "live",
+    "live_comment",
+    "event",
+    "message",
+    "conversation",
+    "ad",
+  ],
+};
+
+const effectiveKind = (kind: string, subjectId: string) =>
+  kind === "live" && subjectId.startsWith("live_comment:")
+    ? "live_comment"
+    : kind;
+
+/** What a reporter is told once staff decide, worded as the API words it. */
+export function reportDecisionText(
+  kind: string,
+  action: string,
+  subjectId = "",
+): string {
+  const noun = subjectId.startsWith("live_comment:")
+    ? "comment"
+    : (REPORT_NOUNS[kind] ?? "content");
+  return action === "dismiss"
+    ? `The ${noun} you reported broke no rules`
+    : `We acted on the ${noun} you reported`;
+}
 
 let nextId = 1;
 function id(prefix: string): string {
   // crypto.randomUUID over Math.random — mock-only ids, but CodeQL
   // (js/insecure-randomness) is right that randomness feeding identifiers
   // should be cryptographic by default.
-  return `${prefix}-${nextId++}-${crypto.randomUUID().slice(0, 8)}`;
+  return `${prefix}-${nextId++}-${uuid().slice(0, 8)}`;
 }
 
 function deepClone<T>(value: T): T {
@@ -224,6 +397,75 @@ const BANK_NAMES: Record<string, string> = {
   "033": "UBA",
 };
 
+/** Who a block names: an account here, or a person another store seeds. */
+export interface BlockRef {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+function isAccount(ref: BlockRef | Account): ref is Account {
+  return "designer" in ref;
+}
+
+const BLOCK_SOURCE_KINDS = new Set([
+  "post",
+  "comment",
+  "account",
+  "story",
+  "reel",
+  "live",
+  "event",
+  "message",
+  "conversation",
+  "ad",
+]);
+
+/**
+ * The staff row's "from which content", as the API names it: only a source
+ * that is the blocked account's own reads by name. [owns] answers for the
+ * content this store keeps (looks, comments, stories, the profile) and is
+ * undefined for content another mock store keeps (Reels and their comments,
+ * live, events, chats), which is named as given.
+ */
+function blockDetail(
+  from: { from_kind?: string; from_id?: string } | null | undefined,
+  owns: (kind: string, id: string) => boolean | undefined,
+): string {
+  const kind = from?.from_kind?.trim() ?? "";
+  const subject = from?.from_id?.trim() ?? "";
+  if (!BLOCK_SOURCE_KINDS.has(kind) || !subject || subject.length > 200) {
+    return "Blocked";
+  }
+  if (owns(kind, subject) === false) return "Blocked";
+  if (kind === "account") return "Blocked from the profile";
+  if (kind === "live" && subject.startsWith("live_comment:")) {
+    return `Blocked from live comment ${subject.slice("live_comment:".length)}`;
+  }
+  return `Blocked from ${kind} ${subject}`;
+}
+// The bank list as the payments provider names it, in the order the Select shows.
+const PAYOUT_BANKS = [
+  { code: "058", name: "Guaranty Trust Bank" },
+  { code: "044", name: "Access Bank" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank" },
+  { code: "033", name: "United Bank for Africa" },
+];
+
+/** POST /me/sessions refuses an account without both documents (api vault.go requireConsent). */
+function requireConsent(account: Account): void {
+  const documents = new Set(account.consent.map((c) => c.document));
+  if (!documents.has("tos") || !documents.has("privacy")) {
+    throw new MockApiError(
+      "consent_required",
+      "Accept the terms and privacy policy first",
+      403,
+    );
+  }
+}
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -233,13 +475,37 @@ export class MockStore {
   orders: CommissionRequest[] = deepClone(seedOrders);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
+  /** Report id → every account whose report joined that open row. */
+  private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
+  reviews = deepClone(seedReviews);
   /** viewer engagement: `${accountId}:${postId}` */
   likes = new Set<string>(seedLikes.map(([acc, post]) => `${acc}:${post}`));
   saves = new Set<string>(seedSaves.map(([acc, post]) => `${acc}:${post}`));
   /** `${followerAccountId}:${designerUsername}` */
   follows = new Set<string>(seedFollows.map(([a, d]) => `${a}:${d}`));
+  /** When each account last changed its username (once in 30 days). */
+  usernameChangedAt = new Map<string, number>();
   blocks = new Set<string>();
+  /** When each block was made, by the same key, for GET /blocks. */
+  private blockedAt = new Map<string, string>();
+  /**
+   * People the Reels and live stores seed but this store has no account for
+   * (designers, hosts, commenters), by username, so they can be blocked.
+   */
+  private blockRefs = new Map<string, BlockRef>();
+  /** Stories (D67): rows, per-viewer seen keys `${accountId}:${storyId}`, views. */
+  stories: StoryRow[] = seedStories();
+  storySeen = new Set<string>();
+  storyViews: ViewRow[] = seedViews();
+  /** Messages: conversations, messages, typing (api.md §2.8). */
+  chat: ChatState = seedChat();
+  /** A followed designer is live now (the LIVE ring on the tray). */
+  liveNow = true;
+  /** Reposts `${accountId}:${postId}` (C43). */
+  reposts = new Set<string>();
+  /** `${accountId}:${commentId}` comment likes */
+  commentLikes = new Set<string>();
   /** Idempotency replay cache: key → serialized response (api.md §4). */
   idempotency = new Map<string, { payloadHash: string; response: unknown }>();
   /** Current pending checkout reference by order; mock checkout usually settles immediately. */
@@ -280,6 +546,13 @@ export class MockStore {
       ...deepClone(post),
       liked: this.likes.has(`${viewerId}:${post.id}`),
       saved: this.saves.has(`${viewerId}:${post.id}`),
+      save_count:
+        (post.save_count ?? 0) +
+        [...this.saves].filter((k) => k.endsWith(`:${post.id}`)).length,
+      reposted: this.reposts.has(`${viewerId}:${post.id}`),
+      repost_count:
+        (post.repost_count ?? 0) +
+        [...this.reposts].filter((k) => k.endsWith(`:${post.id}`)).length,
     };
   }
 
@@ -290,7 +563,8 @@ export class MockStore {
     const account = this.accounts.find(
       (a) => a.id === (designer?.account_id ?? input.account_id),
     );
-    if (account && !account.notification_prefs[KIND_TO_PREF[input.kind]]) {
+    const pref = KIND_TO_PREF[input.kind];
+    if (account && pref && !account.notification_prefs[pref]) {
       return;
     }
     this.notifications.unshift({
@@ -322,8 +596,15 @@ export class MockStore {
 
   // -- auth & profile -------------------------------------------------------
 
+  /** A designer's name and bio are the designer profile's, as the API reads them. */
   me(username: string): Account {
-    return deepClone(this.accountByUsername(username));
+    const account = this.accountByUsername(username);
+    const designer = this.designerByUsername(username);
+    return deepClone({
+      ...account,
+      display_name: designer?.display_name ?? account.display_name,
+      bio: designer ? (designer.bio ?? account.bio) : account.bio,
+    });
   }
 
   updateMe(
@@ -333,40 +614,119 @@ export class MockStore {
         Account,
         | "username"
         | "display_name"
+        | "bio"
         | "profile_location"
         | "measurement_template"
       >
     > & {
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
+      privacy_prefs?: Partial<PrivacyPrefs>;
     },
   ): Account {
     const account = this.accountByUsername(username);
-    if (patch.username && patch.username !== account.username) {
-      if (!USERNAME_RE.test(patch.username)) {
+    // Every check runs before the first write, as the API's one transaction
+    // refuses the whole save: a rejected PATCH leaves the account untouched.
+    const renaming =
+      patch.username !== undefined && patch.username !== account.username
+        ? patch.username
+        : null;
+    if (renaming !== null) {
+      if (!USERNAME_RE.test(renaming)) {
         throw new MockApiError(
           "validation_failed",
           "Username must be 3-30 chars of a-z 0-9 . _",
           422,
         );
       }
+      const changed = this.usernameChangedAt.get(account.id);
+      if (changed !== undefined && Date.now() - changed < RENAME_EVERY_MS) {
+        throw new MockApiError(
+          "rename_too_soon",
+          "You can change your username once every 30 days",
+          409,
+        );
+      }
       if (
+        isReservedUsername(renaming) ||
         this.accounts.some(
-          (a) => a.username.toLowerCase() === patch.username!.toLowerCase(),
+          (a) => a.username.toLowerCase() === renaming.toLowerCase(),
         )
       ) {
         throw new MockApiError("name_taken", "That username is taken", 409);
       }
-      account.username = patch.username;
     }
-    if (patch.display_name !== undefined)
-      account.display_name = patch.display_name;
+    // The API trims and counts characters, not UTF-16 units.
+    const name = patch.display_name?.trim();
+    if (name !== undefined && (name === "" || [...name].length > 60)) {
+      throw new MockApiError(
+        "validation_failed",
+        "display_name must be 1-60 characters",
+        422,
+      );
+    }
+    const bio = patch.bio?.trim();
+    if (bio !== undefined && [...bio].length > 300) {
+      throw new MockApiError(
+        "validation_failed",
+        "bio is at most 300 characters",
+        422,
+      );
+    }
+    // The API refuses a switch it does not know (422), as here.
+    const unknown = [
+      ...Object.keys(patch.notification_prefs ?? {}).filter(
+        (k) => !NOTIFICATION_KEYS.has(k),
+      ),
+      ...Object.keys(patch.privacy_prefs ?? {}).filter(
+        (k) => !PRIVACY_KEYS.has(k),
+      ),
+    ];
+    if (unknown.length > 0) {
+      throw new MockApiError(
+        "validation_failed",
+        `unknown preference ${unknown[0]}`,
+        422,
+      );
+    }
+    // A-10: the manual-entry field set (flows/vault.md §2) — settable and
+    // editable, never clearable back to null.
+    if (
+      patch.measurement_template !== undefined &&
+      (patch.measurement_template === null ||
+        !["women", "men"].includes(patch.measurement_template))
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "measurement_template must be women or men",
+        422,
+      );
+    }
+
+    if (renaming !== null) {
+      this.rename(account.username, renaming);
+      this.usernameChangedAt.set(account.id, Date.now());
+    }
+    const designer = this.designerByUsername(account.username);
+    if (name !== undefined) {
+      account.display_name = name;
+      if (designer) {
+        designer.display_name = name;
+        for (const post of this.posts) {
+          if (post.designer.id === designer.id)
+            post.designer.display_name = name;
+        }
+      }
+    }
+    if (bio !== undefined) {
+      account.bio = bio;
+      if (designer) designer.bio = bio;
+    }
     if (patch.profile_location !== undefined) {
       account.profile_location = patch.profile_location;
       // The designer profile's cached location mirrors the account's —
       // settings B7 is the single write path (X-10 tier 1), and near-me
       // must rank against the CURRENT value (PR #103 review).
-      const designer = this.designerByUsername(account.username);
       if (designer) designer.location = patch.profile_location;
     }
     if (patch.notification_prefs !== undefined) {
@@ -375,22 +735,38 @@ export class MockStore {
         ...patch.notification_prefs,
       };
     }
+    if (patch.privacy_prefs !== undefined) {
+      account.privacy_prefs = {
+        ...account.privacy_prefs,
+        ...patch.privacy_prefs,
+      };
+    }
     if (patch.measurement_template !== undefined) {
-      // A-10: the manual-entry field set (flows/vault.md §2) — settable and
-      // editable, never clearable back to null.
-      if (
-        patch.measurement_template === null ||
-        !["women", "men"].includes(patch.measurement_template)
-      ) {
-        throw new MockApiError(
-          "validation_failed",
-          "measurement_template must be women or men",
-          422,
-        );
-      }
       account.measurement_template = patch.measurement_template;
     }
     return deepClone(account);
+  }
+
+  /**
+   * The API joins every row to the account by id, so a rename moves the
+   * designer profile, the posts and the follows with it, and the old name
+   * finds nothing; the caller's session keeps working (mocks/renames.ts).
+   */
+  private rename(from: string, to: string) {
+    const account = this.accountByUsername(from);
+    const designer = this.designerByUsername(from);
+    account.username = to;
+    if (designer) designer.username = to;
+    for (const post of this.posts) {
+      if (post.designer.username === from) post.designer.username = to;
+    }
+    const suffix = `:${from}`;
+    this.follows = new Set(
+      [...this.follows].map((k) =>
+        k.endsWith(suffix) ? `${k.slice(0, -suffix.length)}:${to}` : k,
+      ),
+    );
+    recordRename(from, to);
   }
 
   /** GDPR-parity data export (pages.md B7 Account & data; data-model §4). */
@@ -413,6 +789,230 @@ export class MockStore {
     const account = this.accountByUsername(username);
     account.deletion_state = "deletion_pending";
     return deepClone(account);
+  }
+
+  // -- age band and parent consent (api.md parent consent) ------------------
+
+  setAgeBand(
+    username: string,
+    input: { band?: string; parent_consent?: boolean; parent_email?: string },
+  ): Account {
+    const account = this.accountByUsername(username);
+    if (input.band !== "13_17" && input.band !== "18_plus") {
+      throw new MockApiError(
+        "validation_failed",
+        "band must be 13_17 or 18_plus",
+        422,
+      );
+    }
+    if (account.age_band === "13_17" && input.band === "18_plus") {
+      throw new MockApiError(
+        "age_band_locked",
+        "This band can't be raised from the account; contact support",
+        409,
+      );
+    }
+    if (input.band === "18_plus") {
+      account.age_band = "18_plus";
+      account.parent_consent = null;
+      return deepClone(account);
+    }
+    if (!input.parent_consent) {
+      throw new MockApiError(
+        "parent_consent_required",
+        "An account of 13 to 17 needs a parent's consent",
+        422,
+      );
+    }
+    const sent = this.queueParentConsent(account, input.parent_email ?? "");
+    account.age_band = "13_17";
+    if (account.parent_consent?.state !== "approved")
+      account.parent_consent = sent;
+    return deepClone(account);
+  }
+
+  /**
+   * TEST_MODE: put a 13 to 17 account in one parent approval state, shaped
+   * as GET /me sends it (parent-consent-fixtures), for pictures and journeys.
+   */
+  setParentConsentAs(
+    username: string,
+    kind: ParentConsentFixture,
+    opts: { email?: string; sentAt?: string } = {},
+  ): Account {
+    const account = this.accountByUsername(username);
+    account.age_band = "13_17";
+    account.parent_consent = parentConsentAs(kind, opts);
+    // The notice the API writes with the answer or the expiry
+    // (glue_agebands.go DecideParentConsent and the sweep).
+    const notice = PARENT_NOTICE_OF[kind];
+    if (notice) {
+      this.notify({
+        account_id: account.id,
+        kind: notice.kind,
+        payload_ref: account.username,
+        text: notice.text,
+        actor: null,
+        thumb_url: null,
+      });
+    }
+    return deepClone(account);
+  }
+
+  sendParentConsent(username: string, parentEmail: string): Account {
+    const account = this.accountByUsername(username);
+    if (
+      account.age_band !== "13_17" ||
+      account.parent_consent?.state === "approved"
+    ) {
+      throw new MockApiError(
+        "parent_consent_not_needed",
+        "Only an account of 13 to 17 needs a parent's approval",
+        409,
+      );
+    }
+    const declinedBy = account.parent_consent?.declined_by ?? null;
+    if (declinedBy && parentEmail.trim().toLowerCase() !== declinedBy) {
+      throw new MockApiError(
+        "parent_consent_declined",
+        "Your parent or guardian declined. Only they can be asked again; to ask someone else, contact support",
+        409,
+        { declined_by: declinedBy },
+      );
+    }
+    account.parent_consent = {
+      ...this.queueParentConsent(account, parentEmail),
+      declined_by: declinedBy,
+    };
+    return deepClone(account);
+  }
+
+  private queueParentConsent(account: Account, raw: string) {
+    const email = raw.trim().toLowerCase();
+    if (!email) {
+      throw new MockApiError(
+        "parent_email_required",
+        "Enter your parent or guardian's email",
+        422,
+      );
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new MockApiError(
+        "validation_failed",
+        "A valid parent or guardian email is required",
+        422,
+      );
+    }
+    if (email === account.email.toLowerCase()) {
+      throw new MockApiError(
+        "parent_email_own",
+        "Use your parent or guardian's email, not your own",
+        422,
+      );
+    }
+    const now = Date.now();
+    return {
+      state: "pending" as const,
+      parent_email: email,
+      sent_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 7 * 86_400_000).toISOString(),
+      expired: false,
+    };
+  }
+
+  /** The parent's page in TEST_MODE: one link per state, `demo-pending` answerable. */
+  consentLinks: Record<string, ParentConsentLink> = (() => {
+    const child = { display_name: "Tobi Adeyemi", username: "tobi.makes" };
+    const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    const allows = [
+      "See looks, designers and events",
+      "Post looks, stories and comments",
+      "Message other people",
+      "Measure their body with the phone camera",
+      "Order clothes from designers",
+    ];
+    const link = (state: ParentConsentLink["state"]): ParentConsentLink => ({
+      state,
+      child,
+      expires_at: expires,
+      decided_at:
+        state === "approved" || state === "declined"
+          ? new Date().toISOString()
+          : null,
+      allows,
+      product: { name: "Apparule", maker: "Cuesoft" },
+    });
+    return {
+      "demo-pending": link("pending"),
+      "demo-approved": link("approved"),
+      "demo-declined": link("declined"),
+      "demo-expired": link("expired"),
+      "demo-replaced": link("replaced"),
+    };
+  })();
+
+  consentLink(token: string): ParentConsentLink {
+    if (token === "demo-self") {
+      throw new MockApiError(
+        "forbidden",
+        "Only your parent or guardian can open this link",
+        403,
+        { reason: "consent_self" },
+      );
+    }
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    return deepClone(link);
+  }
+
+  decideConsentLink(token: string, decision: string): ParentConsentLink {
+    const link = this.consentLinks[token];
+    if (!link) throw new MockApiError("not_found", "Not found", 404);
+    if (decision === "withdraw") {
+      if (link.state !== "approved") {
+        throw new MockApiError(
+          "consent_not_approved",
+          "Only an approval given from this link can be withdrawn",
+          409,
+          { state: link.state },
+        );
+      }
+      link.state = "declined";
+      link.decided_at = new Date().toISOString();
+      return deepClone(link);
+    }
+    if (decision !== "approve" && decision !== "decline") {
+      throw new MockApiError(
+        "validation_failed",
+        "decision must be approve, decline or withdraw",
+        422,
+      );
+    }
+    if (link.state === "approved" || link.state === "declined") {
+      throw new MockApiError(
+        "consent_already_decided",
+        "This link has already been used",
+        409,
+        { state: link.state },
+      );
+    }
+    if (link.state === "expired") {
+      throw new MockApiError(
+        "consent_link_expired",
+        "This link has expired",
+        410,
+      );
+    }
+    if (link.state === "replaced") {
+      throw new MockApiError(
+        "consent_link_replaced",
+        "A newer link was sent; use the newest email",
+        410,
+      );
+    }
+    link.state = decision === "approve" ? "approved" : "declined";
+    link.decided_at = new Date().toISOString();
+    return deepClone(link);
   }
 
   // -- social ---------------------------------------------------------------
@@ -498,11 +1098,58 @@ export class MockStore {
     );
     return this.posts
       .filter((p) => followed.has(p.designer.username))
+      .filter((p) => !this.blockedEither(viewerUsername, p.designer.username))
       .sort(
         (a, b) =>
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       )
       .map((p) => this.viewPost(p, viewer.id));
+  }
+
+  /** For You (api.md §2.3): every visible look of someone else, engagement over age, followed designers ahead. */
+  forYou(viewerUsername: string): Post[] {
+    const viewer = this.accountByUsername(viewerUsername);
+    const followed = (p: Post) =>
+      this.follows.has(`${viewer.id}:${p.designer.username}`);
+    const sponsoredId = sponsoredPostId(this, viewerUsername);
+    const ranked = this.posts
+      .filter(
+        (p) =>
+          p.designer.username !== viewerUsername &&
+          p.id !== sponsoredId &&
+          !this.blockedEither(viewerUsername, p.designer.username) &&
+          this.authorDiscoverable(viewer, p),
+      )
+      .sort(
+        (a, b) =>
+          Number(followed(b)) - Number(followed(a)) ||
+          b.like_count - a.like_count,
+      );
+    // D77: one Sponsored card after the third organic one.
+    if (sponsoredId) {
+      const at = Math.min(3, ranked.length);
+      const sponsored = this.posts.find((p) => p.id === sponsoredId)!;
+      ranked.splice(at, 0, sponsored);
+    }
+    return ranked.map((p) => this.viewPost(p, viewer.id));
+  }
+
+  setRepost(postId: string, viewerUsername: string, on: boolean): number {
+    const viewer = this.accountByUsername(viewerUsername);
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    const key = `${viewer.id}:${postId}`;
+    if (on) this.reposts.add(key);
+    else this.reposts.delete(key);
+    return this.viewPost(post, viewer.id).repost_count ?? 0;
+  }
+
+  /** POST /posts/{id}/share: counts the share and answers the new total. */
+  sharePost(postId: string): { share_count: number } {
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    post.share_count = (post.share_count ?? 0) + 1;
+    return { share_count: post.share_count };
   }
 
   explore(
@@ -514,7 +1161,11 @@ export class MockStore {
     nearMe?: boolean,
   ): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
-    let posts = [...this.posts];
+    let posts = this.posts.filter(
+      (p) =>
+        !this.blockedEither(viewerUsername, p.designer.username) &&
+        this.authorDiscoverable(viewer, p),
+    );
     if (q) {
       const needle = q.toLowerCase();
       posts = posts.filter(
@@ -522,6 +1173,7 @@ export class MockStore {
           p.caption.toLowerCase().includes(needle) ||
           p.designer.username.includes(needle) ||
           p.designer.display_name.toLowerCase().includes(needle) ||
+          (p.designer.city ?? "").toLowerCase().includes(needle) ||
           p.style_tags.some((t) => t.includes(needle)),
       );
     }
@@ -532,10 +1184,10 @@ export class MockStore {
       // bands: budget <25k, mid 25–100k, premium >100k NGN (api.md §5)
       posts = posts.filter((p) => {
         if (p.base_price_cents === null) return false;
-        const naira = p.base_price_cents / 100;
-        if (priceBand === "budget") return naira < 25_000;
-        if (priceBand === "mid") return naira >= 25_000 && naira <= 100_000;
-        return naira > 100_000;
+        const major = p.base_price_cents / 10 ** currencyExponent(p.currency);
+        if (priceBand === "budget") return major < 25_000;
+        if (priceBand === "mid") return major >= 25_000 && major <= 100_000;
+        return major > 100_000;
       });
     }
     if (maxTurnaroundDays !== undefined) {
@@ -572,7 +1224,9 @@ export class MockStore {
 
   post(idOrPermalink: string, viewerUsername: string): Post {
     const post = this.posts.find((p) => p.id === idOrPermalink);
-    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    if (!post || this.blockedEither(viewerUsername, post.designer.username)) {
+      throw new MockApiError("not_found", "Post not found", 404);
+    }
     const viewer = this.accountByUsername(viewerUsername);
     return this.viewPost(post, viewer.id);
   }
@@ -583,11 +1237,39 @@ export class MockStore {
       caption: string;
       style_tags: string[];
       base_price_cents: number | null;
+      /**
+       * The ISO 4217 code `price` names; absent for a bare base_price_cents,
+       * which is in the designer's profile country's currency.
+       */
+      currency?: string;
       turnaround_days: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
     const account = this.accountByUsername(designerUsername);
+    // Like the API (api.md §5): `price` names its currency, a bare
+    // base_price_cents is in the profile country's, none is assumed, and a
+    // post with no price carries none.
+    const currency =
+      input.currency === undefined
+        ? (currencyOfCountry(
+            MOCK_COUNTRIES,
+            account.profile_location?.country,
+          ) ?? "")
+        : input.currency.trim().toUpperCase();
+    if (input.base_price_cents !== null && !CURRENCIES[currency]) {
+      throw input.currency === undefined
+        ? new MockApiError(
+            "price_currency_missing",
+            "Give the price its currency, or add your country to your profile",
+            422,
+          )
+        : new MockApiError(
+            "validation_failed",
+            "price must be a positive amount in a supported currency",
+            422,
+          );
+    }
     const designer = this.designerByUsername(designerUsername);
     // Posting is allowed pre-KYC; accepting requests is not (flows/designer.md
     // §1 — the A-2 gate lives on createRequest as `post_unavailable`).
@@ -618,7 +1300,7 @@ export class MockStore {
       caption: input.caption,
       style_tags: input.style_tags,
       base_price_cents: input.base_price_cents,
-      currency: "NGN",
+      currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
@@ -672,21 +1354,67 @@ export class MockStore {
     }
   }
 
-  commentsFor(postId: string): Comment[] {
+  commentsFor(postId: string, viewerUsername?: string): Comment[] {
     if (!this.posts.some((p) => p.id === postId)) {
       throw new MockApiError("not_found", "Post not found", 404);
     }
+    const viewerId = viewerUsername
+      ? this.accountByUsername(viewerUsername).id
+      : null;
     return deepClone(
       this.comments
         .filter((c) => c.post_id === postId && !c.hidden_by_moderation)
+        .filter(
+          (c) =>
+            !viewerUsername ||
+            !this.blockedEither(viewerUsername, c.author.username),
+        )
         .sort(
           (a, b) =>
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
         ),
-    );
+    ).map((c) => ({
+      ...c,
+      parent_id: c.parent_id ?? null,
+      liked: viewerId !== null && this.commentLikes.has(`${viewerId}:${c.id}`),
+    }));
   }
 
-  addComment(postId: string, authorUsername: string, body: string): Comment {
+  hasComment(commentId: string): boolean {
+    return this.comments.some((c) => c.id === commentId);
+  }
+
+  /** POST/DELETE /comments/{id}/like: idempotent, answers the comment. */
+  setCommentLike(
+    commentId: string,
+    viewerUsername: string,
+    on: boolean,
+  ): Comment {
+    const comment = this.comments.find((c) => c.id === commentId);
+    if (!comment || comment.hidden_by_moderation) {
+      throw new MockApiError("not_found", "Comment not found", 404);
+    }
+    const key = `${this.accountByUsername(viewerUsername).id}:${commentId}`;
+    if (on && !this.commentLikes.has(key)) {
+      this.commentLikes.add(key);
+      comment.like_count += 1;
+    } else if (!on && this.commentLikes.has(key)) {
+      this.commentLikes.delete(key);
+      comment.like_count -= 1;
+    }
+    return {
+      ...deepClone(comment),
+      parent_id: comment.parent_id ?? null,
+      liked: on,
+    };
+  }
+
+  addComment(
+    postId: string,
+    authorUsername: string,
+    body: string,
+    parentId: string | null = null,
+  ): Comment {
     const post = this.posts.find((p) => p.id === postId);
     if (!post) throw new MockApiError("not_found", "Post not found", 404);
     if (!body || body.length > 500) {
@@ -695,6 +1423,17 @@ export class MockStore {
         "Comment body must be 1-500 characters",
         422,
       );
+    }
+    // A reply names a comment of the same post and is stored under its
+    // top-level comment (api.md §2.3).
+    let topLevel: string | null = null;
+    if (parentId !== null) {
+      const parent = this.comments.find(
+        (c) => c.id === parentId && c.post_id === postId,
+      );
+      if (!parent)
+        throw new MockApiError("not_found", "Comment not found", 404);
+      topLevel = parent.parent_id ?? parent.id;
     }
     const author = this.accountByUsername(authorUsername);
     const comment: Comment = {
@@ -708,6 +1447,7 @@ export class MockStore {
       body,
       like_count: 0,
       liked: false,
+      parent_id: topLevel,
       hidden_by_moderation: false,
       created_at: new Date().toISOString(),
     };
@@ -754,6 +1494,56 @@ export class MockStore {
     };
   }
 
+  /**
+   * D72 discovery, as the engine applies it: an account aged 13 to 17, or
+   * with no band, comes up in search, Explore, For You, reposts, events and
+   * other people's follow lists only for a viewer who answered 13 to 17,
+   * follows them or shares an order with them; a viewer who has not answered
+   * finds adults only. A seed account that leaves the field out is an adult
+   * that answered.
+   */
+  private discoverable(viewer: Account, target: Account): boolean {
+    const adult = (a: Account) =>
+      a.age_band === "18_plus" || a.age_band === undefined;
+    if (
+      adult(target) ||
+      target.id === viewer.id ||
+      viewer.age_band === "13_17"
+    ) {
+      return true;
+    }
+    if (this.follows.has(`${viewer.id}:${target.username}`)) return true;
+    return this.orders.some(
+      (o) =>
+        (o.customer.id === viewer.id &&
+          o.designer.username === target.username) ||
+        (o.customer.id === target.id &&
+          o.designer.username === viewer.username),
+    );
+  }
+
+  /**
+   * discoverable by username, for the stores beside this one (Reels, events);
+   * a viewer with no account finds adults only.
+   */
+  discoverableBy(viewerUsername: string, username: string): boolean {
+    const target = this.accounts.find((a) => a.username === username);
+    if (target === undefined) return true;
+    const viewer = this.accounts.find((a) => a.username === viewerUsername);
+    if (viewer === undefined) {
+      return target.age_band === "18_plus" || target.age_band === undefined;
+    }
+    return this.discoverable(viewer, target);
+  }
+
+  /** discoverable for the author of a post. */
+  private authorDiscoverable(viewer: Account, post: Post): boolean {
+    const author = this.accounts.find(
+      (a) => a.username === post.designer.username,
+    );
+    return author === undefined || this.discoverable(viewer, author);
+  }
+
   private summaryOf(account: Account, viewer: Account): UserSummary {
     const designer = this.designerByUsername(account.username);
     return {
@@ -763,6 +1553,7 @@ export class MockStore {
       verified: designer?.verified ?? false,
       is_designer: designer !== undefined,
       meta: designer ? designer.bio.split(/[.·]/)[0].trim() : null,
+      city: designer?.location?.city ?? null,
       viewer_follows:
         designer !== undefined &&
         this.follows.has(`${viewer.id}:${account.username}`),
@@ -771,6 +1562,9 @@ export class MockStore {
 
   profileFor(username: string, viewerUsername: string): PublicProfile {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     const designer = this.designerByUsername(username);
     if (designer) {
       return {
@@ -787,6 +1581,10 @@ export class MockStore {
         username: account.username,
         display_name: account.display_name,
         avatar_url: account.avatar_url,
+        bio: account.bio ?? "",
+        followers_count: 0,
+        following_count: this.followingAccountsOf(account.id).length,
+        posts_count: 0,
       },
       viewer_is_self: viewer.username === username,
     };
@@ -794,6 +1592,9 @@ export class MockStore {
 
   postsBy(username: string, viewerUsername: string): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
+    if (this.blockedEither(viewerUsername, username)) {
+      throw new MockApiError("not_found", "Account not found", 404);
+    }
     return this.posts
       .filter((p) => p.designer.username === username)
       .sort(
@@ -810,22 +1611,36 @@ export class MockStore {
       .map((p) => this.viewPost(p, viewer.id));
   }
 
-  followersOf(designerUsername: string, viewerUsername: string): UserSummary[] {
-    if (!this.designerByUsername(designerUsername)) {
-      throw new MockApiError("not_found", "Designer not found", 404);
-    }
+  /** The posts an account reposted (the profile Reposts tab), newest first. */
+  repostedPostsBy(username: string, viewerUsername: string): Post[] {
     const viewer = this.accountByUsername(viewerUsername);
-    return this.followerAccountsOf(designerUsername).map((a) =>
-      this.summaryOf(a, viewer),
-    );
+    const subject = this.accountByUsername(username);
+    return this.posts
+      .filter((p) => this.reposts.has(`${subject.id}:${p.id}`))
+      .filter(
+        (p) => subject.id === viewer.id || this.authorDiscoverable(viewer, p),
+      )
+      .map((p) => this.viewPost(p, viewer.id));
+  }
+
+  followersOf(designerUsername: string, viewerUsername: string): UserSummary[] {
+    this.accountByUsername(designerUsername);
+    // Only designers can be followed: a shopper's list is empty (api.md §5).
+    if (!this.designerByUsername(designerUsername)) return [];
+    const viewer = this.accountByUsername(viewerUsername);
+    const own = designerUsername === viewer.username;
+    return this.followerAccountsOf(designerUsername)
+      .filter((a) => own || this.discoverable(viewer, a))
+      .map((a) => this.summaryOf(a, viewer));
   }
 
   followingOf(username: string, viewerUsername: string): UserSummary[] {
     const subject = this.accountByUsername(username);
     const viewer = this.accountByUsername(viewerUsername);
-    return this.followingAccountsOf(subject.id).map((a) =>
-      this.summaryOf(a, viewer),
-    );
+    const own = subject.id === viewer.id;
+    return this.followingAccountsOf(subject.id)
+      .filter((a) => own || this.discoverable(viewer, a))
+      .map((a) => this.summaryOf(a, viewer));
   }
 
   suggestedDesigners(viewerUsername: string): UserSummary[] {
@@ -834,7 +1649,12 @@ export class MockStore {
       .filter(
         (d) =>
           d.username !== viewer.username &&
-          !this.follows.has(`${viewer.id}:${d.username}`),
+          !this.follows.has(`${viewer.id}:${d.username}`) &&
+          !this.blockedEither(viewer.username, d.username) &&
+          // Suggestions leave out every account not 18 or older (D72).
+          [this.accountByUsername(d.username).age_band].every(
+            (band) => band === "18_plus" || band === undefined,
+          ),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -845,9 +1665,12 @@ export class MockStore {
     return this.designers
       .filter(
         (d) =>
-          d.username.includes(needle) ||
-          d.display_name.toLowerCase().includes(needle) ||
-          d.bio.toLowerCase().includes(needle),
+          !this.blockedEither(viewer.username, d.username) &&
+          this.discoverable(viewer, this.accountByUsername(d.username)) &&
+          (d.username.includes(needle) ||
+            d.display_name.toLowerCase().includes(needle) ||
+            (d.location?.city ?? "").toLowerCase().includes(needle) ||
+            d.bio.toLowerCase().includes(needle)),
       )
       .map((d) => this.summaryOf(this.accountByUsername(d.username), viewer));
   }
@@ -897,6 +1720,7 @@ export class MockStore {
         422,
       );
     }
+    requireConsent(account);
     const sessionId = id("sess");
     const session: MeasurementSession = {
       id: sessionId,
@@ -951,6 +1775,7 @@ export class MockStore {
         422,
       );
     }
+    requireConsent(account);
     const poses: [
       pose: "front" | "side",
       name: string,
@@ -1591,6 +2416,11 @@ export class MockStore {
 
   notificationsFor(username: string): Notification[] {
     const account = this.accountByUsername(username);
+    // A held account (13 to 17, no parent's approval) lists only its parent
+    // approval notices, as the API does.
+    const held =
+      account.age_band === "13_17" &&
+      account.parent_consent?.state !== "approved";
     return deepClone(
       this.notifications
         .filter(
@@ -1598,6 +2428,7 @@ export class MockStore {
             n.account_id === account.id ||
             n.account_id === this.designerByUsername(username)?.id,
         )
+        .filter((n) => !held || PARENT_CONSENT_NOTICES.includes(n.kind))
         .sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -1670,6 +2501,13 @@ export class MockStore {
     if (!bankCode) {
       throw new MockApiError("validation_failed", "Pick your bank", 422);
     }
+    if (accountNumber === "1111111111") {
+      throw new MockApiError(
+        "bank_name_mismatch",
+        "This account name doesn't match your verified name. Check the number and try again.",
+        422,
+      );
+    }
     if (!/^\d{10}$/.test(accountNumber) || accountNumber.startsWith("00")) {
       throw new MockApiError(
         "bank_resolution_failed",
@@ -1681,6 +2519,31 @@ export class MockStore {
       account_name: account.display_name.toUpperCase(),
       bank_code: bankCode,
       account_number: accountNumber,
+    };
+  }
+
+  /**
+   * GET /designer/banks: payouts follow the profile's own country and reach
+   * Nigeria only today (the API's rule); anywhere else, or with no country,
+   * there is no bank list to submit.
+   */
+  payoutBanks(username: string): PayoutBanks {
+    const account = this.accountByUsername(username);
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError(
+        "designer_profile_required",
+        "Enable a designer profile first",
+        403,
+      );
+    }
+    const country = (account.profile_location?.country ?? "").toUpperCase();
+    const available = country === "NG";
+    return {
+      country,
+      available,
+      items: available
+        ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
+        : [],
     };
   }
 
@@ -1732,7 +2595,9 @@ export class MockStore {
         pending += net;
         transactions.push({
           id: `txn-held-${order.id}`,
+          request_id: order.id,
           kind: "escrow_held",
+          label: `${order.post.caption} · held in escrow`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1748,7 +2613,11 @@ export class MockStore {
           order.created_at;
         transactions.push({
           id: `txn-payout-${order.id}`,
+          request_id: order.id,
           kind: "payout",
+          label: designer.payout_account.bank_name
+            ? `Payout to ${designer.payout_account.bank_name} ••${designer.payout_account.account_last4}`
+            : `${order.post.caption} · released`,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1757,7 +2626,9 @@ export class MockStore {
         });
         transactions.push({
           id: `txn-fee-${order.id}`,
+          request_id: order.id,
           kind: "fee_line",
+          label: "Apparule fee 10%",
           amount_cents: -order.payment.platform_fee_cents,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -1788,41 +2659,276 @@ export class MockStore {
     detail?: string,
   ): Report {
     const reporter = this.accountByUsername(reporterUsername);
+    // One open row per subject: a second report joins it, and the same
+    // account reporting again is the same report (api.md §5). A block's
+    // staff row is its own and never takes a report in.
+    const open = this.reports.find(
+      (r) =>
+        r.status === "open" &&
+        r.reason !== "blocked" &&
+        r.subject_kind === subjectKind &&
+        r.subject_id === subjectId,
+    );
+    if (open) {
+      if (open.reporter.id !== reporter.id) {
+        open.report_count = (open.report_count ?? 1) + 1;
+      }
+      this.joinedReporters(open).add(reporter.id);
+      return deepClone(open);
+    }
     const post = this.posts.find((p) => p.id === subjectId);
     const comment = this.comments.find((c) => c.id === subjectId);
+    const storyRow = this.stories.find((st) => st.id === subjectId);
+    const commentPost = comment
+      ? this.posts.find((p) => p.id === comment.post_id)
+      : undefined;
     const report: Report = {
       id: id("rep"),
       reporter: { id: reporter.id, username: reporter.username },
       subject_kind: subjectKind,
       subject_id: subjectId,
       subject_preview: {
-        text: post?.caption ?? comment?.body ?? subjectId,
-        thumb_url: post?.media[0]?.url ?? null,
+        text:
+          post?.caption ?? comment?.body ?? storyRow?.text_overlay ?? subjectId,
+        thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
         author_username:
-          post?.designer.username ?? comment?.author.username ?? null,
+          post?.designer.username ??
+          comment?.author.username ??
+          storyRow?.author ??
+          null,
+        author_display_name: post?.designer.display_name ?? null,
+        author_city: post?.designer.city ?? null,
+        author_prior_actions: 0,
+        subject_title:
+          (post ?? commentPost)?.caption.split(/\s[—-]\s|\./)[0] ?? null,
+        price_cents: post?.base_price_cents ?? null,
+        currency: post?.currency ?? null,
       },
       reason,
       detail: detail ?? null,
       status: "open",
+      report_count: 1,
       action: null,
       actioned_by: null,
       actioned_at: null,
       created_at: new Date().toISOString(),
     };
+    const hold = this.chatHold(subjectKind, subjectId);
+    if (hold) {
+      report.preview = hold;
+      report.subject_preview.text = hold.text;
+      report.subject_preview.author_username = hold.author_username;
+    }
     this.reports.unshift(report);
     return deepClone(report);
   }
 
+  /**
+   * The chat lines a message or conversation report holds, as the API's
+   * evidence hold keeps them: ten lines either side of a reported message, or
+   * a conversation's last twenty.
+   */
+  private chatHold(
+    kind: ReportSubjectKind,
+    subjectId: string,
+  ): Report["preview"] | undefined {
+    const now = Date.now();
+    const live = (conv: string) =>
+      this.chat.messages
+        .filter(
+          (m) =>
+            m.conversation_id === conv && !m.deleted && m.visible_at <= now,
+        )
+        .sort((a, b) => a.created_at - b.created_at);
+    const line = (
+      m: (typeof this.chat.messages)[number],
+      reported: boolean,
+    ) => ({
+      id: m.id,
+      sender: m.sender,
+      kind: m.kind,
+      body: m.body,
+      reported,
+      created_at: new Date(m.created_at).toISOString(),
+      shared_ref: m.shared_ref
+        ? { type: m.shared_ref.type, id: m.shared_ref.id }
+        : null,
+    });
+    if (kind === "message") {
+      const anchor = this.chat.messages.find((m) => m.id === subjectId);
+      if (!anchor) return undefined;
+      const rows = live(anchor.conversation_id);
+      const at = rows.findIndex((m) => m.id === subjectId);
+      if (at < 0) return undefined;
+      return {
+        text: "Message held as evidence",
+        author_username: anchor.sender,
+        messages: rows
+          .slice(Math.max(0, at - 10), at + 11)
+          .map((m) => line(m, m.id === subjectId)),
+      };
+    }
+    if (kind === "conversation") {
+      const conv = this.chat.conversations.find((c) => c.id === subjectId);
+      if (!conv) return undefined;
+      return {
+        text: `Conversation held as evidence (${conv.kind})`,
+        author_username: null,
+        conversation_kind: conv.kind,
+        messages: live(conv.id)
+          .filter((m) => m.kind !== "system")
+          .slice(-20)
+          .map((m) => line(m, false)),
+      };
+    }
+    return undefined;
+  }
+
+  /**
+   * POST/DELETE /blocks/{account}. A new block also files a `blocked` row in
+   * the staff queue (Apple 1.2: who blocked whom, from which content), as the
+   * API does; the blocked account is told nothing.
+   */
   setBlock(
     blockerUsername: string,
     blockedUsername: string,
     on: boolean,
+    from?: { from_kind?: string; from_id?: string } | null,
+    known?: BlockRef,
   ): void {
     const blocker = this.accountByUsername(blockerUsername);
-    const blocked = this.accountByUsername(blockedUsername);
+    const blocked = this.blockTarget(blockedUsername, known);
+    if (blocker.id === blocked.id) {
+      throw new MockApiError(
+        "validation_failed",
+        "You can't block yourself",
+        422,
+      );
+    }
     const key = `${blocker.id}:${blocked.id}`;
-    if (on) this.blocks.add(key);
-    else this.blocks.delete(key);
+    if (on) {
+      const fresh = !this.blocks.has(key);
+      this.blocks.add(key);
+      if (!this.blockedAt.has(key)) {
+        this.blockedAt.set(key, new Date().toISOString());
+      }
+      // A block drops follows both ways, as the API does.
+      this.follows.delete(`${blocker.id}:${blocked.username}`);
+      this.follows.delete(`${blocked.id}:${blocker.username}`);
+      if (fresh) this.blockSignal(blocker, blocked, from);
+    } else {
+      this.blocks.delete(key);
+      this.blockedAt.delete(key);
+    }
+  }
+
+  /** An account, or a person another mock store seeds, to block by username. */
+  private blockTarget(username: string, known?: BlockRef): BlockRef {
+    const account = this.accounts.find((a) => a.username === username);
+    if (account) return account;
+    if (known) {
+      this.blockRefs.set(username, known);
+      return known;
+    }
+    const ref = this.blockRefs.get(username);
+    return ref ?? this.accountByUsername(username);
+  }
+
+  private refByUsername(username: string): BlockRef | undefined {
+    return (
+      this.accounts.find((x) => x.username === username) ??
+      this.blockRefs.get(username)
+    );
+  }
+
+  /** Whether a block stands between the two accounts, either way. */
+  blockedEither(aUsername: string, bUsername: string): boolean {
+    const a = this.refByUsername(aUsername);
+    const b = this.refByUsername(bUsername);
+    if (!a || !b) return false;
+    return (
+      this.blocks.has(`${a.id}:${b.id}`) || this.blocks.has(`${b.id}:${a.id}`)
+    );
+  }
+
+  private blockSignal(
+    blocker: Account,
+    blocked: BlockRef,
+    from?: { from_kind?: string; from_id?: string } | null,
+  ): void {
+    const open = this.reports.some(
+      (r) =>
+        r.status === "open" &&
+        r.reason === "blocked" &&
+        r.reporter.id === blocker.id &&
+        r.subject_id === blocked.id,
+    );
+    if (open) return;
+    this.reports.unshift({
+      id: id("rep"),
+      reporter: { id: blocker.id, username: blocker.username },
+      subject_kind: "account",
+      subject_id: blocked.id,
+      subject_preview: {
+        text: blocked.username,
+        thumb_url: null,
+        author_username: blocked.username,
+        author_display_name: blocked.display_name,
+        author_prior_actions: 0,
+      },
+      reason: "blocked",
+      detail: blockDetail(from, (kind, subject) => {
+        switch (kind) {
+          case "account":
+            return subject === blocked.username || subject === blocked.id;
+          case "post": {
+            const look = this.posts.find((p) => p.id === subject);
+            return look && look.designer.username === blocked.username;
+          }
+          case "comment": {
+            const line = this.comments.find((c) => c.id === subject);
+            return line && line.author.username === blocked.username;
+          }
+          case "story": {
+            const story = this.stories.find((st) => st.id === subject);
+            return story && story.author === blocked.username;
+          }
+        }
+        return undefined;
+      }),
+      status: "open",
+      report_count: 1,
+      action: null,
+      actioned_by: null,
+      actioned_at: null,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  /** GET /blocks — the accounts [username] blocked, newest block first. */
+  blockedBy(username: string): BlockedAccount[] {
+    const blocker = this.accountByUsername(username);
+    const rows: BlockedAccount[] = [];
+    for (const key of this.blocks) {
+      const [from, to] = key.split(":");
+      if (from !== blocker.id) continue;
+      const account =
+        this.accounts.find((a) => a.id === to) ??
+        [...this.blockRefs.values()].find((r) => r.id === to);
+      if (!account) continue;
+      rows.push({
+        account: {
+          id: account.id,
+          username: account.username,
+          display_name: account.display_name,
+          avatar_url: account.avatar_url,
+          is_designer: isAccount(account) ? account.designer.enabled : true,
+          verified: false,
+        },
+        blocked_at: this.blockedAt.get(key) ?? new Date(0).toISOString(),
+      });
+    }
+    return rows.sort((a, b) => b.blocked_at.localeCompare(a.blocked_at));
   }
 
   /** B7a is staff-only (pages.md) — non-staff read as forbidden. */
@@ -1834,14 +2940,26 @@ export class MockStore {
     return account;
   }
 
+  /** The owner of a held post reads where its review stands. */
+  reviewStatus(username: string, postId: string): ReviewStatus {
+    const row = this.reviews.find((r) => r.review.post_id === postId);
+    if (!row) throw new MockApiError("not_found", "Review not found", 404);
+    if (row.owner !== username) {
+      throw new MockApiError("forbidden", "Only the owner can see this", 403);
+    }
+    return deepClone(row.review);
+  }
+
   moderationQueue(moderatorUsername: string): Report[] {
     this.requireStaff(moderatorUsername);
-    // Open reports lead; actioned rows stay listed as the audit trail
-    // (canvas narrative — the queue shows what moderation did, not just
-    // what's pending). Dismissed reports leave the queue.
+    // Open reports lead; the answered ones (actioned or dismissed) follow as
+    // the audit trail, newest answer first (api.md §5).
+    const answered = this.reports
+      .filter((r) => r.status !== "open")
+      .sort((a, b) => (b.actioned_at ?? "").localeCompare(a.actioned_at ?? ""));
     return deepClone([
       ...this.reports.filter((r) => r.status === "open"),
-      ...this.reports.filter((r) => r.status === "actioned"),
+      ...answered,
     ]);
   }
 
@@ -1849,10 +2967,68 @@ export class MockStore {
     reportId: string,
     moderatorUsername: string,
     action: ModerationAction,
+    input: ModerationActionInput = {},
   ): Report {
     const moderator = this.requireStaff(moderatorUsername);
     const report = this.reports.find((r) => r.id === reportId);
     if (!report) throw new MockApiError("not_found", "Report not found", 404);
+    if (report.status !== "open") {
+      throw new MockApiError("already_actioned", "Already actioned", 409);
+    }
+    const conversation = report.subject_kind === "conversation";
+    const eff = effectiveKind(report.subject_kind, report.subject_id);
+    if (!STAFF_ACTIONS[action]?.includes(eff)) {
+      throw new MockApiError(
+        "validation_failed",
+        `that action does not apply to a ${eff} report`,
+        422,
+      );
+    }
+    const chat = conversation
+      ? this.chat.conversations.find((c) => c.id === report.subject_id)
+      : undefined;
+    const held = new Set((report.preview?.messages ?? []).map((m) => m.id));
+    const member = input.account
+      ? chat?.members.find(
+          (m) =>
+            m.username === input.account ||
+            `acc-${m.username}` === input.account,
+        )
+      : undefined;
+    if (
+      (conversation &&
+        action === "remove_message" &&
+        !input.message_ids?.length) ||
+      (conversation &&
+        ["restrict_messaging", "suspend_account", "remove_member"].includes(
+          action,
+        ) &&
+        !input.account) ||
+      // The API removes only lines the report's evidence hold keeps,
+      // takes a member out of a group only, and acts on a member only.
+      (conversation &&
+        action === "remove_message" &&
+        input.message_ids!.some((m) => !held.has(m))) ||
+      (action === "remove_member" && chat?.kind !== "group") ||
+      (conversation && input.account !== undefined && !member)
+    ) {
+      throw new MockApiError(
+        "validation_failed",
+        "that action does not apply to this report",
+        422,
+      );
+    }
+    if (action === "remove_message") {
+      const ids = conversation ? input.message_ids! : [report.subject_id];
+      for (const m of this.chat.messages) {
+        if (!ids.includes(m.id)) continue;
+        m.deleted = true;
+        m.body = null;
+        delete m.image_url;
+        delete m.shared_ref;
+      }
+    }
+    if (action === "restrict_messaging") report.action_days = input.days;
     if (action === "hide_post" && report.subject_kind === "post") {
       this.posts = this.posts.filter((p) => p.id !== report.subject_id);
     }
@@ -1864,7 +3040,36 @@ export class MockStore {
     report.action = action;
     report.actioned_by = { id: moderator.id, username: moderator.username };
     report.actioned_at = new Date().toISOString();
+    // Report Sent promised to let the reporter know what staff decided; a
+    // block's staff signal was never a report (flows/trust-safety.md §1).
+    if (report.reason !== "blocked") {
+      for (const reporterId of this.joinedReporters(report)) {
+        this.notify({
+          account_id: reporterId,
+          kind: "report_update",
+          payload_ref: report.id,
+          text: reportDecisionText(
+            report.subject_kind,
+            action,
+            report.subject_id,
+          ),
+          actor: null,
+          thumb_url: null,
+        });
+      }
+      this.reporters.delete(report.id);
+    }
     return deepClone(report);
+  }
+
+  /** Every account whose report an open row stands for (its first included). */
+  private joinedReporters(report: Report): Set<string> {
+    let set = this.reporters.get(report.id);
+    if (!set) {
+      set = new Set([report.reporter.id]);
+      this.reporters.set(report.id, set);
+    }
+    return set;
   }
 
   // -- media (composer uploads — stands in for object storage) --------------
@@ -1893,6 +3098,18 @@ export class MockStore {
     version: string,
   ) {
     const account = this.accountByUsername(username);
+    // POST /consent is not a route a held account may call (router.parentOpen).
+    if (
+      account.age_band === "13_17" &&
+      account.parent_consent?.state !== "approved"
+    ) {
+      throw new MockApiError(
+        "forbidden",
+        "Your parent or guardian needs to approve your account first",
+        403,
+        { reason: "parent_consent_pending" },
+      );
+    }
     const record = {
       document,
       version,
@@ -1921,6 +3138,7 @@ export function getStore(): MockStore {
 /** Test hook: reset to the seeded state. */
 export function resetStore(): MockStore {
   const g = globalThis as GlobalWithStore;
+  clearRenames();
   g[globalKey] = new MockStore();
   return g[globalKey];
 }

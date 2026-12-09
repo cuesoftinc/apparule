@@ -1,0 +1,336 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/broadcast_parts.dart';
+import 'package:apparule/src/core/ui/live_badge.dart';
+import 'package:apparule/src/core/ui/live_chat_parts.dart';
+import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/viewer_count_chip.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Go Live · Broadcast (Figma 419:9048 and its Loading, Empty, Error and No
+/// Access frames): the camera full bleed with the Live badge and viewer
+/// count, the chat and the reactions viewers send, and the flip, microphone,
+/// camera and End controls. The encoder connects first, the stream goes live
+/// once the media server sees it, and a lost link is retried in view.
+class GoLiveBroadcastScreen extends ConsumerStatefulWidget {
+  const GoLiveBroadcastScreen({required this.id, super.key});
+
+  final String id;
+
+  @override
+  ConsumerState<GoLiveBroadcastScreen> createState() =>
+      _GoLiveBroadcastScreenState();
+}
+
+class _Floating {
+  _Floating(this.id, this.kind);
+
+  final int id;
+  final LiveReactionKind kind;
+}
+
+class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
+  static const int _shown = 3;
+
+  late final BroadcastService _broadcast;
+  StreamSubscription<BroadcastState>? _watch;
+  Timer? _timer;
+  BroadcastState _encoder = BroadcastState.idle;
+  LiveStream? _stream;
+  List<LiveComment> _comments = const <LiveComment>[];
+  bool _live = false;
+  bool _ending = false;
+  bool _denied = false;
+  bool _microphone = true;
+  bool _camera = true;
+  bool _polling = false;
+  Map<String, int> _seen = const <String, int>{};
+  final List<_Floating> _floating = <_Floating>[];
+  int _floatId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _broadcast = ref.read(broadcastServiceProvider);
+    _watch = _broadcast.state.listen((s) {
+      if (mounted) setState(() => _encoder = s);
+    });
+    unawaited(_begin());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    unawaited(_watch?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _begin() async {
+    final repo = ref.read(liveRepositoryProvider);
+    try {
+      await _broadcast.prepare();
+      var ingest = ref.read(broadcastLaunchProvider).take(widget.id);
+      for (var i = 0; ingest == null && i < 30 && mounted; i++) {
+        ingest = await repo.ingest(widget.id);
+        if (ingest == null) {
+          await Future<void>.delayed(const Duration(milliseconds: 700));
+        }
+      }
+      if (ingest == null || !mounted) return;
+      await _broadcast.start(ingest.publishUrl);
+      await _goLive(repo);
+      final every = ref.read(liveRoomPollProvider);
+      if (every > Duration.zero) {
+        _timer = Timer.periodic(every, (_) => unawaited(_poll()));
+      }
+    } on Object catch (error) {
+      if (mounted && isNoAccess(error)) setState(() => _denied = true);
+    }
+  }
+
+  /// Moves the stream to live once the media server reports the encoder.
+  Future<void> _goLive(LiveRepository repo) async {
+    for (var i = 0; i < 40 && mounted && !_live; i++) {
+      try {
+        final stream = await repo.start(widget.id);
+        if (mounted) {
+          setState(() {
+            _stream = stream;
+            _live = true;
+          });
+        }
+        return;
+      } on Object catch (error) {
+        if (error is! ApiFailure || error.code != 'stream_not_ready') rethrow;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
+  }
+
+  Future<void> _poll() async {
+    if (_polling || !_live || _ending) return;
+    _polling = true;
+    try {
+      final repo = ref.read(liveRepositoryProvider);
+      final stream = await repo.stream(widget.id);
+      final comments = await repo.comments(widget.id);
+      if (!mounted) return;
+      final fresh = _newReactions(stream);
+      setState(() {
+        _stream = stream;
+        _comments = comments;
+        fresh.forEach(_spawn);
+      });
+    } on Object {
+      // The next read tries again.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  List<LiveReactionKind> _newReactions(LiveStream stream) {
+    final out = <LiveReactionKind>[];
+    for (final kind in LiveReactionKind.values) {
+      final now = stream.reactions[kind.name] ?? 0;
+      final before = _seen[kind.name] ?? now;
+      for (var i = 0; i < (now - before).clamp(0, 3); i++) {
+        out.add(kind);
+      }
+    }
+    _seen = Map<String, int>.of(stream.reactions);
+    return out;
+  }
+
+  void _spawn(LiveReactionKind kind) {
+    final entry = _Floating(_floatId++, kind);
+    _floating.add(entry);
+    Timer(LiveReaction.life, () {
+      if (mounted) setState(() => _floating.remove(entry));
+    });
+  }
+
+  Future<void> _end() async {
+    if (_ending) return;
+    setState(() => _ending = true);
+    _timer?.cancel();
+    final repo = ref.read(liveRepositoryProvider);
+    try {
+      await _broadcast.stop();
+      await repo.end(widget.id);
+    } on Object {
+      // Ending twice is harmless; the summary reads the truth.
+    }
+    await _broadcast.release();
+    if (!mounted) return;
+    GoLiveSummaryRoute(id: widget.id).pushReplacement(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final stream = _stream;
+    final failed = _encoder == BroadcastState.failed;
+    final reconnecting = _encoder == BroadcastState.reconnecting;
+    final connecting = !_live && !failed && !_denied;
+    final banner = _denied
+        ? (StreamStatusKind.ended, l10n.broadcastNoAccess)
+        : failed
+        ? (StreamStatusKind.reconnecting, l10n.broadcastWeak)
+        : reconnecting
+        ? (StreamStatusKind.reconnecting, l10n.broadcastReconnecting)
+        : connecting
+        ? (StreamStatusKind.connecting, l10n.broadcastConnecting)
+        : null;
+    final shown = _comments.length > _shown
+        ? _comments.sublist(_comments.length - _shown)
+        : _comments;
+    return Scaffold(
+      backgroundColor: colors.bgImmersive,
+      body: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (!_denied && _camera) _broadcast.buildPreview(),
+          const Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 140,
+            child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 320,
+            child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      const LiveBadge(),
+                      ViewerCountChip(
+                        count: formatCount(stream?.watching ?? 0),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  if (banner != null)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppSpaceTokens.s12,
+                      ),
+                      child: StreamStatusBanner(
+                        kind: banner.$1,
+                        label: banner.$2,
+                      ),
+                    ),
+                  if (_live && shown.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        right: 56,
+                        bottom: AppSpaceTokens.s12,
+                      ),
+                      child: Text(
+                        l10n.broadcastEmpty,
+                        style: context.appType.body.copyWith(
+                          color: colors.textOnMedia,
+                        ),
+                      ),
+                    ),
+                  if (shown.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        right: 56,
+                        bottom: AppSpaceTokens.s12,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          for (final c in shown)
+                            LiveCommentRow(
+                              key: ValueKey<String>(c.id),
+                              name: c.author,
+                              image: livePicture(c.avatarAsset),
+                              text: c.text,
+                              kind: c.isHost
+                                  ? LiveCommentKind.host
+                                  : LiveCommentKind.comment,
+                            ),
+                        ],
+                      ),
+                    ),
+                  BroadcastControlBar(
+                    microphoneOn: _microphone,
+                    cameraOn: _camera,
+                    endLabel: l10n.broadcastEnd,
+                    onFlip: () => unawaited(_broadcast.flip()),
+                    onMicrophone: () {
+                      setState(() => _microphone = !_microphone);
+                      unawaited(_broadcast.setMicrophone(on: _microphone));
+                    },
+                    onCamera: () {
+                      setState(() => _camera = !_camera);
+                      unawaited(_broadcast.setCamera(on: _camera));
+                    },
+                    onEnd: _ending || connecting
+                        ? null
+                        : () =>
+                              unawaited(runAction(context, _end).then((_) {})),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_live)
+            Positioned(
+              right: AppSpaceTokens.s16,
+              bottom: 150,
+              child: Column(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  for (final kind in LiveReactionKind.values)
+                    LiveReaction(kind: kind),
+                ],
+              ),
+            ),
+          for (final f in _floating)
+            Positioned(
+              key: ValueKey<int>(f.id),
+              right: AppSpaceTokens.s16,
+              bottom: 150 + (f.id % 3) * 52.0,
+              child: IgnorePointer(
+                child: LiveReaction(kind: f.kind, floating: true),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -29,6 +29,11 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("SEGMENTATION_MODEL_PATH"),
     )
 
+    # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
+    measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+    # torch threads for the Anny fit: the vCPUs the service has (Cloud Run's quota is not what torch counts). 0 leaves torch's default.
+    model_threads: int = Field(default=0, ge=0, validation_alias=AliasChoices("MODEL_THREADS"))
+
     kafka_brokers: str = Field(min_length=1)
     kafka_username: str = ""
     kafka_password: str = ""
@@ -43,6 +48,9 @@ class Settings(BaseSettings):
     # (api/common's). Unset refuses every call.
     internal_audience: str = ""
     internal_invokers: str = ""
+    # api/common's URL: after it publishes a capture result the service settles common (POST /internal/settle, wake.py), so the result is
+    # read while the app still waits. Unset in compose and Helm, where common runs all the time.
+    wake_common_url: str = ""
 
     # Object storage. gcs in cloud (ADC); s3 for MinIO in compose/self-host.
     storage_driver: Literal["gcs", "s3"] = "gcs"
@@ -74,12 +82,18 @@ class QCThresholds:
     """capture-qc.md §1-§2. Changing any value bumps `version`, which every
     result echoes as `thresholds_version` so old sessions stay interpretable."""
 
-    version: str = "qc-2026-10-21"
+    version: str = "qc-2026-12-05"
     # §1 image pre-checks
     min_short_edge_px: int = 480
     min_luma: float = 40.0
     max_luma: float = 215.0
     min_laplacian_var: float = 60.0
+    # §1 person found: a pose is a person only with a silhouette of this share of the frame, both shoulders on it (within this share of the
+    # longer side) and the nose this share of the frame height from the farther ankle (pixel distance, any direction); a figure tilted past
+    # max_tilt_degrees needs min_body_height_fraction instead.
+    min_person_area_fraction: float = 0.005
+    person_edge_tolerance: float = 0.02
+    min_figure_height_fraction: float = 0.2
     # §2 pose QC
     min_key_visibility: float = 0.5
     margin: float = 0.02

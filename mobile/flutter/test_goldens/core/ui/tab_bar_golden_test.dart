@@ -1,48 +1,22 @@
-import 'package:alchemist/alchemist.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../helpers/golden_themes.dart';
+import '../../helpers/platform_golden.dart';
 
-/// TabBar (Figma 49:384) — `active` ×5 · `badge` none/count, both themes.
+/// Tab Bar (Figma 17:269): Active x5 on iOS (floating glass pill) and
+/// Android (flat docked bar), with and without the Messages unread dot,
+/// Light and Dark.
 void main() {
-  themedGoldenTest(
+  platformGoldenTest(
     'AppTabBar matrix',
     fileName: 'tab_bar',
-    builder: () => GoldenTestGroup(
-      columns: 1,
-      children: <Widget>[
-        for (final tab in AppTab.values)
-          GoldenTestScenario(
-            name: 'active ${tab.name} · badge none',
-            child: SizedBox(
-              width: 390,
-              child: AppTabBar(active: tab, onSelect: (_) {}),
-            ),
-          ),
-        GoldenTestScenario(
-          name: 'active home · badge count (MI-16)',
-          child: SizedBox(
-            width: 390,
-            child: AppTabBar(
-              active: AppTab.home,
-              ordersBadge: 3,
-              onSelect: (_) {},
-            ),
-          ),
+    scenarios: <String, Widget Function()>{
+      for (final tab in AppTab.values)
+        'active ${tab.name}': () => AppTabBar(
+          active: tab,
+          messagesUnread: tab != AppTab.messages,
+          onSelect: (_) {},
         ),
-        GoldenTestScenario(
-          name: 'active orders · badge count 2 digits',
-          child: SizedBox(
-            width: 390,
-            child: AppTabBar(
-              active: AppTab.orders,
-              ordersBadge: 12,
-              onSelect: (_) {},
-            ),
-          ),
-        ),
-      ],
-    ),
+    },
   );
 }

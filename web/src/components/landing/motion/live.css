@@ -1,0 +1,620 @@
+/*
+ * Live phone screens: a short story per screen, played over the phone's
+ * picture while it is on screen. Everything moves with transform and opacity
+ * (the counters change one short number). It is hidden until the page has set
+ * its motion mode and the phone has started, so server HTML, no-script
+ * visitors and Reduce Motion see the plain picture.
+ */
+@import "./live-keyframes.css";
+
+@property --i {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --t {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.landing .ln-live {
+  --lp-heart: #f0607a;
+  --lp-gold: #f2c46d;
+  --lp-warn: #e8913a;
+  position: relative;
+  container-type: inline-size;
+}
+.landing .ln-live__fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  clip-path: inset(0.92% 1.95% round 10.5% / 5%);
+  display: none;
+  font-family: var(--font-ln-body, inherit);
+}
+.landing[data-motion="on"] .ln-live[data-live] .ln-live__fx {
+  display: block;
+}
+.landing .ln-live[data-live="off"] .ln-live__fx *,
+.landing[data-scrolling="fast"] .ln-live,
+.landing[data-scrolling="fast"] .ln-live__fx * {
+  animation-play-state: paused !important;
+}
+
+/* ---- placement: percent of the phone picture ------------------------------ */
+.landing .lp-a {
+  position: absolute;
+  left: calc(var(--x) * 1%);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--w) * 1%);
+  height: calc(var(--h) * 1%);
+}
+.landing .lp-c {
+  position: absolute;
+  left: calc(var(--cx) * 1%);
+  top: calc(var(--cy) * 1%);
+  width: calc(var(--d) * 1%);
+  aspect-ratio: 1;
+  margin: calc(var(--d) * -0.5%) 0 0 calc(var(--d) * -0.5%);
+}
+.landing .lp-anim {
+  animation-duration: 10s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  animation-timing-function: linear;
+}
+
+/* ---- patches: cover a part of the picture ---------------------------------- */
+.landing .lp-bg {
+  background: var(--bgl);
+}
+[data-theme="dark"] .landing .lp-bg {
+  background: var(--bgd);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing .lp-bg {
+    background: var(--bgd);
+  }
+}
+
+/* ---- numbers that count ---------------------------------------------------- */
+.landing .lp-count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 1.6cqw;
+  font-size: calc(var(--fs, 3.6) * 1cqw);
+  line-height: 1;
+  color: var(--ln-text-2);
+  font-variant-numeric: tabular-nums;
+  contain: layout paint;
+}
+.landing .lp-n {
+  counter-reset: i var(--i) t var(--t);
+  white-space: nowrap;
+}
+.landing .lp-n::after {
+  content: counter(i) "." counter(t) var(--u, "");
+}
+.landing .lp-n.lp-int::after {
+  content: counter(i) var(--u, "");
+}
+.landing .lp-n[data-tone="number"] {
+  font-weight: 700;
+  color: var(--ln-text);
+}
+.landing .lp-count:has(.lp-n[data-tone="number"]) {
+  justify-content: center;
+  padding-right: 0;
+}
+.landing .lp-n[data-tone="media"] {
+  font-weight: 500;
+  color: #fff;
+}
+.landing .lp-count:has(.lp-n[data-tone="media"]) {
+  justify-content: center;
+  padding-right: 0;
+}
+.landing .lp-sk {
+  position: absolute;
+  right: 1.6cqw;
+  width: 62%;
+  height: 34%;
+  border-radius: 99px;
+  background: var(--ln-line);
+}
+.landing .lp-sk[data-tone="number"] {
+  right: 18%;
+  width: 64%;
+}
+
+/* ---- ticks, taps, ripples, rings ------------------------------------------- */
+.landing .lp-tick svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ln-fits);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.landing .lp-tick path {
+  stroke-dasharray: 1;
+}
+.landing .lp-tick[data-tone="accent"] svg {
+  stroke: var(--ln-accent);
+}
+.landing .lp-tick[data-tone="onAccent"] svg {
+  stroke: var(--ln-on-accent, #fff);
+}
+.landing .lp-tap {
+  border-radius: 50%;
+  border: 1.5px solid var(--ln-accent);
+  background: color-mix(in srgb, var(--ln-accent) 24%, transparent);
+}
+.landing .lp-rip {
+  overflow: hidden;
+  border-radius: var(--r, 2.9cqw);
+  display: grid;
+  place-items: center;
+}
+.landing .lp-rip > i {
+  width: 120%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  grid-area: 1 / 1;
+  background: rgb(255 255 255 / 0.9);
+}
+.landing .lp-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid var(--ln-accent);
+  animation: lp-ring 2.6s ease-out infinite both;
+}
+.landing .lp-ring[data-tone="fits"] {
+  border-color: var(--ln-fits);
+}
+.landing .lp-ring[data-tone="warn"] {
+  border-color: var(--lp-warn);
+}
+.landing .lp-deco {
+  translate: calc(var(--ln-px, 0) * 1.4cqw) calc(var(--ln-py, 0) * 1cqw);
+  transition: translate 320ms var(--ln-ease);
+}
+
+/* ---- confetti and hearts --------------------------------------------------- */
+.landing .lp-heart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--lp-heart);
+  filter: drop-shadow(0 2px 6px rgb(240 96 122 / 0.4));
+}
+.landing .lp-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.7cqw;
+  height: 1.7cqw;
+  margin: -0.85cqw 0 0 -0.85cqw;
+  border-radius: 50%;
+  background: var(--lp-heart);
+}
+.landing .lp-spark[data-bar] {
+  width: 2.3cqw;
+  height: 0.9cqw;
+  margin: -0.45cqw 0 0 -1.15cqw;
+  border-radius: 1px;
+}
+.landing .lp-spark[data-confetti="accent"] {
+  background: var(--ln-accent);
+}
+.landing .lp-spark[data-confetti="gold"] {
+  background: var(--lp-gold);
+}
+.landing .lp-spark[data-confetti="fits"] {
+  background: var(--ln-fits);
+}
+
+/* ---- cropped copies of the picture ---------------------------------------- */
+.landing .lp-win {
+  overflow: hidden;
+}
+.landing .lp-slide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.landing .lp-dup {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  width: calc(100% * 100 / var(--w));
+  left: calc(-100% * var(--x) / var(--w));
+  top: calc(-100% * var(--y) / var(--h));
+}
+.landing .lp-cover {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  width: calc(var(--iw) * 1%);
+  left: calc(var(--ix) * 1%);
+  top: calc(var(--iy) * 1%);
+}
+.landing .lp-soft {
+  mask-image:
+    linear-gradient(to right, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 7%, #000 90%, transparent);
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.landing .lp-fade {
+  mask-image: radial-gradient(closest-side, #000 62%, transparent);
+}
+
+/* ---- screen-specific pieces ------------------------------------------------ */
+.landing .lp-wipe {
+  transform-origin: 100% 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18%;
+}
+.landing .lp-bar {
+  display: block;
+  width: 78%;
+  height: 28%;
+  border-radius: 99px;
+  background: var(--ln-line);
+}
+.landing .lp-bar[data-short] {
+  width: 52%;
+  height: 22%;
+  opacity: 0.7;
+}
+.landing .lp-sent,
+.landing .lp-following,
+.landing .lp-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  font-size: 3.5cqw;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.landing .lp-sent {
+  border-radius: 2.9cqw;
+  padding-left: 7cqw;
+  color: var(--ln-on-accent, #fff);
+}
+.landing .lp-following {
+  border-radius: 3cqw;
+  padding-left: 6cqw;
+  color: var(--ln-accent);
+}
+.landing .lp-pill {
+  border-radius: 99px;
+  font-weight: 500;
+  font-size: 3.2cqw;
+  color: var(--ln-accent);
+}
+.landing .lp-pill[data-ok] {
+  color: var(--ln-fits);
+}
+.landing .lp-dot {
+  width: 1.9cqw;
+  height: 1.9cqw;
+  border-radius: 50%;
+  background: currentColor;
+}
+.landing .lp-radio-off {
+  border-radius: 50%;
+  border: 0.45cqw solid var(--ln-line);
+  box-sizing: border-box;
+}
+.landing .lp-radio {
+  border-radius: 50%;
+  border: 0.55cqw solid var(--ln-accent);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}
+.landing .lp-radio > i {
+  width: 52%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ln-accent);
+}
+.landing .lp-box {
+  border-radius: 1.3cqw;
+  background: var(--ln-accent);
+}
+.landing .lp-hl {
+  border-radius: 2.5cqw;
+  background: color-mix(in srgb, var(--ln-accent) 13%, transparent);
+}
+.landing .lp-shine {
+  overflow: hidden;
+  border-radius: var(--r, 3cqw);
+}
+.landing .lp-shine > i {
+  display: block;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgb(255 255 255 / 0.7),
+    transparent
+  );
+}
+.landing .lp-brackets {
+  pointer-events: none;
+}
+.landing .lp-brackets > i {
+  position: absolute;
+  width: 6cqw;
+  height: 6cqw;
+  border: 0 solid var(--ln-accent);
+  border-radius: 1cqw;
+  animation: lp-bracket 1.9s var(--ln-ease) infinite both;
+}
+.landing .lp-brackets > i:nth-child(1) {
+  left: 0;
+  top: 0;
+  border-width: 0.8cqw 0 0 0.8cqw;
+}
+.landing .lp-brackets > i:nth-child(2) {
+  right: 0;
+  top: 0;
+  border-width: 0.8cqw 0.8cqw 0 0;
+}
+.landing .lp-brackets > i:nth-child(3) {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 0.8cqw 0.8cqw;
+}
+.landing .lp-brackets > i:nth-child(4) {
+  right: 0;
+  bottom: 0;
+  border-width: 0 0.8cqw 0.8cqw 0;
+}
+.landing .lp-scan {
+  overflow: hidden;
+}
+.landing .lp-scan > i {
+  display: block;
+  width: 100%;
+  height: 12%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--ln-accent) 28%, transparent) 78%,
+    var(--ln-accent)
+  );
+  animation-name: lp-scan;
+}
+.landing .lp-cd {
+  overflow: visible;
+  fill: none;
+  stroke: var(--ln-accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  rotate: -90deg;
+}
+.landing .lp-cd circle {
+  stroke-dasharray: 1;
+  animation-name: lp-cd;
+}
+.landing .lp-digit {
+  display: grid;
+  place-items: center;
+  font-size: 6.4cqw;
+  font-weight: 700;
+  color: var(--ln-accent);
+}
+.landing .lp-flash {
+  background: #fff;
+  border-radius: 3cqw;
+}
+
+/* ---- the phone itself: float, tilt toward the pointer, shake --------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] .ln-live[data-live] {
+    animation: lp-float 6.4s ease-in-out infinite alternate;
+    animation-delay: calc(var(--lp-i, 0) * -2.2s);
+  }
+  .landing[data-motion="on"] .ln-live[data-live="off"] {
+    animation-play-state: paused;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .landing[data-motion="on"] .ln-live {
+    transition:
+      transform 800ms var(--ln-spring),
+      scale 640ms var(--ln-spring);
+  }
+  .landing[data-motion="on"] .ln-live[data-tilting] {
+    transform: perspective(1000px) rotateX(var(--ln-rx, 0deg))
+      rotateY(var(--ln-ry, 0deg));
+    scale: 1.04;
+    will-change: transform;
+    transition-duration: 160ms, 320ms;
+    transition-timing-function: ease-out;
+  }
+}
+
+/* ---- story pieces that are not on the shared slots -------------------------- */
+@keyframes lp-float {
+  from {
+    translate: 0 -3px;
+  }
+  to {
+    translate: 0 4px;
+  }
+}
+@keyframes lp-ring {
+  0% {
+    scale: 0.82;
+    opacity: 0.8;
+  }
+  72%,
+  100% {
+    scale: 1.4;
+    opacity: 0;
+  }
+}
+@keyframes lp-bracket {
+  0%,
+  100% {
+    scale: 1;
+    opacity: 0;
+  }
+  35% {
+    scale: 1.14;
+    opacity: 1;
+  }
+  70% {
+    scale: 1;
+    opacity: 0.2;
+  }
+}
+@keyframes lp-drift {
+  0%,
+  100% {
+    scale: 1;
+    translate: 0 0;
+  }
+  50% {
+    scale: 1.07;
+    translate: 0 -2%;
+  }
+}
+@keyframes lp-reel-cur {
+  0%,
+  26% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  33%,
+  74% {
+    translate: 0 -100%;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  81%,
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes lp-reel-nx {
+  0%,
+  26% {
+    translate: 0 100%;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  33%,
+  74% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  81%,
+  100% {
+    translate: 0 100%;
+  }
+}
+@keyframes lp-scan {
+  0%,
+  3% {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  24% {
+    translate: 0 733%;
+    opacity: 1;
+  }
+  26%,
+  100% {
+    translate: 0 733%;
+    opacity: 0;
+  }
+}
+@keyframes lp-cd {
+  0%,
+  44% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  74% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  76%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes lp-d3 {
+  0%,
+  44% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  47%,
+  53% {
+    opacity: 1;
+    scale: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+@keyframes lp-d2 {
+  0%,
+  54% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  57%,
+  63% {
+    opacity: 1;
+    scale: 1;
+  }
+  65%,
+  100% {
+    opacity: 0;
+    scale: 1.3;
+  }
+}
+@keyframes lp-d1 {
+  0%,
+  64% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  67%,
+  73% {
+    opacity: 1;
+    scale: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+    scale: 1.3;
+  }
+}

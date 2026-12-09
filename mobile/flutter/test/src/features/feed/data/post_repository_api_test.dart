@@ -1,0 +1,613 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/features/feed/data/post_repository_api.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// The post calls tested at the repository seam: a recording Dio adapter
+// serves canned `/api/v1` JSON, no platform channels.
+
+class _Adapter implements HttpClientAdapter {
+  _Adapter(this._reply);
+
+  final ResponseBody Function(RequestOptions options, String body) _reply;
+  final List<({RequestOptions options, String body})> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final bytes = <int>[
+      if (requestStream != null)
+        for (final chunk in await requestStream.toList()) ...chunk,
+    ];
+    final body = utf8.decode(bytes);
+    requests.add((options: options, body: body));
+    return _reply(options, body);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _json(int status, Object body) => ResponseBody.fromString(
+  jsonEncode(body),
+  status,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+ResponseBody _empty() => ResponseBody.fromString('', 204);
+
+Map<String, Object?> _post({bool liked = false, bool saved = false}) => {
+  'id': 'post-1',
+  'designer': {
+    'id': 'des-1',
+    'username': 'maisonadaora',
+    'display_name': 'Maison Adaora',
+    'avatar_url': null,
+    'verified': true,
+  },
+  'caption': 'Agbada set',
+  'style_tags': ['runway'],
+  'base_price_cents': 4500000,
+  'currency': 'NGN',
+  'turnaround_days': 14,
+  'media': [
+    {'id': 'm1', 'url': 'https://cdn.example.com/a.jpg', 'alt_text': 'Agbada'},
+  ],
+  'like_count': liked ? 5 : 4,
+  'comment_count': 2,
+  'save_count': saved ? 3 : 2,
+  'share_count': 6,
+  'liked': liked,
+  'saved': saved,
+  'created_at': '2026-11-01T10:00:00Z',
+};
+
+void main() {
+  late _Adapter adapter;
+  late PostRepositoryApi repository;
+
+  void arrange(ResponseBody Function(RequestOptions, String) reply) {
+    adapter = _Adapter(reply);
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+      ..httpClientAdapter = adapter;
+    // The upload service shares the recording adapter; polls never wait.
+    repository = PostRepositoryApi(
+      dio: dio,
+      uploader: MediaUploader(dio, pollEvery: Duration.zero, uploadDio: dio),
+    );
+  }
+
+  test('homeFeed reads GET /feed and maps the post JSON', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [_post()],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.homeFeed();
+
+    expect(adapter.requests.single.options.path, '/api/v1/feed');
+    expect(posts.single.id, 'post-1');
+    expect(posts.single.designer.verified, isTrue);
+    expect(posts.single.basePriceCents, 4500000);
+    expect(posts.single.media.single.altText, 'Agbada');
+  });
+
+  test('a post reads its price in the currency the server names, and '
+      'without one shows no price (no currency is assumed)', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'id': 'priced', 'currency': 'GBP'},
+          {..._post(), 'id': 'unnamed'}..remove('currency'),
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.homeFeed();
+
+    expect(posts.first.currency, 'GBP');
+    expect(posts.first.basePriceCents, 4500000);
+    expect(posts.last.basePriceCents, isNull);
+    expect(posts.last.currency, isEmpty);
+  });
+
+  test('a paged list follows next_cursor to the last page', () async {
+    arrange((options, _) {
+      final cursor = options.queryParameters['cursor'];
+      return _json(200, {
+        'items': [_post()],
+        'next_cursor': cursor == null ? 'c2' : null,
+      });
+    });
+
+    final posts = await repository.homeFeed();
+
+    expect(posts, hasLength(2));
+    expect(adapter.requests, hasLength(2));
+    expect(adapter.requests.last.options.queryParameters['cursor'], 'c2');
+  });
+
+  test('explore sends the tag and near_me; a query adds designers', () async {
+    arrange((options, _) {
+      if (options.path == '/api/v1/designers') {
+        return _json(200, {
+          'items': [
+            {
+              'username': 'maisonadaora',
+              'display_name': 'Maison Adaora',
+              'avatar_url': null,
+              'verified': true,
+              'is_designer': true,
+              'meta': 'Lagos, Nigeria',
+              'viewer_follows': true,
+            },
+          ],
+          'next_cursor': null,
+        });
+      }
+      return _json(200, {
+        'items': [_post()],
+        'next_cursor': null,
+      });
+    });
+
+    final results = await repository.explore(
+      query: ' agbada ',
+      tag: 'runway',
+      nearMe: true,
+    );
+
+    final explore = adapter.requests.first.options;
+    expect(explore.path, '/api/v1/explore');
+    expect(explore.queryParameters['q'], 'agbada');
+    expect(explore.queryParameters['tags'], 'runway');
+    expect(explore.queryParameters['near_me'], '1');
+    expect(results.posts, hasLength(1));
+    expect(results.designers.single.locality, 'Lagos, Nigeria');
+    expect(results.designers.single.viewerFollows, isTrue);
+  });
+
+  test('an empty query skips the designer search', () async {
+    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
+
+    final results = await repository.explore();
+
+    expect(adapter.requests.map((r) => r.options.path), ['/api/v1/explore']);
+    expect(results.posts, isEmpty);
+    expect(
+      adapter.requests.single.options.queryParameters.containsKey('q'),
+      isFalse,
+    );
+  });
+
+  test('toggleLike POSTs a like on an unliked post, then rereads it', () async {
+    var liked = false;
+    arrange((options, _) {
+      if (options.method == 'POST' && options.path.endsWith('/like')) {
+        liked = true;
+        return _empty();
+      }
+      return _json(200, _post(liked: liked));
+    });
+
+    final updated = await repository.toggleLike('post-1');
+
+    expect(
+      adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
+      <String>[
+        'GET /api/v1/posts/post-1',
+        'POST /api/v1/posts/post-1/like',
+        'GET /api/v1/posts/post-1',
+      ],
+    );
+    expect(updated.liked, isTrue);
+    expect(updated.likeCount, 5);
+  });
+
+  test('toggleSave DELETEs a save on a saved post', () async {
+    arrange((options, _) {
+      if (options.method == 'DELETE') return _empty();
+      return _json(
+        200,
+        _post(saved: options.method == 'GET' && adapter.requests.length == 1),
+      );
+    });
+
+    await repository.toggleSave('post-1');
+
+    expect(adapter.requests[1].options.method, 'DELETE');
+    expect(adapter.requests[1].options.path, '/api/v1/posts/post-1/save');
+  });
+
+  test('a post carries its save and share counts', () async {
+    arrange((_, _) => _json(200, _post(saved: true)));
+
+    final post = await repository.post('post-1');
+
+    expect(post.saveCount, 3);
+    expect(post.shareCount, 6);
+    expect(post.saved, isTrue);
+  });
+
+  test('toggleSave reads the new save count back', () async {
+    arrange((options, _) {
+      if (options.method == 'POST') return _empty();
+      return _json(200, _post(saved: adapter.requests.length > 1));
+    });
+
+    final updated = await repository.toggleSave('post-1');
+
+    expect(updated.saved, isTrue);
+    expect(updated.saveCount, 3);
+  });
+
+  test('setFollow POSTs and DELETEs /follows/{designer}', () async {
+    arrange((_, _) => _empty());
+
+    await repository.setFollow('maisonadaora', follow: true);
+    await repository.setFollow('maisonadaora', follow: false);
+
+    expect(
+      adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
+      <String>[
+        'POST /api/v1/follows/maisonadaora',
+        'DELETE /api/v1/follows/maisonadaora',
+      ],
+    );
+  });
+
+  test('comments hides moderated ones; addComment posts the body', () async {
+    Map<String, Object?> comment(String id, {bool hidden = false}) => {
+      'id': id,
+      'post_id': 'post-1',
+      'author': {'id': 'u1', 'username': 'temi', 'avatar_url': null},
+      'body': 'Lovely',
+      'like_count': 1,
+      'liked': false,
+      'hidden_by_moderation': hidden,
+      'created_at': '2026-11-02T10:00:00Z',
+    };
+    arrange((options, _) {
+      if (options.method == 'POST') return _json(201, comment('c3'));
+      return _json(200, {
+        'items': [comment('c1'), comment('c2', hidden: true)],
+        'next_cursor': null,
+      });
+    });
+
+    final list = await repository.comments('post-1');
+    final added = await repository.addComment('post-1', 'Thanks');
+
+    expect(list.map((c) => c.id), ['c1']);
+    expect(added.id, 'c3');
+    expect(jsonDecode(adapter.requests.last.body), {'body': 'Thanks'});
+  });
+
+  test('savedPosts and postsBy read their own endpoints', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [_post()],
+        'next_cursor': null,
+      }),
+    );
+
+    await repository.savedPosts();
+    await repository.postsBy('maisonadaora');
+
+    expect(adapter.requests.map((r) => r.options.path), <String>[
+      '/api/v1/me/saved',
+      '/api/v1/profiles/maisonadaora/posts',
+    ]);
+  });
+
+  test('repostsOf reads the reposts endpoint and drops Reels', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'kind': 'image'},
+          {..._post(), 'id': 'reel-1', 'kind': 'reel'},
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.repostsOf('maisonadaora');
+
+    expect(
+      adapter.requests.single.options.path,
+      '/api/v1/profiles/maisonadaora/reposts',
+    );
+    expect(posts.map((p) => p.id), <String>['post-1']);
+  });
+
+  test('taggedIn reads the tagged endpoint', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {..._post(), 'id': 'post-7', 'kind': 'image'},
+          {..._post(), 'id': 'reel-2', 'kind': 'reel'},
+        ],
+        'next_cursor': null,
+      }),
+    );
+
+    final posts = await repository.taggedIn('ibukun');
+
+    expect(
+      adapter.requests.single.options.path,
+      '/api/v1/profiles/ibukun/tagged',
+    );
+    expect(posts.map((p) => p.id), <String>['post-7']);
+  });
+
+  group('createPost (C15)', () {
+    late List<PostMedia> media;
+
+    setUp(() {
+      final dir = Directory.systemTemp.createTempSync('composer');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      media = <PostMedia>[
+        for (final name in <String>['front.jpg', 'back.png'])
+          PostMedia(
+            url: (File('${dir.path}/$name')..writeAsStringSync(name)).path,
+            altText: 'Outfit by Maison Adaora',
+          ),
+      ];
+    });
+
+    const uploadUrl = 'https://uploads.example.com/api/v1/uploads';
+
+    ResponseBody ticket() => _json(201, {
+      'id': 'batch-1',
+      'kind': 'post_media',
+      'status': 'awaiting_upload',
+      'items': <Object?>[],
+      'upload': {
+        'ticket': 'v1.ticket',
+        'url': uploadUrl,
+        'fields': ['images'],
+        'max_files': 2,
+      },
+    });
+
+    test('uploads every photo in one batch, then POSTs /posts with the ready '
+        'media ids in order', () async {
+      var polls = 0;
+      arrange((options, _) {
+        switch (options.path) {
+          case '/api/v1/media/tickets':
+            return ticket();
+          case uploadUrl:
+            return _json(202, {'batch_id': 'batch-1', 'status': 'stored'});
+          case '/api/v1/media/batches/batch-1':
+            polls++;
+            return _json(200, {
+              'id': 'batch-1',
+              'status': polls == 1 ? 'awaiting_upload' : 'ready',
+              'items': polls == 1
+                  ? <Object?>[]
+                  : [
+                      {'id': 'm-front', 'url': 'https://cdn/x', 'width': 1},
+                      {'id': 'm-back', 'url': 'https://cdn/y', 'width': 1},
+                    ],
+            });
+          case '/api/v1/posts':
+            return _json(201, {..._post(), 'id': 'post-new'});
+        }
+        return _json(404, {'error': 'not_found'});
+      });
+
+      final post = await repository.createPost(
+        caption: 'Fresh agbada drop',
+        media: media,
+        snapshotSessionId: 'ms-latest',
+      );
+
+      expect(adapter.requests.map((r) => r.options.path), <String>[
+        '/api/v1/media/tickets',
+        uploadUrl,
+        '/api/v1/media/batches/batch-1',
+        '/api/v1/media/batches/batch-1',
+        '/api/v1/posts',
+      ]);
+      expect(jsonDecode(adapter.requests.first.body), {
+        'kind': 'post',
+        'count': 2,
+      });
+      final upload = adapter.requests[1].options;
+      expect(upload.headers['Upload-Ticket'], 'v1.ticket');
+      final form = upload.data! as FormData;
+      expect(form.files.map((f) => f.key), <String>['images', 'images']);
+      expect(form.files.map((f) => f.value.filename), <String>[
+        'front.jpg',
+        'back.png',
+      ]);
+      // Field by field: the composer passed a snapshot (D95), so it goes out.
+      expect(jsonDecode(adapter.requests.last.body), {
+        'caption': 'Fresh agbada drop',
+        'snapshot_session_id': 'ms-latest',
+        'media': [
+          {'media_id': 'm-front', 'alt_text': 'Outfit by Maison Adaora'},
+          {'media_id': 'm-back', 'alt_text': 'Outfit by Maison Adaora'},
+        ],
+      });
+      expect(post.id, 'post-new');
+    });
+
+    test('a post without a snapshot sends no snapshot_session_id', () async {
+      arrange((options, _) {
+        switch (options.path) {
+          case '/api/v1/media/tickets':
+            return ticket();
+          case uploadUrl:
+            return _json(202, {'batch_id': 'batch-1', 'status': 'stored'});
+          case '/api/v1/media/batches/batch-1':
+            return _json(200, {
+              'id': 'batch-1',
+              'status': 'ready',
+              'items': [
+                {'id': 'm-front', 'url': 'https://cdn/x', 'width': 1},
+                {'id': 'm-back', 'url': 'https://cdn/y', 'width': 1},
+              ],
+            });
+          case '/api/v1/posts':
+            return _json(201, {..._post(), 'id': 'post-new'});
+        }
+        return _json(404, {'error': 'not_found'});
+      });
+
+      await repository.createPost(caption: 'No fit data', media: media);
+
+      final body =
+          jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
+      expect(adapter.requests.last.options.path, '/api/v1/posts');
+      expect(body.containsKey('snapshot_session_id'), isFalse);
+      expect(body['caption'], 'No fit data');
+    });
+
+    test(
+      "the gate's 422 is the refusal it names; nothing is published",
+      () async {
+        arrange((options, _) {
+          switch (options.path) {
+            case '/api/v1/media/tickets':
+              return ticket();
+            case uploadUrl:
+              return _json(422, {
+                'error': {
+                  'code': 'refused_unsure',
+                  'message': "We couldn't tell what this photo shows.",
+                  'details': {
+                    'outcome': 'refused_unsure',
+                    'index': 1,
+                    'decision_id': 'dec-1',
+                    'appeal_token': 'tok-1',
+                  },
+                },
+              });
+          }
+          return _json(404, {'error': 'not_found'});
+        });
+
+        await expectLater(
+          repository.createPost(caption: 'x', media: media),
+          throwsA(
+            isA<MediaRefusedException>()
+                .having((e) => e.index, 'index', 1)
+                .having((e) => e.refusal.code, 'code', 'refused_unsure')
+                .having(
+                  (e) => e.refusal.message,
+                  'message',
+                  "We couldn't tell what this photo shows.",
+                )
+                .having((e) => e.refusal.appealToken, 'token', 'tok-1'),
+          ),
+        );
+        expect(
+          adapter.requests.map((r) => r.options.path),
+          isNot(contains('/api/v1/posts')),
+        );
+      },
+    );
+
+    test('a refusal that names no photo carries no index', () async {
+      arrange((options, _) {
+        switch (options.path) {
+          case '/api/v1/media/tickets':
+            return ticket();
+          case uploadUrl:
+            return _json(422, {
+              'error': {
+                'code': 'refused_not_fashion',
+                'message': 'This upload does not show fashion.',
+                'details': {'outcome': 'refused_not_fashion'},
+              },
+            });
+        }
+        return _json(404, {'error': 'not_found'});
+      });
+
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(
+          isA<MediaRefusedException>()
+              .having((e) => e.index, 'index', isNull)
+              .having((e) => e.refusal.code, 'code', 'refused_not_fashion'),
+        ),
+      );
+    });
+
+    test('any other upload failure stays an API failure', () async {
+      arrange((options, _) {
+        if (options.path == '/api/v1/media/tickets') return ticket();
+        return _json(503, {
+          'error': {
+            'code': 'service_unavailable',
+            'message': 'Uploads are temporarily unavailable',
+            'details': {'reason': 'moderation_unavailable'},
+          },
+        });
+      });
+
+      await expectLater(
+        repository.createPost(caption: 'x', media: media),
+        throwsA(
+          isA<ApiFailure>()
+              .having((e) => e.status, 'status', 503)
+              .having((e) => e.code, 'code', 'service_unavailable'),
+        ),
+      );
+      expect(adapter.requests, hasLength(2));
+    });
+  });
+
+  test('askForReview sends the appeal token to POST /media/appeals', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'batch_id': 'batch-1',
+        'status': 'in_review',
+        'message': 'Our team will look at it.',
+      }),
+    );
+
+    await repository.askForReview('tok-1');
+
+    final sent = adapter.requests.single;
+    expect(sent.options.method, 'POST');
+    expect(sent.options.path, '/api/v1/media/appeals');
+    expect(jsonDecode(sent.body), {'appeal_token': 'tok-1'});
+  });
+
+  test('an expired appeal throws its API code', () async {
+    arrange(
+      (_, _) => _json(410, {
+        'error': {
+          'code': 'appeal_expired',
+          'message': "It's too late to ask for a review. Try another photo.",
+        },
+      }),
+    );
+
+    await expectLater(
+      repository.askForReview('tok-1'),
+      throwsA(
+        isA<ApiFailure>().having((e) => e.code, 'code', 'appeal_expired'),
+      ),
+    );
+  });
+}

@@ -1,11 +1,11 @@
-// B7 — Settings (web-implementation.md §4 route map).
+// B7 — Settings (web-implementation.md §4 route map): the index shows Account and Data beside the list.
 import type { Metadata } from "next";
-import { SettingsView } from "@/components/dashboard/settings/SettingsView";
+import { AccountDataPane } from "@/components/dashboard/settings/AccountDataPane";
 
 export const metadata: Metadata = {
   title: "Settings — Apparule",
 };
 
 export default function SettingsPage() {
-  return <SettingsView />;
+  return <AccountDataPane />;
 }

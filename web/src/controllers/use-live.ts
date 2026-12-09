@@ -1,0 +1,408 @@
+"use client";
+
+// Live controllers (pages.md D-4, LV1 to LV5): the Runways home, the viewer's
+// room, going live, the broadcast room and the summary. Views never fetch;
+// each hook owns its load state and the mutations that change it.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ApiError } from "@/lib/api";
+import { useLoad } from "./use-load";
+
+export type { Load } from "./use-load";
+import {
+  fashionWeeksRepo,
+  followRepo,
+  liveRepo,
+} from "@/models/repositories/live-repo";
+import { profilesRepo } from "@/models/repositories/profiles-repo";
+import type { Post } from "@/models/entities/post";
+import type {
+  FashionWeek,
+  LiveComment,
+  LiveHome,
+  LiveStream,
+  LiveSummary,
+} from "@/models/entities/live";
+import { useOnBlockChange } from "./block-events";
+
+/** How often a room reads the viewer count and the chat (no socket on web). */
+export const ROOM_POLL_MS = 3000;
+
+export interface RunwaysData {
+  home: LiveHome;
+  weeks: FashionWeek[];
+}
+
+/** LV1: live now, upcoming, replays and the fashion weeks. */
+export function useRunways() {
+  const { state, reload } = useLoad<RunwaysData>(async () => {
+    const [home, weeks] = await Promise.all([
+      liveRepo.home(),
+      fashionWeeksRepo.list().then(
+        (res) => res.items,
+        () => [] as FashionWeek[],
+      ),
+    ]);
+    return { home, weeks };
+  });
+  // The post-block step: a blocked host's streams leave the board at once.
+  useOnBlockChange(() => reload());
+  return { state, reload };
+}
+
+export type ViewerPhase =
+  "loading" | "live" | "upcoming" | "ended" | "unavailable" | "error";
+
+export interface ViewerState {
+  phase: ViewerPhase;
+  stream: LiveStream | null;
+  comments: LiveComment[];
+  reconnecting: boolean;
+  offline: boolean;
+}
+
+/** LV2: one room. Joins once, then reads the chat and the count every 3 s. */
+export function useLiveViewer(id: string) {
+  const [state, setState] = useState<ViewerState>({
+    phase: "loading",
+    stream: null,
+    comments: [],
+    reconnecting: false,
+    offline: false,
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const stream = await liveRepo.stream(id);
+        if (!alive) return;
+        if (stream.status === "scheduled" || stream.status === "preparing") {
+          setState({
+            phase: "upcoming",
+            stream,
+            comments: [],
+            reconnecting: false,
+            offline: false,
+          });
+          return;
+        }
+        if (stream.status !== "live") {
+          setState({
+            phase: "ended",
+            stream,
+            comments: [],
+            reconnecting: false,
+            offline: false,
+          });
+          return;
+        }
+        const [joined, page] = await Promise.all([
+          liveRepo.join(id),
+          liveRepo.comments(id).catch(() => ({ items: [] as LiveComment[] })),
+        ]);
+        if (!alive) return;
+        setState({
+          phase: "live",
+          stream: { ...stream, playback: joined.playback },
+          comments: page.items,
+          reconnecting: false,
+          offline: false,
+        });
+      } catch (error) {
+        if (!alive) return;
+        if (error instanceof ApiError && error.status === 410) {
+          setState((s) => ({ ...s, phase: "ended", reconnecting: false }));
+        } else if (error instanceof ApiError && error.status === 404) {
+          setState((s) => ({ ...s, phase: "unavailable" }));
+        } else {
+          setState((s) => ({
+            ...s,
+            phase: "error",
+            offline: !(error instanceof ApiError),
+          }));
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
+
+  const live = state.phase === "live";
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
+        ([stream, page]) => {
+          if (!alive) return;
+          setState((s) =>
+            stream.status === "live"
+              ? {
+                  ...s,
+                  stream: { ...stream, playback: s.stream?.playback },
+                  comments: page.items,
+                  reconnecting: false,
+                }
+              : { ...s, phase: "ended", stream, reconnecting: false },
+          );
+        },
+        (error: unknown) => {
+          if (!alive) return;
+          if (error instanceof ApiError && error.status === 410) {
+            setState((s) => ({ ...s, phase: "ended" }));
+          } else {
+            setState((s) => ({ ...s, reconnecting: true }));
+          }
+        },
+      );
+    }, ROOM_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, live]);
+
+  const retry = useCallback(() => {
+    setState((s) => ({ ...s, phase: "loading", reconnecting: false }));
+    setAttempt((n) => n + 1);
+  }, []);
+
+  // The post-block step: a blocked commenter's lines leave the chat at once
+  // and stay out of any read already on its way.
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
+  useOnBlockChange(({ username, blocked: on }) =>
+    setBlocked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(username);
+      else next.delete(username);
+      return next;
+    }),
+  );
+  const shown = useMemo(
+    () =>
+      blocked.size === 0
+        ? state
+        : {
+            ...state,
+            comments: state.comments.filter(
+              (c) => !blocked.has(c.author.username),
+            ),
+          },
+    [state, blocked],
+  );
+
+  const send = useCallback(
+    async (body: string) => {
+      const comment = await liveRepo.comment(id, body);
+      setState((s) => ({ ...s, comments: [...s.comments, comment] }));
+    },
+    [id],
+  );
+
+  const react = useCallback(
+    (kind: "heart" | "applause" | "fire") => {
+      void liveRepo.react(id, kind).catch(() => undefined);
+    },
+    [id],
+  );
+
+  const setFollow = useCallback(async (username: string, on: boolean) => {
+    setState((s) =>
+      s.stream ? { ...s, stream: { ...s.stream, followed: on } } : s,
+    );
+    try {
+      await (on ? followRepo.follow(username) : followRepo.unfollow(username));
+    } catch {
+      setState((s) =>
+        s.stream ? { ...s, stream: { ...s.stream, followed: !on } } : s,
+      );
+    }
+  }, []);
+
+  return { state: shown, retry, send, react, setFollow };
+}
+
+/** LV3: the host's own looks, the pinned look picker's choices. */
+export function useOwnLooks(username: string | null) {
+  const { state, reload } = useLoad<Post[]>(async () => {
+    if (!username) return [];
+    return (await profilesRepo.posts(username)).items;
+  }, username ?? "");
+  return { state, reload };
+}
+
+export interface GoLiveInput {
+  title: string;
+  lookPostId: string | null;
+  allowComments: boolean;
+}
+
+export type GoLiveFailure = "already_active" | "denied" | "failed";
+
+/** LV3: opens the stream, asks for the encoder address, then starts it. */
+export function useGoLive() {
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<GoLiveFailure | null>(null);
+  const start = useCallback(async (input: GoLiveInput) => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const stream = await liveRepo.create({
+        title: input.title.trim(),
+        look_post_id: input.lookPostId,
+        allow_comments: input.allowComments,
+      });
+      await liveRepo.ingest(stream.id);
+      await liveRepo.start(stream.id);
+      return stream;
+    } catch (error) {
+      setFailure(
+        error instanceof ApiError && error.code === "live_already_active"
+          ? "already_active"
+          : error instanceof ApiError && error.status === 403
+            ? "denied"
+            : "failed",
+      );
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { start, busy, failure, clear: () => setFailure(null) };
+}
+
+export interface BroadcastState {
+  phase: "loading" | "live" | "ended" | "unavailable" | "error";
+  stream: LiveStream | null;
+  comments: LiveComment[];
+  reconnecting: boolean;
+}
+
+/** LV4: the host's room: count, chat, slow mode and ending the stream. */
+export function useBroadcast(id: string) {
+  const [state, setState] = useState<BroadcastState>({
+    phase: "loading",
+    stream: null,
+    comments: [],
+    reconnecting: false,
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      liveRepo.stream(id),
+      liveRepo.comments(id).catch(() => ({ items: [] as LiveComment[] })),
+    ]).then(
+      ([stream, page]) => {
+        if (!alive) return;
+        setState({
+          phase: stream.status === "live" ? "live" : "ended",
+          stream,
+          comments: page.items,
+          reconnecting: false,
+        });
+      },
+      (error: unknown) => {
+        if (!alive) return;
+        setState((s) => ({
+          ...s,
+          phase:
+            error instanceof ApiError && error.status === 404
+              ? "unavailable"
+              : error instanceof ApiError && error.status === 410
+                ? "ended"
+                : "error",
+        }));
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
+
+  const live = state.phase === "live";
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
+        ([stream, page]) => {
+          if (alive)
+            setState((s) => ({
+              ...s,
+              stream,
+              comments: page.items,
+              reconnecting: false,
+            }));
+        },
+        () => alive && setState((s) => ({ ...s, reconnecting: true })),
+      );
+    }, ROOM_POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [id, live]);
+
+  const end = useCallback(async () => {
+    await liveRepo.end(id);
+    setState((s) => ({ ...s, phase: "ended" }));
+  }, [id]);
+
+  const retry = useCallback(() => {
+    setState((s) => ({ ...s, phase: "loading" }));
+    setAttempt((n) => n + 1);
+  }, []);
+  return { state, end, retry };
+}
+
+/** LV5: how the live went; rereads while the replay is being made. */
+export function useLiveSummary(id: string) {
+  const { state, update, reload } = useLoad<{
+    summary: LiveSummary;
+    stream: LiveStream | null;
+  }>(async () => {
+    const [summary, stream] = await Promise.all([
+      liveRepo.summary(id),
+      liveRepo.stream(id).catch(() => null),
+    ]);
+    return { summary, stream };
+  }, id);
+  const [posting, setPosting] = useState(false);
+  const [postFailed, setPostFailed] = useState(false);
+
+  const processing =
+    state.status === "ready" &&
+    state.data.summary.replay.state === "processing";
+  useEffect(() => {
+    if (!processing) return;
+    const timer = setInterval(() => {
+      liveRepo.summary(id).then(
+        (summary) => update((data) => ({ ...data, summary })),
+        () => undefined,
+      );
+    }, ROOM_POLL_MS);
+    return () => clearInterval(timer);
+  }, [id, processing, update]);
+
+  const post = useCallback(async (): Promise<boolean> => {
+    setPosting(true);
+    setPostFailed(false);
+    try {
+      await liveRepo.publishReplay(id);
+      const summary = await liveRepo.summary(id);
+      update((data) => ({ ...data, summary }));
+      return true;
+    } catch {
+      setPostFailed(true);
+      return false;
+    } finally {
+      setPosting(false);
+    }
+  }, [id, update]);
+
+  return { state, reload, post, posting, postFailed };
+}

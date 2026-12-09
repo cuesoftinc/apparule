@@ -1,0 +1,2344 @@
+{
+ "format": [
+  {
+   "minor": 4500000,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "₦45,000"
+  },
+  {
+   "minor": 245000000,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "₦2,450,000"
+  },
+  {
+   "minor": 8500,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "£85"
+  },
+  {
+   "minor": 4250,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "£42.50"
+  },
+  {
+   "minor": 12000,
+   "currency": "EUR",
+   "disambiguate": false,
+   "want": "€120"
+  },
+  {
+   "minor": 145050,
+   "currency": "EUR",
+   "disambiguate": false,
+   "want": "€1,450.50"
+  },
+  {
+   "minor": 8500,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "$85"
+  },
+  {
+   "minor": 8500,
+   "currency": "USD",
+   "disambiguate": true,
+   "want": "US$85"
+  },
+  {
+   "minor": 8500,
+   "currency": "CAD",
+   "disambiguate": false,
+   "want": "$85"
+  },
+  {
+   "minor": 8500,
+   "currency": "CAD",
+   "disambiguate": true,
+   "want": "CA$85"
+  },
+  {
+   "minor": 8500,
+   "currency": "AUD",
+   "disambiguate": true,
+   "want": "A$85"
+  },
+  {
+   "minor": 5,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "$0.05"
+  },
+  {
+   "minor": 0,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "£0"
+  },
+  {
+   "minor": -8500,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "−£85"
+  },
+  {
+   "minor": -4250,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "−$42.50"
+  },
+  {
+   "minor": 8500,
+   "currency": "GBP",
+   "disambiguate": true,
+   "want": "£85"
+  },
+  {
+   "minor": 4500000,
+   "currency": "NGN",
+   "disambiguate": true,
+   "want": "₦45,000"
+  },
+  {
+   "minor": 8500,
+   "currency": "usd",
+   "disambiguate": false,
+   "want": "$85"
+  },
+  {
+   "minor": 8500,
+   "currency": " gbp ",
+   "disambiguate": false,
+   "want": "£85"
+  },
+  {
+   "minor": 8550,
+   "currency": "XOF",
+   "disambiguate": false,
+   "want": "F CFA 8,550"
+  },
+  {
+   "minor": 420000,
+   "currency": "JPY",
+   "disambiguate": false,
+   "want": "¥420,000"
+  },
+  {
+   "minor": 420000,
+   "currency": "JPY",
+   "disambiguate": true,
+   "want": "JP¥420,000"
+  },
+  {
+   "minor": 950000,
+   "currency": "KRW",
+   "disambiguate": false,
+   "want": "₩950,000"
+  },
+  {
+   "minor": 65000,
+   "currency": "GHS",
+   "disambiguate": false,
+   "want": "GH₵650"
+  },
+  {
+   "minor": 1200000,
+   "currency": "KES",
+   "disambiguate": false,
+   "want": "Ksh 12,000"
+  },
+  {
+   "minor": 450000,
+   "currency": "ZAR",
+   "disambiguate": false,
+   "want": "R 4,500"
+  },
+  {
+   "minor": 45000,
+   "currency": "AED",
+   "disambiguate": false,
+   "want": "AED 450"
+  },
+  {
+   "minor": 8500,
+   "currency": "CHF",
+   "disambiguate": false,
+   "want": "CHF 85"
+  },
+  {
+   "minor": 1500,
+   "currency": "KWD",
+   "disambiguate": false,
+   "want": "KWD 1.500"
+  },
+  {
+   "minor": 1000,
+   "currency": "KWD",
+   "disambiguate": false,
+   "want": "KWD 1"
+  },
+  {
+   "minor": 1250,
+   "currency": "INR",
+   "disambiguate": false,
+   "want": "₹12.50"
+  },
+  {
+   "minor": 8500,
+   "currency": "SEK",
+   "disambiguate": false,
+   "want": "kr 85"
+  },
+  {
+   "minor": 8500,
+   "currency": "SEK",
+   "disambiguate": true,
+   "want": "SEK 85"
+  },
+  {
+   "minor": 8500,
+   "currency": "SGD",
+   "disambiguate": true,
+   "want": "S$85"
+  },
+  {
+   "minor": 8500,
+   "currency": "XYZ",
+   "disambiguate": false,
+   "want": "XYZ 85"
+  },
+  {
+   "minor": 123456789012,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "₦1,234,567,890.12"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "₦1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NGN",
+   "disambiguate": true,
+   "want": "₦1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "₦85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "NGN",
+   "disambiguate": true,
+   "want": "₦85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NGN",
+   "disambiguate": false,
+   "want": "−₦85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NGN",
+   "disambiguate": true,
+   "want": "−₦85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "GHS",
+   "disambiguate": false,
+   "want": "GH₵1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "GHS",
+   "disambiguate": true,
+   "want": "GH₵1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "GHS",
+   "disambiguate": false,
+   "want": "GH₵85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "GHS",
+   "disambiguate": true,
+   "want": "GH₵85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "GHS",
+   "disambiguate": false,
+   "want": "−GH₵85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "GHS",
+   "disambiguate": true,
+   "want": "−GH₵85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KES",
+   "disambiguate": false,
+   "want": "Ksh 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KES",
+   "disambiguate": true,
+   "want": "Ksh 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "KES",
+   "disambiguate": false,
+   "want": "Ksh 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "KES",
+   "disambiguate": true,
+   "want": "Ksh 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "KES",
+   "disambiguate": false,
+   "want": "−Ksh 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "KES",
+   "disambiguate": true,
+   "want": "−Ksh 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ZAR",
+   "disambiguate": false,
+   "want": "R 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ZAR",
+   "disambiguate": true,
+   "want": "R 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "ZAR",
+   "disambiguate": false,
+   "want": "R 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "ZAR",
+   "disambiguate": true,
+   "want": "R 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ZAR",
+   "disambiguate": false,
+   "want": "−R 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ZAR",
+   "disambiguate": true,
+   "want": "−R 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "XOF",
+   "disambiguate": false,
+   "want": "F CFA 123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "XOF",
+   "disambiguate": true,
+   "want": "F CFA 123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "XOF",
+   "disambiguate": true,
+   "want": "F CFA 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "XOF",
+   "disambiguate": false,
+   "want": "−F CFA 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "XOF",
+   "disambiguate": true,
+   "want": "−F CFA 8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "XAF",
+   "disambiguate": false,
+   "want": "FCFA 123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "XAF",
+   "disambiguate": true,
+   "want": "FCFA 123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "XAF",
+   "disambiguate": false,
+   "want": "FCFA 8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "XAF",
+   "disambiguate": true,
+   "want": "FCFA 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "XAF",
+   "disambiguate": false,
+   "want": "−FCFA 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "XAF",
+   "disambiguate": true,
+   "want": "−FCFA 8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "EGP",
+   "disambiguate": false,
+   "want": "E£1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "EGP",
+   "disambiguate": true,
+   "want": "E£1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "EGP",
+   "disambiguate": false,
+   "want": "E£85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "EGP",
+   "disambiguate": true,
+   "want": "E£85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "EGP",
+   "disambiguate": false,
+   "want": "−E£85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "EGP",
+   "disambiguate": true,
+   "want": "−E£85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MAD",
+   "disambiguate": false,
+   "want": "MAD 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MAD",
+   "disambiguate": true,
+   "want": "MAD 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "MAD",
+   "disambiguate": false,
+   "want": "MAD 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "MAD",
+   "disambiguate": true,
+   "want": "MAD 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MAD",
+   "disambiguate": false,
+   "want": "−MAD 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MAD",
+   "disambiguate": true,
+   "want": "−MAD 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TND",
+   "disambiguate": false,
+   "want": "TND 123,456.700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TND",
+   "disambiguate": true,
+   "want": "TND 123,456.700"
+  },
+  {
+   "minor": 8550,
+   "currency": "TND",
+   "disambiguate": false,
+   "want": "TND 8.550"
+  },
+  {
+   "minor": 8550,
+   "currency": "TND",
+   "disambiguate": true,
+   "want": "TND 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "TND",
+   "disambiguate": false,
+   "want": "−TND 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "TND",
+   "disambiguate": true,
+   "want": "−TND 8.550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "DZD",
+   "disambiguate": false,
+   "want": "DZD 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "DZD",
+   "disambiguate": true,
+   "want": "DZD 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "DZD",
+   "disambiguate": false,
+   "want": "DZD 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "DZD",
+   "disambiguate": true,
+   "want": "DZD 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "DZD",
+   "disambiguate": false,
+   "want": "−DZD 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "DZD",
+   "disambiguate": true,
+   "want": "−DZD 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ETB",
+   "disambiguate": false,
+   "want": "ETB 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ETB",
+   "disambiguate": true,
+   "want": "ETB 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "ETB",
+   "disambiguate": false,
+   "want": "ETB 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "ETB",
+   "disambiguate": true,
+   "want": "ETB 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ETB",
+   "disambiguate": false,
+   "want": "−ETB 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ETB",
+   "disambiguate": true,
+   "want": "−ETB 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TZS",
+   "disambiguate": false,
+   "want": "TSh 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TZS",
+   "disambiguate": true,
+   "want": "TSh 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "TZS",
+   "disambiguate": false,
+   "want": "TSh 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "TZS",
+   "disambiguate": true,
+   "want": "TSh 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TZS",
+   "disambiguate": false,
+   "want": "−TSh 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TZS",
+   "disambiguate": true,
+   "want": "−TSh 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "UGX",
+   "disambiguate": false,
+   "want": "USh 123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "UGX",
+   "disambiguate": true,
+   "want": "USh 123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "UGX",
+   "disambiguate": false,
+   "want": "USh 8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "UGX",
+   "disambiguate": true,
+   "want": "USh 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "UGX",
+   "disambiguate": false,
+   "want": "−USh 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "UGX",
+   "disambiguate": true,
+   "want": "−USh 8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "RWF",
+   "disambiguate": false,
+   "want": "RF 123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "RWF",
+   "disambiguate": true,
+   "want": "RF 123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "RWF",
+   "disambiguate": false,
+   "want": "RF 8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "RWF",
+   "disambiguate": true,
+   "want": "RF 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "RWF",
+   "disambiguate": false,
+   "want": "−RF 8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "RWF",
+   "disambiguate": true,
+   "want": "−RF 8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ZMW",
+   "disambiguate": false,
+   "want": "ZK 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ZMW",
+   "disambiguate": true,
+   "want": "ZK 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "ZMW",
+   "disambiguate": false,
+   "want": "ZK 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "ZMW",
+   "disambiguate": true,
+   "want": "ZK 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ZMW",
+   "disambiguate": false,
+   "want": "−ZK 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ZMW",
+   "disambiguate": true,
+   "want": "−ZK 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BWP",
+   "disambiguate": false,
+   "want": "P 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BWP",
+   "disambiguate": true,
+   "want": "P 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "BWP",
+   "disambiguate": false,
+   "want": "P 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "BWP",
+   "disambiguate": true,
+   "want": "P 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BWP",
+   "disambiguate": false,
+   "want": "−P 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BWP",
+   "disambiguate": true,
+   "want": "−P 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MUR",
+   "disambiguate": false,
+   "want": "Rs 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MUR",
+   "disambiguate": true,
+   "want": "MUR 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "MUR",
+   "disambiguate": false,
+   "want": "Rs 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "MUR",
+   "disambiguate": true,
+   "want": "MUR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MUR",
+   "disambiguate": false,
+   "want": "−Rs 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MUR",
+   "disambiguate": true,
+   "want": "−MUR 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "USD",
+   "disambiguate": true,
+   "want": "US$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "USD",
+   "disambiguate": true,
+   "want": "US$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "USD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "USD",
+   "disambiguate": true,
+   "want": "−US$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CAD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CAD",
+   "disambiguate": true,
+   "want": "CA$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "CAD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "CAD",
+   "disambiguate": true,
+   "want": "CA$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CAD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CAD",
+   "disambiguate": true,
+   "want": "−CA$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "AUD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "AUD",
+   "disambiguate": true,
+   "want": "A$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "AUD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "AUD",
+   "disambiguate": true,
+   "want": "A$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "AUD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "AUD",
+   "disambiguate": true,
+   "want": "−A$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NZD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NZD",
+   "disambiguate": true,
+   "want": "NZ$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "NZD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "NZD",
+   "disambiguate": true,
+   "want": "NZ$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NZD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NZD",
+   "disambiguate": true,
+   "want": "−NZ$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "£1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "GBP",
+   "disambiguate": true,
+   "want": "£1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "£85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "GBP",
+   "disambiguate": true,
+   "want": "£85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "GBP",
+   "disambiguate": false,
+   "want": "−£85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "GBP",
+   "disambiguate": true,
+   "want": "−£85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "EUR",
+   "disambiguate": false,
+   "want": "€1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "EUR",
+   "disambiguate": true,
+   "want": "€1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "EUR",
+   "disambiguate": false,
+   "want": "€85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "EUR",
+   "disambiguate": true,
+   "want": "€85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "EUR",
+   "disambiguate": false,
+   "want": "−€85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "EUR",
+   "disambiguate": true,
+   "want": "−€85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CHF",
+   "disambiguate": false,
+   "want": "CHF 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CHF",
+   "disambiguate": true,
+   "want": "CHF 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "CHF",
+   "disambiguate": false,
+   "want": "CHF 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "CHF",
+   "disambiguate": true,
+   "want": "CHF 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CHF",
+   "disambiguate": false,
+   "want": "−CHF 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CHF",
+   "disambiguate": true,
+   "want": "−CHF 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SEK",
+   "disambiguate": false,
+   "want": "kr 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SEK",
+   "disambiguate": true,
+   "want": "SEK 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "SEK",
+   "disambiguate": false,
+   "want": "kr 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "SEK",
+   "disambiguate": true,
+   "want": "SEK 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SEK",
+   "disambiguate": false,
+   "want": "−kr 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SEK",
+   "disambiguate": true,
+   "want": "−SEK 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NOK",
+   "disambiguate": false,
+   "want": "kr 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "NOK",
+   "disambiguate": true,
+   "want": "NOK 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "NOK",
+   "disambiguate": false,
+   "want": "kr 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "NOK",
+   "disambiguate": true,
+   "want": "NOK 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NOK",
+   "disambiguate": false,
+   "want": "−kr 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "NOK",
+   "disambiguate": true,
+   "want": "−NOK 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "DKK",
+   "disambiguate": false,
+   "want": "kr 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "DKK",
+   "disambiguate": true,
+   "want": "DKK 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "DKK",
+   "disambiguate": false,
+   "want": "kr 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "DKK",
+   "disambiguate": true,
+   "want": "DKK 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "DKK",
+   "disambiguate": false,
+   "want": "−kr 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "DKK",
+   "disambiguate": true,
+   "want": "−DKK 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PLN",
+   "disambiguate": false,
+   "want": "zł 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PLN",
+   "disambiguate": true,
+   "want": "zł 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "PLN",
+   "disambiguate": false,
+   "want": "zł 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "PLN",
+   "disambiguate": true,
+   "want": "zł 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PLN",
+   "disambiguate": false,
+   "want": "−zł 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PLN",
+   "disambiguate": true,
+   "want": "−zł 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CZK",
+   "disambiguate": false,
+   "want": "Kč 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CZK",
+   "disambiguate": true,
+   "want": "Kč 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "CZK",
+   "disambiguate": false,
+   "want": "Kč 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "CZK",
+   "disambiguate": true,
+   "want": "Kč 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CZK",
+   "disambiguate": false,
+   "want": "−Kč 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CZK",
+   "disambiguate": true,
+   "want": "−Kč 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "HUF",
+   "disambiguate": false,
+   "want": "Ft 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "HUF",
+   "disambiguate": true,
+   "want": "Ft 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "HUF",
+   "disambiguate": false,
+   "want": "Ft 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "HUF",
+   "disambiguate": true,
+   "want": "Ft 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "HUF",
+   "disambiguate": false,
+   "want": "−Ft 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "HUF",
+   "disambiguate": true,
+   "want": "−Ft 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "RON",
+   "disambiguate": false,
+   "want": "lei 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "RON",
+   "disambiguate": true,
+   "want": "lei 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "RON",
+   "disambiguate": false,
+   "want": "lei 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "RON",
+   "disambiguate": true,
+   "want": "lei 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "RON",
+   "disambiguate": false,
+   "want": "−lei 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "RON",
+   "disambiguate": true,
+   "want": "−lei 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TRY",
+   "disambiguate": false,
+   "want": "₺1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TRY",
+   "disambiguate": true,
+   "want": "₺1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "TRY",
+   "disambiguate": false,
+   "want": "₺85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "TRY",
+   "disambiguate": true,
+   "want": "₺85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TRY",
+   "disambiguate": false,
+   "want": "−₺85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TRY",
+   "disambiguate": true,
+   "want": "−₺85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MXN",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MXN",
+   "disambiguate": true,
+   "want": "MX$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "MXN",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "MXN",
+   "disambiguate": true,
+   "want": "MX$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MXN",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MXN",
+   "disambiguate": true,
+   "want": "−MX$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BRL",
+   "disambiguate": false,
+   "want": "R$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BRL",
+   "disambiguate": true,
+   "want": "R$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "BRL",
+   "disambiguate": false,
+   "want": "R$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "BRL",
+   "disambiguate": true,
+   "want": "R$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BRL",
+   "disambiguate": false,
+   "want": "−R$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BRL",
+   "disambiguate": true,
+   "want": "−R$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "AED",
+   "disambiguate": false,
+   "want": "AED 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "AED",
+   "disambiguate": true,
+   "want": "AED 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "AED",
+   "disambiguate": false,
+   "want": "AED 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "AED",
+   "disambiguate": true,
+   "want": "AED 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "AED",
+   "disambiguate": false,
+   "want": "−AED 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "AED",
+   "disambiguate": true,
+   "want": "−AED 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SAR",
+   "disambiguate": false,
+   "want": "SAR 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SAR",
+   "disambiguate": true,
+   "want": "SAR 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "SAR",
+   "disambiguate": false,
+   "want": "SAR 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "SAR",
+   "disambiguate": true,
+   "want": "SAR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SAR",
+   "disambiguate": false,
+   "want": "−SAR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SAR",
+   "disambiguate": true,
+   "want": "−SAR 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "QAR",
+   "disambiguate": false,
+   "want": "QAR 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "QAR",
+   "disambiguate": true,
+   "want": "QAR 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "QAR",
+   "disambiguate": false,
+   "want": "QAR 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "QAR",
+   "disambiguate": true,
+   "want": "QAR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "QAR",
+   "disambiguate": false,
+   "want": "−QAR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "QAR",
+   "disambiguate": true,
+   "want": "−QAR 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KWD",
+   "disambiguate": false,
+   "want": "KWD 123,456.700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KWD",
+   "disambiguate": true,
+   "want": "KWD 123,456.700"
+  },
+  {
+   "minor": 8550,
+   "currency": "KWD",
+   "disambiguate": false,
+   "want": "KWD 8.550"
+  },
+  {
+   "minor": 8550,
+   "currency": "KWD",
+   "disambiguate": true,
+   "want": "KWD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "KWD",
+   "disambiguate": false,
+   "want": "−KWD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "KWD",
+   "disambiguate": true,
+   "want": "−KWD 8.550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BHD",
+   "disambiguate": false,
+   "want": "BHD 123,456.700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BHD",
+   "disambiguate": true,
+   "want": "BHD 123,456.700"
+  },
+  {
+   "minor": 8550,
+   "currency": "BHD",
+   "disambiguate": false,
+   "want": "BHD 8.550"
+  },
+  {
+   "minor": 8550,
+   "currency": "BHD",
+   "disambiguate": true,
+   "want": "BHD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "BHD",
+   "disambiguate": false,
+   "want": "−BHD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "BHD",
+   "disambiguate": true,
+   "want": "−BHD 8.550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "OMR",
+   "disambiguate": false,
+   "want": "OMR 123,456.700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "OMR",
+   "disambiguate": true,
+   "want": "OMR 123,456.700"
+  },
+  {
+   "minor": 8550,
+   "currency": "OMR",
+   "disambiguate": false,
+   "want": "OMR 8.550"
+  },
+  {
+   "minor": 8550,
+   "currency": "OMR",
+   "disambiguate": true,
+   "want": "OMR 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "OMR",
+   "disambiguate": false,
+   "want": "−OMR 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "OMR",
+   "disambiguate": true,
+   "want": "−OMR 8.550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "JOD",
+   "disambiguate": false,
+   "want": "JOD 123,456.700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "JOD",
+   "disambiguate": true,
+   "want": "JOD 123,456.700"
+  },
+  {
+   "minor": 8550,
+   "currency": "JOD",
+   "disambiguate": false,
+   "want": "JOD 8.550"
+  },
+  {
+   "minor": 8550,
+   "currency": "JOD",
+   "disambiguate": true,
+   "want": "JOD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "JOD",
+   "disambiguate": false,
+   "want": "−JOD 8.550"
+  },
+  {
+   "minor": -8550,
+   "currency": "JOD",
+   "disambiguate": true,
+   "want": "−JOD 8.550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ILS",
+   "disambiguate": false,
+   "want": "₪1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "ILS",
+   "disambiguate": true,
+   "want": "₪1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "ILS",
+   "disambiguate": false,
+   "want": "₪85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "ILS",
+   "disambiguate": true,
+   "want": "₪85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ILS",
+   "disambiguate": false,
+   "want": "−₪85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "ILS",
+   "disambiguate": true,
+   "want": "−₪85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "JPY",
+   "disambiguate": false,
+   "want": "¥123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "JPY",
+   "disambiguate": true,
+   "want": "JP¥123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "JPY",
+   "disambiguate": false,
+   "want": "¥8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "JPY",
+   "disambiguate": true,
+   "want": "JP¥8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "JPY",
+   "disambiguate": false,
+   "want": "−¥8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "JPY",
+   "disambiguate": true,
+   "want": "−JP¥8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KRW",
+   "disambiguate": false,
+   "want": "₩123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "KRW",
+   "disambiguate": true,
+   "want": "₩123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "KRW",
+   "disambiguate": false,
+   "want": "₩8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "KRW",
+   "disambiguate": true,
+   "want": "₩8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "KRW",
+   "disambiguate": false,
+   "want": "−₩8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "KRW",
+   "disambiguate": true,
+   "want": "−₩8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CNY",
+   "disambiguate": false,
+   "want": "¥1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "CNY",
+   "disambiguate": true,
+   "want": "CN¥1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "CNY",
+   "disambiguate": false,
+   "want": "¥85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "CNY",
+   "disambiguate": true,
+   "want": "CN¥85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CNY",
+   "disambiguate": false,
+   "want": "−¥85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "CNY",
+   "disambiguate": true,
+   "want": "−CN¥85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "INR",
+   "disambiguate": false,
+   "want": "₹1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "INR",
+   "disambiguate": true,
+   "want": "₹1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "INR",
+   "disambiguate": false,
+   "want": "₹85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "INR",
+   "disambiguate": true,
+   "want": "₹85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "INR",
+   "disambiguate": false,
+   "want": "−₹85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "INR",
+   "disambiguate": true,
+   "want": "−₹85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "HKD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "HKD",
+   "disambiguate": true,
+   "want": "HK$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "HKD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "HKD",
+   "disambiguate": true,
+   "want": "HK$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "HKD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "HKD",
+   "disambiguate": true,
+   "want": "−HK$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SGD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "SGD",
+   "disambiguate": true,
+   "want": "S$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "SGD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "SGD",
+   "disambiguate": true,
+   "want": "S$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SGD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "SGD",
+   "disambiguate": true,
+   "want": "−S$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TWD",
+   "disambiguate": false,
+   "want": "$1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "TWD",
+   "disambiguate": true,
+   "want": "NT$1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "TWD",
+   "disambiguate": false,
+   "want": "$85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "TWD",
+   "disambiguate": true,
+   "want": "NT$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TWD",
+   "disambiguate": false,
+   "want": "−$85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "TWD",
+   "disambiguate": true,
+   "want": "−NT$85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "THB",
+   "disambiguate": false,
+   "want": "฿1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "THB",
+   "disambiguate": true,
+   "want": "฿1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "THB",
+   "disambiguate": false,
+   "want": "฿85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "THB",
+   "disambiguate": true,
+   "want": "฿85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "THB",
+   "disambiguate": false,
+   "want": "−฿85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "THB",
+   "disambiguate": true,
+   "want": "−฿85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "IDR",
+   "disambiguate": false,
+   "want": "Rp 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "IDR",
+   "disambiguate": true,
+   "want": "Rp 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "IDR",
+   "disambiguate": false,
+   "want": "Rp 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "IDR",
+   "disambiguate": true,
+   "want": "Rp 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "IDR",
+   "disambiguate": false,
+   "want": "−Rp 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "IDR",
+   "disambiguate": true,
+   "want": "−Rp 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MYR",
+   "disambiguate": false,
+   "want": "RM 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "MYR",
+   "disambiguate": true,
+   "want": "RM 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "MYR",
+   "disambiguate": false,
+   "want": "RM 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "MYR",
+   "disambiguate": true,
+   "want": "RM 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MYR",
+   "disambiguate": false,
+   "want": "−RM 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "MYR",
+   "disambiguate": true,
+   "want": "−RM 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PHP",
+   "disambiguate": false,
+   "want": "₱1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PHP",
+   "disambiguate": true,
+   "want": "₱1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "PHP",
+   "disambiguate": false,
+   "want": "₱85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "PHP",
+   "disambiguate": true,
+   "want": "₱85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PHP",
+   "disambiguate": false,
+   "want": "−₱85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PHP",
+   "disambiguate": true,
+   "want": "−₱85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "VND",
+   "disambiguate": false,
+   "want": "₫123,456,700"
+  },
+  {
+   "minor": 123456700,
+   "currency": "VND",
+   "disambiguate": true,
+   "want": "₫123,456,700"
+  },
+  {
+   "minor": 8550,
+   "currency": "VND",
+   "disambiguate": false,
+   "want": "₫8,550"
+  },
+  {
+   "minor": 8550,
+   "currency": "VND",
+   "disambiguate": true,
+   "want": "₫8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "VND",
+   "disambiguate": false,
+   "want": "−₫8,550"
+  },
+  {
+   "minor": -8550,
+   "currency": "VND",
+   "disambiguate": true,
+   "want": "−₫8,550"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PKR",
+   "disambiguate": false,
+   "want": "Rs 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "PKR",
+   "disambiguate": true,
+   "want": "PKR 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "PKR",
+   "disambiguate": false,
+   "want": "Rs 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "PKR",
+   "disambiguate": true,
+   "want": "PKR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PKR",
+   "disambiguate": false,
+   "want": "−Rs 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "PKR",
+   "disambiguate": true,
+   "want": "−PKR 85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BDT",
+   "disambiguate": false,
+   "want": "৳1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "BDT",
+   "disambiguate": true,
+   "want": "৳1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "BDT",
+   "disambiguate": false,
+   "want": "৳85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "BDT",
+   "disambiguate": true,
+   "want": "৳85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BDT",
+   "disambiguate": false,
+   "want": "−৳85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "BDT",
+   "disambiguate": true,
+   "want": "−৳85.50"
+  },
+  {
+   "minor": 123456700,
+   "currency": "LKR",
+   "disambiguate": false,
+   "want": "Rs 1,234,567"
+  },
+  {
+   "minor": 123456700,
+   "currency": "LKR",
+   "disambiguate": true,
+   "want": "LKR 1,234,567"
+  },
+  {
+   "minor": 8550,
+   "currency": "LKR",
+   "disambiguate": false,
+   "want": "Rs 85.50"
+  },
+  {
+   "minor": 8550,
+   "currency": "LKR",
+   "disambiguate": true,
+   "want": "LKR 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "LKR",
+   "disambiguate": false,
+   "want": "−Rs 85.50"
+  },
+  {
+   "minor": -8550,
+   "currency": "LKR",
+   "disambiguate": true,
+   "want": "−LKR 85.50"
+  }
+ ],
+ "clash": [
+  {
+   "currencies": [
+    "USD",
+    "CAD"
+   ],
+   "want": true
+  },
+  {
+   "currencies": [
+    "USD",
+    "USD"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [
+    "USD",
+    "GBP",
+    "EUR"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [
+    "AUD",
+    "usd",
+    "NGN"
+   ],
+   "want": true
+  },
+  {
+   "currencies": [
+    "JPY",
+    "CNY"
+   ],
+   "want": true
+  },
+  {
+   "currencies": [
+    "JPY",
+    "KRW"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [
+    "SEK",
+    "NOK"
+   ],
+   "want": true
+  },
+  {
+   "currencies": [
+    "NGN",
+    "KES",
+    "ZAR"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [
+    "XYZ",
+    "USD"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [
+    "JPY"
+   ],
+   "want": false
+  },
+  {
+   "currencies": [],
+   "want": false
+  }
+ ]
+}

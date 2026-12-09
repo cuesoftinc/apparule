@@ -1,0 +1,444 @@
+"use client";
+
+// Event (LV6): the detail pane. Variants: Live (Watch Live), Ended (Watch
+// Replay), Cancelled (the banner); Loading, Error and No Access draw their own
+// frames. The primary action sits at the foot of the pane.
+import clsx from "clsx";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Bell,
+  Calendar,
+  CalendarDays,
+  ChevronLeft,
+  CircleAlert,
+  Ellipsis,
+  MapPin,
+  Users,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Avatar } from "@/components/ui/Avatar";
+import { Button } from "@/components/ui/Button";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
+import { useToasts } from "@/components/dashboard/toast-context";
+import type { Load } from "@/controllers/use-live";
+import { formatCount } from "@/lib/format";
+import type { EventItem, RsvpState } from "@/models/entities/live";
+import { downloadEventIcs } from "./event-calendar";
+import {
+  eventPhase,
+  eventPlace,
+  formatClockExact,
+  formatDayYear,
+  type EventPhase,
+} from "./live-format";
+import { DateBlock } from "./live-parts";
+
+const EVENTS_HOME = "/dashboard/events";
+
+const FOOT =
+  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-colors duration-120 ease-standard motion-reduce:transition-none";
+
+/** Interested and Going: one tap answers, a second tap clears. */
+export function RsvpChips({
+  event,
+  onRsvp,
+}: {
+  event: EventItem;
+  onRsvp: (event: EventItem, next: RsvpState) => void;
+}) {
+  const mine = event.my_rsvp?.state;
+  return (
+    <div role="group" aria-label="Your answer" className="flex gap-2">
+      <ChoiceChip
+        label="Interested"
+        selected={mine === "interested"}
+        onClick={() => onRsvp(event, "interested")}
+      />
+      <ChoiceChip
+        label="Going"
+        selected={mine === "going"}
+        onClick={() => onRsvp(event, "going")}
+      />
+    </div>
+  );
+}
+
+function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="tnum flex items-center gap-3 text-body text-text-2">
+      <span className="shrink-0">{icon}</span>
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
+
+function Banner({
+  tone,
+  title,
+  body,
+}: {
+  tone: "accent" | "error";
+  title: string;
+  body: string;
+}) {
+  return (
+    <div
+      role="status"
+      data-testid="event-banner"
+      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
+    >
+      {tone === "error" ? (
+        <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
+      ) : (
+        <Bell size={22} className="shrink-0 text-accent" aria-hidden />
+      )}
+      <div className="min-w-0">
+        <p className="text-body font-semibold text-text">{title}</p>
+        <p className="text-caption text-text-2">{body}</p>
+      </div>
+    </div>
+  );
+}
+
+function PaneHeader({ title }: { title: string }) {
+  return (
+    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4">
+      <Link
+        href={EVENTS_HOME}
+        aria-label="Back to events"
+        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      >
+        <ChevronLeft size={24} aria-hidden />
+      </Link>
+      <h1 className="text-body-lg font-bold text-text">{title}</h1>
+      <span />
+    </header>
+  );
+}
+
+export function EventDetailSkeleton() {
+  return (
+    <div data-testid="event-skeleton" className="flex min-h-screen flex-col">
+      <Skeleton kind="media" className="h-[220px] rounded-t-[32px]" />
+      <div className="flex flex-1 flex-col px-4 pt-5">
+        <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
+        <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
+        <div className="mt-6 md:mb-14 md:mt-auto">
+          <Button kind="tonal" className="h-[52px] w-full" disabled>
+            Add to Calendar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function infoLines(event: EventItem, phase: EventPhase) {
+  const day = formatDayYear(event.starts_at, event.timezone);
+  const when =
+    phase === "live"
+      ? `Live now · Started ${formatClockExact(event.live?.started_at ?? event.starts_at, event.timezone)}`
+      : phase === "ended"
+        ? `${day} · Ended ${formatClockExact(event.ends_at, event.timezone)}`
+        : `${day} · ${formatClockExact(event.starts_at, event.timezone)}`;
+  const people =
+    phase === "live"
+      ? `${formatCount(event.going_count)} going · ${formatCount(event.live?.viewers ?? 0)} watching`
+      : phase === "ended"
+        ? `${formatCount(event.going_count)} went`
+        : phase === "cancelled"
+          ? `${formatCount(event.going_count)} had said going`
+          : `${formatCount(event.going_count)} going · ${formatCount(event.interested_count)} interested`;
+  return { when, people };
+}
+
+function EventBody({
+  event,
+  onRsvp,
+  onFollow,
+  failure,
+}: {
+  event: EventItem;
+  onRsvp: (event: EventItem, next: RsvpState) => void;
+  onFollow: (event: EventItem, on: boolean) => void;
+  failure: string | null;
+}) {
+  const { showToast } = useToasts();
+  const router = useRouter();
+  const [reporting, setReporting] = useState(false);
+  const phase = eventPhase(event);
+  const { when, people } = infoLines(event, phase);
+  const city = event.venue?.city ?? "Online";
+  return (
+    <article
+      data-testid="event-detail"
+      data-phase={phase}
+      className="flex min-h-screen flex-col"
+    >
+      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised">
+        {event.cover_url ? (
+          <Image
+            src={event.cover_url}
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 820px"
+            className="object-cover"
+          />
+        ) : null}
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-scrim/40 to-transparent"
+        />
+        <Link
+          href={EVENTS_HOME}
+          aria-label="Back to events"
+          className="absolute left-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+        >
+          <ChevronLeft size={24} aria-hidden />
+        </Link>
+        {event.is_host ? null : (
+          <button
+            type="button"
+            aria-label="More"
+            onClick={() => setReporting(true)}
+            className="absolute right-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          >
+            <Ellipsis size={24} aria-hidden />
+          </button>
+        )}
+      </div>
+      {reporting ? (
+        <ReportDialog
+          open
+          onOpenChange={setReporting}
+          subject={{ kind: "event", id: event.id }}
+          blockTarget={{
+            username: event.host.username,
+            name: event.host.display_name,
+            avatarUrl: event.host.avatar_url,
+          }}
+          // A blocked host's event reads as unavailable, so the page leaves.
+          onBlocked={() => router.push(EVENTS_HOME)}
+        />
+      ) : null}
+      <div className="flex flex-1 flex-col px-4 pt-5">
+        <div className="flex items-center gap-4">
+          <DateBlock
+            iso={event.starts_at}
+            timeZone={event.timezone}
+            className="w-11"
+          />
+          <div className="min-w-0">
+            <h1 className="font-display text-[26px] font-bold leading-8 text-text">
+              {event.title}
+            </h1>
+            <p className="text-body-lg text-text-2">
+              Hosted by {event.host.display_name}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-col gap-3">
+          <InfoRow icon={<CalendarDays size={18} aria-hidden />}>
+            {when}
+          </InfoRow>
+          <InfoRow icon={<MapPin size={18} aria-hidden />}>
+            {eventPlace(event)}
+          </InfoRow>
+          <InfoRow icon={<Users size={18} aria-hidden />}>{people}</InfoRow>
+        </div>
+        {phase === "upcoming" ? (
+          <div className="mt-4">
+            <RsvpChips event={event} onRsvp={onRsvp} />
+            {failure ? (
+              <p role="alert" className="mt-2 text-caption text-error">
+                {failure}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {phase === "live" ? (
+          <Banner
+            tone="accent"
+            title="Live now"
+            body={`${formatCount(event.live?.viewers ?? 0)} people are watching the runway show.`}
+          />
+        ) : null}
+        {phase === "ended" ? (
+          <Banner
+            tone="accent"
+            title="This event has ended"
+            body="Watch the replay or see who went."
+          />
+        ) : null}
+        {phase === "cancelled" ? (
+          <Banner
+            tone="error"
+            title="This event was cancelled"
+            body={`${event.host.display_name} cancelled it. Everyone who said Going was told.`}
+          />
+        ) : null}
+        <h2 className="mt-8 text-body font-semibold text-text">About</h2>
+        <p className="mt-4 text-body-lg text-text">{event.description}</p>
+        <div className="mt-4 flex items-center gap-3">
+          <Avatar
+            size={44}
+            name={event.host.display_name}
+            src={event.host.avatar_url}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-body font-bold text-text">
+              {event.host.display_name}
+            </p>
+            <p className="text-caption text-text-2">Host · {city}</p>
+          </div>
+          {event.is_host ? (
+            <Link
+              href={`${EVENTS_HOME}/${event.id}/attendees`}
+              className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            >
+              Guest List
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-pressed={event.host_followed}
+              onClick={() => onFollow(event, !event.host_followed)}
+              className={clsx(
+                "inline-flex h-9 cursor-pointer items-center rounded-pill border px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                event.host_followed
+                  ? "border-transparent bg-raised text-text hover:bg-hover active:bg-pressed"
+                  : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
+              )}
+            >
+              {event.host_followed ? "Following" : "Follow"}
+            </button>
+          )}
+        </div>
+        <div className="mt-6 pb-28 md:mt-auto md:pb-14 md:pt-6">
+          {phase === "live" && event.live ? (
+            <Link
+              href={`/dashboard/live/${event.live.stream_id}`}
+              className={clsx(
+                FOOT,
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+              )}
+            >
+              Watch Live
+            </Link>
+          ) : phase === "ended" ? (
+            <Link
+              href="/dashboard/live?show=replays"
+              className={clsx(
+                FOOT,
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+              )}
+            >
+              Watch Replay
+            </Link>
+          ) : phase === "cancelled" ? (
+            <Link
+              href={EVENTS_HOME}
+              className={clsx(
+                FOOT,
+                "bg-raised text-text hover:bg-hover active:bg-pressed",
+              )}
+            >
+              Find Other Events
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                downloadEventIcs(event);
+                showToast({
+                  kind: "success",
+                  message: "Added to your calendar",
+                });
+              }}
+              className={clsx(
+                FOOT,
+                "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed",
+              )}
+            >
+              Add to Calendar
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function EventDetail({
+  state,
+  onRetry,
+  onRsvp,
+  onFollow,
+  failure,
+}: {
+  state: Load<EventItem | null>;
+  onRetry: () => void;
+  onRsvp: (event: EventItem, next: RsvpState) => void;
+  onFollow: (event: EventItem, on: boolean) => void;
+  failure: string | null;
+}) {
+  if (state.status === "loading") return <EventDetailSkeleton />;
+  if (state.status === "error") {
+    return (
+      <div
+        data-testid="event-detail"
+        data-state="error"
+        className="flex min-h-screen flex-col"
+      >
+        <PaneHeader title="Event" />
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind={state.offline ? "offline" : "error"}
+          className="my-auto"
+          title="Couldn't load this event"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={onRetry}
+        />
+      </div>
+    );
+  }
+  if (state.status === "denied" || !state.data) {
+    return (
+      <div
+        data-testid="event-detail"
+        data-state="denied"
+        className="flex min-h-screen flex-col"
+      >
+        <PaneHeader title="Event" />
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="denied"
+          icon={Calendar}
+          className="my-auto"
+          title="This event isn't available"
+          body="It may have been removed, or it is not shared with you."
+          actionLabel="Browse Events"
+          actionHref={EVENTS_HOME}
+        />
+      </div>
+    );
+  }
+  return (
+    <EventBody
+      event={state.data}
+      onRsvp={onRsvp}
+      onFollow={onFollow}
+      failure={failure}
+    />
+  );
+}

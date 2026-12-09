@@ -40,7 +40,8 @@ Rules:
   action, after two reminders — protects designer payout from ghosting
   **[Decided, A-7]**.
 - **Dispute window** ends at delivery confirmation; disputes freeze payout
-  and open a support thread (routes to `clients.cuesoft.io` when live).
+  and open a support thread (either party reaches us through the support
+  page, `/support`).
 - **Escrow never waits forever [Decided]**: `paid` with no `in_progress`
   within **14 days** auto-refunds (system transition; designer notified +
   strike recorded); an order past `due_at + 14 days` without `shipped`
@@ -102,5 +103,7 @@ email mirrors only money events (paid, payout, refund) **[Proposed]**.
 Each request carries one message thread (SOC-005), open from `requested`
 until 30 days after terminal state. Attachments: images only (reference
 photos, progress shots). No payment links in threads (anti-fee-evasion +
-safety); the pay CTA is only ever the order's own payment box. Full DMs
-outside orders remain out of scope (SOC-010).
+safety); the pay CTA is only ever the order's own payment box. On the phone
+the thread is a row of kind Order in the Messages Inbox, next to direct
+conversations (D71, C43), and keeps its own tables and endpoints; full DMs
+outside orders are SOC-010 (Phase 8).

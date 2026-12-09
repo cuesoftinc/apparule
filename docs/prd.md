@@ -55,7 +55,7 @@ measurement entry must be touch-friendly and responsive. **[PRD §5]**
 | ID | Requirement | Notes |
 | --- | --- | --- |
 | ECO-AUTH | All login/session management via `account.cuesoft.io` *(X-1 hardened: in-app Google-only sign-in handled by `api/common` now; facade later)* | Not blocking (D1 demoted). **[PRD §4.2]** |
-| ECO-SUPPORT | Route active users needing help to `clients.cuesoft.io` | Link-out only in v1. |
+| ECO-SUPPORT | Route active users needing help to the Apparule support page (`/support`: email and phone) | Link-out only in v1. |
 | ECO-ANALYTICS | Track "Demo Starts" and "GitHub Clicks" via the monitoring service | Depends on the monitoring service exposing a generic event-ingestion API (cross-repo dependency D2, the monitoring service currently has none). |
 
 ### 3.3 Implied platform requirements **[Proposed]**
@@ -153,3 +153,60 @@ primary social surface; all products converge on this three-surface parity).
   launch; designer verification (KYC for payouts).
 - Docs platform **[Specified]**: product docs on GitBook (Git-synced from
   this `docs/` folder); API reference via Scalar from OpenAPI.
+
+---
+
+## 10. Scope expansion, the full social set (2026-12-04, ruling C38) **[Specified, not built]**
+
+Apparule is **primarily a social media app for fashion** (C28, C38). Beyond follows, the home feed, likes, saves, comments, explore, in-app
+notifications and order threads (features.md Phases 3 and 4), the product carries stories, short video, direct messages, live and events, and
+self-serve ads. The code has none of this yet; build starts after the new-design apps are on the owner's phones (C35) and the measurement lanes close.
+
+| Persona | Job-to-be-done | Surface |
+| --- | --- | --- |
+| Fashion fans | Watch looks and runway walks, follow designers, message people, go to a show | Home, Reels, Discover (Runways and events), Messages |
+| Creators (any account, designers for Reels) | Share a story, post a Reel, host a live show, announce an event | Story Creator, Reel Creator, Go Live, Event Create |
+| Designers and brands | Promote a look or a story to people who would like it, in any currency, and see the result | Ads Manager, Boost Sheet |
+| Staff (moderators) | Review reports, ads and appeals, cut a live stream | Moderation queue |
+
+### 10.1 Requirements
+
+| ID | Requirement | Priority | Acceptance |
+| --- | --- | --- | --- |
+| SOC-010 | Direct messages: one-to-one and group (2 to 32), open to any account, Requests folder, order threads in the same Inbox | Must | A first message from a non-follower lands in Requests with no push; a blocked pair gets the same `messaging_unavailable` as any refusal; text 1000 characters, one image per message; delete for everyone leaves a tombstone |
+| SOC-011 | Stories: photo or 15-second video, 24 hours, tray on the feed, viewer, creator, replies as messages | Must | An item is invisible the second it expires and purged within an hour; only the author sees viewers; 30 a day |
+| SOC-012 | Short video: Reels in the feed and a full-screen tab | Must | 3 to 90 seconds, gated, transcoded to HLS, hidden until ready; likes, comments, saves, "Request this look" work as on a post |
+| SOC-013 | Live runway streams | Must | A designer of 18 and over streams up to 4 hours; frames are checked every 10 seconds and an unsafe frame cuts the stream; viewers chat and send hearts |
+| SOC-014 | Events and fashion weeks | Must | Free events with RSVP, reminders, calendar file and share link; fashion weeks entered by staff (empty until the research lands) |
+| SOC-015 | In-feed ads: promoted posts and story ads | Must | Fixed price per 1,000, labelled Sponsored, capped at 3 a day per viewer in the feed and 2 in stories, never to under-18s, hide and report on every ad |
+| SOC-016 | Ads manager: budget, audience, dates, billing in any currency (C37), reports, receipts | Must | Pay after approval, refund the unspent remainder within one business day, Paystack for its currencies and Stripe for the rest |
+| SOC-017 | Trust and safety for all of it | Must | Reports on every new subject, evidence hold of 30 days, minors rules, DM abuse limits, ad review ([flows/trust-safety.md](flows/trust-safety.md)) |
+
+Surfaces: [pages.md](pages.md) Part D. Features by phase: [features.md](features.md) Phases 6 to 10. Flows: [flows/ads.md](flows/ads.md), [flows/trust-safety.md](flows/trust-safety.md).
+
+### 10.2 Compliance and safety additions
+
+| Concern | Requirement |
+| --- | --- |
+| Minors | Accounts of 13 to 17 (13+ with a parent's consent) are never served an ad, post stories to followers only, receive messages only from people they follow or other minors, cannot host live and carry no location on anything they create (flows/trust-safety.md §3) |
+| Direct messages | Encrypted in transit and at rest, not end to end, so a report can carry the reported messages; never logged; staff read a message only through a 30-day evidence hold |
+| Advertising | Targeting uses only what the product holds (region, interests from likes and follows, followers, age 18 and over); never the vault, measurements or orders; no third-party networks or uploaded lists (00-PROJECT) |
+| Accuracy disclaimer | An ad may not claim a guaranteed or perfect fit; measurements are estimates (§6) |
+| Fashion-only | Stories, Reels, live frames and ad creatives pass the upload gate (C25) |
+
+### 10.3 Success metrics (baseline-gathering, as §7)
+
+| Metric | Source |
+| --- | --- |
+| Story views, Reel qualifying views, live peak viewers | the counters of data-model.md §7.7 |
+| Conversations started, request accept rate | `common` |
+| RSVPs going, events with a live stream | `common` |
+| Campaigns approved, impressions, click-through, spend by currency | `AD_ROLLUP` and the ledger |
+
+### 10.4 Open questions (owner-only)
+
+1. Tax on ad sales (receipts carry none, D76).
+2. Stripe keys for non-Paystack currencies (C37); Stripe-only currencies answer "not available" until then.
+3. A music library for Reels (none in the first release, D68).
+4. Paid event tickets (events are free, D74).
+5. The fashion-weeks research (`~/Code/handoff/apparule/research/`, absent on 4 Dec 2026): the hub ships empty.

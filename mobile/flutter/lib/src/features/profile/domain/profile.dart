@@ -55,6 +55,21 @@ abstract class PrivacyPrefs with _$PrivacyPrefs {
   }) = _PrivacyPrefs;
 }
 
+/// How the account signs in, as the API's `sign_in_method` names it.
+enum SignInMethod {
+  emailCode,
+  google,
+  apple;
+
+  /// Null for a value the API does not name.
+  static SignInMethod? fromWire(Object? value) => switch (value) {
+    'email' => SignInMethod.emailCode,
+    'google' => SignInMethod.google,
+    'apple' => SignInMethod.apple,
+    _ => null,
+  };
+}
+
 /// The signed-in account (C9 own / B7 settings) — the web `Account`
 /// entity's mobile shape. Designer/monetization state deliberately lives
 /// in the earnings feature's repository (C13/C14 domain), not here —
@@ -76,5 +91,8 @@ abstract class Profile with _$Profile {
 
     /// A-10 manual-entry field set; null → the chooser interposes.
     MeasurementTemplate? measurementTemplate,
+
+    /// Null when the API does not say how the account signs in.
+    SignInMethod? signInMethod,
   }) = _Profile;
 }

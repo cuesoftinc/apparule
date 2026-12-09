@@ -9,7 +9,7 @@ export interface ProfileLocation {
 }
 
 export interface ConsentRecord {
-  document: "tos" | "privacy";
+  document: "tos" | "privacy" | "capture";
   version: string;
   accepted_at: string;
 }
@@ -22,8 +22,53 @@ export interface ConsentRecord {
 export interface NotificationPrefs {
   quotes: boolean;
   order_status: boolean;
-  social: boolean;
   payouts: boolean;
+  likes: boolean;
+  comments: boolean;
+  new_followers: boolean;
+  messages: boolean;
+  live_started: boolean;
+  event_reminders: boolean;
+  ads_and_offers: boolean;
+}
+
+/**
+ * Privacy toggles (C-rulings 6 Nov 2026): both off until switched on, both
+ * withdrawable. Carried on the account the way notification_prefs is.
+ */
+export interface PrivacyPrefs {
+  model_training: boolean;
+  share_links: boolean;
+}
+
+/**
+ * Where a 13 to 17 account's approval stands. Until `state` is `approved` the
+ * account is held: it sees only Parent Approval, and the API refuses the rest.
+ */
+export interface ParentConsent {
+  state: "pending" | "approved" | "declined";
+  /** The newest link's address and send time; null when none was sent. */
+  parent_email: string | null;
+  sent_at: string | null;
+  /** The newest link's expiry; `expired` once it no longer works. */
+  expires_at: string | null;
+  expired: boolean;
+  /** Who declined; once set, a new link goes only to that address. */
+  declined_by?: string | null;
+}
+
+/** The parent or guardian's answer from the link. */
+export type ConsentDecision = "approve" | "decline" | "withdraw";
+
+/** The parent or guardian's page (POST /parent-consent/open). */
+export interface ParentConsentLink {
+  state: "pending" | "approved" | "declined" | "expired" | "replaced";
+  child: { display_name: string; username: string };
+  expires_at: string;
+  decided_at: string | null;
+  /** What approving lets the child do. */
+  allows: string[];
+  product: { name: string; maker: string };
 }
 
 export interface Account {
@@ -33,12 +78,27 @@ export interface Account {
   /** unique (case-insensitive), 3-30 chars [a-z0-9._]; rename max 1x/30d */
   username: string;
   display_name: string;
+  /** At most 300 characters (api.md PATCH /me); absent on older mocks. */
+  bio?: string;
+  /** How the account signs in; absent on older mocks. */
+  sign_in_method?: "google" | "apple" | "email";
+  /** Set by the staff action restrict_messaging (data-model.md §2); null or absent when free. */
+  messaging_restricted_until?: string | null;
+  /** Set by PUT /me/age-band; null until answered; absent on older mocks. */
+  age_band?: "13_17" | "18_plus" | null;
+  /**
+   * A 13 to 17 account's parent or guardian approval (api.md parent
+   * consent); null or absent for every other account.
+   */
+  parent_consent?: ParentConsent | null;
   avatar_url: string | null;
   profile_location: ProfileLocation | null;
   deletion_state: "active" | "deletion_pending";
   designer: {
     enabled: boolean;
     kyc_complete: boolean;
+    /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
+    payouts_available?: boolean;
   };
   /** Staff flag gates the B7a moderation queue (A-6). W3 mock-ahead addition. */
   is_staff: boolean;
@@ -50,6 +110,14 @@ export interface Account {
    */
   measurement_template: MeasurementTemplate | null;
   notification_prefs: NotificationPrefs;
+  privacy_prefs: PrivacyPrefs;
   consent: ConsentRecord[];
   created_at: string;
+}
+
+/** Whether the API pays this account out: false means no payout setup is offered anywhere. */
+export function payoutsAvailable(
+  account: Pick<Account, "designer"> | null | undefined,
+): boolean {
+  return account?.designer.payouts_available !== false;
 }

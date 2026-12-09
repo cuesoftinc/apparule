@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -42,7 +43,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, repository.ErrConflict):
 		writeError(w, http.StatusConflict, "conflict", "That already exists", nil)
 	default:
-		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
+		route, path := middleware.RouteOf(r)
+		slog.ErrorContext(r.Context(), "request failed", "route", route, "path", path, "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong", nil)
 	}
 }
@@ -67,12 +69,13 @@ func paging(r *http.Request) service.Paging {
 	return service.Paging{Offset: service.DecodeOffset(r.URL.Query().Get("cursor")), Limit: min(limit, 100)}
 }
 
-func respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
+// respond writes a service result, signing every avatar key in it first.
+func (h *Handlers) respond(w http.ResponseWriter, r *http.Request, status int, v any, err error) {
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, status, v)
+	writeJSON(w, status, h.S.SignAvatars(r.Context(), v))
 }
 
 func noContent(w http.ResponseWriter, r *http.Request, err error) {
@@ -81,4 +84,10 @@ func noContent(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// decodeQuiet reads a JSON body into v and reports whether it could, for the
+// routes that answer 204 whatever the body says.
+func decodeQuiet(r *http.Request, v any) bool {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v) == nil
 }

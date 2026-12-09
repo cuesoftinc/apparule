@@ -40,6 +40,10 @@ export interface EarningsEntry {
   /** Positive amounts in kobo/cents; fee lines are negative. */
   amount_cents: number;
   currency: string;
+  /** The order the row belongs to; the row opens it when present. */
+  request_id?: string;
+  /** Item or payout name for the row's first line; absent on older mocks. */
+  label?: string;
   /** Human display reference, e.g. "#APR-1058". */
   order_number: string;
   provider_ref: string | null;
@@ -53,4 +57,15 @@ export interface Earnings {
   pending_cents: number;
   currency: string;
   transactions: EarningsEntry[];
+}
+
+/**
+ * GET /designer/banks (api.md §2.12): the designer's own country (ISO 3166,
+ * "" when the profile names none), whether a payout account can be added
+ * there today, and the provider's banks when it can.
+ */
+export interface PayoutBanks {
+  country: string;
+  available: boolean;
+  items: { code: string; name: string; country: string }[];
 }

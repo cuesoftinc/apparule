@@ -119,6 +119,7 @@ flowchart LR
 
     subgraph Python, processing
         SEG[api/segmentation, Python<br/>pose QC · measurements]
+        MOD[api/moderation, Python<br/>upload gate classifier]
         COM[api/commerce, Python<br/>payouts · refunds · reconciliation · notify]
     end
 
@@ -136,6 +137,7 @@ flowchart LR
     PS -->|webhooks| COMMON
     APP -->|upload + ticket| UP
 
+    UP -->|cleaned images, before storing| MOD
     UP -->|temp images| GCS
     UP -->|pointers| K
     COMMON --> PG
@@ -147,7 +149,7 @@ flowchart LR
     K -->|transitions · provider events · notifications| COM -->|outcomes| K
     COM --> EXT
     COMMON -.- R
-    COMMON & UP & SEG & COM -.->|OTLP/HTTP · events| UPS
+    COMMON & UP & SEG & MOD & COM -.->|OTLP/HTTP · events| UPS
 ```
 
 ---
@@ -159,13 +161,14 @@ the standard: `api/common` 8080, then each service in the order it was
 added. `segmentation` is today's `measure` renamed, so it keeps 8081.
 (The pipeline draft numbered these differently; this supersedes it.)
 
-| Unit               | Lang              | Role         | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Owns                                                         | Port |
-| ------------------ | ----------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ---- |
-| `web`              | Next.js           | Frontend     | Landing, docs hub, `/docs/api`, dashboard (feed, vault, requests, designer workspace, moderation)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                                            | 3000 |
-| `api/common`       | **Go**            | **CRUD**     | The whole product API: Google sign-in and session JWTs, accounts, workspaces, customers, consent, instance requests, vault and sessions, posts, follows, likes, saves, comments, feed and explore queries, requests and the order state machine's user-driven transitions, threads, reports and blocks, notification rows, exports. **Authorizes every upload** and issues a signed upload ticket for it, counting the bytes it authorizes against the daily upload quota (§6.1). **Receives Paystack webhooks** (verify signature, store raw event). **Outbox publisher.** **Scheduled sweeps** (lookup-then-write: quote expiry, auto-confirm, escrow timeout, retention purge). Persists every decision Python makes. | **Postgres** (sole client), Cloud Storage confirmed prefixes | 8080 |
-| `api/segmentation` | **Python**        | Processing   | Per-pose image pre-checks and pose QC (capture-qc.md), measurement extraction against the customer's A-10 template, per-measurement confidence. MediaPipe 2-D today; SMPL at Phase E.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | nothing; reads temp images, emits via Kafka                  | 8081 |
-| `api/uploads`      | **Node** (NestJS) | Thin gateway | Capture photos (front + side), post media, thread attachments: verifies the upload ticket `common` issued (public key, no call), type/size/decode checks against the ticket's limits, EXIF and GPS stripping, write to temporary Cloud Storage, pointer → Kafka. Stateless.                                                                                                                                                                                                                                                                                                                                                                                                                                              | nothing: no database, no Redis, only `common`'s public keys  | 8082 |
-| `api/commerce`     | **Python**        | Processing   | **Money:** interprets Paystack events (does this charge settle order X for amount Y?), computes payout = quote − 10 % fee, executes transfers and refunds through the Paystack API, reconciles the ledger against Paystack hourly. **Notify:** delivers push (FCM) and money emails (Brevo) for every notification row `common` writes.                                                                                                                                                                                                                                                                                                                                                                                  | nothing; its view of the ledger comes from Kafka             | 8083 |
+| Unit               | Lang              | Role         | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Owns                                                         | Port |
+| ------------------ | ----------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---- |
+| `web`              | Next.js           | Frontend     | Landing, docs hub, `/docs/api`, dashboard (feed, vault, requests, designer workspace, moderation)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | —                                                            | 3000 |
+| `api/common`       | **Go**            | **CRUD**     | The whole product API: Google sign-in and session JWTs, accounts, workspaces, customers, consent, instance requests, vault and sessions, posts, follows, likes, saves, comments, feed and explore queries, requests and the order state machine's user-driven transitions, threads, reports and blocks, notification rows, exports. **Authorizes every upload** and issues a signed upload ticket for it, counting the bytes it authorizes against the daily upload quota (§6.1). **Receives Paystack webhooks** (verify signature, store the event's money fields). **Outbox publisher.** **Scheduled sweeps** (lookup-then-write: quote expiry, auto-confirm, escrow timeout, retention purge). Persists every decision Python makes. | **Postgres** (sole client), Cloud Storage confirmed prefixes | 8080 |
+| `api/segmentation` | **Python**        | Processing   | Per-pose image pre-checks and pose QC (capture-qc.md), measurement extraction against the customer's A-10 template, per-measurement confidence. MediaPipe 2-D today; SMPL at Phase E.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | nothing; reads temp images, emits via Kafka                  | 8081 |
+| `api/uploads`      | **Node** (NestJS) | Thin gateway | Capture photos (front + side), post media, thread attachments: verifies the upload ticket `common` issued (public key, no call), type/size/decode checks against the ticket's limits, EXIF and GPS stripping, write to temporary Cloud Storage, pointer → Kafka. Stateless.                                                                                                                                                                                                                                                                                                                                                                                                                                                             | nothing: no database, no Redis, only `common`'s public keys  | 8082 |
+| `api/moderation`   | **Python**        | Processing   | The upload gate (ruling C25, flows/upload-gate.md): fashion and safety verdicts on the cleaned images and sampled video frames `uploads` sends before it stores anything. Stateless; classifier behind one seam; fails closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | nothing; reads nothing, writes nothing                       | 8084 |
+| `api/commerce`     | **Python**        | Processing   | **Money:** interprets Paystack events (does this charge settle order X for amount Y?), computes payout = quote − 10 % fee, executes transfers and refunds through the Paystack API, reconciles the ledger against Paystack hourly. **Notify:** delivers push (FCM) and money emails (Brevo) for every notification row `common` writes.                                                                                                                                                                                                                                                                                                                                                                                                 | nothing; its view of the ledger comes from Kafka             | 8083 |
 
 **Retired:** the synchronous `common → measure` HTTP call and its Cloud Run
 IAM wiring; `/measure` as a public endpoint in cloud; the counter
@@ -187,6 +190,75 @@ pipeline draft's Postgres staging table.
   follow affinity plus a proximity tier (api.md §5), which is an `ORDER BY`
   over data Go owns. When ranking becomes a model, it moves to Python
   (S-10).
+
+### 4.1 The social set: stories, Reels, messages, live, ads **[Specified 2026-12-04, not built]**
+
+Ruling C38 and defaults D64 to D86 add the rest of a social app. The design reuses the services above and adds two,
+because two concerns have no owner yet. Nothing here is built; the code has no table, route or screen for any of it.
+
+| Concern                                                             | Lives in                                                                                                                     | Why there                                                                                                    |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Stories (rows, 24 h expiry, views, tray)                            | `api/common` (Postgres, `stories_purge` sweep)                                                                               | CRUD over data Go owns; the tray is a query like the feed                                                    |
+| Story and Reel upload, re-encode, gate                              | `api/uploads` (video route) and `api/moderation`                                                                             | the gateway already has the sandboxed re-encoder and the gate already scores video (flows/upload-gate.md §6) |
+| Reels: posts, feed, likes, comments, views                          | `api/common`                                                                                                                 | a Reel is a post of kind `reel`; likes, saves, comments and reports are unchanged                            |
+| Reels transcoding and storage                                       | **new `api/media`** (Python) with Google Transcoder API (C12), output in Cloud Storage `media/video/`, played from Cloud CDN | see below                                                                                                    |
+| Chat: persistence, authorization, blocks, requests, push rows       | `api/common`                                                                                                                 | the data is Postgres rows under row-level security; every rule is a check on it                              |
+| Chat realtime (sockets)                                             | **new `api/realtime`** (Node)                                                                                                | see below                                                                                                    |
+| Live streaming: channels, ingest, playback, frame checks, recording | **new `api/media`** with Google Live Stream API (self-host: MediaMTX); frames judged by `api/moderation`                     | the same long vendor jobs as transcoding                                                                     |
+| Live comments, events, RSVPs, fashion weeks                         | `api/common` (the sockets only ping)                                                                                         | CRUD                                                                                                         |
+| Ads: campaigns, creatives, rate card, serving, caps, reports        | `api/common`                                                                                                                 | serving is an `ORDER BY` with Redis counters, like the feed (§4 boundary on feed ranking)                    |
+| Ads: charge, ledger, spend recognition, refunds, state              | `api/commerce`                                                                                                               | every money decision is made in `commerce` and persisted by `common` (D5)                                    |
+| Ads: creative review                                                | `api/moderation` plus the existing staff queue                                                                               | the gate and the queue already own judgement and appeals                                                     |
+| Notifications for all of it                                         | rows in `common`, delivery by `commerce`                                                                                     | unchanged (§6.5)                                                                                             |
+
+**The two new services, each with its one-line reason.**
+
+- `api/media` (Python, port 8085): transcoding and live channels are long, vendor-polled jobs (minutes to hours) that must not hold the stateless
+  gateway or delay a payout in `commerce`. It owns no store; it consumes `media.transcode_requested` and `live.*` requests,
+  talks to the provider through an adapter (`TRANSCODER=gcp|ffmpeg`, `LIVE_PROVIDER=gcp|mediamtx`, so a self-hosted edition has the same
+  features, C15), receives the provider's completion as a Pub/Sub push to `POST /provider/events` (an OIDC token, like `/internal/settle`), and reports on the bus.
+- `api/realtime` (Node, port 8086): a WebSocket pins a Cloud Run instance for the life of the connection, so it cannot share the product API's
+  request path. It is a thin gateway in the standard's sense: it verifies a `ws_ticket` that `common` signed (the upload ticket's pattern), subscribes to Redis
+  pub/sub for the connected accounts, and forwards pointer-only pings. It holds no Postgres or message body; the client fetches the body from `common`.
+
+```mermaid
+flowchart LR
+    APP[Flutter app / Browser]
+    UP[api/uploads<br/>video route, re-encode]
+    MOD[api/moderation<br/>gate, ad text policy, live frames]
+    COMMON[api/common<br/>stories, posts, chat, live, events, ads serving]
+    MEDIA[api/media, Python<br/>transcode, live channels]
+    RT[api/realtime, Node<br/>sockets, pings]
+    COM[api/commerce<br/>ad charge, spend, refunds]
+    TR[Google Transcoder API]
+    LS[Google Live Stream API]
+    CDN[(Cloud CDN, signed prefix)]
+    GCS[(Cloud Storage)]
+    R[(Redis)]
+    K[[Kafka]]
+
+    APP -->|upload + ticket| UP -->|frames| MOD
+    UP --> GCS
+    UP -->|media.uploaded| K --> COMMON
+    COMMON -->|outbox: transcode_requested, live requests| K --> MEDIA
+    MEDIA --> TR --> GCS
+    MEDIA --> LS
+    LS -->|HLS| CDN
+    GCS --> CDN --> APP
+    MEDIA -->|live frames, HTTP like the gate| MOD
+    MEDIA -->|results| K --> COMMON
+    APP -->|REST| COMMON
+    COMMON -.->|ping, best effort| R -.-> RT
+    APP <-->|WebSocket + ws_ticket| RT
+    COMMON -->|ads.spend_batch| K --> COM -->|ads.campaign_state, payments.outcome| K
+```
+
+Two honest deviations from the rules above, both bounded:
+
+1. **Pings do not ride Kafka.** A chat or live ping is an ephemeral signal (lost, the client polls and FCM still arrives), not a hand-off of work,
+   so `common` publishes it to Redis pub/sub after the transaction commits. D4 ("Kafka carries every hand-off") is about work; the data stays in Postgres.
+2. **`media` calls `moderation` over HTTP** for live frames, as `uploads` already does for the gate: the classifier is a stateless seam and a live stream cannot wait on a queue.
+   On an unsafe frame `media` stops the channel at once and then tells `common` (the stream is cut before the record changes).
 
 ---
 
@@ -237,6 +309,7 @@ payload travels by pointer.
 | -------------------------------------- | ------------------ | ----------------- | --------------------------------------------------------------------------- |
 | `apparule.capture.uploaded`            | `cuelabs.uploads`  | session id        | uploads → common                                                            |
 | `apparule.media.uploaded`              | `cuelabs.uploads`  | owner id          | uploads → common                                                            |
+| `apparule.moderation.decided`          | `cuelabs.uploads`  | target id         | uploads → common; every gate decision, and the appeal an unsure one opens   |
 | `apparule.capture.ready`               | `cuelabs.requests` | session id        | common (outbox) → segmentation; carries the customer's measurement template |
 | `apparule.orders.transition`           | `cuelabs.requests` | request id        | common (outbox) → commerce                                                  |
 | `apparule.payments.provider_event`     | `cuelabs.requests` | provider event id | common (outbox) → commerce                                                  |
@@ -248,6 +321,35 @@ payload travels by pointer.
 
 Measurement values never appear on the bus: `capture.measured` points at
 an object under Apparule's storage prefix that only `common` can read.
+
+### 5.4 Social set additions **[Specified, not built]**
+
+| Store                              | Holds                                                                                                                                                                                                                                                                             | Written by                   | Read by                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------- |
+| Postgres                           | `STORY_ITEM`, `STORY_VIEW`, `MEDIA_JOB`, `CONVERSATION`, `CONVERSATION_MEMBER`, `MESSAGE`, `LIVE_STREAM`, `LIVE_COMMENT`, `EVENT`, `EVENT_RSVP`, `FASHION_WEEK`, the ad tables, `EVIDENCE_HOLD` (data-model.md §7) and the ledger accounts `ad_escrow`, `ad_revenue`, `ad_refund` | `common`                     | `common`                              |
+| Cloud Storage `media/stories/…`    | story photos and clips; a 2 day lifecycle rule is the backstop for the purge sweep                                                                                                                                                                                                | `common` (moves from `tmp/`) | `common` (signed URLs)                |
+| Cloud Storage `media/video/<id>/…` | the HLS ladder and poster of a Reel or replay; source deleted 24 h after ready                                                                                                                                                                                                    | `media` (Transcoder output)  | Cloud CDN, behind a signed URL prefix |
+| Cloud Storage `live/<id>/…`        | a live recording until published as a replay or deleted after 7 days                                                                                                                                                                                                              | `media`                      | `media`, `common`                     |
+| Cloud Storage `evidence/…`         | copies of reported media for 30 days                                                                                                                                                                                                                                              | `common`                     | staff, through the queue              |
+| Redis                              | story and Reel view sets, live viewer counts, ad `serve_id` tokens, frequency counters, impression and click counters, conversation ping channels                                                                                                                                 | `common`, `realtime`         | the same                              |
+
+Only `common` opens Postgres, still (D3). Redis loss fails limits open, ads closed, and counters short (data-model.md §7.7).
+
+New events on the shared lanes (names are final, schemas land in `api/common/contract/` with the code):
+
+| Event                                    | Lane               | Key         | Producer → consumers                                                                         |
+| ---------------------------------------- | ------------------ | ----------- | -------------------------------------------------------------------------------------------- |
+| `apparule.media.transcode_requested`     | `cuelabs.requests` | job id      | common (outbox) → media; carries the source pointer, never bytes                             |
+| `apparule.media.transcode_result`        | `cuelabs.results`  | job id      | media → common; ready (prefix, duration) or failed (`error_code`)                            |
+| `apparule.live.requested`                | `cuelabs.requests` | stream id   | common (outbox) → media: create, start or end a channel                                      |
+| `apparule.live.state`                    | `cuelabs.results`  | stream id   | media → common: preparing, ingest connected, ingest lost, ended, cut, recording ready        |
+| `apparule.ads.spend_batch`               | `cuelabs.requests` | campaign id | common (flush sweep) → commerce: the rollup rows to recognise                                |
+| `apparule.ads.campaign_state`            | `cuelabs.results`  | campaign id | commerce → common: `active` or `budget_used`, with `spent_minor`                             |
+| `apparule.ads.refund_requested`          | `cuelabs.requests` | campaign id | common (outbox) → commerce: refund the unspent remainder; the result is a `payments.outcome` |
+| `apparule.moderation.decided` (existing) | `cuelabs.uploads`  | target id   | also carries ad creative gate decisions                                                      |
+
+Ad charges reuse `payments.provider_event` and `payments.outcome` (references are prefixed `adc_`). Messages and pings have no event: the
+notification row and the ping are enough (§4.1).
 
 ---
 
@@ -315,11 +417,13 @@ sequenceDiagram
 - **Validation stays synchronous.** The gateway still answers `422`
   immediately for `undecodable_image`, unsupported type and oversize files,
   naming the pose. Everything that needs the model (`no_body`,
-  `partial_body`, `not_frontal`, …) arrives as `failed_qc`.
+  `partial_body`, `not_frontal`, `not_measurable`, …) arrives as `failed_qc`.
 - **Timeouts.** A session still `awaiting_upload` after its ticket
-  expires is deleted by the sweep. A session still `processing` after 60 s
-  is marked `failed` with `pipeline_busy`, and the client offers a retry
-  with a new idempotency key.
+  expires is deleted by the sweep. A session still `processing` after 180 s
+  is marked `failed` with `pipeline_busy`; a result that lands later still
+  reaches it, and the client keeps the session and reads it again when the
+  person continues (flows/vault.md §1). Any other failure is discarded and
+  the client sends the photos again with a new idempotency key.
 - **Push.** When the session reaches `pending_save`, `common` writes a
   notification row, and `commerce` sends a silent push so a backgrounded
   app refreshes without waiting for the next poll.
@@ -415,6 +519,96 @@ new owners):
 
 Counter reconciliation (J5) retires (§5.2).
 
+### 6.8 A Reel, from upload to playable **[Specified, not built]**
+
+```mermaid
+sequenceDiagram
+    participant A as App / web
+    participant C as api/common
+    participant G as api/uploads
+    participant M as api/moderation
+    participant K as Kafka
+    participant D as api/media
+    participant T as Transcoder (or ffmpeg)
+    A->>C: POST /media/tickets {kind: reel}
+    C-->>A: ticket
+    A->>G: POST /uploads (video + ticket)
+    G->>G: re-encode in the sandbox, strip metadata
+    G->>M: frames (kind video)
+    M-->>G: allowed
+    G->>K: media.uploaded
+    K->>C: media.uploaded
+    A->>C: POST /posts {kind: reel, media}
+    C-->>A: 202, playback.state processing
+    C->>K: transcode_requested (outbox)
+    K->>D: transcode_requested
+    D->>T: job (HLS ladder, poster)
+    T-->>D: complete (Pub/Sub push)
+    D->>K: transcode_result ready
+    K->>C: transcode_result
+    C->>C: playback_state ready, the Reel enters feeds
+```
+
+A refusal from the gate stops it at the gateway, nothing stored (upload-gate.md). A failed transcode leaves `playback_state: failed`; the
+author sees "Couldn't process this video", can delete and retry, and no one else ever saw it. Playback is a signed URL prefix on Cloud CDN
+that `common` mints on read (an hour); a Reel not `ready` is `404` to everyone but its author.
+
+### 6.9 One chat message **[Specified, not built]**
+
+`POST /conversations/{id}/messages` checks membership, blocks, the Requests rule and the minors rule (`messaging_unavailable` for all), writes the `MESSAGE`
+row (and the notification row if the recipient is not already notified), commits, then publishes a ping `{conversation_id, message_id}` to Redis
+pub/sub for each member. `realtime` forwards it to that member's sockets; the client fetches `GET /conversations/{id}/messages?after=`. If the member
+has no socket, FCM (via the notification row and `commerce`) carries a push, except for a muted conversation or a Requests folder. The sender's
+client retries with the same `Idempotency-Key`, so a flaky network never duplicates a message.
+
+### 6.10 A live stream **[Specified, not built]**
+
+`POST /live` creates the row and an outbox `live.requested`; `media` creates the provider channel (Live Stream API, or a MediaMTX path)
+and `common` returns `ingest {url, stream_key}` once. The host's app publishes RTMPS; the provider's push (ingest connected) reaches `media`, which emits
+`live.state` and the stream becomes `live` on `POST /live/{id}/start`. While live, `media` holds one long request per stream (re-issued before Cloud
+Run's 60 minute limit) that takes a frame every 10 seconds from the HLS output to `moderation`; an unsafe frame stops the channel, then `live.state: cut`.
+Viewers get a signed low-latency HLS URL from `GET /live/{id}`; the viewer count and hearts live in Redis and `realtime`; comments are rows in `common`
+and a ping. No ingest for 5 minutes, the 4 hour cap, or `POST /live/{id}/end` ends it and the recording is optionally published as a replay.
+
+### 6.11 An ad, from serving to billing **[Specified, not built]**
+
+```mermaid
+sequenceDiagram
+    participant A as Viewer app
+    participant C as api/common
+    participant R as Redis
+    participant K as Kafka
+    participant M as api/commerce
+    A->>C: GET /feed
+    C->>R: caps, state, hidden
+    C-->>A: organic cards + sponsored card {serve_id}
+    A->>C: POST /ads/events (impression, 50% for 1 s)
+    C->>R: count once per serve_id
+    Note over C: one-minute flush sweep
+    C->>C: AD_ROLLUP rows
+    C->>K: ads.spend_batch
+    K->>M: spend_batch
+    M->>M: ledger: ad_escrow to ad_revenue at cpm_minor
+    M->>K: ads.campaign_state (active or budget_used)
+    K->>C: campaign_state
+```
+
+Serving reads the campaign state `commerce` last published; with no state, no Redis, or no budget left, no ad is served (fails closed). The
+approved creative is paid before it can run (flows/ads.md §5); spend is recognised only from flushed rollups, so a Redis loss under-bills.
+
+### 6.12 Social sweeps **[Specified, not built]**
+
+| Job                                                                                                                                                                                                                                                               | Image  | Cadence          | Kind              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------- | ----------------- |
+| `stories_purge` (rows, views, media past `expires_at` + 1 h)                                                                                                                                                                                                      | common | every 10 minutes | lookup-then-write |
+| `counters_flush` (Reel and story views, live peak, ad impressions and clicks into `AD_ROLLUP`, then `ads.spend_batch`)                                                                                                                                            | common | every minute     | lookup-then-write |
+| `ads_schedule` (`approved` and paid → `active` at `starts_at`, `ended` at `ends_at`, refund request for the remainder)                                                                                                                                            | common | every 5 minutes  | lookup-then-write |
+| `media_resend` (a `queued` transcode over 10 minutes is re-sent; a `processing` one over 60 minutes fails)                                                                                                                                                        | common | every 5 minutes  | lookup-then-write |
+| `live_reaper` (`preparing` over 30 minutes, `live` over 4 hours, no ingest over 5 minutes → end)                                                                                                                                                                  | common | every minute     | lookup-then-write |
+| `social_retention` (live comments 7 days after end, evidence hold at 30 days, direct conversations with no active member 30 days, `MEDIA_JOB` source files 24 h after ready)                                                                                      | common | daily            | lookup-then-write |
+| `event_reminders` (24 hours and 15 minutes before, only for `remind` RSVPs)                                                                                                                                                                                       | common | every 5 minutes  | lookup-then-write |
+| `parent_consent` (one reminder email for a parent approval link 3 days old, tried again next hour when it fails; the link closed as `expired` at 7 days with a notice to the 13 to 17 account; the address of a replaced or expired link forgotten after 30 days) | common | hourly           | lookup-then-write |
+
 ---
 
 ## 7. API surface
@@ -471,7 +665,7 @@ engineering.md unchanged.
 | **Authz**            | engineering.md §2 matrix as a capability table in `common`, applied **before** any upload: `common` issues an upload ticket only after checking consent, ownership, account state and rate limits. The gateway verifies the ticket's signature, expiry and limits with `common`'s public key, and cannot mint tickets itself. Tickets are single use (`jti`). |
 | **Tenancy**          | `account_id` / `workspace_id` everywhere; Postgres row-level security as defence in depth. Cross-account access returns `not_found`. No role ever reads another account's vault.                                                                                                                                                                              |
 | **Machine identity** | Kafka ACLs: one SASL user per service with topic-level grants (only `common` can read `capture.measured`; only `commerce` can read `payments.*`). Cloud Storage IAM per prefix: `uploads` write-only on `tmp/`, `segmentation` read-only on `tmp/`, `common` read/write on everything.                                                                        |
-| **Money**            | Paystack signature verified before storing; raw events stored before acting; all provider calls idempotent by request id; the Paystack secret key lives only in `common` (webhook HMAC) and `commerce` (API calls).                                                                                                                                           |
+| **Money**            | Paystack signature verified before storing; events stored before acting, with their money fields only; all provider calls idempotent by request id; the Paystack secret key lives only in `common` (webhook HMAC) and `commerce` (API calls).                                                                                                                 |
 | **Privacy**          | EXIF and GPS stripped at the gateway before the image touches storage. Measurement values only on one 24 h, single-reader topic. Never-log list (engineering.md §5) applies to all four services and both telemetry pipelines, CI-grep-gated.                                                                                                                 |
 | **Secrets**          | your secrets manager → Cloud Run env. Per-service, least-privilege credentials for Kafka, Postgres and Redis. The ticket-signing private key lives only in `common`; `uploads` gets the public key. Rotation publishes the new public key first, keeps both for one ticket lifetime, then retires the old one.                                                |
 | **Abuse**            | Every limit is enforced in `common` before a ticket exists: engineering.md §3 rate limits and the 100 MB/day upload quota. The ticket carries the byte and image limits (10 MB per image, 2 images per capture), and the gateway rejects anything without a valid ticket after a signature check, before reading the body.                                    |
@@ -492,15 +686,28 @@ engineering.md unchanged.
 
 ### 9.2 Failure modes
 
-| Failure                           | What happens                                                                                                                                                                                        |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `segmentation` down or slow       | Uploads still succeed; sessions wait in `processing`. After 60 s the sweep re-sends `capture.ready` once from Postgres; after 180 s it marks the session `failed` with `pipeline_busy` (§16 I-6).   |
-| `commerce` down                   | Orders still move; money hand-offs wait on the bus (the service's retention) and apply when it returns. Webhooks are stored in Postgres first, and reconciliation catches anything the bus dropped. |
-| `common` down                     | Product API down, and no new uploads start (no tickets). Uploads with a ticket already issued still land in `tmp/` and queue; webhooks fail and Paystack retries.                                   |
-| Kafka down (or powered off, X-11) | `uploads` returns `503` with `Retry-After`; `common` keeps serving and the outbox holds everything until the bus returns; overdue captures are re-sent from Postgres.                               |
-| Redis down                        | Rate limits and the upload quota in `common` fail open for at most the outage; the gateway doesn't notice. Idempotency and single-use tickets are enforced in Postgres, so nothing duplicates.      |
-| Cloud Storage down                | Uploads return `503`; nothing else is affected.                                                                                                                                                     |
-| A consumer crashes mid-message    | At-least-once delivery; every consumer is idempotent by key (session id, provider event id, request id).                                                                                            |
+| Failure                           | What happens                                                                                                                                                                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `segmentation` down or slow       | Uploads still succeed; sessions wait in `processing`. After 60 s the sweep re-sends `capture.ready` once from Postgres; after 180 s it marks the session `failed` with `pipeline_busy` (§16 I-6), which a later result still turns `pending_save`. |
+| `commerce` down                   | Orders still move; money hand-offs wait on the bus (the service's retention) and apply when it returns. Webhooks are stored in Postgres first, and reconciliation catches anything the bus dropped.                                                |
+| `moderation` down or slow         | Uploads of post media and attachments answer `503` (`details.reason: moderation_unavailable`, `Retry-After`); the gate never opens by default. Captures are unaffected, and so is everything that is not an upload.                                |
+| `common` down                     | Product API down, and no new uploads start (no tickets). Uploads with a ticket already issued still land in `tmp/` and queue; webhooks fail and Paystack retries.                                                                                  |
+| Kafka down (or powered off, X-11) | `uploads` returns `503` with `Retry-After`; `common` keeps serving and the outbox holds everything until the bus returns; overdue captures are re-sent from Postgres.                                                                              |
+| Redis down                        | Rate limits and the upload quota in `common` fail open for at most the outage; the gateway doesn't notice. Idempotency and single-use tickets are enforced in Postgres, so nothing duplicates.                                                     |
+| Cloud Storage down                | Uploads return `503`; nothing else is affected.                                                                                                                                                                                                    |
+| A consumer crashes mid-message    | At-least-once delivery; every consumer is idempotent by key (session id, provider event id, request id).                                                                                                                                           |
+
+### 9.5 Social set failure modes **[Specified, not built]**
+
+| Failure                             | What happens                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `media` down or the Transcoder slow | Uploads and posts still succeed; a Reel waits in `processing` and the sweep re-sends the job after 10 minutes; nothing playable is shown until `ready`.                                                                                                                   |
+| `realtime` or Redis down            | Messages and live comments still save; clients poll (inbox 15 s, live room 3 s) and push still arrives; typing and hearts disappear.                                                                                                                                      |
+| Live provider down                  | `POST /live/{id}/start` answers `502 provider_unavailable`; a running stream ends by the reaper after 5 minutes without ingest. A live stream is never left running with moderation unable to see it: if `moderation` cannot be reached for 60 seconds the stream is cut. |
+| `moderation` down                   | Story, Reel and ad creative uploads answer `503` (`moderation_unavailable`); a live stream is cut after 60 seconds (above).                                                                                                                                               |
+| Redis down                          | No ad is served; views and impressions in the lost minute are not counted (advertisers are under-billed, never over-billed); frequency caps are not held in memory.                                                                                                       |
+| `commerce` down                     | Ad charges and refunds wait on the bus; a campaign keeps its last published state; a budget is never exceeded because spend is recognised only by `commerce` and serving stops when the last state says `budget_used`.                                                    |
+| CDN signing key rotated             | Playback URLs minted before the rotation fail at once; the app refetches `GET /posts/{id}` and plays. Two keys overlap for an hour.                                                                                                                                       |
 
 ### 9.3 Who watches Apparule
 
@@ -522,7 +729,7 @@ volume is negligible (pointers and small JSON).
 
 ## 10. Deployment topology
 
-### 10.1 Cloud (X-3, X-6: deploys on merge to main, `stg` only)
+### 10.1 Cloud (X-3, X-6: `stg` deploys on merge to main, `prd` on a published `vX.Y.Z` release)
 
 | Unit                      | Cloud Run kind                                                                                            | Scaling |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- | ------- |
@@ -531,6 +738,7 @@ volume is negligible (pointers and small JSON).
 | api/uploads (Node)        | Service, request-based CPU, 1 GiB                                                                         | 0–5     |
 | api/segmentation (Python) | Service, request-based CPU, 2 vCPU / 2 GiB, authenticated only                                            | 0–2     |
 | api/commerce (Python)     | Service, request-based CPU, authenticated only                                                            | 0–2     |
+| api/moderation (Python)   | Service, request-based CPU, 2 vCPU / 2 GiB, authenticated only, no ingress                                | 0–2     |
 | Sweeps (§6.7)             | Cloud Scheduler POSTs to common                                                                           | per job |
 | Postgres, Valkey          | a managed Postgres instance and a managed Valkey instance; keys `apparule:*`                              | n/a     |
 | Kafka                     | a shared managed Kafka service (X-11), SASL user with topic ACLs                                          | n/a     |
@@ -540,9 +748,17 @@ Every service scales to zero (S-9 as amended). CPU is allocated only during requ
 settles it with `POST /internal/settle` inside the request that caused it
 (shared-messaging.md "Scale to zero"): `uploads` settles `common`;
 `common` publishes its outbox before it answers and settles `segmentation` or
-`commerce`; and `common`'s own settle drains its consumers again for the
-results it caused. The `captures` sweep runs a settle every minute, so
-stuck work drains.
+`commerce`; `common`'s own settle drains its consumers again for the
+results it caused; and `segmentation` settles `common` after each capture
+result, so a measurement that outlasts common's settle is not left for the
+captures sweep, which fails a session processing for 180 s before it drains. The `captures` sweep runs a settle every minute (staging:
+every 15 minutes), and each settle settles again the services whose published
+rows no answer has confirmed, so stuck work drains: the durable retry waits for
+the next pass, up to 15 minutes on staging. A call that got no answer in time
+is dispatched, not failed: the design relies on Cloud Run finishing a request
+after its caller gave up, which staging's request logs show (a cold `commerce`
+settle finished with 200 after 104.5 s, 5 Dec 2026) but Cloud Run does not
+document as a guarantee.
 The web proxies `/api/v1/*` to common (§7.1); there is no load balancer. Provisioning goes through the infrastructure-as-code stack.
 
 ### 10.2 Self-host (compose + Helm)
@@ -566,6 +782,18 @@ Self-hosters without Paystack run with `commerce` in notify-only mode.
 
 Retired: `FIREBASE_CONFIG_PATH`, `FIREBASE_AUTH_EMULATOR_HOST`,
 `MEASURE_URL`.
+
+### 10.4 Social set deployables, providers and variables **[Specified, not built]**
+
+Two more Cloud Run services (`api/media` on 8085, `api/realtime` on 8086; realtime sets the request timeout to 3600 s and `--session-affinity`, and
+the app reconnects with a new ticket before 55 minutes), the Google Transcoder and Live Stream APIs and one Cloud CDN signed-URL key
+on the media bucket, all declared in `cuesoft-iac` and applied only on the owner's go (C17). Compose adds `media` (ffmpeg adapter), `mediamtx` and `realtime`,
+so the self-hosted edition has the same features (C15; live there is MediaMTX with an RTMP ingest and HLS out).
+
+Names only: `TRANSCODER` · `LIVE_PROVIDER` · `TRANSCODER_LOCATION` · `CDN_SIGNING_KEY_NAME/VALUE` (common, rotation as a list) · `MEDIA_URL_TTL` ·
+`REALTIME_URL` (common, to mint the ticket) · `WS_TICKET_PRIVATE_KEY` (common) · `WS_TICKET_PUBLIC_KEYS` (realtime) · `REDIS_*` (realtime) ·
+`LIVE_MAX_SECONDS` (14400) · `LIVE_IDLE_END_SECONDS` (300) · `LIVE_FRAME_SECONDS` (10) · `STORY_TTL_HOURS` (24) · `AD_CPM_SEED` ·
+`PAYSTACK_CURRENCIES` · `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (commerce, common; the owner supplies them later, C37).
 
 ---
 
@@ -616,12 +844,12 @@ docs/
 | **S-6**  | **Money decisions in `api/commerce`**: provider-event matching, fee and payout arithmetic, transfers and refunds, reconciliation. `common` persists                                                                                                                                                                      | architecture.md §8 J4 + webhook handling in common                         | ☑ 2026-10-20          |
 | **S-7**  | **Notification delivery in `api/commerce`** (FCM, Brevo); `common` writes the rows                                                                                                                                                                                                                                       | architecture.md §8 "common → FCM"                                          | ☑ 2026-10-20          |
 | **S-8**  | Config and ledger propagate by **transactional outbox**; ~~compacted topics~~ no compacted topics (X-11)                                                                                                                                                                                                                 | —                                                                          | ☑ 2026-10-20, amended |
-| **S-9**  | ~~Worker pools for `segmentation` and `commerce`; `common` min 1~~ every service scales to zero with settle calls (X-11); sweeps as Cloud Scheduler POSTs to common                                                                                                                                                          | deployment.md §4                                                           | ☑ 2026-10-20, amended |
+| **S-9**  | ~~Worker pools for `segmentation` and `commerce`; `common` min 1~~ every service scales to zero with settle calls (X-11); sweeps as Cloud Scheduler POSTs to common                                                                                                                                                      | deployment.md §4                                                           | ☑ 2026-10-20, amended |
 | **S-10** | Counter reconciliation retires (transactional counters). Feed ranking stays SQL in `common` until it becomes a model, then moves to Python                                                                                                                                                                               | architecture.md §8 J5                                                      | ☑ 2026-10-20          |
 | **S-11** | Tenancy defence in depth: Postgres RLS; per-prefix Storage IAM; per-service Kafka ACLs                                                                                                                                                                                                                                   | engineering.md §6 Firestore rules                                          | ☑ 2026-10-20          |
 | **S-12** | Paystack webhooks land on `common` (verify + store raw + outbox); interpretation in `commerce`                                                                                                                                                                                                                           | —                                                                          | ☑ 2026-10-20          |
 | **S-13** | Event types `apparule.<domain>.<event>` on the shared lanes `cuelabs.uploads/requests/results` (X-11)                                                                                                                                                                                                                    | pipeline draft's `apparule.uploaded/ready/processed`                       | ☑ 2026-10-20, amended |
-| **S-14** | Ports: common 8080, segmentation 8081 (keeps `measure`'s), uploads 8082, commerce 8083                                                                                                                                                                                                                                   | pipeline draft (uploads 8081, segmentation 8082)                           | ☑ 2026-10-20          |
+| **S-14** | Ports: common 8080, segmentation 8081 (keeps `measure`'s), uploads 8082, commerce 8083, moderation 8084                                                                                                                                                                                                                  | pipeline draft (uploads 8081, segmentation 8082)                           | ☑ 2026-10-20          |
 | **S-15** | **Upload tickets**: `common` authorizes every upload first and issues a single-use, 5-minute ticket signed with its private key (Ed25519); the gateway verifies it with the public key and accepts nothing without one. The gateway is stateless (no database, no Redis); all limits and quotas are enforced in `common` | the pipeline draft's gateway, which stored images before any authorization | ☑ 2026-10-20          |
 
 Done on ratification (2026-10-20): S-1…S-15 recorded in decisions.md,
@@ -675,6 +903,12 @@ real.
    confirming by link. Whatever is chosen, `common` checks it when it
    issues the upload ticket for that customer's session.
 
+8. **Tax on ad sales** (owner-only). Receipts state ads without tax (D76); whether to charge VAT on ad sales, and where, is a business and legal answer.
+9. **Stripe keys** (owner-only, C37). Until they exist, an ad in a Stripe-only currency answers `provider_unavailable`; Paystack currencies work first.
+10. **Music in Reels.** None in the first release (original audio only, D68); a licensed library is a later commercial decision.
+11. **Paid events and tickets.** Events are free in the first release (D74); ticketing would go through `commerce` and the ledger.
+12. **Fashion-weeks research.** `~/Code/handoff/apparule/research/` does not exist on 4 Dec 2026; the hub ships empty and is filled by staff when it lands (D74).
+
 ---
 
 ## 16. Implementation notes **[Decided, 2026-10-20]**
@@ -683,22 +917,22 @@ The design was built as written. These are the places where building it
 settled a detail the draft left open, or corrected it. Each is reflected in
 the code and in the docs rewritten from this one.
 
-| #    | Topic                          | What was built                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Why                                                                                                  |
-| ---- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| I-1  | **Shared base layout**         | Every service has the same base: entry, typed fail-fast `config`, `health`, `kafka` (events, envelope, producer, consumer), a settle call or route, `storage` (`gcs` \| `s3`), `contract` (schema validation), `telemetry`. `uploads` starts from a sibling product's gateway; `segmentation` and `commerce` share the Python plumbing.                                                                                                                                             | One mental model across Go, Node and Python, and across products.                                    |
-| I-2  | **Contract**                   | `api/common/contract/`: the envelope, shared definitions, a schema and example per event, and `upload-ticket.md`. The Go binary embeds them; the other images build from the repo root and copy them in; every service's tests validate the examples. Money is integer minor units with a currency.                                                                                                                                                               | One copy, no drift across three languages.                                                           |
-| I-3  | **Upload ticket format**       | `v1.<base64url claims>.<base64url Ed25519 signature>`; claims `kid, jti, account_id, target {kind: capture \| post_media \| attachment, id}, poses, max_files, max_bytes, iat, exp`. Multipart fields: `image_front`/`image_side` for captures, `images` otherwise.                                                                                                                                                                                               | The draft named the algorithm, not the wire format.                                                  |
-| I-4  | **Capture contract**           | `POST /me/sessions` takes JSON: `{method: manual, measurements}` stores at once; `{input_height_cm}` answers `201` with the session (`awaiting_upload`) and an `upload` object (ticket, URL, fields, limits). `GET /sessions/{id}` adds `status` `awaiting_upload \| processing \| failed_qc \| failed`, `qc {code, pose, message, guidance}` and `poses {front, side: accepted \| failed \| uploaded}`. The vault list shows only `pending_save` and `complete`. | §7.3's one contract change, made concrete.                                                           |
-| I-5  | **Attempts**                   | Each upload (first or retake) increments `attempt`; `capture.ready` carries it and `capture.measured` echoes it, so a late result for an older attempt is ignored. A retake replaces only its pose's image; the accepted pose's image is reused.                                                                                                                                                                                                                  | Retakes and re-sends must not race.                                                                  |
-| I-6  | **Timeouts on the shared bus** | Overdue `processing` sessions are re-sent once after 60 s (`resent_at`) and failed with `pipeline_busy` after 180 s, not 60 s. `awaiting_upload` sessions are deleted 10 minutes after their last live ticket.                                                                                                                                                                                                                                                    | X-11's re-send rule, and a cold `segmentation` (scale to zero, MediaPipe load) needs more than 60 s. |
-| I-7  | **mediapipe_2d_v2**            | Lengths from the front view's landmarks; girths as an ellipse from the front view's segmentation width and the side view's depth at the same body row; each view scaled by 93% of the stated height; capture-qc.md §4's confidence across both views; every name in the customer's A-10 template. Rows and factors live in one `Calibration` block, uncalibrated until the two-view benchmark (capture-qc.md §3).                                                 | A-10b needs every template measure; the segmenter from #204 makes depth measurable.                  |
-| I-8  | **Media**                      | Post media and attachments are create-then-upload batches: `POST /media/tickets`, `POST /requests/{id}/attachments/tickets`, polled by `GET /media/batches/{id}`. Published post images move to `media/`; every image, attachment and export is served by a short-lived signed URL. Posting needs a designer profile but not KYC (flows/designer.md §1 governs over §6.1's "KYC-complete designer").                                                              | Signed URLs only, by design; product docs win over a design slip.                                    |
-| I-9  | **Bank verification**          | `POST /designer/payout-account` (and `/resolve`) answers `202` with `kyc_state: pending` and sends `payouts.recipient_requested`; `commerce` resolves the name, compares it with the designer's and creates the transfer recipient; the outcome sets `verified` or a reason.                                                                                                                                                                                      | Paystack calls belong to `commerce` (S-6); B8's resolving state becomes a poll.                      |
-| I-10 | **Pay**                        | `POST /requests/{id}/pay` returns the order with a `checkout` (reference, amount, email, Paystack public key); the order turns `paid` only when `commerce` settles the charge from the webhook. The webhook is stored by a hash of its raw body (Paystack sends no event id).                                                                                                                                                                                     | Payments settle by webhook, never by a client's word (§6.3).                                         |
-| I-11 | **Ledger integrity**           | `ledger_entry` is append-only (update and delete rules), and a deferred constraint trigger rejects a commit whose lines for one outcome don't sum to zero. Outcome ids are uuid5 of their source, so a redelivered decision is stored once.                                                                                                                                                                                                                       | engineering.md §4's money invariant as a database rule.                                              |
-| I-12 | **RLS mechanics**              | `FORCE ROW LEVEL SECURITY` on the vault, orders, threads, payments, notifications, consent and system tables. Transactions set `app.account_id`, or `app.bypass_rls` for consumers, sweeps, webhooks and staff; a notification for another account lifts RLS for that one insert. Public social tables have none. The app connects as a non-superuser that owns its database.                                                                                     | The integration test proves isolation under a non-superuser.                                         |
-| I-13 | **Notifications**              | The row is written with the event that causes it; `notifications.created` carries the device tokens (new `device_token` table, `POST /me/devices`), the email for money events, and the rendered text. `capture_result` rows drive a silent push and stay out of the activity list.                                                                                                                                                                               | `commerce` has no store to look these up in.                                                         |
-| I-14 | **Scale to zero**              | Every service runs at min 0 on request-based CPU; publishers settle their consumers with `POST /internal/settle`, awaited inside the request that caused it (a failed settle is only logged); `common` publishes its outbox before it answers; the `captures` sweep runs a settle every minute.                                                                                                                                                                                                                                             | S-9 as amended.                                                                                      |
-| I-15 | **Local object storage**       | Compose runs SeaweedFS (S3 on :8333): MinIO's community images are no longer published. Cloud serves media by signed URL only.                                                                                                                                                                                                                                                                                                                                    | Parity with the other products.                                                                      |
-| I-16 | **Gateway runtime**            | NestJS 11, as a sibling product's: Nest 12 is ESM-only and Jest's decorator path doesn't support it cleanly yet.                                                                                                                                                                                                                                                                                                                                                  | Dependabot holds the major.                                                                          |
-| I-17 | **Account deletion**           | The retention sweep deletes a `deletion_pending` account with nothing in flight; one with order history keeps an anonymized row (the other party's orders reference it) while its vault and posts are deleted.                                                                                                                                                                                                                                                    | flows/auth.md §4, within foreign keys.                                                               |
+| #    | Topic                          | What was built                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Why                                                                                                  |
+| ---- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| I-1  | **Shared base layout**         | Every service has the same base: entry, typed fail-fast `config`, `health`, `kafka` (events, envelope, producer, consumer), a settle call or route, `storage` (`gcs` \| `s3`), `contract` (schema validation), `telemetry`. `uploads` starts from a sibling product's gateway; `segmentation` and `commerce` share the Python plumbing.                                                                                                                                                                                                                                                                                 | One mental model across Go, Node and Python, and across products.                                    |
+| I-2  | **Contract**                   | `api/common/contract/`: the envelope, shared definitions, a schema and example per event, and `upload-ticket.md`. The Go binary embeds them; the other images build from the repo root and copy them in; every service's tests validate the examples. Money is integer minor units with a currency.                                                                                                                                                                                                                                                                                                                     | One copy, no drift across three languages.                                                           |
+| I-3  | **Upload ticket format**       | `v1.<base64url claims>.<base64url Ed25519 signature>`; claims `kid, jti, account_id, target {kind: capture \| post_media \| attachment, id}, poses, max_files, max_bytes, iat, exp`. Multipart fields: `image_front`/`image_side` for captures, `images` otherwise.                                                                                                                                                                                                                                                                                                                                                     | The draft named the algorithm, not the wire format.                                                  |
+| I-4  | **Capture contract**           | `POST /me/sessions` takes JSON: `{method: manual, measurements}` stores at once; `{input_height_cm}` answers `201` with the session (`awaiting_upload`) and an `upload` object (ticket, URL, fields, limits). `GET /sessions/{id}` adds `status` `awaiting_upload \| processing \| failed_qc \| failed`, `qc {code, pose, message, guidance}` and `poses {front, side: accepted \| failed \| uploaded}`. The vault list shows only `pending_save` and `complete`.                                                                                                                                                       | §7.3's one contract change, made concrete.                                                           |
+| I-5  | **Attempts**                   | Each upload (first or retake) increments `attempt`; `capture.ready` carries it and `capture.measured` echoes it, so a late result for an older attempt is ignored. A retake replaces only its pose's image; the accepted pose's image is reused.                                                                                                                                                                                                                                                                                                                                                                        | Retakes and re-sends must not race.                                                                  |
+| I-6  | **Timeouts on the shared bus** | Overdue `processing` sessions are re-sent once after 60 s (`resent_at`) and failed with `pipeline_busy` after 180 s, not 60 s; a result that lands after that still reaches the session. `awaiting_upload` sessions are deleted 10 minutes after their last live ticket.                                                                                                                                                                                                                                                                                                                                                | X-11's re-send rule, and a cold `segmentation` (scale to zero, MediaPipe load) needs more than 60 s. |
+| I-7  | **mediapipe_2d_v2**            | Lengths from the front view's landmarks; girths as an ellipse from the front view's segmentation width and the side view's depth at the same body row; each view scaled by 93% of the stated height; capture-qc.md §4's confidence across both views; every name in the customer's A-10 template. Rows and factors live in one `Calibration` block, uncalibrated until the two-view benchmark (capture-qc.md §3).                                                                                                                                                                                                       | A-10b needs every template measure; the segmenter from #204 makes depth measurable.                  |
+| I-8  | **Media**                      | Post media and attachments are create-then-upload batches: `POST /media/tickets`, `POST /requests/{id}/attachments/tickets`, polled by `GET /media/batches/{id}`. Published post images move to `media/`; every image, attachment and export is served by a short-lived signed URL. Posting needs a designer profile but not KYC (flows/designer.md §1 governs over §6.1's "KYC-complete designer").                                                                                                                                                                                                                    | Signed URLs only, by design; product docs win over a design slip.                                    |
+| I-9  | **Bank verification**          | `POST /designer/payout-account` (and `/resolve`) answers `202` with `kyc_state: pending` and sends `payouts.recipient_requested`; `commerce` resolves the name, compares it with the designer's and creates the transfer recipient; the outcome sets `verified` or a reason.                                                                                                                                                                                                                                                                                                                                            | Paystack calls belong to `commerce` (S-6); B8's resolving state becomes a poll.                      |
+| I-10 | **Pay**                        | `POST /requests/{id}/pay` returns the order with a `checkout` (reference, amount, email, Paystack public key); the order turns `paid` only when `commerce` settles the charge from the webhook. The webhook is stored by a hash of its raw body (Paystack sends no event id).                                                                                                                                                                                                                                                                                                                                           | Payments settle by webhook, never by a client's word (§6.3).                                         |
+| I-11 | **Ledger integrity**           | `ledger_entry` is append-only (update and delete rules), and a deferred constraint trigger rejects a commit whose lines for one outcome don't sum to zero. Outcome ids are uuid5 of their source, so a redelivered decision is stored once.                                                                                                                                                                                                                                                                                                                                                                             | engineering.md §4's money invariant as a database rule.                                              |
+| I-12 | **RLS mechanics**              | `FORCE ROW LEVEL SECURITY` on the vault, orders, threads, payments, notifications, consent and system tables. Transactions set `app.account_id`, or `app.bypass_rls` for consumers, sweeps, webhooks and staff; a notification for another account lifts RLS for that one insert. Public social tables have none. The app connects as a non-superuser that owns its database.                                                                                                                                                                                                                                           | The integration test proves isolation under a non-superuser.                                         |
+| I-13 | **Notifications**              | The row is written with the event that causes it; `notifications.created` carries the device tokens (new `device_token` table, `POST /me/devices`), the email for money events, and the rendered text. `capture_result` rows drive a silent push and stay out of the activity list.                                                                                                                                                                                                                                                                                                                                     | `commerce` has no store to look these up in.                                                         |
+| I-14 | **Scale to zero**              | Every service runs at min 0 on request-based CPU; publishers settle their consumers with `POST /internal/settle`, awaited inside the request that caused it (a call that got no answer in time is dispatched, and a later settle confirms it, so the retry waits for the next `captures` pass: a minute, 15 minutes on staging); `common` publishes its outbox before it answers; the `captures` sweep runs a settle every minute (staging `*/15`).                                                                                                                                                                     | S-9 as amended.                                                                                      |
+| I-15 | **Local object storage**       | Compose runs SeaweedFS (S3 on :8333): MinIO's community images are no longer published. Cloud serves media by signed URL only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Parity with the other products.                                                                      |
+| I-16 | **Gateway runtime**            | NestJS 11, as a sibling product's: Nest 12 is ESM-only and Jest's decorator path doesn't support it cleanly yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Dependabot holds the major.                                                                          |
+| I-17 | **Account deletion**           | The retention sweep deletes a `deletion_pending` account with nothing in flight, whatever reports name it; one that an order, a paid sponsored post or a staff action on a report names keeps an anonymized row with only its id and creation date (the kept records reference it). Either way its vault, posts, stories, uploads and their files, social activity, hosted events and personal workspace go, the messages it sent are erased, and others' notifications that name it go; a report about it keeps its preview, and its subject's evidence hold its copies, until the report is closed and the hold ends. | flows/auth.md §4, within foreign keys.                                                               |

@@ -4,14 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { AppBar } from "./AppBar";
 
 describe("AppBar (§8.2b)", () => {
-  it("root: title + trailing action slot, no back chevron", () => {
+  it("root: wordmark + trailing action slot, no back chevron", () => {
     render(
       <AppBar
         title="Apparule"
         trailing={<button type="button">Bell</button>}
       />,
     );
-    expect(screen.getByText("Apparule")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Apparule" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bell" })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Back" }),
@@ -52,8 +52,8 @@ describe("AppBar (§8.2b)", () => {
   it("root: wordmark stays in-flow left (M-9 exemption)", () => {
     render(<AppBar kind="root" title="Apparule" />);
     expect(screen.queryByTestId("appbar-title")).not.toBeInTheDocument();
-    const wordmark = screen.getByText("Apparule");
-    expect(wordmark.className).not.toContain("absolute");
-    expect(wordmark.className).toContain("bg-accent-gradient");
+    const wordmark = screen.getByRole("img", { name: "Apparule" });
+    expect(wordmark.closest(".absolute")).toBeNull();
+    expect(wordmark.querySelectorAll(".fill-brand-mark")).toHaveLength(2);
   });
 });

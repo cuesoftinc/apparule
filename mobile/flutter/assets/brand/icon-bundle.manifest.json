@@ -1,0 +1,12 @@
+{
+  "inputs": {
+    "tool/build_icon_bundle.mjs": "a56cdb83fea232fa6cc0b0d9f0e9cbabea7dc97d79e685609abced8a7eb4e5ea",
+    "assets/brand/src/mark.svg": "d9263febc4fc08d25c919d0869c343063db8d9adf0e885ef420a04cec8f9ec97"
+  },
+  "outputs": {
+    "ios/Runner/AppIcon.icon/Assets/background.svg": "5e81a08596540823db1d528734857242d3d167f9b7e6f9daa951c3b8b06275e8",
+    "ios/Runner/AppIcon.icon/Assets/letter.svg": "c33850c0ed12a3f3c275a3da434da0f113b5c5bab29fef2db333ef25efc16b96",
+    "ios/Runner/AppIcon.icon/Assets/ring.svg": "0c6c32d818cb6d8e035517bba6bd01004be92f44aba4d933f7b0f6eb40eec6fa",
+    "ios/Runner/AppIcon.icon/icon.json": "fac98df043d9893b8f7cba715d0c80ae9a2f5119164c4ef19b324e93bc1af920"
+  }
+}

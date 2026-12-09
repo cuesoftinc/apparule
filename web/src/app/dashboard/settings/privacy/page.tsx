@@ -1,11 +1,11 @@
-// B7 sub-screen — Privacy & consent (web-implementation.md §4 route map).
+// B7 sub-screen — Privacy and Consent.
 import type { Metadata } from "next";
-import { PrivacySettingsView } from "@/components/dashboard/settings/PrivacySettingsView";
+import { PrivacyPane } from "@/components/dashboard/settings/PrivacyPane";
 
 export const metadata: Metadata = {
-  title: "Privacy & consent — Apparule",
+  title: "Privacy and consent — Apparule",
 };
 
-export default function PrivacySettingsPage() {
-  return <PrivacySettingsView />;
+export default function PrivacyPage() {
+  return <PrivacyPane />;
 }

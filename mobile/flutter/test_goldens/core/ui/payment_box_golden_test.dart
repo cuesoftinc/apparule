@@ -22,6 +22,7 @@ void main() {
               child: SizedBox(
                 width: 360,
                 child: PaymentBox(
+                  currency: 'NGN',
                   state: state,
                   role: role,
                   quoteCents: 4500000,
@@ -35,6 +36,7 @@ void main() {
           child: const SizedBox(
             width: 360,
             child: PaymentBox(
+              currency: 'NGN',
               state: PaymentBoxState.escrowHeld,
               role: PaymentRole.customer,
               quoteCents: 4500000,

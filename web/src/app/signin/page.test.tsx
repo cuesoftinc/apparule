@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import type { SignInProviders } from "@/lib/sign-in-providers";
+import { OPEN_DELETE_HREF } from "@/components/landing/public-pages-content";
+import { DELETE_ACCOUNT_SCREEN } from "@/lib/support";
+import SignInPage from "./page";
+
+const providers = vi.fn<() => Promise<SignInProviders>>();
+vi.mock("@/lib/sign-in-providers", () => ({
+  signInProviders: () => providers(),
+}));
+vi.mock("@/auth/SignInGate", () => ({
+  SignInGate: ({
+    children,
+    redirectTo,
+  }: {
+    children: React.ReactNode;
+    redirectTo?: string;
+  }) => (
+    <div data-part="gate" data-redirect-to={redirectTo}>
+      {children}
+    </div>
+  ),
+}));
+vi.mock("@/auth/SignInFailureNotice", () => ({
+  SignInFailureNotice: () => null,
+}));
+vi.mock("@/components/ui/GoogleAuthButton", () => ({
+  GoogleAuthButton: ({ redirectTo }: { redirectTo?: string }) => (
+    <button type="button" data-redirect-to={redirectTo}>
+      Continue with Google
+    </button>
+  ),
+}));
+vi.mock("@/components/ui/AppleAuthButton", () => ({
+  AppleAuthButton: ({ redirectTo }: { redirectTo?: string }) => (
+    <button type="button" data-redirect-to={redirectTo}>
+      Continue with Apple
+    </button>
+  ),
+}));
+vi.mock("@/components/ui/EmailCodeForm", () => ({
+  EmailCodeForm: ({ redirectTo }: { redirectTo?: string }) => (
+    <button type="button" data-redirect-to={redirectTo}>
+      Continue with Email
+    </button>
+  ),
+}));
+
+const renderPage = async (
+  query: Record<string, string | string[] | undefined> = {},
+) => render(await SignInPage({ searchParams: Promise.resolve(query) }));
+
+// Where the gate and each sign-in part send a person once signed in.
+const landings = (container: HTMLElement) =>
+  [...container.querySelectorAll("[data-redirect-to]")].map(
+    (part) =>
+      `${part.getAttribute("data-part") ?? part.textContent?.trim()}: ${part.getAttribute("data-redirect-to")}`,
+  );
+
+beforeEach(() => providers.mockReset());
+
+describe("sign-in page providers", () => {
+  it("shows Apple's button when the API reports Apple configured", async () => {
+    providers.mockResolvedValue({ google: true, apple: true, email: true });
+    await renderPage();
+    expect(
+      screen.getByRole("button", { name: /continue with apple/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves Google and email, and no Apple button, when Apple is off", async () => {
+    providers.mockResolvedValue({ google: true, apple: false, email: true });
+    await renderPage();
+    expect(
+      screen.queryByRole("button", { name: /continue with apple/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /continue with google/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /continue with email/i }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("sign-in page return path", () => {
+  const all = (path: string) => [
+    `gate: ${path}`,
+    `Continue with Google: ${path}`,
+    `Continue with Apple: ${path}`,
+    `Continue with Email: ${path}`,
+  ];
+
+  beforeEach(() =>
+    providers.mockResolvedValue({ google: true, apple: true, email: true }),
+  );
+
+  it("sends every sign-in from Open Delete Account to the Delete Account pane", async () => {
+    const asked = new URL(OPEN_DELETE_HREF, "https://apparule.test");
+    expect(asked.pathname).toBe("/signin");
+    const redirectTo = asked.searchParams.get("redirectTo") ?? undefined;
+    expect(redirectTo).toBe(DELETE_ACCOUNT_SCREEN);
+    const { container } = await renderPage({ redirectTo });
+    expect(landings(container)).toEqual(all(DELETE_ACCOUNT_SCREEN));
+  });
+
+  it.each([
+    ["another site", "https://evil.example/phish"],
+    ["a protocol-relative host", "//evil.example"],
+    ["a backslash host", "/\\evil.example"],
+    ["the sign-in page itself", "/signin?redirectTo=/dashboard"],
+    ["a repeated parameter", ["/dashboard/settings", "/x"]],
+    ["nothing", undefined],
+  ])("refuses %s and lands on the dashboard", async (_name, redirectTo) => {
+    const { container } = await renderPage({ redirectTo });
+    expect(landings(container)).toEqual(all("/dashboard"));
+  });
+});

@@ -131,8 +131,9 @@ final class FollowListFamily extends $Family
 ///   · [profileViewModelProvider] (C9 own counts),
 ///   · [exploreViewModelProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-///     re-derive — new follows' posts/rings appear without a restart).
+///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
+///     mounted Home branch must re-derive — new follows' posts and rings
+///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
 /// means extending the test.
 ///
@@ -160,8 +161,9 @@ final followGraphControllerProvider = FollowGraphControllerProvider._();
 ///   · [profileViewModelProvider] (C9 own counts),
 ///   · [exploreViewModelProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-///     re-derive — new follows' posts/rings appear without a restart).
+///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
+///     mounted Home branch must re-derive — new follows' posts and rings
+///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
 /// means extending the test.
 ///
@@ -187,8 +189,9 @@ final class FollowGraphControllerProvider
   ///   · [profileViewModelProvider] (C9 own counts),
   ///   · [exploreViewModelProvider] (C3 sections),
   ///   · [viewerFollowingSetProvider] (C10 rows),
-  ///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-  ///     re-derive — new follows' posts/rings appear without a restart).
+  ///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
+  ///     mounted Home branch must re-derive — new follows' posts and rings
+  ///     appear without a restart).
   /// The two-surface contract test pins this list; extending the fan-out
   /// means extending the test.
   ///
@@ -222,7 +225,7 @@ final class FollowGraphControllerProvider
 }
 
 String _$followGraphControllerHash() =>
-    r'99b4ca30db8f506c47f12810856b66d1439fadbd';
+    r'70f254f63c60107a9dc8d4dd4a88c287326b193c';
 
 /// The MI-7 follow morph façade — optimistic by construction (the
 /// interaction audit's CLASS 1 + CLASS 2 locks): ONE mutation path into
@@ -242,8 +245,9 @@ String _$followGraphControllerHash() =>
 ///   · [profileViewModelProvider] (C9 own counts),
 ///   · [exploreViewModelProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-///     re-derive — new follows' posts/rings appear without a restart).
+///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
+///     mounted Home branch must re-derive — new follows' posts and rings
+///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
 /// means extending the test.
 ///

@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from kafka import topics
 from pipeline import CapturePipeline
@@ -74,3 +75,44 @@ async def test_unknown_measure_is_skipped(store):
     msg["measures"] = msg["measures"][:2] + [{"name": "wingspan_of_cape", "min": 1, "max": 2}]
     result = await CapturePipeline(store, FakeAnalyzer(person("front"), person("side"))).run(msg)
     assert [m["name"] for m in result["measurements"]] == [m["name"] for m in msg["measures"][:2]]
+
+
+def _soft_photo() -> bytes:
+    """Smooth enough that the Laplacian variance on any region is below the blur threshold."""
+    img = cv2.GaussianBlur(np.clip(128 + np.random.default_rng(7).integers(-40, 40, size=(1600, 1000, 3)), 0, 255).astype(np.uint8), (51, 51), 20)
+    return cv2.imencode(".jpg", img)[1].tobytes()
+
+
+def _flat(d):
+    """A pose with a silhouette under it that lies flat, 8% of the frame tall: what the pose model reports on some rocks."""
+    for lm in d.landmarks:
+        lm.y = 0.25 + (lm.y - 0.25) * 0.1
+    return d
+
+
+def _no_silhouette(d):
+    d.mask = np.zeros_like(d.mask)
+    return d
+
+
+@pytest.mark.parametrize("scenery", [_flat, _no_silhouette], ids=["lying_flat", "no_silhouette"])
+@pytest.mark.parametrize("pose", ["front", "side"])
+async def test_scenery_where_the_detector_finds_a_figure_is_told_no_body_never_blurry_or_partial_body(store, scenery, pose):
+    """The Valley, iMac Green and Beach Light wallpapers: a person-shaped pose in a smooth, silhouette-less or flat picture."""
+    msg = _ready(store)
+    store.objects[msg["poses"][pose]["object"]["key"]] = _soft_photo()
+    views = (scenery(person("front")), person("side")) if pose == "front" else (person("front"), scenery(person("side")))
+    result = await CapturePipeline(store, FakeAnalyzer(*views)).run(msg)
+    assert result["status"] == "failed_qc" and result["qc"] == {"code": "no_body", "pose": pose}
+
+
+async def test_a_real_person_who_is_blurry_or_cropped_still_gets_that_copy(store):
+    msg = _ready(store)
+    store.objects[msg["poses"]["front"]["object"]["key"]] = _soft_photo()
+    blurry = await CapturePipeline(store, FakeAnalyzer(person("front"), person("side"))).run(msg)
+    assert blurry["qc"] == {"code": "blurry", "pose": "front"}
+    msg = _ready(store)
+    cropped = person("front")
+    cropped.landmarks[27].visibility = cropped.landmarks[28].visibility = 0.1
+    partial = await CapturePipeline(store, FakeAnalyzer(cropped, person("side"))).run(msg)
+    assert partial["qc"] == {"code": "partial_body", "pose": "front"}

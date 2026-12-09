@@ -14,11 +14,11 @@ part of 'engagement_actions.dart';
 /// outside this façade is banned.
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -41,11 +41,11 @@ final engagementActionsProvider = EngagementActionsProvider._();
 /// outside this façade is banned.
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -66,11 +66,11 @@ final class EngagementActionsProvider
   /// outside this façade is banned.
   ///
   /// DECLARED invalidation fan-out — like/save/comment ⇒
-  ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+  ///   · [homeFeedListProvider] (the Home list, every tab),
   ///   · [postDetailViewModelProvider] for the mutated post (C4),
   ///   · [profileViewModelProvider] (C9 liked/saved grids).
   /// DECLARED create fan-out — the C15 publish ⇒
-  ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+  ///   · [homeFeedListProvider] (the Home list, every tab),
   ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
   ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
   /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -110,7 +110,7 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'6fc986f4bae7b5722bb777ffbb0c36d3467cfd12';
+String _$engagementActionsHash() => r'c3af8c363c715b6e649feada8596bd6d45930e9d';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
@@ -118,11 +118,11 @@ String _$engagementActionsHash() => r'6fc986f4bae7b5722bb777ffbb0c36d3467cfd12';
 /// outside this façade is banned.
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.

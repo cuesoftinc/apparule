@@ -7,7 +7,10 @@ vi.mock("@/models/repositories/account-repo", () => ({
   },
 }));
 
-import { TestModeAuthProvider } from "./test-mode-provider";
+import {
+  TEST_MODE_EMAIL_CODE,
+  TestModeAuthProvider,
+} from "./test-mode-provider";
 
 const account = {
   id: "acc-kiki",
@@ -87,5 +90,22 @@ describe("TestModeAuthProvider (X-1, TEST_MODE)", () => {
     await provider.signOut();
     expect(window.sessionStorage.getItem("apparule.test-session")).toBeNull();
     expect(await provider.restore()).toBeNull();
+  });
+
+  it("signs in with Apple like Google, and with the known email code", async () => {
+    me.mockResolvedValue(account);
+    const provider = new TestModeAuthProvider();
+    expect(await provider.signInWithApple()).toEqual({
+      ok: true,
+      session: { account },
+    });
+    expect(await provider.requestEmailCode()).toMatchObject({ ok: true });
+    expect(
+      await provider.verifyEmailCode("a@b.co", TEST_MODE_EMAIL_CODE),
+    ).toMatchObject({ ok: true });
+    expect(await provider.verifyEmailCode("a@b.co", "000000")).toMatchObject({
+      ok: false,
+      code: "code_invalid",
+    });
   });
 });

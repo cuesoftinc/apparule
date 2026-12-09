@@ -6,6 +6,7 @@ import google.auth.exceptions
 import httpx
 
 from notify import Notifier
+from notify.brevo import Brevo
 from notify.fcm import FCM
 from tests.conftest import example
 
@@ -44,6 +45,15 @@ async def test_push_with_title_and_money_email():
     await Notifier(fcm, brevo).deliver(msg)
     assert fcm.sent[0]["title"] == "New quote" and fcm.sent[0]["data"]["ref_id"] == msg["ref"]["id"]
     assert brevo.sent == [("tolu@example.com", "New quote", msg["text"])]
+
+
+async def test_push_reads_push_text_and_the_email_keeps_the_amount():
+    fcm, brevo = FakeFCM(), FakeBrevo()
+    msg = _msg(kind="ad_ended", ref={"kind": "campaign", "id": "c1"}, text="NGN 8,400 of unspent budget was refunded for Lace", push_text="Unspent budget was refunded for Lace")
+    msg["recipient"]["email"] = "tolu@example.com"
+    await Notifier(fcm, brevo).deliver(msg)
+    assert fcm.sent[0]["body"] == "Unspent budget was refunded for Lace"
+    assert brevo.sent == [("tolu@example.com", "Apparule", "NGN 8,400 of unspent budget was refunded for Lace")]
 
 
 async def test_capture_results_go_silent_and_without_email():
@@ -172,3 +182,18 @@ async def test_a_failed_delivery_is_retried_not_remembered():
         pass
     await notifier.deliver(msg)
     assert len(fcm.sent) == 1
+
+
+async def test_brevo_sends_nothing_to_reserved_addresses():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(201, json={})
+
+    brevo = Brevo("key", "noreply@example.com", "Apparule", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    for address in ("temi.adeyemi@apparule.test", "a@B.INVALID", "a@host.example", "a@localhost"):
+        assert await brevo.send(address, "A", "Subject", "Text") is False
+    assert calls == []
+    assert await brevo.send("real@person.com", "A", "Subject", "Text") is True
+    assert len(calls) == 1

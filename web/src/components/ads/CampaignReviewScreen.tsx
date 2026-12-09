@@ -1,0 +1,254 @@
+"use client";
+
+// AD11 · Campaign Review: the result of the check on one campaign.
+import {
+  Bell,
+  Calendar,
+  ChartNoAxesColumn,
+  Check,
+  CircleAlert,
+  Eye,
+  Megaphone,
+  Pencil,
+  Send,
+  Shirt,
+  Users,
+} from "lucide-react";
+import { useAdReview } from "@/controllers/use-ads";
+import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
+import { AdsHeader } from "./AdsHeader";
+import { AdsStateMessage } from "./AdsStateMessage";
+import { ReviewSkeleton } from "./AdsSkeleton";
+import { AdsPage, ButtonLink, IconList, ResultHeader } from "./AdsPage";
+import { CampaignRow } from "./CampaignRow";
+import { formatClock, formatDayMonth } from "./ads-format";
+
+const ADS_HOME = "/dashboard/ads";
+
+const REASONS: Record<AdRejectionReason, string> = {
+  not_fashion: "The picture does not show fashion work.",
+  unsafe: "The picture or words are not safe for everyone.",
+  misleading: "The words promise something the look cannot show.",
+  prohibited_product: "The ad sells something we do not allow.",
+  text_policy: "The words break our ad rules.",
+  low_quality: "The picture is too blurry or too small.",
+};
+
+function ReviewBody({ campaign }: { campaign: AdCampaign }) {
+  const row = (
+    <CampaignRow
+      campaign={campaign}
+      href={`${ADS_HOME}/${campaign.id}`}
+      className="px-0"
+    />
+  );
+  if (campaign.status === "in_review" || campaign.status === "draft") {
+    return (
+      <>
+        {row}
+        <ResultHeader
+          tone="accent"
+          icon={<Bell size={22} aria-hidden />}
+          title="Under Review"
+          body="We check every ad before it runs. This takes up to a day."
+        />
+        <IconList
+          title="What We Check"
+          items={[
+            {
+              icon: <Shirt size={20} aria-hidden />,
+              text: "The post shows fashion work",
+            },
+            {
+              icon: <Eye size={20} aria-hidden />,
+              text: "The picture and words are clear and honest",
+            },
+            {
+              icon: <Users size={20} aria-hidden />,
+              text: "The audience follows our ad rules",
+            },
+          ]}
+        />
+        <div className="mt-8">
+          <ButtonLink href={ADS_HOME} kind="tonal">
+            Back to Campaigns
+          </ButtonLink>
+        </div>
+      </>
+    );
+  }
+  if (campaign.status === "rejected") {
+    const reason = campaign.creative.rejection_reason;
+    return (
+      <>
+        {row}
+        <ResultHeader
+          tone="error"
+          icon={<CircleAlert size={22} aria-hidden />}
+          title="Needs Changes"
+          body="Something in this ad breaks our rules. Fix it and send it again."
+        >
+          {reason ? (
+            <p
+              data-testid="rejection-reason"
+              className="max-w-[300px] text-body font-semibold text-text"
+            >
+              {REASONS[reason]}
+            </p>
+          ) : null}
+          <div className="mt-2 w-full max-w-[290px]">
+            <ButtonLink href={`${ADS_HOME}/new/creative?edit=${campaign.id}`}>
+              Edit Ad
+            </ButtonLink>
+          </div>
+        </ResultHeader>
+        <IconList
+          title="How to Fix It"
+          items={[
+            {
+              icon: <Pencil size={20} aria-hidden />,
+              text: "Use a picture of your own work",
+            },
+            {
+              icon: <Eye size={20} aria-hidden />,
+              text: "Remove logos you do not own",
+            },
+            {
+              icon: <Send size={20} aria-hidden />,
+              text: "Send the ad again for review",
+            },
+          ]}
+        />
+        <div className="mt-8">
+          <ButtonLink href={ADS_HOME} kind="tonal">
+            Back to Campaigns
+          </ButtonLink>
+        </div>
+      </>
+    );
+  }
+  if (campaign.status === "approved" && !campaign.paid) {
+    return (
+      <>
+        {row}
+        <ResultHeader
+          tone="success"
+          icon={<Check size={22} aria-hidden />}
+          title="Approved"
+          body="Your ad passed our check. Pay to schedule it to run."
+        />
+        <IconList
+          title="What Happens Next"
+          items={[
+            {
+              icon: <Calendar size={20} aria-hidden />,
+              text: "Pay the budget once to start your ad",
+            },
+            {
+              icon: <Megaphone size={20} aria-hidden />,
+              text: "People see it labelled Sponsored",
+            },
+            {
+              icon: <ChartNoAxesColumn size={20} aria-hidden />,
+              text: "Results appear here every day",
+            },
+          ]}
+        />
+        <div className="mt-8">
+          <ButtonLink href={`${ADS_HOME}/${campaign.id}/pay`}>
+            Pay Now
+          </ButtonLink>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {row}
+      <ResultHeader
+        tone="success"
+        icon={<Check size={22} aria-hidden />}
+        title="Approved"
+        body="Your ad passed our check and is scheduled to run."
+      />
+      <IconList
+        title="What Happens Next"
+        items={[
+          {
+            icon: <Calendar size={20} aria-hidden />,
+            text: `Your ad goes live on ${formatDayMonth(campaign.starts_at)} at ${formatClock(campaign.starts_at)}`,
+          },
+          {
+            icon: <Megaphone size={20} aria-hidden />,
+            text: "People see it labelled Sponsored",
+          },
+          {
+            icon: <ChartNoAxesColumn size={20} aria-hidden />,
+            text: "Results appear here every day",
+          },
+        ]}
+      />
+      <div className="mt-8">
+        <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+          View Campaign
+        </ButtonLink>
+      </div>
+    </>
+  );
+}
+
+export function CampaignReviewScreen({ id }: { id: string }) {
+  const { state, campaign, reload } = useAdReview(id);
+  const back = (
+    <AdsHeader
+      title="Campaign Review"
+      backHref={ADS_HOME}
+      backLabel="Back to campaigns"
+    />
+  );
+
+  if (state.status === "loading") {
+    return (
+      <AdsPage testId="campaign-review" state="loading">
+        {back}
+        <div className="mt-4">
+          <ReviewSkeleton />
+        </div>
+      </AdsPage>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <AdsPage testId="campaign-review" state="error">
+        {back}
+        <AdsStateMessage
+          kind={state.offline ? "offline" : "error"}
+          title="Couldn’t load the review"
+          body="Check your connection and try again."
+          actionLabel="Try Again"
+          onAction={reload}
+        />
+      </AdsPage>
+    );
+  }
+  if (state.status === "denied" || !campaign) {
+    return (
+      <AdsPage testId="campaign-review" state="denied">
+        {back}
+        <AdsStateMessage
+          kind="denied"
+          title="This campaign isn’t available"
+          body="It may have been removed, or it belongs to another account."
+          actionLabel="Back to Campaigns"
+          actionHref={ADS_HOME}
+        />
+      </AdsPage>
+    );
+  }
+  return (
+    <AdsPage testId="campaign-review" state={campaign.status}>
+      {back}
+      <ReviewBody campaign={campaign} />
+    </AdsPage>
+  );
+}

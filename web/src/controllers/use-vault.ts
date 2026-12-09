@@ -9,6 +9,7 @@ import {
   latestMeasurements,
   vaultRepo,
 } from "@/models/repositories/vault-repo";
+import { uuid } from "@/lib/uuid";
 
 export function useVault() {
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
@@ -43,6 +44,13 @@ export function useVault() {
     return load();
   }, [load]);
 
+  /** Re-read the sessions without blanking the page (the history card). */
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(() => {
+    setRefreshing(true);
+    return load().finally(() => setRefreshing(false));
+  }, [load]);
+
   const latest: Measurement[] = useMemo(
     () => latestMeasurements(sessions),
     [sessions],
@@ -64,7 +72,7 @@ export function useVault() {
       // method: manual (flows/vault.md §2, data-model.md §2).
       const session = await vaultRepo.createManualSession(
         { method: "manual", measurements },
-        crypto.randomUUID(),
+        uuid(),
       );
       setSessions((prev) => [session, ...prev]);
       return session;
@@ -91,8 +99,10 @@ export function useVault() {
     latest,
     freshness,
     loading,
+    refreshing,
     error,
     reload,
+    refresh,
     addManualSession,
     deleteSession,
     exportSession,

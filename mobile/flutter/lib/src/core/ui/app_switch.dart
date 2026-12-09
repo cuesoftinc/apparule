@@ -1,16 +1,17 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Switch — the Figma `Switch` atom (§8.2b form primitives): `state: on /
-/// off × enabled / disabled`. On paints the accent gradient track (the
-/// B7-mobile canvas toggles, 207:2); off is a border-token track. 48×28
-/// with a 24px knob — Material's Switch can't bind a gradient track, so
-/// the atom draws its own chrome over the shared motion tokens.
-/// Consumed by the B7 settings sub-screens.
+/// Switch — the on/off atom for settings rows (design-silent in Figma, drawn
+/// from the file's tokens): a 48 x 28 track with a 24 px knob. On fills the
+/// accent, off draws the strong line; hover, pressed, focus and disabled come
+/// from [AppPressable] like every other control.
 class AppSwitch extends StatelessWidget {
   const AppSwitch({
     required this.value,
     required this.onChanged,
+    this.semanticLabel,
+    this.focusNode,
     super.key,
   });
 
@@ -19,48 +20,59 @@ class AppSwitch extends StatelessWidget {
   /// `null` renders the disabled state (40% opacity, taps ignored).
   final ValueChanged<bool>? onChanged;
 
+  /// Accessible name when the row's own label is not in the same node.
+  final String? semanticLabel;
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final motion = theme.extension<AppMotion>()!;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final duration = reduceMotion ? Duration.zero : motion.fast;
+    const radius = BorderRadius.all(Radius.circular(14));
 
-    final enabled = onChanged != null;
-    Color dim(Color color) =>
-        enabled ? color : color.withValues(alpha: color.a * 0.4);
-
-    return Semantics(
-      toggled: value,
-      enabled: enabled,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
-        child: AnimatedContainer(
-          duration: motion.fast,
-          curve: motion.standardEasing,
-          width: 48,
-          height: 28,
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            gradient: value
-                ? LinearGradient(
-                    colors: colors.accentGradient.colors.map(dim).toList(),
-                  )
-                : null,
-            color: value ? null : dim(colors.border),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: AnimatedAlign(
-            duration: motion.fast,
-            curve: motion.standardEasing,
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: dim(const Color(0xFFFFFFFF)),
-                shape: BoxShape.circle,
-              ),
+    return AppPressable(
+      onPressed: onChanged == null ? null : () => onChanged!(!value),
+      focusNode: focusNode,
+      semanticLabel: semanticLabel,
+      isButton: false,
+      builder: (context, state) => Semantics(
+        toggled: value,
+        child: appDim(
+          state,
+          SizedBox(
+            width: 48,
+            height: 28,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                AnimatedContainer(
+                  duration: duration,
+                  curve: motion.standardEasing,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: value ? colors.accentDefault : colors.lineStrong,
+                    borderRadius: radius,
+                  ),
+                  child: AnimatedAlign(
+                    duration: duration,
+                    curve: motion.standardEasing,
+                    alignment: value
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: value ? colors.textOnAccent : colors.bgSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const SizedBox(width: 24, height: 24),
+                    ),
+                  ),
+                ),
+                ...appControlOverlays(context, state, radius: radius),
+              ],
             ),
           ),
         ),
