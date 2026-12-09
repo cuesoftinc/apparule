@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,9 +20,11 @@ import (
 // Idempotency-Key. Reaction and the story_reply kind are for the stories
 // domain, which sends them through SendDirect.
 type MessageInput struct {
-	Kind      string `json:"kind"`
-	Body      string `json:"body"`
-	MediaID   string `json:"media_id"`
+	Kind    string `json:"kind"`
+	Body    string `json:"body"`
+	MediaID string `json:"media_id"`
+	// MediaIDs are a photo message's images in order (at most maxPhotos); MediaID alone is one.
+	MediaIDs  []string `json:"media_ids"`
 	SharedRef *struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
@@ -32,6 +35,9 @@ type MessageInput struct {
 }
 
 var reactions = map[string]bool{"love": true, "fire": true, "clap": true, "laugh": true, "wow": true, "sad": true}
+
+// maxPhotos is how many photos one message carries.
+const maxPhotos = 10
 
 // stagedImage is an uploaded image copied to its place before the message commits.
 type stagedImage struct {
@@ -44,6 +50,19 @@ func (in MessageInput) clean() MessageInput {
 	in.Body = strings.TrimSpace(in.Body)
 	in.MediaID = strings.ToLower(strings.TrimSpace(in.MediaID))
 	in.ReplyToID = strings.ToLower(strings.TrimSpace(in.ReplyToID))
+	ids := make([]string, 0, len(in.MediaIDs)+1)
+	for _, id := range in.MediaIDs {
+		if id = strings.ToLower(strings.TrimSpace(id)); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 && in.MediaID != "" {
+		ids = append(ids, in.MediaID)
+	}
+	if len(ids) > 0 {
+		in.MediaID = ids[0]
+	}
+	in.MediaIDs = ids
 	return in
 }
 
@@ -54,6 +73,8 @@ func sameMessage(m *repository.ChatMessageRow, in MessageInput) bool {
 	ref := in.SharedRef
 	switch {
 	case m.Kind != in.Kind, deref(m.Body) != in.Body, deref(m.MediaID) != in.MediaID, deref(m.ReplyToID) != in.ReplyToID:
+		return false
+	case in.Kind == "image" && !slices.Equal(m.AttachIDs, in.MediaIDs):
 		return false
 	case (m.SharedRef == nil) != (ref == nil):
 		return false
@@ -78,7 +99,7 @@ func (s *Services) SendMessage(ctx context.Context, p *Principal, convID string,
 
 func (s *Services) sendOne(ctx context.Context, p *Principal, convID string, in MessageInput) (*model.ChatMessage, error) {
 	in = in.clean()
-	var staged *stagedImage
+	var staged []stagedImage
 	if in.Kind == "image" {
 		var err error
 		if staged, err = s.stageImage(ctx, p, convID, in); err != nil {
@@ -86,7 +107,7 @@ func (s *Services) sendOne(ctx context.Context, p *Principal, convID string, in 
 		}
 	}
 	var out *model.ChatMessage
-	var key *string
+	var key []string
 	var ping pingList
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		ping = pingList{}
@@ -102,13 +123,13 @@ func (s *Services) sendOne(ctx context.Context, p *Principal, convID string, in 
 		return err
 	})
 	if err != nil {
-		if staged != nil {
-			s.dropUnreferenced(ctx, staged.Dst)
+		for _, st := range staged {
+			s.dropUnreferenced(ctx, st.Dst)
 		}
 		return nil, err
 	}
-	if staged != nil {
-		_ = s.Store.Delete(ctx, staged.TmpKey)
+	for _, st := range staged {
+		_ = s.Store.Delete(ctx, st.TmpKey)
 	}
 	ping.send(ctx, s)
 	return s.signed(ctx, out, key)
@@ -117,12 +138,13 @@ func (s *Services) sendOne(ctx context.Context, p *Principal, convID string, in 
 // stageImage checks the image a message names and, when it is still in the
 // upload area, copies it to the conversation's folder before any transaction
 // holds a connection (the same two steps as an order's attachment).
-func (s *Services) stageImage(ctx context.Context, p *Principal, convID string, in MessageInput) (*stagedImage, error) {
-	if !validID(in.MediaID) {
+func (s *Services) stageImage(ctx context.Context, p *Principal, convID string, in MessageInput) ([]stagedImage, error) {
+	if len(in.MediaIDs) == 0 {
 		return nil, invalid("An image message names the image you uploaded")
 	}
-	var staged *stagedImage
+	var staged []stagedImage
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		staged = nil
 		if in.ClientKey != "" {
 			if _, err := repository.MessageByClientKey(ctx, tx, p.AccountID, in.ClientKey); err == nil {
 				return nil // a replay: sendTx returns the message that was stored
@@ -134,20 +156,30 @@ func (s *Services) stageImage(ctx context.Context, p *Principal, convID string, 
 		if err != nil {
 			return err
 		}
-		a, err := s.attachmentFor(ctx, tx, p, c, in.MediaID)
-		if err != nil {
-			return err
-		}
-		if a.Stage == "tmp" {
-			staged = &stagedImage{ID: a.ID, TmpKey: a.Key, Dst: fmt.Sprintf("%s/messages/%s/%s.jpg", s.Store.Prefix(), c.ID, a.ID)}
+		for _, id := range in.MediaIDs {
+			if !validID(id) {
+				return invalid("An image message names the image you uploaded")
+			}
+			a, err := s.attachmentFor(ctx, tx, p, c, id)
+			if err != nil {
+				return err
+			}
+			if a.Stage == "tmp" {
+				staged = append(staged, stagedImage{ID: a.ID, TmpKey: a.Key, Dst: fmt.Sprintf("%s/messages/%s/%s.jpg", s.Store.Prefix(), c.ID, a.ID)})
+			}
 		}
 		return nil
 	})
-	if err != nil || staged == nil {
+	if err != nil {
 		return nil, err
 	}
-	if err := s.Store.Copy(ctx, staged.TmpKey, staged.Dst); err != nil {
-		return nil, err
+	for i, st := range staged {
+		if err := s.Store.Copy(ctx, st.TmpKey, st.Dst); err != nil {
+			for _, done := range staged[:i] {
+				s.dropUnreferenced(ctx, done.Dst)
+			}
+			return nil, err
+		}
 	}
 	return staged, nil
 }
@@ -189,7 +221,7 @@ func (s *Services) SendDirect(ctx context.Context, p *Principal, toAccountID str
 			if err != nil {
 				return err
 			}
-			var key *string
+			var key []string
 			out, key, err = s.hydrateOne(ctx, tx, p, row)
 			_ = key
 			return err
@@ -208,7 +240,7 @@ func (s *Services) SendDirect(ctx context.Context, p *Principal, toAccountID str
 // sendTx stores one message in a conversation the caller belongs to and does
 // everything that follows from it: the request rules, rate limits,
 // notifications and pings.
-func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow, in MessageInput, ping *pingList, staged *stagedImage) (*repository.ChatMessageRow, error) {
+func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow, in MessageInput, ping *pingList, staged []stagedImage) (*repository.ChatMessageRow, error) {
 	in = in.clean()
 	if in.ClientKey != "" {
 		m, err := repository.MessageByClientKey(ctx, tx, p.AccountID, in.ClientKey)
@@ -430,7 +462,7 @@ func (s *Services) reopen(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 }
 
 // checkContent validates what a message carries and builds the row to store.
-func (s *Services) checkContent(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow, in MessageInput, staged *stagedImage) (repository.NewMessage, error) {
+func (s *Services) checkContent(ctx context.Context, tx pgx.Tx, p *Principal, c *repository.ConvRow, in MessageInput, staged []stagedImage) (repository.NewMessage, error) {
 	sender := p.AccountID
 	nm := repository.NewMessage{ConversationID: c.ID, SenderID: &sender, Kind: in.Kind}
 	if in.ClientKey != "" {
@@ -448,22 +480,34 @@ func (s *Services) checkContent(ctx context.Context, tx pgx.Tx, p *Principal, c 
 			return nm, invalid("A message is 1 to 1000 characters")
 		}
 	case "image":
-		if !validID(in.MediaID) {
+		if len(in.MediaIDs) == 0 {
 			return nm, invalid("An image message names the image you uploaded")
 		}
-		a, err := s.attachmentFor(ctx, tx, p, c, in.MediaID)
-		if err != nil {
-			return nm, err
+		if len(in.MediaIDs) > maxPhotos {
+			return nm, invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
 		}
-		if a.Stage == "tmp" {
-			if staged == nil || staged.ID != a.ID {
-				return nm, errors.New("image not staged")
+		seen := map[string]bool{}
+		for _, id := range in.MediaIDs {
+			if !validID(id) || seen[id] {
+				return nm, invalid("An image message names each image you uploaded once")
 			}
-			if err := repository.ConfirmMedia(ctx, tx, a.ID, staged.Dst); err != nil {
+			seen[id] = true
+			a, err := s.attachmentFor(ctx, tx, p, c, id)
+			if err != nil {
 				return nm, err
 			}
+			if a.Stage == "tmp" {
+				i := slices.IndexFunc(staged, func(st stagedImage) bool { return st.ID == a.ID })
+				if i < 0 {
+					return nm, errors.New("image not staged")
+				}
+				if err := repository.ConfirmMedia(ctx, tx, a.ID, staged[i].Dst); err != nil {
+					return nm, err
+				}
+			}
 		}
-		nm.MediaID = &in.MediaID
+		nm.MediaID = &in.MediaIDs[0]
+		nm.MediaIDs = in.MediaIDs
 	case "shared_post", "shared_reel", "shared_story", "story_reply":
 		if in.SharedRef == nil || !validID(in.SharedRef.ID) {
 			return nm, invalid("Name the item you are sharing")
@@ -603,10 +647,14 @@ func groupLabel(title *string) string {
 // hydrate turns stored messages into the API shape for a viewer: senders,
 // shared items that are still there, and, in the Requests folder, no image
 // and no link from others.
-func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withhold bool, rows []repository.ChatMessageRow) ([]model.ChatMessage, []*string, error) {
+func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withhold bool, rows []repository.ChatMessageRow) ([]model.ChatMessage, [][]string, error) {
 	senderIDs := map[string]bool{}
 	var refs []model.SharedRef
+	var quoteIDs []string
 	for _, r := range rows {
+		if r.ReplyToID != nil {
+			quoteIDs = append(quoteIDs, *r.ReplyToID)
+		}
 		if r.SenderID != nil {
 			senderIDs[*r.SenderID] = true
 		}
@@ -634,8 +682,26 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 	if err != nil {
 		return nil, nil, err
 	}
+	quoted, err := repository.QuotedMessages(ctx, tx, viewer, quoteIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	quotedPeers := map[string]repository.Peer{}
+	var quotedSenders []string
+	for _, q := range quoted {
+		if q.SenderID != nil {
+			if _, ok := peers[*q.SenderID]; !ok {
+				quotedSenders = append(quotedSenders, *q.SenderID)
+			}
+		}
+	}
+	if len(quotedSenders) > 0 {
+		if quotedPeers, err = repository.PeersByID(ctx, tx, quotedSenders); err != nil {
+			return nil, nil, err
+		}
+	}
 	out := make([]model.ChatMessage, len(rows))
-	keys := make([]*string, len(rows))
+	keys := make([][]string, len(rows))
 	for i, r := range rows {
 		m := model.ChatMessage{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, Body: r.Body, Reaction: r.Reaction,
 			ReplyToID: r.ReplyToID, CreatedAt: r.CreatedAt, Deleted: r.DeletedAt != nil}
@@ -660,8 +726,33 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 				b := stripLinks(*m.Body)
 				m.Body = &b
 			}
-		} else if r.MediaKey != nil {
-			keys[i] = r.MediaKey
+		} else if len(r.AttachKeys) > 0 {
+			keys[i] = r.AttachKeys
+			for _, id := range r.AttachIDs {
+				m.Attachments = append(m.Attachments, model.MessageAttachment{ID: id})
+			}
+		}
+		if r.ReplyToID != nil && r.DeletedAt == nil {
+			if q, ok := quoted[*r.ReplyToID]; ok {
+				quote := &model.ReplyQuote{ID: q.ID, Kind: q.Kind, Deleted: q.Deleted}
+				if !q.Deleted {
+					quote.Preview = quotePreview(q, withhold && !mine)
+				}
+				if q.SenderID != nil && !q.Deleted {
+					peer, ok := peers[*q.SenderID]
+					if !ok {
+						peer, ok = quotedPeers[*q.SenderID]
+					}
+					if ok {
+						ref := peer.AccountRef
+						if withhold && !mine {
+							ref = plainRef(ref)
+						}
+						quote.Sender = &ref
+					}
+				}
+				m.ReplyTo = quote
+			}
 		}
 		if r.SharedRef != nil {
 			ref := *r.SharedRef
@@ -674,7 +765,38 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 	return out, keys, nil
 }
 
-func (s *Services) hydrateOne(ctx context.Context, tx pgx.Tx, p *Principal, row *repository.ChatMessageRow) (*model.ChatMessage, *string, error) {
+// quotePreviewRunes is how much of a quoted message a reply carries.
+const quotePreviewRunes = 120
+
+// quotePreview is the short line a reply shows for the message it quotes.
+func quotePreview(q repository.QuotedRow, plain bool) string {
+	if q.Body != nil && *q.Body != "" {
+		b := *q.Body
+		if plain {
+			b = stripLinks(b)
+		}
+		if r := []rune(b); len(r) > quotePreviewRunes {
+			b = string(r[:quotePreviewRunes]) + "…"
+		}
+		return b
+	}
+	switch q.Kind {
+	case "image":
+		if q.Photos > 1 {
+			return fmt.Sprintf("%d photos", q.Photos)
+		}
+		return "Photo"
+	case "shared_post":
+		return "Shared a look"
+	case "shared_reel":
+		return "Shared a Reel"
+	case "shared_story", "story_reply":
+		return "Story"
+	}
+	return ""
+}
+
+func (s *Services) hydrateOne(ctx context.Context, tx pgx.Tx, p *Principal, row *repository.ChatMessageRow) (*model.ChatMessage, []string, error) {
 	msgs, keys, err := s.hydrate(ctx, tx, p.AccountID, false, []repository.ChatMessageRow{*row})
 	if err != nil {
 		return nil, nil, err
@@ -683,13 +805,18 @@ func (s *Services) hydrateOne(ctx context.Context, tx pgx.Tx, p *Principal, row 
 }
 
 // signed adds the signed URL of a message's image once the transaction is closed.
-func (s *Services) signed(ctx context.Context, m *model.ChatMessage, key *string) (*model.ChatMessage, error) {
-	if key != nil {
-		url, err := s.Store.SignedURL(ctx, *key, mediaTTL)
+func (s *Services) signed(ctx context.Context, m *model.ChatMessage, keys []string) (*model.ChatMessage, error) {
+	for i, key := range keys {
+		url, err := s.Store.SignedURL(ctx, key, mediaTTL)
 		if err != nil {
 			return nil, err
 		}
-		m.ImageURL = &url
+		if i < len(m.Attachments) {
+			m.Attachments[i].URL = url
+		}
+		if i == 0 {
+			m.ImageURL = &url
+		}
 	}
 	return m, nil
 }
@@ -706,7 +833,7 @@ func (s *Services) ListMessages(ctx context.Context, p *Principal, convID, befor
 	if (before != "" && after != "") || (before != "" && !validID(before)) || (after != "" && !validID(after)) {
 		return out, invalid("Use before or after with a message id")
 	}
-	var keys []*string
+	var keys [][]string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		c, err := s.loadConversation(ctx, tx, p, convID)
 		if err != nil {
@@ -762,7 +889,7 @@ func (s *Services) DeleteMessage(ctx context.Context, p *Principal, convID, mess
 		return repository.ErrNotFound
 	}
 	messageID = strings.ToLower(messageID)
-	var mediaID, mediaKey string
+	var mediaIDs, mediaKeys []string
 	var ping pingList
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		c, err := s.loadConversation(ctx, tx, p, convID)
@@ -779,9 +906,7 @@ func (s *Services) DeleteMessage(ctx context.Context, p *Principal, convID, mess
 		if m.DeletedAt != nil {
 			return nil
 		}
-		if m.MediaID != nil && m.MediaKey != nil {
-			mediaID, mediaKey = *m.MediaID, *m.MediaKey
-		}
+		mediaIDs, mediaKeys = m.AttachIDs, m.AttachKeys
 		// Erasing your own earlier message is yours after you left or were removed
 		// too; the database lets only a current member write a message, so the
 		// one statement runs with the policy lifted after the sender was checked above.
@@ -794,8 +919,8 @@ func (s *Services) DeleteMessage(ctx context.Context, p *Principal, convID, mess
 		if err != nil {
 			return err
 		}
-		if mediaID != "" {
-			if err := repository.DropMedia(ctx, tx, mediaID); err != nil {
+		for _, id := range mediaIDs {
+			if err := repository.DropMedia(ctx, tx, id); err != nil {
 				return err
 			}
 		}
@@ -806,8 +931,8 @@ func (s *Services) DeleteMessage(ctx context.Context, p *Principal, convID, mess
 	if err != nil {
 		return err
 	}
-	if mediaKey != "" {
-		_ = s.Store.Delete(ctx, mediaKey)
+	for _, key := range mediaKeys {
+		_ = s.Store.Delete(ctx, key)
 	}
 	ping.send(ctx, s)
 	return nil
@@ -846,8 +971,11 @@ func (s *Services) StartConversationAttachment(ctx context.Context, p *Principal
 	if err := active(p); err != nil {
 		return nil, err
 	}
-	if count != 0 && count != 1 {
-		return nil, invalid("A message carries one image")
+	if count < 0 || count > maxPhotos {
+		return nil, invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
+	}
+	if count == 0 {
+		count = 1
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		c, err := s.loadConversation(ctx, tx, p, convID)
@@ -889,7 +1017,7 @@ func (s *Services) StartConversationAttachment(ctx context.Context, p *Principal
 	if err != nil {
 		return nil, err
 	}
-	batch, err := s.startBatch(ctx, p, "attachment", nil, 1)
+	batch, err := s.startBatch(ctx, p, "attachment", nil, count)
 	if err != nil {
 		return nil, err
 	}
