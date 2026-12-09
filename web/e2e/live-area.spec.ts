@@ -74,7 +74,9 @@ test.describe("go live at 1440", () => {
 
   test("a customer is told live is for designers", async ({ page }) => {
     await openAs(page, "/dashboard/live/go");
-    await expect(page.getByText("Live is for designers and organisers")).toBeVisible();
+    await expect(
+      page.getByText("Live is for designers and organisers"),
+    ).toBeVisible();
   });
 
   test("a designer names it, goes live, sees the room and ends it", async ({
@@ -162,7 +164,9 @@ test.describe("events at 1440", () => {
 
   test("a customer is told events are for designers", async ({ page }) => {
     await openAs(page, "/dashboard/events/new");
-    await expect(page.getByText("Events are for organisers and designers")).toBeVisible();
+    await expect(
+      page.getByText("Events are for organisers and designers"),
+    ).toBeVisible();
   });
 });
 
