@@ -189,6 +189,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     );
     setState(() => _pending.add(pending));
     try {
+      // The look Message Designer attached goes out first, as a card.
+      final attached = ref.read(attachedLookProvider)[widget.id];
+      if (attached != null) {
+        await _repo.sendPost(widget.id, attached);
+        ref.read(attachedLookProvider.notifier).clear(widget.id);
+      }
       await _repo.send(widget.id, trimmed);
       _pending.removeWhere((m) => m.id == pending.id);
       await _load();
@@ -499,6 +505,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
     final restricted =
         _restriction != null && !order && !request && thread.canSend;
+    final attachedLook = ref.watch(attachedLookProvider)[widget.id];
     final composerState = thread.canSend && !restricted
         ? ChatComposerState.empty
         : ChatComposerState.disabled;
@@ -555,7 +562,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           : group
           ? l10n.chatComposerRemoved
           : l10n.chatComposerBlocked,
-      aboveComposer: restricted ? _restrictedStrip(context) : null,
+      aboveComposer: restricted
+          ? _restrictedStrip(context)
+          : attachedLook == null
+          ? null
+          : AttachedLookCard(
+              postId: attachedLook,
+              removeLabel: l10n.chatAttachedRemove,
+              onRemove: () =>
+                  ref.read(attachedLookProvider.notifier).clear(widget.id),
+            ),
       todayLabel: l10n.chatToday,
       yesterdayLabel: l10n.chatYesterday,
       banner: _refreshFailed
@@ -611,9 +627,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               // On an iPad the button keeps a phone's width (C84).
               : Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: kChatButtonMax,
-                    ),
+                    constraints: const BoxConstraints(maxWidth: kChatButtonMax),
                     child: ask,
                   ),
                 ),

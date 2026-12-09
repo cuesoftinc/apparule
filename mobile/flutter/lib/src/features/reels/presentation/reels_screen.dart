@@ -28,8 +28,10 @@ import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -37,11 +39,10 @@ import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dar
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// The least gap between the player card and the window edge or the rail's
 /// side, and the gap to the comments panel on wide windows.
@@ -284,18 +285,26 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Future<void> _share(Reel reel) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final copied = context.l10n.feedShareCopied;
-    final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
-    unawaited(_countShare(reel));
-    try {
-      await SharePlus.instance.share(ShareParams(text: link));
-    } on Object {
-      await Clipboard.setData(ClipboardData(text: link));
-      showAppToastOn(messenger, copied, kind: ToastKind.success);
-    }
-  }
+  /// Send To: the reel's link goes into each chosen chat, or out to other
+  /// apps through Share Link.
+  Future<void> _share(Reel reel) => showSendToSheet(
+    context,
+    ref,
+    ShareTarget(
+      id: reel.id,
+      link: 'https://apparule.cuesoft.io/reels/${reel.id}',
+      designer: MessagePerson(
+        username: reel.designer,
+        displayName: reel.displayName,
+        city: '',
+        avatarAsset: reel.avatarAsset,
+        isDesigner: true,
+      ),
+      reportKind: null,
+      sendsCard: false,
+    ),
+    onShared: () => _countShare(reel),
+  );
 
   @override
   Widget build(BuildContext context) {

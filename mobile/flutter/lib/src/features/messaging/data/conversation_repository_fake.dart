@@ -171,6 +171,24 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   @override
+  Future<Message> sendPost(String conversationId, String postId) async {
+    final list = _threads[conversationId]!;
+    if (failNextSendIn.remove(conversationId)) {
+      throw StateError('Send failed');
+    }
+    final message = Message(
+      id: '$conversationId-m${list.length + 1}',
+      author: viewer,
+      kind: MessageKind.sharedLook,
+      at: sampleNow,
+      refId: postId,
+      mine: true,
+    );
+    list.add(message);
+    return message;
+  }
+
+  @override
   Future<Message> retry(String conversationId, String messageId) async {
     final list = _threads[conversationId]!;
     final i = list.indexWhere((m) => m.id == messageId);

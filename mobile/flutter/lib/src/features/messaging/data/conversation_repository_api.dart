@@ -222,6 +222,21 @@ class ConversationRepositoryApi implements ConversationRepository {
       });
 
   @override
+  Future<Message> sendPost(String conversationId, String postId) async {
+    final me = await _viewer.me();
+    return mapApiErrors(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/conversations/$conversationId/messages',
+        data: <String, Object?>{
+          'kind': 'shared_post',
+          'shared_ref': <String, Object?>{'type': 'post', 'id': postId},
+        },
+      );
+      return messageFromJson(response.data!, viewerId: me.id);
+    });
+  }
+
+  @override
   Future<Message> retry(String conversationId, String messageId) async {
     final text = _failedText[messageId];
     if (text == null) throw NotFoundError('No failed message $messageId');

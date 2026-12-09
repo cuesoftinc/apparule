@@ -17,6 +17,10 @@ abstract class ConversationRepository {
   /// Sent (or Failed on a forced error).
   Future<Message> send(String conversationId, String text);
 
+  /// Sends the look [postId] as a card in the chat [conversationId] (C80);
+  /// throws when the send fails.
+  Future<Message> sendPost(String conversationId, String postId);
+
   /// Retries a Failed message.
   Future<Message> retry(String conversationId, String messageId);
 
