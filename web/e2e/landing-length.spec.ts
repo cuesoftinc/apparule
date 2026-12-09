@@ -155,7 +155,7 @@ for (const width of [1440, 834, 393] as const)
             0,
         }),
       ),
-      events: document.querySelectorAll("[data-fw-event]").length,
+      events: document.querySelectorAll("[data-event]").length,
     }));
     for (const track of found.tracks) {
       const spec = TRACKS[track.id];
@@ -165,7 +165,10 @@ for (const width of [1440, 834, 393] as const)
       }
       const value = spec(width, found.events);
       if (value === null) continue;
-      const stage = track.id.startsWith("scene-") ? track.stage : 0;
+      const stage =
+        track.id.startsWith("scene-") || track.id.startsWith("event-")
+          ? track.stage
+          : 0;
       const want = value * svh + stage;
       if (Math.abs(track.height - want) > 1)
         out.push(
