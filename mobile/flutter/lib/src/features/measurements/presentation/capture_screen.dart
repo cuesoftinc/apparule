@@ -40,6 +40,7 @@ import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
@@ -1223,10 +1224,6 @@ class _ResultsStep extends StatelessWidget {
     final session = state.session;
     if (session == null) return const SizedBox.shrink();
 
-    final verify = session.measurements
-        .where((m) => m.confidence != null && m.confidence! < 0.7)
-        .length;
-
     return MeasurementsView(
       title: l10n.vaultTitle,
       eyebrow: l10n.resultsEyebrow,
@@ -1243,25 +1240,21 @@ class _ResultsStep extends StatelessWidget {
           : (template) => unawaited(viewModel.switchTemplate(template)),
       initialUnit: state.unit,
       onUnitChanged: viewModel.setUnit,
-      readout: AppFitReadout(
-        wrap: true,
-        fit: verify == 0 ? AppFit.fits : AppFit.tight,
-        title: verify == 0
-            ? l10n.resultsConfidenceHigh
-            : verify == 1
-            ? l10n.resultsVerifyOne
-            : l10n.resultsVerifyMany(verify),
-        detail: verify == 0
-            ? l10n.resultsConfidenceHighDetail
-            : l10n.resultsVerifyDetail,
+      readout: measurementsStatus(
+        context,
+        measurements: session.measurements,
+        settled: (
+          fit: AppFit.fits,
+          title: l10n.resultsConfidenceHigh,
+          detail: l10n.resultsConfidenceHighDetail,
+        ),
       ),
       entries: <MeasurementEntry>[
         for (final measurement in session.measurements)
           (
             name: measurement.name,
             valueCm: measurement.valueCm,
-            verify:
-                measurement.confidence != null && measurement.confidence! < 0.7,
+            verify: needsVerify(measurement),
             onTap: () => unawaited(
               showMeasurementEditSheet(
                 context,

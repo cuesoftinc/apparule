@@ -220,6 +220,19 @@ void main() {
             find.byType(YourBodyScreen),
             expanded ? findsOneWidget : findsNothing,
           );
+          // One back in the window: beside the 3D body it is the body
+          // pane's, at the page's start.
+          final back = find.bySemanticsLabel('Back');
+          expect(back, findsOneWidget);
+          if (expanded) {
+            expect(
+              find.descendant(
+                of: find.byType(YourBodyScreen),
+                matching: back,
+              ),
+              findsOneWidget,
+            );
+          }
         });
 
         testWidgets('home: rows of cards across the page', (tester) async {

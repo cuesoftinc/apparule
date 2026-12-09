@@ -2,8 +2,8 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// EventHeader — the Figma `Event Header` (282:2077): the event cover (the
@@ -102,15 +102,12 @@ class EventCover extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        // The iPad band is far wider than the photo: the photo shows whole
-        // (the face and the garment, whatever the pose) over a soft fill of
-        // itself, never a crop chosen by one fixed alignment.
+        // The iPad band fills its page or pane from edge to edge, cropped
+        // to keep the wearer's head, with no fill or wash beside the photo.
         if (context.windowClass.isCompact)
           AppPhoto(image: cover)
-        else if (cover case final picture?)
-          WholePicture(image: picture)
         else
-          ColoredBox(color: colors.bgRaised),
+          FocusPhoto(image: cover),
         if (onBack != null)
           Positioned(
             left: AppSpaceTokens.s8,

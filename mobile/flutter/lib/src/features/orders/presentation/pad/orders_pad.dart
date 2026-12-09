@@ -98,10 +98,18 @@ AppBadgeKind padBadgeOf(OrderStatus status) => switch (status) {
 /// filter chips and the order cards, or the state in their place. In panes
 /// a card opens its order beside the list through [onOpen].
 class OrdersPadList extends ConsumerStatefulWidget {
-  const OrdersPadList({this.inPanes = false, this.onOpen, super.key});
+  const OrdersPadList({
+    this.inPanes = false,
+    this.onOpen,
+    this.openId,
+    super.key,
+  });
 
   final bool inPanes;
   final ValueChanged<String>? onOpen;
+
+  /// The order open beside the list, its card highlighted.
+  final String? openId;
 
   @override
   ConsumerState<OrdersPadList> createState() => _OrdersPadListState();
@@ -183,6 +191,9 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                         ? PadOrderCard(
                             order: visible[i],
                             disambiguate: disambiguate,
+                            selected:
+                                widget.inPanes &&
+                                visible[i].id == widget.openId,
                             onPressed: () => _open(visible[i]),
                           )
                         : const SizedBox.shrink(),
@@ -349,12 +360,16 @@ class PadOrderCard extends StatelessWidget {
     required this.order,
     required this.disambiguate,
     required this.onPressed,
+    this.selected = false,
     super.key,
   });
 
   final Order order;
   final bool disambiguate;
   final VoidCallback onPressed;
+
+  /// This order is the one open beside the list.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -367,6 +382,7 @@ class PadOrderCard extends StatelessWidget {
     final amount = order.displayAmountCents;
     return PadCard(
       onPressed: onPressed,
+      selected: selected,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
       child: Row(
         spacing: AppSpaceTokens.s12,
@@ -502,6 +518,7 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
           listPaneWidth(width, share: kOrdersListShare, max: kOrdersListPane),
       primary: OrdersPadList(
         inPanes: true,
+        openId: open,
         onOpen: widget.secondary == null
             ? (id) => ref.read(selectedOrderProvider.notifier).select(id)
             : (id) => unawaited(OrderDetailRoute(id: id).push<void>(context)),

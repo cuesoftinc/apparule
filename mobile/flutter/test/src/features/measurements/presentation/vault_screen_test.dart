@@ -70,14 +70,17 @@ void main() {
       'the latest value', (tester) async {
     await bootToVault(tester);
 
-    // Newest seeded session is the 12-day scan: fresh read-out.
+    // Newest seeded session is the 12-day scan, its 0.68 waist to verify:
+    // the read-out says so, never Up to Date beside a value to check (the
+    // capture result's and the web's rule).
     expect(find.text('Measured 12 Days Ago'), findsOneWidget);
     expect(find.text('Your Measurements'), findsOneWidget);
-    expect(find.text('Up to Date'), findsOneWidget);
+    expect(find.text('1 Field to Verify'), findsOneWidget);
     expect(
-      find.text('Last measured 12 days ago · 18 measurements'),
+      find.text('Check these with a tape for best accuracy.'),
       findsOneWidget,
     );
+    expect(find.text('Up to Date'), findsNothing);
     expect(find.text('Retake'), findsOneWidget);
 
     // Metric-centric: one row per A-10 women-template field.

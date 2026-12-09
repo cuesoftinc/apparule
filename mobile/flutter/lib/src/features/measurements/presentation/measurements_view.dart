@@ -4,10 +4,12 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,33 @@ typedef MeasurementEntry = ({
   bool verify,
   VoidCallback? onTap,
 });
+
+/// The status read-out over a set of [measurements], one rule for the
+/// capture result and the vault on every width (web `confidence-summary`
+/// parity): any field to verify is the status, so a value marked Verify
+/// never sits under a settled status; with none, the [settled] status.
+AppFitReadout measurementsStatus(
+  BuildContext context, {
+  required Iterable<Measurement> measurements,
+  required ({AppFit fit, String title, String detail}) settled,
+}) {
+  final l10n = context.l10n;
+  final verify = measurements.where(needsVerify).length;
+  if (verify == 0) {
+    return AppFitReadout(
+      wrap: true,
+      fit: settled.fit,
+      title: settled.title,
+      detail: settled.detail,
+    );
+  }
+  return AppFitReadout(
+    wrap: true,
+    fit: AppFit.tight,
+    title: verify == 1 ? l10n.resultsVerifyOne : l10n.resultsVerifyMany(verify),
+    detail: l10n.resultsVerifyDetail,
+  );
+}
 
 /// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
 /// header with its trailing action and the page lead, the confidence
@@ -58,7 +87,9 @@ class MeasurementsView extends StatefulWidget {
   final String? eyebrow;
   final String heading;
   final List<MeasurementEntry> entries;
-  final VoidCallback onBack;
+
+  /// Null where the pane beside it carries the window's one back.
+  final VoidCallback? onBack;
 
   /// The header's trailing text action ("Help" on iOS, "History" on Android).
   final String? trailingLabel;

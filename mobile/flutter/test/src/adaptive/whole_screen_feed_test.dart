@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -745,6 +746,43 @@ void main() {
           );
         }
       });
+
+      if (size.size.width > size.size.height) {
+        testWidgets('try on in landscape: the header across the page and the '
+            'fit rows at their own height', (tester) async {
+          await _open(
+            tester,
+            _pages.firstWhere((p) => p.name == 'try on'),
+            size.size,
+          );
+          final stage = tester.getRect(
+            find.byWidgetPredicate(
+              (w) => w is AppTryOnStage || w is TryOnStageAndroid,
+            ),
+          );
+          final header = tester.getRect(find.byType(AppHeader).last);
+          expect(
+            header.left,
+            lessThanOrEqualTo(stage.left),
+            reason: 'the header sits over the pane only',
+          );
+          expect(header.bottom, lessThanOrEqualTo(stage.top));
+          expect(find.text('Your Fit'), findsOneWidget);
+          final rows = <double>[
+            for (final label in <String>['Bust', 'Chest', 'Waist', 'Hips'])
+              for (final element in find.text(label).evaluate())
+                tester.getRect(find.byWidget(element.widget)).top,
+          ]..sort();
+          expect(rows.length, greaterThan(1));
+          for (var i = 1; i < rows.length; i++) {
+            expect(
+              rows[i] - rows[i - 1],
+              lessThan(100),
+              reason: 'a fit row is stretched to the pane',
+            );
+          }
+        });
+      }
 
       for (final page in _loading) {
         testWidgets('${page.name} fills the window', (tester) async {

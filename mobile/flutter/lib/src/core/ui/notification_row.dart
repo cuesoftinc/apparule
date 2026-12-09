@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// NotificationRow — the Figma `Notification Row` set (527:4787): a 72 px row
 /// with a 44 px avatar (a [DateBlock] for an event), the name in Name over
-/// the sentence and age in Caption, an optional trailing part (a 44 px thumb
-/// of the look, a Follow chip or a Live badge) and the 8 px unread dot 4 px
-/// from the left edge.
+/// the sentence and age in Caption (up to two lines), an optional trailing
+/// part (a 44 px thumb of the look, a Follow chip or a Live badge) and the
+/// 8 px unread dot 4 px from the left edge.
 class NotificationRow extends StatelessWidget {
   const NotificationRow({
     required this.name,
@@ -98,9 +98,11 @@ class NotificationRow extends StatelessWidget {
                               color: colors.textPrimary,
                             ),
                           ),
+                          // Two lines fill the 72 px row; a narrow list
+                          // pane wraps the sentence before it cuts it.
                           Text(
                             detail,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption.copyWith(
                               color: colors.textSecondary,
