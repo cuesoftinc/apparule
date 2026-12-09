@@ -72,7 +72,29 @@ class CameraServiceLive implements CameraService, VideoCamera {
     if (controller == null || !controller.value.isInitialized) {
       return const SizedBox.shrink();
     }
-    return CameraPreview(controller);
+    // The sensor's own shape fills the box by cover, never squashed or
+    // stretched to a box of another shape; the guide sits on the same frame
+    // the photo records.
+    return Builder(
+      builder: (context) {
+        final sensor = controller.value.aspectRatio;
+        final upright =
+            MediaQuery.orientationOf(context) == Orientation.portrait;
+        final shown = upright ? 1 / sensor : sensor;
+        return ClipRect(
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: 1000 * shown,
+                height: 1000,
+                child: CameraPreview(controller),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override

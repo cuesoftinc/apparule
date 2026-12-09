@@ -196,6 +196,7 @@ class CaptureStatePage extends StatelessWidget {
     final bytes = photo;
     return AdaptiveMediaPage(
       ground: colors.bgGround,
+      paneWidth: AdaptiveMetrics.capturePaneWidth,
       topRow: LayoutBuilder(
         builder: (context, box) => OverflowBox(
           maxWidth: box.maxWidth + 2 * inset,
@@ -212,8 +213,7 @@ class CaptureStatePage extends StatelessWidget {
             )
           : Image(
               image: MemoryImage(bytes),
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
+              fit: BoxFit.contain,
               excludeFromSemantics: true,
             ),
       copyBuilder: (context, _) => Semantics(
