@@ -202,13 +202,19 @@ void main() {
   }
 
   group('Orders loading', () {
-    testWidgets('is the filter row and three Order Card rows', (tester) async {
+    testWidgets('is three order cards in the loaded list layout', (
+      tester,
+    ) async {
       await _screens['Orders']!(tester);
+      expect(
+        find.byKey(const ValueKey<String>('orders-skeleton-card')),
+        findsNWidgets(3),
+      );
       expect(
         find.byWidgetPredicate(
           (w) => w is SkeletonRow && w.kind == SkeletonRowKind.orderCard,
         ),
-        findsNWidgets(3),
+        findsNothing,
       );
       expect(find.byType(AppBone), findsNothing);
       await tester.pumpWidget(const SizedBox());

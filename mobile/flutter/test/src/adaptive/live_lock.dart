@@ -7,6 +7,8 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show portraitCardAspect;
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
@@ -304,11 +306,11 @@ int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
     final box = element.renderObject! as RenderBox;
     read++;
     expect(
-      box.size.height / box.size.width,
-      greaterThanOrEqualTo(1 / LiveLayout.widestTileAspect - 0.01),
+      box.size.width / box.size.height,
+      closeTo(portraitCardAspect, 0.01),
       reason:
           '$reason: a Live Tile is ${box.size.width.round()} by '
-          '${box.size.height.round()}, cut to a landscape shape',
+          '${box.size.height.round()}, not the one 3:4 portrait shape',
     );
   }
   return read;

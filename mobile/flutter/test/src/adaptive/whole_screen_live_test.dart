@@ -22,7 +22,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Scaffold, SizedBox, TextField, TextInputAction, ValueKey, WidgetsApp;
+    show Scaffold, SizedBox, TextField, TextInputAction, WidgetsApp;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
@@ -126,12 +126,17 @@ class _LivePage {
   bool get cardBeside => designer && path == '/live/go';
 
   /// Pages whose design fills the window to its foot (a form beside its
-  /// picture, the Runways sections); a list shorter than the window may
-  /// end early.
+  /// picture); a list shorter than the window may end early, and the
+  /// Runways tiles keep their one 3:4 shape (R34) however few there are.
   bool get fillsToFoot =>
       mode == _Mode.loaded &&
-      ((designer && (path == '/live/go' || path == '/events/new')) ||
-          path == '/runways');
+      designer &&
+      (path == '/live/go' || path == '/events/new');
+
+  /// Pages of cards in the one 3:4 shape (R34): a short list leaves the end
+  /// of its row empty rather than stretching a card.
+  bool get shortRowsAllowed =>
+      mode == _Mode.loaded && path.startsWith('/fashion-weeks');
 }
 
 /// The pages of the family that fill the window.
@@ -322,7 +327,11 @@ void main() {
         _iosTest('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          await expectWholeScreen(
+            tester,
+            reason: page.name,
+            right: !page.shortRowsAllowed,
+          );
           // Go Live's 9:16 preview stands beside a short form, so its bands
           // are read by the card test below instead.
           if (!page.cardBeside) {
@@ -379,6 +388,10 @@ void main() {
     expect(find.byType(EventHeaderInfo), findsOneWidget);
     final row = find.byType(EventCard).last;
     final title = tester.widget<EventCard>(row).title;
+    // The featured card is the one 3:4 shape, so the rows start below the
+    // fold of the pane.
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(routerOf(tester).routerDelegate.state.uri.path, '/events');
@@ -479,8 +492,8 @@ void main() {
 
   group('the checks read what they guard', () {
     for (final (page, least) in <(_LivePage, int)>[
-      (const _LivePage('runways', '/runways'), 5),
-      (const _LivePage('fashion weeks', '/fashion-weeks'), 1),
+      // The landscape crops are gone (R34), so only the Live Tiles are read.
+      (const _LivePage('runways', '/runways'), 3),
       (const _LivePage('event', '/events/evt-bridal-runway'), 1),
     ]) {
       _iosTest('${page.name} photos are read', (tester) async {
@@ -544,12 +557,7 @@ void main() {
       );
       final bars = <Rect>[
         for (final e
-            in find
-                .byKey(
-                  const ValueKey<String>('runways-skeleton-tile'),
-                  skipOffstage: false,
-                )
-                .evaluate())
+            in find.byType(LiveTileSkeleton, skipOffstage: false).evaluate())
           (e.renderObject! as RenderBox).localToGlobal(Offset.zero) &
               (e.renderObject! as RenderBox).size,
       ]..sort((a, b) => a.left.compareTo(b.left));
