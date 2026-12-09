@@ -349,6 +349,72 @@ class OrderRepositoryApi implements OrderRepository {
   );
 
   @override
+  Future<List<ShippingGarment>> shippingGarments() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/shipping/garments',
+      );
+      return <ShippingGarment>[
+        for (final g in (response.data!['items'] as List<dynamic>))
+          ShippingGarment(
+            type: (g as Map<String, dynamic>)['type'] as String,
+            label: g['label'] as String,
+            hsCotton: g['hs_cotton'] as String,
+            hsSynthetic: g['hs_synthetic'] as String,
+            hsOther: g['hs_other'] as String,
+            weightG: (g['weight_g'] as num).toInt(),
+            lengthCm: (g['length_cm'] as num).toInt(),
+            widthCm: (g['width_cm'] as num).toInt(),
+            heightCm: (g['height_cm'] as num).toInt(),
+          ),
+      ];
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  @override
+  Future<Order> setShippingParcel(String id, ShippingParcel parcel) =>
+      _put(id, 'shipping/parcel', <String, Object?>{
+        'garment_type': parcel.garmentType,
+        'weight_g': parcel.weightG,
+        'length_cm': parcel.lengthCm,
+        'width_cm': parcel.widthCm,
+        'height_cm': parcel.heightCm,
+      });
+
+  @override
+  Future<Order> setShippingCustoms(String id, List<CustomsItem> items) =>
+      _put(id, 'shipping/customs', <String, Object?>{
+        'items': <Map<String, Object?>>[
+          for (final item in items)
+            <String, Object?>{
+              'description': item.description,
+              'hs_code': item.hsCode,
+              'origin_country': item.originCountry,
+              'quantity': item.quantity,
+              'declared_cents': item.declaredCents,
+            },
+        ],
+      });
+
+  Future<Order> _put(
+    String id,
+    String action,
+    Map<String, Object?> body,
+  ) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        '$_requestsPath/$id/$action',
+        data: body,
+      );
+      return _order(response.data!, await _roleOf(response.data!));
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  @override
   Future<Order> updateDelivery(String id, DeliveryAddress delivery) async {
     try {
       final response = await _dio.put<Map<String, dynamic>>(
@@ -434,6 +500,11 @@ class OrderRepositoryApi implements OrderRepository {
       'ship_from_missing' => OrderException(
         OrderErrorCode.shipFromMissing,
         error.message,
+      ),
+      'parcel_invalid' || 'customs_invalid' => OrderException(
+        OrderErrorCode.shippingInvalid,
+        inner?['message'] as String?,
+        fields,
       ),
       'address_invalid' || 'ship_from_invalid' => OrderException(
         OrderErrorCode.addressInvalid,

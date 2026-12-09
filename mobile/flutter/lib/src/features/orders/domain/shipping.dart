@@ -121,3 +121,53 @@ abstract class OrderShipping with _$OrderShipping {
     String? trackingNumber,
   }) = _OrderShipping;
 }
+
+/// A garment type the API knows: the HS code of each fibre and the parcel a
+/// finished piece packs into. The designer's pickers are made from these.
+class ShippingGarment {
+  const ShippingGarment({
+    required this.type,
+    required this.label,
+    required this.hsCotton,
+    required this.hsSynthetic,
+    required this.hsOther,
+    required this.weightG,
+    required this.lengthCm,
+    required this.widthCm,
+    required this.heightCm,
+  });
+
+  final String type;
+  final String label;
+  final String hsCotton;
+  final String hsSynthetic;
+  final String hsOther;
+  final int weightG;
+  final int lengthCm;
+  final int widthCm;
+  final int heightCm;
+}
+
+/// Every HS code the garments map, each once, with the garments and fibres it
+/// is for: the code picker's options, sorted by code.
+List<({String code, String label})> hsCodeOptions(
+  List<ShippingGarment> garments,
+) {
+  final labels = <String, String>{};
+  for (final g in garments) {
+    for (final (code, fibre) in <(String, String)>[
+      (g.hsCotton, 'cotton'),
+      (g.hsSynthetic, 'man-made fibre'),
+      (g.hsOther, 'other fibre'),
+    ]) {
+      final label = '${g.label}, $fibre';
+      labels[code] = labels.containsKey(code)
+          ? '${labels[code]} · $label'
+          : label;
+    }
+  }
+  return <({String code, String label})>[
+    for (final code in (labels.keys.toList()..sort()))
+      (code: code, label: labels[code]!),
+  ];
+}

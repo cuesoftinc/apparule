@@ -55,6 +55,7 @@ Map<String, dynamic> _orderJson({Map<String, dynamic>? shipping}) => {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  shippingEditTests();
 
   group('the API order carries its shipping', () {
     test('rates, customs, duties and the tracking timeline map across', () {
@@ -336,6 +337,115 @@ void main() {
         ),
       );
       expect(moved.shipping, isNull);
+    });
+  });
+}
+
+void shippingEditTests() {
+  group('the designer corrects the parcel and the customs lines', () {
+    OrderRepositoryFake fake() => OrderRepositoryFake(
+      now: () => DateTime.utc(2026, 12, 9, 12),
+      shippingEnabled: true,
+    );
+
+    Future<OrderRepositoryFake> quoted() async {
+      final f = fake();
+      f.viewer = 'maisonadaora';
+      await f.saveShipFrom(_lagos);
+      f.viewer = 'temi.adeyemi';
+      await f.updateDelivery('req-apr-1033', _usa);
+      await f.quoteShipping('req-apr-1033');
+      f.viewer = 'maisonadaora';
+      return f;
+    }
+
+    Matcher refusing(OrderErrorCode code, List<String> fields) => throwsA(
+      isA<OrderException>()
+          .having((e) => e.code, 'code', code)
+          .having((e) => e.fields.keys.toList(), 'fields', fields),
+    );
+
+    test(
+      'a parcel inside the bounds is kept; one outside names each side',
+      () async {
+        final f = await quoted();
+        const parcel = ShippingParcel(
+          garmentType: 'dress',
+          weightG: 900,
+          lengthCm: 45,
+          widthCm: 32,
+          heightCm: 9,
+        );
+        final saved = await f.setShippingParcel('req-apr-1033', parcel);
+        expect(saved.shipping!.parcel, parcel);
+        await expectLater(
+          f.setShippingParcel(
+            'req-apr-1033',
+            parcel.copyWith(weightG: 10, heightCm: 500),
+          ),
+          refusing(OrderErrorCode.shippingInvalid, <String>[
+            'weight_g',
+            'height_cm',
+          ]),
+        );
+      },
+    );
+
+    test(
+      'the declaration is checked line by line and the HS code kept to digits',
+      () async {
+        final f = await quoted();
+        const line = CustomsItem(
+          description: 'Cotton dress',
+          hsCode: '6204.42',
+          originCountry: 'NG',
+          quantity: 1,
+          declaredCents: 5000000,
+        );
+        final saved = await f.setShippingCustoms('req-apr-1033', <CustomsItem>[
+          line,
+        ]);
+        expect(saved.shipping!.customs.single.hsCode, '620442');
+        await expectLater(
+          f.setShippingCustoms(
+            'req-apr-1033',
+            <CustomsItem>[line.copyWith(hsCode: '12', declaredCents: 0)],
+          ),
+          refusing(OrderErrorCode.shippingInvalid, <String>[
+            'customs[0].hs_code',
+            'customs[0].declared_cents',
+          ]),
+        );
+      },
+    );
+
+    test('only the designer may edit', () async {
+      final f = await quoted();
+      f.viewer = 'temi.adeyemi';
+      await expectLater(
+        f.setShippingParcel(
+          'req-apr-1033',
+          const ShippingParcel(
+            garmentType: 'dress',
+            weightG: 600,
+            lengthCm: 40,
+            widthCm: 30,
+            heightCm: 8,
+          ),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('the HS picker lists each mapped code once, with what it is for', () {
+      final options = hsCodeOptions(OrderRepositoryFake.garments);
+      final codes = options.map((o) => o.code).toList();
+      expect(codes.toSet().length, codes.length);
+      expect(codes, containsAll(<String>['620442', '621139', '650500']));
+      expect(
+        options.firstWhere((o) => o.code == '620442').label,
+        'Dress, cotton · Gown, cotton',
+      );
     });
   });
 }

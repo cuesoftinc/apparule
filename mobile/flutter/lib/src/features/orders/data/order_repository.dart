@@ -89,6 +89,17 @@ abstract class OrderRepository {
   /// made for the old address is dropped.
   Future<Order> updateDelivery(String id, DeliveryAddress delivery);
 
+  /// The garment types and the HS code of each fibre (the designer's pickers).
+  Future<List<ShippingGarment>> shippingGarments();
+
+  /// Designer corrects the parcel as weighed and packed; an OrderException
+  /// `shippingInvalid` names the fields that fail.
+  Future<Order> setShippingParcel(String id, ShippingParcel parcel);
+
+  /// Designer confirms the customs declaration: HS code, contents, quantity,
+  /// declared value and origin per line.
+  Future<Order> setShippingCustoms(String id, List<CustomsItem> items);
+
   /// The designer's pickup address, or null before one is set.
   Future<ShippingAddress?> shipFrom();
 

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/timeline_connector.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -229,6 +230,105 @@ void main() {
         find.byKey(const ValueKey<String>('shipping-section')),
         findsNothing,
       );
+    });
+  });
+
+  group('the designer edits the parcel and the customs', () {
+    Future<OrderRepositoryFake> bootDesigner(WidgetTester tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final orders = OrderRepositoryFake(shippingEnabled: true)
+        ..viewer = 'maisonadaora';
+      await orders.saveShipFrom(_lagos);
+      orders.viewer = 'temi.adeyemi';
+      await orders.updateDelivery('req-apr-1033', _usa);
+      await orders.quoteShipping('req-apr-1033');
+      orders.viewer = 'maisonadaora';
+      await pumpBootedApp(
+        tester,
+        authRepository: AuthRepositoryFake(
+          initialSession: AuthRepositoryFake.seedSession,
+        ),
+        orderRepository: orders,
+      );
+      routerOf(tester).go(const OrderDetailRoute(id: 'req-apr-1033').location);
+      await tester.pumpAndSettle();
+      return orders;
+    }
+
+    testWidgets('the parcel sheet shows each field with its help and saves', (
+      tester,
+    ) async {
+      final orders = await bootDesigner(tester);
+      await tester.tap(find.byKey(const ValueKey<String>('edit-parcel')));
+      await tester.pumpAndSettle();
+      expect(find.text('Packed, between 50 and 30 000 grams.'), findsOneWidget);
+      expect(find.text('Longest side, 1 to 120 centimetres.'), findsOneWidget);
+
+      final weight = find
+          .descendant(
+            of: find.byType(Sheet),
+            matching: find.byType(EditableText),
+          )
+          .first;
+      await tester.enterText(weight, '10');
+      await tester.tap(find.text('Save Parcel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Between 50 g and 30 kg'), findsOneWidget);
+
+      await tester.enterText(weight, '1200');
+      await tester.tap(find.text('Save Parcel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save Parcel'), findsNothing);
+      final saved = await orders.order('req-apr-1033');
+      expect(saved.shipping!.parcel!.weightG, 1200);
+    });
+
+    testWidgets(
+      'the customs sheet has an HS picker and keeps a corrected line',
+      (
+        tester,
+      ) async {
+        final orders = await bootDesigner(tester);
+        await tester.tap(find.byKey(const ValueKey<String>('edit-customs')));
+        await tester.pumpAndSettle();
+        expect(find.text('Pick an HS code'), findsOneWidget);
+        expect(find.textContaining('Six, eight or ten digits'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey<String>('hs-picker-0')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('620442').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save Customs'));
+        await tester.pumpAndSettle();
+        final saved = await orders.order('req-apr-1033');
+        expect(saved.shipping!.customs.single.hsCode, '620442');
+      },
+    );
+
+    testWidgets('the shopper gets no editor', (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final orders = OrderRepositoryFake(shippingEnabled: true)
+        ..viewer = 'maisonadaora';
+      await orders.saveShipFrom(_lagos);
+      orders.viewer = 'temi.adeyemi';
+      await orders.updateDelivery('req-apr-1033', _usa);
+      await orders.quoteShipping('req-apr-1033');
+      await pumpBootedApp(
+        tester,
+        authRepository: AuthRepositoryFake(
+          initialSession: AuthRepositoryFake.seedSession,
+        ),
+        orderRepository: orders,
+      );
+      routerOf(tester).go(const OrderDetailRoute(id: 'req-apr-1033').location);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey<String>('edit-parcel')), findsNothing);
     });
   });
 }

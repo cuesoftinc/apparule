@@ -24,6 +24,10 @@ enum OrderErrorCode {
   /// failing fields are in [OrderException.fields].
   addressInvalid,
 
+  /// The parcel or a customs line failed its rules (422 `parcel_invalid` or
+  /// `customs_invalid`); the failing fields are in [OrderException.fields].
+  shippingInvalid,
+
   /// No carrier ships this parcel on this route, or the carrier could not
   /// be reached.
   shippingFailed,

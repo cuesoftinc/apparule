@@ -223,7 +223,8 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
           });
         case OrderErrorCode.shippingFailed:
           setState(() => _problem = _Problem.noRates);
-        case OrderErrorCode.duplicateRequest ||
+        case OrderErrorCode.shippingInvalid ||
+            OrderErrorCode.duplicateRequest ||
             OrderErrorCode.snapshotInvalid ||
             OrderErrorCode.paymentFailed ||
             OrderErrorCode.networkFailed:
@@ -439,9 +440,19 @@ class _ShippingSkeleton extends StatelessWidget {
 
 /// The parcel, the customs lines and the duties note, for the designer (R48).
 class ShippingDetails extends StatelessWidget {
-  const ShippingDetails({required this.order, super.key});
+  const ShippingDetails({
+    required this.order,
+    this.onEditParcel,
+    this.onEditCustoms,
+    super.key,
+  });
 
   final Order order;
+
+  /// Set while the designer may still correct the parcel or the customs
+  /// lines; null leaves them read-only.
+  final VoidCallback? onEditParcel;
+  final VoidCallback? onEditCustoms;
 
   @override
   Widget build(BuildContext context) {
@@ -473,6 +484,14 @@ class ShippingDetails extends StatelessWidget {
                     color: context.appColors.textPrimary,
                   ),
                 ),
+              if (onEditParcel != null)
+                Button(
+                  key: const ValueKey<String>('edit-parcel'),
+                  label: l10n.shippingEditParcel,
+                  kind: ButtonKind.secondary,
+                  expand: true,
+                  onPressed: onEditParcel,
+                ),
               if (shipping.international)
                 for (final item in shipping.customs) ...<Widget>[
                   Text(
@@ -491,6 +510,14 @@ class ShippingDetails extends StatelessWidget {
                     ),
                   ),
                 ],
+              if (onEditCustoms != null && shipping.international)
+                Button(
+                  key: const ValueKey<String>('edit-customs'),
+                  label: l10n.shippingEditCustoms,
+                  kind: ButtonKind.secondary,
+                  expand: true,
+                  onPressed: onEditCustoms,
+                ),
               if (shipping.dutiesNote.isNotEmpty) ...<Widget>[
                 Text(
                   shipping.dutiesPayer == DutiesPayer.included

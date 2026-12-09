@@ -280,7 +280,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   @override
   Future<Order> order(String id) async {
     await _ensureLoaded();
-    return _orderById(id);
+    final order = _orderById(id);
+    // Seen from the side the viewer is on now.
+    return order.copyWith(viewerRole: _roleFor(order.customer, order.designer));
   }
 
   @override
@@ -531,6 +533,234 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     return updated;
   }
 
+  /// The API's garment table (api/common/internal/shipping/customs.go).
+  static const List<ShippingGarment> garments = <ShippingGarment>[
+    ShippingGarment(
+      type: 'dress',
+      label: 'Dress',
+      hsCotton: '620442',
+      hsSynthetic: '620443',
+      hsOther: '620449',
+      weightG: 600,
+      lengthCm: 40,
+      widthCm: 30,
+      heightCm: 8,
+    ),
+    ShippingGarment(
+      type: 'gown',
+      label: 'Gown',
+      hsCotton: '620442',
+      hsSynthetic: '620443',
+      hsOther: '620449',
+      weightG: 1500,
+      lengthCm: 50,
+      widthCm: 40,
+      heightCm: 12,
+    ),
+    ShippingGarment(
+      type: 'skirt',
+      label: 'Skirt',
+      hsCotton: '620452',
+      hsSynthetic: '620453',
+      hsOther: '620459',
+      weightG: 450,
+      lengthCm: 35,
+      widthCm: 28,
+      heightCm: 7,
+    ),
+    ShippingGarment(
+      type: 'trousers',
+      label: 'Trousers',
+      hsCotton: '620462',
+      hsSynthetic: '620463',
+      hsOther: '620469',
+      weightG: 550,
+      lengthCm: 38,
+      widthCm: 30,
+      heightCm: 8,
+    ),
+    ShippingGarment(
+      type: 'shirt',
+      label: 'Shirt',
+      hsCotton: '620520',
+      hsSynthetic: '620530',
+      hsOther: '620590',
+      weightG: 350,
+      lengthCm: 35,
+      widthCm: 28,
+      heightCm: 6,
+    ),
+    ShippingGarment(
+      type: 'blouse',
+      label: 'Blouse',
+      hsCotton: '620630',
+      hsSynthetic: '620640',
+      hsOther: '620690',
+      weightG: 300,
+      lengthCm: 35,
+      widthCm: 28,
+      heightCm: 5,
+    ),
+    ShippingGarment(
+      type: 'jacket',
+      label: 'Jacket',
+      hsCotton: '620432',
+      hsSynthetic: '620433',
+      hsOther: '620439',
+      weightG: 900,
+      lengthCm: 45,
+      widthCm: 35,
+      heightCm: 10,
+    ),
+    ShippingGarment(
+      type: 'suit',
+      label: 'Suit',
+      hsCotton: '620412',
+      hsSynthetic: '620413',
+      hsOther: '620419',
+      weightG: 1800,
+      lengthCm: 55,
+      widthCm: 40,
+      heightCm: 12,
+    ),
+    ShippingGarment(
+      type: 'agbada',
+      label: 'Agbada or boubou',
+      hsCotton: '621132',
+      hsSynthetic: '621133',
+      hsOther: '621139',
+      weightG: 1700,
+      lengthCm: 50,
+      widthCm: 40,
+      heightCm: 12,
+    ),
+    ShippingGarment(
+      type: 'kaftan',
+      label: 'Kaftan',
+      hsCotton: '621142',
+      hsSynthetic: '621143',
+      hsOther: '621149',
+      weightG: 700,
+      lengthCm: 40,
+      widthCm: 32,
+      heightCm: 8,
+    ),
+    ShippingGarment(
+      type: 'headwear',
+      label: 'Headwear',
+      hsCotton: '650500',
+      hsSynthetic: '650500',
+      hsOther: '650500',
+      weightG: 250,
+      lengthCm: 35,
+      widthCm: 30,
+      heightCm: 15,
+    ),
+    ShippingGarment(
+      type: 'accessory',
+      label: 'Scarf or accessory',
+      hsCotton: '621490',
+      hsSynthetic: '621430',
+      hsOther: '621490',
+      weightG: 200,
+      lengthCm: 30,
+      widthCm: 20,
+      heightCm: 5,
+    ),
+  ];
+
+  @override
+  Future<List<ShippingGarment>> shippingGarments() async => garments;
+
+  /// The parcel a garment packs into, read from the post's caption.
+  static ShippingParcel _estimate(String caption) {
+    final lower = caption.toLowerCase();
+    final garment = garments.firstWhere(
+      (g) => lower.contains(g.type) || lower.contains(g.label.toLowerCase()),
+      orElse: () => garments.first,
+    );
+    return ShippingParcel(
+      garmentType: garment.type,
+      weightG: garment.weightG,
+      lengthCm: garment.lengthCm,
+      widthCm: garment.widthCm,
+      heightCm: garment.heightCm,
+    );
+  }
+
+  @override
+  Future<Order> setShippingParcel(String id, ShippingParcel parcel) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderAs(id, OrderRole.designer);
+    final fields = <String, String>{
+      if (!garments.any((g) => g.type == parcel.garmentType))
+        'garment_type': 'Pick a garment type',
+      if (parcel.weightG < 50 || parcel.weightG > 30000)
+        'weight_g': 'Between 50 g and 30 kg',
+      for (final (name, v) in <(String, int)>[
+        ('length_cm', parcel.lengthCm),
+        ('width_cm', parcel.widthCm),
+        ('height_cm', parcel.heightCm),
+      ])
+        if (v < 1 || v > 120) name: 'Between 1 and 120 cm',
+    };
+    if (fields.isNotEmpty) {
+      throw OrderException(OrderErrorCode.shippingInvalid, null, fields);
+    }
+    final shipping = order.shipping;
+    if (shipping == null) {
+      throw StateError('The shopper has not asked for shipping yet');
+    }
+    final updated = order.copyWith(shipping: shipping.copyWith(parcel: parcel));
+    _replace(updated);
+    return updated;
+  }
+
+  @override
+  Future<Order> setShippingCustoms(String id, List<CustomsItem> items) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderAs(id, OrderRole.designer);
+    final fields = <String, String>{};
+    final cleaned = <CustomsItem>[];
+    if (items.isEmpty) fields['customs'] = 'At least one item';
+    for (final (i, item) in items.indexed) {
+      final hs = item.hsCode.replaceAll(RegExp(r'[.\s-]'), '');
+      if (!RegExp(r'^\d{6}(\d{2}|\d{4})?$').hasMatch(hs)) {
+        fields['customs[$i].hs_code'] = 'An HS code has 6, 8 or 10 digits';
+      }
+      final d = item.description.trim();
+      if (d.length < 3 || d.length > 200) {
+        fields['customs[$i].description'] =
+            'Describe the contents in 3 to 200 characters';
+      }
+      if (item.quantity < 1 || item.quantity > 99) {
+        fields['customs[$i].quantity'] = 'Between 1 and 99';
+      }
+      if (item.declaredCents <= 0) {
+        fields['customs[$i].declared_cents'] =
+            'Declared value must be above zero';
+      }
+      if (!RegExp(r'^[A-Z]{2}$').hasMatch(item.originCountry)) {
+        fields['customs[$i].origin_country'] = 'Use a two letter country code';
+      }
+      cleaned.add(item.copyWith(hsCode: hs, description: d));
+    }
+    if (fields.isNotEmpty) {
+      throw OrderException(OrderErrorCode.shippingInvalid, null, fields);
+    }
+    final shipping = order.shipping;
+    if (shipping == null) {
+      throw StateError('The shopper has not asked for shipping yet');
+    }
+    final updated = order.copyWith(
+      shipping: shipping.copyWith(customs: cleaned),
+    );
+    _replace(updated);
+    return updated;
+  }
+
   @override
   Future<ShippingAddress?> shipFrom() async => _shipFrom;
 
@@ -653,6 +883,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
                   'when the parcel is delivered.'
             : '',
         status: ShipmentStatus.quoted,
+        parcel: _estimate(order.post.caption),
         events: const <TrackingEvent>[],
         customs: international
             ? <CustomsItem>[

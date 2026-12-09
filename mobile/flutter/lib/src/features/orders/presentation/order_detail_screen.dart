@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
@@ -31,6 +32,7 @@ import 'package:apparule/src/features/orders/presentation/order_detail_view_mode
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
+import 'package:apparule/src/features/orders/presentation/shipping_edit_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/shipping_widgets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,6 +183,53 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
     }
   }
 
+  /// The designer corrects the parcel and the customs lines until the label
+  /// is on its way.
+  static bool _shippingEditable(Order order) {
+    const shipment = <ShipmentStatus>{
+      ShipmentStatus.quoted,
+      ShipmentStatus.selected,
+      ShipmentStatus.labelCreated,
+    };
+    const statuses = <OrderStatus>{
+      OrderStatus.requested,
+      OrderStatus.quoted,
+      OrderStatus.paid,
+      OrderStatus.inProgress,
+    };
+    final shipping = order.shipping;
+    return shipping != null &&
+        shipment.contains(shipping.status) &&
+        statuses.contains(order.status);
+  }
+
+  Future<void> _editParcel() async {
+    final parcel = _order.shipping?.parcel;
+    if (parcel == null) return;
+    final garments = await ref.read(orderRepositoryProvider).shippingGarments();
+    if (!mounted) return;
+    await showParcelSheet(
+      context,
+      parcel: parcel,
+      garments: garments,
+      onSave: _viewModel.setShippingParcel,
+    );
+  }
+
+  Future<void> _editCustoms() async {
+    final shipping = _order.shipping;
+    if (shipping == null) return;
+    final garments = await ref.read(orderRepositoryProvider).shippingGarments();
+    if (!mounted) return;
+    await showCustomsSheet(
+      context,
+      items: shipping.customs,
+      currency: _order.currency,
+      garments: garments,
+      onSave: _viewModel.setShippingCustoms,
+    );
+  }
+
   /// The shopper corrects the delivery address a country rejected.
   Future<void> _fixAddress() async {
     final l10n = context.l10n;
@@ -281,7 +330,15 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               if (order.viewerRole == OrderRole.designer &&
                   order.shipping != null) ...<Widget>[
                 const SizedBox(height: 16),
-                ShippingDetails(order: order),
+                ShippingDetails(
+                  order: order,
+                  onEditParcel: _shippingEditable(order)
+                      ? () => unawaited(_editParcel())
+                      : null,
+                  onEditCustoms: _shippingEditable(order)
+                      ? () => unawaited(_editCustoms())
+                      : null,
+                ),
               ],
               if (paymentState case final paymentState?) ...<Widget>[
                 const SizedBox(height: 16),
