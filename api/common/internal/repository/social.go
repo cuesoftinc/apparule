@@ -145,6 +145,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		ids[i] = posts[i].ID
 		index[posts[i].ID] = i
 		posts[i].Media = []model.PostMedia{}
+		posts[i].ModelTags = []model.PersonRef{}
 		if posts[i].StyleTags == nil {
 			posts[i].StyleTags = []string{}
 		}
@@ -172,6 +173,13 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 	for _, m := range media {
 		p := &posts[index[m.PostID]]
 		p.Media = append(p.Media, m)
+	}
+	tags, err := ModelTagsOf(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, list := range tags {
+		posts[index[id]].ModelTags = list
 	}
 	return posts, nil
 }
