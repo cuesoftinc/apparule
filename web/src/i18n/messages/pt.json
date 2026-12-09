@@ -2178,7 +2178,7 @@
   "customsHsHelp": "Seis, oito ou dez dígitos. O seletor preenche-o; escreve outro se o transportador pedir.",
   "customsQuantity": "Quantidade",
   "customsQuantityHelp": "Peças deste tipo, de 1 a 99.",
-  "customsDeclared": "Valor declarado ({currency})",
+  "customsDeclared": "Valor declarado ({symbol})",
   "customsDeclaredHelp": "O que as peças valem no total. Começa no preço que indicaste e não pode ser superior ao preço da encomenda; a encomenda é segurada por este valor.",
   "customsMadeIn": "Fabricado em",
   "customsMadeInHelp": "Código de país de duas letras, por exemplo NG.",
@@ -3926,5 +3926,6 @@
   "webText1631": "Este espetáculo",
   "webText1632": "a {date}, 14 dias depois de o transportador a entregar",
   "webText1633": "{length} × {width} × {height} cm · toca para editar",
-  "webText1634": "{length} × {width} × {height} cm (estimativa)"
+  "webText1634": "{length} × {width} × {height} cm (estimativa)",
+  "webText1635": "Resultados da pesquisa"
 }

@@ -573,7 +573,7 @@
   "customsHsHelp": "Six, eight or ten digits. The picker fills it; type another if the carrier asks for one.",
   "customsQuantity": "Quantity",
   "customsQuantityHelp": "Pieces of this kind, 1 to 99.",
-  "customsDeclared": "Declared value ({currency})",
+  "customsDeclared": "Declared value ({symbol})",
   "customsDeclaredHelp": "What the pieces are worth in total. It starts at the price you quoted and can’t be more than the price of the order; the parcel is insured at this value.",
   "customsMadeIn": "Made in",
   "customsMadeInHelp": "Two letter country code, for example NG.",
@@ -3926,5 +3926,6 @@
   "webText1631": "This show",
   "webText1632": "on {date}, 14 days after the carrier delivered it",
   "webText1633": "{length} × {width} × {height} cm · tap to edit",
-  "webText1634": "{length} × {width} × {height} cm (estimate)"
+  "webText1634": "{length} × {width} × {height} cm (estimate)",
+  "webText1635": "Search results"
 }

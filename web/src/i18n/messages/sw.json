@@ -2178,7 +2178,7 @@
   "customsHsHelp": "Tarakimu sita, nane au kumi. Kichagua huijaza; andika nyingine ikiwa msafirishaji ataomba.",
   "customsQuantity": "Idadi",
   "customsQuantityHelp": "Vipande vya aina hii, 1 hadi 99.",
-  "customsDeclared": "Thamani iliyotangazwa ({currency})",
+  "customsDeclared": "Thamani iliyotangazwa ({symbol})",
   "customsDeclaredHelp": "Thamani ya jumla ya vipande. Huanza na bei uliyonukuu na haiwezi kuzidi bei ya oda; kifurushi kinakatiwa bima kwa thamani hii.",
   "customsMadeIn": "Imetengenezwa",
   "customsMadeInHelp": "Msimbo wa nchi wa herufi mbili, kwa mfano NG.",
@@ -3926,5 +3926,6 @@
   "webText1631": "Onyesho hili",
   "webText1632": "tarehe {date}, siku 14 baada ya msafirishaji kuiwasilisha",
   "webText1633": "{length} × {width} × {height} cm · gusa ili kuhariri",
-  "webText1634": "{length} × {width} × {height} cm (makadirio)"
+  "webText1634": "{length} × {width} × {height} cm (makadirio)",
+  "webText1635": "Matokeo ya utafutaji"
 }
