@@ -24,7 +24,7 @@ export function YouShortcuts({
   const t = useT();
   return (
     <nav
-      aria-label="Your shortcuts"
+      aria-label={t("Your shortcuts")}
       className={clsx(
         "flex gap-2 overflow-x-auto px-4 pb-3 md:px-0",
         className,

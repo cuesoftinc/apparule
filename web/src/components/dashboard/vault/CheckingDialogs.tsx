@@ -211,7 +211,7 @@ export function UploadErrorDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Upload Two Photos"
+      title={t("Upload Two Photos")}
       size="lg"
       testId="upload-error-dialog"
     >
@@ -238,7 +238,7 @@ export function UploadErrorDialog({
             kind={copy.retry ? "secondary" : "primary"}
             onClick={onEnterManually}
           >
-            Enter Manually
+            {t("Enter Manually")}
           </DialogAction>
         </div>
       </div>

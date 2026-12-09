@@ -55,7 +55,7 @@ export function UploadPhotosDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Upload Two Photos"
+      title={t("Upload Two Photos")}
       size="lg"
       testId="upload-photos-dialog"
     >
@@ -129,7 +129,7 @@ export function UploadPhotosDialog({
             onClick={onMeasure}
             data-testid="measure-me"
           >
-            Measure Me
+            {t("Measure Me")}
           </DialogAction>
         </div>
       </div>

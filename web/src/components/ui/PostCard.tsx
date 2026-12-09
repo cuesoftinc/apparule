@@ -142,7 +142,7 @@ export function PostCard({
           className="flex items-center gap-1.5 px-4 pb-1 pt-2 text-micro text-text-2"
         >
           <Repeat2 size={14} aria-hidden />
-          Reposted by {post.reposted_by.account.display_name}
+          {t("Reposted by")} {post.reposted_by.account.display_name}
           {post.reposted_by.others > 0
             ? ` and ${post.reposted_by.others} other${post.reposted_by.others === 1 ? "" : "s"}`
             : ""}
@@ -215,7 +215,8 @@ export function PostCard({
             className="absolute bottom-4 start-4 flex h-8 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media"
           >
             <Megaphone size={14} aria-hidden />
-            Sponsored
+
+            {t("Sponsored")}
           </span>
         ) : null}
         {media.length > 1 ? (
@@ -229,7 +230,7 @@ export function PostCard({
             {slide > 0 ? (
               <button
                 type="button"
-                aria-label="Previous image"
+                aria-label={t("Previous image")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSlide((s) => s - 1);
@@ -242,7 +243,7 @@ export function PostCard({
             {slide < media.length - 1 ? (
               <button
                 type="button"
-                aria-label="Next image"
+                aria-label={t("Next image")}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSlide((s) => s + 1);
@@ -351,7 +352,7 @@ export function PostCard({
             onClick={onComment}
             className="cursor-pointer text-micro text-text-2"
           >
-            View all {post.comment_count} comments
+            {t("View all")} {post.comment_count} {t("comments")}
           </button>
         </div>
       ) : null}

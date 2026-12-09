@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -52,7 +53,7 @@ class _TypingBubbleState extends State<TypingBubble>
     final radii = theme.extension<AppRadii>()!;
 
     return Semantics(
-      label: 'Responding',
+      label: context.l10n.copy007,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(

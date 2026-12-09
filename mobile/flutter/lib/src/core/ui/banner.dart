@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -121,7 +122,7 @@ class _AppBannerState extends State<AppBanner> {
                   // Own node — assistive tech activates it separately
                   // from the banner copy (named-control canon).
                   container: true,
-                  label: 'Dismiss',
+                  label: context.l10n.copy009,
                   button: true,
                   child: InkResponse(
                     onTap: () {

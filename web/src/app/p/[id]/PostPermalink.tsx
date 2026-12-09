@@ -60,6 +60,7 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
 }
 
 export function PostPermalink({ postId }: { postId: string }) {
+  const t = useT();
   const { status } = useAuth();
 
   if (status === "loading") {
@@ -71,7 +72,7 @@ export function PostPermalink({ postId }: { postId: string }) {
         className="flex min-h-screen items-center justify-center"
       >
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
       </main>
     );
   }

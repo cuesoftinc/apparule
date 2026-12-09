@@ -109,7 +109,7 @@ export function ProfileHeader({
         {onAvatar ? (
           <button
             type="button"
-            aria-label="Add to your story"
+            aria-label={t("Add to your story")}
             onClick={onAvatar}
             className="cursor-pointer self-start rounded-pill transition-opacity duration-120 ease-standard hover:opacity-90 active:opacity-80 motion-reduce:transition-none md:row-span-3"
           >

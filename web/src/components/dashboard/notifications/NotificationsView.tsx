@@ -48,12 +48,16 @@ function SectionHead({ children }: { children: string }) {
 }
 
 function PostPane({ postId }: { postId: string }) {
+  const t = useT();
   const detail = usePost(postId);
   const [commentsOpen, setCommentsOpen] = useState(false);
   if (detail.error) {
     return (
       <div className="grid flex-1 place-items-center">
-        <ErrorState title="Couldn't load this post" onRetry={detail.retry} />
+        <ErrorState
+          title={t("Couldn't load this post")}
+          onRetry={detail.retry}
+        />
       </div>
     );
   }
@@ -172,7 +176,7 @@ export function NotificationsView() {
           ) : (
             <EmptyState
               context="notifications"
-              title="No notifications yet"
+              title={t("No notifications yet")}
               line="Likes, comments and order updates will show up here."
               ctaLabel=""
             />

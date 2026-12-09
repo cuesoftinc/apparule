@@ -96,10 +96,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       event.startsAt.month,
       event.startsAt.day,
     );
-    _time = TimeOfDay(
-      hour: event.startsAt.hour,
-      minute: event.startsAt.minute,
-    );
+    _time = TimeOfDay(hour: event.startsAt.hour, minute: event.startsAt.minute);
     _week = weeks.where((w) => w.id == event.fashionWeekId).firstOrNull;
     _coverPath = event.coverAsset.isEmpty ? null : event.coverAsset;
     _editedEvent = event;

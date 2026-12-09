@@ -305,16 +305,18 @@ export function ChatBubble({
         <div className="flex flex-col gap-1.5">
           {storyReply ? (
             <>
-              <span className="text-micro text-text-2">Replied to a story</span>
+              <span className="text-micro text-text-2">
+                {t("Replied to a story")}
+              </span>
               {story?.available === false ? (
                 <span className="grid h-[86px] w-12 place-items-center rounded-card bg-raised px-1 text-center text-[10px] leading-3 text-text-2">
-                  Story no longer available
+                  {t("Story no longer available")}
                 </span>
               ) : story?.thumb_url ? (
                 <span className="relative block h-[86px] w-12 overflow-hidden rounded-card bg-border">
                   <Image
                     src={story.thumb_url}
-                    alt="The story"
+                    alt={t("The story")}
                     fill
                     sizes="48px"
                     className="object-cover"
@@ -331,7 +333,7 @@ export function ChatBubble({
         {actionable ? (
           <button
             type="button"
-            aria-label="Message options"
+            aria-label={t("Message options")}
             onClick={open}
             className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
           >

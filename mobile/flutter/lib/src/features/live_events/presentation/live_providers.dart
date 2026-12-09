@@ -168,24 +168,22 @@ class HostAccess {
 /// [HostAccess] of the signed-in account, null while it is read. A roles
 /// read that fails counts as no organiser role.
 final Provider<HostAccess?> hostAccessProvider =
-    Provider.autoDispose<HostAccess?>(
-      (ref) {
-        final viewer = ref.watch(signedInViewerProvider).value;
-        if (viewer == null) return null;
-        final organiser =
-            (ref.watch(myRolesProvider).value ?? const <String>{}).contains(
-              organiserRole,
-            ) &&
-            viewer.isAdult;
-        return HostAccess(
-          events: viewer.canHostEvents || organiser,
-          live: viewer.canHostLive || organiser,
-          venue: viewer.canSetEventVenue || organiser,
-          adult: viewer.isAdult,
-          organiser: organiser,
-        );
-      },
-    );
+    Provider.autoDispose<HostAccess?>((ref) {
+      final viewer = ref.watch(signedInViewerProvider).value;
+      if (viewer == null) return null;
+      final organiser =
+          (ref.watch(myRolesProvider).value ?? const <String>{}).contains(
+            organiserRole,
+          ) &&
+          viewer.isAdult;
+      return HostAccess(
+        events: viewer.canHostEvents || organiser,
+        live: viewer.canHostLive || organiser,
+        venue: viewer.canSetEventVenue || organiser,
+        adult: viewer.isAdult,
+        organiser: organiser,
+      );
+    });
 
 /// How often a live room is read until the realtime service exists.
 final liveRoomPollProvider = Provider<Duration>(

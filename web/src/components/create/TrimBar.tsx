@@ -152,9 +152,11 @@ export function TrimBar({
         {handle("end", right)}
       </div>
       <div className="tnum grid grid-cols-3 text-micro text-text-2">
-        <span>Start {formatClock(trim.startMs)}</span>
+        <span>
+          {t("Start")} {formatClock(trim.startMs)}
+        </span>
         <span className="text-center font-semibold text-accent-text">
-          {keptSeconds} s selected
+          {keptSeconds} {t("s selected")}
         </span>
         <span className="text-end">
           {t("End")} {formatClock(trim.endMs)}

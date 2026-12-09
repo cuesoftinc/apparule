@@ -133,15 +133,9 @@ class ProfileTabsSkeleton extends StatelessWidget {
       height: 48,
       child: Row(
         children: <Widget>[
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
         ],
       ),
     ),
@@ -230,7 +224,7 @@ class ProfileMoreButton extends StatelessWidget {
   Widget build(BuildContext context) => AppIconButton(
     icon: AppIcons.more,
     style: AppIconButtonStyle.bare,
-    semanticLabel: 'More',
+    semanticLabel: context.l10n.storyMenuLabel,
     onPressed: () => Sheet.show<void>(
       context,
       title: title,

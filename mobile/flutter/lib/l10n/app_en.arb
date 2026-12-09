@@ -709,15 +709,21 @@
   "@sendToSentOne": {
     "description": "Toast after a look is sent to one person (C80).",
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "sendToSentMany": "Sent to {name} and {count, plural, =1{1 other} other{{count} others}}",
   "@sendToSentMany": {
     "description": "Toast after a look is sent to several people (C80).",
     "placeholders": {
-      "name": {"type": "String"},
-      "count": {"type": "int"}
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
     }
   },
   "shareLinkOnly": "Share Link",
@@ -1872,7 +1878,9 @@
   "@feedPriceAbout": {
     "description": "The price in the viewer’s own currency, after the listed price.",
     "placeholders": {
-      "amount": {"type": "String"}
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "feedMadeToMeasure": "Made to Measure",
@@ -1953,7 +1961,9 @@
   "@homeViewAllComments": {
     "description": "Feed post: link to the comments sheet; count is already formatted.",
     "placeholders": {
-      "count": {"type": "String"}
+      "count": {
+        "type": "String"
+      }
     }
   },
   "homeCaptionMore": "more",
@@ -1964,7 +1974,9 @@
   "@homeAuthorSubtitle": {
     "description": "Feed post header, second line: the designer's city and what they do.",
     "placeholders": {
-      "city": {"type": "String"}
+      "city": {
+        "type": "String"
+      }
     }
   },
   "homeStoryYours": "Your Story",
@@ -1995,7 +2007,9 @@
   "@homeRepostedBy": {
     "description": "Feed post: the repost row above the header.",
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "homeAgoNow": "Just now",
@@ -2006,28 +2020,36 @@
   "@homeAgoMinutes": {
     "description": "Feed post age in minutes.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoHours": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
   "@homeAgoHours": {
     "description": "Feed post age in hours.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoDays": "{count, plural, =1{1 day ago} other{{count} days ago}}",
   "@homeAgoDays": {
     "description": "Feed post age in days.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "homeAgoWeeks": "{count, plural, =1{1 week ago} other{{count} weeks ago}}",
   "@homeAgoWeeks": {
     "description": "Feed post age in weeks.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "emailRequestSending": "Sending…",
@@ -2039,7 +2061,13 @@
   "phoneRequestHelper": "Start with your country code, like +234.",
   "signInErrorPhoneFormat": "Enter your number with its country code, like +2348012345678.",
   "phoneCodeSubtitle": "We texted a 6-digit code to {phone}.",
-  "@phoneCodeSubtitle": {"placeholders": {"phone": {"type": "String"}}},
+  "@phoneCodeSubtitle": {
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
   "phoneCodeHelper": "It can take a minute to arrive.",
   "phoneCodeError": "That code is not right. Check your messages and try again.",
   "@emailRequestSending": {
@@ -2621,21 +2649,27 @@
   "@storySeenBy": {
     "description": "Own story strip and viewers sheet head.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "storyReactions": "{count, plural, =1{1 reaction} other{{count} reactions}}",
   "@storyReactions": {
     "description": "Own story strip and viewers sheet head.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "storyViewedAgo": "Viewed {ago} ago",
   "@storyViewedAgo": {
     "description": "Viewer row time.",
     "placeholders": {
-      "ago": {"type": "String"}
+      "ago": {
+        "type": "String"
+      }
     }
   },
   "storyViewersEmptyTitle": "No viewers yet",
@@ -2778,7 +2812,9 @@
   "@storyUploading": {
     "description": "Processing card uploading line.",
     "placeholders": {
-      "percent": {"type": "int"}
+      "percent": {
+        "type": "int"
+      }
     }
   },
   "uploadSafetyStarting": "Starting the safety check, up to two minutes",
@@ -2972,11 +3008,29 @@
   "padRequestBudgetBelow": "This is below the designer’s usual price. You can still continue.",
   "padRequestSubmitting": "Submitting…",
   "orderNeededBy": "Needed by {date}",
-  "@orderNeededBy": {"placeholders": {"date": {"type": "String"}}},
+  "@orderNeededBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "orderConvertedLine": "About {amount} at today’s rates",
-  "@orderConvertedLine": {"placeholders": {"amount": {"type": "String"}}},
+  "@orderConvertedLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "orderChargeLine": "You’ll be charged {amount}",
-  "@orderChargeLine": {"placeholders": {"amount": {"type": "String"}}},
+  "@orderChargeLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "requestFabricLabel": "Fabric",
   "requestColourLabel": "Colour",
   "padRequestSendFailedTitle": "Couldn’t send your request",
@@ -3049,21 +3103,27 @@
   "@reelTrimStart": {
     "description": "Trim bar start time.",
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "reelTrimEnd": "End {time}",
   "@reelTrimEnd": {
     "description": "Trim bar end time.",
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "reelTrimSelected": "{seconds} s selected",
   "@reelTrimSelected": {
     "description": "Trim bar kept length.",
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "reelTrimStartLabel": "Trim start",
@@ -3086,7 +3146,9 @@
   "@reelCoverFrame": {
     "description": "Cover picker frame.",
     "placeholders": {
-      "number": {"type": "int"}
+      "number": {
+        "type": "int"
+      }
     }
   },
   "reelCoverUpload": "Upload a cover",
@@ -3101,8 +3163,12 @@
   "@reelCaptionCount": {
     "description": "Reel caption helper.",
     "placeholders": {
-      "count": {"type": "int"},
-      "max": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
     }
   },
   "reelLookLabel": "Tagged Look",
@@ -3326,7 +3392,14 @@
   "reportSheetTitleAd": "Report Ad",
   "reportNounAd": "ad",
   "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
-  "@reportSheetIntro": {"description": "Report Sheet lead line (Figma 530:16120).", "placeholders": {"noun": {"type": "String"}}},
+  "@reportSheetIntro": {
+    "description": "Report Sheet lead line (Figma 530:16120).",
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      }
+    }
+  },
   "reportReasonNotFashion": "Not fashion",
   "reportReasonSpamScam": "Spam or scam",
   "reportReasonNudity": "Nudity or sexual content",
@@ -3337,23 +3410,57 @@
   "reportSheetSubmit": "Submit Report",
   "reportSheetSentTitle": "Report sent",
   "reportSheetSentBody": "Thanks for helping keep Apparule safe. We will review this {noun} and let you know what we decide.",
-  "@reportSheetSentBody": {"description": "Report Sheet · Sent body.", "placeholders": {"noun": {"type": "String"}}},
+  "@reportSheetSentBody": {
+    "description": "Report Sheet · Sent body.",
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      }
+    }
+  },
   "reportSheetDone": "Done",
   "reportSheetBlock": "Block {name}",
-  "@reportSheetBlock": {"description": "Report Sheet · Sent secondary action.", "placeholders": {"name": {"type": "String"}}},
+  "@reportSheetBlock": {
+    "description": "Report Sheet · Sent secondary action.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "reportSheetErrorTitle": "Couldn’t send your report",
   "reportSheetErrorBody": "Check your connection and try again.",
   "reportSheetTryAgain": "Try Again",
   "blockSheetTitle": "Block {name}?",
-  "@blockSheetTitle": {"description": "Block Confirm title (Figma 532:15371).", "placeholders": {"name": {"type": "String"}}},
+  "@blockSheetTitle": {
+    "description": "Block Confirm title (Figma 532:15371).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "blockSheetBody": "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
   "blockSheetAction": "Block {name}",
-  "@blockSheetAction": {"placeholders": {"name": {"type": "String"}}},
+  "@blockSheetAction": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "blockSheetBlocking": "Blocking…",
   "blockSheetCancel": "Cancel",
   "blockSheetErrorTitle": "Couldn’t block this account",
   "blockedToast": "You blocked {name}",
-  "@blockedToast": {"description": "Toast after Block Confirm on a profile.", "placeholders": {"name": {"type": "String"}}},
+  "@blockedToast": {
+    "description": "Toast after Block Confirm on a profile.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "privacySafetySection": "Safety",
   "blockedAccountsTitle": "Blocked Accounts",
   "blockedAccountsRowMeta": "See and unblock people you blocked",
@@ -3362,9 +3469,21 @@
   "blockedAccountsErrorTitle": "Couldn’t load blocked accounts",
   "unblockAction": "Unblock",
   "unblockedToast": "You unblocked {name}",
-  "@unblockedToast": {"placeholders": {"name": {"type": "String"}}},
+  "@unblockedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "unblockFailedToast": "Couldn’t unblock {name}. Try again.",
-  "@unblockFailedToast": {"placeholders": {"name": {"type": "String"}}},
+  "@unblockFailedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "chatReportAction": "Report",
   "chatBlockAction": "Block",
   "liveBack": "Back",
@@ -3390,7 +3509,14 @@
   "fashionWeeksViewShows": "View Shows",
   "fashionWeeksCounts": "{runways, plural, =1{1 runway} other{{runways} runways}} · {events, plural, =1{1 event} other{{events} events}}",
   "@fashionWeeksCounts": {
-    "placeholders": {"runways": {"type": "int"}, "events": {"type": "int"}}
+    "placeholders": {
+      "runways": {
+        "type": "int"
+      },
+      "events": {
+        "type": "int"
+      }
+    }
   },
   "fashionWeeksNote": "Dates come from each organiser’s public calendar.",
   "fashionWeeksEmptyTitle": "No fashion weeks listed yet",
@@ -3411,7 +3537,11 @@
   "eventsFilterWeek": "This Week",
   "eventsGoing": "{count} going",
   "@eventsGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventsEmptyTitle": "No events yet",
   "eventsEmptyBody": "Events from designers you follow show up here.",
@@ -3423,27 +3553,57 @@
   "eventTitle": "Event",
   "eventHostedBy": "Hosted by {name}",
   "@eventHostedBy": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "eventGoingInterested": "{going} going · {interested} interested",
   "@eventGoingInterested": {
-    "placeholders": {"going": {"type": "String"}, "interested": {"type": "String"}}
+    "placeholders": {
+      "going": {
+        "type": "String"
+      },
+      "interested": {
+        "type": "String"
+      }
+    }
   },
   "eventLiveWhen": "Live now · Started {time}",
   "@eventLiveWhen": {
-    "placeholders": {"time": {"type": "String"}}
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "eventEndedWhen": "{date} · Ended {time}",
   "@eventEndedWhen": {
-    "placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "eventWent": "{count} went",
   "@eventWent": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventHadSaidGoing": "{count} had said going",
   "@eventHadSaidGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "eventLiveBannerTitle": "Live now",
   "eventLiveBannerBody": "The runway show is on. Watch it live.",
@@ -3452,14 +3612,22 @@
   "eventCancelledBannerTitle": "This event was cancelled",
   "eventCancelledBannerBody": "{host} cancelled it. Everyone who said Going was told.",
   "@eventCancelledBannerBody": {
-    "placeholders": {"host": {"type": "String"}}
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "eventAbout": "About",
   "eventFollow": "Follow",
   "eventFollowing": "Following",
   "eventHostRole": "Host · {city}",
   "@eventHostRole": {
-    "placeholders": {"city": {"type": "String"}}
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
   },
   "eventAddToCalendar": "Add to Calendar",
   "eventWatchLive": "Watch Live",
@@ -3488,7 +3656,11 @@
   "eventCreatePublishing": "Publishing…",
   "eventCreateFixTitle": "{count, plural, =1{Fix 1 thing to publish} other{Fix {count} things to publish}}",
   "@eventCreateFixTitle": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "eventCreateFixBody": "Add an event name and pick a date that is in the future.",
   "eventCreateFixTime": "Pick a time in the future.",
@@ -3498,11 +3670,19 @@
   "attendeesTitle": "Attendees",
   "attendeesGoing": "Going {count}",
   "@attendeesGoing": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "attendeesInterested": "Interested {count}",
   "@attendeesInterested": {
-    "placeholders": {"count": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
   },
   "attendeesSearch": "Search attendees",
   "attendeesEmptyTitle": "No one has said Going yet",
@@ -3515,11 +3695,19 @@
   "liveViewerReplay": "Replay",
   "liveViewerNotLiveTitle": "{host} is not live yet",
   "@liveViewerNotLiveTitle": {
-    "placeholders": {"host": {"type": "String"}}
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "liveViewerNotLiveBody": "The runway show starts {when}. We will remind you when it begins.",
   "@liveViewerNotLiveBody": {
-    "placeholders": {"when": {"type": "String"}}
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
   },
   "liveViewerNotLiveBodyNoTime": "We will remind you when it begins.",
   "liveViewerRemind": "Remind Me",
@@ -3559,7 +3747,11 @@
   "goLivePausedBody": "Your account can go live again after a staff review. You can still watch and comment.",
   "goLivePausedUntil": "Live hosting is paused until {date}",
   "@goLivePausedUntil": {
-    "placeholders": {"date": {"type": "String"}}
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "goLiveSetupErrorTitle": "Couldn’t open your channel",
   "broadcastEnd": "End",
@@ -3578,7 +3770,14 @@
   "summaryTitle": "Live Ended",
   "summaryMeta": "{title} · {viewers} viewers",
   "@summaryMeta": {
-    "placeholders": {"title": {"type": "String"}, "viewers": {"type": "String"}}
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "viewers": {
+        "type": "String"
+      }
+    }
   },
   "summaryViewers": "Viewers",
   "summaryPeak": "Peak Watching",
@@ -3608,7 +3807,9 @@
   "safetyRestrictedBody": "You cannot send messages until {date} after reports from other members. You can still read your chats.",
   "@safetyRestrictedBody": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
   "safetyRestrictedAsk": "Ask for Review",
@@ -3625,14 +3826,20 @@
   "safetyReviewWhenEarlier": "Posted {date} · Hidden until reviewed",
   "@safetyReviewWhenEarlier": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
   "safetyReviewStep": "Step {step} of {steps} · In Review",
   "@safetyReviewStep": {
     "placeholders": {
-      "step": { "type": "int" },
-      "steps": { "type": "int" }
+      "step": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
     }
   },
   "safetyReviewNext": "What Happens Next",
@@ -3690,7 +3897,11 @@
   "ticketTitle": "Tickets",
   "ticketFrom": "From {price}",
   "@ticketFrom": {
-    "placeholders": {"price": {"type": "String"}}
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
   },
   "ticketFree": "Free",
   "ticketSoldOutLabel": "Sold out",
@@ -3699,7 +3910,11 @@
   "ticketChoose": "Choose a Ticket",
   "ticketLeft": "{count} left",
   "@ticketLeft": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "ticketQuantity": "Quantity",
   "ticketFewer": "Fewer tickets",
@@ -3707,7 +3922,11 @@
   "ticketTotal": "Total",
   "ticketPay": "Pay {total}",
   "@ticketPay": {
-    "placeholders": {"total": {"type": "String"}}
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
   },
   "ticketConfirmFree": "Get Free Tickets",
   "ticketWaiting": "Waiting for your payment",
@@ -3724,7 +3943,11 @@
   "ticketMineEmptyAction": "Browse Events",
   "ticketCode": "Code {code}",
   "@ticketCode": {
-    "placeholders": {"code": {"type": "String"}}
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   },
   "ticketTiersTitle": "Ticket Tiers",
   "ticketTiersEmptyTitle": "No tiers yet",
@@ -3743,16 +3966,34 @@
   "ticketTierNoCurrency": "Your region’s currency is not known yet. Try again in a moment.",
   "ticketTierMeta": "{price} · {sold} of {quantity} sold",
   "@ticketTierMeta": {
-    "placeholders": {"price": {"type": "String"}, "sold": {"type": "int"}, "quantity": {"type": "int"}}
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "sold": {
+        "type": "int"
+      },
+      "quantity": {
+        "type": "int"
+      }
+    }
   },
   "ticketSalesTitle": "Sales",
   "ticketSalesSold": "{count} sold",
   "@ticketSalesSold": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "ticketSalesGross": "{amount} taken",
   "@ticketSalesGross": {
-    "placeholders": {"amount": {"type": "String"}}
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "inviteTitle": "Invite Designers",
   "inviteSearchHint": "Search by username",
@@ -3778,13 +4019,21 @@
   "inviteDecline": "Decline",
   "inviteFrom": "From {name}",
   "@inviteFrom": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "inviteJoined": "You are in the line-up",
   "inviteBannerTitle": "You are invited to this line-up",
   "inviteBannerBody": "{host} invited you to show here.",
   "@inviteBannerBody": {
-    "placeholders": {"host": {"type": "String"}}
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "inviteLineupTitle": "Line-up",
   "inviteLineupMeta": "Designer",
@@ -3815,7 +4064,11 @@
   "modelHeight": "Height",
   "modelHeightValue": "{cm} cm",
   "@modelHeightValue": {
-    "placeholders": {"cm": {"type": "String"}}
+    "placeholders": {
+      "cm": {
+        "type": "String"
+      }
+    }
   },
   "modelWalks": "Walks",
   "modelShoots": "Shoots",
@@ -3860,13 +4113,21 @@
   "modelPortfolioRemove": "Remove",
   "modelPortfolioRemoveLabel": "Remove {title}",
   "@modelPortfolioRemoveLabel": {
-    "placeholders": {"title": {"type": "String"}}
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "modelPortfolioKind": "Kind",
   "modelMinorNote": "Profiles of accounts under 18 are never listed or bookable.",
   "bookingRequestTitle": "Book {name}",
   "@bookingRequestTitle": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "bookingFrom": "From",
   "bookingTo": "To (optional)",
@@ -3900,23 +4161,46 @@
   "bookingErrorTitle": "Couldn’t load bookings",
   "bookingOneDay": "{day}",
   "@bookingOneDay": {
-    "placeholders": {"day": {"type": "String"}}
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
   },
   "bookingDays": "{from} to {to}",
   "@bookingDays": {
-    "placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
   },
   "bookingOffer": "Offer {amount}",
   "@bookingOffer": {
-    "placeholders": {"amount": {"type": "String"}}
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
   "bookingFromPerson": "From {name}",
   "@bookingFromPerson": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "bookingForPerson": "For {name}",
   "@bookingForPerson": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "bookingActionFailed": "Couldn’t update that booking. Try again.",
   "modelTagsTitle": "Tag Models",
@@ -3928,7 +4212,11 @@
   "modelTagsDone": "Done",
   "modelTagsRemove": "Remove {name}",
   "@modelTagsRemove": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "modelTagsFailed": "The look is posted, but the model tags did not save.",
   "modelTagsLabel": "Models",
@@ -3959,9 +4247,21 @@
   "clientNoContact": "No contact saved",
   "clientNotMeasured": "Not measured yet",
   "clientMeasuredAgo": "{days, plural, =0{Measured today} =1{Measured 1 day ago} other{Measured {days} days ago}}",
-  "@clientMeasuredAgo": {"placeholders": {"days": {"type": "int"}}},
+  "@clientMeasuredAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "clientOrdersCount": "{count, plural, =0{No orders} =1{1 order} other{{count} orders}}",
-  "@clientOrdersCount": {"placeholders": {"count": {"type": "int"}}},
+  "@clientOrdersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "clientSharedBadge": "Shared",
   "clientAskedBadge": "Asked",
   "clientEmptyTitle": "No Clients Yet",
@@ -3984,7 +4284,13 @@
   "clientSourceTyped": "Typed by you",
   "clientSourcePhotos": "Photos you took",
   "clientMeasuresCount": "{count, plural, =1{1 measure} other{{count} measures}}",
-  "@clientMeasuresCount": {"placeholders": {"count": {"type": "int"}}},
+  "@clientMeasuresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "clientNotSaved": "not saved",
   "clientLessAccurate": "Taken without weight, so a little less accurate.",
   "clientOrdersEmptyLinked": "No orders with this client yet.",
@@ -3992,20 +4298,50 @@
   "clientDelete": "Delete Client",
   "clientDeleteTitle": "Delete This Client?",
   "clientDeleteBody": "{name} and every measurement you took for them are deleted. Their own Apparule account is not touched.",
-  "@clientDeleteBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientKeep": "Keep",
   "clientShareNone": "Link their Apparule account to see their measurements, with their consent. They can stop at any time.",
   "clientShareActive": "{username} shares their measurements with you. They update when {username} measures again.",
-  "@clientShareActive": {"placeholders": {"username": {"type": "String"}}},
+  "@clientShareActive": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "clientSharePendingOut": "You asked {username} to share. Their measurements show once they agree.",
-  "@clientSharePendingOut": {"placeholders": {"username": {"type": "String"}}},
+  "@clientSharePendingOut": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "clientShareStopped": "{username} stopped sharing. Ask again to see their measurements.",
-  "@clientShareStopped": {"placeholders": {"username": {"type": "String"}}},
+  "@clientShareStopped": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
   "clientShareAsk": "Ask to Share Measurements",
   "clientShareStop": "Stop Reading Their Measurements",
   "clientShareCancel": "Cancel Request",
   "clientShareDialogBody": "{name} sees your request in their Apparule settings and chooses whether to share. Once they agree, their newest measurements show here and update when they measure again. They can stop at any time.",
-  "@clientShareDialogBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientShareDialogBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientShareUsername": "Their Apparule Username",
   "clientShareSend": "Send Request",
   "clientShareSent": "Request sent",
@@ -4039,11 +4375,23 @@
   "settingsMeasurementSharing": "Measurement Sharing",
   "settingsMeasurementSharingMeta": "Designers who can see your measurements",
   "clientCaptureHeightTitle": "{name}’s Height",
-  "@clientCaptureHeightTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureHeightTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureHeightBody": "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session.",
   "clientResultsEyebrow": "From Their 2 Photos",
   "clientResultsHeading": "{name}’s Measurements",
-  "@clientResultsHeading": {"placeholders": {"name": {"type": "String"}}},
+  "@clientResultsHeading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "rolesPressTitle": "Press",
   "rolesPressMeta": "Accreditation, press kits and early replays",
   "rolesPressOn": "Press account on",
@@ -4075,7 +4423,13 @@
   "pressPassesSection": "Press Passes",
   "pressPassesEmpty": "You have not asked for a pass yet",
   "pressPassCode": "Pass {code}",
-  "@pressPassCode": {"placeholders": {"code": {"type": "String"}}},
+  "@pressPassCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "pressLoadFailedTitle": "Couldn’t load this page",
   "pressEarlyAccess": "Early Access Replays",
   "pressEarlyAccessMeta": "Watch replays before they open to everyone",
@@ -4133,17 +4487,41 @@
   "wholesaleNeedsBuyer": "Turn on a buyer account to see wholesale collections",
   "wholesaleClosed": "This designer does not offer wholesale",
   "wholesaleMinOrder": "Minimum order: {units} pieces",
-  "@wholesaleMinOrder": {"placeholders": {"units": {"type": "int"}}},
+  "@wholesaleMinOrder": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
   "wholesaleLead": "Lead time: {days} days",
-  "@wholesaleLead": {"placeholders": {"days": {"type": "int"}}},
+  "@wholesaleLead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "wholesaleMinValue": "Minimum order value: {amount}",
-  "@wholesaleMinValue": {"placeholders": {"amount": {"type": "String"}}},
+  "@wholesaleMinValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "wholesaleAsk": "Ask for Line Sheet",
   "wholesaleLooks": "Collection",
   "wholesaleLooksEmpty": "No looks are offered wholesale yet",
   "wholesalePricesLocked": "Prices show once your buyer account is verified",
   "wholesaleFromUnits": "From {units} pieces",
-  "@wholesaleFromUnits": {"placeholders": {"units": {"type": "int"}}},
+  "@wholesaleFromUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
   "inquirySubject": "Subject",
   "inquiryMessage": "Your Message",
   "inquiryMessageHint": "Ask for minimums, pricing and lead time",
@@ -4162,9 +4540,27 @@
   "inquiryQuotePrice": "Price per Piece",
   "inquiryQuoteLead": "Lead Time (Days)",
   "inquiryQuoteLine": "{units} pieces from {price} each, ready in {days} days",
-  "@inquiryQuoteLine": {"placeholders": {"units": {"type": "int"}, "price": {"type": "String"}, "days": {"type": "int"}}},
+  "@inquiryQuoteLine": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "inquiryUnverifiedBuyer": "{store} is not verified yet",
-  "@inquiryUnverifiedBuyer": {"placeholders": {"store": {"type": "String"}}},
+  "@inquiryUnverifiedBuyer": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
   "wholesaleSettingsTitle": "Wholesale Settings",
   "wholesaleSettingsMeta": "What buyers see of your collection",
   "wholesaleSettingsIntro": "Choose what buyers see. Prices show only to verified buyers.",
@@ -4178,58 +4574,278 @@
   "wholesaleTermsField": "Terms",
   "wholesaleSavedToast": "Wholesale settings saved",
   "clientGuideStep1Body1": "How to take {name}’s body measurement accurately — two photos (front and side) plus their height is all it takes.",
-  "@clientGuideStep1Body1": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep1Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep2Body1": "Have {name} wear fitted clothes — loose fabric hides their shape. Tie long hair back.",
-  "@clientGuideStep2Body1": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep2Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep2Body3": "Keep {name}’s clothes on — a photo that shows nudity can’t be used.",
-  "@clientGuideStep2Body3": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep2Body3": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep3Body1": "Stand the phone upright on a flat surface, camera facing {name}, and step 5–6 feet back.",
-  "@clientGuideStep3Body1": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep3Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep3Body3": "Have {name} face the light — even, bright lighting keeps the photo sharp.",
-  "@clientGuideStep3Body3": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep3Body3": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep4Body1": "{name} stands tall facing the camera, head high.",
-  "@clientGuideStep4Body1": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep4Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep4Body2": "Raise both arms to about 45 degrees and keep their feet about a foot apart.",
   "clientGuideStep5Body1": "{name} turns right 90 degrees — their side to the camera.",
-  "@clientGuideStep5Body1": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep5Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientGuideStep5Body2": "{name} stands straight with their arms relaxed at their sides.",
-  "@clientGuideStep5Body2": {"placeholders": {"name": {"type": "String"}}},
+  "@clientGuideStep5Body2": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureStillMeasuring": "{name}’s photos are still being measured. Continue to check again.",
-  "@clientCaptureStillMeasuring": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureStillMeasuring": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureNotMeasured": "We couldn’t measure {name}’s photos. Continue to send them again.",
-  "@clientCaptureNotMeasured": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureNotMeasured": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureProcessingBody": "Mapping 33 landmarks from {name}’s two photos — about 15 seconds.",
-  "@clientCaptureProcessingBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureProcessingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send {name}’s photos again as soon as it answers.",
-  "@clientCaptureSafetyStartingBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureSafetyStartingBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureNetworkTitle": "Couldn’t upload {name}’s photos",
-  "@clientCaptureNetworkTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureNetworkTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureNetworkBody": "Check your connection and try again. {name}’s photos stay on this device, so you can send them again later.",
-  "@clientCaptureNetworkBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureNetworkBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureMeasuringFailedTitle": "Couldn’t measure {name}’s photos",
-  "@clientCaptureMeasuringFailedTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureMeasuringFailedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureMeasuringFailedBody": "{name}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
-  "@clientCaptureMeasuringFailedBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureMeasuringFailedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureResultsUnreachableTitle": "Couldn’t get {name}’s results",
-  "@clientCaptureResultsUnreachableTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureResultsUnreachableTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureResultsUnreachableBody": "{name}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
-  "@clientCaptureResultsUnreachableBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureResultsUnreachableBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureServerErrorBody": "{name}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.",
-  "@clientCaptureServerErrorBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureServerErrorBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureSafetyUnavailableBody": "We waited for it, and nothing was stored. Try again in a few minutes, or enter {name}’s measurements by hand.",
-  "@clientCaptureSafetyUnavailableBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureSafetyUnavailableBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCapturePausedBody": "Several of {name}’s uploads were turned away, so uploads are paused for now. Try again later.",
-  "@clientCapturePausedBody": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCapturePausedBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCaptureTip2Side": "Arms at their sides",
   "clientCaptureHeightLabel": "{name}’s Height",
-  "@clientCaptureHeightLabel": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCaptureHeightLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientCapturePoseSideA11y": "Front photo captured — now have {name} turn their right side to the camera",
-  "@clientCapturePoseSideA11y": {"placeholders": {"name": {"type": "String"}}},
+  "@clientCapturePoseSideA11y": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientPhotoCheckSubtitleSideArms": "{name}’s front photo is perfect. Retake the side photo so we can read their waist line.",
-  "@clientPhotoCheckSubtitleSideArms": {"placeholders": {"name": {"type": "String"}}},
+  "@clientPhotoCheckSubtitleSideArms": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientPhotoCheckSubtitleSide": "{name}’s front photo is perfect. Retake the side photo to fix the check below.",
-  "@clientPhotoCheckSubtitleSide": {"placeholders": {"name": {"type": "String"}}},
+  "@clientPhotoCheckSubtitleSide": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientPhotoCheckSubtitleBoth": "We couldn’t read either photo. Retake both so we can measure {name}.",
-  "@clientPhotoCheckSubtitleBoth": {"placeholders": {"name": {"type": "String"}}},
-  "clientGuideStep3Title": "Set the Phone Up"
+  "@clientPhotoCheckSubtitleBoth": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Title": "Set the Phone Up",
+  "copy001": "Try on",
+  "copy005": "Measurement Rings",
+  "copy007": "Responding",
+  "copy008": "Verified designer",
+  "copy009": "Dismiss",
+  "copy010": "Payment",
+  "copy011": "Reach per Day",
+  "copy012": "Placement",
+  "copy013": "Dates",
+  "copy014": "Your ad is paused",
+  "copy015": "Reached",
+  "copy016": "Clicks",
+  "copy017": "Impressions",
+  "copy018": "Saves",
+  "copy019": "Estimate",
+  "copy020": "Reach",
+  "copy021": "Keep Running",
+  "copy022": "Could not load this campaign",
+  "copy025": "Currency",
+  "copy026": "Start Time",
+  "copy027": "Button",
+  "copy028": "Feed Post",
+  "copy029": "Could not load your posts",
+  "copy032": "Total Budget",
+  "copy033": "Start Date",
+  "copy034": "End Date",
+  "copy035": "Audience",
+  "copy037": "Extra Budget",
+  "copy038": "Pay for Ad",
+  "copy039": "View Campaign",
+  "copy040": "Ad Budget",
+  "copy041": "Ad",
+  "copy042": "Why Am I Seeing This",
+  "copy043": "Hide This Ad",
+  "copy044": "Why You See This Ad",
+  "copy045": "Use Who I Follow",
+  "copy046": "Lets designers reach people like you.",
+  "copy047": "Use My Location",
+  "copy048": "Shows ads from designers near you.",
+  "copy049": "Sent for another look. A person checks it within a day.",
+  "copy050": "Edit Ad",
+  "copy051": "Ask for Another Look",
+  "copy052": "Back to Campaigns",
+  "copy053": "Boost Post",
+  "copy054": "Total budget",
+  "copy055": "Ad Receipts",
+  "copy056": "Could not load your receipts",
+  "copy057": "Receipt",
+  "copy058": "Open PDF",
+  "copy059": "Couldn’t reach Apparule",
+  "copy060": "Cueprise Store",
+  "copy061": "Store API address",
+  "copy062": "Storefront address (optional)",
+  "copy063": "Disconnect Store",
+  "copy064": "Connect Store",
+  "copy065": "Reel Options",
+  "copy066": "Boost Reel",
+  "copy067": "Show your ready-made items on your profile",
+  "copy068": "Broadcast to your followers",
+  "copy069": "Ads",
+  "copy070": "Your Profile",
+  "copy071": "Couldn’t load the Shop",
+  "copy072": "Look",
+  "copy073": "We could not load the comments"
 }

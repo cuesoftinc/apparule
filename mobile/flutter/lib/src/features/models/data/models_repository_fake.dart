@@ -185,10 +185,8 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
     ];
   }
 
-  MyModelProfile _mine() => _own.putIfAbsent(
-    viewer,
-    () => const MyModelProfile(),
-  );
+  MyModelProfile _mine() =>
+      _own.putIfAbsent(viewer, () => const MyModelProfile());
 
   bool _overlaps(DateTime aStart, DateTime aEnd, ModelBooking other) =>
       !aStart.isAfter(other.endsOn) && !aEnd.isBefore(other.startsOn);

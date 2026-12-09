@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -228,7 +229,7 @@ class CapabilityRetryMessage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => StateMessage(
     kind: StateMessageKind.error,
     icon: AppIcons.alertCircle,
-    title: 'Couldn’t reach Apparule',
+    title: context.l10n.copy059,
     body: 'Check your connection and try again.',
     actionLabel: 'Try Again',
     onAction: () =>

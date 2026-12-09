@@ -154,10 +154,10 @@ export function NotAcceptedBody({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body font-semibold text-text">
-            This {subject} was not accepted
+            {t("This")} {subject} {t("was not accepted")}
           </span>
           <span className="text-micro text-error">
-            Couldn’t process this {media}
+            {t("Couldn’t process this")} {media}
           </span>
         </div>
         <button
@@ -171,7 +171,7 @@ export function NotAcceptedBody({
       <p className="px-4 text-body text-text-2 ">{message}</p>
       {review === "sent" ? (
         <p className="px-4 pt-2 text-micro text-text-2 ">
-          Sent for review. {replaceLabel} to carry on.
+          {t("Sent for review.")} {replaceLabel} {t("to carry on.")}
         </p>
       ) : null}
       {review === "failed" ? (

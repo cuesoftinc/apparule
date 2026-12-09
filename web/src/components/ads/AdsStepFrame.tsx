@@ -13,6 +13,7 @@ import { AdsStateMessage } from "./AdsStateMessage";
 import { FormSkeleton } from "./AdsSkeleton";
 import { stepIndexFor } from "./NewCampaignShell";
 import { AD_STEPS, stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 const ERROR_TITLES = [
   "Couldn’t load your posts",
@@ -49,6 +50,7 @@ export function AdsStepFrame({
   onRetry?: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   const index = stepIndexFor(usePathname());
   const step = AD_STEPS[index];
   const { rate, reloadRate } = useAdDraft();
@@ -80,14 +82,14 @@ export function AdsStepFrame({
         {rate.reason === "minor" ? (
           <AdsStateMessage
             kind="denied"
-            title="Ads aren’t available for your account"
+            title={t("Ads aren’t available for your account")}
             body="Ads are for accounts aged 18 and over."
           />
         ) : (
           <AdsStateMessage
             kind="denied"
             icon={Megaphone}
-            title="Ads are for designers and brands"
+            title={t("Ads are for designers and brands")}
             body="Switch to a designer or brand account to promote your work."
             actionLabel="Switch Account"
             actionHref="/dashboard/settings"
@@ -100,7 +102,7 @@ export function AdsStepFrame({
   return (
     <div data-testid="ad-step" data-step={step.key} className="contents">
       <AdsPageHeader
-        title="New Campaign"
+        title={t("New Campaign")}
         backHref={back}
         backLabel={index === 0 ? "Back to campaigns" : "Back to the last step"}
         className="lg:col-span-2 lg:row-start-1"
@@ -118,7 +120,7 @@ export function AdsStepFrame({
           ))}
         </div>
         <p className="mt-2 text-body text-text-2">
-          Step {index + 1} of 4 · {step.caption}
+          {t("Step")} {index + 1} {t("of 4 ·")} {step.caption}
         </p>
         <div className="max-w-[608px] md:flex md:max-w-none md:flex-1 md:flex-col">
           {body}

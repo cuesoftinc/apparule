@@ -65,9 +65,10 @@ export function ShareRequestDialog({
       >
         {error ? <Banner tone="error">{error}</Banner> : null}
         <p className="text-body text-text-2">
-          {clientName} sees your request in their Apparule settings and chooses
-          whether to share. Once they agree, their newest measurements show here
-          and update when they measure again. They can stop at any time.
+          {clientName}{" "}
+          {t(
+            "sees your request in their Apparule settings and chooses whether to share. Once they agree, their newest measurements show here and update when they measure again. They can stop at any time.",
+          )}
         </p>
         <FormRow label={t("Their Apparule Username")} htmlFor="share-username">
           <Input
@@ -75,7 +76,7 @@ export function ShareRequestDialog({
             value={username}
             autoComplete="off"
             autoCapitalize="none"
-            placeholder="@username"
+            placeholder={t("@username")}
             onChange={(e) => setUsername(e.target.value)}
           />
         </FormRow>

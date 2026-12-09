@@ -44,9 +44,8 @@ class InquiriesScreen extends ConsumerWidget {
                 value: inquiry.open
                     ? formatAgo(inquiry.lastMessageAt)
                     : l10n.inquiryClosed,
-                onPressed: () => unawaited(
-                  InquiryRoute(id: inquiry.id).push<void>(context),
-                ),
+                onPressed: () =>
+                    unawaited(InquiryRoute(id: inquiry.id).push<void>(context)),
               ),
           ],
         ),
@@ -103,15 +102,11 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       );
     }
     setState(() => _sending = true);
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(wholesaleRepositoryProvider)
-            .reply(inquiry.id, _body.text.trim(), quote: quote);
-      },
-      failureText: l10n.inquirySendFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(wholesaleRepositoryProvider)
+          .reply(inquiry.id, _body.text.trim(), quote: quote);
+    }, failureText: l10n.inquirySendFailed);
     if (!mounted) return;
     setState(() => _sending = false);
     if (ok) {

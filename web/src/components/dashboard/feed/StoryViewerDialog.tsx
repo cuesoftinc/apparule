@@ -315,13 +315,13 @@ function ViewerBody({
             {/* tap zones: left third back, the rest forward */}
             <button
               type="button"
-              aria-label="Previous story"
+              aria-label={t("Previous story")}
               onClick={prev}
               className="absolute inset-y-24 start-0 z-10 w-1/3 cursor-pointer"
             />
             <button
               type="button"
-              aria-label="Next story"
+              aria-label={t("Next story")}
               onClick={next}
               className="absolute inset-y-24 end-0 z-10 w-2/3 cursor-pointer"
             />
@@ -449,10 +449,10 @@ function ViewerBody({
             ) : (
               <>
                 <h2 className="font-display text-body-lg font-bold text-text">
-                  This story isn&apos;t available
+                  {t("This story isn't available")}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
-                  It may have ended, or it is only for followers.
+                  {t("It may have ended, or it is only for followers.")}
                 </p>
                 <Button
                   kind="tonal"
@@ -495,10 +495,10 @@ function ViewerBody({
               </span>
               <span className="flex flex-col">
                 <span className="font-display text-body font-bold">
-                  Seen by {viewerCount}
+                  {t("Seen by")} {viewerCount}
                 </span>
                 <span className="text-micro text-on-media-soft">
-                  {viewers.data?.reaction_count ?? 0} reactions
+                  {viewers.data?.reaction_count ?? 0} {t("reactions")}
                 </span>
               </span>
             </button>
@@ -537,7 +537,7 @@ function ViewerBody({
                 />
               </IconControl>
               <IconControl
-                label="Send reply"
+                label={t("Send reply")}
                 disabled={!replyText.trim()}
                 onClick={() => {
                   if (replyText.trim())
@@ -624,10 +624,11 @@ function Segments({
   reduced: boolean;
   floating?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       role="progressbar"
-      aria-label="Story progress"
+      aria-label={t("Story progress")}
       aria-valuemin={0}
       aria-valuemax={count}
       aria-valuenow={current + 1}
@@ -730,7 +731,7 @@ function StoryMenu({
   return (
     <div
       role="menu"
-      aria-label="Story options"
+      aria-label={t("Story options")}
       className="absolute end-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (

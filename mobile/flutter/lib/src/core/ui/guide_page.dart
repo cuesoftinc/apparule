@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -144,12 +145,20 @@ class _Illustration extends StatelessWidget {
         ),
         ...switch (step) {
           GuideStep.intro => <Widget>[
-            const _DiagramChip(left: 241, top: 119, label: 'Your Height'),
+            const _DiagramChip(
+              left: 241,
+              top: 119,
+              label: 'Your Height',
+            ),
           ],
           GuideStep.ready => <Widget>[
             const _DiagramChip(left: 233, top: 39, label: 'Tie hair back'),
             const _DiagramChip(left: 23, top: 95, label: 'Fitted clothes'),
-            const _DiagramChip(left: 255, top: 195, label: 'Bare feet'),
+            const _DiagramChip(
+              left: 255,
+              top: 195,
+              label: 'Bare feet',
+            ),
           ],
           GuideStep.setup => <Widget>[
             _DiagramLabel(

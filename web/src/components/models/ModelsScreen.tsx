@@ -64,8 +64,8 @@ export function ModelsScreen() {
       <PageToolbar className="px-4 pt-2 md:px-0 md:pt-0">
         <Input
           kind="search"
-          aria-label="Search models"
-          placeholder="Search models by name, city or style"
+          aria-label={t("Search models")}
+          placeholder={t("Search models by name, city or style")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="w-full md:max-w-[420px]"
@@ -112,7 +112,11 @@ export function ModelsScreen() {
       ) : (
         <PageState>
           <div data-testid="models" data-state="error">
-            <ErrorState title="Couldn't load models" onRetry={reload} master />
+            <ErrorState
+              title={t("Couldn't load models")}
+              onRetry={reload}
+              master
+            />
           </div>
         </PageState>
       )}

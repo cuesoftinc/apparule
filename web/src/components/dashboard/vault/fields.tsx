@@ -148,7 +148,7 @@ export function HeightField({
       >
         {system === "metric" ? (
           <UnderlineField
-            label="Height in centimetres"
+            label={t("Height in centimetres")}
             hideLabel
             unit="cm"
             value={text.cm}
@@ -159,7 +159,7 @@ export function HeightField({
         ) : (
           <>
             <UnderlineField
-              label="Feet"
+              label={t("Feet")}
               hideLabel
               unit="ft"
               value={text.ft}
@@ -169,7 +169,7 @@ export function HeightField({
               testId={`${testId}-ft`}
             />
             <UnderlineField
-              label="Inches"
+              label={t("Inches")}
               hideLabel
               unit="in"
               value={text.inches}
@@ -218,7 +218,7 @@ export function WeightField({
         {t("Weight (Optional)")}
       </span>
       <UnderlineField
-        label="Weight"
+        label={t("Weight")}
         hideLabel
         unit={system === "metric" ? "kg" : "lb"}
         value={text}

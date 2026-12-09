@@ -15,6 +15,7 @@ import {
   ordersLine,
   shareBadge,
 } from "./client-book-data";
+import { useT } from "@/i18n/I18nProvider";
 
 const ROW =
   "flex min-h-[72px] w-full items-center gap-3 border-b border-border px-4 py-3 md:px-3";
@@ -72,10 +73,11 @@ export function ClientRowsSkeleton({
   /** The rows a next page will be, under the loaded ones. */
   next?: boolean;
 }) {
+  const t = useT();
   return (
     <ul
       aria-busy="true"
-      aria-label="Loading clients"
+      aria-label={t("Loading clients")}
       data-testid={next ? "clients-loading-more" : "clients-loading"}
     >
       {Array.from({ length: count }, (_, i) => (

@@ -190,9 +190,8 @@ class _BookingFormState extends ConsumerState<BookingForm> {
             selected: <int>{
               if (_event == null) 0 else events.indexOf(_event!) + 1,
             },
-            onToggle: (index) => setState(
-              () => _event = index == 0 ? null : events[index - 1],
-            ),
+            onToggle: (index) =>
+                setState(() => _event = index == 0 ? null : events[index - 1]),
           ),
         ],
         AppTextField(
@@ -213,10 +212,7 @@ class _BookingFormState extends ConsumerState<BookingForm> {
             onChanged: (minor) => _rateMinor = minor,
           ),
         if (_error case final error?)
-          Text(
-            error,
-            style: type.caption.copyWith(color: colors.stateDanger),
-          ),
+          Text(error, style: type.caption.copyWith(color: colors.stateDanger)),
         Button(
           label: l10n.bookingSend,
           expand: true,

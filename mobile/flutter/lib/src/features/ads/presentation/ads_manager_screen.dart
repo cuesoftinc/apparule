@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
@@ -360,19 +361,19 @@ class _Body extends ConsumerWidget {
               children: <Widget>[
                 Expanded(
                   child: AppStat(
-                    label: 'Reached',
+                    label: context.l10n.copy015,
                     value: totals == null ? '–' : formatCount(totals.reached),
                   ),
                 ),
                 Expanded(
                   child: AppStat(
-                    label: 'Clicks',
+                    label: context.l10n.copy016,
                     value: totals == null ? '–' : formatCount(totals.clicks),
                   ),
                 ),
                 Expanded(
                   child: AppStat(
-                    label: 'Active',
+                    label: context.l10n.connectStateActive,
                     value: totals == null ? '–' : '${totals.active}',
                   ),
                 ),

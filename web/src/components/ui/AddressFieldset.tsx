@@ -93,7 +93,7 @@ export function AddressFieldset({
       {context === "delivery" ? (
         <>
           <FormRow
-            label="Recipient name"
+            label={t("Recipient name")}
             htmlFor={fieldId("recipient")}
             required
             error={errors.recipient_name}
@@ -107,7 +107,7 @@ export function AddressFieldset({
             />
           </FormRow>
           <FormRow
-            label="Address line 1"
+            label={t("Address line 1")}
             htmlFor={fieldId("line1")}
             required
             error={errors.line1}
@@ -116,16 +116,16 @@ export function AddressFieldset({
               id={fieldId("line1")}
               value={value.line1 ?? ""}
               onChange={(e) => set({ line1: e.target.value })}
-              placeholder="14 Adeola Odeku St"
+              placeholder={t("14 Adeola Odeku St")}
               error={errors.line1}
             />
           </FormRow>
-          <FormRow label="Address line 2" htmlFor={fieldId("line2")}>
+          <FormRow label={t("Address line 2")} htmlFor={fieldId("line2")}>
             <Input
               id={fieldId("line2")}
               value={value.line2 ?? ""}
               onChange={(e) => set({ line2: e.target.value })}
-              placeholder="Apartment, landmark (optional)"
+              placeholder={t("Apartment, landmark (optional)")}
             />
           </FormRow>
         </>
@@ -140,7 +140,7 @@ export function AddressFieldset({
           id={fieldId("city")}
           value={value.city ?? ""}
           onChange={(e) => set({ city: e.target.value })}
-          placeholder="Ikeja"
+          placeholder={t("Ikeja")}
           error={errors.city}
         />
       </FormRow>
@@ -201,16 +201,18 @@ export function AddressFieldset({
             />
           </FormRow>
           <p className="text-caption text-text-2">
-            Saved with this order — address changes never affect placed orders
+            {t(
+              "Saved with this order — address changes never affect placed orders",
+            )}
           </p>
         </>
       ) : (
         <div className="flex flex-col gap-1">
           <p className="text-caption text-text-2">
-            Used to recommend designers near you
+            {t("Used to recommend designers near you")}
           </p>
           <p className="text-caption text-text-2">
-            Pre-fills from your last order
+            {t("Pre-fills from your last order")}
           </p>
         </div>
       )}

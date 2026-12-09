@@ -17,6 +17,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 import type { UnfollowTarget } from "../UnfollowConfirmSheet";
+import { useT } from "@/i18n/I18nProvider";
 
 export type FollowListKind = "followers" | "following";
 
@@ -70,6 +71,7 @@ export function FollowListDialog({
   onUnfollow,
   onFollowChanged,
 }: FollowListDialogProps) {
+  const t = useT();
   const open = kind !== null;
   const followers = useFollowList(username, "followers", open);
   const following = useFollowList(username, "following", open);
@@ -110,7 +112,7 @@ export function FollowListDialog({
     >
       <div
         role="tablist"
-        aria-label="Followers and Following"
+        aria-label={t("Followers and Following")}
         className="flex items-start justify-center gap-6 pt-1"
       >
         {TABS.map((tab) => {

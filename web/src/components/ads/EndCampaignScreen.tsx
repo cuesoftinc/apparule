@@ -13,10 +13,12 @@ import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
 import { CampaignRow } from "./CampaignRow";
 import { remainderMinor } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 
 export function EndCampaignScreen({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const { state, reload, act, acting, actionError } = useAdCampaign(id);
   const page = {
@@ -40,7 +42,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
-            title="Couldn’t load this campaign"
+            title={t("Couldn’t load this campaign")}
             body="Check your connection and try again."
             actionLabel="Try Again"
             onAction={reload}
@@ -55,7 +57,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind="denied"
-            title="This campaign isn’t available"
+            title={t("This campaign isn’t available")}
             body="It may have been removed, or it belongs to another account."
             actionLabel="Back to Campaigns"
             actionHref={ADS_HOME}
@@ -89,7 +91,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
           aside={
             <IconList
               className="mt-6 lg:mt-0"
-              title="If You End It"
+              title={t("If You End It")}
               items={[
                 {
                   icon: <Eye size={20} aria-hidden />,
@@ -119,10 +121,10 @@ export function EndCampaignScreen({ id }: { id: string }) {
                 />
                 <div className="flex flex-col">
                   <p className="text-body font-semibold text-text">
-                    You cannot restart an ended campaign
+                    {t("You cannot restart an ended campaign")}
                   </p>
                   <p className="text-caption text-text-2">
-                    You can copy it into a new campaign any time.
+                    {t("You can copy it into a new campaign any time.")}
                   </p>
                 </div>
               </div>
@@ -146,7 +148,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
                   href={`${ADS_HOME}/${campaign.id}`}
                   className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 >
-                  Keep Running
+                  {t("Keep Running")}
                 </Link>
               </div>
             </>
@@ -170,7 +172,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
           <AdsState>
             <AdsStateMessage
               kind="empty"
-              title="This campaign has already ended"
+              title={t("This campaign has already ended")}
               body="There is nothing left to end."
               actionLabel="Back to the Campaign"
               actionHref={`${ADS_HOME}/${campaign.id}`}

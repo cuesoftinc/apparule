@@ -30,8 +30,8 @@ export function MessagingRestrictedBanner({
   return (
     <div data-testid="messaging-restricted" className="flex flex-col gap-3">
       <BannerRow tone="warn" title={t("Messaging is restricted")}>
-        You cannot send messages until {formatDateUtc(until)} after reports from
-        other members. You can still read your chats.
+        {t("You cannot send messages until")} {formatDateUtc(until)}{" "}
+        {t("after reports from other members. You can still read your chats.")}
       </BannerRow>
       {onAskForReview ? (
         <DialogAction

@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import type { Post } from "@/models";
 import { PostOptionsSheet } from "../feed/PostOptionsSheet";
 import { PostDetailView } from "./PostDetailView";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface PostDialogProps {
   postId: string | null;
@@ -23,6 +24,7 @@ export function PostDialog({
   onRequest,
   onOverflow,
 }: PostDialogProps) {
+  const t = useT();
   const returnFocusRef = useRef<HTMLElement | null>(null);
   // A screen without its own options sheet gets the dialog's: the header's
   // More options reaches Edit Tags, Copy Link and Report from every grid.
@@ -50,7 +52,7 @@ export function PostDialog({
           className="fixed inset-0 z-40 overflow-y-auto outline-none bg-bg-elev md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:max-h-[calc(100dvh-64px)] lg:h-[min(780px,calc(100vh-88px))] lg:max-h-none md:w-[min(1080px,calc(100vw-136px))] md:-translate-x-1/2 md:-translate-y-1/2 lg:overflow-hidden md:rounded-card md:shadow-lg"
         >
           <RadixDialog.Title className="sr-only">
-            Post details
+            {t("Post details")}
           </RadixDialog.Title>
           {postId ? (
             <PostDetailView

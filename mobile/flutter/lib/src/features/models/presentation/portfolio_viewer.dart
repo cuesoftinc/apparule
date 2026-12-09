@@ -100,9 +100,7 @@ class _PortfolioViewerState extends State<PortfolioViewer> {
                   if (pictures.length > 1)
                     Text(
                       '${_page + 1} / ${pictures.length}',
-                      style: type.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                      style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                 ],
               ),

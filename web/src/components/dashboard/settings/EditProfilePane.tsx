@@ -95,7 +95,7 @@ export function EditProfilePane() {
         />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load your profile"
+          title={t("Couldn't load your profile")}
           onRetry={() => void reload()}
         />
       ) : (

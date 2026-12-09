@@ -314,16 +314,16 @@ export function ReportDetail({
       <SectionTitle>{detailHeading(report)}</SectionTitle>
       <Subject report={report} />
 
-      <SectionTitle>Reporter Context</SectionTitle>
+      <SectionTitle>{t("Reporter Context")}</SectionTitle>
       <div className="mt-2">
         <ContextRow title={t("Reason")} body={reasonLine(report)} />
-        <ContextRow title="Reported by" body={reporterLine(report)} />
+        <ContextRow title={t("Reported by")} body={reporterLine(report)} />
         <ContextRow title={authorLabel(report)} body={authorLine(report)} />
       </div>
 
       {held.length > 0 ? (
         <>
-          <SectionTitle>Held Messages</SectionTitle>
+          <SectionTitle>{t("Held Messages")}</SectionTitle>
           <HeldMessages
             lines={held}
             selected={open && conversation ? picked : undefined}
@@ -333,7 +333,7 @@ export function ReportDetail({
       ) : null}
       {open && members.length > 0 ? (
         <>
-          <SectionTitle>Member to Act On</SectionTitle>
+          <SectionTitle>{t("Member to Act On")}</SectionTitle>
           <MemberPicker members={members} picked={member} onPick={setMember} />
         </>
       ) : null}
@@ -367,7 +367,7 @@ export function ReportDetail({
               "disabled:cursor-not-allowed disabled:opacity-40",
             )}
           >
-            Dismiss
+            {t("Dismiss")}
           </button>
         </div>
       ) : open ? (
@@ -394,7 +394,7 @@ export function ReportDetail({
             disabled={pending !== null}
             onClick={() => void run("suspend_account", "suspend_account")}
           >
-            Suspend Account
+            {t("Suspend Account")}
           </DialogAction>
           <button
             type="button"
@@ -406,7 +406,7 @@ export function ReportDetail({
               "disabled:cursor-not-allowed disabled:opacity-40",
             )}
           >
-            Dismiss
+            {t("Dismiss")}
           </button>
         </div>
       ) : report.action ? (
@@ -425,7 +425,7 @@ export function ReportDetail({
         </p>
       ) : null}
 
-      <SectionTitle>Audit Trail</SectionTitle>
+      <SectionTitle>{t("Audit Trail")}</SectionTitle>
       <ol data-testid="audit-trail" className="mt-2">
         {trail.map((entry) => (
           <li

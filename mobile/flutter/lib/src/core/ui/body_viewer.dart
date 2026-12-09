@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -262,7 +263,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
 
     if (_failed) {
       return AppBanner(
-        message: 'The 3D body could not be shown on this device.',
+        message: context.l10n.yourBodyViewerFailed,
         tone: BannerTone.warn,
         actionLabel: 'Retry',
         onAction: _retry,
@@ -336,10 +337,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   selected: _angle,
                   onChanged: _setAngle,
                 ),
-                AppChip(label: 'Reset View', onPressed: _resetView),
+                AppChip(
+                  label: context.l10n.yourBodyResetView,
+                  onPressed: _resetView,
+                ),
                 if (rings != null)
                   AppChip(
-                    label: 'Measurement Rings',
+                    label: context.l10n.copy005,
                     selected: _rings,
                     onPressed: () => setState(() {
                       _rings = !_rings;

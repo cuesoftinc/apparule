@@ -17,11 +17,7 @@ abstract class ConversationRepository {
   /// Sent (or Failed on a forced error).
   ///
   /// [replyToId] quotes that message of the same chat.
-  Future<Message> send(
-    String conversationId,
-    String text, {
-    String? replyToId,
-  });
+  Future<Message> send(String conversationId, String text, {String? replyToId});
 
   /// Sends the photos at [paths] (device files or bundled samples) as one
   /// message with an optional caption; throws when an upload or the send

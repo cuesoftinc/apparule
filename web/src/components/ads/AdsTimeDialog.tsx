@@ -70,12 +70,12 @@ function TimeBody({
       className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
     >
       <p className="mb-2 text-center text-body font-semibold text-text">
-        Start Time
+        {t("Start Time")}
       </p>
       <div className="flex justify-center gap-2">
         <div
           role="listbox"
-          aria-label="Hour"
+          aria-label={t("Hour")}
           className="flex h-[200px] flex-col gap-1 overflow-y-auto"
         >
           {HOURS.map((h) => (
@@ -90,7 +90,7 @@ function TimeBody({
         </div>
         <div
           role="listbox"
-          aria-label="Minute"
+          aria-label={t("Minute")}
           className="flex h-[200px] flex-col gap-1"
         >
           {MINUTES.map((m) => (
@@ -105,17 +105,17 @@ function TimeBody({
         </div>
         <div
           role="listbox"
-          aria-label="AM or PM"
+          aria-label={t("AM or PM")}
           className="flex h-[200px] flex-col gap-1"
         >
           <Option
-            label="AM"
+            label={t("AM")}
             ariaLabel="AM"
             selected={!pm}
             onClick={() => setPm(false)}
           />
           <Option
-            label="PM"
+            label={t("PM")}
             ariaLabel="PM"
             selected={pm}
             onClick={() => setPm(true)}
@@ -153,8 +153,14 @@ export function AdsTimeDialog({
   value: string;
   onApply: (hhmm: string) => void;
 }) {
+  const t = useT();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start Time" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Start Time")}
+      centered
+    >
       {open ? (
         <TimeBody
           initial={value}

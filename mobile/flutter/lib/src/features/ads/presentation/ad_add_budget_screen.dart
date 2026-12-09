@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -150,7 +151,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
         body: c == null
             ? (ref.watch(adsCampaignProvider(widget.id)).hasError
                   ? YouLoadFailed(
-                      message: 'Could not load this campaign',
+                      message: context.l10n.copy022,
                       retryLabel: AdsText.retry,
                       onRetry: () =>
                           ref.invalidate(adsCampaignProvider(widget.id)),
@@ -183,7 +184,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: MoneyInput(
-                      label: 'Extra Budget',
+                      label: context.l10n.copy037,
                       controller: _amount,
                       currency: c.currency,
                       leading: true,
@@ -211,7 +212,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       CheckoutPaymentBox(
                         state: _pay,
                         amount: amountText,
-                        title: 'Pay for Ad',
+                        title: context.l10n.copy038,
                         actionLabel: _pay == CheckoutState.error
                             ? 'Try Again'
                             : 'Pay $amountText',

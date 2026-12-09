@@ -192,9 +192,11 @@ function AddItemDialog({
           }}
         >
           <div className="flex flex-col gap-1">
-            <span className="text-micro font-semibold text-text">Type</span>
+            <span className="text-micro font-semibold text-text">
+              {t("Type")}
+            </span>
             <Select
-              aria-label="Type"
+              aria-label={t("Type")}
               value={kind}
               onValueChange={(v) => setKind(v as PortfolioKind)}
               options={[
@@ -218,7 +220,7 @@ function AddItemDialog({
               data-testid="portfolio-picture"
               className="text-micro text-text-2"
             >
-              Picture added: {picture.name}
+              {t("Picture added:")} {picture.name}
             </p>
           ) : null}
           <LineInput
@@ -280,7 +282,7 @@ export function ModelEditorScreen() {
     const needsRole = state.status === "denied";
     return (
       <AppPage>
-        <PageHeader title="My Portfolio" back={back} />
+        <PageHeader title={t("My Portfolio")} back={back} />
         <PageState>
           <div
             data-testid="model-editor"
@@ -290,14 +292,14 @@ export function ModelEditorScreen() {
               <EmptyState
                 context="profile"
                 icon={Camera}
-                title="Turn on the model role"
+                title={t("Turn on the model role")}
                 line="Switch it on in Settings to build a portfolio."
                 ctaLabel="Open Roles"
                 onCta={() => router.push("/dashboard/settings/roles")}
               />
             ) : (
               <ErrorState
-                title="Couldn't load your portfolio"
+                title={t("Couldn't load your portfolio")}
                 onRetry={editor.reload}
                 master
               />
@@ -311,7 +313,7 @@ export function ModelEditorScreen() {
   if (state.status === "loading" || !draft) {
     return (
       <AppPage>
-        <PageHeader title="My Portfolio" back={back} />
+        <PageHeader title={t("My Portfolio")} back={back} />
         <PageBody>
           <ModelEditorSkeleton />
         </PageBody>
@@ -322,7 +324,7 @@ export function ModelEditorScreen() {
   const field = editor.failure?.field;
   return (
     <AppPage>
-      <PageHeader title="My Portfolio" back={back} />
+      <PageHeader title={t("My Portfolio")} back={back} />
       <PageBody>
         <div
           data-testid="model-editor"
@@ -385,7 +387,7 @@ export function ModelEditorScreen() {
                 onChange={(e) => set({ hip: e.target.value })}
               />
               <LineInput
-                label="Shoe (EU)"
+                label={t("Shoe (EU)")}
                 inputMode="numeric"
                 value={draft.shoe}
                 onChange={(e) => set({ shoe: e.target.value })}
@@ -403,7 +405,7 @@ export function ModelEditorScreen() {
               />
             </div>
             <LineInput
-              label="Rate Note"
+              label={t("Rate Note")}
               value={draft.rate_note}
               maxLength={120}
               helper="Shown on your profile. Offers go through a booking request."
@@ -411,13 +413,15 @@ export function ModelEditorScreen() {
             />
             <div className="flex h-14 items-center gap-3.5">
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body text-text">Open for Bookings</span>
+                <span className="text-body text-text">
+                  {t("Open for Bookings")}
+                </span>
                 <span className="text-micro text-text-2">
-                  Designers and organisers can send you requests
+                  {t("Designers and organisers can send you requests")}
                 </span>
               </div>
               <Switch
-                aria-label="Open for Bookings"
+                aria-label={t("Open for Bookings")}
                 checked={draft.bookable}
                 onCheckedChange={(bookable) => set({ bookable })}
               />
@@ -451,7 +455,7 @@ export function ModelEditorScreen() {
               <EmptyState
                 context="profile"
                 icon={Camera}
-                title="No portfolio yet"
+                title={t("No portfolio yet")}
                 line="Add your walks and shoots."
               />
             ) : (

@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { CircleAlert, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
+import { useT } from "@/i18n/I18nProvider";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -50,6 +51,7 @@ export function PoseDropzone({
   onFile,
   onRemove,
 }: PoseDropzoneProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const label = LABEL[pose];
@@ -135,7 +137,7 @@ export function PoseDropzone({
       </span>
       <span className="text-body font-semibold text-text">{label}</span>
       {state === "dragging" ? (
-        <span className="text-caption text-text-2">Drop to upload</span>
+        <span className="text-caption text-text-2">{t("Drop to upload")}</span>
       ) : (
         <>
           {failed && fileRejected ? (
@@ -144,7 +146,7 @@ export function PoseDropzone({
             </span>
           ) : (
             <span className="text-caption text-text-2">
-              Drop a photo or choose a file
+              {t("Drop a photo or choose a file")}
             </span>
           )}
           <button
@@ -153,7 +155,7 @@ export function PoseDropzone({
             onClick={() => inputRef.current?.click()}
             className="mt-2 h-10 cursor-pointer rounded-card bg-border/30 px-4 text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-border/50 active:bg-border/70 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
           >
-            Choose File
+            {t("Choose File")}
           </button>
         </>
       )}

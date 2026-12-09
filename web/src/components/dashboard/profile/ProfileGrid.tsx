@@ -11,6 +11,7 @@ import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ProfileGridState =
   | { status: "loading" }
@@ -45,12 +46,13 @@ function Empty({
   own,
   looksAreSaved,
 }: Pick<ProfileGridProps, "tab" | "own" | "looksAreSaved">) {
+  const t = useT();
   if (tab === "looks" && looksAreSaved) {
     return (
       <EmptyState
         context="profile"
         icon={Bookmark}
-        title="No saved looks yet"
+        title={t("No saved looks yet")}
         line="Save outfits you love and they’ll collect here."
       />
     );
@@ -60,7 +62,7 @@ function Empty({
       <EmptyState
         context="profile"
         icon={Play}
-        title="No Reels yet"
+        title={t("No Reels yet")}
         line="Reels this designer posts show up here."
       />
     );
@@ -70,7 +72,7 @@ function Empty({
       <EmptyState
         context="profile"
         icon={Repeat2}
-        title="No reposts yet"
+        title={t("No reposts yet")}
         line={
           own
             ? "Looks and Reels you repost show up here."
@@ -84,7 +86,7 @@ function Empty({
       <EmptyState
         context="profile"
         icon={ShoppingBag}
-        title="No items yet"
+        title={t("No items yet")}
         line="Ready-made items from their store show up here."
       />
     );
@@ -94,7 +96,7 @@ function Empty({
       <EmptyState
         context="profile"
         icon={User}
-        title="No tagged looks yet"
+        title={t("No tagged looks yet")}
         line={
           own
             ? "Looks designers tag you in show up here."
@@ -107,7 +109,7 @@ function Empty({
     <EmptyState
       context="profile"
       icon={Play}
-      title="No looks yet"
+      title={t("No looks yet")}
       line="Looks will appear here."
     />
   );
@@ -121,6 +123,7 @@ export function ProfileGrid({
   onOpen,
   onRetry,
 }: ProfileGridProps) {
+  const t = useT();
   const centred = "flex flex-col items-center";
   const isState =
     state.status === "private" ||
@@ -145,7 +148,7 @@ export function ProfileGrid({
           <EmptyState
             context="profile"
             icon={Lock}
-            title="This account is private"
+            title={t("This account is private")}
             line="Follow this designer to see their looks."
           />
         </div>

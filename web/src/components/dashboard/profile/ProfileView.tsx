@@ -53,8 +53,10 @@ import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ProfileView({ username }: { username: string }) {
+  const t = useT();
   const { account } = useAuth();
   const router = useRouter();
   const { openCreate } = useShellChrome();
@@ -251,7 +253,7 @@ export function ProfileView({ username }: { username: string }) {
         <EmptyState
           context="profile"
           icon={Lock}
-          title="This profile isn’t available"
+          title={t("This profile isn’t available")}
           line="It may have been removed or made private."
           ctaLabel="Back to Home"
           onCta={() => router.push("/dashboard")}
@@ -262,7 +264,11 @@ export function ProfileView({ username }: { username: string }) {
   if (error === "failed") {
     return shell(
       <PageState>
-        <ErrorState master title="Couldn’t load this profile" onRetry={retry} />
+        <ErrorState
+          master
+          title={t("Couldn’t load this profile")}
+          onRetry={retry}
+        />
       </PageState>,
     );
   }

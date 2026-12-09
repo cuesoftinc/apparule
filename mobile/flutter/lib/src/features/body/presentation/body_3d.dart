@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -34,7 +35,7 @@ class Body3D extends ConsumerWidget {
         .when(
           loading: () => _Body3DSkeleton(height: height),
           error: (_, _) => AppBanner(
-            message: 'Your 3D body could not be loaded.',
+            message: context.l10n.yourBodyErrorLine,
             tone: BannerTone.warn,
             actionLabel: 'Retry',
             onAction: () => ref.invalidate(body3dProvider),

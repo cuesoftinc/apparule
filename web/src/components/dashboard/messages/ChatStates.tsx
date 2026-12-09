@@ -10,10 +10,11 @@ import { Face } from "./parts";
 import { useT } from "@/i18n/I18nProvider";
 
 export function ChatSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
-      aria-label="Loading messages"
+      aria-label={t("Loading messages")}
       data-testid="chat-skeleton"
       className="flex flex-1 flex-col gap-4 overflow-hidden px-4 pt-4"
     >

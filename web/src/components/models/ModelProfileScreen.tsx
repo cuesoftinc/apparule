@@ -146,12 +146,12 @@ export function ModelProfileScreen({ username }: { username: string }) {
               <EmptyState
                 context="profile"
                 icon={Camera}
-                title="This model isn't available"
+                title={t("This model isn't available")}
                 line="The profile may have moved or been turned off."
               />
             ) : (
               <ErrorState
-                title="Couldn't load this model"
+                title={t("Couldn't load this model")}
                 onRetry={reload}
                 master
               />
@@ -212,7 +212,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
               <EmptyState
                 context="profile"
                 icon={Camera}
-                title="No portfolio yet"
+                title={t("No portfolio yet")}
                 line="Walks and shoots show up here."
               />
             ) : (
@@ -234,11 +234,11 @@ export function ModelProfileScreen({ username }: { username: string }) {
               <EmptyState
                 context="profile"
                 icon={Shirt}
-                title="No tagged looks yet"
+                title={t("No tagged looks yet")}
                 line="Looks a designer tags them in show up here."
               />
             ) : (
-              <ul className={MODEL_GRID} aria-label="Tagged looks">
+              <ul className={MODEL_GRID} aria-label={t("Tagged looks")}>
                 {tagged.state.data.map((post) => {
                   const tile = postTile(post);
                   return (
@@ -258,7 +258,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
             )
           ) : (
             <ErrorState
-              title="Couldn't load tagged looks"
+              title={t("Couldn't load tagged looks")}
               onRetry={tagged.reload}
               master
             />

@@ -98,9 +98,7 @@ class ClientBookRepositoryApi implements ClientBookRepository {
             ],
           },
           options: Options(
-            headers: <String, Object?>{
-              'Idempotency-Key': newIdempotencyKey(),
-            },
+            headers: <String, Object?>{'Idempotency-Key': newIdempotencyKey()},
           ),
         );
       });

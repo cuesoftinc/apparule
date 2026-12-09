@@ -88,7 +88,9 @@ export function CommentRow({
                 {formatAgo(comment.created_at)}
               </time>
               {comment.like_count > 0 ? (
-                <span className="tnum">{comment.like_count} likes</span>
+                <span className="tnum">
+                  {comment.like_count} {t("likes")}
+                </span>
               ) : null}
               {onReply ? (
                 <button

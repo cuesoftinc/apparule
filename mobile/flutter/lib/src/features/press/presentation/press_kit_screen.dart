@@ -179,17 +179,13 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
     );
     setState(() => _saving = true);
     final repo = ref.read(pressRepositoryProvider);
-    final ok = await runAction(
-      context,
-      () async {
-        if (widget.eventId case final id?) {
-          await repo.saveEventKit(id, draft);
-        } else {
-          await repo.saveDesignerKit(draft);
-        }
-      },
-      failureText: l10n.pressKitSaveFailed,
-    );
+    final ok = await runAction(context, () async {
+      if (widget.eventId case final id?) {
+        await repo.saveEventKit(id, draft);
+      } else {
+        await repo.saveDesignerKit(draft);
+      }
+    }, failureText: l10n.pressKitSaveFailed);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {

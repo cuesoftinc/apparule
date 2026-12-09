@@ -188,15 +188,15 @@ export const ComposerMedia = forwardRef<
             onDragging={setDragging}
             onFiles={onFiles}
             onPick={pick}
-            label="Add up to 10 photos"
+            label={t("Add up to 10 photos")}
             testId="composer-dropzone"
           >
             <Badge />
             <span className="text-body font-semibold text-text">
-              Add Up to 10 Photos
+              {t("Add Up to 10 Photos")}
             </span>
             <span className="text-micro text-text-2">
-              Drop a photo or choose a file
+              {t("Drop a photo or choose a file")}
             </span>
             <Button
               kind="tonal"
@@ -205,11 +205,11 @@ export const ComposerMedia = forwardRef<
               aria-hidden
               className="pointer-events-none w-[140px]"
             >
-              Choose File
+              {t("Choose File")}
             </Button>
           </DropTarget>
           <p className="text-micro text-text-2">
-            Drop photos here or choose files
+            {t("Drop photos here or choose files")}
           </p>
         </>
       ) : (
@@ -303,7 +303,7 @@ export const ComposerMedia = forwardRef<
                   onDragging={setDragging}
                   onFiles={onFiles}
                   onPick={pick}
-                  label="Add photos"
+                  label={t("Add photos")}
                   testId="composer-add"
                 >
                   <Badge />
@@ -315,8 +315,8 @@ export const ComposerMedia = forwardRef<
             ) : null}
           </ul>
           <p className="text-micro text-text-2">
-            {photos.length} of {MAX_PHOTOS} · drag to reorder, the first photo
-            is the cover
+            {photos.length} {t("of")} {MAX_PHOTOS}{" "}
+            {t("· drag to reorder, the first photo is the cover")}
           </p>
         </>
       )}

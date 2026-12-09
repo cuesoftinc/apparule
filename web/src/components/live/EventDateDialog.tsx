@@ -67,7 +67,11 @@ function DayPicker({
           <ChevronRight size={18} aria-hidden />
         </button>
       </div>
-      <div role="grid" aria-label="Choose the day" className="grid grid-cols-7">
+      <div
+        role="grid"
+        aria-label={t("Choose the day")}
+        className="grid grid-cols-7"
+      >
         {WEEKDAYS.map((d, i) => (
           <span
             key={i}

@@ -17,6 +17,7 @@ import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
 import { HumanCheck } from "@/components/ui/HumanCheck";
 import { Input } from "@/components/ui/Input";
+import { useT } from "@/i18n/I18nProvider";
 
 // How long a request waits for the human check before it goes without a proof.
 const CHECK_WAIT_MS = 20_000;
@@ -34,6 +35,7 @@ export function EmailCodeForm({
   className,
   channel = "email",
 }: EmailCodeFormProps) {
+  const t = useT();
   const phone = channel === "phone";
   const router = useRouter();
   const {
@@ -182,13 +184,13 @@ export function EmailCodeForm({
       ) : (
         <>
           <p className="text-center text-caption text-text-2">
-            We {phone ? "texted" : "sent"} a six-digit code to{" "}
+            {t("We")} {phone ? "texted" : "sent"} {t("a six-digit code to")}{" "}
             <span className="font-semibold text-text">{email.trim()}</span>.
           </p>
           <Input
             inputMode="numeric"
             autoComplete="one-time-code"
-            aria-label="Six-digit code"
+            aria-label={t("Six-digit code")}
             placeholder="123456"
             maxLength={6}
             value={code}

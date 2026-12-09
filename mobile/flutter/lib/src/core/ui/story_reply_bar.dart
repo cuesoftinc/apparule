@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -91,14 +92,14 @@ class StoryReplyBar extends StatelessWidget {
             layout: MediaActionLayout.rail,
             active: liked,
             onPressed: onLike,
-            semanticLabel: 'Like story',
+            semanticLabel: context.l10n.storyLikeLabel,
           ),
           Builder(
             builder: (button) => MediaAction(
               kind: MediaActionKind.share,
               layout: MediaActionLayout.rail,
               onPressed: () => onShare(button),
-              semanticLabel: 'Share story',
+              semanticLabel: context.l10n.storyShareLabel,
             ),
           ),
         ],

@@ -129,9 +129,8 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
           for (final client in items)
             ClientRow(
               client: client,
-              onPressed: () => unawaited(
-                ClientRoute(id: client.id).push<void>(context),
-              ),
+              onPressed: () =>
+                  unawaited(ClientRoute(id: client.id).push<void>(context)),
             ),
         ],
       );

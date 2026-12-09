@@ -13,6 +13,7 @@ import type { CommissionRequest } from "@/models";
 import { formatMoney, type MoneyOptions } from "@/lib/format";
 import { SELECTED_ROW } from "./selected-row";
 import { StatusPill } from "./StatusPill";
+import { useT } from "@/i18n/I18nProvider";
 
 export type RequestCardRole = "customer" | "designer";
 
@@ -34,6 +35,7 @@ export function RequestCard({
   className,
   disambiguate,
 }: RequestCardProps) {
+  const t = useT();
   const counterparty =
     role === "customer" ? order.designer.username : order.customer.username;
   const amount = order.quote_cents ?? order.budget_cents;
@@ -75,7 +77,9 @@ export function RequestCard({
               {price}
             </span>
           ) : (
-            <span className="text-micro text-text-2">Quote on request</span>
+            <span className="text-micro text-text-2">
+              {t("Quote on request")}
+            </span>
           )}
           {/* one badge column in a row layout, so the prices line up */}
           <span className="flex shrink-0 justify-end @md:w-28">

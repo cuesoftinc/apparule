@@ -83,7 +83,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               bodyClassName="max-w-[280px]"
               kind="denied"
               icon={Lock}
-              title="Only the host invites designers"
+              title={t("Only the host invites designers")}
               body="Open an event you host to invite designers."
               actionLabel="My Events"
               actionHref="/dashboard/events/mine"
@@ -135,7 +135,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               <input
                 type="text"
                 role="searchbox"
-                aria-label="Search designers"
+                aria-label={t("Search designers")}
                 placeholder={t("Search by username")}
                 value={query}
                 onChange={(e) => {
@@ -153,12 +153,12 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             {search.loading ? <RowsSkeleton rows={4} /> : null}
             {!search.loading && search.failed ? (
               <p role="alert" className="mt-3 text-body text-text-2">
-                Couldn&rsquo;t search designers.
+                {t("Couldn’t search designers.")}
               </p>
             ) : null}
             {!search.loading && !search.failed && results.length === 0 ? (
               <p className="py-6 text-center text-body text-text-2">
-                No designer matches your search
+                {t("No designer matches your search")}
               </p>
             ) : null}
             {!search.loading && results.length > 0 ? (
@@ -203,10 +203,10 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             <div className="mt-4">
               <LineInput
                 valueSize="md"
-                label="Message (Optional)"
+                label={t("Message (Optional)")}
                 value={message}
                 maxLength={INVITE_MESSAGE_MAX}
-                placeholder="Say what you have in mind"
+                placeholder={t("Say what you have in mind")}
                 onChange={(e) => setMessage(e.target.value)}
               />
             </div>
@@ -229,7 +229,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               id="invite-list-heading"
               className="text-body font-semibold text-text"
             >
-              Sent Invites
+              {t("Sent Invites")}
             </h2>
             {invites.state.status === "loading" ? (
               <RowsSkeleton rows={3} />
@@ -238,17 +238,19 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               <AdsStateMessage
                 bodyClassName="max-w-[280px]"
                 kind={invites.state.offline ? "offline" : "error"}
-                title="Couldn't load invites"
+                title={t("Couldn't load invites")}
                 body="Check your connection and try again."
                 actionLabel="Try Again"
                 onAction={invites.reload}
               />
             ) : null}
             {invites.state.status === "ready" && rows.length === 0 ? (
-              <p className="py-6 text-body text-text-2">No invites sent yet.</p>
+              <p className="py-6 text-body text-text-2">
+                {t("No invites sent yet.")}
+              </p>
             ) : null}
             {rows.length > 0 ? (
-              <ul aria-label="Sent invites" className="mt-3">
+              <ul aria-label={t("Sent invites")} className="mt-3">
                 {rows.map((r) => (
                   <li
                     key={r.id}

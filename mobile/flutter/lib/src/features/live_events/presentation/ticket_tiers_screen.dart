@@ -89,10 +89,7 @@ class _TiersList extends ConsumerWidget {
           style: type.bodyStrong.copyWith(color: colors.textPrimary),
         ),
         const SizedBox(height: AppSpaceTokens.s4),
-        Text(
-          salesLine,
-          style: type.body.copyWith(color: colors.textSecondary),
-        ),
+        Text(salesLine, style: type.body.copyWith(color: colors.textSecondary)),
         const SizedBox(height: AppSpaceTokens.s16),
         if (tiers.isEmpty)
           Padding(
@@ -215,11 +212,7 @@ class _TierRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              AppIcons.chevronRight,
-              size: 20,
-              color: colors.textSecondary,
-            ),
+            Icon(AppIcons.chevronRight, size: 20, color: colors.textSecondary),
           ],
         ),
       ),
@@ -308,10 +301,7 @@ class _TierFormState extends State<TierForm> {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         if (locked)
-          AppBannerRow(
-            icon: AppIcons.lock,
-            message: l10n.ticketTierLocked,
-          ),
+          AppBannerRow(icon: AppIcons.lock, message: l10n.ticketTierLocked),
         if (_tried && invalid)
           AppBannerRow(
             tone: BannerTone.error,

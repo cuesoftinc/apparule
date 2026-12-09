@@ -113,11 +113,7 @@ class _ClientFormState extends State<_ClientForm> {
             selected: _template,
             onChanged: (value) => setState(() => _template = value),
           ),
-          Button(
-            label: widget.actionLabel,
-            expand: true,
-            onPressed: _save,
-          ),
+          Button(label: widget.actionLabel, expand: true, onPressed: _save),
         ],
       ),
     );

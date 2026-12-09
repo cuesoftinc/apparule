@@ -46,7 +46,7 @@ export function AdReceiptsScreen() {
         <AdsState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
-            title="Couldn’t load receipts"
+            title={t("Couldn’t load receipts")}
             body="Check your connection and try again."
             actionLabel="Try Again"
             onAction={reload}
@@ -62,7 +62,7 @@ export function AdReceiptsScreen() {
           <AdsStateMessage
             kind="denied"
             icon={Megaphone}
-            title="Ads are for designers and brands"
+            title={t("Ads are for designers and brands")}
             body="Switch to a designer or brand account to promote your work."
             actionLabel="Switch Account"
             actionHref="/dashboard/settings"
@@ -80,7 +80,7 @@ export function AdReceiptsScreen() {
           <AdsStateMessage
             kind="empty"
             icon={CreditCard}
-            title="No receipts yet"
+            title={t("No receipts yet")}
             body="A receipt shows up here for every ad you pay for."
           />
         </AdsState>
@@ -98,7 +98,7 @@ export function AdReceiptsScreen() {
       <PageToolbar className="md:mt-4">
         <div
           role="group"
-          aria-label="Filter by currency"
+          aria-label={t("Filter by currency")}
           className="mt-2 flex flex-wrap gap-2 px-3 md:mt-0 md:px-0"
         >
           <ChoiceChip
@@ -120,7 +120,7 @@ export function AdReceiptsScreen() {
       <AdsBody wide>
         {visible.length > 0 ? <ReceiptTableHead /> : null}
         <ul
-          aria-label="Receipts"
+          aria-label={t("Receipts")}
           className="mt-4 flex flex-col gap-1 md:-mx-3 md:mt-0 lg:mx-0 lg:gap-0"
         >
           {visible.map((r) => (
@@ -132,7 +132,8 @@ export function AdReceiptsScreen() {
         {visible.length === 0 ? (
           <p className="mt-6 flex items-center justify-center gap-2 text-body text-text-2 md:mt-12">
             <Receipt size={18} aria-hidden />
-            No receipts in this currency
+
+            {t("No receipts in this currency")}
           </p>
         ) : null}
       </AdsBody>

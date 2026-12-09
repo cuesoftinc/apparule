@@ -160,11 +160,11 @@ export function MarketingNav({
             href="/signin"
             className="whitespace-nowrap text-body font-semibold text-text hover:text-text-2"
           >
-            Sign in
+            {t("Sign in")}
           </Link>
           {/* the one primary CTA — Try Cloud on apparule's gradient */}
           <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
-            Try Cloud
+            {t("Try Cloud")}
           </Button>
         </div>
         {/* <md [Revised 2026-07-19 canon]: the bar keeps the Try Cloud CTA
@@ -172,7 +172,7 @@ export function MarketingNav({
             disclosure panel. */}
         <div className="ms-auto flex items-center gap-2 md:hidden">
           <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
-            Try Cloud
+            {t("Try Cloud")}
           </Button>
           <button
             type="button"
@@ -231,7 +231,7 @@ export function MarketingNav({
               onClick={() => setMenuOpen(false)}
               className="whitespace-nowrap text-body font-semibold text-text hover:text-text-2"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
           </div>
         </div>

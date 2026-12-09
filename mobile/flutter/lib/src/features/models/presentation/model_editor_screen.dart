@@ -168,12 +168,9 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
       rateNote: _rateNote.text.trim(),
       portfolio: _portfolio,
     );
-    final ok = await runAction(
-      context,
-      () async {
-        await ref.read(modelsRepositoryProvider).saveMyProfile(profile);
-      },
-    );
+    final ok = await runAction(context, () async {
+      await ref.read(modelsRepositoryProvider).saveMyProfile(profile);
+    });
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -211,9 +208,7 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final digits = <TextInputFormatter>[
-      FilteringTextInputFormatter.digitsOnly,
-    ];
+    final digits = <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly];
     Widget number(
       String label,
       TextEditingController controller, {

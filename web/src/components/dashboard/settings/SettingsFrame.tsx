@@ -28,12 +28,13 @@ const LIST_SECTIONS = [6, 3, 4];
 const ACCOUNT_SECTIONS = [3, 1];
 
 function PlaceholderState({ sections }: { sections: number[] }) {
+  const t = useT();
   const settings = useSettingsData();
   return settings.loading ? (
     <RowsSkeleton sections={sections} />
   ) : (
     <PaneError
-      title="Couldn't load settings"
+      title={t("Couldn't load settings")}
       onRetry={() => void settings.reload()}
     />
   );
@@ -72,7 +73,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         // (on a phone: in the space above the tab bar's clearance, as before).
         <PageState className="max-md:py-0 max-md:pb-28 min-[880px]:hidden">
           <PaneError
-            title="Couldn't load settings"
+            title={t("Couldn't load settings")}
             onRetry={() => void settings.reload()}
           />
         </PageState>

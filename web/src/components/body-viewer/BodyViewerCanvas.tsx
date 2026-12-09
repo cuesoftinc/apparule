@@ -172,13 +172,14 @@ export default function BodyViewerCanvas({
           actionLabel={supported ? "Retry" : undefined}
           onAction={supported ? () => setAttempt((n) => n + 1) : undefined}
         >
-          The 3D body could not be shown{message ? `: ${message}` : "."}
+          {t("The 3D body could not be shown")}
+          {message ? `: ${message}` : "."}
         </Banner>
         {fallbackSrc ? (
           // eslint-disable-next-line @next/next/no-img-element -- static fallback picture
           <img
             src={fallbackSrc}
-            alt="Body model preview"
+            alt={t("Body model preview")}
             className="mx-auto max-h-[520px] w-auto rounded-card"
           />
         ) : null}
@@ -208,7 +209,7 @@ export default function BodyViewerCanvas({
         {!controls && status === "ready" ? (
           <button
             type="button"
-            aria-label="Reset view"
+            aria-label={t("Reset view")}
             onClick={reset}
             className="absolute end-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
           >
@@ -248,7 +249,7 @@ export default function BodyViewerCanvas({
         />
         {hasRings ? (
           <Chip
-            label="Measurement Rings"
+            label={t("Measurement Rings")}
             kind={rings ? "selected" : "default"}
             className={clsx(
               TOUCH_CHIP,

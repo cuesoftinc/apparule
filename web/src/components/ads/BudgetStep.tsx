@@ -21,8 +21,10 @@ import { EstimateCard } from "./EstimateCard";
 import { daysBetween, labelYmd, ymd } from "./calendar-days";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 export function BudgetStep() {
+  const t = useT();
   const router = useRouter();
   const { draft, update, rate } = useAdDraft();
   const [dialog, setDialog] = useState<"currency" | "dates" | "time" | null>(
@@ -86,11 +88,11 @@ export function BudgetStep() {
     <AdsStepFrame>
       <div data-testid="budget-step">
         <h2 className="mt-9 text-title font-bold text-text">
-          Set Budget and Dates
+          {t("Set Budget and Dates")}
         </h2>
         <DialogField
           className="mt-2"
-          label="Currency"
+          label={t("Currency")}
           value={currencyLabel}
           ariaLabel={`Currency, ${currencyLabel}`}
           onOpen={() => setDialog("currency")}
@@ -98,7 +100,7 @@ export function BudgetStep() {
         {priced ? (
           <LineInput
             className="mt-2"
-            label="Total Budget"
+            label={t("Total Budget")}
             prefix={currencySymbol(draft.currency)}
             inputMode="decimal"
             autoComplete="off"
@@ -114,20 +116,20 @@ export function BudgetStep() {
         ) : null}
         <div className="mt-2 grid grid-cols-2 gap-x-1 md:gap-x-6">
           <DialogField
-            label="Start Date"
+            label={t("Start Date")}
             value={labelYmd(draft.startDate)}
             error={datesError}
             onOpen={() => setDialog("dates")}
           />
           <DialogField
-            label="End Date"
+            label={t("End Date")}
             value={labelYmd(draft.endDate)}
             onOpen={() => setDialog("dates")}
           />
         </div>
         <DialogField
           className="mt-2"
-          label="Start Time"
+          label={t("Start Time")}
           value={draft.startTime}
           onOpen={() => setDialog("time")}
         />

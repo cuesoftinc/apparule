@@ -166,10 +166,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
         builder: (context, box) {
           // Across the region (no list beside an order) the cards stand in
           // as many columns as fit, so the list uses the width (C84).
-          final columns = ordersColumns(
-            box.maxWidth,
-            inPanes: widget.inPanes,
-          );
+          final columns = ordersColumns(box.maxWidth, inPanes: widget.inPanes);
           final rows = (visible.length / columns).ceil();
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(

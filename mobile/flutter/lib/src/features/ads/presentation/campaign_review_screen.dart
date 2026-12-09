@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
@@ -62,7 +63,7 @@ class CampaignReviewScreen extends ConsumerWidget {
                 : const <Widget>[],
           ),
           AsyncError() => YouLoadFailed(
-            message: 'Could not load this campaign',
+            message: context.l10n.copy022,
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsCampaignProvider(id)),
           ),
@@ -96,7 +97,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       if (context.mounted) {
         showTopToast(
           context,
-          message: 'Sent for another look. A person checks it within a day.',
+          message: context.l10n.copy049,
           kind: ToastKind.success,
         );
       }
@@ -139,7 +140,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.draft => <Widget>[
         if (buy)
           Button(
-            label: 'Edit Ad',
+            label: context.l10n.copy050,
             expand: true,
             onPressed: () => AdEditRoute(id: c.id).push<void>(context),
           ),
@@ -147,12 +148,12 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.rejected => <Widget>[
         if (edit)
           Button(
-            label: 'Edit Ad',
+            label: context.l10n.copy050,
             expand: true,
             onPressed: () => AdEditRoute(id: c.id).push<void>(context),
           ),
         Button(
-          label: 'Ask for Another Look',
+          label: context.l10n.copy051,
           kind: edit ? ButtonKind.secondary : ButtonKind.primary,
           expand: true,
           onPressed: () => unawaited(_appeal(context, ref, c)),
@@ -160,7 +161,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       ],
       CampaignStatus.inReview => <Widget>[
         Button(
-          label: 'Back to Campaigns',
+          label: context.l10n.copy052,
           kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => const AdsManagerRoute().go(context),
@@ -168,7 +169,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       ],
       _ => <Widget>[
         Button(
-          label: 'View Campaign',
+          label: context.l10n.copy039,
           expand: true,
           onPressed: () => AdsCampaignRoute(id: c.id).pushReplacement(context),
         ),

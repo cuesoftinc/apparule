@@ -166,7 +166,7 @@ export function RoomComments({
   return (
     <ul
       ref={ref}
-      aria-label="Live chat"
+      aria-label={t("Live chat")}
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
@@ -244,6 +244,7 @@ export function CameraVideo({
   stream: MediaStream | null;
   className?: string;
 }) {
+  const t = useT();
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.srcObject = stream;
@@ -254,7 +255,7 @@ export function CameraVideo({
       autoPlay
       playsInline
       muted
-      aria-label="Your camera"
+      aria-label={t("Your camera")}
       className={className}
     />
   );

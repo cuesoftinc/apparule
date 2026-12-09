@@ -125,9 +125,7 @@ ModelBooking bookingFromJson(Map<String, dynamic> json) {
     id: json['id'] as String,
     state: bookingStateFromJson(json['state']),
     startsOn: DateTime.parse(json['starts_on'] as String),
-    endsOn: DateTime.parse(
-      (json['ends_on'] ?? json['starts_on']) as String,
-    ),
+    endsOn: DateTime.parse((json['ends_on'] ?? json['starts_on']) as String),
     note: json['note'] as String? ?? '',
     rateOfferMinor: (json['rate_offer_minor'] as num?)?.toInt(),
     currency: json['currency'] as String?,

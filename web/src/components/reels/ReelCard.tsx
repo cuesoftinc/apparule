@@ -117,7 +117,7 @@ export function ReelCard({
     return (
       <article
         aria-busy="true"
-        aria-label="Loading Reel"
+        aria-label={t("Loading Reel")}
         className={clsx("w-full bg-bg-elev", className)}
       >
         <div className="flex items-center gap-3 px-4 py-3">
@@ -154,7 +154,7 @@ export function ReelCard({
           <CircleAlert size={26} />
         </span>
         <h2 className="font-display text-body-lg font-semibold">
-          Couldn’t load this Reel
+          {t("Couldn’t load this Reel")}
         </h2>
         <p className="text-caption text-text-2">
           {t("Check your connection and try again.")}
@@ -242,7 +242,8 @@ export function ReelCard({
         {sponsored ? (
           <span className="absolute start-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
             <Megaphone size={12} />
-            Sponsored
+
+            {t("Sponsored")}
           </span>
         ) : null}
         <button

@@ -40,7 +40,7 @@ export function CaptureResults({
           cards, Save (gradient, wide) beside Retake (quiet). */}
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-body-lg font-semibold text-text">
-          Your measurements
+          {t("Your measurements")}
         </h2>
         <span
           data-testid="confidence-summary"

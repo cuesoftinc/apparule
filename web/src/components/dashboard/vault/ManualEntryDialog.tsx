@@ -187,7 +187,7 @@ export function ManualEntryDialog({
             loading={busy}
             data-testid="manual-save"
           >
-            Save Measurements
+            {t("Save Measurements")}
           </DialogAction>
         </div>
       </form>

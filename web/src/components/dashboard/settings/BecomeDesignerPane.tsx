@@ -30,6 +30,7 @@ function Sent({
   line: string;
   onBack: () => void;
 }) {
+  const t = useT();
   return (
     <div
       role="status"
@@ -44,7 +45,7 @@ function Sent({
       <p className="max-w-64 text-body text-text-2">{line}</p>
       <div className="pt-2">
         <Button kind="quiet" onClick={onBack}>
-          Back to Settings
+          {t("Back to Settings")}
         </Button>
       </div>
     </div>
@@ -74,7 +75,7 @@ export function BecomeDesignerPane() {
       <PaneHeader title={t("Become a Designer")} onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
-          title="Application sent"
+          title={t("Application sent")}
           line="We will email you in 2 business days with a decision."
           onBack={back}
         />
@@ -101,7 +102,9 @@ export function BecomeDesignerPane() {
           }}
         >
           <p className="text-body-lg text-text-2">
-            Tell us about your brand. We review applications in 2 business days.
+            {t(
+              "Tell us about your brand. We review applications in 2 business days.",
+            )}
           </p>
           {application.phase === "error" ? (
             <div
@@ -116,7 +119,7 @@ export function BecomeDesignerPane() {
               />
               <span className="flex flex-col">
                 <span className="text-body-lg text-text">
-                  Couldn&apos;t send your application
+                  {t("Couldn't send your application")}
                 </span>
                 <span className="text-caption text-text-2">
                   {t("Check your connection and try again.")}
@@ -158,7 +161,7 @@ export function BecomeDesignerPane() {
                 )}
               </LineField>
               <LineField
-                label="Instagram or Website"
+                label={t("Instagram or Website")}
                 helper="Customers see this on your profile."
               >
                 {({ id, describedBy }) => (
@@ -178,7 +181,7 @@ export function BecomeDesignerPane() {
                   type="button"
                   role="checkbox"
                   aria-checked={agreed}
-                  aria-label="I agree to the Designer terms"
+                  aria-label={t("I agree to the Designer terms")}
                   disabled={submitting}
                   onClick={() => setAgreed((v) => !v)}
                   className={clsx(
@@ -193,7 +196,7 @@ export function BecomeDesignerPane() {
                   ) : null}
                 </button>
                 <span className="text-body-lg text-text">
-                  I agree to the Designer terms
+                  {t("I agree to the Designer terms")}
                 </span>
               </div>
             </>

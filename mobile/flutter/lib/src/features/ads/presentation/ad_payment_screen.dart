@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -89,7 +90,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           c != null && _state == CheckoutState.paid
               ? <Widget>[
                   Button(
-                    label: 'View Campaign',
+                    label: context.l10n.copy039,
                     expand: true,
                     onPressed: () =>
                         CampaignReviewRoute(id: c.id).pushReplacement(context),
@@ -100,7 +101,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         body: c == null
             ? (state.hasError
                   ? YouLoadFailed(
-                      message: 'Could not load this campaign',
+                      message: context.l10n.copy022,
                       retryLabel: AdsText.retry,
                       onRetry: () =>
                           ref.invalidate(adsCampaignProvider(widget.id)),
@@ -162,7 +163,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s8),
       AdSummaryRow(
-        label: 'Ad Budget',
+        label: context.l10n.copy040,
         value: formatMoney(c.budgetMinor, currency: c.currency),
       ),
       AdSummaryRow(
@@ -177,7 +178,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ),
-      AdSummaryRow(label: 'Total', emphasis: true, value: amount),
+      AdSummaryRow(
+        label: context.l10n.ticketTotal,
+        emphasis: true,
+        value: amount,
+      ),
     ];
   }
 
@@ -194,7 +199,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           CheckoutPaymentBox(
             state: _state,
             amount: amount,
-            title: 'Pay for Ad',
+            title: context.l10n.copy038,
             actionLabel: switch (_state) {
               CheckoutState.paid => 'View Campaign',
               CheckoutState.error => 'Try Again',

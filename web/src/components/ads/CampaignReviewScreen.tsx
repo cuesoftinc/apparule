@@ -56,7 +56,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         aside={
           <IconList
             className="mt-6 lg:mt-0"
-            title="What We Check"
+            title={t("What We Check")}
             items={[
               {
                 icon: <Shirt size={20} aria-hidden />,
@@ -77,7 +77,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           <div className="mt-8">
             {" "}
             <ButtonLink href={ADS_HOME} kind="tonal">
-              Back to Campaigns
+              {t("Back to Campaigns")}
             </ButtonLink>
           </div>
         }
@@ -99,7 +99,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         aside={
           <IconList
             className="mt-6 lg:mt-0"
-            title="How to Fix It"
+            title={t("How to Fix It")}
             items={[
               {
                 icon: <Pencil size={20} aria-hidden />,
@@ -120,7 +120,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           <div className="mt-8">
             {" "}
             <ButtonLink href={ADS_HOME} kind="tonal">
-              Back to Campaigns
+              {t("Back to Campaigns")}
             </ButtonLink>
           </div>
         }
@@ -129,7 +129,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <ResultHeader
           tone="error"
           icon={<CircleAlert size={22} aria-hidden />}
-          title="Needs Changes"
+          title={t("Needs Changes")}
           body="Something in this ad breaks our rules. Fix it and send it again."
         >
           {reason ? (
@@ -142,7 +142,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           ) : null}
           <div className="mt-2 w-full max-w-[290px]">
             <ButtonLink href={`${ADS_HOME}/new/creative?edit=${campaign.id}`}>
-              Edit Ad
+              {t("Edit Ad")}
             </ButtonLink>
           </div>
         </ResultHeader>
@@ -176,7 +176,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
           <div className="mt-8">
             {" "}
             <ButtonLink href={`${ADS_HOME}/${campaign.id}/pay`}>
-              Pay Now
+              {t("Pay Now")}
             </ButtonLink>
           </div>
         }
@@ -217,7 +217,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         <div className="mt-8">
           {" "}
           <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-            View Campaign
+            {t("View Campaign")}
           </ButtonLink>
         </div>
       }
@@ -234,6 +234,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
 }
 
 export function CampaignReviewScreen({ id }: { id: string }) {
+  const t = useT();
   const { state, campaign, reload } = useAdReview(id);
   const page = {
     title: "Campaign Review",
@@ -256,7 +257,7 @@ export function CampaignReviewScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
-            title="Couldn’t load the review"
+            title={t("Couldn’t load the review")}
             body="Check your connection and try again."
             actionLabel="Try Again"
             onAction={reload}
@@ -271,7 +272,7 @@ export function CampaignReviewScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind="denied"
-            title="This campaign isn’t available"
+            title={t("This campaign isn’t available")}
             body="It may have been removed, or it belongs to another account."
             actionLabel="Back to Campaigns"
             actionHref={ADS_HOME}

@@ -31,11 +31,13 @@ import {
   matchesFilter,
   type AdStatusFilter,
 } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 const NEW_CAMPAIGN = `${ADS_HOME}/new`;
 
 function NewCampaignButton() {
+  const t = useT();
   // Without the ad checks no campaign can be submitted: no button to start one.
   if (!useCapability("ads_media")) return null;
   return (
@@ -44,7 +46,8 @@ function NewCampaignButton() {
       className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
     >
       <Plus size={18} aria-hidden />
-      New Campaign
+
+      {t("New Campaign")}
     </Link>
   );
 }
@@ -58,6 +61,7 @@ const LIST_COLUMN =
   "min-[880px]:w-[320px] min-[880px]:shrink-0 lg:w-[360px] xl:w-[400px]";
 
 export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
+  const t = useT();
   const { state, reload, replaceCampaign } = useAdCampaigns();
   const [filter, setFilter] = useState<AdStatusFilter>("all");
   const adsOn = useCapability("ads_media");
@@ -66,7 +70,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
 
   const header = (
     <AdsPageHeader
-      title="Your Campaigns"
+      title={t("Your Campaigns")}
       backHref="/dashboard/profile"
       backLabel="Back to your profile"
       action={state.status === "denied" ? undefined : headerAction}
@@ -79,7 +83,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
         !ready && !loading && "md:hidden",
       )}
     >
-      Last 30 Days
+      {t("Last 30 Days")}
     </p>
   );
 
@@ -101,7 +105,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             {state.status === "error" ? (
               <AdsStateMessage
                 kind={state.offline ? "offline" : "error"}
-                title="Couldn’t load your ads"
+                title={t("Couldn’t load your ads")}
                 body="Check your connection and try again."
                 actionLabel="Try Again"
                 onAction={reload}
@@ -110,14 +114,14 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
               state.reason === "minor" ? (
                 <AdsStateMessage
                   kind="denied"
-                  title="Ads aren’t available for your account"
+                  title={t("Ads aren’t available for your account")}
                   body="Ads are for accounts aged 18 and over."
                 />
               ) : (
                 <AdsStateMessage
                   kind="denied"
                   icon={Megaphone}
-                  title="Ads are for designers and brands"
+                  title={t("Ads are for designers and brands")}
                   body="Switch to a designer or brand account to promote your work."
                   actionLabel="Switch Account"
                   actionHref="/dashboard/settings"
@@ -126,7 +130,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
             ) : (
               <AdsStateMessage
                 kind="empty"
-                title="No campaigns yet"
+                title={t("No campaigns yet")}
                 body={
                   adsOn
                     ? "Boost a post or a story to reach more people who love fashion."
@@ -175,7 +179,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
           )}
         >
           <section
-            aria-label="Your campaigns"
+            aria-label={t("Your campaigns")}
             className={clsx(
               "flex w-full flex-col min-[880px]:min-h-0",
               LIST_COLUMN,
@@ -202,7 +206,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 <>
                   <div
                     role="group"
-                    aria-label="Filter campaigns"
+                    aria-label={t("Filter campaigns")}
                     className="mt-6 flex flex-wrap gap-2 px-2 md:px-0"
                   >
                     {STATUS_FILTERS.map((f) => (
@@ -216,12 +220,12 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                   </div>
                   <ul
                     className="mt-4 flex flex-1 flex-col md:-mx-4"
-                    aria-label="Campaigns"
+                    aria-label={t("Campaigns")}
                   >
                     {visible.length === 0 ? (
                       // from 880 the pane beside the list says so
                       <li className="px-3 py-6 text-center text-body text-text-2 min-[880px]:hidden">
-                        No campaigns match this filter
+                        {t("No campaigns match this filter")}
                       </li>
                     ) : (
                       visible.map((c) => (
@@ -247,13 +251,14 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
               <div className="mt-8 md:px-0 min-[880px]:mt-4">
                 <Button kind="tonal" className="w-full" disabled>
                   <Plus size={18} aria-hidden />
-                  New Campaign
+
+                  {t("New Campaign")}
                 </Button>
               </div>
             ) : null}
           </section>
           <section
-            aria-label="Campaign detail"
+            aria-label={t("Campaign detail")}
             className={clsx(
               "min-w-0 flex-1 flex-col max-md:-mx-4 min-[880px]:min-h-0",
               selectedId ? "flex" : "hidden min-[880px]:flex",
@@ -266,7 +271,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
               >
                 <AdsPageHeader
-                  title="Campaign Detail"
+                  title={t("Campaign Detail")}
                   backHref={ADS_HOME}
                   backLabel="Back to campaigns"
                   headingLevel={2}
@@ -295,7 +300,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
               <AdsStateMessage
                 className="pointer-events-auto"
                 kind="empty"
-                title="No campaigns match this filter"
+                title={t("No campaigns match this filter")}
                 body="Pick another status to see those campaigns."
               />
             </div>

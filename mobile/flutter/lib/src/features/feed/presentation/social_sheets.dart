@@ -54,7 +54,7 @@ Future<void> showCreateMenu(BuildContext context) {
         if (photos)
           MenuItem(
             icon: AppIcons.camera,
-            label: 'Story',
+            label: context.l10n.storyModeStory,
             detail: card ? null : 'Shared for 24 hours',
             dense: card,
             onPressed: () => go(const StoryCreatorRoute()),
@@ -63,7 +63,7 @@ Future<void> showCreateMenu(BuildContext context) {
           if (photos)
             MenuItem(
               icon: AppIcons.tryOn,
-              label: 'Look',
+              label: context.l10n.copy072,
               detail: card ? null : 'Post a look for sale',
               dense: card,
               onPressed: () => go(const ComposerRoute()),
@@ -71,7 +71,7 @@ Future<void> showCreateMenu(BuildContext context) {
           if (reels)
             MenuItem(
               icon: AppIcons.reels,
-              label: 'Reel',
+              label: context.l10n.storyModeReel,
               detail: card ? null : 'Up to 20 seconds',
               dense: card,
               onPressed: () => go(const ReelRecordRoute()),
@@ -80,7 +80,7 @@ Future<void> showCreateMenu(BuildContext context) {
         if (live)
           MenuItem(
             icon: AppIcons.radio,
-            label: 'Go Live',
+            label: context.l10n.studioGoLive,
             detail: card ? null : 'Broadcast to your followers',
             dense: card,
             onPressed: () => go(const GoLiveRoute()),
@@ -104,7 +104,7 @@ Future<void> showCreateMenu(BuildContext context) {
   }
   return Sheet.show<void>(
     context,
-    title: 'Create',
+    title: context.l10n.createChooserTitle,
     child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
   );
 }

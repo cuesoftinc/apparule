@@ -105,7 +105,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             icon="alert"
             tone="error"
             role="alert"
-            title="Couldn't submit your dispute"
+            title={t("Couldn't submit your dispute")}
             line="Check your connection and try again."
             className="-mx-4 py-0 md:mx-0"
             flush
@@ -115,7 +115,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
           {() => (
             <Select
               variant="line"
-              aria-label="Dispute reason"
+              aria-label={t("Dispute reason")}
               placeholder={t("What went wrong?")}
               options={DISPUTE_REASONS}
               value={reason}
@@ -132,7 +132,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
-              placeholder="Tell us what happened"
+              placeholder={t("Tell us what happened")}
               value={text}
               onChange={(e) => setText(e.target.value)}
               className={lineInputClass()}

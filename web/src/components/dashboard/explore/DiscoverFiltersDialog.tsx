@@ -148,7 +148,7 @@ function FiltersBody({
         <div className="min-w-0 flex-1">
           <p className="text-body text-text">{t("Fits You")}</p>
           <p className="text-micro text-text-2">
-            Rank by your measurements and city
+            {t("Rank by your measurements and city")}
           </p>
         </div>
         <Switch
@@ -182,7 +182,7 @@ function FiltersBody({
         <Section title={t("Price")}>
           <div
             role="group"
-            aria-label="Currency"
+            aria-label={t("Currency")}
             className="flex flex-wrap gap-x-2 gap-y-5"
           >
             {currencies.map((code) => (

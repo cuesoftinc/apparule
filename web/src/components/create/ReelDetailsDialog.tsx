@@ -157,7 +157,7 @@ export function ReelDetailsDialog({
             />
             {tooShort ? (
               <p role="alert" className="text-micro text-error">
-                Reels are at least 3 seconds
+                {t("Reels are at least 3 seconds")}
               </p>
             ) : null}
             <CoverPicker

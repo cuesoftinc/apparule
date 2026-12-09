@@ -102,7 +102,7 @@ describe("Delete Your Apparule Account", () => {
       /typed\.trim\(\) === "([A-Z]+)"/,
     );
     const confirm = "Delete My Account";
-    expect(pane.match(/>\s*Delete My Account\s*</g)).toHaveLength(2);
+    expect(pane.match(/t\("Delete My Account"\)/g)).toHaveLength(2);
     expect(DELETE_PAGE.ways[1].steps).toEqual([
       "Sign in to Apparule on this site.",
       `Open ${settings}, then ${accountData}.`,

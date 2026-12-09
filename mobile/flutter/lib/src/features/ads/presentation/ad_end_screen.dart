@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -61,7 +62,7 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
         onPressed: c == null || _ending ? null : _end,
       ),
       Button(
-        label: 'Keep Running',
+        label: context.l10n.copy021,
         kind: ButtonKind.secondary,
         expand: true,
         onPressed: () => context.canPop()
@@ -87,7 +88,7 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
             actions: inline ? buttons : const <Widget>[],
           ),
           AsyncError() => YouLoadFailed(
-            message: 'Could not load this campaign',
+            message: context.l10n.copy022,
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsCampaignProvider(widget.id)),
           ),

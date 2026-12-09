@@ -103,7 +103,7 @@ export function Composer({
         >
           <span className="min-w-0 flex-1">
             <span className="block text-micro font-semibold text-text">
-              Replying to {replyingTo.name}
+              {t("Replying to")} {replyingTo.name}
             </span>
             <span className="block truncate text-micro text-text-2">
               {replyingTo.preview}
@@ -122,7 +122,7 @@ export function Composer({
       {photos.length > 0 ? (
         <ul
           data-testid="staged-photos"
-          aria-label="Photos to send"
+          aria-label={t("Photos to send")}
           className="mb-2 flex gap-2 overflow-x-auto"
         >
           {photos.map((p, i) => (
@@ -150,7 +150,7 @@ export function Composer({
         type="file"
         multiple
         accept={PHOTO_TYPES.join(",")}
-        aria-label="Choose photos"
+        aria-label={t("Choose photos")}
         hidden
         onChange={(e) => choose(e.target.files)}
       />
@@ -167,7 +167,7 @@ export function Composer({
       >
         <button
           type="button"
-          aria-label="Add a photo"
+          aria-label={t("Add a photo")}
           onClick={() => picker.current?.click()}
           disabled={locked}
           className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent-tint text-accent transition-colors duration-120 ease-standard enabled:hover:bg-hover enabled:active:bg-pressed disabled:cursor-not-allowed motion-reduce:transition-none"

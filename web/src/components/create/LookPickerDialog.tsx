@@ -92,7 +92,7 @@ export function LookPickerDialog({
     <CreatorDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Tag a Look"
+      title={t("Tag a Look")}
       testId="look-picker"
       raised
     >
@@ -106,7 +106,7 @@ export function LookPickerDialog({
         <CreatorState
           kind="error"
           state="looks-error"
-          title="Couldn’t load your looks"
+          title={t("Couldn’t load your looks")}
           body="Check your connection and try again."
           actionLabel="Try Again"
           onAction={onRetry}
@@ -117,7 +117,7 @@ export function LookPickerDialog({
         <CreatorState
           kind="camera"
           state="looks-empty"
-          title="No looks with a price yet"
+          title={t("No looks with a price yet")}
           body="Post an outfit with a base price to tag it here."
           actionLabel="Post an Outfit"
           actionHref="/dashboard/create"
@@ -137,7 +137,7 @@ export function LookPickerDialog({
               onOpenChange(false);
             }}
             thumb={null}
-            title="No look"
+            title={t("No look")}
             detail="Leave the tag off"
           />
           {looks.looks.map((look) => (

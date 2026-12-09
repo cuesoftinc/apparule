@@ -167,15 +167,18 @@ export function BookingsScreen() {
           onBack: () => router.push("/dashboard/models"),
         }}
       />
-      <PageToolbar label="Show bookings" className="px-4 pt-2 md:px-0 md:pt-0">
+      <PageToolbar
+        label={t("Show bookings")}
+        className="px-4 pt-2 md:px-0 md:pt-0"
+      >
         <div className="flex gap-2">
           <ChoiceChip
-            label="Requested by Me"
+            label={t("Requested by Me")}
             selected={side === "requester"}
             onClick={() => setPicked("requester")}
           />
           <ChoiceChip
-            label="Asked of Me"
+            label={t("Asked of Me")}
             selected={side === "model"}
             onClick={() => setPicked("model")}
           />
@@ -231,7 +234,7 @@ export function BookingsScreen() {
               />
             ) : (
               <ErrorState
-                title="Couldn't load bookings"
+                title={t("Couldn't load bookings")}
                 onRetry={bookings.reload}
                 master
               />

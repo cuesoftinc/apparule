@@ -368,23 +368,23 @@ export function CameraScreen({
             <div className="absolute start-3 top-[88px] z-20 flex flex-col gap-0.5">
               <Tool
                 icon={Zap}
-                label="Flash"
+                label={t("Flash")}
                 disabled={!ready || !torchSupported}
                 pressed={torchOn}
                 onClick={() => void toggleTorch()}
               />
               <Tool
                 icon={Timer}
-                label="Timer"
+                label={t("Timer")}
                 disabled={!ready || recording}
                 pressed={selfTimer}
                 onClick={() => setSelfTimer((on) => !on)}
               />
               {kind === "story" ? (
-                <Tool icon={Sparkles} label="Effects" disabled />
+                <Tool icon={Sparkles} label={t("Effects")} disabled />
               ) : (
                 <>
-                  <Tool icon={Sparkles} label="Effects" disabled />
+                  <Tool icon={Sparkles} label={t("Effects")} disabled />
                   {designer ? (
                     <Tool
                       icon={Shirt}
@@ -430,7 +430,7 @@ export function CameraScreen({
               </p>
               <div
                 role="group"
-                aria-label="Capture mode"
+                aria-label={t("Capture mode")}
                 className="flex h-9 items-center gap-1 rounded-pill bg-media-pill px-1"
               >
                 {(reelAvailable

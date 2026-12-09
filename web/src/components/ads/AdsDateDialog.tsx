@@ -72,7 +72,7 @@ function RangeCalendar({
       </div>
       <div
         role="grid"
-        aria-label="Choose the run dates"
+        aria-label={t("Choose the run dates")}
         className="grid grid-cols-7"
       >
         {WEEKDAYS.map((d, i) => (
@@ -166,11 +166,12 @@ export function AdsDateDialog({
   today: string;
   onApply: (start: string, end: string) => void;
 }) {
+  const t = useT();
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Select Dates"
+      title={t("Select Dates")}
       centered
     >
       {/* Remount on open so the picks start from the draft's dates. */}

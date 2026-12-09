@@ -20,10 +20,12 @@ import {
   formatDateSpan,
   formatMoneyExact,
 } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 
 export function CampaignPaymentScreen({ id }: { id: string }) {
+  const t = useT();
   const { account } = useAuth();
   const { state, reload } = useAdCampaign(id);
   const { state: pay, pay: doPay } = useAdPay(id);
@@ -66,7 +68,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
-            title="Couldn’t load this payment"
+            title={t("Couldn’t load this payment")}
             body="Check your connection and try again."
             actionLabel="Try Again"
             onAction={reload}
@@ -81,7 +83,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind="denied"
-            title="This campaign isn’t available"
+            title={t("This campaign isn’t available")}
             body="It may have been removed, or it belongs to another account."
             actionLabel="Back to Campaigns"
             actionHref={ADS_HOME}
@@ -134,7 +136,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
           <AdsState>
             <AdsStateMessage
               kind="empty"
-              title="Nothing to pay yet"
+              title={t("Nothing to pay yet")}
               body="You can pay once the review has passed."
               actionLabel="See the Review"
               actionHref={`${ADS_HOME}/${id}/review`}
@@ -147,7 +149,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
             settled ? (
               <div className="mt-6 md:mt-8">
                 <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-                  View Campaign
+                  {t("View Campaign")}
                 </ButtonLink>
               </div>
             ) : undefined
@@ -172,10 +174,12 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
                   />
                   <div className="flex flex-col">
                     <p className="text-body font-semibold text-text">
-                      Paid once, up front
+                      {t("Paid once, up front")}
                     </p>
                     <p className="text-caption text-text-2">
-                      Budget you do not spend is refunded when the ad ends.
+                      {t(
+                        "Budget you do not spend is refunded when the ad ends.",
+                      )}
                     </p>
                   </div>
                 </div>

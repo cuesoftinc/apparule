@@ -113,7 +113,7 @@ export function ClientFormDialog({
             </span>
             <div
               role="group"
-              aria-label="Measurement set"
+              aria-label={t("Measurement set")}
               className="flex gap-1"
             >
               <Pill

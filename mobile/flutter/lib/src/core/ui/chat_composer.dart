@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -97,7 +98,7 @@ class ChatComposer extends StatelessWidget {
                     if (onLibrary != null)
                       _AttachButton(
                         icon: AppIcons.image,
-                        label: 'Photos',
+                        label: context.l10n.chatAttachLibrary,
                         onPressed: disabled ? null : onLibrary,
                         radius: radius,
                       ),
@@ -105,7 +106,7 @@ class ChatComposer extends StatelessWidget {
                       AppTapArea(
                         onPressed: disabled ? null : onCamera,
                         radius: radius,
-                        semanticLabel: 'Camera',
+                        semanticLabel: context.l10n.chatAttachCamera,
                         builder: (context, s) => Container(
                           width: 48,
                           height: 48,
@@ -161,7 +162,7 @@ class ChatComposer extends StatelessWidget {
                             ? null
                             : () => onSend(controller.text.trim()),
                         radius: radius,
-                        semanticLabel: 'Send',
+                        semanticLabel: context.l10n.sendToSend,
                         builder: (context, s) => SizedBox.square(
                           dimension: 48,
                           child: Center(

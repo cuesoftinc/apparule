@@ -238,9 +238,7 @@ class BookingCard extends ConsumerWidget {
         children: <Widget>[
           AppTapArea(
             onPressed: () => unawaited(
-              ModelRoute(
-                username: booking.model.username,
-              ).push<void>(context),
+              ModelRoute(username: booking.model.username).push<void>(context),
             ),
             radius: BorderRadius.circular(context.appRadii.md),
             semanticLabel: '${other.displayName}, $dates',
@@ -277,10 +275,7 @@ class BookingCard extends ConsumerWidget {
             ),
           ),
           if (booking.eventTitle case final title?)
-            Text(
-              title,
-              style: type.label.copyWith(color: colors.textPrimary),
-            ),
+            Text(title, style: type.label.copyWith(color: colors.textPrimary)),
           if (booking.note.isNotEmpty)
             Text(
               booking.note,
@@ -317,9 +312,8 @@ class BookingCard extends ConsumerWidget {
               label: l10n.bookingCancel,
               kind: ButtonKind.secondary,
               expand: true,
-              onPressed: () => unawaited(
-                _act(context, ref, (r) => r.cancel(booking.id)),
-              ),
+              onPressed: () =>
+                  unawaited(_act(context, ref, (r) => r.cancel(booking.id))),
             ),
         ],
       ),
@@ -339,11 +333,7 @@ class BookingCard extends ConsumerWidget {
       }
     } on Object {
       if (context.mounted) {
-        showAppToast(
-          context,
-          l10n.bookingActionFailed,
-          kind: ToastKind.error,
-        );
+        showAppToast(context, l10n.bookingActionFailed, kind: ToastKind.error);
       }
     }
   }

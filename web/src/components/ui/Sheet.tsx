@@ -187,6 +187,7 @@ export function Sheet({
 // Figma master (50:256): a full-bleed 4px progress track under the header
 // and a centered "Step n of N · Label" caption.
 function StepperHeader({ stepper }: { stepper: SheetStepper }) {
+  const t = useT();
   const total = stepper.steps.length;
   return (
     <div data-testid="sheet-stepper" className="px-5 pt-2">
@@ -206,7 +207,7 @@ function StepperHeader({ stepper }: { stepper: SheetStepper }) {
         ))}
       </div>
       <p aria-current="step" className="pt-3 text-body text-text-2">
-        {stepper.label ?? "Step"} · {stepper.current + 1} of {total}
+        {stepper.label ?? "Step"} · {stepper.current + 1} {t("of")} {total}
         <span className="sr-only"> · {stepper.steps[stepper.current]}</span>
       </p>
     </div>

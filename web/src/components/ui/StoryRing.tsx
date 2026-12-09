@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Plus } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type StoryRingKind = "unseen" | "seen" | "live" | "own-add";
 export type StoryRingSize = 32 | 56 | 72;
@@ -30,6 +31,7 @@ function initials(name: string): string {
 }
 
 export function LiveBadge({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span
       className={clsx(
@@ -38,7 +40,8 @@ export function LiveBadge({ className }: { className?: string }) {
       )}
     >
       <span className="size-1.5 rounded-pill bg-on-media" aria-hidden />
-      LIVE
+
+      {t("LIVE")}
     </span>
   );
 }

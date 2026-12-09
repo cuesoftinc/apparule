@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
@@ -64,7 +65,7 @@ Future<void> showBoostSheet(BuildContext context, {required String postId}) {
   }
   return Sheet.show<void>(
     context,
-    title: 'Boost Post',
+    title: context.l10n.copy053,
     child: CapabilityGate(
       capability: Capability.adsMedia,
       surface: CapabilitySurface.sheet,
@@ -285,7 +286,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
             : seedMediaImage(media.first.url),
       ),
       child: AppScreen(
-        title: 'Boost Post',
+        title: context.l10n.copy053,
         onBack: () => Navigator.of(context).pop(),
         backLabel: AdsText.back,
         actions: youActions(context, actions),
@@ -469,7 +470,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         min: card.minimumMinor.toDouble(),
         max: max,
         divisions: 12,
-        semanticLabel: 'Total budget',
+        semanticLabel: context.l10n.copy054,
         labelFor: (v) => formatMoney(v.round(), currency: cur),
         onChanged: _sending
             ? null

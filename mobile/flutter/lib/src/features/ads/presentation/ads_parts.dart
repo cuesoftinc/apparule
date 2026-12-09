@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 
@@ -223,18 +224,24 @@ class EstimatePanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('Estimate', style: type.label.copyWith(color: colors.textPrimary)),
+        Text(
+          context.l10n.copy019,
+          style: type.label.copyWith(color: colors.textPrimary),
+        ),
         const SizedBox(height: AppSpaceTokens.s12),
         Row(
           children: <Widget>[
             Expanded(
-              child: AppStat(label: 'Reach', value: reach),
+              child: AppStat(label: context.l10n.copy020, value: reach),
             ),
             Expanded(
-              child: AppStat(label: 'Impressions', value: impressions),
+              child: AppStat(label: context.l10n.copy017, value: impressions),
             ),
             Expanded(
-              child: AppStat(label: 'Total', value: loading ? '–' : total),
+              child: AppStat(
+                label: context.l10n.ticketTotal,
+                value: loading ? '–' : total,
+              ),
             ),
           ],
         ),

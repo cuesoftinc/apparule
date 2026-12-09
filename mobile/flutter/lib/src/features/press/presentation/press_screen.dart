@@ -96,23 +96,19 @@ class _PressBodyState extends ConsumerState<_PressBody> {
       _error = null;
       _saving = true;
     });
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(pressRepositoryProvider)
-            .saveProfile(
-              PressProfile(
-                outlet: _outlet.text.trim(),
-                outletUrl: _url.text.trim(),
-                jobTitle: _role.text.trim(),
-                country: _country.text.trim(),
-                bio: _bio.text.trim(),
-              ),
-            );
-      },
-      failureText: l10n.pressSaveFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(pressRepositoryProvider)
+          .saveProfile(
+            PressProfile(
+              outlet: _outlet.text.trim(),
+              outletUrl: _url.text.trim(),
+              jobTitle: _role.text.trim(),
+              country: _country.text.trim(),
+              bio: _bio.text.trim(),
+            ),
+          );
+    }, failureText: l10n.pressSaveFailed);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -124,15 +120,11 @@ class _PressBodyState extends ConsumerState<_PressBody> {
   }
 
   Future<void> _request(String url, String note) async {
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(pressRepositoryProvider)
-            .requestVerification(evidenceUrl: url, note: note);
-      },
-      failureText: context.l10n.verificationRequestFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(pressRepositoryProvider)
+          .requestVerification(evidenceUrl: url, note: note);
+    }, failureText: context.l10n.verificationRequestFailed);
     if (ok && mounted) {
       ref.invalidate(myPressProvider);
       showAppToast(

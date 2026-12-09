@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -211,7 +212,7 @@ class Avatar extends StatelessWidget {
             child: Semantics(
               // Own node — never merged into the name announcement.
               container: true,
-              label: 'Verified designer',
+              label: context.l10n.copy008,
               child: Container(
                 width: disc,
                 height: disc,

@@ -38,7 +38,7 @@ export function FeedSidebar({
   if (suggestions.loading) {
     return (
       <aside
-        aria-label="Your measurements and suggestions"
+        aria-label={t("Your measurements and suggestions")}
         aria-busy="true"
         className="flex w-80 flex-col gap-4 pt-3"
       >
@@ -57,12 +57,12 @@ export function FeedSidebar({
 
   return (
     <aside
-      aria-label="Your measurements and suggestions"
+      aria-label={t("Your measurements and suggestions")}
       className="flex w-80 flex-col gap-4 pt-3"
     >
       {hideFreshness ? null : (
         <section
-          aria-label="Measurement freshness"
+          aria-label={t("Measurement freshness")}
           className="flex min-h-[74px] items-center gap-3 rounded-card border border-border px-4 py-3"
         >
           {vault.loading ? (
@@ -102,7 +102,10 @@ export function FeedSidebar({
         </section>
       )}
 
-      <section aria-label="Suggested designers" className="flex flex-col gap-4">
+      <section
+        aria-label={t("Suggested designers")}
+        className="flex flex-col gap-4"
+      >
         <header className="flex h-12 items-center justify-between ps-1 pe-2">
           <h2 className="font-display text-body font-semibold text-text">
             {t("Suggested Designers")}

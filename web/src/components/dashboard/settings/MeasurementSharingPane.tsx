@@ -180,7 +180,7 @@ export function MeasurementSharingPane() {
           >
             <div className="flex items-start gap-3">
               <Input
-                aria-label="Designer username"
+                aria-label={t("Designer username")}
                 placeholder={t("@designer")}
                 value={designer}
                 autoComplete="off"

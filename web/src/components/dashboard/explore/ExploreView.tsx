@@ -218,8 +218,8 @@ export function ExploreView() {
   return (
     <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
       {/* A phone keeps the search at the top; from 744 the page has its title. */}
-      <PageHeader title="Discover" hideOnPhone actions={MODELS_LINK} />
-      <h1 className="sr-only md:hidden">Discover</h1>
+      <PageHeader title={t("Discover")} hideOnPhone actions={MODELS_LINK} />
+      <h1 className="sr-only md:hidden">{t("Discover")}</h1>
       <PageToolbar>
         {/* the search takes the whole row; the chips wrap under it */}
         <div className={`pb-1 pt-2 md:w-full md:p-0 ${PAD}`}>
@@ -300,7 +300,8 @@ export function ExploreView() {
                   </div>
                 ) : explore.designers.length === 0 ? (
                   <p className="pb-4 text-body text-text-2">
-                    No designers match “{explore.submitted}”.
+                    {t("No designers match “")}
+                    {explore.submitted}”.
                   </p>
                 ) : (
                   // From 744 the designers are a grid of rows (two across,
@@ -358,7 +359,7 @@ export function ExploreView() {
                     seeAll={{ href: "/dashboard/live" }}
                   />
                   <ul
-                    aria-label="Runways and events"
+                    aria-label={t("Runways and events")}
                     className={`no-scrollbar flex gap-2 overflow-x-auto ${PAD}`}
                   >
                     {live.loading

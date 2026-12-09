@@ -270,9 +270,7 @@ class _WeekSkeleton extends StatelessWidget {
     children: const <Widget>[
       Padding(
         padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-        child: LiveCardBox(
-          child: FashionWeekCardSkeleton(),
-        ),
+        child: LiveCardBox(child: FashionWeekCardSkeleton()),
       ),
       SizedBox(height: AppSpaceTokens.s16),
       LiveChipsSkeleton(widths: <double>[78, 66]),

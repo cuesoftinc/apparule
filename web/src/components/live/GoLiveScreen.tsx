@@ -101,7 +101,11 @@ function LookDialog({
       title={t("Pinned Look")}
       centered
     >
-      <ul role="radiogroup" aria-label="Pinned look" className="flex flex-col">
+      <ul
+        role="radiogroup"
+        aria-label={t("Pinned look")}
+        className="flex flex-col"
+      >
         {rows.map((row) => (
           <li key={row.id ?? "none"}>
             <button
@@ -159,7 +163,7 @@ function FormSkeleton() {
       aria-busy="true"
       className={CREATOR_FORM_GRID}
     >
-      <span className="sr-only">Starting your stream</span>
+      <span className="sr-only">{t("Starting your stream")}</span>
       <div data-form-row="picture" className="mt-2 md:mt-0">
         <SkeletonBlock
           className={clsx(TILE_ASPECT, "w-full max-w-[280px] rounded-2xl")}
@@ -336,10 +340,10 @@ export function GoLiveScreen() {
                   aria-hidden
                 />
                 <span className="flex-1 text-body text-text">
-                  Allow Comments
+                  {t("Allow Comments")}
                 </span>
                 <Switch
-                  aria-label="Allow Comments"
+                  aria-label={t("Allow Comments")}
                   checked={comments}
                   onCheckedChange={setComments}
                 />

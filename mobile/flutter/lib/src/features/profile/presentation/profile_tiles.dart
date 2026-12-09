@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -193,7 +194,7 @@ class ProfileTabSliver extends ConsumerWidget {
         StateMessage(
           kind: StateMessageKind.error,
           icon: AppIcons.alertCircle,
-          title: 'Couldn’t load the Shop',
+          title: context.l10n.copy071,
           body: 'Check your connection and try again.',
           actionLabel: 'Try Again',
           onAction: () => ref.invalidate(shopProvider(username)),

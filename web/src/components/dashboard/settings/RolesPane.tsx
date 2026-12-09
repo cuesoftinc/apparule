@@ -43,7 +43,7 @@ export function RolesPane() {
         <RowsSkeleton sections={[2]} trailing="switch" />
       ) : state.status !== "ready" ? (
         <PaneError
-          title="Couldn't load your roles"
+          title={t("Couldn't load your roles")}
           onRetry={() => roles.reload()}
         />
       ) : (
@@ -53,7 +53,7 @@ export function RolesPane() {
               <Banner tone="warn">{roles.failure}</Banner>
             </div>
           ) : null}
-          <SectionHead>Roles</SectionHead>
+          <SectionHead>{t("Roles")}</SectionHead>
           {ORDER.map((role) => {
             const blocked = roles.blockedReason(role);
             const on = roles.roles.includes(role);
@@ -100,9 +100,9 @@ export function RolesPane() {
                 href="/dashboard/models/edit"
                 className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
               >
-                Edit your portfolio
+                {t("Edit your portfolio")}
               </Link>{" "}
-              so designers and organisers can find and book you.
+              {t("so designers and organisers can find and book you.")}
             </p>
           ) : null}
         </div>

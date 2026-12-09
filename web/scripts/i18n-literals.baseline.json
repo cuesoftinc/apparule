@@ -1,1 +1,17 @@
-{}
+{
+ "app/not-found.tsx": 3,
+ "app/signin/page.tsx": 6,
+ "components/ads/AdsManagerScreen.tsx": 1,
+ "components/dashboard/explore/ExploreView.tsx": 1,
+ "components/dashboard/vault/VaultSkeleton.tsx": 3,
+ "components/docs/ScalarApiReferenceLazy.tsx": 1,
+ "components/live/EventsScreen.tsx": 1,
+ "components/live/MyEventsScreen.tsx": 5,
+ "components/ui/CaughtUpDivider.tsx": 2,
+ "components/ui/ComparisonTable.tsx": 7,
+ "components/ui/FormRow.tsx": 1,
+ "components/ui/GetTheAppBanner.tsx": 3,
+ "components/ui/MarketingFooter.tsx": 6,
+ "components/ui/NavRail.tsx": 4,
+ "components/ui/SkipLink.tsx": 1
+}

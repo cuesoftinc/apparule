@@ -108,10 +108,10 @@ export function PostOptionsSheet({
       >
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}
-        <div role="menu" aria-label="Post options">
+        <div role="menu" aria-label={t("Post options")}>
           {onSend ? (
             <MenuItem
-              label="Send in Message"
+              label={t("Send in Message")}
               onSelect={() => {
                 onOpenChange(false);
                 onSend(post!);

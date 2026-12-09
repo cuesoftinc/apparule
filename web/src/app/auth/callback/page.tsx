@@ -31,6 +31,7 @@ import {
   DEFAULT_RETURN_PATH,
   readReturnPath,
 } from "@/lib/return-path";
+import { useT } from "@/i18n/I18nProvider";
 
 const CONTRACT_ERROR =
   "This sign-in response is invalid or no longer supported. Please start sign-in again.";
@@ -42,6 +43,7 @@ type Recovery =
   { kind: "exchange"; selected: SsoExchangeChannel } | { kind: "restart" };
 
 export default function AuthCallbackPage() {
+  const t = useT();
   const router = useRouter();
   const { completeSignIn } = useAuth();
   const startedRef = useRef(false);
@@ -146,7 +148,7 @@ export default function AuthCallbackPage() {
       <AuthFrame>
         <div className="flex flex-col items-stretch gap-4 text-center">
           <h1 className="font-display text-title font-semibold text-text">
-            Sign-in was interrupted
+            {t("Sign-in was interrupted")}
           </h1>
           <p role="alert" className="text-body text-text-2">
             {error}
@@ -159,7 +161,7 @@ export default function AuthCallbackPage() {
             onClick={clearSsoClientState}
             className="self-center rounded-[4px] text-micro text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 motion-reduce:transition-none"
           >
-            Back to Sign In
+            {t("Back to Sign In")}
           </Link>
         </div>
       </AuthFrame>
@@ -170,7 +172,7 @@ export default function AuthCallbackPage() {
     <AuthFrame busy>
       <div className="flex justify-center py-24">
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Completing sign-in…</span>
+        <span className="sr-only">{t("Completing sign-in…")}</span>
       </div>
     </AuthFrame>
   );

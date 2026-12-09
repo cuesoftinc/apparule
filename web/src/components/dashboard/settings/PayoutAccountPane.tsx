@@ -80,11 +80,12 @@ function Unavailable({
  * pane's foot mid-flow.
  */
 function ResolvingSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Checking this account with Paystack"
+      aria-label={t("Checking this account with Paystack")}
       className="flex flex-col gap-4 max-md:flex-1"
     >
       <div className="flex max-w-[361px] flex-col gap-5 md:hidden">
@@ -211,7 +212,8 @@ export function PayoutAccountPane() {
             aria-hidden
             className="mt-0.5 shrink-0 text-text-2"
           />
-          Payout details can&apos;t be added to this account.
+
+          {t("Payout details can't be added to this account.")}
         </div>
       ) : where.phase === "loading" ? (
         <FormSkeleton intro={2} fields={["line", "helper"]} />
@@ -298,7 +300,7 @@ export function PayoutAccountPane() {
                   className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
                 >
                   <Check size={20} aria-hidden className="text-success" />
-                  Account name: {resolution.resolution.account_name}
+                  {t("Account name:")} {resolution.resolution.account_name}
                 </div>
               ) : null}
               {failedMessage ? (
@@ -340,7 +342,7 @@ export function PayoutAccountPane() {
               loading={payout.attaching}
               className="w-full"
             >
-              Confirm Account
+              {t("Confirm Account")}
             </Button>
           ) : (
             <Button

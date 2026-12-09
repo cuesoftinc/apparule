@@ -53,7 +53,7 @@ export function MyTicketsScreen() {
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="tickets-skeleton">
-              <TileGrid label="Loading tickets">
+              <TileGrid label={t("Loading tickets")}>
                 {Array.from({ length: 4 }, (_, i) => (
                   <div role="listitem" key={i}>
                     <TicketSkeleton />
@@ -71,7 +71,7 @@ export function MyTicketsScreen() {
                   : "error"
               }
               className="mt-16"
-              title="Couldn't load your tickets"
+              title={t("Couldn't load your tickets")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={tickets.reload}

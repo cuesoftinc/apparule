@@ -462,11 +462,7 @@ class LiveCardFormPage extends StatelessWidget {
   static const double formShare = 0.45;
 
   /// The landscape card's size in a body of [width] by [height].
-  static Size cardSize(
-    double width,
-    double height, {
-    double? aspect = 9 / 16,
-  }) {
+  static Size cardSize(double width, double height, {double? aspect = 9 / 16}) {
     if (aspect == null) {
       return Size((width * cardShare).roundToDouble(), height.roundToDouble());
     }

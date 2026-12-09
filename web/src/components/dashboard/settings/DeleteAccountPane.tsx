@@ -100,7 +100,10 @@ export function DeleteAccountView({
       />
       {loadFailed ? (
         <>
-          <PaneError title="Couldn't load your account" onRetry={onReload} />
+          <PaneError
+            title={t("Couldn't load your account")}
+            onRetry={onReload}
+          />
           <div className="px-4 pb-8">
             <Button kind="quiet" className="w-full" onClick={onKeep}>
               {t("Keep My Account")}
@@ -126,7 +129,7 @@ export function DeleteAccountView({
             <ul
               role="status"
               aria-busy="true"
-              aria-label="Loading"
+              aria-label={t("Loading")}
               className="flex flex-col gap-4 py-2"
             >
               {GONE.map((row) => (

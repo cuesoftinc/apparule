@@ -66,7 +66,7 @@ export function HistoryDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Measurement History"
+      title={t("Measurement History")}
       testId="history-dialog"
     >
       {loading ? (
@@ -86,12 +86,14 @@ export function HistoryDialog({
           ))}
         </ul>
       ) : sessions.length === 0 ? (
-        <p className="px-6 py-8 text-body text-text-2">No sessions yet.</p>
+        <p className="px-6 py-8 text-body text-text-2">
+          {t("No sessions yet.")}
+        </p>
       ) : (
         <div className="flex flex-col px-4 pb-3 pt-2">
           <ul
             role="radiogroup"
-            aria-label="Measurement sessions"
+            aria-label={t("Measurement sessions")}
             className="flex flex-col"
             data-testid="history-list"
           >
@@ -154,7 +156,8 @@ export function HistoryDialog({
                 className={clsx(LINK_ROW, "text-error")}
               >
                 <Trash2 size={20} aria-hidden />
-                Delete This Session
+
+                {t("Delete This Session")}
               </button>
               <span className="grow" />
               <button
@@ -162,14 +165,14 @@ export function HistoryDialog({
                 onClick={() => onExport(selected, "csv")}
                 className={clsx(LINK_ROW, "text-link")}
               >
-                Export CSV
+                {t("Export CSV")}
               </button>
               <button
                 type="button"
                 onClick={() => onExport(selected, "pdf")}
                 className={clsx(LINK_ROW, "text-link")}
               >
-                Export PDF
+                {t("Export PDF")}
               </button>
             </div>
           ) : null}

@@ -98,24 +98,20 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
       _error = null;
       _saving = true;
     });
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(wholesaleRepositoryProvider)
-            .saveProfile(
-              BuyerProfile(
-                storeName: _name.text.trim(),
-                storeType: _type,
-                city: _city.text.trim(),
-                country: _country.text.trim(),
-                website: _website.text.trim(),
-                about: _about.text.trim(),
-              ),
-            );
-      },
-      failureText: l10n.buyerSaveFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(wholesaleRepositoryProvider)
+          .saveProfile(
+            BuyerProfile(
+              storeName: _name.text.trim(),
+              storeType: _type,
+              city: _city.text.trim(),
+              country: _country.text.trim(),
+              website: _website.text.trim(),
+              about: _about.text.trim(),
+            ),
+          );
+    }, failureText: l10n.buyerSaveFailed);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
@@ -127,15 +123,11 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
   }
 
   Future<void> _request(String url, String note) async {
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(wholesaleRepositoryProvider)
-            .requestVerification(evidenceUrl: url, note: note);
-      },
-      failureText: context.l10n.verificationRequestFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(wholesaleRepositoryProvider)
+          .requestVerification(evidenceUrl: url, note: note);
+    }, failureText: context.l10n.verificationRequestFailed);
     if (ok && mounted) {
       ref.invalidate(myBuyerProvider);
       showAppToast(

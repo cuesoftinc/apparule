@@ -44,13 +44,10 @@ Future<bool> ensureMeasured(BuildContext context, WidgetRef ref) async {
 }
 
 /// Runs [proceed] when the person is measured, else opens the capture flow.
-void whenMeasured(
-  BuildContext context,
-  WidgetRef ref,
-  VoidCallback proceed,
-) => unawaited(() async {
-  if (await ensureMeasured(context, ref) && context.mounted) proceed();
-}());
+void whenMeasured(BuildContext context, WidgetRef ref, VoidCallback proceed) =>
+    unawaited(() async {
+      if (await ensureMeasured(context, ref) && context.mounted) proceed();
+    }());
 
 /// After a capture or a manual entry saves: back to where Try On or Order sent
 /// the person (R7), else the vault.

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -339,7 +340,7 @@ class _FeedPostState extends State<FeedPost> {
           MediaAction(
             kind: MediaActionKind.menu,
             onPressed: widget.onMenu,
-            semanticLabel: 'More options',
+            semanticLabel: context.l10n.postOptionsLabel,
           ),
         ],
       ),
@@ -442,7 +443,7 @@ class _FeedPostState extends State<FeedPost> {
                   MediaAction(
                     kind: MediaActionKind.comment,
                     onPressed: widget.onComment,
-                    semanticLabel: 'Comment',
+                    semanticLabel: context.l10n.reelsComment,
                   ),
                   widget.commentCount,
                 ),
@@ -462,7 +463,7 @@ class _FeedPostState extends State<FeedPost> {
                   MediaAction(
                     kind: MediaActionKind.share,
                     onPressed: widget.onShare,
-                    semanticLabel: 'Share',
+                    semanticLabel: context.l10n.vaultShare,
                   ),
                   widget.shareCount,
                 ),
@@ -481,7 +482,7 @@ class _FeedPostState extends State<FeedPost> {
       AppTapArea(
         onPressed: widget.onTryOn,
         radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: 'Try on',
+        semanticLabel: context.l10n.copy001,
         builder: (context, state) => SizedBox.square(
           dimension: 44,
           child: Icon(
@@ -520,7 +521,7 @@ class _FeedPostState extends State<FeedPost> {
                   kind: MediaActionKind.comment,
                   count: widget.commentCount,
                   onPressed: widget.onComment,
-                  semanticLabel: 'Comment',
+                  semanticLabel: context.l10n.reelsComment,
                 ),
                 if (!sponsored && widget.onRepost != null)
                   MediaAction(
@@ -534,7 +535,7 @@ class _FeedPostState extends State<FeedPost> {
                   kind: MediaActionKind.share,
                   count: widget.shareCount,
                   onPressed: widget.onShare,
-                  semanticLabel: 'Share',
+                  semanticLabel: context.l10n.vaultShare,
                 ),
               ],
             ),

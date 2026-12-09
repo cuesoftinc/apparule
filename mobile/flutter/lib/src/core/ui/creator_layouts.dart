@@ -119,10 +119,8 @@ class CreatorFormPage extends StatelessWidget {
   );
 
   /// Whether a field takes the room the pane leaves under the others.
-  bool get _grows => <Widget>[
-    ...primary,
-    ...secondary,
-  ].any((child) => child is CreatorGrow);
+  bool get _grows =>
+      <Widget>[...primary, ...secondary].any((child) => child is CreatorGrow);
 
   Widget _portrait(BuildContext context, Size window) {
     final margin = AdaptiveMetrics.pageMargin(window.width);
@@ -227,9 +225,7 @@ class CreatorFormPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: margin - partInset,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: margin - partInset),
                   child: header,
                 ),
                 Expanded(

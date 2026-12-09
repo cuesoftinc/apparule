@@ -157,7 +157,7 @@ export function OrderPaneError({
       backLabel={backLabel}
       testId="order-pane-error"
     >
-      <PaneError title="Couldn't load this order" onRetry={onRetry} />
+      <PaneError title={t("Couldn't load this order")} onRetry={onRetry} />
     </OrderPane>
   );
 }
@@ -169,6 +169,7 @@ export function OrderPaneNoAccess({
   title: string;
   onBack: () => void;
 }) {
+  const t = useT();
   return (
     <OrderPane title={title} onBack={onBack} testId="order-pane-no-access">
       <div
@@ -179,13 +180,13 @@ export function OrderPaneNoAccess({
           <Lock size={24} aria-hidden />
         </span>
         <h3 className="font-display text-body-lg font-bold text-text">
-          You can&apos;t view this order
+          {t("You can't view this order")}
         </h3>
         <p className="max-w-80 text-body text-text-2">
-          Only the buyer and the designer can see an order.
+          {t("Only the buyer and the designer can see an order.")}
         </p>
         <Button kind="tonal" size="sm" className="mt-2" onClick={onBack}>
-          Back to Orders
+          {t("Back to Orders")}
         </Button>
       </div>
     </OrderPane>

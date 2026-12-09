@@ -60,10 +60,11 @@ function Chips({
   disabled?: boolean;
   liveOn?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Filter runways"
+      aria-label={t("Filter runways")}
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
@@ -163,7 +164,7 @@ function Loaded({
   ];
   return (
     <>
-      <PageToolbar label="Runways filters" className="max-md:px-4">
+      <PageToolbar label={t("Runways filters")} className="max-md:px-4">
         <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
       </PageToolbar>
       <PageBody className={BODY}>
@@ -249,7 +250,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         />
         {state.status === "loading" ? (
           <>
-            <PageToolbar label="Runways filters" className="max-md:px-4">
+            <PageToolbar label={t("Runways filters")} className="max-md:px-4">
               <Chips filter="all" onChange={() => undefined} disabled />
             </PageToolbar>
             <PageBody className={BODY}>
@@ -262,7 +263,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
-              title="Couldn't load runways"
+              title={t("Couldn't load runways")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={reload}

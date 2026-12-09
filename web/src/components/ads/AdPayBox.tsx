@@ -46,7 +46,7 @@ export function AdPayBox({
       className="mx-auto flex w-full max-w-[336px] flex-col gap-3 md:mx-0 md:max-w-none md:rounded-card md:border md:border-border md:p-5"
     >
       <h3 id="pay-heading" className="text-body-lg font-bold text-text">
-        Pay for Ad
+        {t("Pay for Ad")}
       </h3>
       <div className="flex items-baseline justify-between">
         <span className="text-caption font-semibold text-text">
@@ -61,7 +61,7 @@ export function AdPayBox({
           role="status"
           className="flex items-center gap-2 rounded-card bg-fits-tint px-3 py-2.5 text-body text-success-text"
         >
-          Payment received. Your ad is set to run.
+          {t("Payment received. Your ad is set to run.")}
         </p>
       ) : (
         <>
@@ -70,10 +70,11 @@ export function AdPayBox({
             className="flex h-12 items-center gap-2 rounded-card border border-line-strong px-3 text-body text-text-2"
           >
             <CreditCard size={18} className="text-text" />
-            Card number
+
+            {t("Card number")}
           </div>
           <p className="text-micro text-text-2">
-            Card details are entered with our payment provider.
+            {t("Card details are entered with our payment provider.")}
           </p>
           {state.status === "error" ? (
             <p
@@ -90,7 +91,7 @@ export function AdPayBox({
             disabled={disabled || unavailable}
             className="w-full"
           >
-            Pay {formatMoneyExact(totalMinor, currency)}
+            {t("Pay")} {formatMoneyExact(totalMinor, currency)}
           </Button>
         </>
       )}

@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { Spinner } from "@/components/ui/Spinner";
 import { DEFAULT_RETURN_PATH, safeReturnPath } from "@/lib/return-path";
+import { useT } from "@/i18n/I18nProvider";
 
 export function SignInGate({
   children,
@@ -22,6 +23,7 @@ export function SignInGate({
   /** Where a signed-in visitor goes: a same-site path, else the dashboard. */
   redirectTo?: string;
 }) {
+  const t = useT();
   const { status } = useAuth();
   const router = useRouter();
   const target = safeReturnPath(redirectTo);
@@ -43,7 +45,7 @@ export function SignInGate({
         data-testid="signin-gate"
       >
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
       </div>
     );
   }

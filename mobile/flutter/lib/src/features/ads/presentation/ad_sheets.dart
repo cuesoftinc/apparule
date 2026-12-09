@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -30,7 +31,7 @@ Future<void> showAdMenu(
 }) async {
   final choice = await Sheet.show<_AdChoice>(
     context,
-    title: 'Ad',
+    title: context.l10n.copy041,
     child: const _AdMenu(),
   );
   if (!context.mounted || choice == null) return;
@@ -55,17 +56,17 @@ class _AdMenu extends StatelessWidget {
     children: <Widget>[
       MenuItem(
         icon: AppIcons.megaphone,
-        label: 'Why Am I Seeing This',
+        label: context.l10n.copy042,
         onPressed: () => Navigator.of(context).pop(_AdChoice.why),
       ),
       MenuItem(
         icon: AppIcons.close,
-        label: 'Hide This Ad',
+        label: context.l10n.copy043,
         onPressed: () => Navigator.of(context).pop(_AdChoice.hide),
       ),
       MenuItem(
         icon: AppIcons.flag,
-        label: 'Report Ad',
+        label: context.l10n.reportSheetTitleAd,
         kind: MenuItemKind.destructive,
         onPressed: () => Navigator.of(context).pop(_AdChoice.report),
       ),
@@ -114,7 +115,7 @@ Future<void> showAdReport(
 }) async {
   final reason = await Sheet.show<String>(
     context,
-    title: 'Report Ad',
+    title: context.l10n.reportSheetTitleAd,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -169,7 +170,7 @@ Future<void> showAdWhy(
   }
   return Sheet.show<void>(
     context,
-    title: 'Why You See This Ad',
+    title: context.l10n.copy044,
     child: Builder(
       builder: (sheet) => AdWhyBody(
         serveId: serveId,
@@ -191,7 +192,7 @@ class AdWhyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppScreen(
-    title: 'Why You See This Ad',
+    title: context.l10n.copy044,
     onBack: () => Navigator.of(context).pop(),
     backLabel: 'Back',
     body: SingleChildScrollView(
@@ -334,7 +335,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                       ),
                       const SizedBox(height: 8),
                       Button(
-                        label: 'Retry',
+                        label: context.l10n.vaultRetry,
                         kind: ButtonKind.secondary,
                         onPressed: () => setState(_load),
                       ),
@@ -372,8 +373,8 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                 children: <Widget>[
                   _ControlRow(
                     icon: AppIcons.users,
-                    title: 'Use Who I Follow',
-                    detail: 'Lets designers reach people like you.',
+                    title: context.l10n.copy045,
+                    detail: context.l10n.copy046,
                     value: controls?.useFollows ?? true,
                     onChanged: controls == null
                         ? null
@@ -381,8 +382,8 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                   ),
                   _ControlRow(
                     icon: AppIcons.mapPin,
-                    title: 'Use My Location',
-                    detail: 'Shows ads from designers near you.',
+                    title: context.l10n.copy047,
+                    detail: context.l10n.copy048,
                     value: controls?.useLocation ?? true,
                     onChanged: controls == null
                         ? null
@@ -396,7 +397,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Button(
-              label: 'Hide This Ad',
+              label: context.l10n.copy043,
               kind: ButtonKind.secondary,
               expand: true,
               onPressed: () async {
@@ -408,7 +409,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
           ),
           Center(
             child: Button(
-              label: 'Report Ad',
+              label: context.l10n.reportSheetTitleAd,
               kind: ButtonKind.ghost,
               onPressed: () =>
                   unawaited(showAdReport(context, serveId: widget.serveId)),

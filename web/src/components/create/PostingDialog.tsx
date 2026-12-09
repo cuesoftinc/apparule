@@ -65,7 +65,7 @@ export function PostingDialog({
         onOpenChange={(open) => {
           if (!open) onDismiss();
         }}
-        title="Not Accepted"
+        title={t("Not Accepted")}
         testId="posting-dialog"
       >
         <NotAcceptedBody

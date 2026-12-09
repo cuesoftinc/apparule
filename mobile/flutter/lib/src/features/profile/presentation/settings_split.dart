@@ -109,10 +109,7 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
         onBack: () => ref
             .read(selectedSettingsPageProvider.notifier)
             .select(SettingsPage.accountData),
-        child: KeyedSubtree(
-          key: GlobalObjectKey(page),
-          child: page.screen,
-        ),
+        child: KeyedSubtree(key: GlobalObjectKey(page), child: page.screen),
       ),
     );
   }

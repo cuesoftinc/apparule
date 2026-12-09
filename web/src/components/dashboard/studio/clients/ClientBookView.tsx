@@ -99,7 +99,7 @@ export function ClientBookView() {
         <div className="flex w-full flex-col gap-3 md:flex-row md:items-center">
           <Input
             kind="search"
-            aria-label="Search clients"
+            aria-label={t("Search clients")}
             placeholder={t("Search by name or contact")}
             value={list.query}
             onChange={(e) => list.setQuery(e.target.value)}
@@ -107,7 +107,7 @@ export function ClientBookView() {
           />
           <div className="flex items-center gap-3">
             <Select
-              aria-label="Sort clients"
+              aria-label={t("Sort clients")}
               options={SORT_OPTIONS}
               value={list.sort}
               onValueChange={(v) => list.setSort(v as ClientSort)}

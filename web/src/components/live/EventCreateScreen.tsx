@@ -82,7 +82,7 @@ function FormSkeleton() {
       aria-busy="true"
       className={CREATOR_FORM_GRID}
     >
-      <span className="sr-only">Publishing your event</span>
+      <span className="sr-only">{t("Publishing your event")}</span>
       <div data-form-row="picture" className="mt-6 md:mt-0">
         <SkeletonBlock
           className={clsx(COVER_SHAPE, "border border-transparent")}
@@ -414,7 +414,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               </button>
               {coverError ? (
                 <p role="alert" className="mt-1 text-caption text-error">
-                  Couldn&rsquo;t upload this photo
+                  {t("Couldn’t upload this photo")}
                 </p>
               ) : null}
             </div>
@@ -470,10 +470,10 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               >
                 <Users size={22} className="shrink-0 text-text" aria-hidden />
                 <span className="flex-1 text-body text-text">
-                  Show Guest List
+                  {t("Show Guest List")}
                 </span>
                 <Switch
-                  aria-label="Show Guest List"
+                  aria-label={t("Show Guest List")}
                   checked={guestList}
                   onCheckedChange={setGuestList}
                 />

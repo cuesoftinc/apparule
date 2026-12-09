@@ -235,9 +235,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
       onPressed: () => unawaited(
-        PublicProfileRoute(username: event.host).push<void>(
-          context,
-        ),
+        PublicProfileRoute(username: event.host).push<void>(context),
       ),
       onFollowTap: () => unawaited(
         runAction(
@@ -709,9 +707,7 @@ class _Lineup extends StatelessWidget {
             followLabel: l10n.eventFollow,
             followingLabel: l10n.eventFollowing,
             onPressed: () => unawaited(
-              PublicProfileRoute(
-                username: person.username,
-              ).push<void>(context),
+              PublicProfileRoute(username: person.username).push<void>(context),
             ),
           ),
       ],

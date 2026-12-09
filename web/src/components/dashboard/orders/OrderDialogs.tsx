@@ -84,17 +84,17 @@ export function QuoteDialog({
               id={id}
               kind="currency"
               currency={currency}
-              aria-label="Quote amount"
+              aria-label={t("Quote amount")}
               placeholder="45,000"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
           )}
         </LineField>
-        <LineField label="Due date" helper="At least tomorrow">
+        <LineField label={t("Due date")} helper="At least tomorrow">
           {() => (
             <DateInput
-              aria-label="Due date"
+              aria-label={t("Due date")}
               value={dueAt}
               onChange={setDueAt}
               minDate={minDueDate()}
@@ -155,7 +155,7 @@ export function DeclineDialog({
           {() => (
             <Select
               variant="line"
-              aria-label="Decline reason"
+              aria-label={t("Decline reason")}
               placeholder={t("Why are you declining?")}
               options={DECLINE_REASONS}
               value={reason}
@@ -164,7 +164,7 @@ export function DeclineDialog({
           )}
         </LineField>
         <LineField
-          label="Note (optional)"
+          label={t("Note (optional)")}
           helper="The customer sees this with the reason."
         >
           {({ id, describedBy }) => (
@@ -227,11 +227,11 @@ export function ShipDialog({
           onSubmit({ tracking: tracking.trim() }).finally(() => setBusy(false));
         }}
       >
-        <LineField label="Tracking number (optional)">
+        <LineField label={t("Tracking number (optional)")}>
           {({ id }) => (
             <input
               id={id}
-              placeholder="GIG-0000-LAG"
+              placeholder={t("GIG-0000-LAG")}
               value={tracking}
               onChange={(e) => setTracking(e.target.value)}
               className={lineInputClass()}

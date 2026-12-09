@@ -2,6 +2,7 @@
 
 // Loading layouts that mirror the loaded Orders panes (Figma Web 06).
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 /** One skeleton block in the Figma skeleton grey, with the shared shimmer. */
 function Bone({ className }: { className?: string }) {
@@ -37,11 +38,12 @@ function CardBone({ widths }: { widths: [string, string, string] }) {
  * row padding, 8 px apart, on the card's own surface.
  */
 export function OrdersListSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       data-testid="orders-list-skeleton"
       className="flex flex-col md:gap-2"
     >
@@ -73,12 +75,13 @@ function LineBone({ line, bone }: { line: string; bone: string }) {
  * time lines), the last row with no connector.
  */
 export function OrderDetailSkeleton() {
+  const t = useT();
   const rows = 6;
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       data-testid="order-detail-skeleton"
       className="flex flex-col"
     >

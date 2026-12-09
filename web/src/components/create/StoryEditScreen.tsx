@@ -69,6 +69,7 @@ function Frame({
   children: ReactNode;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <RadixDialog.Root
       open
@@ -83,7 +84,7 @@ function Frame({
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
           <RadixDialog.Title className="sr-only">
-            Story Creator
+            {t("Story Creator")}
           </RadixDialog.Title>
           {children}
         </RadixDialog.Content>
@@ -184,7 +185,7 @@ export function StoryEditScreen({
             loop
             autoPlay
             playsInline
-            aria-label="Preview of your story"
+            aria-label={t("Preview of your story")}
             onLoadedData={() => setLoaded(true)}
             onError={() => setBroken(true)}
             className="absolute inset-0 size-full object-cover"
@@ -193,7 +194,7 @@ export function StoryEditScreen({
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
           <img
             src={media.previewUrl}
-            alt="Preview of your story"
+            alt={t("Preview of your story")}
             onLoad={() => setLoaded(true)}
             onError={() => setBroken(true)}
             className="absolute inset-0 size-full object-cover"
@@ -247,7 +248,7 @@ export function StoryEditScreen({
                   onClick={onTagLook}
                 />
               ) : null}
-              <Tool icon={Sparkles} label="Effects" disabled />
+              <Tool icon={Sparkles} label={t("Effects")} disabled />
               <Tool icon={MoreHorizontal} label={t("More")} disabled />
             </div>
 
@@ -255,7 +256,7 @@ export function StoryEditScreen({
               {typing ? (
                 <div className="flex w-full flex-col gap-1">
                   <label htmlFor="story-text" className="sr-only">
-                    Text on your story
+                    {t("Text on your story")}
                   </label>
                   <input
                     id="story-text"

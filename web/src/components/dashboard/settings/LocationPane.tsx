@@ -86,7 +86,7 @@ export function LocationPane() {
         <FormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load your location"
+          title={t("Couldn't load your location")}
           onRetry={() => void reload()}
         />
       ) : (
@@ -101,8 +101,9 @@ export function LocationPane() {
           }}
         >
           <p className="text-body-lg text-text-2">
-            Optional. Used to recommend designers near you; it is never shown on
-            your profile.
+            {t(
+              "Optional. Used to recommend designers near you; it is never shown on your profile.",
+            )}
           </p>
           <LineField label={t("City")}>
             {({ id }) => (
@@ -147,7 +148,7 @@ export function LocationPane() {
           </LineField>
           {saveError ? (
             <p role="alert" className="text-caption text-error">
-              Couldn&apos;t save your location. Try again.
+              {t("Couldn't save your location. Try again.")}
             </p>
           ) : null}
           <Button
@@ -157,7 +158,7 @@ export function LocationPane() {
             loading={saving}
             className="w-full"
           >
-            Save Location
+            {t("Save Location")}
           </Button>
         </form>
       )}

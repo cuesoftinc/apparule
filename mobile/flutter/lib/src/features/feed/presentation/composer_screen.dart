@@ -227,9 +227,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     try {
       final saved = await ref.read(modelsRepositoryProvider).setPostModelTags(
         postId,
-        <String>[
-          for (final model in _taggedModels) model.username,
-        ],
+        <String>[for (final model in _taggedModels) model.username],
       );
       ref
           .read(modelTagOverridesProvider.notifier)

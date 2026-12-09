@@ -142,7 +142,7 @@ export function BookingDialog({
           {mine.length > 0 ? (
             <div className="flex flex-col gap-1">
               <span className="text-micro font-semibold text-text">
-                Event (Optional)
+                {t("Event (Optional)")}
               </span>
               <Select
                 aria-label={t("Event")}
@@ -163,7 +163,7 @@ export function BookingDialog({
               kind="textarea"
               aria-label={t("Note")}
               maxLength={500}
-              placeholder="Tell them about the work"
+              placeholder={t("Tell them about the work")}
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
@@ -171,13 +171,13 @@ export function BookingDialog({
           {currency ? (
             <div className="flex flex-col gap-1">
               <span className="text-micro font-semibold text-text">
-                Rate Offer (Optional)
+                {t("Rate Offer (Optional)")}
               </span>
               <Input
                 kind="currency"
                 currency={currency}
                 inputMode="decimal"
-                aria-label="Rate offer"
+                aria-label={t("Rate offer")}
                 placeholder="0"
                 value={offer}
                 onChange={(event) => setOffer(event.target.value)}

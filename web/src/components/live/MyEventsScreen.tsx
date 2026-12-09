@@ -172,7 +172,7 @@ export function MyEventsScreen() {
         <PageToolbar className="max-md:px-4">
           <div
             role="group"
-            aria-label="Show events"
+            aria-label={t("Show events")}
             className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
           >
             {TABS.map((t) => (
@@ -193,7 +193,7 @@ export function MyEventsScreen() {
         <div className="px-4 pb-10 md:mt-6 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="my-events-skeleton">
-              <TileGrid label="Loading events">
+              <TileGrid label={t("Loading events")}>
                 {Array.from({ length: 6 }, (_, i) => (
                   <div role="listitem" key={i}>
                     <EventCardWithActionsSkeleton />
@@ -211,7 +211,7 @@ export function MyEventsScreen() {
                   : "error"
               }
               className="mt-16"
-              title="Couldn't load your events"
+              title={t("Couldn't load your events")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={mine.reload}

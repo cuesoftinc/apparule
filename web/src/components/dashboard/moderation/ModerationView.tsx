@@ -47,7 +47,7 @@ function ReportPaneHeader() {
     >
       <Link
         href={MODERATION_HOME}
-        aria-label="Back to reports"
+        aria-label={t("Back to reports")}
         className="absolute start-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-ms-4 min-[880px]:hidden"
       >
         <ChevronLeft size={24} aria-hidden />
@@ -60,6 +60,7 @@ function ReportPaneHeader() {
 }
 
 export function ModerationView() {
+  const t = useT();
   const { reports, loading, error, forbidden, reload, act } = useModeration();
   const { showToast } = useToasts();
   const router = useRouter();
@@ -97,14 +98,14 @@ export function ModerationView() {
     <StatePanel
       kind="denied"
       icon={Shield}
-      title="Moderation is for Apparule staff"
+      title={t("Moderation is for Apparule staff")}
       body="Sign in with a staff account to review reports."
       className={PHONE_PANEL}
     />
   ) : error ? (
     <StatePanel
       kind="error"
-      title="Couldn’t load the queue"
+      title={t("Couldn’t load the queue")}
       body="Check your connection and try again."
       actionLabel="Try Again"
       onAction={() => void reload()}
@@ -137,17 +138,17 @@ export function ModerationView() {
         )}
       >
         <PageHeader
-          title="Moderation"
+          title={t("Moderation")}
           back={{
             label: "Back",
             onBack: () => router.push("/dashboard/settings"),
           }}
         />
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
-          Open reports first, then the audit trail.
+          {t("Open reports first, then the audit trail.")}
         </p>
         {ready ? (
-          <PageToolbar label="Report lists">
+          <PageToolbar label={t("Report lists")}>
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />
           </PageToolbar>
         ) : loading ? (
@@ -168,7 +169,7 @@ export function ModerationView() {
           className="flex min-h-0 w-full flex-1 pb-28 md:pb-0 min-[880px]:mt-6 min-[880px]:gap-8"
         >
           <section
-            aria-label="Reports"
+            aria-label={t("Reports")}
             data-testid="moderation-list-pane"
             className={clsx(
               // The rows' 16 px inset bleeds past the content edge, so their

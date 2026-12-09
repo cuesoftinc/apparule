@@ -45,13 +45,13 @@ function Picker({
     <div data-testid="tag-models" className="flex flex-col gap-3">
       <Input
         kind="search"
-        aria-label="Search models"
-        placeholder="Search models"
+        aria-label={t("Search models")}
+        placeholder={t("Search models")}
         value={picker.query}
         onChange={(event) => picker.setQuery(event.target.value)}
       />
       {picker.picked.length > 0 ? (
-        <ul className="flex flex-wrap gap-2" aria-label="Tagged models">
+        <ul className="flex flex-wrap gap-2" aria-label={t("Tagged models")}>
           {picker.picked.map((m) => (
             <li key={m.person.username}>
               <Chip
@@ -64,18 +64,18 @@ function Picker({
         </ul>
       ) : null}
       <p className="text-micro text-text-2" data-testid="tag-count">
-        {picker.picked.length} of {MAX_MODEL_TAGS} tagged
+        {picker.picked.length} {t("of")} {MAX_MODEL_TAGS} {t("tagged")}
       </p>
       <div className="max-h-[320px] overflow-y-auto">
         {picker.searching && picker.results.length === 0 ? (
           <ResultRows />
         ) : picker.failed ? (
           <p role="alert" className="py-6 text-center text-body text-text-2">
-            Couldn&apos;t search models. Try again.
+            {t("Couldn't search models. Try again.")}
           </p>
         ) : picker.results.length === 0 ? (
           <p className="py-6 text-center text-body text-text-2">
-            No models match that search.
+            {t("No models match that search.")}
           </p>
         ) : (
           <ul>
@@ -195,7 +195,7 @@ export function TaggedModelsField({
         </button>
       </div>
       <p className="text-micro text-text-2">
-        Up to {MAX_MODEL_TAGS} models who wore this look.
+        {t("Up to")} {MAX_MODEL_TAGS} {t("models who wore this look.")}
       </p>
     </div>
   );

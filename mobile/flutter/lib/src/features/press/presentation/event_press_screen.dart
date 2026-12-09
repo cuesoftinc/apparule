@@ -32,14 +32,11 @@ class EventPressScreen extends ConsumerWidget {
     final requests = ref.watch(eventAccreditationsProvider(eventId));
 
     Future<void> decide(Accreditation request, {required bool approve}) async {
-      final ok = await runAction(
-        context,
-        () async {
-          await ref
-              .read(pressRepositoryProvider)
-              .decideAccreditation(request.id, approve: approve);
-        },
-      );
+      final ok = await runAction(context, () async {
+        await ref
+            .read(pressRepositoryProvider)
+            .decideAccreditation(request.id, approve: approve);
+      });
       if (ok) ref.invalidate(eventAccreditationsProvider(eventId));
     }
 
@@ -50,9 +47,8 @@ class EventPressScreen extends ConsumerWidget {
           AppFlatRow(
             icon: AppIcons.image,
             title: l10n.pressKitTitle,
-            onPressed: () => unawaited(
-              EventPressKitRoute(id: eventId).push<void>(context),
-            ),
+            onPressed: () =>
+                unawaited(EventPressKitRoute(id: eventId).push<void>(context)),
           ),
           AppSectionHead(l10n.pressAccreditationsTitle),
           switch (requests) {
@@ -95,17 +91,15 @@ class EventPressScreen extends ConsumerWidget {
                               Button(
                                 label: l10n.pressApprove,
                                 size: ButtonSize.sm,
-                                onPressed: () => unawaited(
-                                  decide(request, approve: true),
-                                ),
+                                onPressed: () =>
+                                    unawaited(decide(request, approve: true)),
                               ),
                               Button(
                                 label: l10n.pressDecline,
                                 kind: ButtonKind.tonal,
                                 size: ButtonSize.sm,
-                                onPressed: () => unawaited(
-                                  decide(request, approve: false),
-                                ),
+                                onPressed: () =>
+                                    unawaited(decide(request, approve: false)),
                               ),
                             ],
                           )
@@ -144,15 +138,11 @@ Future<void> requestPressPass(
     child: const _PassForm(),
   );
   if (note == null || !context.mounted) return;
-  final ok = await runAction(
-    context,
-    () async {
-      await ref
-          .read(pressRepositoryProvider)
-          .requestAccreditation(eventId, note: note);
-    },
-    failureText: context.l10n.pressRequestFailed,
-  );
+  final ok = await runAction(context, () async {
+    await ref
+        .read(pressRepositoryProvider)
+        .requestAccreditation(eventId, note: note);
+  }, failureText: context.l10n.pressRequestFailed);
   if (ok && context.mounted) {
     ref.invalidate(myAccreditationsProvider);
     showAppToast(

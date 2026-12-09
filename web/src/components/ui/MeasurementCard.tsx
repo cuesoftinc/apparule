@@ -9,6 +9,7 @@ import { Camera, Pencil } from "lucide-react";
 import { formatAgoPhrase, formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import type { MeasureUnit } from "./Input";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface MeasurementCardProps {
   name: string;
@@ -35,6 +36,7 @@ export function MeasurementCard({
   onClick,
   className,
 }: MeasurementCardProps) {
+  const t = useT();
   const lowConfidence = confidence !== null && confidence < 0.7;
   const SourceIcon = source === "scan" ? Camera : Pencil;
   return (
@@ -71,13 +73,13 @@ export function MeasurementCard({
           data-testid="low-confidence"
           className="flex h-5 w-fit items-center rounded-pill bg-warn/14 px-2 text-micro font-semibold text-warn-text"
         >
-          Low confidence · {confidence!.toFixed(2)}
+          {t("Low confidence ·")} {confidence!.toFixed(2)}
         </span>
       ) : null}
       {history && history.length > 1 ? <Sparkline values={history} /> : null}
       {updatedAt ? (
         <span className="mt-auto text-micro text-text-2">
-          Updated {formatAgoPhrase(updatedAt)}
+          {t("Updated")} {formatAgoPhrase(updatedAt)}
         </span>
       ) : null}
     </button>

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -79,7 +80,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
     final connected = mine?.connected ?? false;
     return AuthStepScaffold(
       header: AppHeader(
-        title: 'Cueprise Store',
+        title: context.l10n.copy060,
         backLabel: 'Back',
         onBack: () => context.pop(),
       ),
@@ -96,7 +97,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 AppTextField(
-                  label: 'Store API address',
+                  label: context.l10n.copy061,
                   controller: _api,
                   hintText: 'https://api.yourstore.com',
                   keyboardType: TextInputType.url,
@@ -104,7 +105,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 AppTextField(
-                  label: 'Storefront address (optional)',
+                  label: context.l10n.copy062,
                   controller: _front,
                   hintText: 'https://yourstore.com',
                   keyboardType: TextInputType.url,
@@ -125,7 +126,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
             ),
       actions: connected
           ? Button(
-              label: 'Disconnect Store',
+              label: context.l10n.copy063,
               expand: true,
               loading: _busy,
               onPressed: () => _run(() async {
@@ -134,7 +135,7 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
               }),
             )
           : Button(
-              label: 'Connect Store',
+              label: context.l10n.copy064,
               expand: true,
               loading: _busy,
               onPressed: () => _run(

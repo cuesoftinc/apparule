@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -648,11 +649,7 @@ class EventRepositoryFake implements EventRepository {
     for (final o in _orders.reversed)
       if (o.status == TicketOrderStatus.paid)
         for (final t in o.tickets)
-          MyTicket(
-            ticket: t,
-            order: _orderOf(o),
-            event: _summaryOf(o.eventId),
-          ),
+          MyTicket(ticket: t, order: _orderOf(o), event: _summaryOf(o.eventId)),
   ];
 
   @override

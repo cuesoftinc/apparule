@@ -88,11 +88,12 @@ function LineBone({ line, bone }: { line: string; bone: string }) {
  * with the actions under it, each at its loaded place.
  */
 function Skeleton({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       className="flex flex-col pt-8 md:pt-0 lg:grid lg:grid-cols-2 lg:gap-x-12"
     >
       <div className="flex min-w-0 flex-col">
@@ -197,7 +198,8 @@ function Status({
               {review.caption}
             </p>
             <p className="text-micro text-text-2">
-              Posted {postedLabel(review.created_at)} · Hidden until reviewed
+              {t("Posted")} {postedLabel(review.created_at)}{" "}
+              {t("· Hidden until reviewed")}
             </p>
           </div>
         </div>
@@ -217,7 +219,7 @@ function Status({
           ))}
         </div>
         <p className="pt-2.5 text-caption text-text-2">
-          Step {review.step} of {review.steps} · {stage}
+          {t("Step")} {review.step} {t("of")} {review.steps} · {stage}
         </p>
       </div>
       <div className="flex min-w-0 flex-col">
@@ -275,7 +277,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
           <PageState className={PHONE_STATE}>
             <StatePanel
               kind="denied"
-              title="You can’t view this review"
+              title={t("You can’t view this review")}
               body="Only the person who posted it can see its review status."
               actionLabel="Back to Profile"
               actionKind="tonal"

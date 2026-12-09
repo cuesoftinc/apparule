@@ -75,7 +75,7 @@ export function PortfolioViewer({
               {item?.title}
             </p>
             <span className="tnum text-caption" data-testid="viewer-count">
-              {at + 1} of {items.length}
+              {at + 1} {t("of")} {items.length}
             </span>
             <RadixDialog.Close aria-label={t("Close")} className={ROUND}>
               <X size={22} aria-hidden />
@@ -84,7 +84,7 @@ export function PortfolioViewer({
           <div className="pointer-events-none absolute inset-y-0 inset-x-0 flex items-center justify-between px-3">
             <button
               type="button"
-              aria-label="Previous picture"
+              aria-label={t("Previous picture")}
               disabled={at === 0}
               onClick={() => onIndexChange(at - 1)}
               className={`pointer-events-auto ${ROUND}`}
@@ -93,7 +93,7 @@ export function PortfolioViewer({
             </button>
             <button
               type="button"
-              aria-label="Next picture"
+              aria-label={t("Next picture")}
               disabled={at >= items.length - 1}
               onClick={() => onIndexChange(at + 1)}
               className={`pointer-events-auto ${ROUND}`}

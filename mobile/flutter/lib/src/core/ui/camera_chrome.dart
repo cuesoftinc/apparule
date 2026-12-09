@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
@@ -293,7 +294,7 @@ class CameraChrome extends StatelessWidget {
       child: AppTapArea(
         onPressed: onGallery,
         radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: 'Gallery',
+        semanticLabel: context.l10n.storyGalleryLabel,
         builder: (context, state) => SizedBox.square(
           dimension: 48,
           child: galleryImage == null
@@ -313,7 +314,7 @@ class CameraChrome extends StatelessWidget {
       child: AppTapArea(
         onPressed: onFlip,
         radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: 'Flip camera',
+        semanticLabel: context.l10n.goLiveFlip,
         builder: (context, state) => SizedBox.square(
           dimension: 48,
           child: Icon(AppIcons.flip, size: 22, color: colors.textOnMedia),

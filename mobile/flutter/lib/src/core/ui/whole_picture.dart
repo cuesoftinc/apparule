@@ -8,12 +8,8 @@ import 'package:material_ui/material_ui.dart';
 /// tall garment keeps its head and its hem in a wide box and the box still
 /// reads as one picture from edge to edge.
 class WholePicture extends StatelessWidget {
-  const WholePicture({
-    required this.image,
-    this.child,
-    this.aspect,
-    super.key,
-  }) : assert(child == null || aspect != null, 'a child needs its aspect');
+  const WholePicture({required this.image, this.child, this.aspect, super.key})
+    : assert(child == null || aspect != null, 'a child needs its aspect');
 
   /// The photo: the fill behind, and the middle when there is no [child].
   final ImageProvider image;

@@ -2,6 +2,7 @@
 
 // Loading skeletons of the console: bones in the loaded layout.
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 const BONE = "animate-pulse rounded-card bg-border motion-reduce:animate-none";
 
@@ -66,11 +67,12 @@ export function CampaignRowsSkeleton() {
  * the chips.
  */
 export function ManagerListSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading campaigns"
+      aria-label={t("Loading campaigns")}
       className="flex flex-col"
     >
       <StatTilesSkeleton className="md:px-0" />
@@ -92,11 +94,12 @@ export function ManagerListSkeleton() {
  * figures, Reach per Day with its chart, Details, then two actions.
  */
 export function CampaignDetailSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading campaign"
+      aria-label={t("Loading campaign")}
       data-testid="campaign-detail-skeleton"
       className="flex flex-1 flex-col min-[880px]:min-h-0"
     >
@@ -134,11 +137,12 @@ export function CampaignDetailSkeleton() {
 }
 
 export function ReviewSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Checking your ad"
+      aria-label={t("Checking your ad")}
       className="flex flex-col gap-5"
     >
       <div className="flex items-center gap-3">
@@ -161,11 +165,12 @@ export function ReviewSkeleton() {
 }
 
 export function FormSkeleton({ rows = 4 }: { rows?: number }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       className="flex flex-col gap-6"
     >
       {Array.from({ length: rows }, (_, i) => (
@@ -194,11 +199,12 @@ export function ReceiptChipsSkeleton() {
  * list under 1024, the table with its heading line from 1024.
  */
 export function ReceiptsSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading receipts"
+      aria-label={t("Loading receipts")}
       data-testid="receipts-skeleton"
       className="flex flex-col"
     >

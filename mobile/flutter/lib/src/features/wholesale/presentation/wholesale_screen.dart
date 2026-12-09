@@ -66,15 +66,11 @@ class _Collection extends ConsumerWidget {
     );
     if (draft == null || !context.mounted) return;
     Inquiry? made;
-    final ok = await runAction(
-      context,
-      () async {
-        made = await ref
-            .read(wholesaleRepositoryProvider)
-            .startInquiry(username, subject: draft.$1, message: draft.$2);
-      },
-      failureText: l10n.inquirySendFailed,
-    );
+    final ok = await runAction(context, () async {
+      made = await ref
+          .read(wholesaleRepositoryProvider)
+          .startInquiry(username, subject: draft.$1, message: draft.$2);
+    }, failureText: l10n.inquirySendFailed);
     if (!context.mounted || !ok) return;
     ref.invalidate(inquiriesProvider);
     showAppToast(context, l10n.inquirySentToast, kind: ToastKind.success);
@@ -183,10 +179,9 @@ class _InquiryFormState extends State<InquiryForm> {
             onPressed:
                 _subject.text.trim().isEmpty || _message.text.trim().isEmpty
                 ? null
-                : () => Navigator.of(context).pop((
-                    _subject.text.trim(),
-                    _message.text.trim(),
-                  )),
+                : () => Navigator.of(
+                    context,
+                  ).pop((_subject.text.trim(), _message.text.trim())),
           ),
         ),
       ],

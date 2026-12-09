@@ -15,6 +15,7 @@ import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
 import { DialogAction } from "./DialogAction";
 import { HeightField, UnitSwitch, WeightField } from "./fields";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 interface HeightFormProps {
   system: UnitSystem;
@@ -114,6 +115,7 @@ export function HeightStepDialog({
   initialCm: number | null;
   onContinue: (cm: number, weightKg: number | null) => void;
 }) {
+  const t = useT();
   return (
     <VaultDialog
       open={open}
@@ -123,7 +125,9 @@ export function HeightStepDialog({
       size="sm"
       testId="height-step-dialog"
     >
-      <p className="px-4 pt-1 text-caption text-text-2">Step 1 of 2 · Height</p>
+      <p className="px-4 pt-1 text-caption text-text-2">
+        {t("Step 1 of 2 · Height")}
+      </p>
       <HeightForm
         system={system}
         onSystemChange={onSystemChange}
@@ -157,11 +161,12 @@ export function EditHeightDialog({
   initialCm: number | null;
   onSave: (cm: number) => void;
 }) {
+  const t = useT();
   return (
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Edit Height"
+      title={t("Edit Height")}
       size="sm"
       testId="edit-height-dialog"
     >

@@ -157,7 +157,7 @@ export function InboxPane({
 
   return (
     <section
-      aria-label="Conversations"
+      aria-label={t("Conversations")}
       data-testid="inbox-pane"
       className={clsx(
         "flex min-h-0 flex-1 flex-col pt-6",
@@ -177,7 +177,7 @@ export function InboxPane({
               className="h-11 w-40 rounded-card"
               onClick={() => router.push("/dashboard/explore")}
             >
-              Find People
+              {t("Find People")}
             </Button>
           }
         />
@@ -192,7 +192,7 @@ export function InboxPane({
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
                 placeholder={unreadOnly ? "Search unread messages" : "Search"}
-                aria-label="Search messages"
+                aria-label={t("Search messages")}
                 autoComplete="off"
                 enterKeyHint="search"
                 className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
@@ -218,7 +218,7 @@ export function InboxPane({
             </div>
             <div
               role="tablist"
-              aria-label="Folder"
+              aria-label={t("Folder")}
               className="flex h-11 items-center"
             >
               {(["primary", "requests"] as const).map((f) => (
@@ -252,7 +252,7 @@ export function InboxPane({
             {loading ? (
               <div
                 role="status"
-                aria-label="Loading messages"
+                aria-label={t("Loading messages")}
                 className="flex flex-col"
               >
                 {Array.from({ length: 8 }, (_, i) => (
@@ -333,7 +333,7 @@ export function InboxPane({
                 {hasMore ? (
                   <div className="flex justify-center p-3">
                     <Button kind="tonal" size="sm" onClick={onLoadMore}>
-                      Show More
+                      {t("Show More")}
                     </Button>
                   </div>
                 ) : null}
@@ -369,7 +369,7 @@ export function NoChatSelected({
       <StateBlock
         heading="h2"
         icon={<MessagesSquare size={28} aria-hidden />}
-        title="Your messages"
+        title={t("Your messages")}
         body="Pick a conversation or start a new one."
         action={
           <Button

@@ -156,7 +156,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             {order.target_date ? (
               <SettingsRow
                 icon={CalendarDays}
-                title="Needed by"
+                title={t("Needed by")}
                 subtitle={format(new Date(order.target_date), "MMM d, yyyy")}
               />
             ) : null}
@@ -180,10 +180,10 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         ) : null}
         {order.tracking ? (
           <>
-            <PaneSection bled>Tracking</PaneSection>
+            <PaneSection bled>{t("Tracking")}</PaneSection>
             <SettingsRow
               icon={Truck}
-              title="Tracking number"
+              title={t("Tracking number")}
               subtitle={order.tracking}
             />
           </>
@@ -196,10 +196,10 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         ) : null}
         {dispute ? (
           <>
-            <PaneSection bled>Dispute</PaneSection>
+            <PaneSection bled>{t("Dispute")}</PaneSection>
             <SettingsRow
               icon={AlertCircle}
-              title="Dispute"
+              title={t("Dispute")}
               subtitle={dispute}
             />
           </>

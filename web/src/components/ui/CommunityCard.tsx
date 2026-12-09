@@ -8,6 +8,7 @@
 import clsx from "clsx";
 import { DiscordMark } from "@/components/icons/DiscordMark";
 import { Button } from "./Button";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CommunityCardProps {
   /** Live member count fetched at runtime; null renders the neutral line. */
@@ -21,6 +22,7 @@ export function CommunityCard({
   discordHref = "https://discord.gg/CDfZxxrxbb",
   className,
 }: CommunityCardProps) {
+  const t = useT();
   return (
     <div
       className={clsx(
@@ -34,18 +36,18 @@ export function CommunityCard({
       <DiscordMark size={32} className="shrink-0 text-[#5865F2]" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-body-lg font-semibold text-text">
-          Join the apparule Discord
+          {t("Join the apparule Discord")}
         </p>
         <p
           data-testid="member-badge"
           className="truncate text-body text-text-2"
         >
           {memberCount === null ? (
-            <>Fit checks &amp; dev chat, daily</>
+            <>{t("Fit checks & dev chat, daily")}</>
           ) : (
             <>
               <span className="tnum">
-                {memberCount.toLocaleString("en-NG")} members
+                {memberCount.toLocaleString("en-NG")} {t("members")}
               </span>
               {" · fit checks & dev chat, daily"}
             </>
@@ -55,11 +57,11 @@ export function CommunityCard({
       <Button
         kind="gradient-primary"
         size="sm"
-        aria-label="Join Discord"
+        aria-label={t("Join Discord")}
         className="shrink-0"
         onClick={() => window.open(discordHref, "_blank", "noreferrer")}
       >
-        Join
+        {t("Join")}
       </Button>
     </div>
   );

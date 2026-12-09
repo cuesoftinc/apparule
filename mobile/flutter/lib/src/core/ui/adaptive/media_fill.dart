@@ -76,13 +76,8 @@ class RenderMediaFill extends RenderBox
     final media = firstChild!;
     final content = childAfter(media)!
       ..layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-    final mediaHeight = math.max(
-      _minMedia,
-      _viewport - content.size.height,
-    );
-    media.layout(
-      BoxConstraints.tightFor(width: width, height: mediaHeight),
-    );
+    final mediaHeight = math.max(_minMedia, _viewport - content.size.height);
+    media.layout(BoxConstraints.tightFor(width: width, height: mediaHeight));
     (content.parentData! as _FillParentData).offset = Offset(0, mediaHeight);
     size = constraints.constrain(
       Size(width, mediaHeight + content.size.height),

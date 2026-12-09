@@ -112,7 +112,9 @@ export function SettingsList({
         {waitingForParent(parentConsent) ? (
           <div className="px-4 pb-2">
             <Banner tone="warn">
-              Your parent or guardian needs to approve your account first.
+              {t(
+                "Your parent or guardian needs to approve your account first.",
+              )}
             </Banner>
           </div>
         ) : null}

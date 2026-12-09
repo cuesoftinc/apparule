@@ -522,10 +522,9 @@ class _WideTryOnFrame extends StatelessWidget {
               ),
               child: bottom,
             );
-      final bottomRoom = MediaQuery.paddingOf(context).bottom.clamp(
-        AppSpaceTokens.s24,
-        double.infinity,
-      );
+      final bottomRoom = MediaQuery.paddingOf(
+        context,
+      ).bottom.clamp(AppSpaceTokens.s24, double.infinity);
       if (landscape) {
         // Landscape: the header across the page as on the other split
         // pages; under it the stage fills the height at the left, and the
@@ -916,9 +915,7 @@ class _FitSummary extends StatelessWidget {
                     look.sizeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: typography.label.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: typography.label.copyWith(color: colors.textPrimary),
                   ),
                 ),
               ),

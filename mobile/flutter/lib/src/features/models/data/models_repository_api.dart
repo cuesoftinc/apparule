@@ -155,10 +155,7 @@ class ModelsRepositoryApi implements ModelsRepository {
     () async => <ModelBooking>[
       for (final json in await _all(
         '/api/v1/me/bookings',
-        query: <String, Object?>{
-          'as': side.name,
-          'state': ?state?.name,
-        },
+        query: <String, Object?>{'as': side.name, 'state': ?state?.name},
       ))
         bookingFromJson(json),
     ],

@@ -250,7 +250,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
           >
             {people.loading && rows.length === 0 ? (
               <p role="status" className="px-1 py-3 text-body text-text-2">
-                Loading people…
+                {t("Loading people…")}
               </p>
             ) : rows.length === 0 ? (
               <p className="px-1 py-3 text-body text-text-2">
@@ -269,7 +269,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
                     <p className={SECTION}>
                       {searching ? "Results" : "People You Follow"}
                     </p>
-                    <ul aria-label="People">{others.map(row)}</ul>
+                    <ul aria-label={t("People")}>{others.map(row)}</ul>
                   </>
                 ) : null}
               </>
@@ -278,7 +278,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
           {picked.length === 0 ? (
             <div
               role="menu"
-              aria-label="Share outside the app"
+              aria-label={t("Share outside the app")}
               className="mt-1 border-t border-border pt-1"
             >
               <button
@@ -325,7 +325,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
               </div>
               {status === "failed" ? (
                 <p role="alert" className="text-caption text-error">
-                  Couldn’t send to everyone. Try again.
+                  {t("Couldn’t send to everyone. Try again.")}
                 </p>
               ) : null}
               <Button

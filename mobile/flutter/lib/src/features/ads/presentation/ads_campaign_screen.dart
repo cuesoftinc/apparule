@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -82,7 +83,7 @@ class AdsCampaignScreen extends ConsumerWidget {
       backLabel: AdsText.back,
       headerAction: live
           ? AppHeaderAction(
-              label: 'End',
+              label: context.l10n.broadcastEnd,
               onPressed: () => AdEndRoute(id: id).push<void>(context),
             )
           : null,
@@ -282,7 +283,7 @@ class _Body extends ConsumerWidget {
     final chart = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: DailyChart(
-        title: 'Reach per Day',
+        title: context.l10n.copy011,
         caption: hasData
             ? '${_weekday(day)} ${formatDayMonth(day)} · '
                   '${formatCount(values[selected])} people'
@@ -316,7 +317,7 @@ class _Body extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: AppInfoRow(
           icon: AppIcons.megaphone,
-          title: 'Placement',
+          title: context.l10n.copy012,
           detail: placementsText(c.placements),
         ),
       ),
@@ -325,7 +326,7 @@ class _Body extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: AppInfoRow(
             icon: AppIcons.calendar,
-            title: 'Dates',
+            title: context.l10n.copy013,
             detail: campaignDates(c),
           ),
         ),
@@ -340,7 +341,7 @@ class _Body extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: AppBannerRow(
               icon: AppIcons.alert,
-              title: 'Your ad is paused',
+              title: context.l10n.copy014,
               message: _pausedLine(c),
               tone: BannerTone.warn,
             ),
@@ -375,24 +376,24 @@ class _Body extends ConsumerWidget {
                       children: <Widget>[
                         Expanded(
                           child: AppStat(
-                            label: 'Reached',
+                            label: context.l10n.copy015,
                             value: formatCount(report?.reach ?? 0),
                           ),
                         ),
                         Expanded(
                           child: AppStat(
-                            label: 'Clicks',
+                            label: context.l10n.copy016,
                             value: formatCount(report?.clicks ?? 0),
                           ),
                         ),
                         Expanded(
                           child: c.postId == null
                               ? AppStat(
-                                  label: 'Impressions',
+                                  label: context.l10n.copy017,
                                   value: formatCount(report?.impressions ?? 0),
                                 )
                               : AppStat(
-                                  label: 'Saves',
+                                  label: context.l10n.copy018,
                                   value: formatCount(report?.saves ?? 0),
                                 ),
                         ),
@@ -442,24 +443,24 @@ class _Body extends ConsumerWidget {
                       children: <Widget>[
                         Expanded(
                           child: AppStat(
-                            label: 'Reached',
+                            label: context.l10n.copy015,
                             value: formatCount(report?.reach ?? 0),
                           ),
                         ),
                         Expanded(
                           child: AppStat(
-                            label: 'Clicks',
+                            label: context.l10n.copy016,
                             value: formatCount(report?.clicks ?? 0),
                           ),
                         ),
                         Expanded(
                           child: c.postId == null
                               ? AppStat(
-                                  label: 'Impressions',
+                                  label: context.l10n.copy017,
                                   value: formatCount(report?.impressions ?? 0),
                                 )
                               : AppStat(
-                                  label: 'Saves',
+                                  label: context.l10n.copy018,
                                   value: formatCount(report?.saves ?? 0),
                                 ),
                         ),

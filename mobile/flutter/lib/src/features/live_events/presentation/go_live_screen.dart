@@ -418,11 +418,7 @@ class _Preview extends StatelessWidget {
                 color: colors.glassPill,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                AppIcons.flip,
-                size: 18,
-                color: colors.textOnMedia,
-              ),
+              child: Icon(AppIcons.flip, size: 18, color: colors.textOnMedia),
             ),
           ),
         ),

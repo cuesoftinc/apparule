@@ -215,11 +215,7 @@ class _Loaded extends StatelessWidget {
             onPressed: onOpen,
           )
         else
-          Button(
-            label: l10n.connectDone,
-            expand: true,
-            onPressed: onDone,
-          ),
+          Button(label: l10n.connectDone, expand: true, onPressed: onDone),
       ],
     );
   }

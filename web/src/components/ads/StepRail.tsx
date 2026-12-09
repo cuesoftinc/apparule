@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/i18n/I18nProvider";
 
 export const AD_STEPS = [
   {
@@ -46,8 +47,9 @@ export function StepRail({
   /** The furthest step a link may open. */
   reachable: number;
 }) {
+  const t = useT();
   return (
-    <nav aria-label="New campaign steps">
+    <nav aria-label={t("New campaign steps")}>
       <ol className="flex flex-col gap-1">
         {AD_STEPS.map((step, i) => {
           const done = i < current;

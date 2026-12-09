@@ -153,6 +153,7 @@ function HistoryRow({
   system: "metric" | "imperial";
   onDelete: () => void;
 }) {
+  const t = useT();
   const body = bodyLine(session, system);
   const note = accuracyNote(session);
   return (
@@ -165,7 +166,7 @@ function HistoryRow({
           {DATE.format(new Date(session.created_at))} · {sourceLabel(session)}
         </span>
         <span className="text-micro text-text-2">
-          {session.measurements.length} measures
+          {session.measurements.length} {t("measures")}
           {body ? ` · ${body}` : ""}
           {session.status === "pending_save" ? " · not saved" : ""}
         </span>
@@ -189,13 +190,14 @@ function HistoryRow({
 
 /** The loading frame: the loaded page's profile card, measures rows and history. */
 export function ClientDetailSkeleton() {
+  const t = useT();
   return (
     <div
       aria-busy="true"
       data-testid="client-loading"
       className="grid gap-x-9 gap-y-6 px-4 md:px-0 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]"
     >
-      <span className="sr-only">Loading the client</span>
+      <span className="sr-only">{t("Loading the client")}</span>
       <div aria-hidden className="flex flex-col gap-6">
         <div className="flex items-center gap-4 rounded-card border border-border p-4">
           <SkeletonBlock className="size-14 shrink-0 rounded-pill" />
@@ -253,7 +255,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   if (client.loading) {
     return (
       <AppPage>
-        <PageHeader title="Client" back={back} />
+        <PageHeader title={t("Client")} back={back} />
         <PageBody>
           <ClientDetailSkeleton />
         </PageBody>
@@ -263,7 +265,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   if (client.error || !detail) {
     return (
       <AppPage className="px-4">
-        <PageHeader title="Client" back={back} />
+        <PageHeader title={t("Client")} back={back} />
         <PageState>
           <ErrorState
             title={t("Couldn’t load this client")}
@@ -342,7 +344,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           onOpenChange={(open) => {
             if (!open) setDismissedId(pending.id);
           }}
-          title="Save These Measurements?"
+          title={t("Save These Measurements?")}
           size="sm"
           testId="client-capture-review"
         >
@@ -417,8 +419,10 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         testId="client-delete-dialog"
       >
         <p className="p-4 text-body text-text-2">
-          {detail.name} and every measurement you took for them are deleted.
-          Their own Apparule account is not touched.
+          {detail.name}{" "}
+          {t(
+            "and every measurement you took for them are deleted. Their own Apparule account is not touched.",
+          )}
         </p>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
           <DialogAction kind="secondary" onClick={() => setCard(null)}>
@@ -551,18 +555,18 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               className="max-[899px]:order-2"
               title={t("Measurements")}
               actions={
-                <div role="group" aria-label="Unit" className="flex gap-1">
+                <div role="group" aria-label={t("Unit")} className="flex gap-1">
                   <Pill
                     selected={units.system === "imperial"}
                     onClick={() => units.setSystem("imperial")}
-                    label="Inches"
+                    label={t("Inches")}
                   >
                     {t("in")}
                   </Pill>
                   <Pill
                     selected={units.system === "metric"}
                     onClick={() => units.setSystem("metric")}
-                    label="Centimetres"
+                    label={t("Centimetres")}
                   >
                     {t("cm")}
                   </Pill>

@@ -264,14 +264,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (mine) {
       final boost = await Sheet.show<bool>(
         context,
-        title: 'Reel Options',
+        title: context.l10n.copy065,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Builder(
               builder: (sheet) => MenuItem(
                 icon: AppIcons.megaphone,
-                label: 'Boost Reel',
+                label: context.l10n.copy066,
                 onPressed: () => Navigator.of(sheet).pop(true),
               ),
             ),

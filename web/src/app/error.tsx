@@ -31,14 +31,14 @@ export default function ErrorPage({
         {t("Something went wrong")}
       </h1>
       <p className="max-w-sm text-body text-text-2">
-        An unexpected error interrupted this screen — your data is safe.
+        {t("An unexpected error interrupted this screen — your data is safe.")}
       </p>
       <div className="flex items-center gap-2">
         <Button kind="gradient-primary" onClick={() => reset()}>
           {t("Try Again")}
         </Button>
         <AppHomeLink className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card border border-border bg-bg-elev px-4 text-[15px] font-bold text-text transition-[background-color,transform] duration-120 ease-standard hover:bg-hover active:scale-[0.98] active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100">
-          Back Home
+          {t("Back Home")}
         </AppHomeLink>
       </div>
     </main>

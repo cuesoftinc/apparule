@@ -306,7 +306,7 @@ export function VaultView({
         <PageState>
           {vault.error ? (
             <ErrorState
-              title="Couldn’t load your vault"
+              title={t("Couldn’t load your vault")}
               onRetry={() => void vault.reload()}
             />
           ) : (

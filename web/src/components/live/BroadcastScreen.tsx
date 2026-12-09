@@ -72,7 +72,7 @@ export function BroadcastScreen({ id }: { id: string }) {
   if (state.phase === "ended") return <EndedRedirect to={summary} />;
 
   return (
-    <RoomDialog label="Your live" onClose={() => setConfirming(true)}>
+    <RoomDialog label={t("Your live")} onClose={() => setConfirming(true)}>
       <RoomCard loading={state.phase === "loading" || !stream}>
         {state.phase === "loading" || !stream ? (
           <div data-testid="broadcast-connecting" aria-busy="true">
@@ -85,7 +85,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             </div>
             {state.phase === "error" ? (
               <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
-                <RoomBanner>Couldn&rsquo;t reach your live</RoomBanner>
+                <RoomBanner>{t("Couldn’t reach your live")}</RoomBanner>
                 <Button
                   kind="tonal"
                   size="sm"
@@ -116,10 +116,12 @@ export function BroadcastScreen({ id }: { id: string }) {
               <ViewerCount count={stream.viewers} plain className="px-0" />
             </div>
             {state.reconnecting ? (
-              <RoomBanner>Reconnecting… your connection is weak</RoomBanner>
+              <RoomBanner>
+                {t("Reconnecting… your connection is weak")}
+              </RoomBanner>
             ) : null}
             <ul
-              aria-label="Reactions"
+              aria-label={t("Reactions")}
               className="absolute end-4 top-[168px] z-20 flex flex-col gap-2"
             >
               {REACTIONS.map((r) => (
@@ -152,7 +154,7 @@ export function BroadcastScreen({ id }: { id: string }) {
             )}
             <div
               role="toolbar"
-              aria-label="Broadcast controls"
+              aria-label={t("Broadcast controls")}
               className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
             >
               <button
@@ -208,16 +210,17 @@ export function BroadcastScreen({ id }: { id: string }) {
       <Sheet
         open={confirming}
         onOpenChange={setConfirming}
-        title="End Your Live?"
+        title={t("End Your Live?")}
         centered
       >
         <p className="text-body text-text-2">
-          Your live stops for everyone watching. You can post the recording as a
-          Reel afterwards.
+          {t(
+            "Your live stops for everyone watching. You can post the recording as a Reel afterwards.",
+          )}
         </p>
         {endFailed ? (
           <p role="alert" className="mt-2 text-caption text-error">
-            Couldn&rsquo;t end your live. Try again.
+            {t("Couldn’t end your live. Try again.")}
           </p>
         ) : null}
         <div className="mt-4 flex flex-col gap-2">

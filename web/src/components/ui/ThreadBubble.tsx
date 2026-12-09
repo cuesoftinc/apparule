@@ -8,6 +8,7 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { formatDateTimeUtc, formatTimeUtc, isSameUtcDay } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ThreadBubbleContent = "text" | "image" | "typing";
 export type ThreadBubbleState = "sending" | "sent" | "failed";
@@ -34,6 +35,7 @@ export function ThreadBubble({
   onRetry,
   className,
 }: ThreadBubbleProps) {
+  const t = useT();
   const sent = side === "sent";
   // B3 frame: bare "HH:mm" under each bubble; messages from an earlier day
   // prefix the date (the OrderTimelineRow idiom) so times stay meaningful.
@@ -66,7 +68,7 @@ export function ThreadBubble({
         {content === "typing" ? (
           <span
             data-testid="typing-dots"
-            aria-label="responding…"
+            aria-label={t("responding…")}
             className="flex items-center gap-1 py-1"
           >
             {[0, 1, 2].map((i) => (
@@ -112,7 +114,7 @@ export function ThreadBubble({
           onClick={onRetry}
           className="mt-1 text-micro font-semibold text-error"
         >
-          Failed — tap to retry
+          {t("Failed — tap to retry")}
         </button>
       ) : null}
     </div>

@@ -77,6 +77,7 @@ extension PumpApp on WidgetTester {
     PersistenceService? persistenceService,
     ThemeMode themeMode = ThemeMode.light,
     bool reducedMotion = false,
+    Locale? locale,
   }) {
     if (reducedMotion) disableTestAnimations(this);
     return pumpWidget(
@@ -119,6 +120,7 @@ extension PumpApp on WidgetTester {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: themeMode,
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           // Bare core/ui modules use ink responses; the transparent

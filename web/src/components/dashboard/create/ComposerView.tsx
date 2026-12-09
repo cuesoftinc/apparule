@@ -62,8 +62,9 @@ function ComposerHeader({ rules = true }: { rules?: boolean }) {
       <PageHeader title={t("Post an Outfit")} hideOnPhone />
       {rules ? (
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
-          Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted
-          as Reels.
+          {t(
+            "Up to 10 photos, JPEG, PNG or WebP under 10 MB each. Videos are posted as Reels.",
+          )}
         </p>
       ) : null}
     </>
@@ -156,7 +157,7 @@ export function ComposerView() {
             kind="locked"
             icon={Hanger}
             state="designer-upsell"
-            title="Become a designer"
+            title={t("Become a designer")}
             body="Post outfits, take requests made to measure and get paid in Apparule."
             actionLabel="Become a Designer"
             actionHref="/dashboard/designer/onboarding"
@@ -185,13 +186,15 @@ export function ComposerView() {
             actionLabel="Finish Verification"
             onAction={() => router.push("/dashboard/designer/onboarding")}
           >
-            You can publish now, but posts won&apos;t accept requests until your
-            payout account is verified.
+            {t(
+              "You can publish now, but posts won't accept requests until your payout account is verified.",
+            )}
           </Banner>
         ) : !paid ? (
           <Banner tone="info">
-            Payouts aren&apos;t available on this account, so its looks
-            don&apos;t take requests.
+            {t(
+              "Payouts aren't available on this account, so its looks don't take requests.",
+            )}
           </Banner>
         ) : null}
 
@@ -249,7 +252,7 @@ export function ComposerView() {
                 data-field-label=""
                 className="text-micro font-semibold text-text"
               >
-                Style Tags
+                {t("Style Tags")}
               </h2>
               <ul
                 className="flex flex-wrap gap-2"
@@ -283,7 +286,7 @@ export function ComposerView() {
             </div>
 
             <LineInput
-              label="Base Price"
+              label={t("Base Price")}
               prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
               placeholder="0"
@@ -299,14 +302,14 @@ export function ComposerView() {
                   )
                 ) : (
                   <span data-testid="price-needs-country">
-                    Add your country in{" "}
+                    {t("Add your country in")}{" "}
                     <Link
                       href="/dashboard/settings/location"
                       className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
                     >
                       {t("Profile Location")}
                     </Link>{" "}
-                    to price a look in your own currency.
+                    {t("to price a look in your own currency.")}
                     {paid ? " Until then, each request is quoted." : null}
                   </span>
                 )
@@ -321,14 +324,14 @@ export function ComposerView() {
                 <User size={24} className="shrink-0 text-text" aria-hidden />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id="quote-title" className="text-body text-text">
-                    Quote on Request
+                    {t("Quote on Request")}
                   </span>
                   <span className="text-micro text-text-2">
-                    Hide the price and quote each request
+                    {t("Hide the price and quote each request")}
                   </span>
                 </div>
                 <Switch
-                  aria-label="Quote on Request"
+                  aria-label={t("Quote on Request")}
                   checked={details.quote}
                   onCheckedChange={(quote) => update({ quote })}
                   className="cursor-pointer"
@@ -343,7 +346,7 @@ export function ComposerView() {
             />
 
             <LineInput
-              label="Turnaround"
+              label={t("Turnaround")}
               suffix="days"
               inputMode="numeric"
               value={details.turnaround}
@@ -353,13 +356,13 @@ export function ComposerView() {
               maxLength={3}
             />
             <LineInput
-              label="Fabric Notes"
+              label={t("Fabric Notes")}
               value={details.fabricNotes}
               maxLength={FABRIC_MAX}
               onChange={(event) => update({ fabricNotes: event.target.value })}
             />
             <LineInput
-              label="Alt Text"
+              label={t("Alt Text")}
               value={details.altText}
               onChange={(event) => update({ altText: event.target.value })}
               helper="Describes the photos for people using screen readers."
@@ -390,7 +393,7 @@ export function ComposerView() {
                 disabled={!composer.canPublish || uploading}
                 data-testid="composer-publish"
               >
-                Publish
+                {t("Publish")}
               </Button>
             </div>
           </div>
@@ -409,7 +412,7 @@ export function ComposerView() {
         onOpenChange={(open) => {
           if (!open) composer.cancelPublish();
         }}
-        title="Publishing"
+        title={t("Publishing")}
         width="sm"
         testId="publish-dialog"
         busy
@@ -430,7 +433,7 @@ export function ComposerView() {
         onOpenChange={(open) => {
           if (!open) composer.closeRefusal();
         }}
-        title="Not Accepted"
+        title={t("Not Accepted")}
         width="sm"
         testId="not-accepted-dialog"
       >

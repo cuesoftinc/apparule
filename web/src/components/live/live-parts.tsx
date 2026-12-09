@@ -110,10 +110,12 @@ const PILL =
 
 /** The red Live badge. */
 export function LiveBadge({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span className={clsx(PILL, "bg-live", className)}>
       <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-      LIVE
+
+      {t("LIVE")}
     </span>
   );
 }
@@ -238,9 +240,10 @@ export function LiveTileSkeleton() {
 
 /** The tile grid while it loads: the same grid, a first screen of tile shapes. */
 export function TileGridSkeleton({ count = 6 }: { count?: number }) {
+  const t = useT();
   return (
     <div aria-hidden data-testid="tile-grid-skeleton">
-      <TileGrid label="Loading">
+      <TileGrid label={t("Loading")}>
         {Array.from({ length: count }, (_, i) => (
           <div role="listitem" key={i}>
             <LiveTileSkeleton />
@@ -344,6 +347,7 @@ export function EventCard({
   selected?: boolean;
   actions?: ReactNode;
 }) {
+  const t = useT();
   return (
     <article
       data-testid="event-card"
@@ -387,7 +391,7 @@ export function EventCard({
       </Link>
       <div className="mt-3 flex items-center justify-between gap-2 px-1">
         <span className="tnum text-caption text-text-2">
-          {formatCount(event.going_count)} going
+          {formatCount(event.going_count)} {t("going")}
         </span>
         {actions}
       </div>
@@ -405,6 +409,7 @@ export function EventRow({
   href: string;
   selected?: boolean;
 }) {
+  const t = useT();
   return (
     <Link
       href={href}
@@ -428,7 +433,7 @@ export function EventRow({
           {eventRowLine(event)}
         </span>
         <span className="tnum text-caption text-text-2">
-          {formatCount(event.going_count)} going
+          {formatCount(event.going_count)} {t("going")}
         </span>
       </span>
       <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-raised">

@@ -324,7 +324,8 @@ export function PeopleDialog({
                     className="mt-2 block h-9 w-full border-b border-border bg-transparent text-body text-text outline-none focus:border-accent"
                   />
                   <p className="mt-3 text-micro text-text-2">
-                    Members ({selected.length + 1 + current.length} of{" "}
+                    {t("Members (")}
+                    {selected.length + 1 + current.length} {t("of")}{" "}
                     {GROUP_LIMIT})
                   </p>
                 </div>
@@ -404,7 +405,7 @@ export function PeopleDialog({
                 {people.loading ? (
                   <div
                     role="status"
-                    aria-label="Loading people"
+                    aria-label={t("Loading people")}
                     className="flex flex-col"
                   >
                     {Array.from({ length: 4 }, (_, i) => (

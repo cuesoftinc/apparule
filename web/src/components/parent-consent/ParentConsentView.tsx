@@ -48,7 +48,7 @@ export function ParentConsentView({ token }: { token: string }) {
         <header className="flex flex-col items-center gap-2 text-center">
           <BrandWordmark className="block h-8 w-auto" />
           <p className="text-caption text-text-2">
-            The Fashion Social App by Cuesoft
+            {t("The Fashion Social App by Cuesoft")}
           </p>
         </header>
         <section
@@ -57,7 +57,7 @@ export function ParentConsentView({ token }: { token: string }) {
         >
           {page.kind === "loading" ? (
             <div aria-busy="true" className="flex flex-col gap-4">
-              <span className="sr-only">Loading…</span>
+              <span className="sr-only">{t("Loading…")}</span>
               <Skeleton className="h-7 w-3/4" />
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-5/6" />
@@ -66,20 +66,20 @@ export function ParentConsentView({ token }: { token: string }) {
           ) : page.kind === "invalid" ? (
             <Notice
               icon={<CircleX size={28} aria-hidden />}
-              title="This link is not valid"
+              title={t("This link is not valid")}
               body="Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app."
             />
           ) : page.kind === "self" ? (
             <Notice
               icon={<ShieldCheck size={28} aria-hidden />}
-              title="Only your parent or guardian can answer this"
+              title={t("Only your parent or guardian can answer this")}
               body="This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device."
             />
           ) : page.kind === "failed" ? (
             <div className="flex flex-col gap-4">
               <Notice
                 icon={<CircleX size={28} aria-hidden />}
-                title="Couldn't load this link"
+                title={t("Couldn't load this link")}
                 body="Check your connection and try again."
               />
               <Button kind="quiet" onClick={() => void reload()}>
@@ -96,7 +96,7 @@ export function ParentConsentView({ token }: { token: string }) {
           )}
         </section>
         <footer className="text-center text-micro text-text-2">
-          Apparule is made by Cuesoft.{" "}
+          {t("Apparule is made by Cuesoft.")}{" "}
           <a
             href="https://terms.cuesoft.io/apparule/"
             target="_blank"
@@ -176,7 +176,7 @@ function LinkBody({
           onClick={() => onDecide("withdraw")}
           data-testid="consent-withdraw"
         >
-          Withdraw Approval
+          {t("Withdraw Approval")}
         </Button>
       </div>
     );
@@ -194,7 +194,7 @@ function LinkBody({
     return (
       <Notice
         icon={<Clock size={28} aria-hidden />}
-        title="This link has expired"
+        title={t("This link has expired")}
         body={`Ask ${name} to send you a new one from Parent Approval in the app.`}
       />
     );
@@ -203,7 +203,7 @@ function LinkBody({
     return (
       <Notice
         icon={<Clock size={28} aria-hidden />}
-        title="A newer link was sent"
+        title={t("A newer link was sent")}
         body="Use the newest email from Apparule. This link no longer approves anything."
       />
     );
@@ -212,19 +212,21 @@ function LinkBody({
     <>
       <div className="flex flex-col gap-2">
         <p className="text-caption font-semibold uppercase tracking-wide text-accent-text">
-          Parent or Guardian Approval
+          {t("Parent or Guardian Approval")}
         </p>
         <h1 className="text-title-lg font-bold text-text">
-          {name} asked to use Apparule
+          {name} {t("asked to use Apparule")}
         </h1>
         <p className="text-body text-text-2">
-          {who} is 13 to 17 and gave your email as their parent or guardian when
-          they joined Apparule, the fashion social app by Cuesoft.
+          {who}{" "}
+          {t(
+            "is 13 to 17 and gave your email as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft.",
+          )}
         </p>
       </div>
       <div className="flex flex-col gap-3">
         <h2 className="text-body font-semibold text-text">
-          If you approve, they can:
+          {t("If you approve, they can:")}
         </h2>
         <ul className="flex flex-col gap-2">
           {link.allows.map((item) => (
@@ -242,9 +244,9 @@ function LinkBody({
           ))}
         </ul>
         <Banner tone="info">
-          Until you approve, they cannot use Apparule, and nothing of theirs is
-          shown to anyone. Accounts under 18 never see ads, and their stories go
-          to followers only.
+          {t(
+            "Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone. Accounts under 18 never see ads, and their stories go to followers only.",
+          )}
         </Banner>
       </div>
       {error ? (
@@ -274,9 +276,13 @@ function LinkBody({
         </Button>
       </div>
       <p className="text-caption text-text-2">
-        You can answer once, and this link expires on{" "}
-        {longDate(link.expires_at)}. If you approve, you can withdraw your
-        approval from this link at any time. If you do not know {name}, decline.
+        {t("You can answer once, and this link expires on")}{" "}
+        {longDate(link.expires_at)}
+        {t(
+          ". If you approve, you can withdraw your approval from this link at any time. If you do not know",
+        )}{" "}
+        {name}
+        {t(", decline.")}
       </p>
     </>
   );

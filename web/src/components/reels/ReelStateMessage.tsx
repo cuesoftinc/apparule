@@ -10,13 +10,14 @@ import type { ReelsTab } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";
 
 export function ReelsLoading() {
+  const t = useT();
   const bone =
     "animate-pulse rounded-pill bg-white/15 motion-reduce:animate-none";
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading Reels"
+      aria-label={t("Loading Reels")}
       className="absolute inset-0"
     >
       <div className="absolute bottom-[187px] start-4 end-16 max-md:bottom-[164px]">

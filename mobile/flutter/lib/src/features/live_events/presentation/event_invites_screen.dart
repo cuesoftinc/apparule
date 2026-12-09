@@ -262,9 +262,9 @@ class _InviteRow extends StatelessWidget {
           onPressed: person == null
               ? null
               : () => unawaited(
-                  PublicProfileRoute(username: person.username).push<void>(
-                    context,
-                  ),
+                  PublicProfileRoute(
+                    username: person.username,
+                  ).push<void>(context),
                 ),
         ),
         if (onWithdraw != null)

@@ -19,8 +19,10 @@ import {
   PaneHeader,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 export function ShopConnectPane() {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -69,12 +71,12 @@ export function ShopConnectPane() {
 
   return (
     <section
-      aria-label="Cueprise Store"
+      aria-label={t("Cueprise Store")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="shop-pane"
     >
       <PaneHeader
-        title="Cueprise Store"
+        title={t("Cueprise Store")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -90,14 +92,14 @@ export function ShopConnectPane() {
             {mine.store?.name}
           </p>
           <p className="text-body text-text-2">
-            Your ready-made items show on your profile in the Shop tab.
+            {t("Your ready-made items show on your profile in the Shop tab.")}
           </p>
           <Button
             kind="tonal"
             disabled={busy}
             onClick={() => void disconnect()}
           >
-            Disconnect Store
+            {t("Disconnect Store")}
           </Button>
         </div>
       ) : (
@@ -109,10 +111,11 @@ export function ShopConnectPane() {
           }}
         >
           <p className="text-body text-text-2">
-            Add the https address of your store’s API. Your ready-made items
-            then show on your profile.
+            {t(
+              "Add the https address of your store’s API. Your ready-made items then show on your profile.",
+            )}
           </p>
-          <LineField label="Store API address">
+          <LineField label={t("Store API address")}>
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -120,13 +123,13 @@ export function ShopConnectPane() {
                 className={lineInputClass(false)}
                 type="url"
                 inputMode="url"
-                placeholder="https://api.yourstore.com"
+                placeholder={t("https://api.yourstore.com")}
                 value={apiUrl}
                 onChange={(e) => setApiUrl(e.target.value)}
               />
             )}
           </LineField>
-          <LineField label="Storefront address (optional)">
+          <LineField label={t("Storefront address (optional)")}>
             {({ id, describedBy }) => (
               <input
                 id={id}
@@ -134,7 +137,7 @@ export function ShopConnectPane() {
                 className={lineInputClass(false)}
                 type="url"
                 inputMode="url"
-                placeholder="https://yourstore.com"
+                placeholder={t("https://yourstore.com")}
                 value={storefront}
                 onChange={(e) => setStorefront(e.target.value)}
               />
@@ -150,7 +153,7 @@ export function ShopConnectPane() {
             type="submit"
             disabled={busy || apiUrl.trim() === ""}
           >
-            Connect Store
+            {t("Connect Store")}
           </Button>
         </form>
       )}

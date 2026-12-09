@@ -92,7 +92,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
             ),
       trailing: ProfileMoreButton(
-        title: 'Your Profile',
+        title: context.l10n.copy070,
         entries: <ProfileMenuEntry>[
           ProfileMenuEntry(
             AppIcons.ruler,
@@ -129,9 +129,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ProfileMenuEntry(
               AppIcons.bell,
               l10n.inviteInboxTitle,
-              () => unawaited(
-                const EventInviteInboxRoute().push<void>(context),
-              ),
+              () =>
+                  unawaited(const EventInviteInboxRoute().push<void>(context)),
             ),
           ProfileMenuEntry(
             LucideIcons.users,
@@ -295,9 +294,7 @@ class _OwnPanes extends ConsumerWidget {
       tabs: ProfileTabs(
         selected: tab,
         onSelect: onTab,
-        tabs: ref.watch(
-          profileTabsForProvider(own?.profile.username ?? ''),
-        ),
+        tabs: ref.watch(profileTabsForProvider(own?.profile.username ?? '')),
       ),
       grid: own == null
           ? null
@@ -324,16 +321,19 @@ Widget _ownHeader(BuildContext context, WidgetRef ref, OwnProfileState state) {
     image: seedMediaImageOrNull(profile.avatarUrl),
     bio: profile.bio,
     stats: <ProfileStat>[
-      ProfileStat(figure: formatCount(state.looks.length), label: 'Looks'),
+      ProfileStat(
+        figure: formatCount(state.looks.length),
+        label: context.l10n.discoverChipLooks,
+      ),
       ProfileStat(
         figure: formatCount(state.followersCount),
-        label: 'Followers',
+        label: context.l10n.storyAudienceFollowers,
         onPressed: () =>
             FollowersRoute(username: profile.username).push<void>(context),
       ),
       ProfileStat(
         figure: formatCount(state.followingCount),
-        label: 'Following',
+        label: context.l10n.exploreFollowing,
         onPressed: () =>
             FollowingRoute(username: profile.username).push<void>(context),
       ),

@@ -195,9 +195,8 @@ class _ProfileBody extends ConsumerWidget {
               ? Button(
                   label: l10n.modelBook,
                   expand: true,
-                  onPressed: () => unawaited(
-                    showBookingSheet(context, profile: profile),
-                  ),
+                  onPressed: () =>
+                      unawaited(showBookingSheet(context, profile: profile)),
                 )
               : Text(
                   profile.bookable ? '' : l10n.modelNotBookable,

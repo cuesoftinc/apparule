@@ -142,7 +142,10 @@ export function TicketPanel({ event }: { event: EventItem }) {
               ? "You have a ticket"
               : `You have ${order.quantity} tickets`}
           </p>
-          <ul aria-label="Ticket codes" className="mt-2 flex flex-col gap-1">
+          <ul
+            aria-label={t("Ticket codes")}
+            className="mt-2 flex flex-col gap-1"
+          >
             {tickets.map((t) => (
               <li
                 key={t.id}
@@ -174,7 +177,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
       {tiers.state.status === "loading" ? <TicketPanelSkeleton /> : null}
       {tiers.state.status === "error" || tiers.state.status === "denied" ? (
         <div role="alert" className="mt-4 text-body text-text-2">
-          Couldn&rsquo;t load tickets.{" "}
+          {t("Couldn’t load tickets.")}{" "}
           <button
             type="button"
             onClick={tiers.reload}
@@ -188,7 +191,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
         <>
           <div
             role="radiogroup"
-            aria-label="Ticket type"
+            aria-label={t("Ticket type")}
             className="mt-4 flex flex-col gap-2"
           >
             {rows.map((t) => {
@@ -285,6 +288,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
 
 /** Accepted designers: the line-up the host built (R23). */
 export function LineUp({ event }: { event: EventItem }) {
+  const t = useT();
   const designers = event.lineup ?? [];
   if (designers.length === 0) return null;
   return (
@@ -294,7 +298,7 @@ export function LineUp({ event }: { event: EventItem }) {
       className="mt-8"
     >
       <h2 id="lineup-heading" className="text-body font-semibold text-text">
-        Line-Up
+        {t("Line-Up")}
       </h2>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-3">
         {designers.map((d) => (
@@ -317,6 +321,7 @@ export function LineUp({ event }: { event: EventItem }) {
 
 /** A designer's own invite to this event: answer it, or see that they are in. */
 export function InviteNotice({ event }: { event: EventItem }) {
+  const t = useT();
   const invite = event.my_invite;
   if (!invite || (invite.state !== "pending" && invite.state !== "accepted")) {
     return null;
@@ -342,7 +347,7 @@ export function InviteNotice({ event }: { event: EventItem }) {
       </div>
       {invite.state === "pending" ? (
         <PillLink href="/dashboard/events/invites" tone="accent">
-          Answer Invite
+          {t("Answer Invite")}
         </PillLink>
       ) : null}
     </div>
@@ -389,11 +394,11 @@ export function HostTools({
       className="mt-8"
     >
       <h2 id="host-tools-heading" className="text-body font-semibold text-text">
-        Host Tools
+        {t("Host Tools")}
       </h2>
       {draft ? (
         <p className="mt-2 text-caption text-text-2">
-          Only you can see this event until you publish it.
+          {t("Only you can see this event until you publish it.")}
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -421,7 +426,7 @@ export function HostTools({
               )
             }
           >
-            Publish
+            {t("Publish")}
           </PillButton>
         ) : null}
         {!draft && !cancelled && !ended ? (
@@ -451,11 +456,11 @@ export function HostTools({
       <Sheet
         open={confirming}
         onOpenChange={setConfirming}
-        title="Cancel This Event?"
+        title={t("Cancel This Event?")}
         centered
       >
         <p className="text-body text-text-2">
-          Everyone who said Going is told it was cancelled.
+          {t("Everyone who said Going is told it was cancelled.")}
         </p>
         <div className="mt-4 flex gap-2">
           <Button
@@ -463,7 +468,7 @@ export function HostTools({
             className="flex-1"
             onClick={() => setConfirming(false)}
           >
-            Keep Event
+            {t("Keep Event")}
           </Button>
           <Button
             kind="destructive"

@@ -37,12 +37,13 @@ export function Body3DSkeleton({
   controls = true,
   className,
 }: Pick<Body3DProps, "stageClassName" | "controls" | "className">) {
+  const t = useT();
   return (
     <div
       className={clsx("flex flex-col gap-3", className)}
       data-testid="body3d-loading"
       role="status"
-      aria-label="Loading your 3D body"
+      aria-label={t("Loading your 3D body")}
     >
       <Skeleton
         kind="media"
@@ -114,9 +115,11 @@ export function Body3D({
           className,
         )}
       >
-        <p className="text-body font-semibold text-text">No 3D body yet</p>
+        <p className="text-body font-semibold text-text">
+          {t("No 3D body yet")}
+        </p>
         <p className="text-caption text-text-2">
-          Take your measurements and your body appears here.
+          {t("Take your measurements and your body appears here.")}
         </p>
         {onMeasure ? (
           <button

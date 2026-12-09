@@ -52,14 +52,14 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
     >
       <span className="flex w-20 items-center">
         <RoundButton
-          label="Back to chat"
+          label={t("Back to chat")}
           className="-ms-3 xl:hidden"
           onClick={onBack}
         >
           <ChevronLeft size={24} aria-hidden />
         </RoundButton>
         <RoundButton
-          label="Close Group Info"
+          label={t("Close Group Info")}
           className="-ms-3 max-xl:hidden"
           onClick={onBack}
         >
@@ -99,11 +99,11 @@ export function GroupInfoPanel({
 
   if (loading) {
     return (
-      <section aria-label="Group info" className={shell}>
+      <section aria-label={t("Group info")} className={shell}>
         <PanelHeader onBack={onBack} />
         <div
           role="status"
-          aria-label="Loading group"
+          aria-label={t("Loading group")}
           data-testid="group-skeleton"
           className="flex flex-col items-center gap-3 pt-6"
         >
@@ -122,7 +122,7 @@ export function GroupInfoPanel({
   }
   if (failed || !conversation) {
     return (
-      <section aria-label="Group info" className={shell}>
+      <section aria-label={t("Group info")} className={shell}>
         <PanelHeader onBack={onBack} />
         <div
           role="alert"
@@ -146,7 +146,7 @@ export function GroupInfoPanel({
   }
   if (conversation.locked) {
     return (
-      <section aria-label="Group info" className={shell}>
+      <section aria-label={t("Group info")} className={shell}>
         <PanelHeader onBack={onBack} />
         <div
           role="status"
@@ -183,7 +183,11 @@ export function GroupInfoPanel({
     conversation.title ?? others.map((m) => m.account.display_name).join(", ");
 
   return (
-    <section aria-label="Group info" data-testid="group-info" className={shell}>
+    <section
+      aria-label={t("Group info")}
+      data-testid="group-info"
+      className={shell}
+    >
       <PanelHeader onBack={onBack} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col items-center gap-1 pb-4 pt-3">
@@ -212,7 +216,7 @@ export function GroupInfoPanel({
             {title}
           </p>
           <p className="text-micro text-text-2">
-            {active.length} members · Created by{" "}
+            {active.length} {t("members · Created by")}{" "}
             {owner?.account.display_name ?? "an Apparule account"}
           </p>
         </div>
@@ -315,10 +319,10 @@ export function GroupInfoPanel({
             className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"
           >
             <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
-              Leave this group?
+              {t("Leave this group?")}
             </RadixDialog.Title>
             <p className="text-body text-text-2">
-              You won’t get new messages from it.
+              {t("You won’t get new messages from it.")}
             </p>
             <div className="flex gap-2">
               <Button

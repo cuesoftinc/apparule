@@ -69,7 +69,7 @@ export function NotificationsPane() {
         <RowsSkeleton sections={[4, 2, 1]} trailing="switch" detail={false} />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load notification settings"
+          title={t("Couldn't load notification settings")}
           onRetry={() => void reload()}
         />
       ) : (

@@ -44,7 +44,7 @@ export function AdsCurrencyDialog({
         if (!next) setQuery("");
         onOpenChange(next);
       }}
-      title="Choose Currency"
+      title={t("Choose Currency")}
       centered
     >
       <div className="flex flex-col gap-2">
@@ -53,7 +53,7 @@ export function AdsCurrencyDialog({
           <input
             type="text"
             role="searchbox"
-            aria-label="Search currencies"
+            aria-label={t("Search currencies")}
             placeholder={t("Search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -65,10 +65,14 @@ export function AdsCurrencyDialog({
             <SearchClearButton size={18} onClear={() => setQuery("")} />
           ) : null}
         </div>
-        <div role="radiogroup" aria-label="Currency" className="flex flex-col">
+        <div
+          role="radiogroup"
+          aria-label={t("Currency")}
+          className="flex flex-col"
+        >
           {rows.length === 0 ? (
             <p className="py-6 text-center text-body text-text-2">
-              No currency matches your search
+              {t("No currency matches your search")}
             </p>
           ) : (
             rows.map((code) => {

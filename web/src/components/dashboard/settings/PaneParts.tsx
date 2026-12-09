@@ -160,10 +160,11 @@ export function RowsSkeleton({
   /** The loaded rows carry a detail line under the title. */
   detail?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       role="status"
       data-testid="rows-skeleton"
       className="flex flex-col"
@@ -233,10 +234,11 @@ export function FormSkeleton({
   /** The loaded form ends with its submit button. */
   action?: boolean;
 }) {
+  const t = useT();
   const shapes: FormSkeletonField[] =
     typeof fields === "number" ? Array(fields).fill("line") : fields;
   return (
-    <div aria-busy="true" aria-label="Loading" role="status">
+    <div aria-busy="true" aria-label={t("Loading")} role="status">
       <div className="flex max-w-[361px] flex-col gap-4 px-4 py-2 md:hidden">
         {shapes.map((_, i) => (
           <div key={i} className="flex flex-col gap-2">

@@ -178,7 +178,7 @@ export function RequestStepperSheet({
     >
       {createdOrder ? (
         <section
-          aria-label="Request submitted"
+          aria-label={t("Request submitted")}
           className="relative flex flex-col items-center gap-4 py-8 text-center"
         >
           <ConfettiBurst />
@@ -192,8 +192,9 @@ export function RequestStepperSheet({
             {t("Request sent")}
           </h3>
           <p className="max-w-sm text-body text-text-2">
-            {createdOrder.designer.username} has your measurements for order #
-            {createdOrder.order_number} — you&apos;ll hear back with a quote.
+            {createdOrder.designer.username}{" "}
+            {t("has your measurements for order #")}
+            {createdOrder.order_number} {t("— you'll hear back with a quote.")}
           </p>
           <Link
             href={`/dashboard/orders/${createdOrder.id}`}
@@ -251,7 +252,7 @@ export function RequestStepperSheet({
                 <div
                   role="status"
                   aria-busy="true"
-                  aria-label="Loading"
+                  aria-label={t("Loading")}
                   className="flex flex-col"
                 >
                   {Array.from({ length: 3 }, (_, i) => (
@@ -270,7 +271,7 @@ export function RequestStepperSheet({
                 </div>
               ) : sessionsError ? (
                 <PaneError
-                  title="Couldn't load your measurements"
+                  title={t("Couldn't load your measurements")}
                   onRetry={reloadSessions}
                 />
               ) : sessions.length === 0 ? (
@@ -284,7 +285,7 @@ export function RequestStepperSheet({
                 <ul
                   className="flex flex-col"
                   role="radiogroup"
-                  aria-label="Measurement snapshots"
+                  aria-label={t("Measurement snapshots")}
                 >
                   {sessions.map((session) => (
                     <li key={session.id}>
@@ -339,7 +340,7 @@ export function RequestStepperSheet({
                     />
                     {snapshotOpen ? (
                       <ul
-                        aria-label="Snapshot values"
+                        aria-label={t("Snapshot values")}
                         className="border-t border-border px-4 py-2"
                       >
                         {selectedSession.measurements.map((m) => (
@@ -384,9 +385,9 @@ export function RequestStepperSheet({
                 />
               </div>
               <p className="pt-2 text-micro text-text-2">
-                Measurements are AI-assisted estimates — confirm critical fits.
-                Your measurements are shared only with this designer, for this
-                order.
+                {t(
+                  "Measurements are AI-assisted estimates — confirm critical fits. Your measurements are shared only with this designer, for this order.",
+                )}
               </p>
             </div>
           ) : null}
@@ -587,15 +588,15 @@ function DeliveryStep({
       {budgetWarning ? (
         <NoticeRow
           icon="alert"
-          title="Your budget is below the base price"
+          title={t("Your budget is below the base price")}
           line="The designer may decline or quote higher."
           className="-mx-4 py-0"
         />
       ) : null}
-      <LineField label="Target date (optional)">
+      <LineField label={t("Target date (optional)")}>
         {() => (
           <DateInput
-            aria-label="Target date"
+            aria-label={t("Target date")}
             value={details.targetDate ? new Date(details.targetDate) : null}
             onChange={(date) =>
               setDetail(
@@ -610,7 +611,7 @@ function DeliveryStep({
       {turnaroundWarning ? (
         <NoticeRow
           icon="alert"
-          title="That date may be tight"
+          title={t("That date may be tight")}
           line={`The designer's typical turnaround is ${post.turnaround_days} days.`}
           className="-mx-4 py-0"
         />

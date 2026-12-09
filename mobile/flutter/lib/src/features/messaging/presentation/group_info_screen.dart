@@ -339,13 +339,7 @@ class _BodyState extends ConsumerState<_Body> {
         if (box.maxWidth < kGroupInfoColumnsMin) {
           return ListView(
             padding: padding,
-            children: <Widget>[
-              ...head,
-              addPeople,
-              mute,
-              ...members,
-              ...exits,
-            ],
+            children: <Widget>[...head, addPeople, mute, ...members, ...exits],
           );
         }
         return ListView(

@@ -73,13 +73,13 @@ export function EstimateCard({
         id="estimate-heading"
         className="text-caption font-semibold text-text"
       >
-        Estimate
+        {t("Estimate")}
       </h3>
       {loading ? (
         <div
           role="status"
           aria-busy="true"
-          aria-label="Estimating"
+          aria-label={t("Estimating")}
           className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0"
         >
           {[0, 1, 2].map((i) => (
@@ -92,13 +92,13 @@ export function EstimateCard({
       ) : (
         <dl className="mt-3 grid grid-cols-3 gap-2 px-3 md:px-0">
           <div>
-            <dt className="text-caption text-text-2">Reach</dt>
+            <dt className="text-caption text-text-2">{t("Reach")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {reach}
             </dd>
           </div>
           <div>
-            <dt className="text-caption text-text-2">Impressions</dt>
+            <dt className="text-caption text-text-2">{t("Impressions")}</dt>
             <dd className="tnum font-display text-title font-semibold text-text">
               {impressions}
             </dd>
@@ -137,7 +137,7 @@ export function EstimateCard({
       ) : null}
       {state.status === "too_low" ? (
         <span className="sr-only">
-          Minimum {formatAmountPlain(state.minBudgetMinor, currency)}
+          {t("Minimum")} {formatAmountPlain(state.minBudgetMinor, currency)}
         </span>
       ) : null}
     </section>

@@ -40,11 +40,7 @@ enum _Page { order, details, dispute }
 /// The measurement, delivery and notes page and the dispute form open in
 /// place of it, and Back returns.
 class OrderDetailPad extends ConsumerStatefulWidget {
-  const OrderDetailPad({
-    required this.orderId,
-    this.inPane = false,
-    super.key,
-  });
+  const OrderDetailPad({required this.orderId, this.inPane = false, super.key});
 
   final String orderId;
 
@@ -277,10 +273,7 @@ class PadOrderDetailSkeleton extends StatelessWidget {
       below: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
-        children: <Widget>[
-          AppBone(height: 200),
-          AppBone(height: 96),
-        ],
+        children: <Widget>[AppBone(height: 200), AppBone(height: 96)],
       ),
       look: ({required fill}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,

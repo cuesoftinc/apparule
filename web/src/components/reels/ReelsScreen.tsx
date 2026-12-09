@@ -80,7 +80,7 @@ function Notice({
           }}
           className="font-semibold text-accent-text hover:underline"
         >
-          Undo
+          {t("Undo")}
         </button>
       ) : null}
       {error && notice.retry ? (

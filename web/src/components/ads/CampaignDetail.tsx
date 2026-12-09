@@ -118,7 +118,7 @@ export function CampaignDetailPane({
 
   const header = (action?: ReactNode) => (
     <AdsPageHeader
-      title="Campaign Detail"
+      title={t("Campaign Detail")}
       backHref={ADS_HOME}
       backLabel="Back to campaigns"
       action={action}
@@ -172,7 +172,7 @@ export function CampaignDetailPane({
         <AdsStateMessage
           className="md:my-auto"
           kind="denied"
-          title="This campaign isn’t available"
+          title={t("This campaign isn’t available")}
           body="It may have been removed, or it belongs to another account."
           actionLabel="Back to Campaigns"
           actionHref={ADS_HOME}
@@ -220,7 +220,7 @@ export function CampaignDetailPane({
           <Notice
             icon={CircleAlert}
             tone="warn"
-            title="Your ad is paused"
+            title={t("Your ad is paused")}
             body="People cannot see it until you resume."
           />
         ) : null}
@@ -228,7 +228,7 @@ export function CampaignDetailPane({
           <Notice
             icon={Bell}
             tone="accent"
-            title="Your budget is used"
+            title={t("Your budget is used")}
             body="Add budget to keep your ad running."
           />
         ) : null}
@@ -245,7 +245,7 @@ export function CampaignDetailPane({
             id="reach-heading"
             className="text-body-lg font-semibold text-text"
           >
-            Reach per Day
+            {t("Reach per Day")}
           </h2>
           <p className="text-caption text-text-2">
             {unshown ? "Data appears once the ad runs" : chart.summary}
@@ -255,7 +255,7 @@ export function CampaignDetailPane({
           </div>
           {unshown ? (
             <p className="mt-3 text-center text-caption text-text-2">
-              No reach yet. Numbers appear once your ad starts running.
+              {t("No reach yet. Numbers appear once your ad starts running.")}
             </p>
           ) : null}
         </section>
@@ -269,13 +269,13 @@ export function CampaignDetailPane({
           <ul className="mt-2 flex flex-col md:-mx-3">
             <DetailRow
               icon={Megaphone}
-              label="Placement"
+              label={t("Placement")}
               value={placementSummary(campaign.placements)}
             />
             {campaign.status === "ended" ? (
               <DetailRow
                 icon={Users}
-                label="Audience"
+                label={t("Audience")}
                 value={audienceSummary(campaign)}
               />
             ) : null}
@@ -313,6 +313,7 @@ function DetailActions({
   onResume: () => void;
   onCopy: () => void;
 }) {
+  const t = useT();
   const addBudget = (kind: "gradient-primary" | "tonal") => (
     <Link
       href={`${ADS_HOME}/${campaign.id}/budget`}
@@ -322,7 +323,7 @@ function DetailActions({
           : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       }
     >
-      Add Budget
+      {t("Add Budget")}
     </Link>
   );
   switch (campaign.status) {
@@ -331,7 +332,7 @@ function DetailActions({
         <>
           {addBudget("gradient-primary")}
           <Button kind="tonal" loading={acting === "pause"} onClick={onPause}>
-            Pause Campaign
+            {t("Pause Campaign")}
           </Button>
         </>
       );
@@ -339,7 +340,7 @@ function DetailActions({
       return (
         <>
           <Button loading={acting === "resume"} onClick={onResume}>
-            Resume Campaign
+            {t("Resume Campaign")}
           </Button>
           {addBudget("tonal")}
         </>
@@ -351,7 +352,7 @@ function DetailActions({
     case "ended":
       return (
         <Button kind="tonal" onClick={onCopy}>
-          Copy to New Campaign
+          {t("Copy to New Campaign")}
         </Button>
       );
     case "approved":
@@ -360,7 +361,7 @@ function DetailActions({
           href={`${ADS_HOME}/${campaign.id}/pay`}
           className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
-          Pay Now
+          {t("Pay Now")}
         </Link>
       );
     default:
@@ -369,7 +370,7 @@ function DetailActions({
           href={`${ADS_HOME}/${campaign.id}/review`}
           className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          See Review
+          {t("See Review")}
         </Link>
       );
   }

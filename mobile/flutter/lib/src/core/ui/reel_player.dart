@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -264,7 +265,7 @@ class ReelPlayer extends StatelessWidget {
                   layout: MediaActionLayout.rail,
                   count: commentCount,
                   onPressed: onComment,
-                  semanticLabel: 'Comment',
+                  semanticLabel: context.l10n.reelsComment,
                 ),
                 MediaAction(
                   kind: MediaActionKind.repost,
@@ -280,7 +281,7 @@ class ReelPlayer extends StatelessWidget {
                     layout: MediaActionLayout.rail,
                     count: shareCount,
                     onPressed: onShare == null ? null : () => onShare!(button),
-                    semanticLabel: 'Share',
+                    semanticLabel: context.l10n.vaultShare,
                   ),
                 ),
                 MediaAction(
@@ -296,7 +297,7 @@ class ReelPlayer extends StatelessWidget {
                     kind: MediaActionKind.menu,
                     layout: MediaActionLayout.rail,
                     onPressed: onMenu,
-                    semanticLabel: 'More options',
+                    semanticLabel: context.l10n.postOptionsLabel,
                   ),
               ],
             ),
@@ -404,7 +405,7 @@ class ReelPlayer extends StatelessWidget {
             right: AppSpaceTokens.s16,
             bottom: trackBottom(ios: ios),
             child: Semantics(
-              label: 'Playback position',
+              label: context.l10n.reelsPlaybackPosition,
               value: '${(progress * 100).round()} percent',
               excludeSemantics: true,
               child: Container(

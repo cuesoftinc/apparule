@@ -111,11 +111,11 @@ export function ParentApprovalView({
       {loading ? (
         <ListSkeleton />
       ) : failed || !account ? (
-        <PaneError title="Couldn't load your account" onRetry={reload} />
+        <PaneError title={t("Couldn't load your account")} onRetry={reload} />
       ) : !consent ? (
         <div className="px-4 py-2">
           <Banner tone="info">
-            Your account does not need a parent or guardian&apos;s approval.
+            {t("Your account does not need a parent or guardian's approval.")}
           </Banner>
         </div>
       ) : (

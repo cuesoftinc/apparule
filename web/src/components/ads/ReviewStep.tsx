@@ -117,7 +117,7 @@ export function ReviewStep() {
           <StepState>
             <AdsStateMessage
               kind="empty"
-              title="Nothing to review yet"
+              title={t("Nothing to review yet")}
               body="Choose a look and a budget first."
               actionLabel="Choose a Look"
               actionHref={stepHref("creative")}
@@ -141,7 +141,7 @@ export function ReviewStep() {
               {draft.headline}
             </span>
             <span className="text-caption text-text-2">
-              {KIND_LABEL[draft.creativeKind]} · Sponsored ·{" "}
+              {KIND_LABEL[draft.creativeKind]} {t("· Sponsored ·")}{" "}
               {CTA_LABELS[draft.cta]}
             </span>
           </span>
@@ -173,8 +173,9 @@ export function ReviewStep() {
             </span>
           </div>
           <p className="text-micro text-text-2">
-            You pay after the review passes. Nothing is charged for an ad that
-            is not accepted.
+            {t(
+              "You pay after the review passes. Nothing is charged for an ad that is not accepted.",
+            )}
           </p>
         </section>
         {failure ? (
@@ -189,10 +190,10 @@ export function ReviewStep() {
           <Bell size={20} className="shrink-0 text-accent" aria-hidden />
           <div className="flex flex-col">
             <p className="text-body font-semibold text-text">
-              Ad review takes up to a day
+              {t("Ad review takes up to a day")}
             </p>
             <p className="text-caption text-text-2">
-              We check every ad before it runs.
+              {t("We check every ad before it runs.")}
             </p>
           </div>
         </div>

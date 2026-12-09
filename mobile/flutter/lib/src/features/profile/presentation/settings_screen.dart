@@ -296,8 +296,8 @@ class _SettingsBody extends ConsumerWidget {
         if (designer)
           AppFlatRow(
             icon: AppIcons.bag,
-            title: 'Cueprise Store',
-            detail: 'Show your ready-made items on your profile',
+            title: context.l10n.copy060,
+            detail: context.l10n.copy067,
             onPressed: () => unawaited(context.push<void>('/designer/shop')),
           ),
         if (designer &&
@@ -305,14 +305,14 @@ class _SettingsBody extends ConsumerWidget {
             (ref.watch(signedInViewerProvider).value?.canHostLive ?? false))
           AppFlatRow(
             icon: AppIcons.radio,
-            title: 'Go Live',
-            detail: 'Broadcast to your followers',
+            title: context.l10n.studioGoLive,
+            detail: context.l10n.copy068,
             onPressed: () => const GoLiveRoute().push<void>(context),
           ),
         if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,
-            title: 'Ads',
+            title: context.l10n.copy069,
             detail: ref.capabilityAllows(Capability.buyPromotion)
                 ? 'Campaigns, budgets and receipts'
                 : 'Your campaigns and their results',

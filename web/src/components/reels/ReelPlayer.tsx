@@ -141,7 +141,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
       <div className="flex w-11 justify-end">
         <button
           type="button"
-          aria-label="Filter Reels"
+          aria-label={t("Filter Reels")}
           className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
         >
           <SlidersHorizontal size={22} />
@@ -384,7 +384,7 @@ export function ReelPlayer({
         {failed ? (
           <div className="absolute inset-x-0 top-[38%] flex flex-col items-center gap-3 px-8 text-center">
             <p className="text-body-lg font-semibold">
-              Couldn’t play this video
+              {t("Couldn’t play this video")}
             </p>
             <button
               type="button"
@@ -399,7 +399,7 @@ export function ReelPlayer({
         ) : null}
         {processing ? (
           <p className="absolute inset-x-0 top-[38%] px-8 text-center text-body font-medium text-on-media-soft">
-            This Reel is still processing
+            {t("This Reel is still processing")}
           </p>
         ) : null}
       </div>
@@ -423,7 +423,7 @@ export function ReelPlayer({
       <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pe-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
-            Reposted by {reel.reposted_by.account.display_name}
+            {t("Reposted by")} {reel.reposted_by.account.display_name}
           </p>
         ) : null}
         {label ? (
@@ -492,7 +492,7 @@ export function ReelPlayer({
         <p className="mt-1.5 flex items-center gap-2 px-4 text-micro text-on-media-soft">
           <NotepadText size={14} aria-hidden="true" />
           <span className="truncate">
-            Original audio · {designer.display_name}
+            {t("Original audio ·")} {designer.display_name}
           </span>
         </p>
       </div>

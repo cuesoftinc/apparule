@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -42,7 +43,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     final state = ref.watch(adsReceiptsProvider);
     return YouInset(
       child: AppScreen(
-        title: 'Ad Receipts',
+        title: context.l10n.copy055,
         onBack: () => context.canPop()
             ? context.pop()
             : const AdsManagerRoute().go(context),
@@ -55,7 +56,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           AsyncData(:final value) => _list(context, value),
           AsyncError() => YouLoadFailed(
             picture: YouStatePictures.looks,
-            message: 'Could not load your receipts',
+            message: context.l10n.copy056,
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),
           ),
@@ -237,7 +238,7 @@ String _receiptKey(Receipt r) => r.number ?? '${r.title}-${r.paidAt}';
 Future<void> showAdReceiptSheet(BuildContext context, Receipt r) =>
     Sheet.show<void>(
       context,
-      title: 'Receipt',
+      title: context.l10n.copy057,
       child: _ReceiptBody(receipt: r),
     );
 
@@ -265,7 +266,7 @@ class _ReceiptBody extends StatelessWidget {
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         AdSummaryRow(
-          label: 'Ad Budget',
+          label: context.l10n.copy040,
           value: formatMoney(r.amountMinor, currency: r.currency),
         ),
         AdSummaryRow(
@@ -281,14 +282,14 @@ class _ReceiptBody extends StatelessWidget {
             ),
           ),
         AdSummaryRow(
-          label: 'Total',
+          label: context.l10n.ticketTotal,
           emphasis: true,
           value: formatMoney(r.totalMinor, currency: r.currency),
         ),
         if (r.pdfUrl != null) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s12),
           Button(
-            label: 'Open PDF',
+            label: context.l10n.copy058,
             kind: ButtonKind.secondary,
             expand: true,
             onPressed: () => launchUrl(

@@ -88,24 +88,20 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       return;
     }
     setState(() => _saving = true);
-    final ok = await runAction(
-      context,
-      () async {
-        await ref
-            .read(wholesaleRepositoryProvider)
-            .saveTerms(
-              WholesaleTerms(
-                enabled: _enabled,
-                minOrderUnits: units,
-                leadTimeDays: lead,
-                terms: _terms.text.trim(),
-                minOrderMinor: widget.initial.minOrderMinor,
-                currency: widget.initial.currency,
-              ),
-            );
-      },
-      failureText: l10n.wholesaleSettingsSaveFailed,
-    );
+    final ok = await runAction(context, () async {
+      await ref
+          .read(wholesaleRepositoryProvider)
+          .saveTerms(
+            WholesaleTerms(
+              enabled: _enabled,
+              minOrderUnits: units,
+              leadTimeDays: lead,
+              terms: _terms.text.trim(),
+              minOrderMinor: widget.initial.minOrderMinor,
+              currency: widget.initial.currency,
+            ),
+          );
+    }, failureText: l10n.wholesaleSettingsSaveFailed);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {

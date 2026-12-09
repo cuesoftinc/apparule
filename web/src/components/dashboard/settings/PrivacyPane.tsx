@@ -72,19 +72,19 @@ export function PrivacyPane() {
         <RowsSkeleton sections={[2, 2]} trailing="switch" />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load privacy settings"
+          title={t("Couldn't load privacy settings")}
           onRetry={() => void reload()}
         />
       ) : (
         <div className="flex flex-col">
-          <SectionHead>Consent</SectionHead>
+          <SectionHead>{t("Consent")}</SectionHead>
           <SettingsRow
             icon={User}
-            title="Help Improve Measurements"
+            title={t("Help Improve Measurements")}
             subtitle="Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time."
             trailing={
               <Switch
-                aria-label="Help Improve Measurements"
+                aria-label={t("Help Improve Measurements")}
                 checked={account.privacy_prefs.model_training}
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
@@ -92,11 +92,11 @@ export function PrivacyPane() {
           />
           <SettingsRow
             icon={User}
-            title="Share Links"
+            title={t("Share Links")}
             subtitle="Let people open looks you share by link"
             trailing={
               <Switch
-                aria-label="Share Links"
+                aria-label={t("Share Links")}
                 checked={account.privacy_prefs.share_links}
                 onCheckedChange={(v) => toggle("share_links", v)}
               />
@@ -106,7 +106,7 @@ export function PrivacyPane() {
           <SectionHead>{t("Consent History")}</SectionHead>
           {history.length === 0 ? (
             <p className="px-4 py-2 text-body text-text-2">
-              No consent records yet.
+              {t("No consent records yet.")}
             </p>
           ) : (
             <ul data-testid="consent-history">
@@ -122,8 +122,8 @@ export function PrivacyPane() {
             </ul>
           )}
           <p className="px-4 pt-3 text-caption text-text-2">
-            {CAPTURE_PHOTOS_NOTE} Measurements stay in your vault until you
-            delete them.
+            {CAPTURE_PHOTOS_NOTE}{" "}
+            {t("Measurements stay in your vault until you delete them.")}
           </p>
         </div>
       )}

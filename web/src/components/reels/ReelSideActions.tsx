@@ -97,7 +97,7 @@ export function ReelSideActions({
   return (
     <div
       role="group"
-      aria-label="Reel actions"
+      aria-label={t("Reel actions")}
       className={clsx("flex flex-col items-center gap-[14px]", className)}
     >
       <Action

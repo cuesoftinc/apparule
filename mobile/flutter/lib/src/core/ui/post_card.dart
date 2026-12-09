@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
@@ -148,7 +149,7 @@ class _PostCardState extends State<PostCard> {
                     const SizedBox(width: 36, height: 36)
                   else
                     Semantics(
-                      label: 'More options',
+                      label: context.l10n.postOptionsLabel,
                       button: true,
                       child: InkResponse(
                         onTap: widget.onOverflow,
@@ -311,7 +312,7 @@ class _PostCardState extends State<PostCard> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Button(
-                        label: 'Request This Outfit',
+                        label: context.l10n.postRequestCta,
                         kind: ButtonKind.quiet,
                         onPressed: widget.onRequest,
                         expand: true,

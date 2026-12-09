@@ -63,12 +63,12 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
                 data-testid="lightbox-count"
                 className="absolute start-1/2 top-5 -translate-x-1/2 text-caption text-white"
               >
-                {at + 1} of {photos.length}
+                {at + 1} {t("of")} {photos.length}
               </span>
               {at > 0 ? (
                 <button
                   type="button"
-                  aria-label="Previous photo"
+                  aria-label={t("Previous photo")}
                   onClick={() => setAt(at - 1)}
                   className="absolute start-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >
@@ -78,7 +78,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
               {at < last ? (
                 <button
                   type="button"
-                  aria-label="Next photo"
+                  aria-label={t("Next photo")}
                   onClick={() => setAt(at + 1)}
                   className="absolute end-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >

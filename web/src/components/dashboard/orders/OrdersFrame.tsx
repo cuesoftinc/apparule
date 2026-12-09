@@ -86,13 +86,14 @@ function OrdersList({
   /** The order open in the pane beside the list. */
   selectedId: string | null;
 }) {
+  const t = useT();
   const money = moneyOptionsFor(all.map((o) => o.currency));
   if (visible.length === 0) {
     return (
       // From 880 the filter's empty line is the page's: centred across the
       // whole content area (the pane beside it is empty), as Ads does it.
       <p className="px-4 py-12 text-center text-body text-text-2 md:px-0 min-[880px]:pointer-events-none min-[880px]:absolute min-[880px]:inset-0 min-[880px]:flex min-[880px]:items-center min-[880px]:justify-center min-[880px]:py-0">
-        Nothing here yet.
+        {t("Nothing here yet.")}
       </p>
     );
   }
@@ -169,7 +170,7 @@ function FrameBody({ children }: { children: ReactNode }) {
       ) : null}
       <div
         role="group"
-        aria-label="Filter orders"
+        aria-label={t("Filter orders")}
         className="flex gap-2 px-4 py-[14px] md:p-0"
       >
         {FILTERS.map((f) => (
@@ -204,7 +205,7 @@ function FrameBody({ children }: { children: ReactNode }) {
           <PageState>
             {error ? (
               <ErrorState
-                title="Couldn't load your orders"
+                title={t("Couldn't load your orders")}
                 onRetry={() => void reload()}
               />
             ) : (

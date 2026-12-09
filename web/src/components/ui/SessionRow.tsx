@@ -92,7 +92,7 @@ export function SessionRow({
         {context === "picker" ? (
           <p className="tnum mt-0.5 text-micro text-text-2">
             {METHOD_LABEL[session.method] ?? session.method} ·{" "}
-            {session.measurements.length} measurements · {cmValues}
+            {session.measurements.length} {t("measurements ·")} {cmValues}
           </p>
         ) : (
           <p className="tnum mt-0.5 truncate text-caption text-text-2">
@@ -139,7 +139,7 @@ export function SessionRow({
           <FileDown size={16} aria-hidden className="text-text-2" />
           <button
             type="button"
-            aria-label="Export session as CSV"
+            aria-label={t("Export session as CSV")}
             onClick={() => onExport("csv")}
             className="text-caption font-semibold text-link"
           >
@@ -150,7 +150,7 @@ export function SessionRow({
           </span>
           <button
             type="button"
-            aria-label="Export session as PDF"
+            aria-label={t("Export session as PDF")}
             onClick={() => onExport("pdf")}
             className="text-caption font-semibold text-link"
           >
@@ -160,7 +160,7 @@ export function SessionRow({
       ) : null}
       <button
         type="button"
-        aria-label="Delete session"
+        aria-label={t("Delete session")}
         onClick={onDelete}
         className="shrink-0 text-text-2 hover:text-error"
       >

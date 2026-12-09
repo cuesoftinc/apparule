@@ -75,7 +75,7 @@ export function ChatHeader({
         <p className="truncate text-micro text-text-2">{status}</p>
       </div>
       {group ? (
-        <RoundButton label="Group info" onClick={onInfo}>
+        <RoundButton label={t("Group info")} onClick={onInfo}>
           <Ellipsis size={24} aria-hidden />
         </RoundButton>
       ) : (

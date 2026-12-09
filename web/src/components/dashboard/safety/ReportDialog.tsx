@@ -98,8 +98,8 @@ export function ReportDialog({
               {t("Report sent")}
             </h3>
             <p className="max-w-[290px] pb-[45px] pt-3 text-center text-body leading-[21px] text-text-2">
-              Thanks for helping keep Apparule safe. We will review this {noun}{" "}
-              and let you know what we decide.
+              {t("Thanks for helping keep Apparule safe. We will review this")}{" "}
+              {noun} {t("and let you know what we decide.")}
             </p>
             <DialogAction
               size="xl"
@@ -128,7 +128,8 @@ export function ReportDialog({
             }}
           >
             <p className="pb-[15px] pt-[7px] text-body text-text-2">
-              Why are you reporting this {noun}? Your report is private.
+              {t("Why are you reporting this")} {noun}
+              {t("? Your report is private.")}
             </p>
             {failed ? (
               <BannerRow

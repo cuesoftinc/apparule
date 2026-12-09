@@ -61,10 +61,11 @@ function Chips({
   onChange: (next: EventFilter) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Filter events"
+      aria-label={t("Filter events")}
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {[
@@ -92,7 +93,7 @@ function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
   const t = useT();
   return (
     <nav
-      aria-label="Your events"
+      aria-label={t("Your events")}
       data-testid="your-events"
       className="mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:px-0"
     >
@@ -234,7 +235,7 @@ export function EventsScreen({
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
-              title="Couldn't load events"
+              title={t("Couldn't load events")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={list.reload}
@@ -247,7 +248,7 @@ export function EventsScreen({
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
-              title="No events match this filter"
+              title={t("No events match this filter")}
               body="Try another city or week."
               actionLabel="Show All Events"
               onAction={() => setFilter({ kind: "all" })}
@@ -291,7 +292,7 @@ export function EventsScreen({
                   bodyClassName="max-w-[280px]"
                   kind={list.state.offline ? "offline" : "error"}
                   className="mt-16"
-                  title="Couldn't load events"
+                  title={t("Couldn't load events")}
                   body="Check your connection and try again."
                   actionLabel="Try Again"
                   onAction={list.reload}
@@ -299,7 +300,7 @@ export function EventsScreen({
               ) : null}
               {none ? (
                 <p className="px-2 py-16 text-center text-body text-text-2">
-                  No events match this filter
+                  {t("No events match this filter")}
                 </p>
               ) : null}
               {ready && !none ? (
@@ -325,7 +326,7 @@ export function EventsScreen({
                       rest.length > 1 &&
                         "md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex",
                     )}
-                    aria-label="Upcoming events"
+                    aria-label={t("Upcoming events")}
                   >
                     {rest.map((event) => (
                       <li key={event.id} className="min-w-0">
@@ -341,7 +342,7 @@ export function EventsScreen({
               ) : null}
             </section>
             <section
-              aria-label="Event detail"
+              aria-label={t("Event detail")}
               data-testid="event-pane"
               className={clsx(
                 "min-w-0 flex-1 min-[880px]:overflow-y-auto",

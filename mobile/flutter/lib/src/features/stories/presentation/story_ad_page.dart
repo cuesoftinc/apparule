@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/button.dart';
@@ -171,7 +172,7 @@ class _Problem extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Button(
-              label: 'Close',
+              label: context.l10n.chatPhotoViewerClose,
               kind: ButtonKind.secondary,
               onPressed: onClose,
             ),

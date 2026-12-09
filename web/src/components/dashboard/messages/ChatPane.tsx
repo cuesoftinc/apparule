@@ -259,7 +259,7 @@ export function ChatPane({ id }: { id: string }) {
                   onClick={() => void chat.loadEarlier()}
                   className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
                 >
-                  Show Earlier Messages
+                  {t("Show Earlier Messages")}
                 </button>
               </div>
             ) : null}
@@ -356,7 +356,7 @@ export function ChatPane({ id }: { id: string }) {
       data-conversation={id}
     >
       <section
-        aria-label="Conversation"
+        aria-label={t("Conversation")}
         className={clsx(
           "flex min-w-0 flex-1 flex-col pt-2",
           MESSAGES_FRAME.paneTop,
@@ -367,7 +367,7 @@ export function ChatPane({ id }: { id: string }) {
       </section>
       {infoOpen ? (
         <aside
-          aria-label="Group"
+          aria-label={t("Group")}
           className="flex min-w-0 flex-1 flex-col border-border xl:w-[360px] xl:flex-none xl:border-s"
         >
           <GroupInfoPanel

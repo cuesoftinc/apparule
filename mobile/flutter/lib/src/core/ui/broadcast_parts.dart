@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -53,7 +54,11 @@ class BroadcastControlBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           if (onFlip != null)
-            icon(glyph: AppIcons.flip, label: 'Flip camera', tap: onFlip),
+            icon(
+              glyph: AppIcons.flip,
+              label: context.l10n.goLiveFlip,
+              tap: onFlip,
+            ),
           icon(
             glyph: microphoneOn ? AppIcons.mic : AppIcons.micOff,
             label: microphoneOn ? 'Mute microphone' : 'Unmute microphone',

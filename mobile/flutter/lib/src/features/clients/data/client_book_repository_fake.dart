@@ -75,21 +75,8 @@ class ClientBookRepositoryFake implements ClientBookRepository {
       MeasurementTemplate.women,
       20,
     );
-    _add(
-      'Dayo Martins',
-      '',
-      '',
-      MeasurementTemplate.men,
-      3,
-    );
-    _add(
-        'Kiki Adeyemi',
-        '',
-        '',
-        MeasurementTemplate.women,
-        14,
-        shared: true,
-      )
+    _add('Dayo Martins', '', '', MeasurementTemplate.men, 3);
+    _add('Kiki Adeyemi', '', '', MeasurementTemplate.women, 14, shared: true)
       ..share = ClientShare(
         id: _id('sh'),
         status: ShareStatus.active,

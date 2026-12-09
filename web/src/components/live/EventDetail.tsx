@@ -64,16 +64,17 @@ export function RsvpChips({
   event: EventItem;
   onRsvp: (event: EventItem, next: RsvpState) => void;
 }) {
+  const t = useT();
   const mine = event.my_rsvp?.state;
   return (
-    <div role="group" aria-label="Your answer" className="flex gap-2">
+    <div role="group" aria-label={t("Your answer")} className="flex gap-2">
       <ChoiceChip
-        label="Interested"
+        label={t("Interested")}
         selected={mine === "interested"}
         onClick={() => onRsvp(event, "interested")}
       />
       <ChoiceChip
-        label="Going"
+        label={t("Going")}
         selected={mine === "going"}
         onClick={() => onRsvp(event, "going")}
       />
@@ -119,11 +120,12 @@ function Banner({
 }
 
 function PaneHeader({ title }: { title: string }) {
+  const t = useT();
   return (
     <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
       <Link
         href={EVENTS_HOME}
-        aria-label="Back to events"
+        aria-label={t("Back to events")}
         className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
@@ -218,7 +220,7 @@ function EventBody({
         />
         <Link
           href={EVENTS_HOME}
-          aria-label="Back to events"
+          aria-label={t("Back to events")}
           className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
         >
           <ChevronLeft size={24} aria-hidden />
@@ -260,7 +262,7 @@ function EventBody({
               {event.title}
             </h2>
             <p className="text-body-lg text-text-2">
-              Hosted by {event.host.display_name}
+              {t("Hosted by")} {event.host.display_name}
             </p>
           </div>
         </div>
@@ -324,14 +326,16 @@ function EventBody({
             <p className="truncate font-display text-body font-bold text-text">
               {event.host.display_name}
             </p>
-            <p className="text-caption text-text-2">Host · {city}</p>
+            <p className="text-caption text-text-2">
+              {t("Host ·")} {city}
+            </p>
           </div>
           {event.is_host ? (
             <Link
               href={`${EVENTS_HOME}/${event.id}/attendees`}
               className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
-              Guest List
+              {t("Guest List")}
             </Link>
           ) : (
             <button
@@ -432,7 +436,7 @@ export function EventDetail({
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
           className="my-auto"
-          title="Couldn't load this event"
+          title={t("Couldn't load this event")}
           body="Check your connection and try again."
           actionLabel="Try Again"
           onAction={onRetry}
@@ -449,7 +453,7 @@ export function EventDetail({
           kind="denied"
           icon={Calendar}
           className="my-auto"
-          title="This event isn't available"
+          title={t("This event isn't available")}
           body="It may have been removed, or it is not shared with you."
           actionLabel="Browse Events"
           actionHref={EVENTS_HOME}

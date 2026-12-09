@@ -5,6 +5,7 @@
 import clsx from "clsx";
 import { useRef } from "react";
 import { Bone } from "../settings/PaneParts";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface Choice {
   key: string;
@@ -88,11 +89,12 @@ export function ChoiceList({
 
 /** Loading rows: a disc and a bar, as many as the list has. */
 export function ChoiceListSkeleton({ rows }: { rows: number }) {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Sending your report"
+      aria-label={t("Sending your report")}
       className="flex flex-col"
     >
       {Array.from({ length: rows }, (_, i) => (

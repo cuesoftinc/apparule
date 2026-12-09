@@ -142,6 +142,7 @@ function DialogBar({
 }
 
 function MediaPane({ post, className }: { post: Post; className?: string }) {
+  const t = useT();
   const [slide, setSlide] = useState(0);
   const media = post.media;
   const index = Math.min(slide, media.length - 1);
@@ -170,7 +171,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
             {index > 0 ? (
               <button
                 type="button"
-                aria-label="Previous image"
+                aria-label={t("Previous image")}
                 onClick={() => setSlide(index - 1)}
                 className="absolute start-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
@@ -180,7 +181,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
             {index < media.length - 1 ? (
               <button
                 type="button"
-                aria-label="Next image"
+                aria-label={t("Next image")}
                 onClick={() => setSlide(index + 1)}
                 className="absolute end-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
@@ -327,7 +328,7 @@ export function PostDetailView({
     return (
       <div className="grid min-h-80 place-items-center">
         <ErrorState
-          title="This post isn't available"
+          title={t("This post isn't available")}
           body="It may have been removed, or the connection dropped."
           onRetry={detail.retry}
         />
@@ -431,13 +432,13 @@ export function PostDetailView({
   const signedOutBlock: ReactNode = signedOut ? (
     <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-[44px]">
       <p className="text-body text-text-2">
-        Sign in to request this outfit made to your measurements.
+        {t("Sign in to request this outfit made to your measurements.")}
       </p>
       <Link
         href="/signin"
         className="grid h-11 cursor-pointer place-items-center rounded-pill bg-accent text-body font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
       >
-        Sign In to Request
+        {t("Sign In to Request")}
       </Link>
     </div>
   ) : null;
@@ -615,7 +616,7 @@ export function PostDetailView({
               onClick={openComments}
               className="cursor-pointer text-micro text-text-2 hover:text-text"
             >
-              View all {post.comment_count} comments
+              {t("View all")} {post.comment_count} {t("comments")}
             </button>
           </div>
         ) : null}
@@ -653,9 +654,9 @@ export function PostDetailView({
           )}
         >
           <Link href="/signin" className="font-semibold text-accent-text">
-            Sign in
+            {t("Sign in")}
           </Link>{" "}
-          to comment, like or request this outfit.
+          {t("to comment, like or request this outfit.")}
         </div>
       ) : null}
 

@@ -98,7 +98,8 @@ function Loaded({
               {stream.host.display_name}
             </p>
             <p className="truncate text-caption text-text-2">
-              {stream.title} · {formatCount(summary.unique_viewers)} viewers
+              {stream.title} · {formatCount(summary.unique_viewers)}{" "}
+              {t("viewers")}
             </p>
           </div>
         </div>
@@ -211,7 +212,7 @@ export function LiveSummaryScreen({ id }: { id: string }) {
           bodyClassName="max-w-[280px]"
           kind={state.status === "error" && state.offline ? "offline" : "error"}
           className="my-auto"
-          title="Couldn't load your summary"
+          title={t("Couldn't load your summary")}
           body="Check your connection and try again."
           actionLabel="Try Again"
           onAction={reload}

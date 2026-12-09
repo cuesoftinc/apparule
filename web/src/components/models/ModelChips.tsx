@@ -64,7 +64,7 @@ export function ModelChips({
       ) : null}
       {failed ? (
         <span role="alert" className="text-micro text-error">
-          Couldn&apos;t remove your tag
+          {t("Couldn't remove your tag")}
         </span>
       ) : null}
     </div>

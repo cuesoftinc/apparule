@@ -32,6 +32,7 @@ import {
   useCapability,
 } from "@/controllers/use-capabilities";
 import { FxRatesProvider } from "@/controllers/use-fx-rates";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -125,6 +126,7 @@ function useParentConsentRefusals() {
 
 /** The auth guard, the age step and the hold, before any of the app mounts. */
 function ShellGate({ children }: { children: ReactNode }) {
+  const t = useT();
   const { status, account } = useAuth();
   const router = useRouter();
   useParentConsentRefusals();
@@ -147,7 +149,7 @@ function ShellGate({ children }: { children: ReactNode }) {
         className="flex min-h-screen items-center justify-center"
       >
         <Spinner size={28} kind="gradient" />
-        <span className="sr-only">Loading…</span>
+        <span className="sr-only">{t("Loading…")}</span>
       </main>
     );
   }
@@ -188,10 +190,11 @@ const LOADING_FRAMES: Record<string, ComponentType> = {
 };
 
 function ContentSpinner() {
+  const t = useT();
   return (
     <div className="flex min-h-screen items-center justify-center">
       <Spinner size={28} kind="gradient" />
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">{t("Loading…")}</span>
     </div>
   );
 }

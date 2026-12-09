@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -279,7 +280,7 @@ class Sheet extends StatelessWidget {
                         ),
                       ),
                       Semantics(
-                        label: 'Close',
+                        label: context.l10n.chatPhotoViewerClose,
                         button: true,
                         child: InkResponse(
                           onTap: onClose ?? () => Navigator.of(context).pop(),

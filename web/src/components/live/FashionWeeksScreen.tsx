@@ -77,10 +77,11 @@ function Chips({
   onChange: (next: WeekFilter) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Filter fashion weeks"
+      aria-label={t("Filter fashion weeks")}
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {filtersOf(weeks).map((f) => (
@@ -174,7 +175,7 @@ function WeekPane({
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
           className="my-auto"
-          title="Couldn't load this fashion week"
+          title={t("Couldn't load this fashion week")}
           body="Check your connection and try again."
           actionLabel="Try Again"
           onAction={onRetry}
@@ -186,7 +187,7 @@ function WeekPane({
           kind="denied"
           icon={Calendar}
           className="my-auto"
-          title="This fashion week isn't listed"
+          title={t("This fashion week isn't listed")}
           body="It may have been removed."
           actionLabel="Browse Fashion Weeks"
           actionHref={HOME}
@@ -213,7 +214,11 @@ function WeekPane({
             />
           ) : (
             <>
-              <div role="group" aria-label="Show" className="mt-4 flex gap-2">
+              <div
+                role="group"
+                aria-label={t("Show")}
+                className="mt-4 flex gap-2"
+              >
                 <ChoiceChip
                   label={t("Runways")}
                   selected={tab === "runways"}
@@ -240,7 +245,7 @@ function WeekPane({
                   </TileGrid>
                 ) : (
                   <p className="px-1 py-8 text-center text-body text-text-2">
-                    No runways yet
+                    {t("No runways yet")}
                   </p>
                 )}
               </section>
@@ -350,7 +355,7 @@ export function FashionWeeksScreen({
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={list.state.offline ? "offline" : "error"}
-              title="Couldn't load fashion weeks"
+              title={t("Couldn't load fashion weeks")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={list.reload}
@@ -376,7 +381,7 @@ export function FashionWeeksScreen({
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Calendar}
-              title="No fashion weeks match this filter"
+              title={t("No fashion weeks match this filter")}
               body="Try another country, or see every week."
               actionLabel="Show All Fashion Weeks"
               onAction={() => setFilter("all")}
@@ -393,7 +398,7 @@ export function FashionWeeksScreen({
             )}
           >
             <section
-              aria-label="Fashion weeks"
+              aria-label={t("Fashion weeks")}
               data-testid="fashion-weeks-list-pane"
               className={clsx(
                 "w-full px-4 md:px-0",
@@ -407,7 +412,7 @@ export function FashionWeeksScreen({
                   bodyClassName="max-w-[280px]"
                   kind={list.state.offline ? "offline" : "error"}
                   className="mt-16"
-                  title="Couldn't load fashion weeks"
+                  title={t("Couldn't load fashion weeks")}
                   body="Check your connection and try again."
                   actionLabel="Try Again"
                   onAction={list.reload}
@@ -415,7 +420,7 @@ export function FashionWeeksScreen({
               ) : null}
               {weeks ? (
                 <>
-                  <ul className={WEEKS_LIST} aria-label="Fashion weeks">
+                  <ul className={WEEKS_LIST} aria-label={t("Fashion weeks")}>
                     {shown.map((week) => (
                       <li key={week.id}>
                         <FashionWeekCard
@@ -429,17 +434,17 @@ export function FashionWeeksScreen({
                   </ul>
                   {shown.length === 0 ? (
                     <p className="px-2 py-16 text-center text-body text-text-2">
-                      No fashion weeks match this filter
+                      {t("No fashion weeks match this filter")}
                     </p>
                   ) : null}
                   <p className="mt-6 px-1 text-micro text-text-2 min-[880px]:pb-6">
-                    Dates come from each organiser&rsquo;s public calendar.
+                    {t("Dates come from each organiser’s public calendar.")}
                   </p>
                 </>
               ) : null}
             </section>
             <section
-              aria-label="Fashion week detail"
+              aria-label={t("Fashion week detail")}
               data-testid="fashion-week-pane"
               className={clsx(
                 "min-w-0 flex-1 min-[880px]:overflow-y-auto",

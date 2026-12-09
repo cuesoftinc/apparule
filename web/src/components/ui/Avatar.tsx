@@ -14,6 +14,7 @@ import clsx from "clsx";
 import Image from "next/image";
 import { Check } from "lucide-react";
 import type { Freshness } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
 
 export type AvatarSize = 32 | 40 | 44 | 56 | 64 | 96;
 export type AvatarRing = "none" | "gradient" | "amber" | "gray";
@@ -56,6 +57,7 @@ export function Avatar({
   name,
   className,
 }: AvatarProps) {
+  const t = useT();
   // Ring stroke: 2px (3px at 96). The photo box sits inside the stroke and
   // wears a 2px bg border — the clear gap. border-box: photo = box − 4.
   const stroke = size >= 96 ? 3 : 2;
@@ -118,7 +120,7 @@ export function Avatar({
         // flush to the bottom-right corner (14px at 32/44 → 28px at 96).
         <span
           data-testid="verified-badge"
-          title="Verified designer"
+          title={t("Verified designer")}
           className={clsx(
             "absolute bottom-0 end-0 grid place-items-center rounded-pill border-2 border-bg bg-accent-gradient text-on-accent",
             size >= 96 ? "size-7" : size >= 56 ? "size-5" : "size-3.5",
@@ -127,7 +129,7 @@ export function Avatar({
           <Check
             size={size >= 96 ? 17 : size >= 56 ? 12 : 8}
             strokeWidth={3}
-            aria-label="Verified designer"
+            aria-label={t("Verified designer")}
           />
         </span>
       ) : null}

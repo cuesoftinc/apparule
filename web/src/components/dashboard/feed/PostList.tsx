@@ -186,7 +186,7 @@ export function PostList({
           className="flex items-center justify-center gap-3 py-6"
         >
           <span className="text-body text-text-2">
-            Couldn&apos;t load more posts.
+            {t("Couldn't load more posts.")}
           </span>
           <Button
             kind="tonal"

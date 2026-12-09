@@ -51,9 +51,9 @@ function PlaceForm({
       }}
     >
       <div className="flex items-center justify-between gap-3 py-1">
-        <span className="text-body text-text">Online Event</span>
+        <span className="text-body text-text">{t("Online Event")}</span>
         <Switch
-          aria-label="Online Event"
+          aria-label={t("Online Event")}
           checked={online}
           onCheckedChange={setOnline}
         />
@@ -61,7 +61,7 @@ function PlaceForm({
       {online ? null : (
         <>
           <LineInput
-            label="Venue"
+            label={t("Venue")}
             value={venue.name}
             autoFocus
             onChange={(e) => setVenue({ ...venue, name: e.target.value })}
@@ -143,7 +143,11 @@ export function FashionWeekDialog({
       title={t("Fashion Week")}
       centered
     >
-      <ul role="radiogroup" aria-label="Fashion week" className="flex flex-col">
+      <ul
+        role="radiogroup"
+        aria-label={t("Fashion week")}
+        className="flex flex-col"
+      >
         {rows.map((row) => (
           <li key={row.slug ?? "none"}>
             <button

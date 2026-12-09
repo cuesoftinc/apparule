@@ -135,7 +135,7 @@ export function MeasurementsPanel({
   const metrics = MANUAL_TEMPLATES[template];
   return (
     <section
-      aria-label="Your measurements"
+      aria-label={t("Your measurements")}
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
@@ -199,7 +199,11 @@ export function MeasurementsPanel({
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        <div role="group" aria-label="Measurement set" className="flex gap-1">
+        <div
+          role="group"
+          aria-label={t("Measurement set")}
+          className="flex gap-1"
+        >
           <Pill
             selected={template === "women"}
             onClick={() => onTemplateChange("women")}
@@ -213,18 +217,18 @@ export function MeasurementsPanel({
             {t("Men")}
           </Pill>
         </div>
-        <div role="group" aria-label="Unit" className="flex gap-1">
+        <div role="group" aria-label={t("Unit")} className="flex gap-1">
           <Pill
             selected={system === "imperial"}
             onClick={() => onSystemChange("imperial")}
-            label="Inches"
+            label={t("Inches")}
           >
             {t("in")}
           </Pill>
           <Pill
             selected={system === "metric"}
             onClick={() => onSystemChange("metric")}
-            label="Centimetres"
+            label={t("Centimetres")}
           >
             {t("cm")}
           </Pill>
@@ -292,8 +296,10 @@ export function MeasurementsPanel({
       </DialogAction>
 
       <p className="text-caption text-text-2">
-        Your measurements are private. Only a designer you send a request to
-        sees a snapshot. {CAPTURE_PHOTOS_NOTE}
+        {t(
+          "Your measurements are private. Only a designer you send a request to sees a snapshot.",
+        )}{" "}
+        {CAPTURE_PHOTOS_NOTE}
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Link
@@ -306,7 +312,7 @@ export function MeasurementsPanel({
           href={ACCOUNT_DATA_HREF}
           className="inline-flex h-10 cursor-pointer items-center rounded-card bg-error px-5 text-body font-semibold text-on-accent transition-[filter] duration-120 ease-standard hover:brightness-95 active:brightness-90 motion-reduce:transition-none"
         >
-          Delete All
+          {t("Delete All")}
         </Link>
       </div>
     </section>

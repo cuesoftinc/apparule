@@ -59,7 +59,7 @@ export function InviteInboxScreen() {
               bodyClassName="max-w-[280px]"
               kind="denied"
               icon={Lock}
-              title="Invites are for designers"
+              title={t("Invites are for designers")}
               body="Hosts invite designers to show at their events."
               actionLabel="Browse Events"
               actionHref={HOME}
@@ -84,7 +84,7 @@ export function InviteInboxScreen() {
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (
             <div data-testid="invites-skeleton">
-              <TileGrid label="Loading invites">
+              <TileGrid label={t("Loading invites")}>
                 {Array.from({ length: 4 }, (_, i) => (
                   <div role="listitem" key={i}>
                     <InviteSkeleton />
@@ -102,7 +102,7 @@ export function InviteInboxScreen() {
                   : "error"
               }
               className="mt-16"
-              title="Couldn't load your invites"
+              title={t("Couldn't load your invites")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={invites.reload}
@@ -114,14 +114,14 @@ export function InviteInboxScreen() {
               kind="empty"
               icon={MailOpen}
               className="mt-16"
-              title="No invites waiting"
+              title={t("No invites waiting")}
               body="When a host invites you to show at an event, it appears here."
               actionLabel="Browse Events"
               actionHref={HOME}
             />
           ) : null}
           {rows.length > 0 ? (
-            <TileGrid label="Event invites">
+            <TileGrid label={t("Event invites")}>
               {rows.map((invite) => (
                 <div role="listitem" key={invite.id}>
                   <article data-testid="invite" className="min-w-0">

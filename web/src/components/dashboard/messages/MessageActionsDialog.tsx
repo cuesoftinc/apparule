@@ -132,7 +132,7 @@ export function MessageActionsDialog({
             <>
               <div
                 role="group"
-                aria-label="Reactions"
+                aria-label={t("Reactions")}
                 style={{
                   top: barTop,
                   ...(mine

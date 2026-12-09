@@ -120,11 +120,7 @@ class ClientRow extends StatelessWidget {
                 ),
               ],
             ),
-            Icon(
-              AppIcons.chevronRight,
-              size: 20,
-              color: colors.textSecondary,
-            ),
+            Icon(AppIcons.chevronRight, size: 20, color: colors.textSecondary),
           ],
         ),
       ),

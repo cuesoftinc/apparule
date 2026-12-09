@@ -112,7 +112,7 @@ export function CaptureOptionsDialog({
         >
           <Info size={22} aria-hidden className="shrink-0 text-accent-start" />
           <p className="text-body font-semibold text-text">
-            For the best fit, use guided capture in the Apparule app.
+            {t("For the best fit, use guided capture in the Apparule app.")}
           </p>
         </div>
       ) : null}

@@ -20,6 +20,7 @@ import {
 import { formatCount } from "@/lib/format";
 import { TILE_ASPECT } from "./tile-shape";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface GridTileProps {
   src?: string;
@@ -54,6 +55,7 @@ export function GridTile({
   onClick,
   className,
 }: GridTileProps) {
+  const t = useT();
   if (skeleton) {
     return <Skeleton kind="tile" className={clsx("rounded-none", className)} />;
   }
@@ -104,7 +106,7 @@ export function GridTile({
         >
           <Play size={12} aria-hidden />
           {formatCount(views)}
-          <span className="sr-only"> views</span>
+          <span className="sr-only"> {t("views")}</span>
         </span>
       ) : null}
       {/* hover-stats overlay — 120ms fade */}

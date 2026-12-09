@@ -503,10 +503,7 @@ class _RunwaysSkeleton extends StatelessWidget {
             ],
           ),
         )
-      else ...const <Widget>[
-        LiveSectionHeadSkeleton(),
-        RunwayTilesSkeleton(),
-      ],
+      else ...const <Widget>[LiveSectionHeadSkeleton(), RunwayTilesSkeleton()],
       const LiveSectionHeadSkeleton(width: 120),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),

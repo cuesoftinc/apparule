@@ -20,10 +20,12 @@ import { CampaignRow } from "./CampaignRow";
 import { EstimateCard } from "./EstimateCard";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { placementsFor } from "./placements";
+import { useT } from "@/i18n/I18nProvider";
 
 const ADS_HOME = "/dashboard/ads";
 
 export function AddBudgetScreen({ id }: { id: string }) {
+  const t = useT();
   const { account } = useAuth();
   const { state, reload } = useAdCampaign(id);
   const { state: pay, pay: doPay, reset } = useAdPay(id);
@@ -131,7 +133,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
-            title="Couldn’t load this campaign"
+            title={t("Couldn’t load this campaign")}
             body="Check your connection and try again."
             actionLabel="Try Again"
             onAction={reload}
@@ -146,7 +148,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
         <AdsState>
           <AdsStateMessage
             kind="denied"
-            title="This campaign isn’t available"
+            title={t("This campaign isn’t available")}
             body="It may have been removed, or it belongs to another account."
             actionLabel="Back to Campaigns"
             actionHref={ADS_HOME}
@@ -196,7 +198,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
           actions={
             <div className="mt-8">
               <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-                View Campaign
+                {t("View Campaign")}
               </ButtonLink>
             </div>
           }
@@ -217,7 +219,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
                   role="alert"
                   className="mt-4 text-center text-caption font-semibold text-error"
                 >
-                  Couldn’t add the budget
+                  {t("Couldn’t add the budget")}
                 </p>
               ) : null}
               <div className="mt-6">
@@ -240,7 +242,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
           />
           <LineInput
             className="mt-6"
-            label="Extra Budget"
+            label={t("Extra Budget")}
             prefix={currencySymbol(campaign.currency)}
             inputMode="decimal"
             autoComplete="off"

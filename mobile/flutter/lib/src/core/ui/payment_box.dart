@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -83,7 +84,7 @@ class PaymentBox extends StatelessWidget {
     const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return Semantics(
-      label: 'Payment',
+      label: context.l10n.copy010,
       container: true,
       child: AppSurface(
         child: Column(

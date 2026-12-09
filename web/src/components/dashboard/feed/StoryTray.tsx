@@ -89,7 +89,7 @@ export function StoryTray({
     );
   };
   return (
-    <section aria-label="Stories" className="px-4 pb-0.5 pt-1">
+    <section aria-label={t("Stories")} className="px-4 pb-0.5 pt-1">
       <ul className="flex items-start gap-3 overflow-x-auto">
         {lead.map((i) => cell(i.account.username, itemButton(i)))}
         {cell(

@@ -68,14 +68,14 @@ export function AudienceStep() {
     <AdsStepFrame error={state.status === "error"} onRetry={retry}>
       <div data-testid="audience-step">
         <h2 className="mt-9 text-title font-bold text-text">
-          Who Should See It
+          {t("Who Should See It")}
         </h2>
         <p className="text-body text-text-2">
-          Choose the people most likely to love your work.
+          {t("Choose the people most likely to love your work.")}
         </p>
         <div
           role="radiogroup"
-          aria-label="Audience"
+          aria-label={t("Audience")}
           className="mt-2 flex flex-col"
         >
           {KINDS.map((k) => {
@@ -113,7 +113,7 @@ export function AudienceStep() {
         {interests ? (
           <div
             role="group"
-            aria-label="Styles"
+            aria-label={t("Styles")}
             className="mt-3 flex flex-wrap gap-2"
           >
             {STYLE_TAGS.map((tag) => (
@@ -128,7 +128,7 @@ export function AudienceStep() {
         ) : null}
         {interests && draft.styleTags.length === 0 ? (
           <p role="alert" className="mt-2 text-caption text-error">
-            Pick at least one style
+            {t("Pick at least one style")}
           </p>
         ) : null}
         <div className="mt-3 grid grid-cols-2 gap-x-1">
@@ -146,10 +146,10 @@ export function AudienceStep() {
               }
             />
           </FieldShell>
-          <FieldShell label="Age Range">
+          <FieldShell label={t("Age Range")}>
             <Select
               variant="line"
-              aria-label="Age Range"
+              aria-label={t("Age Range")}
               options={AGE_RANGES.map((a) => ({
                 value: a.value,
                 label: a.label,
@@ -177,14 +177,16 @@ export function AudienceStep() {
                     : `About ${formatReach(size)} people can see this`}
               </p>
               <p className="text-caption text-text-2">
-                Narrow your audience to reach people most likely to order.
+                {t(
+                  "Narrow your audience to reach people most likely to order.",
+                )}
               </p>
             </div>
           ) : (
             <div
               role="status"
               aria-busy="true"
-              aria-label="Estimating the audience"
+              aria-label={t("Estimating the audience")}
               className="flex flex-col gap-2"
             >
               <Bone className="h-3 w-48" />

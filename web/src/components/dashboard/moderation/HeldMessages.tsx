@@ -7,6 +7,7 @@
 import clsx from "clsx";
 import { Check, MessageSquare, User } from "lucide-react";
 import type { EvidenceLine } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
 
 const KIND_TEXT: Record<string, string> = {
   image: "Photo",
@@ -116,10 +117,11 @@ export function MemberPicker({
   picked: string | null;
   onPick: (username: string) => void;
 }) {
+  const t = useT();
   return (
     <div
       role="radiogroup"
-      aria-label="Member to act on"
+      aria-label={t("Member to act on")}
       data-testid="member-picker"
       className="mt-2 flex flex-col gap-1"
     >

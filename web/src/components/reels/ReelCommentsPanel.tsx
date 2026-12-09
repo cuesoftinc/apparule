@@ -151,13 +151,14 @@ function Row({
 }
 
 function Skeleton() {
+  const t = useT();
   const bone =
     "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading comments"
+      aria-label={t("Loading comments")}
       className="flex min-h-full flex-col justify-center gap-5 px-4"
     >
       {[0, 1, 2].map((i) => (
@@ -256,7 +257,7 @@ export function ReelCommentsPanel({
         </h2>
         <button
           type="button"
-          aria-label="Close comments"
+          aria-label={t("Close comments")}
           onClick={onClose}
           className={clsx(
             "absolute grid size-11 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none",
@@ -336,7 +337,7 @@ export function ReelCommentsPanel({
         {comments.hasMore ? (
           <div className="flex justify-center py-3">
             <Button kind="quiet" size="sm" onClick={comments.loadMore}>
-              Show More Comments
+              {t("Show More Comments")}
             </Button>
           </div>
         ) : null}
@@ -360,7 +361,7 @@ export function ReelCommentsPanel({
       {comments.status === "ready" && threadCount > 0 ? (
         <div
           role="group"
-          aria-label="Quick reactions"
+          aria-label={t("Quick reactions")}
           className="flex shrink-0 items-center justify-between px-4 py-1"
         >
           {QUICK_REACTIONS.map((emoji) => (
@@ -379,7 +380,10 @@ export function ReelCommentsPanel({
 
       {replyTo ? (
         <div className="flex shrink-0 items-center justify-between px-4 pb-1 text-caption text-text-2">
-          <span>Replying to @{replyTo.author.username}</span>
+          <span>
+            {t("Replying to @")}
+            {replyTo.author.username}
+          </span>
           <button
             type="button"
             aria-label={t("Cancel reply")}
@@ -392,7 +396,7 @@ export function ReelCommentsPanel({
       ) : null}
       {comments.sendFailed ? (
         <p role="alert" className="shrink-0 px-4 pb-1 text-caption text-error">
-          Couldn’t post your comment. Try again.
+          {t("Couldn’t post your comment. Try again.")}
         </p>
       ) : null}
       <form

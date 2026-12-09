@@ -107,7 +107,7 @@ class _OptionsMenu extends StatelessWidget {
           ),
         if (canBoost)
           _MenuRow(
-            label: 'Boost Post',
+            label: context.l10n.copy053,
             icon: LucideIcons.megaphone,
             onTap: () => Navigator.of(context).pop(_PostOption.boost),
           ),

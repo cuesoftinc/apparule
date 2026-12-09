@@ -127,7 +127,7 @@ function TierForm({
     >
       <LineInput
         valueSize="md"
-        label="Tier Name"
+        label={t("Tier Name")}
         value={draft.name}
         maxLength={60}
         error={errors.name}
@@ -135,7 +135,7 @@ function TierForm({
       />
       <DialogField
         valueSize="md"
-        label="Currency"
+        label={t("Currency")}
         value={currencyFieldLabel(draft.currency)}
         onOpen={() => (draft.locked ? undefined : setPicking(true))}
         hint={
@@ -148,7 +148,7 @@ function TierForm({
         inputMode="decimal"
         value={draft.price}
         disabled={draft.locked}
-        placeholder="0 for free"
+        placeholder={t("0 for free")}
         error={errors.price}
         onChange={(e) => setDraft({ ...draft, price: e.target.value })}
       />
@@ -255,7 +255,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               bodyClassName="max-w-[280px]"
               kind="denied"
               icon={Lock}
-              title="Only the host manages tickets"
+              title={t("Only the host manages tickets")}
               body="Open an event you host to set up its tickets."
               actionLabel="My Events"
               actionHref="/dashboard/events/mine"
@@ -326,13 +326,15 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           {s ? (
             <div data-testid="sales-summary" className="grid grid-cols-2 gap-3">
               <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-4">
-                <span className="text-caption text-text-2">Tickets Sold</span>
+                <span className="text-caption text-text-2">
+                  {t("Tickets Sold")}
+                </span>
                 <span className="tnum font-display text-title-lg font-semibold text-text">
                   {s.sold}
                 </span>
               </div>
               <div className="flex h-[84px] flex-col justify-center rounded-card border border-border px-4">
-                <span className="text-caption text-text-2">Gross</span>
+                <span className="text-caption text-text-2">{t("Gross")}</span>
                 <span className="tnum font-display text-title-lg font-semibold text-text">
                   {formatMoney(s.gross_minor, s.currency)}
                 </span>
@@ -341,7 +343,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           ) : null}
           {sales.state.status === "error" ? (
             <p role="alert" className="text-body text-text-2">
-              Couldn&rsquo;t load sales.{" "}
+              {t("Couldn’t load sales.")}{" "}
               <button
                 type="button"
                 onClick={sales.reload}
@@ -351,13 +353,15 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               </button>
             </p>
           ) : null}
-          <h2 className="mt-8 text-body font-semibold text-text">Tiers</h2>
+          <h2 className="mt-8 text-body font-semibold text-text">
+            {t("Tiers")}
+          </h2>
           {loading ? <TiersSkeleton /> : null}
           {editor.state.status === "error" ? (
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
               kind={editor.state.offline ? "offline" : "error"}
-              title="Couldn't load tiers"
+              title={t("Couldn't load tiers")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={editor.reload}
@@ -368,14 +372,14 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
               bodyClassName="max-w-[280px]"
               kind="empty"
               icon={Ticket}
-              title="No tickets on sale"
+              title={t("No tickets on sale")}
               body="Add a tier to start selling. A free tier works too."
               actionLabel="Add Tier"
               onAction={() => setDraft(NEW_DRAFT)}
             />
           ) : null}
           {tiers.length > 0 ? (
-            <ul aria-label="Ticket tiers" className="mt-3">
+            <ul aria-label={t("Ticket tiers")} className="mt-3">
               {tiers.map((tier) => (
                 <li
                   key={tier.id}
@@ -387,7 +391,8 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
                       {tier.name}
                     </span>
                     <span className="tnum truncate text-caption text-text-2">
-                      {priceText(tier)} · {tier.sold} of {tier.quantity} sold
+                      {priceText(tier)} · {tier.sold} {t("of")} {tier.quantity}{" "}
+                      {t("sold")}
                     </span>
                   </span>
                   <PillButton

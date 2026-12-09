@@ -9,6 +9,7 @@ import type { Report } from "@/models";
 import { Bone } from "../settings/PaneParts";
 import { rowMeta, rowTitle } from "./labels";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
+import { useT } from "@/i18n/I18nProvider";
 
 export type QueueTab = "open" | "actioned";
 
@@ -23,6 +24,7 @@ export function QueueTabs({
   openCount: number;
   onChange: (tab: QueueTab) => void;
 }) {
+  const t = useT();
   const items: { key: QueueTab; label: string }[] = [
     { key: "open", label: `Open · ${openCount}` },
     { key: "actioned", label: "Actioned" },
@@ -30,7 +32,7 @@ export function QueueTabs({
   return (
     <div
       role="tablist"
-      aria-label="Reports"
+      aria-label={t("Reports")}
       className="flex gap-6 px-4 pt-3 md:-ms-2.5 md:px-0 md:pt-0"
     >
       {items.map((item) => {
@@ -153,8 +155,9 @@ export function QueueTabsSkeleton() {
  * chevron, 56 px tall and 4 px apart, on the list's own edges.
  */
 export function QueueSkeleton() {
+  const t = useT();
   return (
-    <div role="status" aria-busy="true" aria-label="Loading">
+    <div role="status" aria-busy="true" aria-label={t("Loading")}>
       <div className="flex flex-col gap-5 px-4 pt-5 md:hidden">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="flex items-center gap-3">

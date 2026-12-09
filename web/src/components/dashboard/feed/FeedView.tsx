@@ -35,6 +35,7 @@ import { ShareSheet } from "./ShareSheet";
 import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useVault } from "@/controllers/use-vault";
+import { useT } from "@/i18n/I18nProvider";
 
 const TABS = [
   { key: "following", label: "Following" },
@@ -42,6 +43,7 @@ const TABS = [
 ] as const;
 
 export function FeedView() {
+  const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
   // Suggested Looks (below the caught-up divider): the For You ranking.
@@ -119,7 +121,7 @@ export function FeedView() {
     <>
       <CaughtUpDivider />
       <h2 className="px-4 pb-3 pt-2 font-display text-body font-semibold text-text">
-        Suggested Looks
+        {t("Suggested Looks")}
       </h2>
       <PostList
         feed={suggestedLooks}
@@ -142,7 +144,7 @@ export function FeedView() {
     <AppPage>
       <div className="flex w-full flex-1 justify-center gap-16 pb-6 md:pb-0 lg:gap-8 xl:gap-16">
         <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-3">
-          <h1 className="sr-only">Home feed</h1>
+          <h1 className="sr-only">{t("Home feed")}</h1>
           <PhoneHomeHeader
             onCreate={chrome.openCreate}
             unread={chrome.unread}
@@ -152,7 +154,7 @@ export function FeedView() {
             tabs={TABS}
             value={tab}
             onChange={setTab}
-            label="Feed tabs"
+            label={t("Feed tabs")}
             className="md:-mb-1"
           />
           <MeasureNudge
@@ -185,7 +187,7 @@ export function FeedView() {
                 <PageState className="md:mt-0">
                   <EmptyState
                     context="feed"
-                    title="Nothing to show yet"
+                    title={t("Nothing to show yet")}
                     icon={Sparkles}
                     line="Looks from designers across Apparule show up here."
                     ctaLabel="Discover"
@@ -199,7 +201,7 @@ export function FeedView() {
                 <PageState className="md:mt-0">
                   <EmptyState
                     context="feed"
-                    title="Follow designers to fill your feed"
+                    title={t("Follow designers to fill your feed")}
                     line="Posts, Reels and looks from designers you follow show up here."
                     ctaLabel="Find Designers"
                     icon={Users}

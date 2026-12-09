@@ -127,14 +127,18 @@ export function AttendeesScreen({ id }: { id: string }) {
           kind="denied"
           icon={Lock}
           className="my-auto"
-          title="This event isn't available"
+          title={t("This event isn't available")}
           body="Only the host reads the guest list."
           actionLabel="Browse Events"
           actionHref="/dashboard/events"
         />
       ) : (
         <>
-          <div role="group" aria-label="Guest list" className="mt-1 flex gap-2">
+          <div
+            role="group"
+            aria-label={t("Guest list")}
+            className="mt-1 flex gap-2"
+          >
             <ChoiceChip
               label={`Going${ev ? ` ${formatCount(ev.going_count)}` : ""}`}
               selected={tab === "going"}
@@ -165,7 +169,7 @@ export function AttendeesScreen({ id }: { id: string }) {
               ) : null}
               <button
                 type="button"
-                aria-label="Filter attendees"
+                aria-label={t("Filter attendees")}
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((v) => !v)}
                 className={clsx(
@@ -178,7 +182,11 @@ export function AttendeesScreen({ id }: { id: string }) {
             </div>
           ) : null}
           {filtersOpen && state.status === "ready" && !empty ? (
-            <div role="group" aria-label="Show" className="mt-3 flex gap-2">
+            <div
+              role="group"
+              aria-label={t("Show")}
+              className="mt-3 flex gap-2"
+            >
               {ROLES.map((r) => (
                 <ChoiceChip
                   key={r.key}
@@ -195,7 +203,7 @@ export function AttendeesScreen({ id }: { id: string }) {
               bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
               className="my-auto"
-              title="Couldn't load attendees"
+              title={t("Couldn't load attendees")}
               body="Check your connection and try again."
               actionLabel="Try Again"
               onAction={list.reload}
@@ -220,7 +228,7 @@ export function AttendeesScreen({ id }: { id: string }) {
           {state.status === "ready" && !empty ? (
             rows.length === 0 ? (
               <p className="px-2 py-16 text-center text-body text-text-2">
-                No attendees match
+                {t("No attendees match")}
               </p>
             ) : (
               <ul className="mt-4" aria-label={t("Attendees")}>

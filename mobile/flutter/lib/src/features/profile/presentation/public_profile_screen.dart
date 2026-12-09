@@ -327,16 +327,19 @@ class _PublicBody extends ConsumerWidget {
               )
               .isLoading,
       stats: <ProfileStat>[
-        ProfileStat(figure: formatCount(profile.postsCount), label: 'Looks'),
+        ProfileStat(
+          figure: formatCount(profile.postsCount),
+          label: context.l10n.discoverChipLooks,
+        ),
         ProfileStat(
           figure: formatCount(profile.followersCount),
-          label: 'Followers',
+          label: context.l10n.storyAudienceFollowers,
           onPressed: () =>
               FollowersRoute(username: profile.username).push<void>(context),
         ),
         ProfileStat(
           figure: formatCount(profile.followingCount),
-          label: 'Following',
+          label: context.l10n.exploreFollowing,
           onPressed: () =>
               FollowingRoute(username: profile.username).push<void>(context),
         ),

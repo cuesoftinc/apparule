@@ -193,7 +193,7 @@ function EndedRoom({
 }) {
   const t = useT();
   return (
-    <RoomDialog label="Live ended" onClose={onClose}>
+    <RoomDialog label={t("Live ended")} onClose={onClose}>
       <RoomCard>
         <RoomMedia poster={stream.cover_url} dim />
         <HostHeader
@@ -294,7 +294,7 @@ function LiveRoom({
           onMore={own ? undefined : () => setReporting({ kind: "stream" })}
           onClose={onClose}
         />
-        {reconnecting ? <RoomBanner>Reconnecting…</RoomBanner> : null}
+        {reconnecting ? <RoomBanner>{t("Reconnecting…")}</RoomBanner> : null}
         <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
             <button
@@ -555,7 +555,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
           bodyClassName="max-w-[280px]"
           kind="denied"
           icon={Lock}
-          title="This stream isn't available"
+          title={t("This stream isn't available")}
           body="It may have ended, or the host has stopped sharing it with you."
           actionLabel="Browse Runways"
           actionHref={RUNWAYS}
@@ -568,7 +568,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
       <AdsStateMessage
         bodyClassName="max-w-[280px]"
         kind={state.offline ? "offline" : "error"}
-        title="Couldn't load this live"
+        title={t("Couldn't load this live")}
         body="Check your connection and try again."
         actionLabel="Try Again"
         onAction={retry}

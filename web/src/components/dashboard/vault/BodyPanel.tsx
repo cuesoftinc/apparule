@@ -88,7 +88,7 @@ export function BodyPanel({
 
   return (
     <section
-      aria-label="Your 3D body"
+      aria-label={t("Your 3D body")}
       className="flex min-w-0 flex-col gap-2"
       data-testid="body-panel"
     >
@@ -125,10 +125,10 @@ export function BodyPanel({
       </div>
       <p className="text-caption text-text-2 max-md:mb-8">
         <span className="md:hidden">
-          From Your {built?.photoCount ?? 2} {t("Photos")}
+          {t("From Your")} {built?.photoCount ?? 2} {t("Photos")}
         </span>
         <span className="hidden md:inline">
-          Built from Your {built?.photoCount ?? 2} {t("Photos")}
+          {t("Built from Your")} {built?.photoCount ?? 2} {t("Photos")}
         </span>
       </p>
 
@@ -172,7 +172,7 @@ export function BodyPanel({
             </div>
             <div
               role="group"
-              aria-label="Body view"
+              aria-label={t("Body view")}
               className="mt-4 flex justify-center gap-1"
             >
               {VIEWS.map((v) => (
@@ -220,7 +220,7 @@ export function BodyPanel({
           </div>
           <div>
             <span className="block text-caption text-text-2">
-              Trouser length
+              {t("Trouser length")}
             </span>
             <span className="block text-body-lg font-bold text-text">
               {valueText(values.trouser_length, system)}

@@ -41,10 +41,7 @@ _FixRow _fixRow(QcFailCode code, CapturePose pose, String? client) {
             ? 'Arms are hiding $who’s waist line'
             : 'Arms are too close to $who’s body',
       ),
-      QcFailCode.notSideProfile => (
-        row: 3,
-        title: '$who isn’t turned side-on',
-      ),
+      QcFailCode.notSideProfile => (row: 3, title: '$who isn’t turned side-on'),
       _ => null,
     };
     if (named != null) return named;

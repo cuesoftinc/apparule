@@ -16,6 +16,7 @@ import type {
   ModelSummary,
   PortfolioItem,
 } from "@/models/entities/modelling";
+import { useT } from "@/i18n/I18nProvider";
 
 export const MODEL_GRID = `${PICTURE_GRID} grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
@@ -26,6 +27,7 @@ const SCRIM =
   "absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-gradient-to-t from-black/70 to-transparent px-3 pb-3 pt-10 text-white";
 
 export function ModelTile({ model }: { model: ModelSummary }) {
+  const t = useT();
   const { person } = model;
   const line = [model.city, model.height_cm ? `${model.height_cm} cm` : null]
     .filter(Boolean)
@@ -62,7 +64,9 @@ export function ModelTile({ model }: { model: ModelSummary }) {
           <span className="truncate text-micro opacity-80">{line}</span>
         ) : null}
         {!model.bookable ? (
-          <span className="text-micro opacity-80">Not taking bookings</span>
+          <span className="text-micro opacity-80">
+            {t("Not taking bookings")}
+          </span>
         ) : null}
       </span>
     </Link>

@@ -64,7 +64,7 @@ export function StoryViewersSheet({
           {confirming ? (
             <div className="flex flex-col gap-4 p-4">
               <p className="text-body text-text-2">
-                Delete this story? It and its views go at once.
+                {t("Delete this story? It and its views go at once.")}
               </p>
               <Button
                 kind="destructive"
@@ -101,7 +101,7 @@ export function StoryViewersSheet({
                 <CircleAlert size={24} aria-hidden />
               </span>
               <h3 className="font-display text-body-lg font-bold">
-                Couldn&apos;t load viewers
+                {t("Couldn't load viewers")}
               </h3>
               <p className="text-body text-text-2">
                 {t("Check your connection and try again.")}
@@ -125,7 +125,8 @@ export function StoryViewersSheet({
           ) : (
             <>
               <p className="px-4 pb-1 text-micro text-text-2">
-                Seen by {data.seen_count} · {data.reaction_count} reactions
+                {t("Seen by")} {data.seen_count} · {data.reaction_count}{" "}
+                {t("reactions")}
               </p>
               <ul className="overflow-y-auto px-4">
                 {data.items.map((v) => (
@@ -143,7 +144,7 @@ export function StoryViewersSheet({
                         {v.account.display_name}
                       </span>
                       <span className="text-micro text-text-2">
-                        Viewed {formatAgoPhrase(v.viewed_at)}
+                        {t("Viewed")} {formatAgoPhrase(v.viewed_at)}
                       </span>
                     </span>
                     {v.replied ? (
@@ -152,14 +153,14 @@ export function StoryViewersSheet({
                         prefetch={false}
                         className="rounded-pill bg-accent-tint px-2.5 py-1 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover motion-reduce:transition-none"
                       >
-                        Replied
+                        {t("Replied")}
                       </Link>
                     ) : null}
                     {v.reaction ? (
                       <Heart
                         size={18}
                         className="text-accent"
-                        aria-label="Reacted with a heart"
+                        aria-label={t("Reacted with a heart")}
                       />
                     ) : null}
                   </li>

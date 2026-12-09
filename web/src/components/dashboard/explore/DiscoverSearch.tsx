@@ -100,7 +100,7 @@ export function DiscoverSearch({
       {showRecent ? (
         <nav
           id={listId}
-          aria-label="Recent searches"
+          aria-label={t("Recent searches")}
           className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-[16px] border border-border bg-bg-elev pb-2 shadow-lg"
         >
           <h2 className="flex h-[57px] items-center px-4 pt-[9px] font-sans text-body font-semibold text-text">

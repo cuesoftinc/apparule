@@ -167,11 +167,8 @@ String _local(
     : FormatLocale.dated((tag) => pattern(tag).format(at), english);
 
 /// `22 May` (web `formatDateUtc` parity — the ≥30d fallback).
-String formatDayMonth(DateTime at) => _local(
-  DateFormat.MMMd,
-  at,
-  () => '${at.day} ${_months[at.month - 1]}',
-);
+String formatDayMonth(DateTime at) =>
+    _local(DateFormat.MMMd, at, () => '${at.day} ${_months[at.month - 1]}');
 
 /// `13:58` — wall-clock stamp (per-bubble thread times, web
 /// `formatTimeUtc` parity).
@@ -194,11 +191,8 @@ String formatMonthDayYear(DateTime at) => _local(
 );
 
 /// `Jul 16` — the C14 ledger meta idiom (canvas 267:8613 dates).
-String formatMonthDay(DateTime at) => _local(
-  DateFormat.MMMd,
-  at,
-  () => '${_months[at.month - 1]} ${at.day}',
-);
+String formatMonthDay(DateTime at) =>
+    _local(DateFormat.MMMd, at, () => '${_months[at.month - 1]} ${at.day}');
 
 const List<String> _weekdays = <String>[
   'Mon',

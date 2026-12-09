@@ -146,13 +146,14 @@ function Row({
 }
 
 export function CommentsSkeleton() {
+  const t = useT();
   const bone =
     "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading comments"
+      aria-label={t("Loading comments")}
       className="flex flex-col gap-3 px-4 py-6"
     >
       {[0, 1, 2].map((i) => (
@@ -277,7 +278,7 @@ export function CommentList({
       {hasMore ? (
         <div className="flex justify-center py-3">
           <Button kind="quiet" size="sm" onClick={onLoadMore}>
-            Show More Comments
+            {t("Show More Comments")}
           </Button>
         </div>
       ) : null}

@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { AppPage } from "@/components/dashboard/page-scaffold";
 import { AdDraftProvider } from "@/controllers/use-ad-draft";
 import { StepRail, AD_STEPS } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 export function stepIndexFor(pathname: string): number {
   const found = AD_STEPS.findIndex((s) => pathname.endsWith(`/${s.key}`));
@@ -17,6 +18,7 @@ export function stepIndexFor(pathname: string): number {
 }
 
 export function NewCampaignShell({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
   const current = stepIndexFor(pathname);
   return (
@@ -27,7 +29,7 @@ export function NewCampaignShell({ children }: { children: ReactNode }) {
           className="flex flex-1 flex-col lg:grid lg:grid-cols-[232px_minmax(0,640px)] lg:grid-rows-[auto_1fr] lg:gap-x-12"
         >
           <aside
-            aria-label="New campaign progress"
+            aria-label={t("New campaign progress")}
             className="hidden lg:sticky lg:top-8 lg:col-start-1 lg:row-start-2 lg:mt-6 lg:block lg:self-start"
           >
             <StepRail current={current} reachable={current} />

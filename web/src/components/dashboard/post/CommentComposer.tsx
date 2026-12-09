@@ -51,7 +51,7 @@ export function CommentComposer({
       {showReactions ? (
         <div
           role="group"
-          aria-label="Quick reactions"
+          aria-label={t("Quick reactions")}
           className="flex h-[52px] items-center justify-between px-5"
         >
           {QUICK_REACTIONS.map((emoji) => (
@@ -69,7 +69,10 @@ export function CommentComposer({
       ) : null}
       {replyingTo ? (
         <div className="flex items-center justify-between px-4 pb-1 text-caption text-text-2">
-          <span>Replying to @{replyingTo}</span>
+          <span>
+            {t("Replying to @")}
+            {replyingTo}
+          </span>
           <button
             type="button"
             aria-label={t("Cancel reply")}
@@ -82,7 +85,7 @@ export function CommentComposer({
       ) : null}
       {sendFailed ? (
         <p role="alert" className="px-4 pb-1 text-caption text-error">
-          Couldn’t post your comment. Try again.
+          {t("Couldn’t post your comment. Try again.")}
         </p>
       ) : null}
       <form

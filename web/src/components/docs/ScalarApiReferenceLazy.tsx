@@ -20,6 +20,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
+import { useT } from "@/i18n/I18nProvider";
 
 // One reserved box for every pre-mount state — placeholder and loading
 // fallback share the same geometry, so arming the gate shifts nothing.
@@ -49,6 +50,7 @@ const INTENT_EVENTS = [
 ] as const;
 
 export function ScalarApiReferenceLazy() {
+  const t = useT();
   const [wanted, setWanted] = useState(false);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export function ScalarApiReferenceLazy() {
   return (
     <div className={RESERVED_BOX}>
       <Button kind="quiet" size="sm" onClick={() => setWanted(true)}>
-        Load the Interactive API Reference
+        {t("Load the Interactive API Reference")}
       </Button>
     </div>
   );

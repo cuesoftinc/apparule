@@ -11,6 +11,7 @@ import { useEarnings } from "@/controllers/use-earnings";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
 import { Bone, DesignerOnlyState, PaneError, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
 
@@ -94,8 +95,9 @@ function LineBone({ line, bone }: { line: string; bone: string }) {
  * heading and the transaction rows, each at the loaded size and edge.
  */
 function EarningsSkeleton() {
+  const t = useT();
   return (
-    <div role="status" aria-busy="true" aria-label="Loading">
+    <div role="status" aria-busy="true" aria-label={t("Loading")}>
       <div className="flex flex-col gap-4 px-4 pt-5 md:hidden">
         <div className="flex gap-3">
           <Bone className="h-[72px] flex-1 rounded-xl" />
@@ -144,6 +146,7 @@ function EarningsSkeleton() {
 }
 
 export function EarningsPane() {
+  const t = useT();
   const { account } = useAuth();
   const router = useRouter();
   const {
@@ -197,14 +200,14 @@ export function EarningsPane() {
 
   return (
     <section
-      aria-label="Earnings"
+      aria-label={t("Earnings")}
       // From 744 the body (its last child) fills the pane, so an empty
       // Transactions list centres in the space left under its heading.
       className="flex min-w-0 flex-1 flex-col md:[&>div:last-child]:flex-1"
       data-testid="earnings-pane"
     >
       <PaneHeader
-        title="Earnings"
+        title={t("Earnings")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
@@ -218,7 +221,7 @@ export function EarningsPane() {
         />
       ) : error || !earnings ? (
         <PaneError
-          title="Couldn't load earnings"
+          title={t("Couldn't load earnings")}
           onRetry={() => void reload()}
         />
       ) : (
@@ -234,8 +237,10 @@ export function EarningsPane() {
                 aria-hidden
                 className="mt-0.5 shrink-0 text-warn"
               />
-              Verify your payout account again. New requests are paused and
-              payouts wait until you do.
+
+              {t(
+                "Verify your payout account again. New requests are paused and payouts wait until you do.",
+              )}
             </div>
           ) : null}
           <div className="grid grid-cols-2 gap-4 px-3 md:px-0">
@@ -243,7 +248,7 @@ export function EarningsPane() {
               data-testid="balance-card"
               className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
             >
-              <span className="text-caption text-text-2">Released</span>
+              <span className="text-caption text-text-2">{t("Released")}</span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.balance_cents, earnings.currency, money)}
               </span>
@@ -252,7 +257,9 @@ export function EarningsPane() {
               data-testid="pending-card"
               className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
             >
-              <span className="text-caption text-text-2">Held in Escrow</span>
+              <span className="text-caption text-text-2">
+                {t("Held in Escrow")}
+              </span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.pending_cents, earnings.currency, money)}
               </span>
@@ -278,27 +285,28 @@ export function EarningsPane() {
                 href={PAYOUT_HREF}
                 className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
               >
-                Verify Now
+                {t("Verify Now")}
               </Link>
             ) : hasAccount ? null : paid ? (
               <Link
                 href={PAYOUT_HREF}
                 className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
               >
-                Add Payout Account
+                {t("Add Payout Account")}
               </Link>
             ) : (
               <p
                 data-testid="payouts-unavailable"
                 className="text-body text-text-2"
               >
-                Payouts aren&apos;t available on this account, so its looks
-                don&apos;t take requests.
+                {t(
+                  "Payouts aren't available on this account, so its looks don't take requests.",
+                )}
               </p>
             )}
           </div>
           <h2 className="px-3 pt-2 text-body-lg font-semibold text-text md:px-0 md:pt-4 md:font-display md:text-title">
-            Transactions
+            {t("Transactions")}
           </h2>
           {earnings.transactions.length === 0 ? (
             <div
@@ -309,7 +317,7 @@ export function EarningsPane() {
                 <BarChart3 size={28} strokeWidth={1.5} aria-hidden />
               </span>
               <p className="font-display text-body-lg font-semibold text-text">
-                No earnings yet
+                {t("No earnings yet")}
               </p>
               <p className="max-w-64 text-body text-text-2">
                 {paid

@@ -50,7 +50,7 @@ export function AccountDataPane() {
         <RowsSkeleton sections={[3, 1]} />
       ) : settings.error || !account ? (
         <PaneError
-          title="Couldn't load your account"
+          title={t("Couldn't load your account")}
           onRetry={() => void settings.reload()}
         />
       ) : (
@@ -58,8 +58,9 @@ export function AccountDataPane() {
           {account.deletion_state === "deletion_pending" ? (
             <div className="px-4 pb-2">
               <Banner tone="warn">
-                Account deletion requested. Your data is removed after 30 days,
-                and signing in before then cancels it.
+                {t(
+                  "Account deletion requested. Your data is removed after 30 days, and signing in before then cancels it.",
+                )}
               </Banner>
             </div>
           ) : null}
