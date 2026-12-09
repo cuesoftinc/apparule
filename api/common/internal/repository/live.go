@@ -95,13 +95,13 @@ func LiveByID(ctx context.Context, tx pgx.Tx, viewerID, id string, forUpdate boo
 type NewLive struct {
 	HostDesignerID  string
 	HostOrganiserID string
-	Title          string
-	EventID        *string
-	CoverMediaID   *string
-	ScheduledAt    *time.Time
-	Status         string
-	LookPostID     *string
-	CommentsOff    bool
+	Title           string
+	EventID         *string
+	CoverMediaID    *string
+	ScheduledAt     *time.Time
+	Status          string
+	LookPostID      *string
+	CommentsOff     bool
 }
 
 func InsertLive(ctx context.Context, tx pgx.Tx, n NewLive) (string, error) {

@@ -71,6 +71,7 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 		e.Live = &model.EventLive{StreamID: *liveID, Status: *liveStatus}
 	}
 	e.ShareURL = "/e/" + e.ID
+	e.Lineup = []model.PersonRef{}
 	return &e, nil
 }
 
@@ -137,18 +138,18 @@ func EventsOfWeek(ctx context.Context, tx pgx.Tx, viewerID, weekID string) ([]mo
 type EventWrite struct {
 	HostDesignerID  *string
 	HostOrganiserID *string
-	CreatedBy      string
-	Kind           string
-	Title          string
-	Description    string
-	CoverMediaID   *string
-	StartsAt       time.Time
-	EndsAt         time.Time
-	Timezone       string
-	Venue          *model.EventVenue
-	Online         bool
-	FashionWeekID  *string
-	Status         string
+	CreatedBy       string
+	Kind            string
+	Title           string
+	Description     string
+	CoverMediaID    *string
+	StartsAt        time.Time
+	EndsAt          time.Time
+	Timezone        string
+	Venue           *model.EventVenue
+	Online          bool
+	FashionWeekID   *string
+	Status          string
 }
 
 func InsertEvent(ctx context.Context, tx pgx.Tx, w EventWrite) (string, error) {
