@@ -67,6 +67,7 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
     pathname.startsWith("/dashboard/settings") ||
     pathname.startsWith("/dashboard/earnings") ||
     pathname.startsWith("/dashboard/designer") ||
+    pathname.startsWith("/dashboard/studio") ||
     pathname.startsWith("/dashboard/admin")
   ) {
     return "profile";
