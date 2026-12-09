@@ -192,6 +192,8 @@ type Wake struct {
 	Commerce     string
 	// Live is the live channel provider, which the live webhook is passed to.
 	Live string
+	// Media is api/media, settled after common publishes a transcode request for it.
+	Media string
 }
 
 type Redis struct {
@@ -384,6 +386,7 @@ func Load() (*Config, error) {
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
 			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
+			Media:        strings.TrimSpace(os.Getenv("WAKE_MEDIA_URL")),
 		},
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),

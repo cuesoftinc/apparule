@@ -19,7 +19,7 @@ under
 `<prefix>/media/video/<post id>/`. The cloud edition (`TRANSCODER=gcp`) answers the same events
 with the Google Transcoder API: the clip is copied to `TRANSCODER_RAW_BUCKET`, a job from the template `TRANSCODER_TEMPLATE`
 writes to `TRANSCODER_HLS_BUCKET` and reports to Pub/Sub, whose push `POST /internal/transcoder/events` (a Google OIDC token
-of one of `INTERNAL_INVOKERS` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted. A source outside this environment's prefix, or
+of `TRANSCODER_PUSH_ACCOUNT` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted. A source outside this environment's prefix, or
 an output outside `media/video/`, is refused unread. Stories are not
 transcoded: the re-encoded clip is the story.
 
@@ -37,3 +37,7 @@ tests/             pytest suite (real ffmpeg for the ladder tests)
 
 `make verify-media` tests and lints it; `make check-video-pipeline` posts a real
 clip through the running stack and plays the ladder.
+
+## Scale to zero (R75)
+
+On Cloud Run (`K_SERVICE` set) the service keeps no instance. api/common settles it (`POST /internal/settle`, an ID token for `INTERNAL_AUDIENCE` from `INTERNAL_INVOKERS`, `WAKE_MEDIA_URL` on common) after it publishes a transcode request, and the consumer drains inside that call and at cold start. After every result the service settles common (`WAKE_COMMON_URL`). The Transcoder's push wakes it through Pub/Sub.
