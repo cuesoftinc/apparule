@@ -121,7 +121,10 @@ describe("no other mock or dev-only route is reachable in a non-test build", () 
       .filter((f) => /\/route\.tsx?$/.test(f) && !f.startsWith(MOCK_DIR))
       .map((f) => relative(APP_DIR, f))
       .sort();
+    // The two .well-known files are static universal-link manifests (R32).
     expect(outside).toEqual([
+      ".well-known/apple-app-site-association/route.ts",
+      ".well-known/assetlinks.json/route.ts",
       "api/v1/[...path]/route.ts",
       "docs/api/openapi.yaml/route.ts",
       "llms.txt/route.ts",

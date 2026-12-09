@@ -116,13 +116,164 @@ Event eventFromJson(Map<String, dynamic> json) {
     isHost: json['is_host'] as bool? ?? false,
     liveId: mapOf(json['live'])['stream_id'] as String?,
     shareUrl: json['share_url'] as String? ?? '',
+    ticketing: json['ticketing'] is Map<String, dynamic>
+        ? eventTicketingFromJson(mapOf(json['ticketing']))
+        : null,
+    lineup: <EventPerson>[
+      for (final person in listOf(json['lineup'])) eventPersonFromJson(person),
+    ],
+    myInvite: json['my_invite'] is Map<String, dynamic>
+        ? EventInviteRef(
+            id: mapOf(json['my_invite'])['id'] as String,
+            state: inviteStateOf(mapOf(json['my_invite'])['state']),
+          )
+        : null,
+    timezone: json['timezone'] as String? ?? eventDefaultTimezone,
   );
 }
+
+/// A person payload (`PersonRef`) as an event person.
+EventPerson eventPersonFromJson(Map<String, dynamic> json) {
+  final who = AccountRef.fromJson(json);
+  return EventPerson(
+    id: who.id,
+    username: who.username,
+    displayName: who.displayName,
+    avatarAsset: who.avatar,
+    isDesigner: who.isDesigner,
+  );
+}
+
+EventTicketing eventTicketingFromJson(Map<String, dynamic> json) =>
+    EventTicketing(
+      fromMinor: (json['from_minor'] as num?)?.toInt() ?? 0,
+      currency: json['currency'] as String? ?? '',
+      soldOut: json['sold_out'] as bool? ?? false,
+      hasTiers: json['has_tiers'] as bool? ?? true,
+    );
+
+/// An invite's state word as its enum; an unknown word reads as pending.
+InviteState inviteStateOf(Object? value) => switch (value) {
+  'accepted' => InviteState.accepted,
+  'declined' => InviteState.declined,
+  'withdrawn' => InviteState.withdrawn,
+  _ => InviteState.pending,
+};
+
+/// An event as another record names it (an invite, a ticket).
+EventSummary eventSummaryFromJson(Map<String, dynamic> json) {
+  final venue = mapOf(json['venue']);
+  return EventSummary(
+    id: json['id'] as String,
+    title: json['title'] as String? ?? '',
+    startsAt: timeOf(json['starts_at']),
+    coverAsset: json['cover_url'] as String? ?? '',
+    venue: venue['name'] as String? ?? '',
+    city: venue['city'] as String? ?? '',
+    host: json['host'] is Map<String, dynamic>
+        ? eventPersonFromJson(mapOf(json['host']))
+        : null,
+  );
+}
+
+/// One invite, read by its host (with the invitee) or by its invitee (with
+/// the event).
+EventInvite eventInviteFromJson(Map<String, dynamic> json) {
+  final who = json['invitee'] ?? json['designer'] ?? json['account'];
+  return EventInvite(
+    id: json['id'] as String,
+    state: inviteStateOf(json['state']),
+    message: json['message'] as String? ?? '',
+    createdAt: json['created_at'] == null ? null : timeOf(json['created_at']),
+    invitee: who is Map<String, dynamic> ? eventPersonFromJson(who) : null,
+    event: json['event'] is Map<String, dynamic>
+        ? eventSummaryFromJson(mapOf(json['event']))
+        : null,
+  );
+}
+
+TicketTier ticketTierFromJson(Map<String, dynamic> json) {
+  final quantity = (json['quantity'] as num?)?.toInt() ?? 0;
+  final sold = (json['sold'] as num?)?.toInt() ?? 0;
+  return TicketTier(
+    id: json['id'] as String,
+    eventId: json['event_id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    priceMinor: (json['price_minor'] as num?)?.toInt() ?? 0,
+    currency: json['currency'] as String? ?? '',
+    quantity: quantity,
+    sold: sold,
+    remaining: (json['remaining'] as num?)?.toInt() ?? quantity - sold,
+  );
+}
+
+TicketOrder ticketOrderFromJson(Map<String, dynamic> json) => TicketOrder(
+  id: json['id'] as String,
+  status: switch (json['status']) {
+    'paid' => TicketOrderStatus.paid,
+    'failed' => TicketOrderStatus.failed,
+    'refunded' => TicketOrderStatus.refunded,
+    _ => TicketOrderStatus.pending,
+  },
+  quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+  amountMinor: (json['amount_minor'] as num?)?.toInt() ?? 0,
+  currency: json['currency'] as String? ?? '',
+  reference: json['reference'] as String? ?? '',
+  tier: json['tier'] is Map<String, dynamic>
+      ? ticketTierFromJson(mapOf(json['tier']))
+      : null,
+);
+
+/// The answer of `POST /events/{id}/tickets/checkout`.
+TicketCheckout ticketCheckoutFromJson(Map<String, dynamic> json) {
+  final checkout = mapOf(json['checkout']);
+  return TicketCheckout(
+    order: ticketOrderFromJson(mapOf(json['order'])),
+    provider: checkout['provider'] as String? ?? '',
+    url: checkout['url'] as String?,
+    tickets: <Ticket>[
+      for (final ticket in listOf(json['tickets'])) ticketFromJson(ticket),
+    ],
+  );
+}
+
+Ticket ticketFromJson(Map<String, dynamic> json) =>
+    Ticket(id: json['id'] as String, code: json['code'] as String? ?? '');
+
+TicketVerification ticketVerificationFromJson(Map<String, dynamic> json) =>
+    TicketVerification(
+      order: ticketOrderFromJson(mapOf(json['order'])),
+      tickets: <Ticket>[
+        for (final ticket in listOf(json['tickets'])) ticketFromJson(ticket),
+      ],
+    );
+
+MyTicket myTicketFromJson(Map<String, dynamic> json) => MyTicket(
+  ticket: ticketFromJson(mapOf(json['ticket'])),
+  order: ticketOrderFromJson(mapOf(json['order'])),
+  event: eventSummaryFromJson(mapOf(json['event'])),
+);
+
+TicketSales ticketSalesFromJson(Map<String, dynamic> json) => TicketSales(
+  sold: (json['sold'] as num?)?.toInt() ?? 0,
+  grossMinor: (json['gross_minor'] as num?)?.toInt() ?? 0,
+  currency: json['currency'] as String? ?? '',
+  byTier: <TierSales>[
+    for (final row in listOf(json['by_tier']))
+      TierSales(
+        tierId: mapOf(row['tier'])['id'] as String? ?? '',
+        name: mapOf(row['tier'])['name'] as String? ?? '',
+        sold: (row['sold'] as num?)?.toInt() ?? 0,
+        grossMinor: (row['gross_minor'] as num?)?.toInt() ?? 0,
+      ),
+  ],
+);
 
 /// The event's day state: cancelled by the host, live while its stream is,
 /// ended once its end passed, upcoming otherwise.
 EventStatus _eventStatus(Map<String, dynamic> json) {
   if (json['status'] == 'cancelled') return EventStatus.cancelled;
+  if (json['status'] == 'draft') return EventStatus.draft;
   if (mapOf(json['live'])['status'] == 'live') return EventStatus.live;
   final ends = json['ends_at'];
   if (ends is String && DateTime.parse(ends).isBefore(DateTime.now())) {

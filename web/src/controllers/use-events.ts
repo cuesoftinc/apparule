@@ -172,36 +172,68 @@ export interface CreateEventFailure {
   message: string;
 }
 
-/** LV7: publishes an event; the API's rules come back as field errors. */
+/** LV7: saves an event as a draft or publishes it; the API's rules come back as field errors. */
 export function useCreateEvent() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<CreateEventFailure | null>(null);
-  const publish = useCallback(async (body: EventWrite) => {
-    setBusy(true);
-    setFailure(null);
-    try {
-      return await eventsRepo.create(body);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 422) {
-        const field = error.details?.field;
-        setFailure({
-          field: field === "title" || field === "starts_at" ? field : null,
-          message:
-            error.code === "event_in_past"
-              ? "Pick a time in the future"
-              : error.code === "validation_failed" && field === "title"
-                ? "Add an event name"
-                : error.message,
-        });
-      } else {
-        setFailure({ field: null, message: "Couldn't publish this event" });
+
+  const run = useCallback(
+    async (save: () => Promise<EventItem>, publish: boolean) => {
+      setBusy(true);
+      setFailure(null);
+      try {
+        const saved = await save();
+        // The API starts every event as a draft; publishing is a second step.
+        if (publish && saved.status === "draft") {
+          return await eventsRepo.update(saved.id, { status: "published" });
+        }
+        return saved;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 422) {
+          const field = error.details?.field;
+          setFailure({
+            field: field === "title" || field === "starts_at" ? field : null,
+            message:
+              error.code === "event_in_past"
+                ? "Pick a time in the future"
+                : error.code === "validation_failed" && field === "title"
+                  ? "Add an event name"
+                  : error.message,
+          });
+        } else if (error instanceof ApiError && error.status === 403) {
+          setFailure({
+            field: null,
+            message: "Events are for organiser and designer accounts",
+          });
+        } else {
+          setFailure({
+            field: null,
+            message: publish
+              ? "Couldn't publish this event"
+              : "Couldn't save this event",
+          });
+        }
+        return null;
+      } finally {
+        setBusy(false);
       }
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-  return { publish, busy, failure, clear: () => setFailure(null) };
+    },
+    [],
+  );
+
+  /** Creates the event, then publishes it unless it stays a draft. */
+  const publish = useCallback(
+    (body: EventWrite, asDraft = false) =>
+      run(() => eventsRepo.create(body), !asDraft),
+    [run],
+  );
+  /** Edits an event; a draft is published when `publishNow` is set. */
+  const save = useCallback(
+    (id: string, body: Partial<EventWrite>, publishNow = false) =>
+      run(() => eventsRepo.update(id, body), publishNow),
+    [run],
+  );
+  return { publish, save, busy, failure, clear: () => setFailure(null) };
 }
 
 /** LV9: every fashion week the staff entered. */
@@ -219,4 +251,19 @@ export function useFashionWeek(slug: string | null) {
     slug ?? "",
   );
   return { state, reload };
+}
+
+/** Whether the account may host events and go live, and why not (R31: under 18 never). */
+export function hostingAccess(
+  account: {
+    designer: { enabled: boolean };
+    roles?: string[];
+    age_band?: "13_17" | "18_plus" | null;
+  } | null,
+): "allowed" | "minor" | "role" {
+  if (!account) return "role";
+  if (account.age_band === "13_17") return "minor";
+  return account.designer.enabled || account.roles?.includes("organiser")
+    ? "allowed"
+    : "role";
 }

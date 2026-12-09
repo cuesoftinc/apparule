@@ -8,19 +8,23 @@ import { ToastProvider } from "@/components/dashboard/toast-context";
 import { event, week } from "./fixtures";
 
 const create = vi.fn();
+const update = vi.fn();
+const get = vi.fn();
 const weeks = vi.fn();
 const upload = vi.fn();
 vi.mock("@/models/repositories/live-repo", () => ({
-  eventsRepo: { create: (...a: unknown[]) => create(...a) },
+  eventsRepo: {
+    create: (...a: unknown[]) => create(...a),
+    update: (...a: unknown[]) => update(...a),
+    get: (...a: unknown[]) => get(...a),
+  },
   fashionWeeksRepo: { list: (...a: unknown[]) => weeks(...a) },
 }));
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: { uploadMedia: (...a: unknown[]) => upload(...a) },
 }));
 const account = vi.hoisted(() => ({
-  current: { designer: { enabled: true } } as {
-    designer: { enabled: boolean };
-  },
+  current: { designer: { enabled: true } } as Record<string, unknown>,
 }));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({ status: "signed_in", account: account.current }),
@@ -32,26 +36,30 @@ vi.mock("next/navigation", () => ({
 
 import { EventCreateScreen } from "./EventCreateScreen";
 
-const renderScreen = () =>
+const renderScreen = (props: { editId?: string } = {}) =>
   render(
     <ToastProvider>
-      <EventCreateScreen />
+      <EventCreateScreen {...props} />
     </ToastProvider>,
   );
 
 beforeEach(() => {
   account.current = { designer: { enabled: true } };
   create.mockReset();
+  update.mockReset();
+  get.mockReset();
   push.mockReset();
   upload.mockReset();
   weeks.mockReset().mockResolvedValue({ items: [week()] });
 });
 
 describe("EventCreateScreen", () => {
-  it("is for designers: another account gets one way forward", () => {
+  it("is for organisers and designers: another account gets one way forward", () => {
     account.current = { designer: { enabled: false } };
     renderScreen();
-    expect(screen.getByText("Events are for designers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Events are for organisers and designers"),
+    ).toBeInTheDocument();
     expectGlyph(document.body, Calendar);
     expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
       "href",
@@ -230,5 +238,112 @@ describe("EventCreateScreen", () => {
     expect(
       screen.getByRole("button", { name: "Add Cover Photo" }),
     ).toBeVisible();
+  });
+
+  it("an organiser aged 18 and over can host without a designer account", () => {
+    account.current = {
+      designer: { enabled: false },
+      roles: ["organiser"],
+      age_band: "18_plus",
+    };
+    renderScreen();
+    expect(screen.getByRole("button", { name: "Publish Event" })).toBeVisible();
+  });
+
+  it("an account under 18 is told hosting is for 18 and over, quietly", () => {
+    account.current = {
+      designer: { enabled: true },
+      roles: ["organiser"],
+      age_band: "13_17",
+    };
+    renderScreen();
+    expect(
+      screen.getByText("Hosting is for accounts aged 18 and over"),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Publish Event" })).toBeNull();
+  });
+
+  it("Save Draft keeps the event a draft and goes to My Events", async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue(event({ id: "evt-d", status: "draft" }));
+    renderScreen();
+    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/events/mine"),
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("Publish Event publishes a draft the API created", async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue(event({ id: "evt-d", status: "draft" }));
+    update.mockResolvedValue(event({ id: "evt-d" }));
+    renderScreen();
+    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+    await user.click(screen.getByRole("button", { name: "Publish Event" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith("evt-d", { status: "published" }),
+    );
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/events/evt-d"),
+    );
+  });
+
+  it("the saving skeleton has the Save Draft row too", async () => {
+    const user = userEvent.setup();
+    create.mockReturnValue(new Promise(() => undefined));
+    renderScreen();
+    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    const skeleton = await screen.findByTestId("event-form-skeleton");
+    expect(skeleton.querySelector('[data-form-row="draft"]')).not.toBeNull();
+  });
+
+  it("edits an event: the form opens filled and Save Event sends only an update", async () => {
+    const user = userEvent.setup();
+    get.mockResolvedValue(
+      event({
+        id: "evt-9",
+        title: "Old Name",
+        is_host: true,
+        starts_at: "2099-12-05T18:00:00.000Z",
+        online: true,
+        venue: undefined,
+        guest_list_visible: false,
+      }),
+    );
+    update.mockResolvedValue(event({ id: "evt-9", title: "New Name" }));
+    renderScreen({ editId: "evt-9" });
+    expect(await screen.findByDisplayValue("Old Name")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Time: 7:00 PM/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Location: Online/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("switch", { name: "Show Guest List" }),
+    ).not.toBeChecked();
+    const name = screen.getByLabelText("Event Name");
+    await user.clear(name);
+    await user.type(name, "New Name");
+    await user.click(screen.getByRole("button", { name: "Save Event" }));
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0][0]).toBe("evt-9");
+    expect(update.mock.calls[0][1]).toMatchObject({
+      title: "New Name",
+      online: true,
+    });
+    expect(create).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/events/evt-9"),
+    );
+  });
+
+  it("someone else's event cannot be edited", async () => {
+    get.mockResolvedValue(event({ id: "evt-9", is_host: false }));
+    renderScreen({ editId: "evt-9" });
+    expect(await screen.findByText("This isn't your event")).toBeVisible();
   });
 });

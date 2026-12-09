@@ -70,10 +70,10 @@ func TestLiveHostingRules(t *testing.T) {
 		who    *service.Principal
 		reason string
 	}{
-		"not a designer": {shopper, "designer_required"},
-		"a minor":        {minor, "age_band"},
-		"a live pause":   {paused, "strike"},
-		"two cuts":       {struck, "strike"},
+		"not a host":   {shopper, "host_required"},
+		"a minor":      {minor, "age_band"},
+		"a live pause": {paused, "strike"},
+		"two cuts":     {struck, "strike"},
 	} {
 		r := e.call(t, c.who, "POST", "/live", map[string]any{"title": "Fittings"})
 		if r.Status != 403 || r.errCode(t) != "forbidden" || r.detail(t, "reason") != c.reason {

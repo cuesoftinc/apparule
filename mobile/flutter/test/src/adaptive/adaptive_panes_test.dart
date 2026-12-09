@@ -205,6 +205,15 @@ void main() {
         ) async {
           await _open(tester, size.size, '/discover', scale: scale);
           final grids = find.byType(SliverGrid);
+          // The entries above the grid can fill a large-text window; scroll
+          // until the grid is built.
+          for (var i = 0; i < 6 && grids.evaluate().isEmpty; i++) {
+            await tester.drag(
+              find.byType(CustomScrollView).first,
+              const Offset(0, -300),
+            );
+            await tester.pump();
+          }
           expect(grids, findsWidgets);
           final grid = tester.widget<SliverGrid>(grids.first);
           final delegate =

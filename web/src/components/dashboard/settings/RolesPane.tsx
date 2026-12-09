@@ -1,0 +1,89 @@
+"use client";
+
+// Account Roles (R2, R23, R24): Organiser (18 and over, a quiet reason for a
+// minor) and Model, each a switch. Turning Model on points to the portfolio.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CalendarDays, Camera } from "lucide-react";
+import { Banner } from "@/components/ui/Banner";
+import { Switch } from "@/components/ui/Switch";
+import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
+import type { AccountRole } from "@/models/entities/account";
+import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { SectionHead, SettingsRow } from "./SettingsRow";
+import { SETTINGS_HOME } from "./settings-nav";
+
+const ICON = { organiser: CalendarDays, model: Camera } as const;
+const ORDER: AccountRole[] = ["organiser", "model"];
+
+export function RolesPane() {
+  const router = useRouter();
+  const roles = useRoles();
+  const { state } = roles;
+
+  return (
+    <section
+      aria-label="Account Roles"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="roles-pane"
+    >
+      <PaneHeader
+        title="Account Roles"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {state.status === "loading" ? (
+        <RowsSkeleton sections={[2]} trailing="switch" />
+      ) : state.status !== "ready" ? (
+        <PaneError
+          title="Couldn't load your roles"
+          onRetry={() => roles.reload()}
+        />
+      ) : (
+        <div className="flex flex-col">
+          {roles.failure ? (
+            <div className="px-4 pb-2" data-testid="roles-failure">
+              <Banner tone="warn">{roles.failure}</Banner>
+            </div>
+          ) : null}
+          <SectionHead>Roles</SectionHead>
+          {ORDER.map((role) => {
+            const blocked = roles.blockedReason(role);
+            const on = roles.roles.includes(role);
+            return (
+              <SettingsRow
+                key={role}
+                icon={ICON[role]}
+                title={ROLE_LABEL[role]}
+                subtitle={blocked ?? ROLE_BLURB[role]}
+                wrapSubtitle
+                testId={`role-row-${role}`}
+                trailing={
+                  <Switch
+                    aria-label={ROLE_LABEL[role]}
+                    checked={on}
+                    disabled={(blocked !== null && !on) || roles.busy === role}
+                    onCheckedChange={(next) =>
+                      void (next ? roles.enable(role) : roles.disable(role))
+                    }
+                  />
+                }
+              />
+            );
+          })}
+          {roles.isModel ? (
+            <p className="px-4 pt-3 text-caption text-text-2">
+              <Link
+                href="/dashboard/models/edit"
+                className="cursor-pointer font-semibold text-link hover:underline active:opacity-70"
+              >
+                Edit your portfolio
+              </Link>{" "}
+              so designers and organisers can find and book you.
+            </p>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -16,9 +16,11 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
@@ -57,6 +59,7 @@ extension PumpApp on WidgetTester {
     OrderRepository? orderRepository,
     NotificationRepository? notificationRepository,
     ProfileRepository? profileRepository,
+    RolesRepository? rolesRepository,
     EarningsRepository? earningsRepository,
     ConversationRepository? conversationRepository,
     ReelRepository? reelRepository,
@@ -66,6 +69,7 @@ extension PumpApp on WidgetTester {
     LiveRepository? liveRepository,
     EventRepository? eventRepository,
     TryOnRepository? tryOnRepository,
+    ModelsRepository? modelsRepository,
     ClientBookRepository? clientBookRepository,
     BroadcastService? broadcastService,
     ViewerPersona? viewerPersona,
@@ -93,6 +97,7 @@ extension PumpApp on WidgetTester {
             orderRepository: orderRepository,
             notificationRepository: notificationRepository,
             profileRepository: profileRepository,
+            rolesRepository: rolesRepository,
             earningsRepository: earningsRepository,
             conversationRepository: conversationRepository,
             reelRepository: reelRepository,
@@ -102,6 +107,7 @@ extension PumpApp on WidgetTester {
             liveRepository: liveRepository,
             eventRepository: eventRepository,
             tryOnRepository: tryOnRepository,
+            modelsRepository: modelsRepository,
             clientBookRepository: clientBookRepository,
             broadcastService: broadcastService,
             viewerPersona: viewerPersona,

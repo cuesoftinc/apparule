@@ -25,6 +25,8 @@ interface HeightFormProps {
   intro?: string;
   /** R38: asks for the optional weight beside the height. */
   withWeight?: boolean;
+  /** A designer taking a client's height: the weight line says "their". */
+  forClient?: boolean;
 }
 
 function HeightForm({
@@ -35,6 +37,7 @@ function HeightForm({
   onSubmit,
   intro,
   withWeight = false,
+  forClient = false,
 }: HeightFormProps) {
   const [text, setText] = useState<HeightText>(() =>
     heightTextFromCm(initialCm),
@@ -77,6 +80,7 @@ function HeightForm({
       />
       {withWeight ? (
         <WeightField
+          forClient={forClient}
           system={system}
           text={weightText}
           onTextChange={setWeightText}
@@ -127,6 +131,7 @@ export function HeightStepDialog({
         actionLabel="Continue"
         onSubmit={onContinue}
         withWeight
+        forClient={Boolean(who)}
         intro={
           who
             ? "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."

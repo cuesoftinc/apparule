@@ -65,8 +65,8 @@ export function BroadcastScreen({ id }: { id: string }) {
           kind="denied"
           icon={Radio}
           className="my-auto"
-          title="Live is for designers"
-          body="Designer accounts aged 18 and over can go live. You can still watch and comment."
+          title="Live is for designers and organisers"
+          body="Designer and organiser accounts aged 18 and over can go live. You can still watch and comment."
           actionLabel="Browse Runways"
           actionHref="/dashboard/live"
         />

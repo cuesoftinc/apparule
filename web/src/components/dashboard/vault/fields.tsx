@@ -194,7 +194,10 @@ export function WeightField({
   onTextChange,
   invalid,
   testId = "weight-field",
+  forClient = false,
 }: {
+  /** A designer entering a client's weight: "their", not "your". */
+  forClient?: boolean;
   system: UnitSystem;
   text: string;
   onTextChange: (next: string) => void;
@@ -224,7 +227,7 @@ export function WeightField({
       >
         {invalid
           ? `Enter a weight from ${weightRangeText(system)}.`
-          : "Optional. Adds accuracy to your girth measures."}
+          : `Optional. Adds accuracy to ${forClient ? "their" : "your"} girth measures.`}
       </p>
     </div>
   );

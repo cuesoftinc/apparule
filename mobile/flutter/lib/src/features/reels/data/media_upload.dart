@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -21,11 +22,7 @@ class UploadSource {
       );
       return response.data!;
     }
-    if (path.startsWith('/social/') || path.startsWith('/demo/')) {
-      return (await rootBundle.load(
-        'assets/seed/dev$path',
-      )).buffer.asUint8List();
-    }
+    if (isSeedMediaPath(path)) return seedMediaBytes(path);
     if (path.startsWith('/')) return File(path).readAsBytes();
     return (await rootBundle.load(path)).buffer.asUint8List();
   }

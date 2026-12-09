@@ -20,6 +20,7 @@ import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Send, X } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import { ModelChips } from "@/components/models/ModelChips";
 import { usePost } from "@/controllers/use-post";
 import {
   COMMENT_MAX,
@@ -592,6 +593,13 @@ export function PostDetailView({
         )}
 
         <CaptionBlock name={name} href={authorHref} caption={post.caption} />
+
+        <ModelChips
+          models={post.model_tags}
+          postId={post.id}
+          viewerUsername={account?.username ?? null}
+          className="px-4 pt-2"
+        />
 
         {post.comment_count > 0 ? (
           <div className="flex min-h-11 items-center px-4">

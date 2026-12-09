@@ -144,7 +144,9 @@ describe("BroadcastScreen", () => {
   it("someone else's stream says live is for designers", async () => {
     get.mockRejectedValue(new ApiError("not_found", "x", 404));
     render(<BroadcastScreen id="live-1" />);
-    expect(await screen.findByText("Live is for designers")).toBeVisible();
+    expect(
+      await screen.findByText("Live is for designers and organisers"),
+    ).toBeVisible();
     expectGlyph(document.body, Radio);
   });
 

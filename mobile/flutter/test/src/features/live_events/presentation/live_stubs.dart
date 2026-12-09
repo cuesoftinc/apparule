@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 
@@ -202,6 +203,9 @@ class StubLive implements LiveRepository {
 
 /// An event repository the test drives.
 class StubEvents implements EventRepository {
+  StubEvents({EventRepositoryFake? inner})
+    : inner = inner ?? EventRepositoryFake();
+
   List<Event> list = <Event>[];
   Error? listError;
   Event? one;
@@ -252,6 +256,7 @@ class StubEvents implements EventRepository {
     String country = '',
     bool online = false,
     String? coverMediaId,
+    bool publish = true,
   }) async {
     calls.add('create $title');
     if (createError != null) throw createError!;
@@ -264,8 +269,155 @@ class StubEvents implements EventRepository {
       'country': country,
       'online': online,
       'cover': coverMediaId,
+      'publish': publish,
     };
     return event('made');
+  }
+
+  /// What the tickets, invites and host calls answer: the in-memory fake.
+  final EventRepositoryFake inner;
+  List<Event> mine = <Event>[];
+  Error? mineError;
+
+  @override
+  Future<List<Event>> myEvents() async {
+    calls.add('myEvents');
+    if (mineError != null) throw mineError!;
+    return mine;
+  }
+
+  @override
+  Future<Event> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
+    String country = '',
+    bool online = false,
+    String? coverMediaId,
+  }) async {
+    calls.add('update $id $title');
+    created = <String, Object?>{'title': title, 'venue': venue, 'city': city};
+    return event(id);
+  }
+
+  @override
+  Future<Event> publish(String id) async {
+    calls.add('publish $id');
+    return (await event(id)).copyWith(status: EventStatus.upcoming);
+  }
+
+  @override
+  Future<Event> cancel(String id) async {
+    calls.add('cancel $id');
+    return (await event(id)).copyWith(status: EventStatus.cancelled);
+  }
+
+  @override
+  Future<void> deleteDraft(String id) async => calls.add('delete $id');
+
+  @override
+  Future<List<TicketTier>> ticketTiers(String eventId) =>
+      inner.ticketTiers(eventId);
+
+  @override
+  Future<TicketTier> createTier(
+    String eventId, {
+    required String name,
+    required int priceMinor,
+    required String currency,
+    required int quantity,
+  }) {
+    calls.add('createTier $name');
+    return inner.createTier(
+      eventId,
+      name: name,
+      priceMinor: priceMinor,
+      currency: currency,
+      quantity: quantity,
+    );
+  }
+
+  @override
+  Future<TicketTier> updateTier(
+    String tierId, {
+    required String name,
+    required int priceMinor,
+    required int quantity,
+  }) => inner.updateTier(
+    tierId,
+    name: name,
+    priceMinor: priceMinor,
+    quantity: quantity,
+  );
+
+  @override
+  Future<void> deleteTier(String tierId) => inner.deleteTier(tierId);
+
+  @override
+  Future<TicketSales> sales(String eventId) => inner.sales(eventId);
+
+  @override
+  Future<TicketCheckout> checkout(
+    String eventId, {
+    required String tierId,
+    required int quantity,
+  }) {
+    calls.add('checkout $tierId $quantity');
+    return inner.checkout(eventId, tierId: tierId, quantity: quantity);
+  }
+
+  @override
+  Future<TicketVerification> verifyPayment(
+    String orderId, {
+    String? reference,
+  }) {
+    calls.add('verify $orderId');
+    return inner.verifyPayment(orderId, reference: reference);
+  }
+
+  @override
+  Future<List<MyTicket>> myTickets() => inner.myTickets();
+
+  @override
+  Future<EventInvite> inviteDesigner(
+    String eventId, {
+    required String username,
+    String message = '',
+  }) {
+    calls.add('invite $username');
+    return inner.inviteDesigner(eventId, username: username, message: message);
+  }
+
+  @override
+  Future<List<EventInvite>> eventInvites(String eventId) =>
+      inner.eventInvites(eventId);
+
+  @override
+  Future<void> withdrawInvite(String inviteId) {
+    calls.add('withdraw $inviteId');
+    return inner.withdrawInvite(inviteId);
+  }
+
+  @override
+  Future<List<EventInvite>> myInvites({InviteState? state}) =>
+      inner.myInvites(state: state);
+
+  @override
+  Future<EventInvite> acceptInvite(String inviteId) {
+    calls.add('accept $inviteId');
+    return inner.acceptInvite(inviteId);
+  }
+
+  @override
+  Future<EventInvite> declineInvite(String inviteId) {
+    calls.add('decline $inviteId');
+    return inner.declineInvite(inviteId);
   }
 
   @override

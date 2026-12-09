@@ -166,6 +166,11 @@ type Event struct {
 	IsHost       bool `json:"is_host,omitempty"`
 	HostFollowed bool `json:"host_followed,omitempty"`
 
+	// Ticketing is null when the event sells no tickets; Lineup is the accepted invitees; MyInvite is the reading designer's invite.
+	Ticketing *EventTicketing `json:"ticketing"`
+	Lineup    []PersonRef     `json:"lineup"`
+	MyInvite  *EventMyInvite  `json:"my_invite"`
+
 	CoverKey *string `json:"-"`
 	// HostAccountID and CreatedBy decide who may read a draft and edit.
 	HostAccountID *string `json:"-"`
