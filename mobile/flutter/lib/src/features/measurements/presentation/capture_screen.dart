@@ -878,8 +878,7 @@ class _HeightStep extends StatelessWidget {
               )
             : Image(
                 image: MemoryImage(bytes),
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
+                fit: BoxFit.contain,
                 excludeFromSemantics: true,
               ),
         header: AppHeader(
