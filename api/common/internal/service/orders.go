@@ -380,8 +380,11 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
 		}
-		if o.RefundCents > 0 && o.Payment != nil {
-			msg["refund"] = money{Amount: o.RefundCents, Currency: o.Payment.Currency}
+		// The refund is the agreed one, or what a card dispute already took back if that is more.
+		if o.Payment != nil {
+			if refund := max(o.RefundCents, o.Payment.RefundedCents); refund > 0 {
+				msg["refund"] = money{Amount: refund, Currency: o.Payment.Currency}
+			}
 		}
 	}
 	return repository.Enqueue(ctx, tx, kafka.EventOrdersTransition, o.ID, msg)
