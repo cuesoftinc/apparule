@@ -36,6 +36,7 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
@@ -74,8 +75,13 @@ class CaptureScreen extends ConsumerWidget {
 
     ref.listen(captureViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
-        // Save landed → the vault lists it (C7).
-        const VaultRoute().go(context);
+        // Save landed → the vault lists it (C7); a client's goes back to
+        // their page (R21).
+        if (ref.read(clientTargetProvider) != null) {
+          if (context.canPop()) context.pop();
+        } else {
+          const VaultRoute().go(context);
+        }
       }
       if (next.step == CaptureStep.qcFail &&
           previous?.step != CaptureStep.qcFail) {

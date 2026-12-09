@@ -26,6 +26,7 @@ import 'package:dio/dio.dart';
 class MeasurementRepositoryApi implements MeasurementRepository {
   MeasurementRepositoryApi({
     required this._dio,
+    this.captureTarget,
     Dio? uploadDio,
     this.pollInterval = const Duration(seconds: 1),
     this.processingTimeout = const Duration(seconds: 200),
@@ -54,6 +55,10 @@ class MeasurementRepositoryApi implements MeasurementRepository {
 
   final Dio _dio;
   final Dio _uploadDio;
+
+  /// The client a designer is capturing for (R21, R38), read when a capture
+  /// starts: its session is created in that client's book with the weight.
+  final ({String clientId, double? weightKg})? Function()? captureTarget;
 
   /// How often a processing session is read; common re-sends a stuck one
   /// after 60 s and calls it `pipeline_busy` after 180 s, so
@@ -110,10 +115,19 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     String? idempotencyKey,
   }) async {
     final key = idempotencyKey ?? _key();
+    final target = body.containsKey('input_height_cm')
+        ? captureTarget?.call()
+        : null;
     Future<Map<String, dynamic>> post() async {
       final response = await _dio.post<Map<String, dynamic>>(
-        _sessionsPath,
-        data: body,
+        target == null
+            ? _sessionsPath
+            : '/api/v1/designer/clients/${Uri.encodeComponent(target.clientId)}'
+                  '/sessions',
+        data: <String, Object?>{
+          ...body,
+          if (target?.weightKg != null) 'input_weight_kg': target!.weightKg,
+        },
         options: Options(headers: <String, Object?>{'Idempotency-Key': key}),
       );
       return response.data!;
@@ -135,7 +149,8 @@ class MeasurementRepositoryApi implements MeasurementRepository {
                 },
               );
             }
-          case 'template_required' when template != null:
+          // A client's set is the client's own; the designer's profile stays.
+          case 'template_required' when template != null && target == null:
             await _dio.patch<void>(
               _mePath,
               data: <String, Object?>{'measurement_template': template.name},

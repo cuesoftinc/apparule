@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
@@ -56,7 +57,12 @@ class ManualEntryScreen extends ConsumerWidget {
 
     ref.listen(manualEntryViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
-        const VaultRoute().go(context);
+        // A client's tape values go back to their page (R21).
+        if (ref.read(clientTargetProvider) != null) {
+          if (context.canPop()) context.pop();
+        } else {
+          const VaultRoute().go(context);
+        }
       }
     });
 

@@ -78,6 +78,12 @@ class DesignerStudioScreen extends ConsumerWidget {
               ),
             AppSectionHead(l10n.studioBusinessSection),
             AppFlatRow(
+              icon: AppIcons.users,
+              title: l10n.clientBookTitle,
+              detail: l10n.clientBookMeta,
+              onPressed: () => open(const ClientBookRoute()),
+            ),
+            AppFlatRow(
               icon: AppIcons.wallet,
               title: l10n.earningsTitle,
               detail: l10n.studioEarningsMeta,

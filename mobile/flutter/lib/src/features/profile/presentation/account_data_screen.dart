@@ -171,6 +171,12 @@ class _AccountDataBody extends StatelessWidget {
           detail: l10n.settingsPrivacyRowMeta,
           onPressed: () => const PrivacySettingsRoute().push<void>(context),
         ),
+        AppFlatRow(
+          icon: AppIcons.ruler,
+          title: l10n.settingsMeasurementSharing,
+          detail: l10n.settingsMeasurementSharingMeta,
+          onPressed: () => const MeasurementSharingRoute().push<void>(context),
+        ),
         AppSectionHead(l10n.accountDataDeleteSection),
         AppFlatRow(
           icon: AppIcons.block,
