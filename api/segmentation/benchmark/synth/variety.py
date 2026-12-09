@@ -55,13 +55,13 @@ def draw_pose(rng: np.random.Generator, view: str) -> Pose:
         arm = (float(rng.uniform(8, 40)), float(rng.uniform(8, 40)))
         forward = (float(rng.uniform(-4, 12)), float(rng.uniform(-4, 12)))
         legs = (float(rng.uniform(1, 12)), float(rng.uniform(1, 12)))
-        yaw = float(rng.normal(0, 4))
+        yaw = float(rng.normal(0, 1.5))
     else:
         arm = (float(rng.uniform(2, 12)), float(rng.uniform(2, 12)))
-        forward = (float(rng.uniform(-12, 22)), float(rng.uniform(-12, 22)))
+        forward = (float(rng.uniform(-6, 10)), float(rng.uniform(-6, 10)))
         legs = (float(rng.uniform(-3, 3)), float(rng.uniform(-3, 3)))
-        yaw = float(rng.normal(0, 7))
-    return Pose(arm, forward, (float(rng.uniform(0, 25)), float(rng.uniform(0, 25))), legs, yaw)
+        yaw = float(rng.normal(0, 2.5))
+    return Pose(arm, forward, (float(rng.uniform(0, 10)), float(rng.uniform(0, 10))), legs, yaw)
 
 
 def draw_camera(rng: np.random.Generator) -> Look:
