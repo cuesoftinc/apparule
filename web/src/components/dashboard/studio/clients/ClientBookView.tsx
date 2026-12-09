@@ -80,7 +80,7 @@ export function ClientBookView() {
         <PageState>
           <EmptyState
             context="profile"
-            title="Designers Only"
+            title="Designers only"
             line="Become a designer to keep a client book."
             ctaLabel="Become a Designer"
             onCta={() => router.push("/dashboard/settings/designer")}
@@ -131,7 +131,7 @@ export function ClientBookView() {
           {list.searching ? (
             <EmptyState
               context="explore"
-              title="No Clients Found"
+              title="No clients found"
               line="No client matches that search."
               ctaLabel="Clear Search"
               onCta={() => list.setQuery("")}
@@ -140,7 +140,7 @@ export function ClientBookView() {
             <EmptyState
               context="profile"
               icon={UserRound}
-              title="No Clients Yet"
+              title="No clients yet"
               line="Add the people you sew for, with their phone and measurements."
               ctaLabel="Add Client"
               onCta={() => setAdding(true)}
