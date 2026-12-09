@@ -23,8 +23,8 @@ import 'package:material_ui/material_ui.dart';
 /// The most tickets one purchase takes.
 const int maxTicketsPerOrder = 6;
 
-/// The buyer's sheet on an event: pick a tier and a quantity, see the total
-/// and the test-mode note, then pay on the provider's page (a free tier is
+/// The buyer's sheet on an event: pick a tier and a quantity, see the total,
+/// then pay on the provider's page (a free tier is
 /// confirmed at once). Opens My Tickets from the done state.
 Future<void> showTicketCheckoutSheet(
   BuildContext context,

@@ -22,8 +22,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The host's ticket tiers for one event: the sales so far, the test-mode
-/// note and a row per tier (name, price, quantity, sold) that opens the tier
+/// The host's ticket tiers for one event: the sales so far and a row
+/// per tier (name, price, quantity, sold) that opens the tier
 /// editor. A tier that has sold is read only.
 class TicketTiersScreen extends ConsumerWidget {
   const TicketTiersScreen({required this.eventId, super.key});
