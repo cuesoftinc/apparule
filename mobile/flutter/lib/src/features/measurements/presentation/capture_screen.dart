@@ -41,7 +41,7 @@ import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
-import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';

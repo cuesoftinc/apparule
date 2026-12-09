@@ -169,11 +169,9 @@ void main() {
       notificationRepository: notifications,
     );
 
-    // Seed: one unread order-kind row → the Messages tab carries the dot.
-    expect(
-      tester.getSemantics(find.bySemanticsLabel('Messages')).value,
-      'unread',
-    );
+    // Seed: one unread order-kind row → the Home header's Messages button
+    // carries the dot.
+    expect(find.bySemanticsLabel('Messages, unread'), findsOneWidget);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppShell)),
     );

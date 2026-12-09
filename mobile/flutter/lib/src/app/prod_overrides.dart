@@ -5,7 +5,7 @@ import 'package:apparule/src/features/live_events/data/broadcast_service_haishin
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_files.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
-import 'package:apparule/src/features/stories/data/story_proof.dart';
+import 'package:apparule/src/features/stories/data/camera_service_proof_fake.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 

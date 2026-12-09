@@ -1,4 +1,4 @@
-import 'package:apparule/src/features/shop/data/shop_repository.dart';
+import 'package:apparule/src/features/shop/data/shop_repository_fake.dart';
 import 'package:apparule/src/features/shop/domain/shop.dart';
 import 'package:flutter_test/flutter_test.dart';
 
