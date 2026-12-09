@@ -1,3 +1,4 @@
+import type { AccountRef } from "./reel";
 // POST / POST_MEDIA / COMMENT entities — data-model.md §5, §6.5.
 
 export interface PostMedia {
@@ -68,7 +69,7 @@ export interface Post {
 export interface Sponsored {
   serve_id: string;
   label: "Sponsored";
-  advertiser: string;
+  advertiser: AccountRef;
   cta: string;
   expires_at: string;
 }

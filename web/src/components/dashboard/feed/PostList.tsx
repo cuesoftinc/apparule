@@ -202,7 +202,7 @@ export function PostList({
                       ad
                         ? setAdTarget({
                             serveId: ad.serve_id,
-                            advertiser: ad.advertiser,
+                            advertiser: ad.advertiser.display_name,
                           })
                         : handlers.onOverflow(post)
                     }

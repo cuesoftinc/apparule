@@ -474,7 +474,14 @@ export function withSponsored(post: Post): Post {
     sponsored: {
       serve_id: `serve-${post.id}`,
       label: "Sponsored",
-      advertiser: post.designer.display_name,
+      advertiser: {
+        id: post.designer.id,
+        username: post.designer.username,
+        display_name: post.designer.display_name,
+        avatar_url: post.designer.avatar_url,
+        is_designer: true,
+        verified: post.designer.verified,
+      },
       cta: "Request this outfit",
       expires_at: new Date(Date.now() + 24 * HOUR).toISOString(),
     },
