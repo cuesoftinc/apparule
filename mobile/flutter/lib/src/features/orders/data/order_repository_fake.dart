@@ -243,7 +243,13 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   /// §2 permissions matrix: the viewer must hold [role] on this order.
   Order _orderAs(String id, OrderRole role) {
     final order = _orderById(id);
-    if (order.viewerRole != role) {
+    // The side the viewer is on now, so a test can act as either party.
+    final side = order.customer.username == viewer
+        ? OrderRole.customer
+        : order.designer.username == viewer
+        ? OrderRole.designer
+        : order.viewerRole;
+    if (side != role) {
       throw StateError(
         'Only the ${role.name} may perform this action '
         '(order-lifecycle.md §2)',

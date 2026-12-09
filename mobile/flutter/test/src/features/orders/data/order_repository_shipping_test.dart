@@ -54,6 +54,8 @@ Map<String, dynamic> _orderJson({Map<String, dynamic>? shipping}) => {
 };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('the API order carries its shipping', () {
     test('rates, customs, duties and the tracking timeline map across', () {
       final order = orderFromJson(
@@ -188,7 +190,10 @@ void main() {
     test('selecting a rate and the pickup address use their routes', () async {
       final repo = reply(200, _orderJson());
       await repo.selectShipping('r-1', 'rate-7');
-      final selected = (dio.httpClientAdapter as StubAdapter).requests.last;
+      final selected = (dio.httpClientAdapter as StubAdapter).requests
+          .lastWhere(
+            (r) => r.options.path != '/api/v1/me',
+          );
       expect(selected.options.path, '/api/v1/requests/r-1/shipping/select');
       expect(jsonDecode(selected.body), {'rate_id': 'rate-7'});
 
@@ -205,7 +210,9 @@ void main() {
       });
       final saved = await saver.saveShipFrom(_lagos);
       expect(saved.postalCode, '100001');
-      final put = (dio.httpClientAdapter as StubAdapter).requests.last;
+      final put = (dio.httpClientAdapter as StubAdapter).requests.lastWhere(
+        (r) => r.options.path != '/api/v1/me',
+      );
       expect(put.options.method, 'PUT');
       expect(put.options.path, '/api/v1/me/ship-from');
       expect((await saver.shipFrom())?.country, 'NG');
