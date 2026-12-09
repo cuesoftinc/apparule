@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+import time
 
 from . import health, logs, processor
 from .blobs import open_blobs
@@ -17,6 +18,7 @@ from .contract import Contract
 from .dispatcher import Dispatcher
 from .envelope import EnvelopeProducer
 from .handler import GarmentHandler
+from .idle import Activity, leave_when_idle
 from .kafka_io import Consumer, KafkaSender
 from .remote import FitFront, RemoteBody
 from .render_handler import RenderHandler, make_provider
@@ -49,6 +51,25 @@ def handlers_for(config: Config, store, producer, renders) -> tuple[dict, object
     return handlers, garments
 
 
+def settle_with(consumer, loop, activity: Activity, budget: float, poll: float = 0.5):
+    """POST /internal/settle: waits up to `budget` seconds for the consumer to join and commit everything waiting, and says whether it did."""
+
+    def settle() -> dict:
+        deadline = time.monotonic() + budget
+        with activity.holding():
+            while True:
+                try:
+                    if asyncio.run_coroutine_threadsafe(consumer.caught_up(), loop).result(timeout=5):
+                        return {"caught_up": True}
+                except Exception:  # noqa: BLE001  a bad read is not caught up; the budget still applies
+                    pass
+                if time.monotonic() >= deadline:
+                    return {"caught_up": False}
+                time.sleep(poll)
+
+    return settle
+
+
 async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
@@ -64,20 +85,24 @@ async def run(config: Config) -> None:
     )
     handlers, garments = handlers_for(config, store, producer, renders)
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
-    consumer = Consumer(config, dispatcher)
+    activity = Activity()
+    consumer = Consumer(config, dispatcher, activity)
+    loop = asyncio.get_running_loop()
+    settle = settle_with(consumer, loop, activity, config.settle_budget)
     fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
     authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
-    server = health.serve(config.port, lambda: consumer.running, fit, authorize)
+    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle)
     stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)
     await sender.start()
     await consumer.start()
     log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
+    leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop))
     try:
         await stop.wait()
     finally:
+        leaver.cancel()
         if garments is not None:
             garments.cancel()
         await consumer.stop()

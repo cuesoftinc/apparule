@@ -29,7 +29,7 @@ from .runner import Runner
 log = logging.getLogger("tryon.worker")
 
 BODIES = Path(__file__).resolve().parents[1] / "assets" / "g3d" / "bodies"
-NO_WARP = "StageError: The cloth drape engine is not part of this build."
+NO_WARP = "StageError: The cloth drape engine is not installed."
 BODY_FILES = ("anny_f_avg.obj", "anny_f_avg.yaml", "anny_m_avg.obj", "anny_m_avg.yaml", "ggg_body_segmentation.json")
 
 

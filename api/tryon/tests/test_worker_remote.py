@@ -481,3 +481,89 @@ def test_fit_needs_a_verified_caller():
         assert raw_post(server, ["Content-Length: 2"], b"{}") == 401
     finally:
         server.shutdown()
+
+
+# -- scale to zero: the wake and the idle exit
+
+
+def test_the_worker_leaves_only_after_a_quiet_spell_and_never_while_busy_or_held():
+    import asyncio
+
+    from worker.idle import Activity, leave_when_idle
+
+    now = [0.0]
+    activity = Activity(lambda: now[0])
+    stop = asyncio.Event()
+
+    async def run(idle_exit):
+        async def tick(_):
+            now[0] += 100
+
+        await leave_when_idle(activity, idle_exit, stop, sleep=tick)
+
+    with activity.working():
+        assert activity.busy and activity.idle_for() == 0
+    with activity.holding():
+        assert not activity.busy and activity.idle_for() == 0
+    now[0] += 10
+    assert activity.idle_for() == 10
+    asyncio.run(run(0))
+    assert not stop.is_set()  # 0 never leaves
+    asyncio.run(run(250))
+    assert stop.is_set() and activity.idle_for() >= 250
+
+
+def test_caught_up_means_joined_idle_and_committed_to_the_end():
+    import asyncio
+
+    from worker.idle import Activity, committed_everything
+
+    class Group:
+        def __init__(self, parts, committed, ends):
+            self._parts, self._committed, self._ends = parts, committed, ends
+
+        def assignment(self):
+            return self._parts
+
+        async def end_offsets(self, parts):
+            return {p: self._ends[p] for p in parts}
+
+        async def committed(self, part):
+            return self._committed.get(part)
+
+    activity = Activity()
+    check = lambda group: asyncio.run(committed_everything(group, activity))  # noqa: E731
+    assert not check(Group(set(), {}, {}))  # not joined yet
+    assert not check(Group({"p0"}, {}, {"p0": 0}))  # nothing committed yet
+    assert not check(Group({"p0"}, {"p0": 4}, {"p0": 5}))
+    assert check(Group({"p0", "p1"}, {"p0": 5, "p1": 2}, {"p0": 5, "p1": 2}))
+    with activity.working():
+        assert not check(Group({"p0"}, {"p0": 5}, {"p0": 5}))
+
+
+def test_settle_wakes_the_worker_for_a_verified_caller_and_answers_whether_it_caught_up():
+    import urllib.request
+
+    answers = iter([{"caught_up": False}, {"caught_up": True}])
+    server = health.serve(0, lambda: True, None, lambda header: header == "Bearer ok", lambda: next(answers))
+
+    def call(auth):
+        req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}/internal/settle", b"", {"Authorization": auth} if auth else {})
+        try:
+            with urllib.request.urlopen(req) as resp:
+                return resp.status, json.load(resp)
+        except urllib.error.HTTPError as err:
+            return err.code, json.load(err)
+
+    try:
+        assert call("")[0] == 401 and call("Bearer other")[0] == 401
+        assert call("Bearer ok") == (200, {"caught_up": False})
+        assert call("Bearer ok") == (200, {"caught_up": True})
+    finally:
+        server.shutdown()
+
+
+def test_the_idle_exit_and_settle_budget_are_read_from_the_environment():
+    config = Config.from_env({**ENV, "TRYON_IDLE_EXIT": "300", "TRYON_SETTLE_BUDGET": "15"})
+    assert (config.idle_exit, config.settle_budget) == (300.0, 15.0)
+    assert Config.from_env(ENV).idle_exit == 0

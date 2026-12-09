@@ -128,17 +128,30 @@ class DrapeStage:
 
 
 class LocalDrapeStage(DrapeStage):
-    """The same stage on the machine it runs on, which has the GPU (the Cloud Run drape job): no ssh, no copies, nothing to clean on a host."""
+    """The same stage on the machine it runs on, which has the GPU (the Cloud Run drape job): no ssh, no copies, nothing to clean on a host.
+
+    The drape is `tools/drape_open.py` on upstream NVIDIA Warp (Apache-2.0); the ssh stage above still runs `drape_warp.py` on the GarmentCode fork, which is research use only."""
 
     def __init__(self, cfg: DrapeConfig, runner: Runner, work: Path | None = None):
         super().__init__(replace(cfg, host="local"), runner, work)
 
     def local_drape_command(self, name: str, body: str, result: Path) -> list[str]:
         cfg = self.cfg
-        python = cfg.box_python or sys.executable
         body_root = cfg.remote_body_root or str(self._root / "root")
-        script = str(TOOLS / "drape_warp.py")
-        return [cfg.timeout_bin, str(int(cfg.drape_timeout)), python, script, str(self._root / "box"), name, body_root, f"anny_{body}", str(result), "--steps", str(cfg.steps)]
+        script = str(TOOLS / "drape_open.py")  # upstream Warp, in this process's own environment; GarmentCode's (box_python) has no Warp
+        return [
+            cfg.timeout_bin,
+            str(int(cfg.drape_timeout)),
+            sys.executable,
+            script,
+            str(self._root / "box"),
+            name,
+            body_root,
+            f"anny_{body}",
+            str(result),
+            "--steps",
+            str(cfg.steps),
+        ]
 
     def simulate(self, name: str, body: str, result: Path) -> None:
         self._runner.run(self.local_drape_command(name, body, result), "The cloth drape", self.cfg.drape_timeout, self.box_env())

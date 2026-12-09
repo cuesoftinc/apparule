@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import threading
 import time
 import urllib.request
@@ -114,11 +115,14 @@ def test_the_local_stage_drapes_on_this_machine_without_ssh_or_a_host_to_clean(t
             return ""
 
     spy = Spy()
-    local = LocalDrapeStage(DrapeConfig(steps=300, drape_timeout=900, box_python="py", timeout_bin="timeout"), spy, tmp_path)
+    local = LocalDrapeStage(DrapeConfig(steps=300, drape_timeout=900, box_python="gc-python", timeout_bin="timeout"), spy, tmp_path)
     result = tmp_path / "sim" / "n.npz"
     local.simulate("n", "f_avg", result)
     assert spy.commands == [
-        ("The cloth drape", ["timeout", "900", "py", str(TOOLS / "drape_warp.py"), str(tmp_path / "box"), "n", str(tmp_path / "root"), "anny_f_avg", str(result), "--steps", "300"])
+        (
+            "The cloth drape",
+            ["timeout", "900", sys.executable, str(TOOLS / "drape_open.py"), str(tmp_path / "box"), "n", str(tmp_path / "root"), "anny_f_avg", str(result), "--steps", "300"],
+        )
     ]
     local._tidy("n", tmp_path / "d.json", result)
     assert len(spy.commands) == 1

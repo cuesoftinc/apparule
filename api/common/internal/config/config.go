@@ -189,6 +189,8 @@ type Wake struct {
 	Commerce     string
 	// Live is the live channel provider, which the live webhook is passed to.
 	Live string
+	// TryOn is the try on worker, which consumes the try on requests and sleeps between them.
+	TryOn string
 }
 
 type Redis struct {
@@ -380,6 +382,7 @@ func Load() (*Config, error) {
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
 			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
+			TryOn:        strings.TrimSpace(os.Getenv("WAKE_TRYON_URL")),
 		},
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),

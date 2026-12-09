@@ -118,8 +118,9 @@ jobs:
       MEDIA: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-media@${{ needs.promote.outputs.media }}
       LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.promote.outputs.live-provider }}
       TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.promote.outputs.tryon }}
-      # Kept warm by design (Kafka consumers with no request open), so the minimum-instances rule does not apply to them.
-      WARM_SERVICES: apparule-api-live-provider apparule-api-tryon
+      # Kept warm by design (a Kafka consumer with no request open), so the minimum-instances rule does not apply to it. The try on worker is not here:
+      # it scales to zero and common wakes it (WAKE_TRYON_URL).
+      WARM_SERVICES: apparule-api-live-provider
     steps:
       - name: Checkout main's deploy scripts
         uses: actions/checkout@v7

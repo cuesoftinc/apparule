@@ -57,7 +57,9 @@ class JobsConfig:
 
 @dataclass(frozen=True)
 class VisionConfig:
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-5"  # the same id on the Anthropic API and on Vertex AI's global endpoint
+    vertex_project: str = ""  # ANTHROPIC_VERTEX_PROJECT_ID: with vertex_region, Claude is called through Vertex AI and ANTHROPIC_API_KEY is only the fallback
+    vertex_region: str = ""  # CLOUD_ML_REGION: `global` (Vertex AI serves claude-sonnet-5-5 there) or a region that serves the model
     max_tokens: int = 4096
     timeout: float = 120.0
 
@@ -92,6 +94,8 @@ class Config:
     fashn_api_key: str = field(default="", repr=False)
     cancel_grace: float = 20.0
     port: int = 8087
+    idle_exit: float = 0.0  # TRYON_IDLE_EXIT: seconds with nothing to do after which the worker ends (scale to zero); 0 = stay
+    settle_budget: float = 20.0  # TRYON_SETTLE_BUDGET: how long POST /internal/settle waits for the consumer to catch up
     log_level: str = "INFO"
     pose_model: str = ""  # POSE_MODEL: mediapipe pose_landmarker.task, optional
     drape: DrapeConfig = field(default_factory=DrapeConfig)
@@ -197,9 +201,17 @@ class Config:
             fashn_api_key=env.get("FASHN_API_KEY", "").strip(),
             cancel_grace=number("TRYON_CANCEL_GRACE", 20.0),
             port=number("PORT", 8087, int),
+            idle_exit=number("TRYON_IDLE_EXIT", 0.0),
+            settle_budget=number("TRYON_SETTLE_BUDGET", 20.0),
             log_level=get("LOG_LEVEL", "INFO"),
             pose_model=get("POSE_MODEL"),
             drape=drape,
             jobs=jobs,
-            vision=VisionConfig(model=get("VISION_MODEL", "claude-sonnet-5-5"), max_tokens=number("VISION_MAX_TOKENS", 4096, int), timeout=number("VISION_TIMEOUT", 120.0)),
+            vision=VisionConfig(
+                model=get("VISION_MODEL", "claude-sonnet-5-5"),
+                vertex_project=get("ANTHROPIC_VERTEX_PROJECT_ID"),
+                vertex_region=get("CLOUD_ML_REGION"),
+                max_tokens=number("VISION_MAX_TOKENS", 4096, int),
+                timeout=number("VISION_TIMEOUT", 120.0),
+            ),
         )

@@ -1,4 +1,6 @@
-"""/health (the process is up) and /ready (the consumer is running), on a thread: the work arrives over Kafka. With a `fit` callable it also serves POST /v1/fit."""
+"""/health (the process is up) and /ready (the consumer is running), on a thread: the work arrives over Kafka.
+
+With a `fit` callable it also serves POST /v1/fit, and with a `settle` callable POST /internal/settle, which wakes a worker that sleeps; both need a verified caller."""
 
 from __future__ import annotations
 
@@ -11,7 +13,12 @@ MAX_BODY = 1 << 16
 SOCKET_TIMEOUT = 10.0
 
 
-def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None, authorize: Callable[[str], bool] | None = None):
+def make_handler(
+    ready: Callable[[], bool],
+    fit: Callable[[dict], tuple[int, dict]] | None = None,
+    authorize: Callable[[str], bool] | None = None,
+    settle: Callable[[], dict] | None = None,
+):
     """`authorize` takes the Authorization header and says whether the caller may use /v1/fit; with `fit` and no `authorize` nobody may."""
 
     class Health(BaseHTTPRequestHandler):
@@ -27,6 +34,10 @@ def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dic
                 self._send(404, {})
 
         def do_POST(self):  # noqa: N802
+            if self.path == "/internal/settle" and settle is not None:
+                if authorize is None or not authorize(self.headers.get("authorization", "")):
+                    return self._send(401, {"status": "failed", "reason": "unauthorized"})
+                return self._send(200, settle())
             if self.path != "/v1/fit" or fit is None:
                 return self._send(404, {})
             if authorize is None or not authorize(self.headers.get("authorization", "")):
@@ -60,8 +71,14 @@ def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dic
     return Health
 
 
-def serve(port: int, ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None, authorize: Callable[[str], bool] | None = None) -> ThreadingHTTPServer:
+def serve(
+    port: int,
+    ready: Callable[[], bool],
+    fit: Callable[[dict], tuple[int, dict]] | None = None,
+    authorize: Callable[[str], bool] | None = None,
+    settle: Callable[[], dict] | None = None,
+) -> ThreadingHTTPServer:
     """Starts the server on a daemon thread; `port` 0 picks a free one (read it from `server_address`)."""
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit, authorize))  # noqa: S104
+    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit, authorize, settle))  # noqa: S104
     threading.Thread(target=server.serve_forever, name="health", daemon=True).start()
     return server
