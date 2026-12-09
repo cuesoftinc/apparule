@@ -66,6 +66,13 @@ func (e *srEnv) vaultSession(t *testing.T, who *service.Principal, frontKey stri
 	if frontKey != "" {
 		e.store.objects[frontKey] = []byte("front photo")
 	}
+	e.chooseLook(t, who, "deep", "bob")
+}
+
+// chooseLook saves the body look the shopper picked: the skin tone, the hair style and a hair colour.
+func (e *srEnv) chooseLook(t *testing.T, who *service.Principal, skin, hair string) {
+	t.Helper()
+	e.exec(t, `UPDATE customer SET body_skin_tone = $2, body_hair = $3, body_hair_colour = 'black' WHERE id = $1`, who.SelfCustomerID, skin, hair)
 }
 
 func (e *renderEnv) render(t *testing.T, who *service.Principal, body map[string]any) srReply {
@@ -119,6 +126,9 @@ func TestARenderChoosesTheShoppersPersonAndAnswersFromItsCache(t *testing.T) {
 	ev := events[0]
 	person, _ := ev["person"].(map[string]any)
 	measures, _ := ev["measures"].(map[string]any)
+	if look, _ := ev["look"].(map[string]any); look["sex"] != "female" || look["hair"] != "bob" || look["hair_colour"] != "black" || look["skin_tone"] != "deep" {
+		t.Fatalf("look: %v", ev["look"])
+	}
 	if ev["purpose"] != "try_on" || ev["post_id"] != e.post || ev["account_id"] != v.AccountID || person["kind"] != "body" || measures["height"] != float64(168) ||
 		measures["bust"] != float64(92) || measures["waist"] != float64(74) || measures["hips"] != float64(100) || ev["wearer"] != "female" ||
 		ev["garment_glb_key"] != "apparule/test/tryon/garments/"+e.post+"/garment.glb" || !strings.HasPrefix(ev["garment_image_key"].(string), "apparule/test/media/"+e.post+"/0") ||
@@ -158,7 +168,7 @@ func TestARenderChoosesTheShoppersPersonAndAnswersFromItsCache(t *testing.T) {
 		t.Fatalf("photo render: %d %s", r.Status, r.Raw)
 	}
 	ev = e.outbox(t, kafka.EventTryOnRenderRequested)[0]
-	if p, _ := ev["person"].(map[string]any); p["kind"] != "photo" || p["key"] != front || ev["measures"] != nil {
+	if p, _ := ev["person"].(map[string]any); p["kind"] != "photo" || p["key"] != front || ev["measures"] != nil || ev["look"] != nil {
 		t.Fatalf("photo event: %v", ev)
 	}
 	// The photo never reaches the client, in any response.
@@ -745,5 +755,72 @@ func TestNotNowOnTheConsentFallsToTheBodyForALookAndToNothingForAPortrait(t *tes
 	}
 	if len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
 		t.Fatal("a refused portrait sent a request")
+	}
+}
+
+func TestABodyRenderNeedsTheLookTheShopperChoseAndNeverDrawsADefaultPerson(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	front := "apparule/test/captures/look-front.jpg"
+	e.vaultSession(t, v, front)
+	e.exec(t, `UPDATE customer SET body_skin_tone = NULL, body_hair = NULL, body_hair_colour = NULL WHERE id = $1`, v.SelfCustomerID)
+	noPersonNext := func(what string) {
+		t.Helper()
+		r := e.render(t, v, nil)
+		details, _ := r.json(t)["error"].(map[string]any)["details"].(map[string]any)
+		if r.Status != 409 || r.errCode(t) != "no_person" || details["next"] != "capture_photo" {
+			t.Fatalf("%s: %d %s", what, r.Status, r.Raw)
+		}
+		if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+			t.Fatalf("%s left a row or a request: %d", what, n)
+		}
+	}
+	// A photo that was not agreed to, and a look that was not chosen: nobody to draw.
+	noPersonNext("not consented, no look")
+	// Consent given but no photo in the session and no look: still nobody.
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.vaultSession(t, v, "")
+	e.exec(t, `UPDATE customer SET body_skin_tone = NULL WHERE id = $1`, v.SelfCustomerID)
+	noPersonNext("consented, no photo, no look")
+	// A hair style alone is not a chosen look: the skin tone is the choice.
+	e.exec(t, `UPDATE customer SET body_hair = 'afro' WHERE id = $1`, v.SelfCustomerID)
+	noPersonNext("a hair style but no skin tone")
+
+	// With the look chosen the body path works, and the event carries the look beside the measures.
+	e.chooseLook(t, v, "ebony", "afro")
+	if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "body" {
+		t.Fatalf("chosen look: %d %s", r.Status, r.Raw)
+	}
+	first := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(first) != 1 {
+		t.Fatalf("requests: %d", len(first))
+	}
+	look, _ := first[0]["look"].(map[string]any)
+	if look["sex"] != "female" || look["hair"] != "afro" || look["hair_colour"] != "black" || look["skin_tone"] != "ebony" || first[0]["measures"] == nil || first[0]["wearer"] != "female" {
+		t.Fatalf("event: %v", first[0])
+	}
+	// The vault profile's template is the look's sex, as GET /me/body resolves it.
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+	e.render(t, v, nil)
+	if men := e.outbox(t, kafka.EventTryOnRenderRequested); len(men) != 1 || men[0]["look"].(map[string]any)["sex"] != "male" {
+		t.Fatalf("men's profile: %v", men)
+	}
+	e.exec(t, `UPDATE customer SET measurement_template = 'women' WHERE id = $1`, v.SelfCustomerID)
+	// The same look is the same picture; a changed look is a new one.
+	if r := e.render(t, v, nil); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatalf("same look asked again: %d", r.Status)
+	}
+	for _, change := range []string{`body_skin_tone = 'light'`, `body_hair = 'locs'`, `body_hair_colour = 'brown'`} {
+		e.exec(t, `UPDATE customer SET `+change+` WHERE id = $1`, v.SelfCustomerID)
+		if r := e.render(t, v, nil); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 1 {
+			t.Fatalf("%s: %d", change, r.Status)
+		}
+	}
+	var hashes int
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(DISTINCT variant_hash) FROM try_on_render WHERE account_id = $1`, v.AccountID).Scan(&hashes)
+	})
+	if hashes != 5 {
+		t.Fatalf("pictures: %d, want 5, one per look (ebony female, ebony male, light, locs, brown)", hashes)
 	}
 }

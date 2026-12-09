@@ -19,6 +19,7 @@
     "colour_id": null,
     "colour_hex": null,
     "measures": null,
+    "look": null,
     "wearer": "male"
   }
 }

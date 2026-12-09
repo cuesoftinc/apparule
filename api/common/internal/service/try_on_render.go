@@ -50,20 +50,33 @@ type renderPerson struct {
 	Key      string
 	Version  string
 	Measures map[string]any
-	Wearer   string
+	// Look is the body look a body picture is drawn with; nil for a photo.
+	Look   map[string]any
+	Wearer string
 }
 
+// noPerson is the refusal for a shopper there is nobody to draw: the app asks for a capture photo first.
 func noPerson() *Error {
-	return conflict("no_person", "Add your photo or your measurements so the look can be shown on you")
+	e := conflict("no_person", "Take your photo in Measure so the look can be shown on you")
+	e.Details = map[string]any{"next": "capture_photo"}
+	return e
 }
 
 // renderVariantHash names one picture: the person source and its version,
 // the garment and the fabric and colour; any change is a new picture.
 func renderVariantHash(person *renderPerson, postID, garmentKey string, fabricID, colourID *string) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "v1\nperson=%s\nkey=%s\nversion=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
-		person.Kind, person.Key, person.Version, postID, garmentKey, deref(fabricID), deref(colourID))
+	fmt.Fprintf(h, "v1\nperson=%s\nkey=%s\nversion=%s\nlook=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
+		person.Kind, person.Key, person.Version, lookID(person.Look), postID, garmentKey, deref(fabricID), deref(colourID))
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// lookID names a body look for the variant hash; empty for a photo.
+func lookID(look map[string]any) string {
+	if look == nil {
+		return ""
+	}
+	return fmt.Sprintf("%v|%v|%v|%v", look["sex"], look["hair"], look["hair_colour"], look["skin_tone"])
 }
 
 func blankToNil(v *string) *string {
@@ -159,13 +172,21 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 	if consented && processing && front != nil {
 		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
 	}
+	// Without a usable photo the body stands in only for a shopper who chose its look.
+	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
+	if err != nil {
+		return nil, err
+	}
+	sex := bodySexOf(template, session.Template)
 	girths, ok := bodyGirthsOf(session)
-	if !ok || len(girths) != 3 {
+	if row.SkinTone == nil || sex == "neutral" || !ok || len(girths) != 3 {
 		return nil, nil
 	}
+	look := bodyLookOf(sex, row)
 	height := math.Round(*session.InputHeightCM*10) / 10
 	return &renderPerson{Kind: "body", Key: bodyKey(height, girths), Wearer: wearer, Measures: map[string]any{
-		"height": height, "bust": girths["bust"], "waist": girths["waist"], "hips": girths["hip"]}}, nil
+		"height": height, "bust": girths["bust"], "waist": girths["waist"], "hips": girths["hip"]},
+		Look: map[string]any{"sex": wearerFromTemplate(&sex), "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone}}, nil
 }
 
 // renderLimits are the pictures one account may ask for in 24 hours (Try On
@@ -311,16 +332,16 @@ func (s *Services) RenderTryOn(ctx context.Context, p *Principal, postID string,
 
 // renderRequest is tryon.render_requested for a Try On picture (contract/tryon.render_requested.schema.json).
 func renderRequest(jobID, accountID, postID string, person *renderPerson, image, glb string, in RenderInput, colourHex *string) map[string]any {
-	var measures any
+	var measures, look any
 	if person.Measures != nil {
-		measures = person.Measures
+		measures, look = person.Measures, person.Look
 	}
 	return map[string]any{
 		"job_id": jobID, "purpose": "try_on", "post_id": postID, "account_id": accountID,
 		"person":            map[string]any{"kind": person.Kind, "key": person.Key},
 		"garment_image_key": image, "garment_glb_key": glb,
 		"fabric_id": in.FabricID, "colour_id": in.ColourID, "colour_hex": colourHex,
-		"measures": measures, "wearer": person.Wearer,
+		"measures": measures, "look": look, "wearer": person.Wearer,
 	}
 }
 
@@ -331,7 +352,7 @@ func portraitRequest(jobID, accountID string, person *renderPerson) map[string]a
 		"job_id": jobID, "purpose": "portrait", "post_id": nil, "account_id": accountID,
 		"person":            map[string]any{"kind": "photo", "key": person.Key},
 		"garment_image_key": nil, "garment_glb_key": nil,
-		"fabric_id": nil, "colour_id": nil, "colour_hex": nil, "measures": nil, "wearer": person.Wearer,
+		"fabric_id": nil, "colour_id": nil, "colour_hex": nil, "measures": nil, "look": nil, "wearer": person.Wearer,
 	}
 }
 

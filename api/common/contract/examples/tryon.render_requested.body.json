@@ -24,6 +24,12 @@
       "waist": 74.0,
       "hips": 100.0
     },
+    "look": {
+      "sex": "female",
+      "hair": "bob",
+      "hair_colour": "black",
+      "skin_tone": "deep"
+    },
     "wearer": "female"
   }
 }

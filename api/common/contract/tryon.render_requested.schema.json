@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/tryon.render_requested.schema.json",
   "title": "apparule.tryon.render_requested",
-  "description": "common (outbox) -> api/tryon, on cuelabs.requests. Make one photo-realistic picture of a person. purpose try_on: the shopper wearing a look, a virtual try-on from the post photo onto the shopper's own photo (person.kind photo, person.key the storage key of that photo) or onto a render of their 3D body (person.kind body, person.key an opaque id of the measure set, never a storage key; measures says how to draw it). purpose portrait (the Measure tab's body panel): the shopper's own photo in the worker's stock fitted base clothing picked by wearer; person.kind is photo, post_id and every garment field are null. Carries storage keys in common's bucket, never bytes. The picture is private to account_id. Key: job id.",
+  "description": "common (outbox) -> api/tryon, on cuelabs.requests. Make one photo-realistic picture of a person. purpose try_on: the shopper wearing a look, a virtual try-on from the post photo onto the shopper's own photo (person.kind photo, person.key the storage key of that photo) or onto a render of their 3D body (person.kind body, person.key an opaque id of the measure set, never a storage key; measures and look say how to draw it: the shopper's own chosen body look, never a default person). purpose portrait (the Measure tab's body panel): the shopper's own photo in the worker's stock fitted base clothing picked by wearer; person.kind is photo, post_id and every garment field are null. Carries storage keys in common's bucket, never bytes. The picture is private to account_id. Key: job id.",
   "type": "object",
   "required": [
     "job_id",
@@ -16,6 +16,7 @@
     "colour_id",
     "colour_hex",
     "measures",
+    "look",
     "wearer"
   ],
   "additionalProperties": false,
@@ -147,6 +148,44 @@
         "male"
       ],
       "description": "Whom the garment is cut for (the garment_3d wearer)."
+    },
+    "look": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "sex",
+            "hair",
+            "hair_colour",
+            "skin_tone"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sex": {
+              "enum": [
+                "female",
+                "male"
+              ]
+            },
+            "hair": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hair_colour": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skin_tone": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The body look the shopper chose (sex from their measurement template, hair style and colour, skin tone) for a body render; null for a photo and for a portrait."
     }
   },
   "allOf": [
@@ -187,6 +226,9 @@
                 "const": "photo"
               }
             }
+          },
+          "look": {
+            "type": "null"
           }
         }
       },
@@ -220,6 +262,9 @@
         "properties": {
           "measures": {
             "type": "object"
+          },
+          "look": {
+            "type": "object"
           }
         }
       },
@@ -234,6 +279,9 @@
         "then": {
           "properties": {
             "measures": {
+              "type": "null"
+            },
+            "look": {
               "type": "null"
             }
           }
