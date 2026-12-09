@@ -16,6 +16,13 @@ export function reportAdClick(serveId: string | undefined): void {
   void adsRepo.event(serveId, true).catch(() => undefined);
 }
 
+/** One impression for a serve, once (a viewer that dwelled on a sponsored story); failures are dropped. */
+export function reportAdImpression(serveId: string | undefined): void {
+  if (!serveId || sent.has(serveId)) return;
+  sent.add(serveId);
+  void adsRepo.event(serveId, false).catch(() => sent.delete(serveId));
+}
+
 /** A ref callback for the card: impression after half visible for a second. */
 export function useAdImpression(serveId: string | undefined) {
   const node = useRef<Element | null>(null);

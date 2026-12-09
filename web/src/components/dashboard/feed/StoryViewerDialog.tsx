@@ -7,18 +7,12 @@
 // tag, and a reply bar (others) or "Seen by N" strip (own, opens the viewers
 // sheet). Loading, error and unavailable have their own frames. Phone: the
 // card fills the screen above a 64px bottom bar.
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, ChevronRight, Heart, Send, Shirt, X } from "lucide-react";
-import type { Story, StoryAccount } from "@/models";
+import type { Story, StoryStop } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 import {
@@ -31,6 +25,13 @@ import { StoryRing } from "@/components/ui/StoryRing";
 import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
+import { StoryAdBody } from "./StoryAdBody";
+import {
+  IconControl,
+  Segments,
+  SideCard,
+  usePrefersReducedMotion,
+} from "./story-viewer-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -38,10 +39,10 @@ const PHOTO_MS = 5000;
 const TICK_MS = 50;
 
 export interface StoryViewerDialogProps {
-  /** The account whose stories are open; null closes the modal. */
+  /** The key of the open stop: an account's username, or a sponsored group's ad key; null closes the modal. */
   username: string | null;
-  /** Tray order, for stepping to the previous and next account. */
-  accounts: StoryAccount[];
+  /** Tray order, for stepping to the previous and next stop (an account, or a sponsored group). */
+  accounts: StoryStop[];
   ownUsername: string | null;
   onNavigate: (username: string) => void;
   onClose: () => void;
@@ -51,6 +52,8 @@ export interface StoryViewerDialogProps {
   onAccountSeen: (username: string) => void;
   /** An own story was deleted. */
   onDeleted: () => void;
+  /** The viewer hid a sponsored group's ad: it leaves the tray. */
+  onAdHidden?: (serveId: string) => void;
 }
 
 export function StoryViewerDialog(props: StoryViewerDialogProps) {
@@ -71,11 +74,17 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
         >
           <RadixDialog.Title className="sr-only">
             {username
-              ? t("Story by {username}", { username: username })
+              ? props.accounts.find((a) => a.username === username)?.ad
+                ? t("Sponsored")
+                : t("Story by {username}", { username: username })
               : t("Story")}
           </RadixDialog.Title>
           {username ? (
-            <ViewerBody key={username} {...props} username={username} />
+            props.accounts.find((a) => a.username === username)?.ad ? (
+              <StoryAdBody key={username} {...props} username={username} />
+            ) : (
+              <ViewerBody key={username} {...props} username={username} />
+            )
           ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
@@ -83,20 +92,9 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
   );
 }
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
-
 /** First story of a neighbouring account, shown dimmed beside the card. */
-function useCoverOf(username: string | undefined) {
+function useCoverOf(stop: StoryStop | undefined) {
+  const username = stop && !stop.ad ? stop.username : undefined;
   const [cover, setCover] = useState<{ username: string; url: string } | null>(
     null,
   );
@@ -116,6 +114,8 @@ function useCoverOf(username: string | undefined) {
       cancelled = true;
     };
   }, [username]);
+  // A sponsored group has no stories to fetch: its own picture is the peek.
+  if (stop?.ad) return stop.ad.media_url ?? null;
   return cover && cover.username === username ? cover.url : null;
 }
 
@@ -144,8 +144,12 @@ function ViewerBody({
     position >= 0 && position < names.length - 1
       ? names[position + 1]
       : undefined;
-  const prevCover = useCoverOf(prevName);
-  const nextCover = useCoverOf(nextName);
+  const prevCover = useCoverOf(
+    position > 0 ? accounts[position - 1] : undefined,
+  );
+  const nextCover = useCoverOf(
+    position >= 0 ? accounts[position + 1] : undefined,
+  );
 
   const [stepped, setIndex] = useState<number | null>(null);
   const [progress, setProgressState] = useState(0);
@@ -612,110 +616,6 @@ function ViewerBody({
         />
       ) : null}
     </>
-  );
-}
-
-function Segments({
-  count,
-  current,
-  progress,
-  reduced,
-  floating = false,
-}: {
-  count: number;
-  current: number;
-  progress: number;
-  reduced: boolean;
-  floating?: boolean;
-}) {
-  const t = useT();
-  return (
-    <div
-      role="progressbar"
-      aria-label={t("Story progress")}
-      aria-valuemin={0}
-      aria-valuemax={count}
-      aria-valuenow={current + 1}
-      className={clsx(
-        "z-20 flex gap-1.5",
-        floating ? "relative" : "absolute inset-x-4 top-2",
-      )}
-    >
-      {Array.from({ length: count }, (_, i) => {
-        const fill = i < current ? 1 : i === current ? progress : 0;
-        return (
-          <span
-            key={i}
-            className="h-0.5 flex-1 overflow-hidden rounded-pill bg-media-track"
-          >
-            <span
-              data-testid={i === current ? "segment-current" : undefined}
-              style={{
-                width: `${(reduced && i === current ? 1 : fill) * 100}%`,
-              }}
-              className="block h-full bg-on-media"
-            />
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function IconControl({
-  label,
-  onClick,
-  disabled,
-  pressed,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  pressed?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className="relative z-20 grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-on-media/10 active:bg-on-media/20 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
-    >
-      {children}
-    </button>
-  );
-}
-
-function SideCard({
-  url,
-  side,
-  onClick,
-}: {
-  url: string | null;
-  side: "left" | "right";
-  onClick: () => void;
-}) {
-  const t = useT();
-  if (!url) return null;
-  return (
-    <button
-      type="button"
-      aria-label={side === "left" ? t("Previous account") : t("Next account")}
-      onClick={onClick}
-      className={clsx(
-        "absolute top-1/2 hidden -translate-y-1/2 cursor-pointer overflow-hidden rounded-card opacity-60 transition-opacity duration-120 ease-standard hover:opacity-80 motion-reduce:transition-none md:block",
-        "h-[calc(var(--card-h)*0.77)] w-[calc(var(--card-h)*0.77*0.5625)]",
-        side === "left"
-          ? "end-[calc(50%+var(--card-h)*0.5625/2+48px)]"
-          : "start-[calc(50%+var(--card-h)*0.5625/2+48px)]",
-      )}
-    >
-      <Image src={url} alt="" fill sizes="320px" className="object-cover" />
-      <span aria-hidden className="absolute inset-0 bg-immersive/40" />
-    </button>
   );
 }
 

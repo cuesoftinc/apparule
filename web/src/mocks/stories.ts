@@ -215,7 +215,52 @@ export function storyTray(
       Number(b.unseen) - Number(a.unseen) ||
       b.latest_at.localeCompare(a.latest_at),
   );
-  return [...items, ...rows];
+  const groups = [...items, ...rows];
+  const ad = storyAdGroup(store, viewerUsername);
+  if (!ad) return groups;
+  // D77: a sponsored group follows every 5th group; a shorter tray ends with it.
+  const at = groups.length >= 5 ? 5 : groups.length;
+  return [...groups.slice(0, at), ad, ...groups.slice(at)];
+}
+
+/** Serves the viewer has hidden: a hidden ad is never served again. */
+const hiddenStoryAds = new WeakMap<MockStore, Set<string>>();
+
+export function hideStoryAd(store: MockStore, serveId: string): void {
+  const hidden = hiddenStoryAds.get(store) ?? new Set<string>();
+  hidden.add(serveId);
+  hiddenStoryAds.set(store, hidden);
+}
+
+/** The sponsored story group (D77): none for a minor, a hidden ad or a blocked pair. */
+function storyAdGroup(
+  store: MockStore,
+  viewerUsername: string,
+): StoryTrayItem | null {
+  const postId = sponsoredPostId(store, viewerUsername);
+  const post = store.posts.find((p) => p.id === postId);
+  const media = post?.media[0]?.url;
+  if (!post || !media) return null;
+  const serveId = `serve-story-${post.id}`;
+  if (hiddenStoryAds.get(store)?.has(serveId)) return null;
+  const advertiser = accountOf(store, post.designer.username);
+  return {
+    account: advertiser,
+    unseen: true,
+    latest_at: new Date().toISOString(),
+    has_live: false,
+    sponsored: {
+      serve_id: serveId,
+      label: "Sponsored",
+      advertiser,
+      cta: "view_look",
+      expires_at: new Date(Date.now() + 24 * HOUR).toISOString(),
+      kind: "promoted_post",
+      post_id: post.id,
+      media_url: media,
+      headline: post.caption || undefined,
+    },
+  };
 }
 
 export function accountStories(

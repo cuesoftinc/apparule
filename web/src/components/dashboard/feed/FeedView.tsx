@@ -9,7 +9,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Users } from "lucide-react";
-import type { Post, StoryTrayItem } from "@/models";
+import { adKey, type Post, type StoryStop, type StoryTrayItem } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
 import { useStoryTray } from "@/controllers/use-story-tray";
@@ -80,7 +80,9 @@ export function FeedView({
   const unseenByName = useMemo(
     () =>
       new Map(
-        tray.items.map((i) => [i.account.username, i.unseen || i.has_live]),
+        tray.items
+          .filter((i) => !i.sponsored)
+          .map((i) => [i.account.username, i.unseen || i.has_live]),
       ),
     [tray.items],
   );
@@ -88,21 +90,32 @@ export function FeedView({
     (username: string) => unseenByName.get(username) === true,
     [unseenByName],
   );
-  const followsSomeone = tray.items.some((i) => !i.own);
+  const followsSomeone = tray.items.some((i) => !i.own && !i.sponsored);
 
   // The viewer's order: live rings, own, then the rest (as the tray draws it).
-  const storyAccounts = useMemo(() => {
+  // A sponsored group is a stop keyed by its serve id, never by a username.
+  const storyAccounts = useMemo((): StoryStop[] => {
     const others = tray.items.filter((i) => !i.own);
     const own = tray.items.filter((i) => i.own);
     return [
       ...others.filter((i) => i.has_live),
       ...own,
       ...others.filter((i) => !i.has_live),
-    ].map((i) => i.account);
+    ].map((i) =>
+      i.sponsored
+        ? {
+            ...i.sponsored.advertiser,
+            username: adKey(i.sponsored.serve_id),
+            ad: i.sponsored,
+          }
+        : i.account,
+    );
   }, [tray.items]);
 
   const openStory = (item: StoryTrayItem) =>
-    setStoryUser(item.account.username);
+    setStoryUser(
+      item.sponsored ? adKey(item.sponsored.serve_id) : item.account.username,
+    );
 
   // A-11: share is a two-option sheet — link only (the old behavior), or
   // link + my measurements for make-me-this-style requests. Body data
@@ -247,6 +260,7 @@ export function FeedView({
           setOpenPostId(postId);
         }}
         onDeleted={() => void tray.reload()}
+        onAdHidden={tray.removeAd}
       />
 
       <PostDialog
