@@ -33,7 +33,6 @@ import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
@@ -74,84 +73,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final unread = ref.watch(homeUnreadNotificationsProvider).value ?? false;
-    final header = AppHeader(
-      style: AppHeaderStyle.home,
-      leading: context.windowClass.hasRail
-          ? null
-          : AppIconButton(
-              icon: AppIcons.plus,
-              size: AppIconButtonSize.l,
-              style: AppIconButtonStyle.bare,
-              semanticLabel: l10n.homeCreateLabel,
-              onPressed: () => unawaited(showCreateChooser(context)),
-            ),
-      center: const BrandWordmark(height: 20),
-      trailing: context.windowClass.hasRail
-          ? null
-          : AppIconButton(
-              icon: AppIcons.bell,
-              size: AppIconButtonSize.l,
-              style: AppIconButtonStyle.bare,
-              unreadDot: unread,
-              semanticLabel: l10n.feedNotificationsLabel,
-              onPressed: () => const NotificationsRoute().push<void>(context),
-            ),
-      bottom: AppFeedTabs<FeedTab>(
-        tabs: <(FeedTab, String)>[
-          (FeedTab.following, l10n.feedTabFollowing),
-          (FeedTab.forYou, l10n.feedTabForYou),
-        ],
-        selected: _tab,
-        onChanged: (tab) => setState(() => _tab = tab),
-      ),
-    );
-    final list = _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab);
-    final feedFailed = ref.watch(homeFeedListProvider(_tab)).hasError;
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
       body: SafeArea(
         bottom: false,
-        child: context.windowClass.isCompact
-            ? Column(
-                children: <Widget>[
-                  header,
-                  Expanded(child: list),
-                ],
-              )
-            : LayoutBuilder(
-                // C121: the header, tabs and stories sit in the one feed
-                // column, the web's side column beside it from 1024.
-                builder: (context, box) {
-                  final columns = FeedPageLayout.homeColumns(
-                    windowWidth: context.windowSize.width,
-                    region: box.maxWidth,
-                  );
-                  return Padding(
-                    padding: EdgeInsets.only(left: columns.left),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        SizedBox(
-                          width: columns.feed,
-                          child: Column(
-                            children: <Widget>[
-                              header,
-                              Expanded(child: list),
-                            ],
-                          ),
-                        ),
-                        if (columns.hasSide) ...<Widget>[
-                          SizedBox(width: columns.gap),
-                          SizedBox(
-                            width: columns.side,
-                            child: HomeSideColumn(hideFreshness: feedFailed),
-                          ),
-                        ],
-                      ],
+        child: Column(
+          children: <Widget>[
+            AppHeader(
+              style: AppHeaderStyle.home,
+              leading: context.windowClass.hasRail
+                  ? null
+                  : AppIconButton(
+                      icon: AppIcons.plus,
+                      size: AppIconButtonSize.l,
+                      style: AppIconButtonStyle.bare,
+                      semanticLabel: l10n.homeCreateLabel,
+                      onPressed: () => unawaited(showCreateChooser(context)),
                     ),
-                  );
-                },
+              center: const BrandWordmark(height: 20),
+              trailing: context.windowClass.hasRail
+                  ? null
+                  : AppIconButton(
+                      icon: AppIcons.bell,
+                      size: AppIconButtonSize.l,
+                      style: AppIconButtonStyle.bare,
+                      unreadDot: unread,
+                      semanticLabel: l10n.feedNotificationsLabel,
+                      onPressed: () =>
+                          const NotificationsRoute().push<void>(context),
+                    ),
+              bottom: AppFeedTabs<FeedTab>(
+                tabs: <(FeedTab, String)>[
+                  (FeedTab.following, l10n.feedTabFollowing),
+                  (FeedTab.forYou, l10n.feedTabForYou),
+                ],
+                selected: _tab,
+                onChanged: (tab) => setState(() => _tab = tab),
               ),
+            ),
+            Expanded(
+              child: _HomeList(key: ValueKey<FeedTab>(_tab), tab: _tab),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -191,7 +155,6 @@ class _HomeList extends ConsumerWidget {
     Widget trayWidget(StoryTrayState state) => StoryTray(
       items: items,
       state: state,
-      centred: !context.windowClass.isCompact,
       emptyHint: l10n.homeStoriesEmptyHint,
       onOpen: (item) => _openStory(context, tray, item),
     );
@@ -291,10 +254,11 @@ class _HomeList extends ConsumerWidget {
   }
 }
 
-/// Home on a medium or expanded window (C121): the story tray and the feed
-/// as ONE column, the page's feed column (the web's card width), never rows
-/// of cards. Loading mirrors the column (the loaded rings stay above the
-/// loading cards); Empty and Error sit centred in the room under the tray.
+/// Home on a medium or expanded window (C84): the story tray across the
+/// page and the feed as rows of two or three cards from the rail to the
+/// window's right edge, never the phone column. Loading mirrors the grid
+/// (the loaded rings stay above the loading cards); Empty and Error sit
+/// centred in the room under the tray.
 class _WideHomeList extends ConsumerWidget {
   const _WideHomeList({
     required this.tab,
@@ -303,6 +267,15 @@ class _WideHomeList extends ConsumerWidget {
     required this.trayLoaded,
     required this.feedCard,
   });
+
+  /// The "Reposted by" line above a reposted card's header.
+  static const double _repostLine = 44;
+
+  static bool _reposted(FeedItem item) => switch (item) {
+    FeedPostItem(:final repostedBy) => repostedBy != null,
+    FeedReelItem(:final repostedBy) => repostedBy != null,
+    _ => false,
+  };
 
   final FeedTab tab;
   final AsyncValue<HomeFeedPages> feed;
@@ -313,74 +286,124 @@ class _WideHomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final margin = FeedPageLayout.margin(context);
+    Widget trayRow(StoryTrayState state) => Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: FeedPageLayout.phoneInset(context),
+      ),
+      child: tray(state),
+    );
     Widget centred(Widget child) =>
         SingleChildScrollView(padding: const EdgeInsets.all(16), child: child);
 
-    return switch (feed) {
-      AsyncValue(:final value?) when value.items.isEmpty => AdaptiveStateArea(
-        header: tray(StoryTrayState.empty),
-        child: centred(
-          EmptyState(
-            kind: tab == FeedTab.forYou
-                ? EmptyStateKind.forYouFeed
-                : EmptyStateKind.followingFeed,
-            onCta: () => const ExploreRoute().go(context),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = constraints.maxWidth - 2 * margin;
+        final columns = FeedPageLayout.feedColumns(content);
+        Widget row(List<Widget> cards, {required bool first}) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            margin,
+            first ? AppSpaceTokens.s8 : FeedPageLayout.rowGap,
+            margin,
+            0,
           ),
-        ),
-      ),
-      AsyncValue(:final value?) => GradientRefreshSpinner(
-        onRefresh: () => runAction(
-          context,
-          ref.read(homeFeedListProvider(tab).notifier).refresh,
-        ),
-        child: ListView.separated(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (var c = 0; c < columns; c++) ...<Widget>[
+                if (c > 0) const SizedBox(width: FeedPageLayout.cardGap),
+                Expanded(
+                  child: c < cards.length ? cards[c] : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
-          itemCount: value.items.length + 1,
-          separatorBuilder: (_, _) =>
-              const SizedBox(height: FeedPageLayout.postGap),
-          itemBuilder: (context, index) {
-            if (index == 0) return tray(StoryTrayState.defaultState);
-            final entry = index - 1;
-            if (entry >= value.items.length - 2 && value.hasMore) {
-              unawaited(
-                ref.read(homeFeedListProvider(tab).notifier).loadMore(),
-              );
-            }
-            return feedCard(value.items[entry]);
-          },
-        ),
-      ),
-      AsyncError() => AdaptiveStateArea(
-        child: centred(
-          StateMessage(
-            kind: StateMessageKind.error,
-            icon: LucideIcons.circleAlert,
-            title: l10n.homeErrorTitle,
-            body: l10n.homeErrorBody,
-            actionLabel: l10n.homeTryAgain,
-            onAction: () => ref.invalidate(homeFeedListProvider(tab)),
+        );
+
+        return switch (feed) {
+          AsyncValue(:final value?) when value.items.isEmpty =>
+            AdaptiveStateArea(
+              header: trayRow(StoryTrayState.empty),
+              child: centred(
+                EmptyState(
+                  kind: tab == FeedTab.forYou
+                      ? EmptyStateKind.forYouFeed
+                      : EmptyStateKind.followingFeed,
+                  onCta: () => const ExploreRoute().go(context),
+                ),
+              ),
+            ),
+          AsyncValue(:final value?) => GradientRefreshSpinner(
+            onRefresh: () => runAction(
+              context,
+              ref.read(homeFeedListProvider(tab).notifier).refresh,
+            ),
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: appScrollPadding(
+                context,
+                const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+              ),
+              itemCount: (value.items.length / columns).ceil() + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) return trayRow(StoryTrayState.defaultState);
+                final start = (index - 1) * columns;
+                final end = (start + columns).clamp(0, value.items.length);
+                if (end >= value.items.length - 2 && value.hasMore) {
+                  unawaited(
+                    ref.read(homeFeedListProvider(tab).notifier).loadMore(),
+                  );
+                }
+                final items = value.items.sublist(start, end);
+                // A card under a "Reposted by" line pushes its media down:
+                // the others in its row drop by the line, so the media tops
+                // stay level.
+                final anyRepost = items.any(_reposted);
+                return row(<Widget>[
+                  for (final item in items)
+                    anyRepost && !_reposted(item)
+                        ? Padding(
+                            padding: const EdgeInsets.only(
+                              top: _repostLine,
+                            ),
+                            child: feedCard(item),
+                          )
+                        : feedCard(item),
+                ], first: index == 1);
+              },
+            ),
           ),
-        ),
-      ),
-      _ => ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        children: <Widget>[
-          // The loaded rings stay above the loading cards.
-          tray(
-            trayLoaded ? StoryTrayState.defaultState : StoryTrayState.loading,
+          AsyncError() => AdaptiveStateArea(
+            child: centred(
+              StateMessage(
+                kind: StateMessageKind.error,
+                icon: LucideIcons.circleAlert,
+                title: l10n.homeErrorTitle,
+                body: l10n.homeErrorBody,
+                actionLabel: l10n.homeTryAgain,
+                onAction: () => ref.invalidate(homeFeedListProvider(tab)),
+              ),
+            ),
           ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          for (var r = 0; r < 2; r++) ...<Widget>[
-            if (r > 0) const SizedBox(height: FeedPageLayout.postGap),
-            const SkeletonRow(kind: SkeletonRowKind.feedPost),
-          ],
-        ],
-      ),
-    };
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            children: <Widget>[
+              // The loaded rings stay above the loading cards.
+              trayRow(
+                trayLoaded
+                    ? StoryTrayState.defaultState
+                    : StoryTrayState.loading,
+              ),
+              for (var r = 0; r < 2; r++)
+                row(<Widget>[
+                  for (var c = 0; c < columns; c++)
+                    const SkeletonRow(kind: SkeletonRowKind.feedPost),
+                ], first: r == 0),
+            ],
+          ),
+        };
+      },
+    );
   }
 }
 

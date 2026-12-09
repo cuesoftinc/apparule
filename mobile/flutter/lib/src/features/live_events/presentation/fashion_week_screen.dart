@@ -3,7 +3,6 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -156,10 +155,7 @@ class FashionWeekCardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    // On an iPad the cover fills its pane edge to edge; the phone insets it.
-    padding: EdgeInsets.symmetric(
-      horizontal: LiveLayout.wide(context) ? 0 : AppSpaceTokens.s16,
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
     child: LayoutBuilder(
       builder: (context, box) => FashionWeekCard(
         name: week.name,
@@ -169,7 +165,6 @@ class FashionWeekCardHeader extends StatelessWidget {
         eventsLabel: counts,
         actionLabel: context.l10n.fashionWeeksViewShows,
         onPressed: null,
-        bleed: LiveLayout.wide(context),
         coverHeight: LiveLayout.wide(context)
             ? weekCoverHeight(box.maxWidth)
             : null,
@@ -184,21 +179,32 @@ class FashionWeekCardHeader extends StatelessWidget {
 double weekCoverHeight(double width) =>
     (width / 2.4).clamp(200.0, 340.0).roundToDouble();
 
-/// Event rows under a heading: one per line at every width (C121), the
-/// stream column centred across an iPad page.
+/// Event rows under a heading: one per line on the phone and in a list
+/// pane, a grid of rows across an iPad page.
 List<Widget> eventRows(BuildContext context, List<Event> events) {
-  final rows = <Widget>[
-    for (final e in events)
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-        child: EventRowCard(event: e),
-      ),
-  ];
+  if (!LiveLayout.wide(context)) {
+    return <Widget>[
+      for (final e in events)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: EventRowCard(event: e),
+        ),
+    ];
+  }
   return <Widget>[
-    if (LiveLayout.wide(context))
-      StreamColumn(child: Column(children: rows))
-    else
-      ...rows,
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: LayoutBuilder(
+        builder: (context, box) => LiveGrid(
+          columns: LiveLayout.columns(
+            box.maxWidth,
+            min: LiveLayout.minEventRow,
+            most: 3,
+          ),
+          children: <Widget>[for (final e in events) EventRowCard(event: e)],
+        ),
+      ),
+    ),
   ];
 }
 
@@ -249,44 +255,26 @@ class _WeekSkeleton extends StatelessWidget {
   const _WeekSkeleton();
 
   @override
-  Widget build(BuildContext context) {
-    // The loaded page's cover runs edge to edge on an iPad, the rest sits on
-    // the page margin.
-    final wide = LiveLayout.wide(context);
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.symmetric(
-        horizontal: wide ? 0 : AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s16,
-      ),
-      children: <Widget>[
-        LayoutBuilder(
-          builder: (context, box) => LiveBar(
-            width: box.maxWidth,
-            height: wide ? weekCoverHeight(box.maxWidth) : 140,
-            radius: wide ? 0 : 16,
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: wide ? AppSpaceTokens.s16 : 0,
-          ),
-          child: _rest(context),
-        ),
-      ],
-    );
-  }
-
-  Widget _rest(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
     children: <Widget>[
+      LayoutBuilder(
+        builder: (context, box) => LiveBar(
+          width: box.maxWidth,
+          height: LiveLayout.wide(context)
+              ? weekCoverHeight(box.maxWidth)
+              : 140,
+          radius: 16,
+        ),
+      ),
       const SizedBox(height: AppSpaceTokens.s12),
       const LiveBar(width: 220, height: 20),
       const SizedBox(height: AppSpaceTokens.s8),
       const LiveBar(width: 160, height: 14),
       const SizedBox(height: AppSpaceTokens.s24),
       // The iPad page as it loads: the Runways and Events chips, then rows
-      // in the loaded page's one column of event rows.
+      // in the loaded page's grid of event rows.
       if (LiveLayout.wide(context)) ...<Widget>[
         const Row(
           spacing: AppSpaceTokens.s8,
@@ -296,8 +284,17 @@ class _WeekSkeleton extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpaceTokens.s12),
-        const StreamColumn(
-          child: Column(children: <Widget>[_EventRowBar(), _EventRowBar()]),
+        LayoutBuilder(
+          builder: (context, box) => LiveGrid(
+            columns: LiveLayout.columns(
+              box.maxWidth,
+              min: LiveLayout.minEventRow,
+              most: 3,
+            ),
+            children: <Widget>[
+              for (var i = 0; i < 2; i++) const _EventRowBar(),
+            ],
+          ),
         ),
       ] else
         LayoutBuilder(

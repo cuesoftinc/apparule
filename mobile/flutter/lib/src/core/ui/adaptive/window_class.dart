@@ -109,6 +109,10 @@ abstract final class AdaptiveMetrics {
   static const double postMedia = 579;
   static const double postDetails = 420;
 
+  /// Picture grid columns on Discover: 3 under 840, 4 from 840.
+  static int gridColumns(WindowClass windowClass) =>
+      windowClass.isExpanded ? 4 : 3;
+
   /// The outer margin of a whole-screen page (C84): 32 under 840 wide, 40
   /// from 840 up. A page's content reaches this margin on both sides.
   static double pageMargin(double windowWidth) =>

@@ -198,7 +198,7 @@ void main() {
                 controller: controller,
                 onSend: sent.add,
                 onLike: () {},
-                onShare: (_) {},
+                onShare: () {},
               ),
             ),
           );
@@ -213,7 +213,7 @@ void main() {
                 controller: controller,
                 onSend: sent.add,
                 onLike: () {},
-                onShare: (_) {},
+                onShare: () {},
                 state: StoryReplyState.sent,
               ),
             ),

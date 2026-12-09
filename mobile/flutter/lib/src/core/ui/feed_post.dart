@@ -3,14 +3,12 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/badge.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Feed Post` Kind axis (290:2491).
@@ -59,8 +57,6 @@ class FeedPost extends StatefulWidget {
     this.moreLabel = 'more',
     this.onAuthor,
     this.onFollow,
-    this.requestLabel,
-    this.onRequest,
     this.onMenu,
     this.onLike,
     this.onComment,
@@ -115,10 +111,6 @@ class FeedPost extends StatefulWidget {
   final String moreLabel;
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
-
-  /// The Request This Outfit pill in the price row (the web card's).
-  final String? requestLabel;
-  final VoidCallback? onRequest;
   final VoidCallback? onMenu;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
@@ -130,35 +122,16 @@ class FeedPost extends StatefulWidget {
   final VoidCallback? onSponsored;
   final VoidCallback? onOpenComments;
 
+  /// Below this width (an iPad grid card, C84) the action row draws each
+  /// count under its glyph, so the four actions keep one line.
+  static const double stackedActionsBelow = 380;
+
   @override
   State<FeedPost> createState() => _FeedPostState();
 }
 
 class _FeedPostState extends State<FeedPost> {
   bool _expanded = false;
-  bool _namePressed = false;
-
-  /// The author's name at the start of the caption opens their profile.
-  late final TapGestureRecognizer _nameTap = _nameRecognizer();
-
-  TapGestureRecognizer _nameRecognizer() {
-    final tap = TapGestureRecognizer();
-    tap.onTap = _openAuthor;
-    tap.onTapDown = (_) => _press(true);
-    tap.onTapUp = (_) => _press(false);
-    tap.onTapCancel = () => _press(false);
-    return tap;
-  }
-
-  void _openAuthor() => widget.onAuthor?.call();
-
-  void _press(bool down) => setState(() => _namePressed = down);
-
-  @override
-  void dispose() {
-    _nameTap.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +211,7 @@ class _FeedPostState extends State<FeedPost> {
             ),
           if (showDetails && sponsored && widget.ctaLabel != null)
             _cta(context),
-          if (showDetails) _inlineActions(context, sponsored),
+          if (showDetails) _actions(context, sponsored),
           if (showDetails && widget.price != null) _priceRow(context),
           if (showDetails)
             Padding(
@@ -398,6 +371,105 @@ class _FeedPostState extends State<FeedPost> {
     );
   }
 
+  Widget _actions(BuildContext context, bool sponsored) {
+    if (!context.windowClass.isCompact) {
+      // The stacked row needs each glyph's 44 px target beside Try On and
+      // Save; narrower than that, the inline row wraps as on a phone.
+      final ends =
+          (widget.onTryOn != null ? 1 : 0) + (widget.onSave != null ? 1 : 0);
+      final least = 2 * AppSpaceTokens.s6 + (4 + ends) * 44.0;
+      return LayoutBuilder(
+        builder: (context, box) =>
+            box.maxWidth < FeedPost.stackedActionsBelow && box.maxWidth >= least
+            ? _stackedActions(context, sponsored)
+            : _inlineActions(context, sponsored),
+      );
+    }
+    return _inlineActions(context, sponsored);
+  }
+
+  /// The action row with each count under its glyph, for a card narrower
+  /// than [FeedPost.stackedActionsBelow] in the iPad grid (C84): the inline
+  /// row would wrap Share onto a second line there.
+  Widget _stackedActions(BuildContext context, bool sponsored) {
+    final colors = context.appColors;
+    final style = context.appType.count.copyWith(color: colors.textPrimary);
+    // Each action shares the row, so a long count or a large text size
+    // shortens the count instead of pushing the row past the card.
+    Widget stacked(MediaAction action, String? count) => Flexible(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          action,
+          if (count != null)
+            Transform.translate(
+              offset: const Offset(0, -AppSpaceTokens.s6),
+              child: Text(
+                count,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.like,
+                    active: widget.liked,
+                    onPressed: widget.onLike,
+                    semanticLabel: widget.liked ? 'Unlike' : 'Like',
+                  ),
+                  widget.likeCount,
+                ),
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.comment,
+                    onPressed: widget.onComment,
+                    semanticLabel: 'Comment',
+                  ),
+                  widget.commentCount,
+                ),
+                if (!sponsored && widget.onRepost != null)
+                  stacked(
+                    MediaAction(
+                      kind: MediaActionKind.repost,
+                      active: widget.reposted,
+                      onPressed: widget.onRepost,
+                      semanticLabel: widget.reposted
+                          ? 'Remove repost'
+                          : 'Repost',
+                    ),
+                    widget.repostCount,
+                  ),
+                stacked(
+                  MediaAction(
+                    kind: MediaActionKind.share,
+                    onPressed: widget.onShare,
+                    semanticLabel: 'Share',
+                  ),
+                  widget.shareCount,
+                ),
+              ],
+            ),
+          ),
+          ..._endActions(context),
+        ],
+      ),
+    );
+  }
+
+  /// Try On and Save at the end of the action row.
   List<Widget> _endActions(BuildContext context) => <Widget>[
     if (widget.onTryOn != null)
       AppTapArea(
@@ -496,13 +568,6 @@ class _FeedPostState extends State<FeedPost> {
             ),
           if (widget.fitsYouLabel != null)
             AppBadge(label: widget.fitsYouLabel!, kind: AppBadgeKind.fitsYou),
-          if (widget.requestLabel != null && widget.onRequest != null)
-            Button(
-              label: widget.requestLabel!,
-              kind: ButtonKind.quiet,
-              size: ButtonSize.sm,
-              onPressed: widget.onRequest,
-            ),
         ],
       ),
     );
@@ -510,50 +575,23 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _caption(BuildContext context) {
     final colors = context.appColors;
-    final type = context.appType;
-    final style = type.body.copyWith(color: colors.textPrimary);
-    final linked = widget.onAuthor != null && widget.authorName.isNotEmpty;
-    final lead = linked ? '${widget.authorName} ' : '';
-    final full = '$lead${widget.caption}';
-    TextSpan name() => TextSpan(
-      text: lead,
-      style: type.bodyStrong.copyWith(
-        color: _namePressed ? colors.textSecondary : colors.textPrimary,
-      ),
-      recognizer: _nameTap,
-      mouseCursor: SystemMouseCursors.click,
-    );
+    final style = context.appType.body.copyWith(color: colors.textPrimary);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
-          text: TextSpan(
-            style: style,
-            children: <InlineSpan>[
-              if (linked) TextSpan(text: lead, style: type.bodyStrong),
-              TextSpan(text: widget.caption),
-            ],
-          ),
+          text: TextSpan(text: widget.caption, style: style),
           maxLines: 2,
           textDirection: Directionality.of(context),
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         if (!overflows || _expanded) {
-          return Text.rich(
-            TextSpan(
-              style: style,
-              children: <InlineSpan>[
-                if (linked) name(),
-                TextSpan(text: widget.caption),
-              ],
-            ),
-          );
+          return Text(widget.caption, style: style);
         }
         final cut = painter
             .getPositionForOffset(
               Offset(constraints.maxWidth - 56, painter.height - 4),
             )
-            .offset
-            .clamp(lead.length, full.length);
+            .offset;
         return GestureDetector(
           onTap: () => setState(() => _expanded = true),
           child: MouseRegion(
@@ -561,9 +599,8 @@ class _FeedPostState extends State<FeedPost> {
             child: Text.rich(
               TextSpan(
                 children: <InlineSpan>[
-                  if (linked) name(),
                   TextSpan(
-                    text: '${full.substring(lead.length, cut).trimRight()}… ',
+                    text: '${widget.caption.substring(0, cut).trimRight()}… ',
                   ),
                   TextSpan(
                     text: widget.moreLabel,

@@ -450,17 +450,6 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<DesignerSummary>> suggestedDesigners() async {
-    await _ensureLoaded();
-    return <DesignerSummary>[
-      for (final designer in _designers)
-        if (designer.username != _viewerUsername &&
-            !_follows.contains(designer.username))
-          designer.copyWith(viewerFollows: false),
-    ];
-  }
-
-  @override
   Future<Post> post(String id) async {
     await _ensureLoaded();
     return _view(_postById(id));

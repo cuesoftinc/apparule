@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,12 +44,9 @@ void main() {
       );
     });
 
-    test('picture grid columns follow the width at one tile of about 150', () {
-      expect(photoGridColumns(393), 3);
-      expect(photoGridColumns(585), 3);
-      expect(photoGridColumns(762), 5);
-      expect(photoGridColumns(1000), 6);
-      expect(photoGridColumns(1200), 7);
+    test('discover columns: 3 under 840, 4 from 840', () {
+      expect(AdaptiveMetrics.gridColumns(WindowClass.medium), 3);
+      expect(AdaptiveMetrics.gridColumns(WindowClass.expanded), 4);
     });
   });
 

@@ -14,7 +14,6 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
-import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -216,7 +215,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
       onPressed: () => unawaited(
-        PublicProfileRoute(username: event.host).push<void>(context),
+        PublicProfileRoute(username: event.host).push<void>(
+          context,
+        ),
       ),
       onFollowTap: () => unawaited(
         runAction(
@@ -374,14 +375,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _addToCalendar(Event event) async {
     setState(() => _busy = true);
-    final origin = shareOrigin(context);
     await runAction(
       context,
-      () => shareEventCalendar(
-        ref.read(eventRepositoryProvider),
-        event,
-        origin: origin,
-      ),
+      () => shareEventCalendar(ref.read(eventRepositoryProvider), event),
     );
     if (mounted) setState(() => _busy = false);
   }

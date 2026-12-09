@@ -15,9 +15,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
+
+/// The iPad mini in portrait and in landscape.
+const Size _portrait = Size(744, 1133);
+const Size _landscape = Size(1133, 744);
 
 /// One You page on the iPad (C84): the whole window in portrait and in
 /// landscape (Settings beside its page, the forms beside their picture, the
@@ -38,7 +41,6 @@ void _ipadGolden(
     child: screenFrame(
       screen,
       size: size,
-      path: '/settings',
       profileRepository: ProfileRepositoryFake(now: () => pinned),
       measurementRepository: measurements,
       earningsRepository: EarningsRepositoryFake(
@@ -60,7 +62,10 @@ void _ipadGolden(
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[...adaptiveScenarios(scenario)],
+      children: <GoldenTestScenario>[
+        scenario('iPad portrait', _portrait),
+        scenario('iPad landscape', _landscape),
+      ],
     ),
   );
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -503,28 +502,6 @@ class PublicProfileRoute extends GoRouteData with $PublicProfileRoute {
       PublicProfileScreen(username: username);
 }
 
-/// The followers and following page: the centred card over the dimmed
-/// profile from 600 up (the web's Figma Followers card), the pushed page
-/// below it.
-Page<void> followListPage(
-  GoRouterState state,
-  String username,
-  FollowListKind kind,
-) => CustomTransitionPage<void>(
-  key: state.pageKey,
-  opaque: false,
-  barrierColor: kModalDim,
-  transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-      FadeTransition(opacity: animation, child: child),
-  child: Builder(
-    builder: (context) => FollowListScreen(
-      username: username,
-      initialKind: kind,
-      card: !context.windowClass.isCompact,
-    ),
-  ),
-);
-
 /// C12 — followers tab ([Specified 2026-07-18]: = B6 lists).
 class FollowersRoute extends GoRouteData with $FollowersRoute {
   const FollowersRoute({required this.username});
@@ -532,8 +509,10 @@ class FollowersRoute extends GoRouteData with $FollowersRoute {
   final String username;
 
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      followListPage(state, username, FollowListKind.followers);
+  Widget build(BuildContext context, GoRouterState state) => FollowListScreen(
+    username: username,
+    initialKind: FollowListKind.followers,
+  );
 }
 
 /// C12 — following tab.
@@ -543,8 +522,10 @@ class FollowingRoute extends GoRouteData with $FollowingRoute {
   final String username;
 
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      followListPage(state, username, FollowListKind.following);
+  Widget build(BuildContext context, GoRouterState state) => FollowListScreen(
+    username: username,
+    initialKind: FollowListKind.following,
+  );
 }
 
 /// B7 — settings (C9's gear): a route of the You branch, its Figma frames

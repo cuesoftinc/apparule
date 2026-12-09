@@ -141,11 +141,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
             ? ProfilePanes(
                 header: appHeader,
                 block: null,
-                tabs: ProfileTabs(
-                  selected: tab,
-                  onSelect: (_) {},
-                  tabs: ref.watch(profileTabsProvider),
-                ),
+                tabs: ProfileTabs(selected: _tab, onSelect: (_) {}),
                 grid: null,
               )
             : _PublicBody(

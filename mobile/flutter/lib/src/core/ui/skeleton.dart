@@ -14,7 +14,7 @@ enum SkeletonTone { defaultTone, onMedia }
 
 /// Skeleton — the Figma `Skeleton` set (54:464); web sibling
 /// `Skeleton.tsx`. MI-19: 1.2s linear shimmer, an 8% white overlay sweep;
-/// reduced motion renders the static block. `card` composes the post card
+/// reduced motion renders the static block. `card` composes the PostCard
 /// placeholder anatomy (52:288): header, square media, action circles,
 /// caption lines.
 class Skeleton extends StatelessWidget {

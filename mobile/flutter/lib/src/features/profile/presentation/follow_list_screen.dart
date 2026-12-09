@@ -5,14 +5,11 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -34,16 +31,11 @@ class FollowListScreen extends ConsumerStatefulWidget {
   const FollowListScreen({
     required this.username,
     required this.initialKind,
-    this.card = false,
     super.key,
   });
 
   final String username;
   final FollowListKind initialKind;
-
-  /// The centred card over the profile (a medium or expanded window): the
-  /// web's Figma Followers card, drawn by the Sheet's card.
-  final bool card;
 
   @override
   ConsumerState<FollowListScreen> createState() => _FollowListScreenState();
@@ -69,9 +61,6 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     );
     final active = _kind == FollowListKind.followers ? followers : following;
 
-    final content = _content(context, l10n, followers, following, active);
-    if (widget.card)
-      return _FollowCard(username: widget.username, child: content);
     return YouInset(
       child: AppHeaderPage(
         heading: widget.username,
@@ -83,104 +72,78 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             const ProfileRoute().go(context);
           }
         },
-        body: content,
-      ),
-    );
-  }
-
-  Widget _content(
-    BuildContext context,
-    AppLocalizations l10n,
-    AsyncValue<List<UserSummary>> followers,
-    AsyncValue<List<UserSummary>> following,
-    AsyncValue<List<UserSummary>> active,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        AppTabs(
-          first: AppTabItem.text(
-            l10n.followListFollowersTab(
-              formatCount(followers.value?.length ?? 0),
-            ),
-          ),
-          second: AppTabItem.text(
-            l10n.followListFollowingTab(
-              formatCount(following.value?.length ?? 0),
-            ),
-          ),
-          active: _kind == FollowListKind.followers
-              ? AppTabsActive.first
-              : AppTabsActive.second,
-          onSelect: (tab) => setState(
-            () => _kind = tab == AppTabsActive.first
-                ? FollowListKind.followers
-                : FollowListKind.following,
-          ),
-        ),
-        Expanded(
-          // Value-preserving switch (CLASS 2): the follow fan-out
-          // re-derives the whole family — the rendered rows must
-          // survive it instead of dropping to the skeleton per tap
-          // (D19).
-          child: switch (active) {
-            AsyncValue(:final value?) => _FollowList(
-              rows: value,
-              kind: _kind,
-              card: widget.card,
-            ),
-            AsyncError(:final error)
-                when isNotFound(error) || isNoAccess(error) =>
-              NotFoundState(
-                kind: EmptyStateKind.profileUnavailable,
-                onBack: () => leaveScreen(context),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AppTabs(
+              first: AppTabItem.text(
+                l10n.followListFollowersTab(
+                  formatCount(followers.value?.length ?? 0),
+                ),
               ),
-            AsyncError() => YouLoadFailed(
-              message: l10n.screenLoadFailed,
-              retryLabel: l10n.screenRetry,
-              onRetry: () => ref.invalidate(
-                followListProvider(username: widget.username, kind: _kind),
+              second: AppTabItem.text(
+                l10n.followListFollowingTab(
+                  formatCount(following.value?.length ?? 0),
+                ),
+              ),
+              active: _kind == FollowListKind.followers
+                  ? AppTabsActive.first
+                  : AppTabsActive.second,
+              onSelect: (tab) => setState(
+                () => _kind = tab == AppTabsActive.first
+                    ? FollowListKind.followers
+                    : FollowListKind.following,
               ),
             ),
-            _ => LayoutBuilder(
-              // Loading mirrors the loaded stream column.
-              builder: (context, box) => ListView(
-                padding: appScrollPadding(
-                  context,
-                  EdgeInsets.symmetric(
-                    horizontal:
-                        AppSpaceTokens.s16 +
-                        (isYouWide(context)
-                            ? StreamLayout.side(box.maxWidth)
-                            : 0),
-                    vertical: AppSpaceTokens.s16,
+            Expanded(
+              // Value-preserving switch (CLASS 2): the follow fan-out
+              // re-derives the whole family — the rendered rows must
+              // survive it instead of dropping to the skeleton per tap
+              // (D19).
+              child: switch (active) {
+                AsyncValue(:final value?) => _FollowList(
+                  rows: value,
+                  kind: _kind,
+                ),
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
+                  NotFoundState(
+                    kind: EmptyStateKind.profileUnavailable,
+                    onBack: () => leaveScreen(context),
+                  ),
+                AsyncError() => YouLoadFailed(
+                  message: l10n.screenLoadFailed,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(
+                    followListProvider(username: widget.username, kind: _kind),
                   ),
                 ),
-                children: const <Widget>[
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                  _RowSkeleton(),
-                ],
-              ),
+                _ => ListView(
+                  padding: appScrollPadding(
+                    context,
+                    const EdgeInsets.all(AppSpaceTokens.s16),
+                  ),
+                  children: const <Widget>[
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                    _RowSkeleton(),
+                  ],
+                ),
+              },
             ),
-          },
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
 class _FollowList extends ConsumerWidget {
-  const _FollowList({
-    required this.rows,
-    required this.kind,
-    required this.card,
-  });
+  const _FollowList({required this.rows, required this.kind});
 
   final List<UserSummary> rows;
   final FollowListKind kind;
-  final bool card;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -246,33 +209,43 @@ class _FollowList extends ConsumerWidget {
       );
     }
 
-    final padding = card
-        ? const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          )
-        : appScrollPadding(
-            context,
-            const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-          );
-    if (card || !isYouWide(context)) {
+    final padding = appScrollPadding(
+      context,
+      const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+    );
+    if (!isYouWide(context)) {
       return ListView.builder(
         padding: padding,
         itemCount: rows.length,
         itemBuilder: person,
       );
     }
-    // An iPad window (C121): the people are a stream, one column at the
-    // feed's card width, centred in the page.
+    // An iPad window (C84): the people in columns of at least 340, so a
+    // row's Follow stays beside the name it belongs to instead of the far
+    // edge of the window; one column where only one fits.
     return LayoutBuilder(
-      builder: (context, box) => ListView.builder(
-        padding: padding.copyWith(
-          left: StreamLayout.side(box.maxWidth),
-          right: StreamLayout.side(box.maxWidth),
-        ),
-        itemCount: rows.length,
-        itemBuilder: person,
-      ),
+      builder: (context, box) {
+        final columns = YouMetrics.columnsFor(
+          box.maxWidth,
+          min: YouMetrics.scaledMin(context, 340),
+        );
+        return ListView.builder(
+          padding: padding,
+          itemCount: (rows.length / columns).ceil(),
+          itemBuilder: (context, line) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s24,
+            children: <Widget>[
+              for (var k = 0; k < columns; k++)
+                Expanded(
+                  child: line * columns + k < rows.length
+                      ? person(context, line * columns + k)
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -291,61 +264,6 @@ class _RowSkeleton extends StatelessWidget {
           Skeleton(kind: SkeletonKind.avatar),
           Expanded(child: Skeleton()),
         ],
-      ),
-    );
-  }
-}
-
-/// The Followers card: a rounded surface at the Sheet card's width, the
-/// username over the tabs and the list, centred over the dimmed profile.
-class _FollowCard extends StatelessWidget {
-  const _FollowCard({required this.username, required this.child});
-
-  final String username;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final size = MediaQuery.sizeOf(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context).maybePop(),
-      child: Center(
-        child: GestureDetector(
-          onTap: () {},
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(context.appRadii.xl),
-            child: SizedBox(
-              width: sheetCardWidth(size),
-              height: size.height * 0.7,
-              child: ColoredBox(
-                color: colors.bgSurface,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: <Widget>[
-                      SizedBox(
-                        height: 50,
-                        child: Center(
-                          child: Text(
-                            username,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.appType.heading.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(child: child),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

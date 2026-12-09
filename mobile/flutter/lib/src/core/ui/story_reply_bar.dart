@@ -26,10 +26,7 @@ class StoryReplyBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback onLike;
-
-  /// Share, with the Share button's own context so the iPad popover points
-  /// at it.
-  final ValueChanged<BuildContext> onShare;
+  final VoidCallback onShare;
   final StoryReplyState state;
   final String hint;
   final String sentLabel;
@@ -93,13 +90,11 @@ class StoryReplyBar extends StatelessWidget {
             onPressed: onLike,
             semanticLabel: 'Like story',
           ),
-          Builder(
-            builder: (button) => MediaAction(
-              kind: MediaActionKind.share,
-              layout: MediaActionLayout.rail,
-              onPressed: () => onShare(button),
-              semanticLabel: 'Share story',
-            ),
+          MediaAction(
+            kind: MediaActionKind.share,
+            layout: MediaActionLayout.rail,
+            onPressed: onShare,
+            semanticLabel: 'Share story',
           ),
         ],
       ),

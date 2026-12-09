@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
-import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
@@ -190,13 +189,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _sync();
   }
 
-  Future<void> _share(BuildContext button) async {
+  Future<void> _share() async {
     final link = 'https://apparule.cuesoft.io/stories/${widget.group.username}';
-    final origin = shareOrigin(button);
     try {
-      await SharePlus.instance.share(
-        ShareParams(text: link, sharePositionOrigin: origin),
-      );
+      await SharePlus.instance.share(ShareParams(text: link));
     } on Object {
       return;
     }
@@ -440,7 +436,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                     setState(() => _liked = !_liked);
                     if (_liked) unawaited(_send(reaction: '❤️'));
                   },
-                  onShare: (button) => unawaited(_share(button)),
+                  onShare: () => unawaited(_share()),
                 ),
         ),
       ],

@@ -55,7 +55,7 @@ void main() {
                 onLike: () => taps.add('like'),
                 onComment: () => taps.add('comment'),
                 onRepost: () => taps.add('repost'),
-                onShare: (_) => taps.add('share'),
+                onShare: () => taps.add('share'),
                 onSave: () => taps.add('save'),
                 onMenu: () => taps.add('menu'),
                 onToggleSound: () => taps.add('sound'),

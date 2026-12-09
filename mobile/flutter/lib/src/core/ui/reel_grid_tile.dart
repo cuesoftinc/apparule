@@ -14,20 +14,6 @@ const double photoGridGap = AppSpaceTokens.s2;
 /// Tile` (129.667 by 172), on every screen and window size.
 const double photoGridTileAspect = 129.667 / 172;
 
-/// The narrowest a picture grid's tile grows to: the web's 744 tile and
-/// Instagram's iPad tile (about 150), so a wider window adds columns and the
-/// tile stays near one size.
-const double photoGridMinTile = 150;
-
-/// The picture grid's columns across [width]: as many tiles of at least
-/// [photoGridMinTile] as fit with [photoGridGap] between them, three on a
-/// phone at least.
-int photoGridColumns(double width) =>
-    ((width + photoGridGap) / (photoGridMinTile + photoGridGap)).floor().clamp(
-      3,
-      8,
-    );
-
 /// A picture grid's delegate: [columns] cells of [photoGridTileAspect] on
 /// [photoGridGap] both ways. Only the column count changes with the width.
 SliverGridDelegateWithFixedCrossAxisCount photoGridDelegate({

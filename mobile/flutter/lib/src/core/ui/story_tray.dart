@@ -41,7 +41,6 @@ class StoryTray extends StatelessWidget {
     required this.onOpen,
     this.state = StoryTrayState.defaultState,
     this.emptyHint,
-    this.centred = false,
     super.key,
   });
 
@@ -51,10 +50,6 @@ class StoryTray extends StatelessWidget {
 
   /// Empty: the line beside the own ring.
   final String? emptyHint;
-
-  /// On a tablet column: the rings sit centred while they all fit, and
-  /// scroll from the column's left edge when they do not.
-  final bool centred;
 
   bool get _showHint => state == StoryTrayState.empty && emptyHint != null;
 
@@ -71,69 +66,54 @@ class StoryTray extends StatelessWidget {
         (type.caption.fontSize ?? 12) * (type.caption.height ?? 1);
     final extra =
         MediaQuery.textScalerOf(context).scale(captionLine) - captionLine;
-    final count = loading ? 5 : shown.length + (_showHint ? 1 : 0);
     return SizedBox(
       height: 100 + (extra > 0 ? extra : 0),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // 72 wide rings 12 apart; a hint beside the lone own ring is wider
-          // than a ring, so it keeps the left edge.
-          final used = count * 72.0 + (count - 1) * AppSpaceTokens.s12;
-          final side =
-              centred &&
-                  !_showHint &&
-                  used + 2 * AppSpaceTokens.s16 <= box.maxWidth
-              ? (box.maxWidth - used) / 2
-              : AppSpaceTokens.s16;
-          return ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.fromLTRB(
-              side,
-              AppSpaceTokens.s4,
-              side,
-              AppSpaceTokens.s2,
-            ),
-            itemCount: count,
-            separatorBuilder: (_, _) =>
-                const SizedBox(width: AppSpaceTokens.s12),
-            itemBuilder: (context, index) {
-              if (loading) return const _TrayItemSkeleton();
-              if (index == shown.length) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: 13),
-                  child: Text(
-                    emptyHint!,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                );
-              }
-              final item = shown[index];
-              final seen = item.kind == StoryRingKind.seen;
-              return SizedBox(
-                width: 72,
-                child: Column(
-                  children: <Widget>[
-                    StoryRing(
-                      name: item.name,
-                      image: item.image,
-                      kind: item.kind,
-                      addBadge: item.addBadge,
-                      onPressed: () => onOpen(item),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s6),
-                    Text(
-                      item.label ?? item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: type.caption.copyWith(
-                        color: seen ? colors.textSecondary : colors.textPrimary,
-                      ),
-                    ),
-                  ],
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s2,
+        ),
+        itemCount: loading ? 5 : shown.length + (_showHint ? 1 : 0),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
+        itemBuilder: (context, index) {
+          if (loading) return const _TrayItemSkeleton();
+          if (index == shown.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 13),
+              child: Text(
+                emptyHint!,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+            );
+          }
+          final item = shown[index];
+          final seen = item.kind == StoryRingKind.seen;
+          return SizedBox(
+            width: 72,
+            child: Column(
+              children: <Widget>[
+                StoryRing(
+                  name: item.name,
+                  image: item.image,
+                  kind: item.kind,
+                  addBadge: item.addBadge,
+                  onPressed: () => onOpen(item),
                 ),
-              );
-            },
+                const SizedBox(height: AppSpaceTokens.s6),
+                Text(
+                  item.label ?? item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: type.caption.copyWith(
+                    color: seen ? colors.textSecondary : colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),
