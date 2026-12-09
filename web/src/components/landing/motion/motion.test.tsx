@@ -411,6 +411,11 @@ describe("counting figures", () => {
 
 describe("Parallax", () => {
   const frame = (el: HTMLElement) => el.style.transform;
+  // the vertical drift in px; jsdom writes a bare 0 back as 0px, so both read as no sideways or depth move
+  const drift = (el: HTMLElement) =>
+    Number(
+      /^translate3d\(0(?:px)?, (-?[\d.]+)px, 0(?:px)?\)$/.exec(frame(el))![1],
+    );
 
   function mount(origin?: "center" | "top") {
     return render(
@@ -443,7 +448,7 @@ describe("Parallax", () => {
     expect(scrollSubscribers()).toBe(1);
     act(() => flush());
     // section centre 500, viewport 768: (500 - 384) / (384 + 500) of 20 px, against the scroll
-    expect(frame(el)).toContain("translate3d(0, -2.6px, 0)");
+    expect(drift(el)).toBe(-2.6);
     expect(frame(el)).not.toMatch(/rotate|scale|perspective|skew/);
     expect(el.style.willChange).toBe("");
     act(() => observer().emit([host], false));
@@ -461,7 +466,7 @@ describe("Parallax", () => {
       box(top, 1000);
       act(() => observer().emit([host], true));
       act(() => flush());
-      const y = Number(/translate3d\(0, (-?[\d.]+)px/.exec(frame(el))![1]);
+      const y = drift(el);
       expect(Math.abs(y)).toBeLessThanOrEqual(20);
       act(() => observer().emit([host], false));
     }
@@ -476,13 +481,13 @@ describe("Parallax", () => {
     const host = el.closest("section") as HTMLElement;
     act(() => observer().emit([host], true));
     act(() => flush());
-    expect(frame(el)).toContain("translate3d(0, 0.0px, 0)");
+    expect(drift(el)).toBe(0);
     vi.stubGlobal("scrollY", 500);
     act(() => {
       window.dispatchEvent(new Event("scroll"));
     });
     act(() => flush());
-    expect(frame(el)).toContain("translate3d(0, 10.0px, 0)");
+    expect(drift(el)).toBe(10);
     unmount();
   });
 
