@@ -214,10 +214,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
             child: Transform.translate(
               offset: Offset(0, _drag),
               child: SizedBox(
-                height: sheetCommentsHeight(
-                  media.size,
-                  media.viewInsets.bottom,
-                ),
+                height: math.min(600, media.size.height * 0.85),
                 width: sheetCardWidth(media.size),
                 child: child,
               ),

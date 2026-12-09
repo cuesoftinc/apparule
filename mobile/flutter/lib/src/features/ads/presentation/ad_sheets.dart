@@ -119,12 +119,10 @@ Future<void> showAdReport(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         for (final (code, label) in _reportReasons)
-          Builder(
-            builder: (sheet) => MenuItem(
-              icon: AppIcons.flag,
-              label: label,
-              onPressed: () => Navigator.of(sheet).pop(code),
-            ),
+          MenuItem(
+            icon: AppIcons.flag,
+            label: label,
+            onPressed: () => Navigator.of(context).pop(code),
           ),
       ],
     ),
@@ -170,13 +168,11 @@ Future<void> showAdWhy(
   return Sheet.show<void>(
     context,
     title: 'Why You See This Ad',
-    child: Builder(
-      builder: (sheet) => AdWhyBody(
-        serveId: serveId,
-        ad: ad,
-        onHidden: onHidden,
-        close: () => Navigator.of(sheet).pop(),
-      ),
+    child: AdWhyBody(
+      serveId: serveId,
+      ad: ad,
+      onHidden: onHidden,
+      close: () => Navigator.of(context).pop(),
     ),
   );
 }

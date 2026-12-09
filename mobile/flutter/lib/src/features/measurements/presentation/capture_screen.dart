@@ -8,7 +8,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
-import 'package:apparule/src/core/ui/adaptive/fit_ratio.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -169,7 +168,6 @@ class CaptureScreen extends ConsumerWidget {
       ),
       CaptureStep.permission when framed => AdaptiveMediaPage(
         ground: colors.bgGround,
-        paneWidth: AdaptiveMetrics.capturePaneWidth,
         topRow: Row(
           children: <Widget>[
             AppIconButton(
@@ -403,10 +401,6 @@ class _CameraStep extends StatelessWidget {
   /// The shortest the screen draws before it scrolls: the chrome of Figma's
   /// frame around a 260 px camera card (iOS, Android).
   static const double _minHeightIos = 566;
-
-  /// The camera's own shape: 3:4 held upright, 4:3 with the sensor turned.
-  static const double _cameraPortrait = 3 / 4;
-  static const double _cameraLandscape = 4 / 3;
   static const double _minHeightAndroid = 590;
 
   @override
@@ -609,52 +603,25 @@ class _CameraStep extends StatelessWidget {
     final window = MediaQuery.sizeOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final inset = margin - AppSpaceTokens.s16;
-    final timerBox = SizedBox(
-      width: 128,
-      height: 44,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerEnd,
-        child: timer,
-      ),
-    );
     final controls = Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
         SizedBox(width: 128, child: heightField),
         shutter,
-        timerBox,
-      ],
-    );
-    // Landscape: the shutter on the pane's outer edge, where a thumb rests,
-    // with Your Height and the Timer stacked beside it.
-    final sideControls = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              SizedBox(width: 128, child: heightField),
-              SizedBox(
-                width: 128,
-                height: 44,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: timer,
-                ),
-              ),
-            ],
+        SizedBox(
+          width: 128,
+          height: 44,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: timer,
           ),
         ),
-        shutter,
       ],
     );
     final hairline = Container(height: 1, color: colors.lineHairline);
-    if (AdaptiveMetrics.sideBySide(window)) {
-      final pane = AdaptiveMetrics.capturePaneWidth(window.width);
+    if (AdaptiveMetrics.isLandscape(window)) {
+      final pane = AdaptiveMetrics.sidePaneWidth(window.width);
       return Column(
         children: <Widget>[
           Padding(
@@ -673,10 +640,7 @@ class _CameraStep extends StatelessWidget {
                       0,
                       AppSpaceTokens.s24,
                     ),
-                    // The camera's own 4:3 (the sensor turned), whole and
-                    // centred in the room, so the guide and the recorded
-                    // frame are one shape.
-                    child: FitRatio(ratio: _cameraLandscape, child: preview),
+                    child: preview,
                   ),
                 ),
                 SizedBox(
@@ -722,7 +686,7 @@ class _CameraStep extends StatelessWidget {
                               padding: const EdgeInsets.only(
                                 top: AppSpaceTokens.s32,
                               ),
-                              child: sideControls,
+                              child: controls,
                             ),
                           ],
                         ),
@@ -763,10 +727,7 @@ class _CameraStep extends StatelessWidget {
                   children: <Widget>[
                     stepIndicator,
                     const SizedBox(height: AppSpaceTokens.s12),
-                    SizedBox(
-                      height: cardHeight,
-                      child: FitRatio(ratio: _cameraPortrait, child: preview),
-                    ),
+                    SizedBox(height: cardHeight, child: preview),
                     const SizedBox(height: AppSpaceTokens.s24),
                     hairline,
                     const SizedBox(height: AppSpaceTokens.s12),
@@ -908,7 +869,6 @@ class _HeightStep extends StatelessWidget {
       final bytes = state.frontPhoto?.bytes;
       return AdaptiveFormPage(
         ground: colors.bgGround,
-        paneWidth: AdaptiveMetrics.capturePaneWidth,
         media: bytes == null
             ? Image(
                 image: AssetImage(OnboardingPage.body.imageAsset),
@@ -916,10 +876,10 @@ class _HeightStep extends StatelessWidget {
                 alignment: OnboardingPage.body.imageAlignment,
                 excludeFromSemantics: true,
               )
-            // The photo whole at its own shape, centred on the Raised ground.
             : Image(
                 image: MemoryImage(bytes),
-                fit: BoxFit.contain,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
                 excludeFromSemantics: true,
               ),
         header: AppHeader(
@@ -1017,7 +977,6 @@ class _ProcessingStep extends StatelessWidget {
       // over it, the line beside or under it.
       return AdaptiveMediaPage(
         ground: colors.bgGround,
-        paneWidth: AdaptiveMetrics.capturePaneWidth,
         actionsPlacement: MediaPageActions.atEnd,
         mediaBuilder: (context, _) {
           final photo = state.frontPhoto?.bytes;

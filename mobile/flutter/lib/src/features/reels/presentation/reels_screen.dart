@@ -253,12 +253,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Builder(
-              builder: (sheet) => MenuItem(
-                icon: AppIcons.megaphone,
-                label: 'Boost Reel',
-                onPressed: () => Navigator.of(sheet).pop(true),
-              ),
+            MenuItem(
+              icon: AppIcons.megaphone,
+              label: 'Boost Reel',
+              onPressed: () => Navigator.of(context).pop(true),
             ),
           ],
         ),

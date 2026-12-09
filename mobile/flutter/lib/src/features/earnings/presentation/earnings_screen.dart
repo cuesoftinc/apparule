@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -21,7 +20,6 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,15 +62,13 @@ class EarningsScreen extends ConsumerWidget {
           AsyncData(value: != null) => l10n.earningsExplainer,
           _ => null,
         },
-        onBack: PaneBack.inPane(context)
-            ? null
-            : () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  const ProfileRoute().go(context);
-                }
-              },
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            const ProfileRoute().go(context);
+          }
+        },
         backLabel: l10n.screenBackLabel,
         headerAction: switch (state) {
           AsyncData(:final value?)
@@ -95,12 +91,7 @@ class EarningsScreen extends ConsumerWidget {
           // empty state, never an error surface.
           AsyncData() => EmptyStateBody(
             kind: EmptyStateKind.earningsDesigner,
-            onCta: () => openSettingsPage(
-              context,
-              ref,
-              SettingsPage.designerOnboarding,
-              const DesignerOnboardingRoute(),
-            ),
+            onCta: () => const DesignerOnboardingRoute().push<void>(context),
           ),
           AsyncError() => YouLoadFailed(
             message: l10n.screenLoadFailed,
@@ -188,12 +179,8 @@ class _EarningsBody extends ConsumerWidget {
                     tone: BannerTone.warn,
                     message: l10n.kycLapsedBanner,
                     actionLabel: l10n.kycLapsedReverify,
-                    onAction: () => openSettingsPage(
-                      context,
-                      ref,
-                      SettingsPage.payoutAccount,
-                      const PayoutAccountRoute(),
-                    ),
+                    onAction: () =>
+                        const PayoutAccountRoute().push<void>(context),
                   ),
                   const SizedBox(height: AppSpaceTokens.s12),
                 ],
@@ -233,12 +220,8 @@ class _EarningsBody extends ConsumerWidget {
                               label: l10n.earningsChangeAccount,
                               kind: ButtonKind.ghost,
                               size: ButtonSize.sm,
-                              onPressed: () => openSettingsPage(
-                                context,
-                                ref,
-                                SettingsPage.payoutAccount,
-                                const PayoutAccountRoute(),
-                              ),
+                              onPressed: () => const PayoutAccountRoute()
+                                  .push<void>(context),
                             ),
                           ],
                         ),
@@ -270,12 +253,8 @@ class _EarningsBody extends ConsumerWidget {
                             label: l10n.earningsAddAccount,
                             kind: ButtonKind.ghost,
                             size: ButtonSize.sm,
-                            onPressed: () => openSettingsPage(
-                              context,
-                              ref,
-                              SettingsPage.payoutAccount,
-                              const PayoutAccountRoute(),
-                            ),
+                            onPressed: () =>
+                                const PayoutAccountRoute().push<void>(context),
                           ),
                         ),
                       ],

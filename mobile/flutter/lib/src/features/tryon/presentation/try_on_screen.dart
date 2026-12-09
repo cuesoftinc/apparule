@@ -411,26 +411,11 @@ class _WideTryOnFrame extends StatelessWidget {
   /// The order bar's width at the end of a portrait page.
   static const double _orderWidth = 480;
 
-  /// The least the pane beside the stage takes in landscape, so the order
-  /// bar keeps its price and button on one line at large text, and the most.
-  static const double _paneMin = 460;
-  static const double _paneMax = 560;
-
-  /// The pane takes the width the stage (at its height-limited size) leaves,
-  /// within [_paneMin] and [_paneMax]; the stage is centred in the rest, so
-  /// no strip of ground sits between them (C84).
-  double _paneFor(double width, double height, Size canvas) {
-    final stageWidth = scaledStage
-        ? canvas.width *
-              <double>[
-                height / canvas.height,
-                _maxScale,
-              ].reduce((a, b) => a < b ? a : b)
-        : AdaptiveMetrics.readableWidth;
-    return (width - stageWidth - AppSpaceTokens.s20)
-        .clamp(_paneMin, _paneMax)
-        .roundToDouble();
-  }
+  /// The pane beside the stage in landscape: 36% of the width, 460 to 500,
+  /// so the order bar keeps its price and button on one line at large text
+  /// and the stage takes the rest.
+  static double _paneWidth(double windowWidth) =>
+      (windowWidth * 0.36).clamp(460.0, 500.0).roundToDouble();
 
   /// A group of the landscape pane on the surface card, its height its
   /// content's.
@@ -490,8 +475,12 @@ class _WideTryOnFrame extends StatelessWidget {
             box.maxHeight / canvas.height,
             _maxScale,
           ].reduce((a, b) => a < b ? a : b);
-          // Whole and centred in the room the pane leaves.
+          // Landscape: from the page margin, the room left going to the
+          // gap before the pane.
           return Align(
+            alignment: landscape
+                ? AlignmentDirectional.centerStart
+                : Alignment.center,
             child: SizedBox(
               width: canvas.width * scale,
               height: canvas.height * scale,
@@ -531,72 +520,60 @@ class _WideTryOnFrame extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
-                child: LayoutBuilder(
-                  builder: (context, room) {
-                    final pane = _paneFor(
-                      room.maxWidth,
-                      room.maxHeight - AppSpaceTokens.s8 - bottomRoom,
-                      canvas,
-                    );
-                    return Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              top: AppSpaceTokens.s8,
-                              bottom: bottomRoom,
-                            ),
-                            child: stageBox,
-                          ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: AppSpaceTokens.s8,
+                          bottom: bottomRoom,
                         ),
-                        const SizedBox(width: AppSpaceTokens.s20),
-                        SizedBox(
-                          width: pane,
-                          child: LayoutBuilder(
-                            builder: (context, box) => SingleChildScrollView(
-                              padding: EdgeInsets.only(
-                                top: AppSpaceTokens.s8,
-                                bottom: bottomRoom,
-                              ),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight:
-                                      (box.maxHeight -
-                                              AppSpaceTokens.s8 -
-                                              bottomRoom)
-                                          .clamp(0.0, double.infinity),
-                                ),
-                                child: IntrinsicHeight(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: <Widget>[
-                                      _card(details),
-                                      if (paneExtra.isNotEmpty) ...<Widget>[
-                                        const SizedBox(
-                                          height: AppSpaceTokens.s24,
-                                        ),
-                                        const Spacer(),
-                                        _card(paneExtra),
-                                      ],
-                                      const Spacer(),
-                                      if (order != null)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: AppSpaceTokens.s32,
-                                          ),
-                                          child: order,
-                                        ),
-                                    ],
-                                  ),
-                                ),
+                        child: stageBox,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpaceTokens.s20),
+                    SizedBox(
+                      width: _paneWidth(window.width),
+                      child: LayoutBuilder(
+                        builder: (context, box) => SingleChildScrollView(
+                          padding: EdgeInsets.only(
+                            top: AppSpaceTokens.s8,
+                            bottom: bottomRoom,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight:
+                                  (box.maxHeight -
+                                          AppSpaceTokens.s8 -
+                                          bottomRoom)
+                                      .clamp(0.0, double.infinity),
+                            ),
+                            child: IntrinsicHeight(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  _card(details),
+                                  if (paneExtra.isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: AppSpaceTokens.s24),
+                                    const Spacer(),
+                                    _card(paneExtra),
+                                  ],
+                                  const Spacer(),
+                                  if (order != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpaceTokens.s32,
+                                      ),
+                                      child: order,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    );
-                  },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +11,10 @@ import 'package:material_ui/material_ui.dart';
 /// [header] at the top, the [lead] and the [body] scrolling under it, and
 /// the [actions] pinned to the bottom so they stay above the keyboard.
 ///
-/// Portrait: the [header] across the top, then the [media] as a band across
-/// the full width above the [lead] beside the [body] and the [actions]
-/// between the page margins. The band takes every row the form leaves, never
-/// less than [portraitMediaShare] of the window height (nothing while the
-/// keyboard is up), so no strip of ground stays under the actions.
+/// Portrait: the [header] across the top, the [media] as a band across the
+/// full width ([portraitMediaShare] of the window height; it folds away
+/// while the keyboard is up), then the [lead] beside the [body] and the
+/// [actions] between the page margins.
 ///
 /// [header] and [lead] carry the phone parts' own 16 px sides (AppHeader,
 /// AppPageLead), so the page insets them by the margin less 16; [body] and
@@ -30,8 +26,7 @@ class AdaptiveFormPage extends StatelessWidget {
     required this.lead,
     required this.body,
     required this.actions,
-    this.portraitMediaShare = 0.62,
-    this.paneWidth = AdaptiveMetrics.sidePaneWidth,
+    this.portraitMediaShare = 0.5,
     this.ground,
     super.key,
   });
@@ -42,9 +37,6 @@ class AdaptiveFormPage extends StatelessWidget {
   final Widget body;
   final Widget actions;
   final double portraitMediaShare;
-
-  /// The width of the landscape pane for a window width.
-  final double Function(double windowWidth) paneWidth;
 
   /// The page ground; the Surface when null.
   final Color? ground;
@@ -72,7 +64,7 @@ class AdaptiveFormPage extends StatelessWidget {
     final window = MediaQuery.sizeOf(context);
     return Scaffold(
       backgroundColor: ground ?? context.appColors.bgSurface,
-      body: AdaptiveMetrics.sideBySide(window)
+      body: AdaptiveMetrics.isLandscape(window)
           ? _landscape(context, window)
           : _portrait(context, window),
     );
@@ -105,7 +97,8 @@ class AdaptiveFormPage extends StatelessWidget {
   Widget _portrait(BuildContext context, Size window) {
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final minMedia = keyboard
+    final motion = context.appMotion;
+    final mediaHeight = keyboard
         ? 0.0
         : (window.height * portraitMediaShare).roundToDouble();
     final content = window.width - 2 * margin;
@@ -150,28 +143,24 @@ class AdaptiveFormPage extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: margin - partInset),
             child: header,
           ),
+          AnimatedContainer(
+            duration: context.reduceMotion ? Duration.zero : motion.base,
+            curve: motion.standardEasing,
+            height: mediaHeight,
+            child: _media(context),
+          ),
           Expanded(
             child: _dismissKeyboard(
-              child: LayoutBuilder(
-                builder: (context, box) => SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: MediaFillColumn(
-                    viewport: box.maxHeight,
-                    minMedia: minMedia,
-                    media: _media(context),
-                    content: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        margin - partInset,
-                        AppSpaceTokens.s32,
-                        margin,
-                        AppSpaceTokens.s32 +
-                            MediaQuery.paddingOf(context).bottom,
-                      ),
-                      child: KeyedSubtree(key: formKey, child: form),
-                    ),
-                  ),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  margin - partInset,
+                  AppSpaceTokens.s32,
+                  margin,
+                  AppSpaceTokens.s32 + MediaQuery.paddingOf(context).bottom,
                 ),
+                child: KeyedSubtree(key: formKey, child: form),
               ),
             ),
           ),
@@ -181,9 +170,8 @@ class AdaptiveFormPage extends StatelessWidget {
   }
 
   Widget _landscape(BuildContext context, Size window) {
-    final pane = paneWidth(window.width);
+    final pane = AdaptiveMetrics.sidePaneWidth(window.width);
     final margin = AdaptiveMetrics.pageMargin(window.width);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Row(
       children: <Widget>[
         Expanded(child: _media(context)),
@@ -197,73 +185,46 @@ class AdaptiveFormPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: margin - partInset),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: margin - partInset,
+                  ),
                   child: header,
                 ),
                 Expanded(
                   child: _dismissKeyboard(
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        // Like Welcome: the lead, the form and the actions
-                        // stand together, centred in the pane; the actions
-                        // pin to the foot only while the keyboard is up.
-                        final pinned = keyboard;
-                        final inset = EdgeInsetsDirectional.fromSTEB(
-                          margin - partInset,
-                          AppSpaceTokens.s8,
-                          margin,
-                          AppSpaceTokens.s16,
-                        );
-                        final content = Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            lead,
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                start: partInset,
-                              ),
-                              child: body,
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        margin - partInset,
+                        AppSpaceTokens.s8,
+                        margin,
+                        AppSpaceTokens.s16,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          lead,
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: partInset,
                             ),
-                            if (!pinned) ...<Widget>[
-                              const SizedBox(height: AppSpaceTokens.s24),
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  start: partInset,
-                                ),
-                                child: actions,
-                              ),
-                            ],
-                          ],
-                        );
-                        return SingleChildScrollView(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: inset,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: math.max(
-                                0,
-                                box.maxHeight - inset.vertical,
-                              ),
-                            ),
-                            child: Center(child: content),
+                            child: body,
                           ),
-                        );
-                      },
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                if (keyboard)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      margin,
-                      AppSpaceTokens.s8,
-                      margin,
-                      0,
-                    ),
-                    child: actions,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    AppSpaceTokens.s8,
+                    margin,
+                    0,
                   ),
+                  child: actions,
+                ),
               ],
             ),
           ),

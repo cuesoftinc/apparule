@@ -33,7 +33,6 @@ class AdaptiveMediaPage extends StatelessWidget {
     this.onPageChanged,
     this.actionsPlacement = MediaPageActions.withCopy,
     this.portraitMediaShare = 0.62,
-    this.paneWidth = AdaptiveMetrics.sidePaneWidth,
     this.ground,
     super.key,
   }) : assert(
@@ -69,9 +68,6 @@ class AdaptiveMediaPage extends StatelessWidget {
 
   /// The share of the window height the media takes in portrait.
   final double portraitMediaShare;
-
-  /// The width of the landscape pane for a window width.
-  final double Function(double windowWidth) paneWidth;
 
   /// The page ground; the Surface when null.
   final Color? ground;
@@ -110,7 +106,7 @@ class AdaptiveMediaPage extends StatelessWidget {
     final window = MediaQuery.sizeOf(context);
     return Scaffold(
       backgroundColor: ground ?? context.appColors.bgSurface,
-      body: AdaptiveMetrics.sideBySide(window)
+      body: AdaptiveMetrics.isLandscape(window)
           ? _landscape(context, window)
           : _portrait(context, window),
     );
@@ -282,7 +278,7 @@ class AdaptiveMediaPage extends StatelessWidget {
   Widget _landscape(BuildContext context, Size window) {
     final padding = MediaQuery.paddingOf(context);
     final scale = MediaQuery.textScalerOf(context);
-    final pane = paneWidth(window.width);
+    final pane = AdaptiveMetrics.sidePaneWidth(window.width);
     final margin = AdaptiveMetrics.pageMargin(window.width);
     final end = padding.right + margin;
     final bottom = padding.bottom > bottomRoom ? padding.bottom : bottomRoom;

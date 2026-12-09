@@ -20,6 +20,9 @@ import 'package:apparule/src/features/auth/presentation/parent_consent_screen.da
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
+import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
@@ -367,7 +370,7 @@ class EarningsRoute extends GoRouteData with $EarningsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsEntry(page: SettingsPage.earnings);
+      const EarningsScreen();
 }
 
 /// C4 — post detail, full-screen over the shell; the app-link target for
@@ -647,7 +650,7 @@ class DesignerOnboardingRoute extends GoRouteData
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsEntry(page: SettingsPage.designerOnboarding);
+      const DesignerOnboardingScreen();
 }
 
 /// C13 — the payout banking form. A SIBLING under the prefix, not a
@@ -659,7 +662,7 @@ class PayoutAccountRoute extends GoRouteData with $PayoutAccountRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsEntry(page: SettingsPage.payoutAccount);
+      const PayoutAccountScreen();
 }
 
 // Pre-declared social routes: each builds the placeholder screen of its

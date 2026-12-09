@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/brand_mark.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/copyright_line.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/provider_auth_button.dart';
 import 'package:apparule/src/features/auth/data/auth_providers.dart';
@@ -129,14 +128,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
           ),
         const _LegalLine(),
-        const CopyrightLine(),
       ],
     );
 
     if (!context.windowClass.isCompact) {
-      // The splash hands over on the Ground, so Welcome starts on it too.
       return AdaptiveMediaPage(
-        ground: colors.bgGround,
         mediaBuilder: (context, _) => _Hero(
           label: l10n.welcomeHeroLabel,
           pill: l10n.welcomeFitLabel,

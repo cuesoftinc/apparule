@@ -191,16 +191,6 @@ class _SettingsBody extends ConsumerWidget {
             const NotificationSettingsRoute(),
           ),
         ),
-        AppFlatRow(
-          icon: AppIcons.shieldCheck,
-          title: l10n.settingsPrivacyRow,
-          detail: l10n.settingsPrivacyRowMeta,
-          open:
-              shown == SettingsPage.privacy ||
-              shown == SettingsPage.blockedAccounts,
-          onPressed: () =>
-              open(SettingsPage.privacy, const PrivacySettingsRoute()),
-        ),
         AppSectionHead(l10n.settingsAppSection),
         AppFlatRow(
           icon: AppIcons.eye,
@@ -237,11 +227,8 @@ class _SettingsBody extends ConsumerWidget {
             icon: AppIcons.sparkles,
             title: l10n.settingsBecomeDesigner,
             detail: l10n.settingsBecomeDesignerMeta,
-            open: shown == SettingsPage.designerOnboarding,
-            onPressed: () => open(
-              SettingsPage.designerOnboarding,
-              const DesignerOnboardingRoute(),
-            ),
+            onPressed: () =>
+                const DesignerOnboardingRoute().push<void>(context),
           )
         else ...<Widget>[
           if (status?.payoutsAvailable ?? true)
@@ -253,9 +240,7 @@ class _SettingsBody extends ConsumerWidget {
                 KycState.lapsed => l10n.settingsPayoutLapsedMeta,
                 _ => l10n.settingsPayoutPendingMeta,
               },
-              open: shown == SettingsPage.payoutAccount,
-              onPressed: () =>
-                  open(SettingsPage.payoutAccount, const PayoutAccountRoute()),
+              onPressed: () => const PayoutAccountRoute().push<void>(context),
             )
           else
             AppFlatRow(
@@ -268,8 +253,7 @@ class _SettingsBody extends ConsumerWidget {
             icon: AppIcons.wallet,
             title: l10n.earningsTitle,
             detail: l10n.settingsEarningsMeta,
-            open: shown == SettingsPage.earnings,
-            onPressed: () => open(SettingsPage.earnings, const EarningsRoute()),
+            onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
         if (_showsAds(ref))

@@ -10,7 +10,6 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
-import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,12 +120,7 @@ class _PrivacyBody extends ConsumerWidget {
           icon: AppIcons.block,
           title: l10n.blockedAccountsTitle,
           detail: l10n.blockedAccountsRowMeta,
-          onPressed: () => openSettingsPage(
-            context,
-            ref,
-            SettingsPage.blockedAccounts,
-            const BlockedAccountsRoute(),
-          ),
+          onPressed: () => const BlockedAccountsRoute().push<void>(context),
         ),
         AppSectionHead(l10n.privacyConsentSection),
         for (final record in profile.consent)

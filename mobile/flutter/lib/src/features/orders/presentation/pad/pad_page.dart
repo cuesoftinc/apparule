@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_select.dart' show SelectAnchor;
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -218,49 +217,44 @@ class PadSelectField extends StatelessWidget {
       children: <Widget>[
         Text(label, style: type.label.copyWith(color: colors.textPrimary)),
         const SizedBox(height: AppSpaceTokens.s6),
-        Builder(
-          builder: (anchor) => AppPressable(
-            onPressed: () {
-              SelectAnchor.mark(anchor);
-              onPressed();
-            },
-            semanticLabel: '$label ${value ?? hintText ?? ''}',
-            excludeSemantics: true,
-            builder: (context, state) => Stack(
-              clipBehavior: Clip.none,
-              children: <Widget>[
-                Container(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: colors.lineHairline),
-                    ),
+        AppPressable(
+          onPressed: onPressed,
+          semanticLabel: '$label ${value ?? hintText ?? ''}',
+          excludeSemantics: true,
+          builder: (context, state) => Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: colors.lineHairline),
                   ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          value ?? hintText ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.body.copyWith(
-                            color: value == null
-                                ? colors.textSecondary
-                                : colors.textPrimary,
-                          ),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        value ?? hintText ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.body.copyWith(
+                          color: value == null
+                              ? colors.textSecondary
+                              : colors.textPrimary,
                         ),
                       ),
-                      Icon(icon, size: 20, color: colors.textSecondary),
-                    ],
-                  ),
+                    ),
+                    Icon(icon, size: 20, color: colors.textSecondary),
+                  ],
                 ),
-                ...appControlOverlays(
-                  context,
-                  state,
-                  radius: BorderRadius.circular(context.appRadii.sm),
-                ),
-              ],
-            ),
+              ),
+              ...appControlOverlays(
+                context,
+                state,
+                radius: BorderRadius.circular(context.appRadii.sm),
+              ),
+            ],
           ),
         ),
       ],

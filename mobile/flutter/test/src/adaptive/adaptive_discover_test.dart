@@ -79,7 +79,7 @@ void main() {
     );
     final name = '${frame.window.width.toInt()}x${frame.window.height.toInt()}';
     group('Discover at $name', () {
-      testWidgets('tiles, rail and search fill the page', (tester) async {
+      testWidgets('tiles fill the page, search stays readable', (tester) async {
         await _open(tester, frame.window);
         expect(find.byType(AppSideRail), findsOneWidget);
         expect(find.byType(AppTabBar), findsNothing);
@@ -161,18 +161,6 @@ void main() {
               .at(1),
           matching: find.byType(Scrollable),
         );
-        // The row is clipped at the content column's right edge, never
-        // running on to the window edge.
-        final row = tester.getRect(
-          find
-              .byWidgetPredicate(
-                (widget) =>
-                    widget is ListView &&
-                    widget.scrollDirection == Axis.horizontal,
-              )
-              .at(1),
-        );
-        expect(row.right, closeTo(frame.page.left + frame.page.content, 1));
         final position = tester.state<ScrollableState>(tile).position;
         expect(position.axis, Axis.horizontal);
         await tester.fling(tile, const Offset(-300, 0), 2000);

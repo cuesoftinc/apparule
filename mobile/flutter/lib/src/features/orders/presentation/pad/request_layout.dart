@@ -9,17 +9,15 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Request an Outfit on an iPad (C84), never the phone steps in a column.
+/// Request an Outfit on an iPad (C84): the requested look fills one side of
+/// the window from edge to edge and the step stands in the pane beside it,
+/// in both orientations, never the phone steps in a column. The picture
+/// always shows the look from top to bottom (head to hem); only its sides
+/// crop.
 ///
-/// Landscape: the requested look fills the left of the window from edge to
-/// edge ([AdaptiveMetrics.sidePaneWidth] beside it for the step); the
-/// picture shows the look from top to bottom (head to hem) and only its
-/// sides crop.
-///
-/// Portrait: the header across the top, the look as a band under it shown
-/// whole at its own shape and centred on the Raised ground (it folds away
-/// while the keyboard is up), and the step under it, centred at a readable
-/// width.
+/// Landscape: the pane is [AdaptiveMetrics.sidePaneWidth]. Portrait: the
+/// pane is [portraitPaneWidth], so the picture keeps the larger part of a
+/// tall window and the step a phone's width or more.
 ///
 /// The header and the step ([body], which scrolls itself) stand in the
 /// pane. Until the look loads ([image] null) its box shimmers.
@@ -37,8 +35,15 @@ class RequestPadLayout extends StatelessWidget {
   final ImageProvider<Object>? image;
   final VoidCallback? onBack;
 
-  /// The share of a portrait window's height the look's band takes.
-  static const double portraitBandShare = 0.4;
+  /// The step pane beside the picture in a portrait window: half the
+  /// width, 400 to 480.
+  static double portraitPaneWidth(double windowWidth) =>
+      (windowWidth * 0.5).clamp(400.0, 480.0).roundToDouble();
+
+  /// The step pane's width in a window of [window] size.
+  static double paneWidth(Size window) => AdaptiveMetrics.isLandscape(window)
+      ? AdaptiveMetrics.sidePaneWidth(window.width)
+      : portraitPaneWidth(window.width);
 
   /// The step's box, for layout tests.
   @visibleForTesting
@@ -51,7 +56,7 @@ class RequestPadLayout extends StatelessWidget {
   /// The phone parts' own side inset (AppHeader, the step bodies).
   static const double partInset = AppSpaceTokens.s16;
 
-  Widget _media(BuildContext context, {required BoxFit fit}) {
+  Widget _media(BuildContext context) {
     final picture = image;
     return SizedBox.expand(
       key: mediaKey,
@@ -60,69 +65,37 @@ class RequestPadLayout extends StatelessWidget {
         // The look's box shimmers until the look loads.
         child: picture == null
             ? const AppBone(height: double.infinity)
-            : Image(image: picture, fit: fit, semanticLabel: title),
+            : Image(image: picture, fit: BoxFit.cover, semanticLabel: title),
       ),
     );
   }
-
-  Widget _header(BuildContext context) => AppHeader(
-    title: title,
-    onBack: onBack,
-    backLabel: onBack == null ? null : context.l10n.screenBackLabel,
-  );
 
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
-    final side = EdgeInsets.symmetric(horizontal: margin - partInset);
-    if (!AdaptiveMetrics.sideBySide(window)) {
-      final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-      return Scaffold(
-        backgroundColor: context.appColors.bgGround,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(padding: side, child: _header(context)),
-              if (!keyboard)
-                SizedBox(
-                  height: (window.height * portraitBandShare).roundToDouble(),
-                  child: _media(context, fit: BoxFit.contain),
-                ),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AdaptiveMetrics.readableWidth + 2 * partInset,
-                    ),
-                    child: KeyedSubtree(key: stepKey, child: body),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     return Scaffold(
       backgroundColor: context.appColors.bgGround,
       body: Row(
         children: <Widget>[
-          Expanded(child: _media(context, fit: BoxFit.cover)),
+          Expanded(child: _media(context)),
           SizedBox(
-            width: AdaptiveMetrics.sidePaneWidth(window.width),
+            width: paneWidth(window),
             child: SafeArea(
               left: false,
               bottom: false,
               child: Padding(
-                padding: side,
+                padding: EdgeInsets.symmetric(horizontal: margin - partInset),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    _header(context),
+                    AppHeader(
+                      title: title,
+                      onBack: onBack,
+                      backLabel: onBack == null
+                          ? null
+                          : context.l10n.screenBackLabel,
+                    ),
                     Expanded(
                       child: KeyedSubtree(key: stepKey, child: body),
                     ),

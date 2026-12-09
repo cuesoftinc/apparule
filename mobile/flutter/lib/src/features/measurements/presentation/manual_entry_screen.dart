@@ -239,14 +239,17 @@ class ManualEntryScreen extends ConsumerWidget {
 }
 
 /// Manual entry on a medium or expanded window (C84): the measurement rows
-/// in one column at a readable measure under the intro, and the actions at
-/// their designed size at the end.
+/// in as many columns as fit at [minRowWidth] each, the intro at a readable
+/// measure above them and the actions at their designed size at the end.
 class _WideRows extends StatelessWidget {
   const _WideRows({
     required this.body,
     required this.rows,
     required this.actions,
   });
+
+  /// The narrowest a row may be beside another.
+  static const double minRowWidth = 360;
 
   final String body;
   final List<Widget> rows;
@@ -260,6 +263,12 @@ class _WideRows extends StatelessWidget {
       builder: (context, constraints) {
         final margin = AdaptiveMetrics.pageMargin(constraints.maxWidth);
         final content = constraints.maxWidth - 2 * margin;
+        const gap = AppSpaceTokens.s24;
+        final columns = ((content + gap) / (minRowWidth + gap)).floor().clamp(
+          1,
+          3,
+        );
+        final width = (content - gap * (columns - 1)) / columns;
         return ListView(
           padding: appScrollPadding(
             context,
@@ -279,19 +288,12 @@ class _WideRows extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpaceTokens.s16),
-            // The rows are one list in a fixed order (C121): one column.
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: AdaptiveMetrics.readableWidth,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpaceTokens.s24,
-                  children: rows,
-                ),
-              ),
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: <Widget>[
+                for (final row in rows) SizedBox(width: width, child: row),
+              ],
             ),
             const SizedBox(height: AppSpaceTokens.s24),
             Wrap(

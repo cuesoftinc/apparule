@@ -590,17 +590,15 @@ const Map<String, String> _notPictureTiles = <String, String>{
 /// The one exemption from C86, by name: layouts of the Figma `Live Tile`
 /// card (282:1715; a fixed 260 high, its badge, viewer count, host chip and
 /// title over a scrim; the web LiveTile's twin). The Figma Runways screen
-/// (419:7653) stretches it to fill the row on the phone; on a medium or
-/// expanded window it is the one 170 by 260 tile and only the count across
-/// follows the width, a card row and never the picture grid. Each entry is `path layout` with its reason, and each must be found
+/// (419:7653) stretches it to fill the row, 174.5 by 260 two across at 393,
+/// so its shape follows the width and it is a card row, never the picture
+/// grid. Each entry is `path layout` with its reason, and each must be found
 /// exactly once; a Live Tile layout anywhere else, or one that also draws a
 /// picture tile, fails.
 const Map<String, String> _liveTileLayouts = <String, String>{
   'lib/src/features/live_events/presentation/runways_screen.dart Wrap':
       'RunwayTiles: the Runways Live, Upcoming and Replays rows, Live Tiles '
-      'at one 170 by 260 size, the count across following the width',
-  'lib/src/features/feed/presentation/explore_screen.dart Wrap':
-      'Discover search Live results: Live Tile cards, 170 by 260',
+      'stretched across the row at a fixed 260 high (Figma 419:7653)',
   'lib/src/features/live_events/presentation/live_viewer_screen.dart Wrap':
       'Ended viewer pane: the Runways Live Tiles live now and upcoming, two '
       'rows at the Runways tile size (LiveLayout)',

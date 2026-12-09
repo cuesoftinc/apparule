@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
@@ -18,7 +19,6 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
@@ -79,11 +79,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         context.l10n.payoutSavedToast,
         kind: ToastKind.success,
       );
-      if (PaneBack.inPane(context)) {
-        ref
-            .read(selectedSettingsPageProvider.notifier)
-            .select(SettingsPage.earnings);
-      } else if (context.canPop()) {
+      if (context.canPop()) {
         context.pop();
       } else {
         const EarningsRoute().go(context);
@@ -108,9 +104,6 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
       }
     }
 
-    // In the Settings detail pane the list beside it is the way out.
-    final VoidCallback? onBack = PaneBack.inPane(context) ? null : back;
-
     // No form where it cannot be completed: no country, a country payouts
     // do not reach yet, or a list that could not be read.
     final Widget? blocked = switch (where) {
@@ -121,12 +114,8 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
           title: l10n.payoutNoCountryTitle,
           body: l10n.payoutNoCountryBody,
           actionLabel: l10n.payoutNoCountryCta,
-          onAction: () => openSettingsPage(
-            context,
-            ref,
-            SettingsPage.editProfile,
-            const EditProfileRoute(),
-          ),
+          onAction: () =>
+              unawaited(const EditProfileRoute().push<void>(context)),
         ),
       AsyncData(:final value) when !value.available => StateMessage(
         kind: StateMessageKind.empty,
@@ -153,7 +142,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     if (blocked != null && !unavailable) {
       return AppScreen(
         heading: l10n.payoutTitle,
-        onBack: onBack,
+        onBack: back,
         backLabel: l10n.screenBackLabel,
         body: Center(
           child: SingleChildScrollView(
@@ -315,7 +304,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         ),
         title: l10n.payoutTitle,
         backLabel: l10n.screenBackLabel,
-        onBack: onBack,
+        onBack: back,
         lead: unavailable
             ? const SizedBox.shrink()
             : AppPageLead(subtitle: l10n.payoutIntro),
@@ -330,7 +319,7 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     return AppScreen(
       heading: l10n.payoutTitle,
       subtitle: unavailable ? null : l10n.payoutIntro,
-      onBack: onBack,
+      onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[if (!unavailable) save],
       body: ListView(
