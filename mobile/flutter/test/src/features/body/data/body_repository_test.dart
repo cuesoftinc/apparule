@@ -321,4 +321,54 @@ void main() {
       expect((body.hipCm / 2.54).toStringAsFixed(1), '41.0');
     });
   });
+
+  test(
+    'the body read carries the sex and the look, neutral before either',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'));
+      dio.httpClientAdapter = _StubAdapter(<String, dynamic>{
+        'status': 'ready',
+        'model_url': 'https://x/b.glb',
+        'key': 'k',
+        'sex': 'men',
+        'look': <String, dynamic>{
+          'hair': 'fade',
+          'hair_colour': 'brown',
+          'skin_tone': 'deep',
+          'skin_tone_chosen': true,
+        },
+      });
+      final model = await BodyRepositoryApi(dio).body3d();
+      expect(model!.sex, 'men');
+      expect(model.look.hair, 'fade');
+      expect(model.look.skinTone, 'deep');
+      expect(model.look.skinToneChosen, isTrue);
+      dio.httpClientAdapter = _StubAdapter(<String, dynamic>{
+        'status': 'ready',
+        'model_url': 'https://x/b.glb',
+        'key': 'k',
+      });
+      final bare = await BodyRepositoryApi(dio).body3d();
+      expect(bare!.sex, 'neutral');
+      expect(bare.look, BodyLook.neutral);
+    },
+  );
+
+  test('a look is saved with only the fields that changed', () async {
+    final adapter = _StubAdapter(<String, dynamic>{
+      'hair': 'locs',
+      'hair_colour': 'black',
+      'skin_tone': 'medium',
+      'skin_tone_chosen': false,
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+      ..httpClientAdapter = adapter;
+    final saved = await BodyLookRepositoryApi(dio).save(
+      const BodyLookChange(hair: 'locs'),
+    );
+    expect(adapter.last!.method, 'PUT');
+    expect(adapter.last!.path, '/api/v1/me/body/look');
+    expect(adapter.last!.data, <String, String>{'hair': 'locs'});
+    expect(saved.hair, 'locs');
+  });
 }
