@@ -100,6 +100,10 @@ enum Rsvp { notGoing, interested, going }
 /// Where an event stands on its day.
 enum EventStatus { draft, upcoming, live, ended, cancelled }
 
+/// The time zone an event without one is read in: the one the API stores for
+/// an event made with none.
+const String eventDefaultTimezone = 'UTC';
+
 /// A social event.
 @immutable
 class Event {
@@ -130,7 +134,7 @@ class Event {
     this.ticketing,
     this.lineup = const <EventPerson>[],
     this.myInvite,
-    this.timezone = 'UTC',
+    this.timezone = eventDefaultTimezone,
   });
 
   final String id;

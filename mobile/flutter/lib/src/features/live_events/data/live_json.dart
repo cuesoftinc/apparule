@@ -121,7 +121,7 @@ Event eventFromJson(Map<String, dynamic> json) {
             state: inviteStateOf(mapOf(json['my_invite'])['state']),
           )
         : null,
-    timezone: json['timezone'] as String? ?? 'UTC',
+    timezone: json['timezone'] as String? ?? eventDefaultTimezone,
   );
 }
 
