@@ -192,9 +192,16 @@ void main() {
         await _openRequests(tester);
         expect(find.text('Keep payments in Apparule'), findsOneWidget);
         expect(find.text('Akosua Boateng'), findsWidgets);
-        // Every iPad width holds the list beside the first request (C84).
-        expect(find.byType(SplitPanes), findsOneWidget);
-        expect(find.byType(ChatScreen), findsOneWidget);
+        // From 840 the list stands beside the first request (C84); below it
+        // the list is one page and a tap opens the request.
+        final panes = size.width >= 840;
+        expect(find.byType(SplitPanes), panes ? findsOneWidget : findsNothing);
+        expect(find.byType(ChatScreen), panes ? findsOneWidget : findsNothing);
+        if (!panes) {
+          await tester.tap(find.byType(ConversationRow).first);
+          await _settle(tester);
+          expect(find.byType(ChatScreen), findsOneWidget);
+        }
         expect(find.text('Accept'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
