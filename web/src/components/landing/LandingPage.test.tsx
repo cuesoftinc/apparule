@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
+import { RUNWAY_SCENE_CLIP } from "./runway-clips";
 import {
   POSTER_BANDS,
   POSTER_FRAMES,
@@ -379,10 +380,12 @@ describe("LandingPage", () => {
 describe("See It First posters", () => {
   const SCENES_DIR = join(PUBLIC, "scenes");
   const bands = Object.keys(POSTER_BANDS) as PosterBand[];
+  // the runway scene plays a video: its one poster is the clip's first frame
+  const POSTERED = SCENES.filter((scene) => scene.id !== "runway");
 
-  it("every scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
+  it("every posted scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
     let read = 0;
-    for (const scene of SCENES)
+    for (const scene of POSTERED)
       for (const frame of POSTER_FRAMES)
         for (const theme of POSTER_THEMES)
           for (const band of bands) {
@@ -408,12 +411,23 @@ describe("See It First posters", () => {
             ).toEqual([POSTER_BANDS[band].width, POSTER_BANDS[band].height]);
             read += 1;
           }
-    expect(read).toBe(36);
+    expect(read).toBe(24);
+  });
+
+  it("the runway scene's poster is its clip's first frame, an AVIF on disk", () => {
+    const file = join(
+      PUBLIC,
+      RUNWAY_SCENE_CLIP.poster.replace(/^\/landing\//, ""),
+    );
+    expect(existsSync(file), file).toBe(true);
+    expect(readFileSync(file).subarray(4, 12).toString("latin1")).toBe(
+      "ftypavif",
+    );
   });
 
   it("the posters folder holds only the posters", () => {
     const expected = new Set(
-      SCENES.flatMap((scene) =>
+      POSTERED.flatMap((scene) =>
         POSTER_FRAMES.flatMap((frame) =>
           POSTER_THEMES.flatMap((theme) =>
             bands.map((band) =>
