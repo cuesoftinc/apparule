@@ -578,6 +578,10 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 	if se.ClientReference != reference {
 		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
 	}
+	if se.Status == "expired" && se.PaymentStatus != "paid" {
+		s.releaseCheckout(ctx, reference)
+		return "pending", nil
+	}
 	if se.PaymentStatus != "paid" {
 		return "pending", nil
 	}
@@ -612,6 +616,10 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 	}
 	var se stripeSession
 	if err := json.Unmarshal(evt.Data.Object, &se); err != nil {
+		return nil
+	}
+	if evt.Type == "checkout.session.expired" && strings.HasPrefix(se.ClientReference, "apr_") {
+		s.releaseCheckout(ctx, se.ClientReference)
 		return nil
 	}
 	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||

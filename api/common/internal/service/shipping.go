@@ -30,6 +30,18 @@ func addressOf(d model.Delivery) shipping.Address {
 	return shipping.Address{Name: d.RecipientName, Phone: d.Phone, Line1: d.Line1, Line2: d.Line2, City: d.City, State: d.State, PostalCode: d.PostalCode, Country: d.Country}
 }
 
+// checkoutHold is how long a started checkout holds the rate, the address and
+// the quote before the shopper may change them again.
+const checkoutHold = 30 * time.Minute
+
+// checkoutLocked says a checkout is in flight: started within the hold and not
+// reported failed or expired by the provider. An abandoned one releases its
+// hold, and paying again takes it back.
+func (s *Services) checkoutLocked(o *repository.OrderRow) bool {
+	return o.Payment != nil && o.Payment.State == "pending" && !o.PaymentAbandoned &&
+		o.PaymentUpdatedAt != nil && s.Now().Sub(*o.PaymentUpdatedAt) < checkoutHold
+}
+
 // ShipFrom is the designer's pickup address.
 func (s *Services) ShipFrom(ctx context.Context, p *Principal) (*shipping.Address, error) {
 	if p.DesignerID == nil {
@@ -65,7 +77,7 @@ func (s *Services) UpdateDelivery(ctx context.Context, p *Principal, id string, 
 		if o.Status != "requested" && o.Status != "quoted" {
 			return conflict("invalid_transition", "The delivery address can't change after payment")
 		}
-		if o.Payment != nil && o.Payment.State == "pending" {
+		if s.checkoutLocked(o) {
 			return conflict("payment_in_progress", "You have started paying this order, so the address can't change now")
 		}
 		if err := repository.UpdateDelivery(ctx, tx, o.ID, d); err != nil {
@@ -129,7 +141,7 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if o.Status != "quoted" || o.QuoteCents == nil {
 		return nil, conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
 	}
-	if o.Payment != nil && o.Payment.State == "pending" {
+	if s.checkoutLocked(o) {
 		return nil, conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
 	}
 	if from == nil {
@@ -173,7 +185,7 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
 		}
-		if o.Payment != nil && o.Payment.State == "pending" {
+		if s.checkoutLocked(o) {
 			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
 		}
 		if err := repository.QuoteShipment(ctx, tx, o.ID, sh); err != nil {
@@ -203,7 +215,7 @@ func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID 
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping can be chosen while the order is quoted")
 		}
-		if o.Payment != nil && o.Payment.State == "pending" {
+		if s.checkoutLocked(o) {
 			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
 		}
 		sh, err := repository.GetShipment(ctx, tx, o.ID)
@@ -308,6 +320,15 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 		}
 		return repository.RecordLabel(ctx, tx, id, label)
 	})
+	if err != nil {
+		return &label, err
+	}
+	// A label that costs other than the rate paid books the difference.
+	if variance := label.CostCents - sh.Selected.AmountCents; variance != 0 {
+		err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+			return repository.BookShippingVariance(ctx, tx, id, o.Currency, variance)
+		})
+	}
 	return &label, err
 }
 
@@ -424,4 +445,46 @@ func shipView(o *repository.OrderRow, sh *model.Shipment, viewer string) {
 	}
 	sh.DutiesPayer, sh.DutiesNote = shipping.Duties(sh.International, sh.ShipTo.Country, sh.Selected != nil && sh.Selected.DutiesIncluded)
 	o.Shipping = sh
+}
+
+// ShippingVarianceReport is staff reporting of labels whose cost differed
+// from the shipping the shopper paid, with the net per currency.
+type ShippingVarianceReport struct {
+	Items []repository.ShippingVariance `json:"items"`
+	// Totals is the platform's net cost (positive) or saving (negative) by currency.
+	Totals map[string]int64 `json:"totals"`
+}
+
+func (s *Services) ShippingVariance(ctx context.Context, p *Principal, from, to time.Time) (*ShippingVarianceReport, error) {
+	if !p.IsStaff {
+		return nil, newErr(http.StatusForbidden, "forbidden", "Reporting is staff-only")
+	}
+	if from.IsZero() {
+		from = s.Now().AddDate(0, -1, 0)
+	}
+	if to.IsZero() {
+		to = s.Now().Add(time.Hour)
+	}
+	out := &ShippingVarianceReport{Totals: map[string]int64{}}
+	// Staff are not parties to the orders: the report reads as the system.
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		out.Items, err = repository.ShippingVariances(ctx, tx, from, to, 500)
+		return err
+	})
+	for _, v := range out.Items {
+		out.Totals[v.Currency] += v.Variance
+	}
+	return out, err
+}
+
+// releaseCheckout is the provider saying the order's current checkout failed
+// or expired: the shopper may change the rate and the address again.
+func (s *Services) releaseCheckout(ctx context.Context, reference string) {
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		_, err := repository.MarkPaymentAbandoned(ctx, tx, reference)
+		return err
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "checkout release failed", "step", "payment.abandoned", "reference", reference, "error", err)
+	}
 }

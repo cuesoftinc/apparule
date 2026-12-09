@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -126,7 +127,7 @@ func SetCustoms(ctx context.Context, tx pgx.Tx, requestID string, items []shippi
 // RecordLabel stores the bought label and moves the shipment to label_created.
 func RecordLabel(ctx context.Context, tx pgx.Tx, requestID string, l shipping.Label) error {
 	_, err := tx.Exec(ctx, `UPDATE shipment SET carrier = $2, carrier_ref = $3, tracking_number = $4, label_url = $5, label_cents = $6,
-		status = 'label_created', updated_at = now() WHERE request_id = $1 AND status = 'selected'`,
+		status = 'label_created', labelled_at = now(), updated_at = now() WHERE request_id = $1 AND status = 'selected'`,
 		requestID, l.Carrier, l.CarrierRef, l.TrackingNumber, l.LabelURL, l.CostCents)
 	return err
 }
@@ -231,4 +232,64 @@ func ShipFromOfOrder(ctx context.Context, tx pgx.Tx, requestID string) (*shippin
 func ResetShipment(ctx context.Context, tx pgx.Tx, requestID string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM shipment WHERE request_id = $1 AND status IN ('quoted', 'selected')`, requestID)
 	return err
+}
+
+// MarkPaymentAbandoned records that the provider reported the order's current
+// checkout failed or expired, which releases the hold it put on the rate and
+// the address. A superseded reference changes nothing.
+func MarkPaymentAbandoned(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE payment SET abandoned_at = now() WHERE reference = $1 AND state = 'pending' AND abandoned_at IS NULL`, reference)
+	return tag.RowsAffected() > 0, err
+}
+
+var varianceNamespace = uuid.MustParse("5b0e2d1c-7a43-4f9e-8c16-2d9a64b1f0e7")
+
+// BookShippingVariance books what a label cost beyond (or under) the rate the
+// shopper paid: shipping_payable owes the carrier the actual price, and
+// shipping_variance carries the platform's cost. Once per order.
+func BookShippingVariance(ctx context.Context, tx pgx.Tx, requestID, currency string, variance int64) error {
+	if variance == 0 {
+		return nil
+	}
+	outcome := uuid.NewSHA1(varianceNamespace, []byte(requestID)).String()
+	payload, _ := json.Marshal(map[string]any{"variance_cents": variance, "currency": currency})
+	inserted, err := RecordOutcome(ctx, tx, outcome, "shipping_variance", &requestID, nil, nil, payload)
+	if err != nil || !inserted {
+		return err
+	}
+	return AppendLedger(ctx, tx, outcome, requestID, currency, []LedgerLine{
+		{Account: "shipping_payable", Amount: variance}, {Account: "shipping_variance", Amount: -variance}})
+}
+
+// ShippingVariance is one order's label cost against the rate paid.
+type ShippingVariance struct {
+	RequestID   string    `json:"request_id"`
+	OrderNumber string    `json:"order_number"`
+	Currency    string    `json:"currency"`
+	PaidCents   int64     `json:"paid_cents"`
+	LabelCents  int64     `json:"label_cents"`
+	Variance    int64     `json:"variance_cents"`
+	At          time.Time `json:"at"`
+}
+
+// ShippingVariances lists labels bought in [from, to) whose cost differed
+// from the shipping paid, newest first.
+func ShippingVariances(ctx context.Context, tx pgx.Tx, from, to time.Time, limit int) ([]ShippingVariance, error) {
+	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, s.currency, p.shipping_cents, s.label_cents, s.label_cents - p.shipping_cents, s.labelled_at
+		FROM shipment s JOIN request r ON r.id = s.request_id JOIN payment p ON p.request_id = r.id
+		WHERE s.label_cents IS NOT NULL AND s.label_cents <> p.shipping_cents AND s.labelled_at >= $1 AND s.labelled_at < $2
+		ORDER BY s.labelled_at DESC LIMIT $3`, from, to, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ShippingVariance{}
+	for rows.Next() {
+		var v ShippingVariance
+		if err := rows.Scan(&v.RequestID, &v.OrderNumber, &v.Currency, &v.PaidCents, &v.LabelCents, &v.Variance, &v.At); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }

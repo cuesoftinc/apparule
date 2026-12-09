@@ -146,6 +146,10 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		slog.ErrorContext(ctx, "Paystack verification reference mismatch", "reference", reference)
 		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
 	}
+	if checkoutFailed(data.Status) {
+		s.releaseCheckout(ctx, reference)
+		return "pending", nil
+	}
 	if data.Status != "success" {
 		return "pending", nil
 	}
@@ -153,6 +157,13 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		return "", err
 	}
 	return "verification_started", nil
+}
+
+// checkoutFailed is Paystack saying the customer's payment on this reference
+// failed. "abandoned" is what Paystack reports for a transaction not paid yet,
+// so only the hold's own timeout ends that one.
+func checkoutFailed(status string) bool {
+	return status == "failed" || status == "reversed"
 }
 
 // VerifyPendingPayment is used by the bounded scheduler sweep. Invalid and
@@ -175,6 +186,9 @@ func (s *Services) VerifyPendingPayment(ctx context.Context, reference string) (
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {
 		return false, err
+	}
+	if data.Reference == reference && checkoutFailed(data.Status) {
+		s.releaseCheckout(ctx, reference)
 	}
 	if data.Reference != reference || data.Status != "success" {
 		return true, nil

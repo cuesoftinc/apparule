@@ -26,6 +26,7 @@ func StartPaymentVia(ctx context.Context, tx pgx.Tx, requestID, reference, curre
 			amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
 			provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
 			last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
+			abandoned_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.abandoned_at END,
 			updated_at = now()
 		RETURNING reference`, requestID, reference, currency, amount, provider).Scan(&ref)
 	if err != nil || ref != reference {

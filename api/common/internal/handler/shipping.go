@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -88,4 +89,14 @@ func (h *Handlers) ShippingWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// ShippingVariance is staff reporting of label cost against shipping paid.
+func (h *Handlers) ShippingVariance(w http.ResponseWriter, r *http.Request) {
+	parse := func(name string) time.Time {
+		t, _ := time.Parse("2006-01-02", r.URL.Query().Get(name))
+		return t
+	}
+	rep, err := h.S.ShippingVariance(r.Context(), principal(r), parse("from"), parse("to"))
+	h.respond(w, r, http.StatusOK, rep, err)
 }

@@ -24,7 +24,10 @@ type OrderRow struct {
 	// The designer's Connect account and the country of their profile, which picks the payout route.
 	StripeAccountID *string
 	StripeState     string
-	DesignerCountry string
+	// PaymentUpdatedAt is when the checkout was last started; PaymentAbandoned says the provider reported it failed or expired.
+	PaymentUpdatedAt *time.Time
+	PaymentAbandoned bool
+	DesignerCountry  string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
 }
@@ -36,7 +39,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.tracking, r.decline_reason, r.dispute_reason, r.dispute_detail, r.delivery, r.snapshot, r.snapshot_id,
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
-	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''), coalesce(pay.shipping_cents, 0)`
+	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''), coalesce(pay.shipping_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -61,7 +64,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.Tracking, &o.DeclineReason, &disputeReason, &disputeDetail, &delivery, &snapshot, &snapshotID,
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
-		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry, &payShipping)
+		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry, &payShipping, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
 	if err != nil {
 		return nil, translate(err)
 	}

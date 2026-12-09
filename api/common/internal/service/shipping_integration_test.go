@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -355,5 +356,134 @@ func TestNoLabelIsBoughtForARateOtherThanTheOnePaid(t *testing.T) {
 	}
 	if got, _ := e.s.Order(ctx, r.customer, r.order.ID); got.Status != "in_progress" {
 		t.Fatalf("status: %s", got.Status)
+	}
+}
+
+func TestAbandonedCheckoutReleasesTheRateAndAddress(t *testing.T) {
+	e, r := newShipRig(t, "shipa")
+	ctx := context.Background()
+	id := r.order.ID
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	q, err := e.s.ShippingQuotes(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := func(i int) error {
+		_, err := e.s.SelectShipping(ctx, r.customer, id, q.Shipping.Rates[i].ID)
+		return err
+	}
+	locked := func(why string) {
+		t.Helper()
+		if err := pick(0); code(err) != "payment_in_progress" {
+			t.Fatalf("%s: rate change %v", why, err)
+		}
+		if _, err := e.s.UpdateDelivery(ctx, r.customer, id, *r.in.Delivery); code(err) != "payment_in_progress" {
+			t.Fatalf("%s: address change %v", why, err)
+		}
+	}
+	if err := pick(1); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := e.s.Pay(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked("a live checkout")
+
+	// The provider reports the checkout expired: the hold is released.
+	r.stub.expire(paid.Checkout.Reference)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, paid.Checkout.Reference)
+		return err
+	})
+	if got, err := e.s.VerifyPayment(ctx, r.customer, id, paid.Checkout.Reference); err != nil || got != "pending" {
+		t.Fatalf("verify an expired session: %q %v", got, err)
+	}
+	if err := pick(0); err != nil {
+		t.Fatalf("after the checkout expired: %v", err)
+	}
+	// Paying again takes the hold back, at the new rate.
+	again, err := e.s.Pay(ctx, r.customer, id)
+	if err != nil || again.Checkout.ShippingCents != q.Shipping.Rates[0].AmountCents {
+		t.Fatalf("pay again: %v %+v", err, again.Checkout)
+	}
+	locked("a new checkout")
+
+	// With no word from the provider the hold still ends on its own.
+	real := e.s.Now
+	e.s.Now = func() time.Time { return real().Add(31 * time.Minute) }
+	if err := pick(1); err != nil {
+		t.Fatalf("after the hold ran out: %v", err)
+	}
+	e.s.Now = real
+
+	// A Stripe expiry event for the current checkout releases it too.
+	third, err := e.s.Pay(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked("the third checkout")
+	body := []byte(fmt.Sprintf(`{"id":"evt_x","type":"checkout.session.expired","data":{"object":{"id":"cs_x","status":"expired","payment_status":"unpaid","client_reference_id":%q}}}`, third.Checkout.Reference))
+	if err := e.s.ReceiveStripeWebhook(ctx, body, stripeSignature(body, stripeWebhookSecret, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if err := pick(0); err != nil {
+		t.Fatalf("after the expiry event: %v", err)
+	}
+	// A superseded reference expiring never releases the current one.
+	cur, _ := e.s.Pay(ctx, r.customer, id)
+	stale := []byte(fmt.Sprintf(`{"id":"evt_y","type":"checkout.session.expired","data":{"object":{"id":"cs_y","status":"expired","payment_status":"unpaid","client_reference_id":%q}}}`, third.Checkout.Reference))
+	if err := e.s.ReceiveStripeWebhook(ctx, stale, stripeSignature(stale, stripeWebhookSecret, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	if cur.Checkout.Reference == third.Checkout.Reference {
+		t.Fatal("a new checkout gets a new reference")
+	}
+	locked("an old checkout expiring")
+}
+
+func TestLabelCostDifferenceIsBookedAndReported(t *testing.T) {
+	for name, delta := range map[string]int64{"dearer": 5_000_000, "cheaper": -1_000_000} {
+		t.Run(name, func(t *testing.T) {
+			e, r := newShipRig(t, "shipv"+name)
+			ctx := context.Background()
+			r.fake.LabelCostDelta = delta
+			settleShipped(t, e, r, shipping.Rate{})
+			if _, err := e.s.SetStatus(ctx, r.designer, r.order.ID, "shipped", nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			var payable, variance, entries int64
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT coalesce(sum(amount) FILTER (WHERE account = 'shipping_payable'), 0),
+					coalesce(sum(amount) FILTER (WHERE account = 'shipping_variance'), 0), count(*)
+					FROM ledger_entry WHERE request_id = $1 AND account IN ('shipping_payable', 'shipping_variance')`, r.order.ID).Scan(&payable, &variance, &entries)
+			})
+			if payable != delta || variance != -delta || entries != 2 {
+				t.Fatalf("ledger: payable %d variance %d entries %d, want %d", payable, variance, entries, delta)
+			}
+			staff := staffOf(t, e)
+			rep, err := e.s.ShippingVariance(ctx, staff, time.Time{}, time.Time{})
+			if err != nil || len(rep.Items) != 1 || rep.Items[0].Variance != delta || rep.Totals["NGN"] != delta {
+				t.Fatalf("report: %+v %v", rep, err)
+			}
+			if _, err := e.s.ShippingVariance(ctx, r.designer, time.Time{}, time.Time{}); code(err) != "forbidden" {
+				t.Fatalf("a designer reads staff reporting: %v", err)
+			}
+		})
+	}
+}
+
+func TestNoVarianceWhenTheLabelCostsTheRatePaid(t *testing.T) {
+	e, r := newShipRig(t, "shipn")
+	ctx := context.Background()
+	settleShipped(t, e, r, shipping.Rate{})
+	if _, err := e.s.SetStatus(ctx, r.designer, r.order.ID, "shipped", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.s.ShippingVariance(ctx, staffOf(t, e), time.Time{}, time.Time{})
+	if err != nil || len(rep.Items) != 0 || len(rep.Totals) != 0 {
+		t.Fatalf("report: %+v %v", rep, err)
 	}
 }

@@ -409,7 +409,7 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if o.Status == "quoted" {
 			// A checkout in progress settles against the amount it started with.
-			if o.Payment != nil && o.Payment.State == "pending" {
+			if s.checkoutLocked(o) {
 				return conflict("payment_in_progress", "The customer has started paying this quote, so it can't change now")
 			}
 			if err := repository.Requote(ctx, tx, o.ID, quoteCents, due); err != nil {

@@ -18,6 +18,9 @@ type Fake struct {
 	secret string
 	// FailLabel, when set, makes BuyLabel return it.
 	FailLabel error
+	// LabelCostDelta is added to the rate when a label is bought, as a carrier
+	// reweigh or surcharge would.
+	LabelCostDelta int64
 	// FailQuote, when set, makes Quote return it.
 	FailQuote error
 	Now       func() time.Time
@@ -92,7 +95,7 @@ func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	}
 	sum := sha256.Sum256([]byte(l.Reference))
 	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
-	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.AmountCents}
+	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.AmountCents + f.LabelCostDelta}
 	f.bought[l.Reference] = label
 	return label, nil
 }
