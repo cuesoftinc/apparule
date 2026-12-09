@@ -229,10 +229,22 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 : EdgeInsets.zero,
             children: <Widget>[
               if (top != null) ...<Widget>[_side(top), ?readout, switches],
-              // An iPad window: the rows in two columns where they fit.
+              // An iPad window: the rows stay one column in tape order (C121),
+              // at the readable width.
               if (isYouWide(context))
                 _side(
-                  YouColumns(minColumn: 280, maxColumns: 2, children: rows),
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AdaptiveMetrics.readableWidth,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: rows,
+                      ),
+                    ),
+                  ),
                   when: top != null,
                 )
               else

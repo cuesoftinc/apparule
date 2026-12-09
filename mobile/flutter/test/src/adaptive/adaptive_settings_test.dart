@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
@@ -239,6 +240,18 @@ void main() {
         await tester.tap(find.text('Blocked Accounts'));
         await tester.pumpAndSettle();
         expect(find.byType(BlockedAccountsScreen), findsOneWidget);
+        expect(
+          find.byType(SettingsSplit),
+          frame.panes ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Earnings opens inside the Settings shell in the panes', (
+        tester,
+      ) async {
+        await _open(tester, frame.window, path: '/earnings');
+        expect(find.byType(EarningsScreen), findsOneWidget);
         expect(
           find.byType(SettingsSplit),
           frame.panes ? findsOneWidget : findsNothing,

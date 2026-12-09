@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -128,21 +129,45 @@ class _RailHost extends ConsumerWidget {
       onMedia: spec.immersive,
       onSelect: (item) {
         final path = item.path;
+        if (path != null) router.go(path);
+      },
+      onSelectAnchored: (item, anchor) {
+        final path = item.path;
         if (path != null) {
           router.go(path);
           return;
         }
         final navigator = router.routerDelegate.navigatorKey.currentContext;
-        if (navigator != null) unawaited(showCreateMenu(navigator));
+        if (navigator != null) {
+          unawaited(showCreateMenu(navigator, anchor: anchor));
+        }
       },
     );
+    final Widget themed = spec.immersive
+        ? Theme(data: AppTheme.dark(), child: rail)
+        : rail;
+    final pill = AppSideRail.heightFor(
+      ref.watch(railDestinationsProvider).length,
+    );
+    final short =
+        AppPlatform.resolve(context, null).isIos &&
+        MediaQuery.sizeOf(context).height < pill + 2 * AdaptiveMetrics.railGap;
     return Align(
       alignment: Alignment.centerLeft,
       child: Material(
         type: MaterialType.transparency,
-        child: spec.immersive
-            ? Theme(data: AppTheme.dark(), child: rail)
-            : rail,
+        // The iOS pill scrolls in a window shorter than itself.
+        child: short
+            ? SizedBox(
+                width: AdaptiveMetrics.railClearIos,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AdaptiveMetrics.railGap,
+                  ),
+                  child: themed,
+                ),
+              )
+            : themed,
       ),
     );
   }

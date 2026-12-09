@@ -10,12 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
 
-const List<Size> _windows = <Size>[
-  Size(744, 1133),
-  Size(834, 1194),
-  Size(1133, 744),
-  Size(1194, 834),
-];
+/// The windows that hold the list beside the post (840 and up).
+const List<Size> _windows = <Size>[Size(1133, 744), Size(1194, 834)];
+
+/// The medium windows: one page at a time, the list alone.
+const List<Size> _mediumWindows = <Size>[Size(744, 1133), Size(834, 1194)];
 
 Future<void> _open(WidgetTester tester, Size size) async {
   useWindow(tester, size);
@@ -41,6 +40,17 @@ Finder _selected() => find.byWidgetPredicate(
 );
 
 void main() {
+  for (final size in _mediumWindows) {
+    final name = '${size.width.toInt()}x${size.height.toInt()}';
+    testWidgets('iPad notifications at $name: the list alone, no panes', (
+      tester,
+    ) async {
+      await _open(tester, size);
+      expect(find.byType(NotificationsSplit), findsNothing);
+      expect(find.byType(NotificationRow), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
   for (final size in _windows) {
     final name = '${size.width.toInt()}x${size.height.toInt()}';
     group('iPad notifications at $name', () {
@@ -54,10 +64,7 @@ void main() {
         expect(first.left, AdaptiveMetrics.splitStart);
         expect(first.width, NotificationsSplit.listWidth(room));
         // The list gives the post its room on the narrowest iPad (C84).
-        expect(
-          first.width,
-          greaterThanOrEqualTo(NotificationsSplit.listMin),
-        );
+        expect(first.width, greaterThanOrEqualTo(NotificationsSplit.listMin));
         expect(
           room - first.width,
           greaterThanOrEqualTo(NotificationsSplit.postMin),

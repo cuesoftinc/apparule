@@ -192,9 +192,16 @@ void main() {
         await _openRequests(tester);
         expect(find.text('Keep payments in Apparule'), findsOneWidget);
         expect(find.text('Akosua Boateng'), findsWidgets);
-        // Every iPad width holds the list beside the first request (C84).
-        expect(find.byType(SplitPanes), findsOneWidget);
-        expect(find.byType(ChatScreen), findsOneWidget);
+        // From 840 the list stands beside the first request (C84); below it
+        // the list is one page and a tap opens the request.
+        final panes = size.width >= 840;
+        expect(find.byType(SplitPanes), panes ? findsOneWidget : findsNothing);
+        expect(find.byType(ChatScreen), panes ? findsOneWidget : findsNothing);
+        if (!panes) {
+          await tester.tap(find.byType(ConversationRow).first);
+          await _settle(tester);
+          expect(find.byType(ChatScreen), findsOneWidget);
+        }
         expect(find.text('Accept'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -251,7 +258,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('message actions: a centred 340 card, react and copy', (
+      testWidgets('message actions: a centred 360 card, react and copy', (
         tester,
       ) async {
         await _open(tester, size, '/messages/conv-obi');
@@ -261,7 +268,7 @@ void main() {
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
         final card = _card(tester, 'Reply');
-        expect(card.width, 340);
+        expect(card.width, 360);
         final chat = tester.getRect(find.byType(ChatScreen));
         expect(card.center.dx, closeTo(chat.center.dx, 1));
         expect(
@@ -509,7 +516,7 @@ void main() {
         expect(find.text('View Profile'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
         final card = _card(tester, 'View Profile');
-        expect(card.width, 340);
+        expect(card.width, 360);
         expect(card.center.dx, closeTo(size.width / 2, 1));
         await tester.tapAt(const Offset(8, 8));
         await _settle(tester);

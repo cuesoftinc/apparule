@@ -123,21 +123,24 @@ void main() {
         final title = tester.getRect(find.text('Body Capture'));
         expect(title.center.dx, closeTo(window.width / 2, 1));
 
-        // C84: the camera reaches the page margin; in landscape the step,
-        // tips and controls stand in the pane beside it.
+        // The camera keeps its shape (3:4 portrait, 4:3 landscape) centred in
+        // the room it has; the step, tips and controls stand beside or
+        // under it.
         final margin = AdaptiveMetrics.pageMargin(window.width);
         final card = tester.getRect(find.byType(CaptureOverlay));
-        expect(card.left, closeTo(margin, 0.5));
+        expect(card.left, greaterThanOrEqualTo(margin - 0.5));
         final timer = tester.getRect(find.text('Timer 5s'));
-        expect(timer.right, greaterThan(window.width - margin - 16));
         if (window.height > window.width) {
-          expect(card.width, closeTo(window.width - 2 * margin, 0.5));
-          expect(card.height, greaterThan(card.width * 0.9));
+          expect(timer.right, greaterThan(window.width - margin - 16));
+          expect(card.width / card.height, closeTo(3 / 4, 0.01));
+          expect(card.center.dx, closeTo(window.width / 2, 1));
           final tips = tester.getRect(find.text('Use a plain wall'));
           expect(tips.top, greaterThan(card.bottom));
         } else {
-          final pane = AdaptiveMetrics.sidePaneWidth(window.width);
-          expect(card.right, closeTo(window.width - pane, 0.5));
+          expect(card.width / card.height, closeTo(4 / 3, 0.01));
+          final pane = AdaptiveMetrics.capturePaneWidth(window.width);
+          expect(card.right, lessThanOrEqualTo(window.width - pane + 0.5));
+          expect(timer.left, greaterThan(window.width - pane));
           final step = tester.getRect(find.text('Step 1 of 2 · Front Photo'));
           expect(step.left, greaterThan(window.width - pane));
           final tips = tester.getRect(find.text('Stand 2–3 m away'));
@@ -234,7 +237,8 @@ void main() {
         // the window in landscape.
         final margin = AdaptiveMetrics.pageMargin(window.width);
         final photo = tester.getRect(find.byType(AppPhotoSlot).first);
-        expect(photo.left, closeTo(margin, 0.5));
+        expect(photo.left, greaterThanOrEqualTo(margin - 0.5));
+        expect(photo.width / photo.height, closeTo(3 / 4, 0.02));
         expect(photo.height, greaterThan(186));
         await tester.drag(
           find.descendant(

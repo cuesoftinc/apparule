@@ -18,9 +18,12 @@ void main() {
       expect(WindowClass.of(const Size(1194, 834)), WindowClass.expanded);
     });
 
-    test('a phone turned sideways stays compact', () {
-      expect(WindowClass.of(const Size(852, 393)), WindowClass.compact);
-      expect(WindowClass.of(const Size(932, 430)), WindowClass.compact);
+    test('a short wide window keeps the rail but never two panes', () {
+      expect(WindowClass.of(const Size(1280, 400)), WindowClass.medium);
+      expect(WindowClass.of(const Size(900, 450)), WindowClass.medium);
+      expect(WindowClass.of(const Size(700, 400)), WindowClass.medium);
+      expect(WindowClass.of(const Size(500, 400)), WindowClass.compact);
+      expect(WindowClass.of(const Size(1280, 480)), WindowClass.expanded);
     });
 
     test('only compact has no rail', () {

@@ -4,11 +4,14 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -18,6 +21,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/auth/domain/parent_consent.dart';
+import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -170,6 +174,10 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   }
 
   @override
+  Widget _refreshing({required bool wide, required Widget child}) =>
+      wide ? child : RefreshIndicator(onRefresh: _refresh, child: child);
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final status = ref.watch(parentConsentStatusProvider);
@@ -184,82 +192,99 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
     }
     final canSend = value != null && value.waiting;
 
+    // A held account's only screen on a tablet is a form page like the Age
+    // step: the hero beside or above it, the form at a readable width.
+    final wide = widget.held && !context.windowClass.isCompact;
+    final content = switch (status) {
+      AsyncData(value: final status?) => _refreshing(
+        wide: wide,
+        child: _ParentConsentBody(
+          shrink: wide,
+          status: status,
+          notices: notices,
+          email: _email,
+          error: _error,
+          held: widget.held,
+          onChanged: () => setState(() => _error = null),
+          onSubmit: _sending ? null : _send,
+          onDelete: _delete,
+          onSignOut: () =>
+              ref.read(settingsViewModelProvider.notifier).signOut(),
+        ),
+      ),
+      AsyncData() => Center(
+        child: StateMessage(
+          kind: StateMessageKind.empty,
+          icon: AppIcons.shieldCheck,
+          title: l10n.parentConsentRow,
+          body: l10n.parentConsentBannerApproved,
+        ),
+      ),
+      AsyncError() when widget.held => ListView(
+        shrinkWrap: wide,
+        physics: wide
+            ? const NeverScrollableScrollPhysics()
+            : const AlwaysScrollableScrollPhysics(),
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.settingsLoadFailedTitle,
+              body: l10n.settingsLoadFailedBody,
+              actionLabel: l10n.settingsLoadFailedRetry,
+              onAction: () => ref.invalidate(parentConsentStatusProvider),
+            ),
+          ),
+          ...heldRows(
+            context,
+            onSignOut: () =>
+                ref.read(settingsViewModelProvider.notifier).signOut(),
+            onDelete: _delete,
+          ),
+        ],
+      ),
+      AsyncError() => Center(
+        child: StateMessage(
+          kind: StateMessageKind.error,
+          icon: AppIcons.alertCircle,
+          title: l10n.settingsLoadFailedTitle,
+          body: l10n.settingsLoadFailedBody,
+          actionLabel: l10n.settingsLoadFailedRetry,
+          onAction: () => ref.invalidate(parentConsentStatusProvider),
+        ),
+      ),
+      _ => const SingleChildScrollView(
+        physics: NeverScrollableScrollPhysics(),
+        child: AppFlatSkeleton(),
+      ),
+    };
+    final resend = canSend
+        ? Button(
+            label: l10n.parentConsentResend,
+            expand: true,
+            loading: _sending,
+            onPressed: _sending ? null : _send,
+          )
+        : null;
+    if (wide) {
+      return AdaptiveFormPage(
+        media: const AuthHeroPhoto(),
+        header: AppHeader(title: l10n.parentConsentRow),
+        lead: const SizedBox.shrink(),
+        body: content,
+        actions: resend ?? const SizedBox.shrink(),
+      );
+    }
     final page = AppHeaderPage(
       surface: true,
       heading: l10n.parentConsentRow,
       backLabel: l10n.settingsBack,
       onBack: widget.held ? null : _back,
-      body: switch (status) {
-        AsyncData(value: final status?) => RefreshIndicator(
-          onRefresh: _refresh,
-          child: _ParentConsentBody(
-            status: status,
-            notices: notices,
-            email: _email,
-            error: _error,
-            held: widget.held,
-            onChanged: () => setState(() => _error = null),
-            onSubmit: _sending ? null : _send,
-            onDelete: _delete,
-            onSignOut: () =>
-                ref.read(settingsViewModelProvider.notifier).signOut(),
-          ),
-        ),
-        AsyncData() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.empty,
-            icon: AppIcons.shieldCheck,
-            title: l10n.parentConsentRow,
-            body: l10n.parentConsentBannerApproved,
-          ),
-        ),
-        AsyncError() when widget.held => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: appScrollPadding(context, EdgeInsets.zero),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
-              child: StateMessage(
-                kind: StateMessageKind.error,
-                icon: AppIcons.alertCircle,
-                title: l10n.settingsLoadFailedTitle,
-                body: l10n.settingsLoadFailedBody,
-                actionLabel: l10n.settingsLoadFailedRetry,
-                onAction: () => ref.invalidate(parentConsentStatusProvider),
-              ),
-            ),
-            ...heldRows(
-              context,
-              onSignOut: () =>
-                  ref.read(settingsViewModelProvider.notifier).signOut(),
-              onDelete: _delete,
-            ),
-          ],
-        ),
-        AsyncError() => Center(
-          child: StateMessage(
-            kind: StateMessageKind.error,
-            icon: AppIcons.alertCircle,
-            title: l10n.settingsLoadFailedTitle,
-            body: l10n.settingsLoadFailedBody,
-            actionLabel: l10n.settingsLoadFailedRetry,
-            onAction: () => ref.invalidate(parentConsentStatusProvider),
-          ),
-        ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
-      },
-      actions: <Widget>[
-        if (canSend)
-          Button(
-            label: l10n.parentConsentResend,
-            expand: true,
-            loading: _sending,
-            onPressed: _sending ? null : _send,
-          ),
-      ],
+      body: content,
+      actions: <Widget>[?resend],
     );
     // A held account's only screen fills the iPad window at the page
     // margins (C84); in Settings it is the detail pane's page.
@@ -278,8 +303,10 @@ class _ParentConsentBody extends StatelessWidget {
     required this.onSubmit,
     required this.onDelete,
     required this.onSignOut,
+    this.shrink = false,
   });
 
+  final bool shrink;
   final ParentConsentStatus status;
   final List<AppNotification> notices;
   final TextEditingController email;
@@ -326,7 +353,10 @@ class _ParentConsentBody extends StatelessWidget {
     final declinedBy = status.declinedBy;
 
     return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+      shrinkWrap: shrink,
+      physics: shrink
+          ? const NeverScrollableScrollPhysics()
+          : const AlwaysScrollableScrollPhysics(),
       padding: appScrollPadding(context, EdgeInsets.zero),
       children: <Widget>[
         Padding(

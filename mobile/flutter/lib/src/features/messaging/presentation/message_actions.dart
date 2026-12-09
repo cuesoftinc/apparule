@@ -300,7 +300,7 @@ class _AreaOverlayState extends State<_AreaOverlay> {
   final GlobalKey _card = GlobalKey();
   double? _cardTop;
 
-  static const double _cardWidth = 340;
+  static const double _cardWidth = kMenuCardWidth;
   static const double _bubblesFromTop = 168;
   static const double _reactionsFromTop = 116;
   static const double _reactionsWidth = 8 * 44;
@@ -483,34 +483,28 @@ Future<T?> showMessageActions<T>(
   required List<MessageActionItem<T>> actions,
 }) {
   if (!context.windowClass.isCompact) {
-    return showGeneralDialog<T>(
-      context: ModalHost.contextFor(context),
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: kModalDim,
-      transitionBuilder: (context, animation, secondaryAnimation, child) =>
-          FadeTransition(opacity: animation, child: child),
-      pageBuilder: (sheet, animation, secondaryAnimation) => Material(
-        type: MaterialType.transparency,
-        child: Center(
-          child: SizedBox(
-            width: 340,
-            child: _ActionsCard(
-              title: title,
-              children: <Widget>[
-                for (final action in actions)
-                  MenuItem(
-                    dense: true,
-                    icon: action.icon,
-                    label: action.label,
-                    kind: action.destructive
-                        ? MenuItemKind.destructive
-                        : MenuItemKind.defaultKind,
-                    onPressed: () => Navigator.of(sheet).pop(action.value),
-                  ),
-              ],
-            ),
-          ),
+    return Sheet.show<T>(
+      context,
+      title: title,
+      glass: true,
+      cardWidth: kMenuCardWidth,
+      compactHead: true,
+      bodyPadding: EdgeInsets.zero,
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final action in actions)
+              MenuItem(
+                dense: true,
+                icon: action.icon,
+                label: action.label,
+                kind: action.destructive
+                    ? MenuItemKind.destructive
+                    : MenuItemKind.defaultKind,
+                onPressed: () => Navigator.of(sheet).pop(action.value),
+              ),
+          ],
         ),
       ),
     );

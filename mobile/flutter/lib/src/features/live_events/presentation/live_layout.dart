@@ -75,6 +75,7 @@ abstract final class LiveLayout {
   static const double minTile = 180;
 
   /// The phone tile: 170 by 260.
+  static const double phoneTileWidth = 170;
   static const double phoneTileHeight = 260;
 
   /// A Live Tile keeps the phone tile's portrait shape on the iPad, so a

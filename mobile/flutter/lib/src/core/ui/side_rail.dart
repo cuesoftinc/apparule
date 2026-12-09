@@ -46,6 +46,7 @@ class AppSideRail extends StatelessWidget {
   const AppSideRail({
     required this.active,
     required this.onSelect,
+    this.onSelectAnchored,
     this.items = AdaptiveDestination.values,
     this.messagesUnread = false,
     this.notificationsUnread = false,
@@ -58,6 +59,21 @@ class AppSideRail extends StatelessWidget {
 
   final AdaptiveDestination? active;
   final ValueChanged<AdaptiveDestination> onSelect;
+
+  /// Called in place of [onSelect] with the tapped item's context, for a
+  /// destination that opens something beside the item (the Create menu).
+  final void Function(AdaptiveDestination item, BuildContext anchor)?
+  onSelectAnchored;
+
+  /// Routes a tap on [item] to the anchored or the plain callback.
+  void select(AdaptiveDestination item, BuildContext anchor) {
+    final anchored = onSelectAnchored;
+    if (anchored != null) {
+      anchored(item, anchor);
+    } else {
+      onSelect(item);
+    }
+  }
 
   /// The items drawn, in [AdaptiveDestination] order: Reels leaves while the
   /// deployment runs no Reels, and the pill closes up around the rest.
@@ -261,7 +277,7 @@ class _RailItem extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       child: AppTapArea(
-        onPressed: () => rail.onSelect(item),
+        onPressed: () => rail.select(item, context),
         radius: BorderRadius.circular(AdaptiveMetrics.railItem / 2),
         isButton: false,
         excludeSemantics: false,
@@ -344,7 +360,7 @@ class _AndroidRailItem extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       child: AppTapArea(
-        onPressed: () => rail.onSelect(item),
+        onPressed: () => rail.select(item, context),
         radius: BorderRadius.circular(16),
         isButton: false,
         excludeSemantics: false,

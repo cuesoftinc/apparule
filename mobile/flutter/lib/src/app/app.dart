@@ -5,6 +5,7 @@ import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/app/parent_consent_listener.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tablet_type_step.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
@@ -134,6 +135,8 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         themeMode: themeMode,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) =>
+            TabletTypeStep(child: child ?? const SizedBox.shrink()),
         home: BootScreen(
           restoring: restoring || !_capabilitiesReady,
           unreachable: unreachable && !restoring && _splashSettled,
@@ -151,8 +154,10 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => ParentConsentListener(
-          child: AdaptiveHost(router: router, child: child),
+        builder: (context, child) => TabletTypeStep(
+          child: ParentConsentListener(
+            child: AdaptiveHost(router: router, child: child),
+          ),
         ),
       );
     }

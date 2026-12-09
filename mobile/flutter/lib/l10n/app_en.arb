@@ -725,6 +725,7 @@
     "description": "PostCard ⋯ overflow semantics label (opens the post-options sheet)."
   },
   "postOptionsTitle": "Post Options",
+  "postOptionsBoost": "Boost Post",
   "postOptionsCopyLink": "Copy Link",
   "postOptionsReport": "Report Post",
   "reportReasonMisleadingAd": "Misleading ad",

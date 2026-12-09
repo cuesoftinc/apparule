@@ -65,47 +65,50 @@ void main() {
 
     for (final scale in <double>[1, 2]) {
       group('$name at ${scale}x text', () {
-        testWidgets('messages: panes on every iPad, the newest thread open', (
+        testWidgets(
+          'messages: panes from 840, the newest thread open; below it one page',
+          (tester) async {
+            await _open(tester, size.size, '/messages', scale: scale);
+            expect(
+              find.byType(SplitPanes),
+              expanded ? findsOneWidget : findsNothing,
+            );
+            // The newest thread is open beside the list, so the detail pane is
+            // never empty (C84).
+            expect(
+              find.byType(ChatScreen),
+              expanded ? findsOneWidget : findsNothing,
+            );
+            await tester.tap(find.byType(ConversationRow).at(1));
+            await tester.pumpAndSettle();
+            expect(find.byType(ChatScreen), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            if (!expanded) {
+              expect(find.byType(ConversationRow), findsNothing);
+            } else {
+              expect(find.byType(ConversationRow), findsWidgets);
+              final list = tester.getSize(find.byType(ConversationRow).first);
+              expect(
+                list.width,
+                greaterThanOrEqualTo(kPaneMin - 1),
+                reason: 'list pane width',
+              );
+            }
+          },
+        );
+
+        testWidgets('messages: a thread route opens the panes from 840 only', (
           tester,
         ) async {
-          await _open(tester, size.size, '/messages', scale: scale);
-          expect(
-            find.byType(SplitPanes),
-            phone ? findsNothing : findsOneWidget,
-          );
-          // The newest thread is open beside the list, so the detail pane is
-          // never empty (C84).
-          expect(
-            find.byType(ChatScreen),
-            phone ? findsNothing : findsOneWidget,
-          );
-          await tester.tap(find.byType(ConversationRow).at(1));
-          await tester.pumpAndSettle();
-          expect(find.byType(ChatScreen), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          if (phone) {
-            expect(find.byType(ConversationRow), findsNothing);
-          } else {
-            expect(find.byType(ConversationRow), findsWidgets);
-            final list = tester.getSize(find.byType(ConversationRow).first);
-            expect(
-              list.width,
-              greaterThanOrEqualTo(kPaneMin - 1),
-              reason: 'list pane width',
-            );
-          }
-        });
-
-        testWidgets('messages: a thread route opens the panes', (tester) async {
           await _open(tester, size.size, '/messages/conv-obi', scale: scale);
           expect(find.byType(ChatScreen), findsOneWidget);
           expect(
             find.byType(MessagesSplit),
-            phone ? findsNothing : findsOneWidget,
+            expanded ? findsOneWidget : findsNothing,
           );
           expect(
             find.byType(ConversationRow),
-            phone ? findsNothing : findsWidgets,
+            expanded ? findsWidgets : findsNothing,
           );
         });
 
@@ -177,7 +180,7 @@ void main() {
           await _open(tester, size.size, '/notifications', scale: scale);
           expect(
             find.byType(NotificationsSplit),
-            phone ? findsNothing : findsOneWidget,
+            expanded ? findsOneWidget : findsNothing,
           );
         });
 

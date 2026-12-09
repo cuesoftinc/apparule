@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/fit_ratio.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
@@ -77,10 +78,10 @@ class LiveWideHeader extends StatelessWidget {
 /// filling all the height the [content] leaves (so no blank band opens
 /// between them), then the content at the page margins at its own height
 /// (it scrolls when large text needs more than [minMediaShare] leaves).
-/// Landscape: the header and the content stand in a pane at the left
-/// ([AdaptiveMetrics.sidePaneWidth]), the back control where every page of
-/// the family keeps it and the content centred in its height, and the
-/// media fills the rest of the window to its right edge.
+/// Landscape: the header across the top with the back control where every
+/// page of the family keeps it, the media at the left filling the rest of
+/// the height and width, and the content in a pane at the right
+/// ([AdaptiveMetrics.sidePaneWidth]) from its top.
 class LiveMediaPage extends StatelessWidget {
   const LiveMediaPage({
     required this.title,
@@ -174,49 +175,43 @@ class LiveMediaPage extends StatelessWidget {
   Widget _landscape(BuildContext context, Size window) {
     final padding = MediaQuery.paddingOf(context);
     final margin = AdaptiveMetrics.pageMargin(window.width);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SizedBox(
-          width: AdaptiveMetrics.sidePaneWidth(window.width) + padding.left,
-          child: Padding(
-            padding: EdgeInsets.only(top: padding.top, left: padding.left),
-            child: Column(
+    return Padding(
+      padding: EdgeInsets.only(top: padding.top),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LiveWideHeader(title: title, margin: margin, onBack: onBack),
+          Expanded(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                LiveWideHeader(title: title, margin: margin, onBack: onBack),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, box) => SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        margin,
-                        AppSpaceTokens.s24,
-                        margin,
-                        AppSpaceTokens.s32 + padding.bottom,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(
-                            0,
-                            box.maxHeight -
-                                AppSpaceTokens.s24 -
-                                AppSpaceTokens.s32 -
-                                padding.bottom,
-                          ),
-                        ),
-                        child: Center(
-                          child: KeyedSubtree(key: contentKey, child: content),
-                        ),
-                      ),
+                // The picture first, at the left, as on every page of the
+                // family.
+                Expanded(child: _media(context)),
+                SizedBox(
+                  width:
+                      AdaptiveMetrics.sidePaneWidth(window.width) +
+                      padding.right,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      AppSpaceTokens.s24,
+                      margin + padding.right,
+                      AppSpaceTokens.s32 + padding.bottom,
+                    ),
+                    // The copy starts at the top of the pane, level with
+                    // the picture.
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: KeyedSubtree(key: contentKey, child: content),
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-        Expanded(child: _media(context)),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -459,11 +454,7 @@ class LiveCardFormPage extends StatelessWidget {
   static const double formShare = 0.45;
 
   /// The landscape card's size in a body of [width] by [height].
-  static Size cardSize(
-    double width,
-    double height, {
-    double? aspect = 9 / 16,
-  }) {
+  static Size cardSize(double width, double height, {double? aspect = 9 / 16}) {
     if (aspect == null) {
       return Size((width * cardShare).roundToDouble(), height.roundToDouble());
     }
@@ -481,12 +472,18 @@ class LiveCardFormPage extends StatelessWidget {
         : SizedBox.fromSize(key: cardKey, size: size, child: box);
   }
 
-  Widget _form() => GestureDetector(
+  Widget _form({Widget? trailing}) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
     child: SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      child: KeyedSubtree(key: formKey, child: form),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          KeyedSubtree(key: formKey, child: form),
+          ?trailing,
+        ],
+      ),
     ),
   );
 
@@ -530,7 +527,17 @@ class LiveCardFormPage extends StatelessWidget {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          Expanded(child: _card(context)),
+                          // The card at its own shape (9:16 for Go Live: the
+                          // frame the viewers see), whole and centred in the
+                          // room the form leaves.
+                          Expanded(
+                            child: cardAspect == null
+                                ? _card(context)
+                                : FitRatio(
+                                    ratio: cardAspect!,
+                                    child: _card(context),
+                                  ),
+                          ),
                           const SizedBox(height: AppSpaceTokens.s24),
                           ConstrainedBox(
                             constraints: BoxConstraints(
@@ -559,15 +566,17 @@ class LiveCardFormPage extends StatelessWidget {
                         _card(context, size: size),
                         const SizedBox(width: AdaptiveMetrics.columnGap),
                         Expanded(
+                          // The action follows the last field, never pinned to
+                          // the card's foot across an empty column.
                           child: SizedBox(
                             height: size.height,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Expanded(child: _form()),
-                                const SizedBox(height: AppSpaceTokens.s16),
-                                LiveButtonBox(child: action),
-                              ],
+                            child: _form(
+                              trailing: Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpaceTokens.s24,
+                                ),
+                                child: LiveButtonBox(child: action),
+                              ),
                             ),
                           ),
                         ),

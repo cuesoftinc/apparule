@@ -253,9 +253,15 @@ class _Loaded extends StatelessWidget {
   }
 }
 
-/// How a row of Live Tiles fills [width]: two or more across, the row
-/// filled edge to edge; on the iPad each tile keeps at least
-/// [LiveLayout.minTile] and the phone tile's portrait shape.
+/// The columns of the two fashion weeks under the iPad Runways sections:
+/// side by side in landscape; one under another at the page's width in
+/// portrait, where the sections take one row and the weeks' wide covers
+/// carry the rest of the page.
+int runwayWeekColumns(BuildContext context) =>
+    AdaptiveMetrics.isLandscape(context.windowSize) ? 2 : 1;
+
+/// How a row of Live Tiles fills [width]: as many of the one tile across as
+/// the width holds, never fewer than two.
 ({int across, double width, double height, double gap}) runwayTileGrid(
   BuildContext context,
   double width, {
@@ -271,15 +277,16 @@ class _Loaded extends StatelessWidget {
       gap: gap,
     );
   }
+  // One Live Tile everywhere (the phone's 170 x 260, 12 apart on the iPad):
+  // only the number across follows the width (C86).
   const gap = LiveLayout.tileGap;
+  const tile = LiveLayout.phoneTileWidth;
   final count =
-      across ??
-      LiveLayout.columns(width, min: LiveLayout.minTile, gap: gap, least: 2);
-  final tile = LiveLayout.cell(width, count, gap: gap);
+      across ?? LiveLayout.columns(width, min: tile, gap: gap, least: 2);
   return (
     across: count,
     width: tile,
-    height: LiveLayout.tileHeight(context, tile),
+    height: LiveLayout.phoneTileHeight,
     gap: gap,
   );
 }

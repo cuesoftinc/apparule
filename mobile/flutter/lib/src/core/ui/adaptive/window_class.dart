@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 /// The one breakpoint system, driven by the window's width (never the device
 /// type), so Split View, Slide Over, resizable windows and rotation all land
 /// in the right band: under 600 compact, 600 to 839 medium, 840 and up
-/// expanded. A window under 480 high (a phone turned sideways) stays compact.
+/// expanded. The navigation follows the width alone (a short wide window
+/// keeps the rail); a window under 480 high is never expanded, so it cannot
+/// carry two panes.
 enum WindowClass {
   compact,
   medium,
@@ -15,8 +17,11 @@ enum WindowClass {
   static const double minHeight = 480;
 
   static WindowClass of(Size size) {
-    if (size.height < minHeight) return WindowClass.compact;
-    if (size.width >= expandedMin) return WindowClass.expanded;
+    if (size.width >= expandedMin) {
+      return size.height < minHeight
+          ? WindowClass.medium
+          : WindowClass.expanded;
+    }
     if (size.width >= mediumMin) return WindowClass.medium;
     return WindowClass.compact;
   }
@@ -126,6 +131,12 @@ abstract final class AdaptiveMetrics {
   static double sidePaneWidth(double windowWidth) =>
       (windowWidth * 0.44).clamp(460.0, 600.0).roundToDouble();
 
+  /// The pane beside the camera or a photo of a capture step in a landscape
+  /// window: about 30% of the width, 340 to 420, so the picture takes the
+  /// rest.
+  static double capturePaneWidth(double windowWidth) =>
+      (windowWidth * 0.30).clamp(340.0, 420.0).roundToDouble();
+
   /// The actions column beside the copy under portrait media: 42% of the
   /// content width, 280 to 400.
   static double actionsColumnWidth(double contentWidth) =>
@@ -134,4 +145,10 @@ abstract final class AdaptiveMetrics {
   /// A window at least as wide as it is high takes the landscape recipes:
   /// media one side, copy and actions the other.
   static bool isLandscape(Size window) => window.width >= window.height;
+
+  /// Media one side and the pane the other: a landscape window in the
+  /// expanded band. A medium window of any shape stacks (the band, never the
+  /// shape, picks the recipe).
+  static bool sideBySide(Size window) =>
+      isLandscape(window) && window.width >= WindowClass.expandedMin;
 }

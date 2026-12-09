@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -279,14 +281,21 @@ class PhotoCheckView extends StatelessWidget {
         ),
       ],
     );
-    Widget photos(double height) => _photos(
-      context,
-      gap: AppSpaceTokens.s16,
-      frontFails: frontFails,
-      frontChecked: frontChecked,
-      sideFails: sideFails,
-      height: height,
-    );
+    // Each photo keeps its own 3:4, the pair whole and centred in the room.
+    Widget photos(double roomWidth, double maxHeight) {
+      final byWidth = (roomWidth - AppSpaceTokens.s16) / 2 / _photoRatio;
+      final height = math.min(maxHeight, byWidth);
+      return _photos(
+        context,
+        gap: AppSpaceTokens.s16,
+        frontFails: frontFails,
+        frontChecked: frontChecked,
+        sideFails: sideFails,
+        height: height,
+        slotWidth: height * _photoRatio,
+      );
+    }
+
     final checkList = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpaceTokens.s4,
@@ -294,8 +303,8 @@ class PhotoCheckView extends StatelessWidget {
     );
     // The result badge under each photo and its gap, at the text size.
     final badge = MediaQuery.textScalerOf(context).scale(38);
-    if (AdaptiveMetrics.isLandscape(window)) {
-      final pane = AdaptiveMetrics.sidePaneWidth(window.width);
+    if (AdaptiveMetrics.sideBySide(window)) {
+      final pane = AdaptiveMetrics.capturePaneWidth(window.width);
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -304,6 +313,7 @@ class PhotoCheckView extends StatelessWidget {
               builder: (context, box) => Padding(
                 padding: EdgeInsets.fromLTRB(margin, margin, 0, margin),
                 child: photos(
+                  box.maxWidth - margin,
                   (box.maxHeight - 2 * margin - badge).clamp(186.0, 900.0),
                 ),
               ),
@@ -363,7 +373,7 @@ class PhotoCheckView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                photos((window.height * 0.42).roundToDouble()),
+                photos(content, (window.height * 0.42).roundToDouble()),
                 const SizedBox(height: AppSpaceTokens.s24),
                 checkList,
               ],
@@ -389,6 +399,9 @@ class PhotoCheckView extends StatelessWidget {
     );
   }
 
+  /// The shape of a captured photo.
+  static const double _photoRatio = 3 / 4;
+
   /// The front and side captures side by side, on every window.
   Widget _photos(
     BuildContext context, {
@@ -397,14 +410,19 @@ class PhotoCheckView extends StatelessWidget {
     required bool frontChecked,
     required bool sideFails,
     double height = 186,
+    double? slotWidth,
   }) {
     final l10n = context.l10n;
+    Widget slot(Widget child) => slotWidth == null
+        ? Expanded(child: child)
+        : SizedBox(width: slotWidth, child: child);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
       spacing: gap,
       children: <Widget>[
-        Expanded(
-          child: _thumb(
+        slot(
+          _thumb(
             context,
             label: l10n.photoCheckFrontPhoto,
             bytes: frontBytes,
@@ -413,8 +431,8 @@ class PhotoCheckView extends StatelessWidget {
             height: height,
           ),
         ),
-        Expanded(
-          child: _thumb(
+        slot(
+          _thumb(
             context,
             label: l10n.photoCheckSidePhoto,
             bytes: sideBytes,

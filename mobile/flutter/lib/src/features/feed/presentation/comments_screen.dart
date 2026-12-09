@@ -15,7 +15,8 @@ import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
-import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
+import 'package:apparule/src/core/ui/sheet.dart'
+    show Sheet, sheetCardWidth, sheetCommentsHeight;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -41,13 +42,7 @@ Future<void> showPostComments(BuildContext context, String postId) {
   if (context.windowClass.isCompact) {
     return PostCommentsRoute(id: postId).push<void>(context);
   }
-  return showGeneralDialog<void>(
-    context: ModalHost.contextFor(context),
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: kModalDim,
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        CommentsScreen(postId: postId),
-  );
+  return Sheet.showCard<void>(context, (_) => CommentsScreen(postId: postId));
 }
 
 /// The Figma `Comments Sheet State` (Context Feed): a 20 dp top radius
@@ -113,7 +108,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     final card = context.windowClass.hasRail;
     final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
     final height = card
-        ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
+        ? sheetCommentsHeight(media.size, keyboard)
         : math.min(
             581 + inset,
             media.size.height -

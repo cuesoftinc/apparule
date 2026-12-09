@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_account_screen.dart';
+import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,6 +85,12 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
           exporting: _exporting,
           onExport: _export,
           onDelete: _armDelete,
+          onOpenPrivacy: () => openSettingsPage(
+            context,
+            ref,
+            SettingsPage.privacy,
+            const PrivacySettingsRoute(),
+          ),
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError() => Center(
@@ -111,12 +118,14 @@ class _AccountDataBody extends StatelessWidget {
     required this.exporting,
     required this.onExport,
     required this.onDelete,
+    required this.onOpenPrivacy,
   });
 
   final Profile profile;
   final bool exporting;
   final VoidCallback onExport;
   final VoidCallback onDelete;
+  final VoidCallback onOpenPrivacy;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +178,7 @@ class _AccountDataBody extends StatelessWidget {
           icon: AppIcons.shieldCheck,
           title: l10n.settingsPrivacyRow,
           detail: l10n.settingsPrivacyRowMeta,
-          onPressed: () => const PrivacySettingsRoute().push<void>(context),
+          onPressed: onOpenPrivacy,
         ),
         AppSectionHead(l10n.accountDataDeleteSection),
         AppFlatRow(
