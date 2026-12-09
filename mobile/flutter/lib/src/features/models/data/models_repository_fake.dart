@@ -119,6 +119,23 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
         note: 'Autumn lookbook',
       ),
     );
+    for (final (id, from, requester) in <(String, int, String)>[
+      ('booking-seed-2', 20, 'marcus.bellamy'),
+      ('booking-seed-3', 30, 'maisonadaora'),
+      ('booking-seed-4', 35, 'maisonadaora'),
+    ]) {
+      final first = _day(_now()).add(Duration(days: from));
+      _bookings.add(
+        ModelBooking(
+          id: id,
+          state: BookingState.pending,
+          startsOn: first,
+          endsOn: first.add(const Duration(days: 1)),
+          model: _ref('ines.benali'),
+          requester: _ref(requester),
+        ),
+      );
+    }
     _posts['post-adaora-ivory-mermaid'] = <String>['ines.benali'];
   }
 

@@ -3,14 +3,17 @@ import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real model calls over `/api/v1`: `/models`, `/me/model-profile`, the
 /// bookings and the look tags.
 class ModelsRepositoryApi implements ModelsRepository {
-  ModelsRepositoryApi({required this._dio});
+  ModelsRepositoryApi({required this._dio, MediaUploader? uploader})
+    : _uploader = uploader ?? MediaUploader(_dio);
 
   final Dio _dio;
+  final MediaUploader _uploader;
 
   Future<List<Map<String, dynamic>>> _all(
     String path, {
@@ -79,6 +82,15 @@ class ModelsRepositoryApi implements ModelsRepository {
     String? eventId,
     String? mediaUrl,
   }) => mapApiErrors(() async {
+    // A picture from the device goes up first; a served picture is kept.
+    final local =
+        mediaUrl != null &&
+        mediaUrl.startsWith('/') &&
+        !mediaUrl.startsWith('/social/') &&
+        !mediaUrl.startsWith('/demo/');
+    final mediaId = local
+        ? await _uploader.upload(UploadSource(mediaUrl), kind: 'post')
+        : null;
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/me/model-profile/portfolio',
       data: <String, Object?>{
@@ -86,7 +98,8 @@ class ModelsRepositoryApi implements ModelsRepository {
         'title': title,
         'occurred_on': isoDay(occurredOn),
         'event_id': ?eventId,
-        'media_url': ?mediaUrl,
+        'media_id': ?mediaId,
+        'media_url': ?(local ? null : mediaUrl),
       },
     );
     return portfolioItemFromJson(response.data!);
