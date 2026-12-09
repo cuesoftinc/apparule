@@ -70,7 +70,9 @@ export function useConversation(id: string, viewerId: string | null) {
   const [pending, setPending] = useState<Pending[]>([]);
   const [reactions, setReactions] = useState<Record<string, string>>({});
   const reactionsRef = useRef(reactions);
-  reactionsRef.current = reactions;
+  useEffect(() => {
+    reactionsRef.current = reactions;
+  }, [reactions]);
   const readUpTo = useRef<string | null>(null);
   const everLoaded = useRef(false);
   const replyChecks = useRef<ReturnType<typeof setTimeout>[]>([]);
