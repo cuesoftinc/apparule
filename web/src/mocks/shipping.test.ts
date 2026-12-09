@@ -1,0 +1,183 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetStore } from "./store";
+import type { MockStore } from "./store";
+import {
+  defaultParcel,
+  duties,
+  guessGarment,
+  hsCode,
+  quoteRates,
+  validateAddress,
+} from "./shipping";
+
+const lagos = {
+  name: "Ife Studio",
+  phone: "+234 803 111 2222",
+  line1: "5 Marina",
+  city: "Lagos",
+  state: "Lagos",
+  postal_code: "100001",
+  country: "NG",
+};
+
+describe("address rules per country", () => {
+  it("accepts the postcode shape of each country", () => {
+    expect(
+      validateAddress({ ...lagos, country: "US", postal_code: "94107" }),
+    ).toEqual([]);
+    expect(
+      validateAddress({ ...lagos, country: "GB", postal_code: "SW1A 1AA" }),
+    ).toEqual([]);
+    expect(
+      validateAddress({ ...lagos, country: "AE", postal_code: "" }),
+    ).toEqual([]);
+  });
+  it("names the field that fails", () => {
+    const fields = (a: object) =>
+      validateAddress({ ...lagos, ...a }).map((e) => e.field);
+    expect(fields({ country: "US", postal_code: "9410" })).toEqual([
+      "postal_code",
+    ]);
+    expect(fields({ country: "NG", postal_code: "" })).toEqual(["postal_code"]);
+    expect(fields({ phone: "abc", name: "", country: "XX1" })).toEqual([
+      "name",
+      "phone",
+      "country",
+    ]);
+  });
+});
+
+describe("customs and duties", () => {
+  it("picks the HS code from the garment and the fibre", () => {
+    expect(hsCode("dress", "Ankara cotton")).toBe("620442");
+    expect(hsCode("dress", "satin")).toBe("620443");
+    expect(hsCode("agbada", "Aso Oke")).toBe("621139");
+    expect(guessGarment("Agbada set — royal blue")).toBe("agbada");
+    expect(guessGarment("Wrap thing")).toBe("dress");
+  });
+  it("never quotes a duty figure it does not have", () => {
+    expect(duties(false, "NG", false)).toEqual({ payer: "none", note: "" });
+    const intl = duties(true, "US", false);
+    expect(intl.payer).toBe("buyer_at_delivery");
+    expect(intl.note).toContain("not in this price");
+    expect(duties(true, "US", true).payer).toBe("included");
+  });
+  it("prices by route, weight and currency", () => {
+    const now = new Date("2026-12-09T10:00:00Z");
+    const parcel = defaultParcel("dress");
+    const dom = quoteRates("NG", "NG", parcel, "USD", now)[1]!;
+    const intl = quoteRates("NG", "US", parcel, "USD", now)[1]!;
+    const heavy = quoteRates(
+      "NG",
+      "US",
+      { ...parcel, weight_g: 6000 },
+      "USD",
+      now,
+    )[1]!;
+    const ngn = quoteRates(
+      "NG",
+      "US",
+      { ...parcel, weight_g: 6000 },
+      "NGN",
+      now,
+    )[1]!;
+    expect(dom.amount_cents).toBeLessThan(intl.amount_cents);
+    expect(heavy.amount_cents).toBeGreaterThan(intl.amount_cents);
+    expect(ngn.amount_cents).toBe(heavy.amount_cents * 1500);
+    expect(new Date(intl.expires_at).getTime() - now.getTime()).toBe(
+      24 * 3600 * 1000,
+    );
+  });
+});
+
+describe("an order from quote to delivered in the mock", () => {
+  let store: MockStore;
+  const usa = {
+    recipient_name: "Kiki Adeyemi",
+    phone: "+14155550100",
+    line1: "1 Market St",
+    city: "San Francisco",
+    state: "CA",
+    postal_code: "94107",
+    country: "US",
+  };
+  beforeEach(() => {
+    store = resetStore();
+  });
+
+  it("quotes, charges quote plus shipping, buys the label, and delivers from tracking", () => {
+    const id = "req-apr-1033"; // quoted, kiki.adeyemi with amara.designs
+    expect(() => store.quoteShipping(id, "kiki.adeyemi")).toThrow(
+      expect.objectContaining({ code: "ship_from_missing" }),
+    );
+    store.setShipFrom("amara.designs", lagos);
+    store.updateDelivery(id, "kiki.adeyemi", usa);
+    const quoted = store.quoteShipping(id, "kiki.adeyemi");
+    const sh = quoted.shipping!;
+    expect(sh.international).toBe(true);
+    expect(sh.customs[0]!.declared_cents).toBe(quoted.quote_cents);
+    expect(sh.ship_from).toEqual({
+      city: "Lagos",
+      state: "Lagos",
+      country: "NG",
+    });
+    expect(sh.duties_note).toContain("not in this price");
+
+    expect(() => store.pay(id, "kiki.adeyemi")).toThrow(
+      expect.objectContaining({ code: "shipping_required" }),
+    );
+    const rate = sh.rates[1]!;
+    store.selectShipping(id, "kiki.adeyemi", rate.id);
+    const paid = store.pay(id, "kiki.adeyemi");
+    expect(paid.payment!.amount_cents).toBe(
+      quoted.quote_cents! + rate.amount_cents,
+    );
+    expect(paid.payment!.shipping_cents).toBe(rate.amount_cents);
+    expect(paid.payment!.platform_fee_cents).toBe(
+      Math.round(quoted.quote_cents! * 0.1),
+    );
+
+    store.setStatus(id, "amara.designs", "in_progress");
+    const shipped = store.setStatus(id, "amara.designs", "shipped");
+    expect(shipped.tracking).toMatch(/^MK/);
+    expect(store.orderFor(id, "kiki.adeyemi").shipping!.label_url).toBeNull();
+    expect(store.orderFor(id, "amara.designs").shipping!.label_url).toContain(
+      "labels",
+    );
+
+    for (let i = 0; i < 3; i++) store.advanceTracking(id);
+    expect(store.orderFor(id, "kiki.adeyemi").status).toBe("shipped");
+    const done = store.advanceTracking(id);
+    expect(done.status).toBe("delivered");
+    expect(done.payment!.state).toBe("released");
+    expect(done.shipping!.events).toHaveLength(4);
+    expect(done.shipping!.status).toBe("delivered");
+  });
+
+  it("refuses a delivery address with the wrong postcode, naming the field", () => {
+    try {
+      store.updateDelivery("req-apr-1033", "kiki.adeyemi", {
+        ...usa,
+        postal_code: "9410",
+      });
+      expect.unreachable();
+    } catch (e) {
+      expect((e as { code: string }).code).toBe("address_invalid");
+      expect(
+        (e as { details: { fields: { field: string }[] } }).details.fields[0]!
+          .field,
+      ).toBe("postal_code");
+    }
+  });
+
+  it("drops the quote when the address changes", () => {
+    store.setShipFrom("amara.designs", lagos);
+    store.updateDelivery("req-apr-1033", "kiki.adeyemi", usa);
+    store.quoteShipping("req-apr-1033", "kiki.adeyemi");
+    const moved = store.updateDelivery("req-apr-1033", "kiki.adeyemi", {
+      ...usa,
+      postal_code: "94108",
+    });
+    expect(moved.shipping).toBeNull();
+  });
+});

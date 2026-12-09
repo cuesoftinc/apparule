@@ -61,6 +61,10 @@ export interface AddressFieldsetProps {
   value: Partial<DeliveryAddress>;
   onChange: (value: Partial<DeliveryAddress>) => void;
   errors?: Partial<Record<keyof DeliveryAddress, string>>;
+  /** The recipient field's label: a pickup address names a contact. */
+  recipientLabel?: string;
+  /** The note under a delivery address. */
+  note?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -70,6 +74,8 @@ export function AddressFieldset({
   value,
   onChange,
   errors = {},
+  recipientLabel = "Recipient name",
+  note = "Saved with this order — address changes never affect placed orders",
   disabled,
   className,
 }: AddressFieldsetProps) {
@@ -91,7 +97,7 @@ export function AddressFieldset({
       {context === "delivery" ? (
         <>
           <FormRow
-            label="Recipient name"
+            label={recipientLabel}
             htmlFor={fieldId("recipient")}
             required
             error={errors.recipient_name}
@@ -183,6 +189,22 @@ export function AddressFieldset({
         />
       </FormRow>
       {context === "delivery" ? (
+        <FormRow
+          label="Postal code"
+          htmlFor={fieldId("postal")}
+          error={errors.postal_code}
+        >
+          <Input
+            id={fieldId("postal")}
+            value={value.postal_code ?? ""}
+            onChange={(e) => set({ postal_code: e.target.value })}
+            placeholder="94107"
+            autoComplete="postal-code"
+            error={errors.postal_code}
+          />
+        </FormRow>
+      ) : null}
+      {context === "delivery" ? (
         <>
           <FormRow
             label="Phone"
@@ -198,9 +220,7 @@ export function AddressFieldset({
               error={errors.phone}
             />
           </FormRow>
-          <p className="text-caption text-text-2">
-            Saved with this order — address changes never affect placed orders
-          </p>
+          <p className="text-caption text-text-2">{note}</p>
         </>
       ) : (
         <div className="flex flex-col gap-1">

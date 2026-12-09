@@ -203,7 +203,11 @@ export function ShipDialog({
   open,
   onOpenChange,
   onSubmit,
-}: DialogProps<{ tracking: string }>) {
+  labelAuto = false,
+}: DialogProps<{ tracking: string }> & {
+  /** The shopper paid for carrier shipping: the label and tracking number come from the carrier. */
+  labelAuto?: boolean;
+}) {
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -223,17 +227,25 @@ export function ShipDialog({
           onSubmit({ tracking: tracking.trim() }).finally(() => setBusy(false));
         }}
       >
-        <LineField label="Tracking number (optional)">
-          {({ id }) => (
-            <input
-              id={id}
-              placeholder="GIG-0000-LAG"
-              value={tracking}
-              onChange={(e) => setTracking(e.target.value)}
-              className={lineInputClass()}
-            />
-          )}
-        </LineField>
+        {labelAuto ? (
+          <p className="text-body text-text-2" data-testid="ship-label-note">
+            A shipping label is bought with the carrier rate your shopper paid
+            for, and its tracking number is sent to them. Hand the parcel to the
+            carrier at your pickup address.
+          </p>
+        ) : (
+          <LineField label="Tracking number (optional)">
+            {({ id }) => (
+              <input
+                id={id}
+                placeholder="GIG-0000-LAG"
+                value={tracking}
+                onChange={(e) => setTracking(e.target.value)}
+                className={lineInputClass()}
+              />
+            )}
+          </LineField>
+        )}
         <footer className="flex gap-2 pt-1">
           <Button
             kind="tonal"

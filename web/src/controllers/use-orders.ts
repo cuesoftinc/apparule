@@ -3,7 +3,12 @@
 // Orders controller — B3 list + detail state, role tabs, lifecycle actions
 // (order-lifecycle.md §2 permissions matrix drives which action fires).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CommissionRequest, DeclineReason, DisputeReason } from "@/models";
+import type {
+  CommissionRequest,
+  DeclineReason,
+  DeliveryAddress,
+  DisputeReason,
+} from "@/models";
 import { ApiError } from "@/lib/api";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 
@@ -105,6 +110,11 @@ export function useOrder(id: string) {
       run(() => ordersRepo.setStatus(id, status, tracking)),
     pay: (idempotencyKey: string) =>
       run(() => ordersRepo.pay(id, idempotencyKey)),
+    shippingQuotes: () => run(() => ordersRepo.shippingQuotes(id)),
+    selectShipping: (rateId: string) =>
+      run(() => ordersRepo.selectShipping(id, rateId)),
+    updateDelivery: (delivery: DeliveryAddress) =>
+      run(() => ordersRepo.updateDelivery(id, delivery)),
     cancel: () => run(() => ordersRepo.cancel(id)),
     confirmDelivery: () => run(() => ordersRepo.confirmDelivery(id)),
     dispute: (reason: DisputeReason, detail?: string) =>

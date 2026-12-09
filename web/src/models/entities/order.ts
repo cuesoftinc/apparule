@@ -57,6 +57,8 @@ export interface DeliveryAddress {
   line2?: string;
   city: string;
   state: string;
+  /** Checked per country before shipping can be quoted (R48). */
+  postal_code?: string;
   country: string;
 }
 
@@ -101,6 +103,89 @@ export interface Payment {
   amount_cents: number;
   /** 10% of quote (A-1, ratified). */
   platform_fee_cents: number;
+  /** The part of amount_cents that paid shipping; fee and payout leave it out. */
+  shipping_cents?: number;
+}
+
+/** A pickup or drop-off address as the carrier reads it (R48). */
+export interface ShippingAddress {
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+}
+
+export interface ShippingParcel {
+  garment_type: string;
+  weight_g: number;
+  length_cm: number;
+  width_cm: number;
+  height_cm: number;
+}
+
+/** One line of the customs declaration. */
+export interface CustomsItem {
+  description: string;
+  hs_code: string;
+  origin_country: string;
+  quantity: number;
+  declared_cents: number;
+}
+
+export interface ShippingRate {
+  id: string;
+  carrier: string;
+  service: string;
+  amount_cents: number;
+  currency: string;
+  eta_min_days: number;
+  eta_max_days: number;
+  duties_included: boolean;
+  /** Rates hold for 24 hours. */
+  expires_at: string;
+}
+
+export type ShipmentStatus =
+  | "quoted"
+  | "selected"
+  | "label_created"
+  | "in_transit"
+  | "out_for_delivery"
+  | "delivered"
+  | "exception"
+  | "returned";
+
+export interface TrackingEvent {
+  key: string;
+  status: ShipmentStatus;
+  description: string;
+  location: string;
+  occurred_at: string;
+}
+
+/** An order's cross-border shipping: rates, customs, label and tracking. */
+export interface Shipment {
+  ship_from: Partial<ShippingAddress>;
+  ship_to: ShippingAddress;
+  parcel: ShippingParcel;
+  customs: CustomsItem[];
+  international: boolean;
+  currency: string;
+  rates: ShippingRate[];
+  selected: ShippingRate | null;
+  duties_payer: "none" | "buyer_at_delivery" | "included";
+  /** What the shopper reads before paying: who pays duties and taxes. */
+  duties_note: string;
+  carrier: string | null;
+  tracking_number: string | null;
+  /** The designer's label; never sent to the shopper. */
+  label_url?: string | null;
+  status: ShipmentStatus;
+  events: TrackingEvent[];
 }
 
 export type DeclineReason =
@@ -141,5 +226,7 @@ export interface CommissionRequest {
   snapshot: MeasurementSnapshot;
   events: OrderEvent[];
   payment: Payment | null;
+  /** Set once shipping was quoted for the order (R48). */
+  shipping?: Shipment | null;
   created_at: string;
 }

@@ -36,6 +36,9 @@ import {
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
+import { PickupAddress } from "./PickupAddress";
+import { ShippingSection } from "./ShippingSection";
+import { TrackingTimeline } from "./TrackingTimeline";
 import { uuid } from "@/lib/uuid";
 import { WITHDRAW_NOTE } from "@/lib/account-deletion";
 
@@ -92,6 +95,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const { role } = useViewerRole(order);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [paying, setPaying] = useState(false);
+  const [shippingOff, setShippingOff] = useState(false);
   const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
 
   const toIndex = () => router.push("/dashboard/orders");
@@ -108,6 +112,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const base = `/dashboard/orders/${order.id}`;
   const banner = bannerFor(order, role);
   const actions = actionsFor(order, role);
+  // A quoted order pays once its shipping is chosen, unless the deployment has no carrier.
+  const needsShipping =
+    role === "customer" && order.status === "quoted" && !shippingOff;
+  const shippingChosen = Boolean(order.shipping?.selected);
 
   const run = (label: string, action: () => Promise<unknown>) =>
     action()
@@ -166,6 +174,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
                 kind={action.primary ? "gradient-primary" : "tonal"}
                 className="h-[52px] w-full px-5"
                 loading={action.key === "pay" && paying}
+                disabled={
+                  action.key === "pay" && needsShipping && !shippingChosen
+                }
                 onClick={() => onAction(action.key)}
                 data-testid={`order-action-${action.key}`}
               >
@@ -192,6 +203,17 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           showCharge={role === "customer" && order.status === "quoted"}
         />
       ) : null}
+      {needsShipping ? (
+        <ShippingSection
+          order={order}
+          detail={detail}
+          onOff={() => setShippingOff(true)}
+        />
+      ) : null}
+      {role === "designer" &&
+      ["requested", "quoted", "paid", "in_progress"].includes(order.status) ? (
+        <PickupAddress />
+      ) : null}
       <PaneSection>Progress</PaneSection>
       <ol
         className="px-4 md:px-0"
@@ -209,6 +231,13 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           </li>
         ))}
       </ol>
+
+      {order.shipping?.tracking_number ? (
+        <>
+          <PaneSection>Tracking</PaneSection>
+          <TrackingTimeline shipment={order.shipping} />
+        </>
+      ) : null}
 
       <QuoteDialog
         open={dialog === "quote"}
@@ -229,6 +258,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       <ShipDialog
         open={dialog === "ship"}
         onOpenChange={(open) => setDialog(open ? "ship" : null)}
+        labelAuto={Boolean(order.shipping?.selected)}
         onSubmit={({ tracking }) =>
           run("mark shipped", () =>
             detail.setStatus("shipped", tracking || undefined),

@@ -1,6 +1,7 @@
 // Shared mocks for the Orders pane tests.
 import { vi } from "vitest";
 import type { CommissionRequest, OrderStatus } from "@/models";
+import { ApiError } from "@/lib/api";
 import { daysAgo, fixtureOrder } from "@/components/ui/fixtures";
 
 export const push = vi.fn();
@@ -49,6 +50,14 @@ export function orderApi(order: CommissionRequest | null, extra = {}) {
     decline: vi.fn().mockResolvedValue(order),
     setStatus: vi.fn().mockResolvedValue(order),
     pay: vi.fn().mockResolvedValue(order),
+    // No carrier on the test deployment: shipping steps aside.
+    shippingQuotes: vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError("shipping_unavailable", "Shipping is off", 404),
+      ),
+    selectShipping: vi.fn().mockResolvedValue(order),
+    updateDelivery: vi.fn().mockResolvedValue(order),
     cancel: vi.fn().mockResolvedValue(order),
     confirmDelivery: vi.fn().mockResolvedValue(order),
     dispute: vi.fn().mockResolvedValue(order),

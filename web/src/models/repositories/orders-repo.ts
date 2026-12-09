@@ -8,6 +8,7 @@ import type {
   DeclineReason,
   DeliveryAddress,
   DisputeReason,
+  ShippingAddress,
   ThreadMessage,
 } from "../entities/order";
 import { pollUntil } from "./upload";
@@ -152,6 +153,35 @@ export const ordersRepo = {
           headers: { "Idempotency-Key": idempotencyKey },
         })
       : payOnBackend(id, idempotencyKey),
+
+  /** POST /api/v1/requests/{id}/shipping/quotes — live rates in the order's currency. */
+  shippingQuotes: (id: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/quotes`, {
+      method: "POST",
+    }),
+
+  /** POST /api/v1/requests/{id}/shipping/select — pay then adds this rate. */
+  selectShipping: (id: string, rateId: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/select`, {
+      method: "POST",
+      json: { rate_id: rateId },
+    }),
+
+  /** PUT /api/v1/requests/{id}/delivery — until payment starts; drops the quote. */
+  updateDelivery: (id: string, delivery: DeliveryAddress) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/delivery`, {
+      method: "PUT",
+      json: delivery,
+    }),
+
+  /** GET/PUT /api/v1/me/ship-from — the designer's pickup address. */
+  shipFrom: () =>
+    apiFetch<{ ship_from: ShippingAddress | null }>("/v1/me/ship-from"),
+  setShipFrom: (address: ShippingAddress) =>
+    apiFetch<{ ship_from: ShippingAddress }>("/v1/me/ship-from", {
+      method: "PUT",
+      json: address,
+    }),
 
   /** POST /api/v1/requests/{id}/confirm-delivery — releases payout (−10% fee). */
   confirmDelivery: (id: string) =>
