@@ -268,10 +268,10 @@ fresh; service apparule-api-common '.metadata.annotations["run.googleapis.com/mi
 run_verify apparule-api-common "$AR/apparule-api-common@$D"; s=$?
 check "verify: a service-level minimum instance fails (C50)" 1 $s "not 0"
 
-fresh; service apparule-api-tryon . '.metadata.annotations["autoscaling.knative.dev/minScale"] = "1"'
-run_verify apparule-api-tryon "$AR/apparule-api-tryon@$D"; s=$?
+fresh; service apparule-api-live-provider . '.metadata.annotations["autoscaling.knative.dev/minScale"] = "1"'
+run_verify apparule-api-live-provider "$AR/apparule-api-live-provider@$D"; s=$?
 check "verify: a warm service not named in WARM_SERVICES fails" 1 $s "not 0"
-WARM_SERVICES="apparule-api-live-provider apparule-api-tryon" run_verify apparule-api-tryon "$AR/apparule-api-tryon@$D"; s=$?
+WARM_SERVICES="apparule-api-live-provider" run_verify apparule-api-live-provider "$AR/apparule-api-live-provider@$D"; s=$?
 check "verify: a service named in WARM_SERVICES may keep its instance" 0 $s "warm by design"
 
 # Optional services (media, live-provider, tryon): promoted only when staging recorded them; a manual staging run counts.

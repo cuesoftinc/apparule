@@ -1,0 +1,172 @@
+"""The heavy steps, run by Cloud Run jobs: this process reads the pictures, asks a job to do the work and fetches what it wrote.
+
+Everything between the two travels through the bucket under `<env prefix>/compute/tryon-jobs/` (a day's lifetime): the request the job reads, the files and the answer it writes.
+The runtime accounts only create objects, so every key is written once and an answer already in the bucket is read, never made twice (a redelivered job reuses its first drape).
+
+  drape  (GPU job)   garment_requested -> `<job id>/out/<job id>.{glb,preview.png,design.json,cloth.npz}` and `<job id>/result.json`
+  body   (CPU job)   a render job's measures and look -> `<job id>/body.jpg` (or `<job id>/body-result.json` with the reason)
+  fit    (CPU job)   POST /v1/fit -> the fitted glb under `media/garment3d/fit/` (see tryon/fitstore.py)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from pathlib import Path
+
+from .blobs import Blobs, put_new
+from .cloudrun import RunJobs
+from .config import Config
+from .handler import OUTPUTS
+from .ports import ObjectMissing
+from .runner import StageError
+
+log = logging.getLogger("tryon.worker")
+
+NO_ANSWER = "The garment job ended without an answer"
+SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")  # as tryon.service.SAFE, which needs numpy
+MEASURE_KEYS = ("height", "bust", "waist", "hips")  # as tryon.post3d.MEASURE_KEYS
+FIT_WINDOW = 600  # seconds: a fit job that has left neither a fit nor a failure by then is started again
+
+
+def jobs_root(prefix: str) -> str:
+    return f"{prefix.strip('/')}/compute/tryon-jobs"
+
+
+def _json(blobs: Blobs, key: str) -> dict | None:
+    try:
+        value = json.loads(blobs.get(key))
+    except (ObjectMissing, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+class RemoteGarments:
+    """The `Processor` of the garment handler when a job drapes: the design is read here from the pictures already fetched; the job does GarmentCode and the drape."""
+
+    def __init__(self, blobs: Blobs, jobs: RunJobs, reader: Callable[[list[Path], str | None], dict], prefix: str, job: str, limit: float):
+        self._blobs, self._jobs, self._reader = blobs, jobs, reader
+        self._root, self._job, self._limit = jobs_root(prefix), job, limit
+        self._cancelled = threading.Event()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+
+    def process(self, job: dict, image_paths: list[Path], out_dir: Path) -> dict:
+        self._cancelled.clear()
+        job_id = job["job_id"]
+        base = f"{self._root}/{job_id}"
+        result = _json(self._blobs, f"{base}/result.json")
+        if result is None:
+            try:
+                reading = self._reader(image_paths, job.get("wearer_hint"))
+            except Exception as exc:  # noqa: BLE001  the reason is typed for results.safe_reason
+                return {"job_id": job_id, "status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
+            put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
+            try:
+                execution = self._jobs.start(self._job, {"TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
+                log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
+                self._jobs.wait(execution, self._limit + 60, self._cancelled)
+            except StageError as exc:
+                return {"job_id": job_id, "status": "failed", "reason": f"StageError: {exc}"}
+            result = _json(self._blobs, f"{base}/result.json")
+            if result is None:
+                return {"job_id": job_id, "status": "failed", "reason": f"StageError: {NO_ANSWER}"}
+        if result.get("status") != "ready":
+            return {"job_id": job_id, "status": "failed", "reason": str(result.get("reason") or "StageError: The cloth drape failed")}
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for suffix in OUTPUTS:
+            (out_dir / f"{job_id}.{suffix}").write_bytes(self._blobs.get(f"{base}/out/{job_id}.{suffix}"))
+        return {"job_id": job_id, "status": "ready", "wearer": result["wearer"], "base_colour": result["base_colour"], "reason": ""}
+
+
+class RemoteBody:
+    """`person_body` of the render handler: the front portrait of the shopper's 3D body, drawn by the body job (Anny and torch). The FASHN call stays in this process."""
+
+    def __init__(self, blobs: Blobs, jobs: RunJobs, prefix: str, job: str, limit: float):
+        self._blobs, self._jobs = blobs, jobs
+        self._root, self._job, self._limit = jobs_root(prefix), job, limit
+
+    def __call__(self, job: dict) -> bytes:
+        base = f"{self._root}/{job['job_id']}"
+        if not self._blobs.exists(f"{base}/body.jpg"):
+            request = {"job_id": job["job_id"], "measures": job["measures"], "look": job["look"]}
+            put_new(self._blobs, f"{base}/body-request.json", json.dumps(request).encode(), "application/json")
+            execution = self._jobs.start(self._job, {"TRYON_JOB_KIND": "body", "TRYON_JOB_REQUEST": f"{base}/body-request.json"}, self._limit)
+            self._jobs.wait(execution, self._limit)
+        if not self._blobs.exists(f"{base}/body.jpg"):
+            answer = _json(self._blobs, f"{base}/body-result.json") or {}
+            raise StageError(str(answer.get("reason") or "The body picture could not be made"))
+        return self._blobs.get(f"{base}/body.jpg")
+
+
+def fit_hash(measures: dict, wearer: str) -> str:
+    """Names a body: the four measures to a tenth of a centimetre and the wearer."""
+    text = json.dumps([wearer, *(round(float(measures[k]), 1) for k in MEASURE_KEYS)])
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+class FitFront:
+    """POST /v1/fit without the body model: answers ready when the fit is in the bucket, otherwise starts the fit job once and answers processing.
+
+    The API asks again later; a job that left nothing for FIT_WINDOW seconds is started again, and a failure is answered for the same window.
+    """
+
+    def __init__(self, blobs: Blobs, jobs: RunJobs, config: Config, now: Callable[[], float] = time.time):
+        self._blobs, self._jobs, self._now = blobs, jobs, now
+        self._prefix, self._job, self._limit = config.storage_prefix.strip("/"), config.jobs.body, config.jobs.fit_timeout
+        self._per_minute = config.jobs.fit_per_minute
+        self._starts: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def fit(self, req: dict) -> tuple[int, dict]:
+        from tryon.fitstore import GcsFitStore
+
+        post, key = str(req.get("post_id", "")), str(req.get("garment_glb_key") or "")
+        own = f"{self._prefix}/media/garment3d/{post}/"
+        if not (SAFE.match(post) and key.startswith(own) and key.endswith(".glb") and ".." not in key and "/" not in key[len(own) :]):
+            return 422, {"status": "failed", "reason": "bad ids"}
+        measures = req.get("measures") or {}
+        if any(not isinstance(measures.get(k), (int, float)) or isinstance(measures.get(k), bool) or not 0 < measures[k] < 1000 for k in MEASURE_KEYS):
+            return 422, {"status": "failed", "reason": "measures need height, bust, waist and hips in cm"}
+        wearer = "male" if req.get("wearer") == "male" else "female"
+        digest = fit_hash(measures, wearer)  # never the caller's: a hash it picks could name another body's fit
+        done = GcsFitStore.fit_key(post, digest, key)
+        if self._blobs.exists(done):
+            return 200, {"status": "ready", "glb_key": done}
+        if not self._blobs.exists(f"{key[: -len('.glb')]}.cloth.npz"):
+            return 422, {"status": "failed", "reason": "no draped garment for this post"}
+        window = int(self._now() // FIT_WINDOW)
+        base = f"{jobs_root(self._prefix)}/fit/{post}/{key.rsplit('/', 1)[-1].removesuffix('.glb')}-{digest}"
+        failed = _json(self._blobs, f"{base}.failed-{window}.json")
+        if failed is not None:
+            return 422, {"status": "failed", "reason": str(failed.get("reason") or "The fit could not be made")}
+        if self._blobs.exists(f"{base}.pending-{window}"):
+            return 202, {"status": "processing"}
+        if not self._allow():
+            return 503, {"status": "failed", "reason": "busy"}
+        put_new(
+            self._blobs,
+            f"{base}.request.json",
+            json.dumps({"post_id": post, "garment_glb_key": key, "wearer": wearer, "measures": {k: float(measures[k]) for k in MEASURE_KEYS}, "measures_hash": digest}).encode(),
+            "application/json",
+        )
+        put_new(self._blobs, f"{base}.pending-{window}", b"", "text/plain")
+        self._jobs.start(self._job, {"TRYON_JOB_KIND": "fit", "TRYON_JOB_REQUEST": f"{base}.request.json", "TRYON_FIT_WINDOW": str(window)}, self._limit)
+        return 202, {"status": "processing"}
+
+    def _allow(self) -> bool:
+        with self._lock:
+            now = self._now()
+            while self._starts and now - self._starts[0] > 60:
+                self._starts.popleft()
+            if len(self._starts) >= self._per_minute:
+                return False
+            self._starts.append(now)
+            return True

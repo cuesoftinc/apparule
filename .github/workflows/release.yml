@@ -2,8 +2,8 @@
 #
 # Fires on every merge to main that touches the API services, and on a manual run from main (a merge carrying
 # [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. No version tags: images carry the sha.
-# common, moderation, uploads, segmentation and commerce are always deployed. media, realtime and tryon (own images) and
-# live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
+# common, moderation, uploads, segmentation and commerce are always deployed. media, realtime and tryon (own images; the tryon image also
+# rolls the apparule-tryon-drape and apparule-tryon-body jobs) and live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
 # until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
 # the rest are retagged to the new sha from that run, so every service has an image at it.
@@ -213,8 +213,9 @@ jobs:
       TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.images.outputs.tryon }}
       # The live provider is the common image's second binary: the same digest as common.
       LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
-      # Kept warm by design (Kafka consumers with no request open), so the minimum-instances rule does not apply to them.
-      WARM_SERVICES: apparule-api-live-provider apparule-api-tryon
+      # Kept warm by design (a Kafka consumer with no request open), so the minimum-instances rule does not apply to it. The try on worker is not here:
+      # it scales to zero and common wakes it (WAKE_TRYON_URL).
+      WARM_SERVICES: apparule-api-live-provider
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
@@ -283,6 +284,16 @@ jobs:
 
       - name: Deploy api-tryon
         run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      # The tryon image is also the image of the two Cloud Run jobs the worker starts (the drape on a GPU, the body and fit steps on CPU);
+      # each job is rolled to the same digest only once the stack declares it. A job has no revision to read back below.
+      - name: Deploy api-tryon jobs
+        env:
+          DEPLOY_KIND: jobs
+        run: |
+          for job in apparule-tryon-drape apparule-tryon-body; do
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+          done
 
       # The common image's /app/liveprovider; the command is set here because the stack's first revision is Google's hello image.
       - name: Deploy api-live-provider

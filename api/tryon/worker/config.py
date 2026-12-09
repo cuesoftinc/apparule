@@ -40,8 +40,26 @@ class DrapeConfig:
 
 
 @dataclass(frozen=True)
+class JobsConfig:
+    """Cloud Run jobs that do the heavy steps, so this process stays small and the GPU is paid for only while a job runs."""
+
+    project: str = ""  # TRYON_JOBS_PROJECT
+    region: str = ""  # TRYON_JOBS_REGION
+    drape: str = ""  # TRYON_DRAPE_JOB: the job that drapes a garment (GPU); empty = garment_requested is not consumed by a job
+    body: str = ""  # TRYON_BODY_JOB: the job that builds Anny bodies (portraits, fits); empty = body portraits and POST /v1/fit are off
+    drape_timeout: float = 2700.0  # TRYON_DRAPE_JOB_TIMEOUT: one drape execution, cold start included; under TRYON_JOB_TIMEOUT
+    body_timeout: float = 280.0  # TRYON_BODY_JOB_TIMEOUT: one body portrait execution, cold start included
+    fit_timeout: float = 900.0  # TRYON_FIT_JOB_TIMEOUT: one fit execution
+    fit_per_minute: int = 30  # TRYON_FIT_PER_MINUTE: executions POST /v1/fit may start in a minute
+    fit_audience: str = ""  # TRYON_FIT_AUDIENCE: this service's URL, the audience of the caller's ID token
+    fit_callers: str = ""  # TRYON_FIT_CALLERS: comma list of service account emails that may call POST /v1/fit; empty = nobody
+
+
+@dataclass(frozen=True)
 class VisionConfig:
-    model: str = "claude-sonnet-5-5"
+    model: str = "claude-sonnet-5-5"  # the same id on the Anthropic API and on Vertex AI's global endpoint
+    vertex_project: str = ""  # ANTHROPIC_VERTEX_PROJECT_ID: with vertex_region, Claude is called through Vertex AI and ANTHROPIC_API_KEY is only the fallback
+    vertex_region: str = ""  # CLOUD_ML_REGION: `global` (Vertex AI serves claude-sonnet-5-5 there) or a region that serves the model
     max_tokens: int = 4096
     timeout: float = 120.0
 
@@ -63,7 +81,7 @@ class Config:
     storage_use_ssl: bool = True
     storage_local_dir: str = ""
     contract_dir: str = str(DEFAULT_CONTRACT)
-    store: str = "store"  # TRYON_STORE: the draped cloth and design of every garment, read by tryon.service.fit
+    store: str = "store"  # TRYON_STORE: scratch directory of the garment handler; tryon.service.fit reads a directory or gs://<bucket> (see tryon/fitstore.py)
     dlq_topic: str = "apparule.tryon.dead_letter"
     attempts: int = 3
     backoff: float = 1.0
@@ -76,9 +94,12 @@ class Config:
     fashn_api_key: str = field(default="", repr=False)
     cancel_grace: float = 20.0
     port: int = 8087
+    idle_exit: float = 0.0  # TRYON_IDLE_EXIT: seconds with nothing to do after which the worker ends (scale to zero); 0 = stay
+    settle_budget: float = 20.0  # TRYON_SETTLE_BUDGET: how long POST /internal/settle waits for the consumer to catch up
     log_level: str = "INFO"
     pose_model: str = ""  # POSE_MODEL: mediapipe pose_landmarker.task, optional
     drape: DrapeConfig = field(default_factory=DrapeConfig)
+    jobs: JobsConfig = field(default_factory=JobsConfig)
     vision: VisionConfig = field(default_factory=VisionConfig)
 
     @property
@@ -91,7 +112,8 @@ class Config:
         return int((max(self.job_timeout, self.render_timeout) * 2 + self.transient_wait + self.cancel_grace + 600) * 1000)
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str] | None = None) -> Config:
+    def from_env(cls, env: Mapping[str, str] | None = None, kafka: bool = True) -> Config:
+        """`kafka=False` is for the job processes, which only read and write the bucket."""
         env = os.environ if env is None else env
 
         def get(name: str, default: str = "") -> str:
@@ -109,7 +131,7 @@ class Config:
                 raise ConfigError(f"{name} must not be negative")
             return value
 
-        missing = [n for n in ("KAFKA_BROKERS", "STORAGE_BUCKET", "STORAGE_PREFIX") if not get(n).strip("/")]
+        missing = [n for n in (("KAFKA_BROKERS",) if kafka else ()) + ("STORAGE_BUCKET", "STORAGE_PREFIX") if not get(n).strip("/")]
         provider = get("TRYON_RENDER_PROVIDER", "fashn")
         if provider not in ("fashn", "fake"):
             raise ConfigError("TRYON_RENDER_PROVIDER must be fashn or fake")
@@ -137,6 +159,20 @@ class Config:
             drape_timeout=number("DRAPE_TIMEOUT", 2400.0),
             timeout_bin=get("TIMEOUT_BIN", "timeout"),
         )
+        jobs = JobsConfig(
+            project=get("TRYON_JOBS_PROJECT"),
+            region=get("TRYON_JOBS_REGION"),
+            drape=get("TRYON_DRAPE_JOB"),
+            body=get("TRYON_BODY_JOB"),
+            drape_timeout=number("TRYON_DRAPE_JOB_TIMEOUT", 2700.0),
+            body_timeout=number("TRYON_BODY_JOB_TIMEOUT", 280.0),
+            fit_timeout=number("TRYON_FIT_JOB_TIMEOUT", 900.0),
+            fit_per_minute=number("TRYON_FIT_PER_MINUTE", 30, int),
+            fit_audience=get("TRYON_FIT_AUDIENCE"),
+            fit_callers=get("TRYON_FIT_CALLERS"),
+        )
+        if (jobs.drape or jobs.body) and not (jobs.project and jobs.region):
+            raise ConfigError("TRYON_JOBS_PROJECT and TRYON_JOBS_REGION are required with TRYON_DRAPE_JOB or TRYON_BODY_JOB")
         return cls(
             kafka_brokers=get("KAFKA_BROKERS"),
             storage_bucket=get("STORAGE_BUCKET"),
@@ -165,8 +201,17 @@ class Config:
             fashn_api_key=env.get("FASHN_API_KEY", "").strip(),
             cancel_grace=number("TRYON_CANCEL_GRACE", 20.0),
             port=number("PORT", 8087, int),
+            idle_exit=number("TRYON_IDLE_EXIT", 0.0),
+            settle_budget=number("TRYON_SETTLE_BUDGET", 20.0),
             log_level=get("LOG_LEVEL", "INFO"),
             pose_model=get("POSE_MODEL"),
             drape=drape,
-            vision=VisionConfig(model=get("VISION_MODEL", "claude-sonnet-5-5"), max_tokens=number("VISION_MAX_TOKENS", 4096, int), timeout=number("VISION_TIMEOUT", 120.0)),
+            jobs=jobs,
+            vision=VisionConfig(
+                model=get("VISION_MODEL", "claude-sonnet-5-5"),
+                vertex_project=get("ANTHROPIC_VERTEX_PROJECT_ID"),
+                vertex_region=get("CLOUD_ML_REGION"),
+                max_tokens=number("VISION_MAX_TOKENS", 4096, int),
+                timeout=number("VISION_TIMEOUT", 120.0),
+            ),
         )

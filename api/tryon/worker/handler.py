@@ -2,7 +2,7 @@
 
 Per job: the pictures come from the object store into a scratch dir, the processor builds the garment in a worker thread under the job's wall-clock
 limit, and the glb, preview and design are uploaded under `<env prefix>/media/garment3d/<post or sketch id>/` (the preview and design first, the glb last,
-so a glb in the store means the upload finished). The draped cloth and the design stay in the local store dir where `tryon.service.fit` reads them.
+so a glb in the store means the upload finished). The draped cloth is uploaded with them, where `tryon.service.fit` reads it from the bucket.
 
 A failure the processor reports as `failed` is answered `failed`; the one that looks transient (ssh, timeout, connection) is tried once more. A store or
 bus fault raises, and the dispatcher retries the whole handler: what is already built is reused from the local store dir, never rebuilt.
@@ -48,6 +48,7 @@ class Keys:
     glb: str
     preview: str
     design: str
+    cloth: str  # the draped cloth `tryon.service.fit` reads, beside the glb
 
 
 def media_prefix(images: list[str], environment: str = "") -> str:
@@ -64,7 +65,7 @@ def media_prefix(images: list[str], environment: str = "") -> str:
 
 def output_keys(prefix: str, target: str, job_id: str) -> Keys:
     base = f"{prefix}/media/garment3d/{target}/{job_id}"
-    return Keys(glb=f"{base}.glb", preview=f"{base}.preview.png", design=f"{base}.design.json")
+    return Keys(glb=f"{base}.glb", preview=f"{base}.preview.png", design=f"{base}.design.json", cloth=f"{base}.cloth.npz")
 
 
 def _extension(key: str) -> str:
@@ -221,12 +222,14 @@ class GarmentHandler:
         job_id = data["job_id"]
         reading = json.loads(self._path(job_id, "design.json").read_text())
         files = (
+            (keys.cloth, self._path(job_id, "cloth.npz"), "application/octet-stream"),
             (keys.preview, self._path(job_id, "preview.png"), "image/png"),
             (keys.design, self._path(job_id, "design.json"), "application/json"),
             (keys.glb, self._path(job_id, "glb"), "model/gltf-binary"),  # last: its presence says the rest is there
         )
         for key, path, content_type in files:
-            await self._store.put(key, await asyncio.to_thread(path.read_bytes), content_type)
+            if not await self._store.exists(key):  # the runtime account only creates: a part kept by an earlier try is not written again
+                await self._store.put(key, await asyncio.to_thread(path.read_bytes), content_type)
         await self._answer(ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"]), request_id)
         log.info("garment ready", extra={"job_id": job_id, "request_id": request_id})
 

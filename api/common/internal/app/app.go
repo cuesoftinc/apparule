@@ -72,7 +72,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
 	}
 	if cfg.TryOn.URL != "" {
-		services.TryOnFitter = tryon.NewHTTP(cfg.TryOn.URL)
+		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
 	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	if cfg.Wake.Live != "" {

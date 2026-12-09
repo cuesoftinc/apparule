@@ -137,10 +137,13 @@ class DesignReader:
 
 
 def anthropic_vision(cfg: VisionConfig) -> Vision:
-    """The model call over the Anthropic SDK (ANTHROPIC_API_KEY from the environment)."""
+    """The model call: through Vertex AI (the runtime account's own credentials) when a Vertex project and region are set, else with ANTHROPIC_API_KEY."""
     import anthropic
 
-    client = anthropic.Anthropic(timeout=cfg.timeout, max_retries=2)
+    if cfg.vertex_project and cfg.vertex_region:
+        client = anthropic.AnthropicVertex(project_id=cfg.vertex_project, region=cfg.vertex_region, timeout=cfg.timeout, max_retries=2)
+    else:
+        client = anthropic.Anthropic(timeout=cfg.timeout, max_retries=2)
 
     def call(prompt: str, pictures: list[tuple[str, bytes]]) -> str:
         content: list[dict] = [{"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(data).decode()}} for mt, data in pictures]

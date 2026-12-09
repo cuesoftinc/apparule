@@ -108,15 +108,27 @@ def test_a_post_becomes_a_ready_result_under_the_environment_prefix(rig):
     assert rig.processor.images == [[b"picture-0", b"picture-1"]]
 
 
-def test_the_glb_is_uploaded_last_and_the_cloth_stays_local(rig):
+def test_the_glb_is_uploaded_last_and_the_cloth_goes_with_it(rig):
     message = rig.request()
     job = message["data"]["job_id"]
     rig.deliver(message)
     puts = [key for op, key in rig.store.calls if op == "put" and "/media/garment3d/" in key]
-    assert [k.rsplit(".", 2)[-1] if k.endswith(".png") else k.rsplit(".", 1)[-1] for k in puts] == ["png", "json", "glb"]
+    assert [k.rsplit(".", 2)[-1] if k.endswith((".png", ".npz")) else k.rsplit(".", 1)[-1] for k in puts] == ["npz", "png", "json", "glb"]
     assert sorted(p.name for p in rig.local.iterdir() if p.is_file()) == [f"{job}.cloth.npz", f"{job}.design.json", f"{job}.glb", f"{job}.preview.png"]
-    assert not any(k.endswith("cloth.npz") for k in rig.store.objects)
+    assert any(k.endswith(f"{job}.cloth.npz") for k in rig.store.objects)
     assert list((rig.local / ".work").iterdir()) == []
+
+
+def test_a_retry_does_not_write_a_part_the_bucket_already_holds(rig):
+    message = rig.request()
+    job = message["data"]["job_id"]
+    rig.deliver(message)
+    keys = [k for k in rig.store.objects if "/media/garment3d/" in k and k.endswith((".cloth.npz", ".preview.png", ".design.json"))]
+    assert len(keys) == 3
+    del rig.store.objects[next(k for k in rig.store.objects if k.endswith(f"{job}.glb"))]
+    rig.store.calls.clear()
+    rig.deliver(rig.request())
+    assert [k for op, k in rig.store.calls if op == "put" and "/media/garment3d/" in k and not k.endswith(".glb")] == []
 
 
 def test_a_sketch_answers_with_its_sketch_id_and_the_hinted_wearer(rig):

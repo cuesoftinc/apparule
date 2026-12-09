@@ -67,3 +67,24 @@ func TestFakeRecordsCalls(t *testing.T) {
 		t.Fatalf("calls %+v", f.Calls())
 	}
 }
+
+func TestFitSendsTheCallersIdentityToken(t *testing.T) {
+	var auth, audience string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"status":"processing"}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := NewHTTP(srv.URL)
+	c.Token = func(_ context.Context, a string) (string, error) { audience = a; return "tok", nil }
+	if _, err := c.Fit(context.Background(), FitRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if auth != "Bearer tok" || audience != srv.URL {
+		t.Fatalf("auth %q, audience %q", auth, audience)
+	}
+	c.Token = func(context.Context, string) (string, error) { return "", errors.New("no metadata") }
+	if _, err := c.Fit(context.Background(), FitRequest{}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrUnavailable", err)
+	}
+}

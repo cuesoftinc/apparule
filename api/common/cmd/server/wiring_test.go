@@ -215,7 +215,7 @@ func build(t *testing.T, onCloudRun bool) *built {
 	}
 	cfg := &config.Config{
 		OnCloudRun:            onCloudRun,
-		Wake:                  config.Wake{Segmentation: b.segment.URL, Commerce: "http://commerce.invalid", Media: "http://media.invalid"},
+		Wake:                  config.Wake{Segmentation: b.segment.URL, Commerce: "http://commerce.invalid", TryOn: "http://tryon.invalid", Media: "http://media.invalid"},
 		SchedulerAudience:     audience,
 		SchedulerInvokerEmail: scheduler,
 		SettleInvokerEmails:   []string{uploads},
@@ -300,6 +300,9 @@ func TestTheDispatcherRoutesEventsToTheirConsumers(t *testing.T) {
 		kafka.EventCaptureMeasured:         "http://commerce.invalid",
 		kafka.EventPaymentsOutcome:         "http://commerce.invalid",
 		"apparule.notification.test":       "http://commerce.invalid",
+		// The try on worker sleeps between requests: its requests wake it, and nothing else does.
+		kafka.EventTryOnRenderRequested:  "http://tryon.invalid",
+		kafka.EventTryOnGarmentRequested: "http://tryon.invalid",
 	} {
 		if got := b.dispatcher.BaseFor(event); got != want {
 			t.Errorf("BaseFor(%q) = %q; want %q", event, got, want)

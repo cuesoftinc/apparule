@@ -101,3 +101,43 @@ def test_the_reader_sends_the_pictures_with_their_media_types(tmp_path):
     reading = DesignReader(vision, SCHEMA, max_images=2)([jpeg, png, jpeg], "female")
     assert [mt for mt, _ in seen["pictures"]] == ["image/jpeg", "image/png"] and "cut for a female" in seen["prompt"]
     assert reading["wearer"] == "female"
+
+
+def test_claude_goes_through_vertex_when_a_project_and_region_are_set_and_through_the_key_otherwise(monkeypatch):
+    import sys
+    import types
+
+    from worker.config import VisionConfig
+    from worker.design import anthropic_vision
+
+    made = []
+
+    class Reply:
+        content = [types.SimpleNamespace(type="text", text="ok")]
+
+    def client(kind):
+        class C:
+            def __init__(self, **kw):
+                made.append((kind, kw))
+                self.messages = types.SimpleNamespace(create=lambda **k: made.append((kind, "model", k["model"])) or Reply())
+
+        return C
+
+    fake = types.SimpleNamespace(Anthropic=client("api"), AnthropicVertex=client("vertex"))
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    assert anthropic_vision(VisionConfig(vertex_project="p", vertex_region="global"))("hi", [("image/png", b"x")]) == "ok"
+    assert made[0] == ("vertex", {"project_id": "p", "region": "global", "timeout": 120.0, "max_retries": 2})
+    assert made[1] == ("vertex", "model", "claude-sonnet-5-5")
+    made.clear()
+    for cfg in (VisionConfig(), VisionConfig(vertex_project="p"), VisionConfig(vertex_region="global")):
+        anthropic_vision(cfg)
+        assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
+
+
+def test_the_vertex_settings_come_from_the_environment():
+    from worker.config import Config
+
+    env = {"KAFKA_BROKERS": "k", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "x", "ANTHROPIC_VERTEX_PROJECT_ID": "proj", "CLOUD_ML_REGION": "global"}
+    vision = Config.from_env(env).vision
+    assert (vision.vertex_project, vision.vertex_region) == ("proj", "global")
+    assert Config.from_env({k: v for k, v in env.items() if k not in ("CLOUD_ML_REGION", "ANTHROPIC_VERTEX_PROJECT_ID")}).vision.vertex_project == ""

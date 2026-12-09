@@ -31,3 +31,16 @@ def test_garments_join_with_garmentcode_dir(monkeypatch):
     handlers, garments = handlers_for(Config.from_env({**ENV, "GARMENTCODE_DIR": "/gc"}), None, None, "renders")
     assert set(handlers) == {RENDER_REQUESTED, GARMENT_REQUESTED}
     assert garments == "processor"
+
+
+def test_a_drape_job_brings_garments_without_a_gpu_host(monkeypatch):
+    monkeypatch.setattr(processor, "build", lambda config: "remote")
+    env = {**ENV, "GARMENTCODE_DIR": "/gc", "TRYON_JOBS_PROJECT": "p", "TRYON_JOBS_REGION": "us-central1", "TRYON_DRAPE_JOB": "apparule-tryon-drape"}
+    handlers, garments = handlers_for(Config.from_env(env), None, None, "renders")
+    assert set(handlers) == {RENDER_REQUESTED, GARMENT_REQUESTED} and garments == "remote"
+
+
+def test_a_body_job_alone_leaves_garments_where_they_are():
+    env = {**ENV, "TRYON_JOBS_PROJECT": "p", "TRYON_JOBS_REGION": "us-central1", "TRYON_BODY_JOB": "apparule-tryon-body"}
+    handlers, garments = handlers_for(Config.from_env(env), None, None, "renders")
+    assert handlers == {RENDER_REQUESTED: "renders"} and garments is None

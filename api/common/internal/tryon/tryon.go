@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -39,10 +40,38 @@ type Client interface {
 // ErrUnavailable is any failure to get an answer from the worker.
 var ErrUnavailable = errors.New("tryon worker unavailable")
 
-// HTTP calls the worker at BaseURL.
+// HTTP calls the worker at BaseURL. When Token is set, each request carries
+// the Google ID token it returns for the worker's URL, which the worker checks.
 type HTTP struct {
 	BaseURL string
 	Client  *http.Client
+	Token   func(ctx context.Context, audience string) (string, error)
+}
+
+const metadataIdentity = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
+
+// NewAuthenticated is NewHTTP with this service's own identity: its ID token
+// for the worker's URL, from the metadata server.
+func NewAuthenticated(baseURL string) *HTTP {
+	h := NewHTTP(baseURL)
+	h.Token = func(ctx context.Context, audience string) (string, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, metadataIdentity+"?audience="+url.QueryEscape(audience), nil)
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Metadata-Flavor", "Google")
+		resp, err := h.Client.Do(req)
+		if err != nil {
+			return "", err
+		}
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if err != nil || resp.StatusCode != http.StatusOK {
+			return "", fmt.Errorf("metadata status %d", resp.StatusCode)
+		}
+		return strings.TrimSpace(string(raw)), nil
+	}
+	return h
 }
 
 // NewHTTP is a client with a bounded timeout.
@@ -61,6 +90,13 @@ func (h *HTTP) Fit(ctx context.Context, req FitRequest) (*FitResult, error) {
 		return nil, err
 	}
 	r.Header.Set("Content-Type", "application/json")
+	if h.Token != nil {
+		token, err := h.Token(ctx, h.BaseURL)
+		if err != nil {
+			return nil, fmt.Errorf("%w: no identity token", ErrUnavailable)
+		}
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := h.Client.Do(r)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
