@@ -178,7 +178,7 @@ type NewOrder struct {
 func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, designerCountry string, err error) {
 	err = tx.QueryRow(ctx, `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1`, postID).Scan(&postCurrency, &designerCountry)
+		WHERE p.id = $1 AND d.kind = 'designer'`, postID).Scan(&postCurrency, &designerCountry)
 	return strings.TrimSpace(postCurrency), designerCountry, translate(err)
 }
 

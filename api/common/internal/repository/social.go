@@ -54,17 +54,26 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	return &d, nil
 }
 
+// DesignerByAccount reads the account's designer profile; an organiser's
+// creator profile is not one (CreatorByUsername reads that).
 func DesignerByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.account_id = $1`, accountID))
+		WHERE d.account_id = $1 AND d.kind = 'designer'`, accountID))
 }
 
 func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.id = $1`, id))
+		WHERE d.id = $1 AND d.kind = 'designer'`, id))
 }
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
+	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
+}
+
+// CreatorByUsername reads a designer's or an organiser's creator profile, for
+// the profile page and the reels grid that show an organiser's reels under them.
+func CreatorByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
 }

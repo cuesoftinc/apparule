@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -769,5 +770,71 @@ func TestAnOrganisersClipsPostUnderTheirAccount(t *testing.T) {
 	if r2.Status != 201 || r2.json(t)["host"].(map[string]any)["is_designer"] != false ||
 		e.count(t, `SELECT count(*) FROM live_stream WHERE organiser_id = $1`, org.AccountID) != 2 {
 		t.Fatalf("second organiser show: %d %s", r2.Status, r2.Body)
+	}
+}
+
+func TestAnOrganisersCreatorProfileFailsEveryDesignerCheck(t *testing.T) {
+	e := socialSetup(t)
+	org := e.organiser(t, "orgcreator", true)
+	designer := e.designer(t, "realdesigner", true)
+	shopper := e.shopper(t, "someone")
+	var orgProfile, post string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		if orgProfile, err = repository.EnsureCreatorProfile(ctx, tx, org.AccountID); err != nil {
+			return err
+		}
+		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: orgProfile, Caption: "Opening reel", TurnaroundDays: 7}, nil)
+		return err
+	})
+	notFound := func(name string, err error) {
+		t.Helper()
+		if !errors.Is(err, repository.ErrNotFound) {
+			t.Fatalf("%s found an organiser's creator profile: %v", name, err)
+		}
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := repository.DesignerByID(ctx, tx, orgProfile)
+		notFound("DesignerByID", err)
+		_, err = repository.DesignerByUsername(ctx, tx, org.Username)
+		notFound("DesignerByUsername", err)
+		_, err = repository.DesignerByAccount(ctx, tx, org.AccountID)
+		notFound("DesignerByAccount", err)
+		_, _, err = repository.PostPricing(ctx, tx, post)
+		notFound("PostPricing", err)
+		_, err = repository.DesignerWorkspace(ctx, tx, org.AccountID)
+		notFound("DesignerWorkspace", err)
+		for name, f := range map[string]func() error{
+			"DesignerByID":       func() error { _, err := repository.DesignerByID(ctx, tx, *designer.DesignerID); return err },
+			"DesignerByUsername": func() error { _, err := repository.DesignerByUsername(ctx, tx, designer.Username); return err },
+			"DesignerByAccount":  func() error { _, err := repository.DesignerByAccount(ctx, tx, designer.AccountID); return err },
+			"CreatorByUsername":  func() error { _, err := repository.CreatorByUsername(ctx, tx, org.Username); return err },
+		} {
+			if err := f(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		return nil
+	})
+	// An organiser's profile is no designer to invite, follow or read as one, but its reels grid works.
+	host := e.organiser(t, "eventhost", true)
+	event := e.publishedEvent(t, host, e.clock.now().Add(48*time.Hour), nil)
+	for name, body := range map[string]map[string]any{"by username": {"username": org.Username}, "by id": {"designer_id": orgProfile}} {
+		if r := e.call(t, host, "POST", "/events/"+event+"/invites", body); r.Status < 400 {
+			t.Fatalf("invite %s: %d %s", name, r.Status, r.Body)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM event_invite WHERE event_id = $1`, event); n != 0 {
+		t.Fatalf("invites written: %d", n)
+	}
+	if r := e.call(t, shopper, "POST", "/follows/"+org.Username, nil); r.Status < 400 {
+		t.Fatalf("following an organiser as a designer: %d", r.Status)
+	}
+	if p := e.call(t, shopper, "GET", "/profiles/"+org.Username, nil).json(t); p["kind"] == "designer" {
+		t.Fatalf("an organiser's profile reads as a designer's: %v", p["kind"])
+	}
+	e.exec(t, `UPDATE post SET kind = 'reel', duration_ms = 20000, playback_state = 'ready' WHERE id = $1`, post)
+	if reels := e.call(t, shopper, "GET", "/profiles/"+org.Username+"/reels", nil).json(t)["items"].([]any); len(reels) != 1 {
+		t.Fatalf("the organiser's reels grid: %d", len(reels))
 	}
 }
