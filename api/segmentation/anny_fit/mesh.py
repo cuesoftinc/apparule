@@ -1,21 +1,25 @@
-"""A person's body as a .glb, fitted to their saved measurements on the Anny model (api/common asks for it by measurement set)."""
+"""A person's body as a photographic .glb: fitted to their measurements on Anny, of their own sex, in the hair and skin they chose."""
 
 import hashlib
 import json
+import tempfile
 import threading
 from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
-from anny_fit.export import glb_bytes, triangles
-
-MESH_VERSION = 1
+MESH_VERSION = 2
 CACHE_SIZE = 32
+SEXES = ("women", "men", "neutral")
+GENDER_OF = {"women": 0.95, "men": 0.05, "neutral": 0.5}
 FITTED = ("weight", "muscle", "proportions", "cupsize")
 RANGES = {"weight": (0.0, 3.0), "muscle": (0.0, 1.0), "proportions": (0.0, 1.0), "cupsize": (0.0, 1.0)}
 TORSO = ("bust", "chest")
 GIRTHS = ("bust", "waist", "hip")  # bust stands for the chest on a men's template
 MAX_EVALS = 30
+TEXTURE_SIZE = 1024
 
 
 class NotEnoughMeasures(ValueError):
@@ -34,13 +38,52 @@ def clean(measures: dict[str, float]) -> dict[str, float]:
     return out
 
 
-def sex_of(measures: dict[str, float]) -> str:
-    return "women" if "bust" in measures else "men"
+def parse_sex(value) -> str:
+    """The body's sex; a missing one is the neutral body, never a guess from which girths came."""
+    if value is None:
+        return "neutral"
+    if value not in SEXES:
+        raise ValueError(f"sex must be one of {SEXES}")
+    return value
 
 
-def mesh_key(sex: str, height_cm: float, girths: dict[str, float]) -> str:
-    """One key for one measurement set (and the fit's version): what the .glb is cached under."""
-    doc = json.dumps({"v": MESH_VERSION, "sex": sex, "height": round(float(height_cm), 1), "girths": sorted(girths.items())}, separators=(",", ":"))
+@dataclass(frozen=True)
+class Look:
+    """What the body wears: a hair style id (a wrap's too), its colour (a fabric for a wrap) and the skin tone."""
+
+    hair: str
+    hair_colour: str
+    skin_tone: str
+
+
+def default_look(sex: str) -> Look:
+    return Look({"women": "bob", "men": "low_cut"}.get(sex, "crop"), "black", "medium")
+
+
+def parse_look(doc: dict, sex: str) -> Look:
+    """The look in a request body; a field left out takes the sex's default, an unknown value is refused."""
+    from body3d.params import HAIR_COLOURS, SKIN_TONES, WRAP_COLOURS, WRAPS, hair_styles
+
+    base = default_look(sex)
+    hair = doc.get("hair", base.hair)
+    if hair not in hair_styles():
+        raise ValueError("unknown hair style")
+    colours = WRAP_COLOURS if hair in WRAPS else tuple(HAIR_COLOURS)
+    colour = doc.get("hair_colour", base.hair_colour if hair not in WRAPS else "ivory")
+    if colour not in colours:
+        colour = "ivory" if hair in WRAPS else "black"  # a colour that does not suit the style falls back to its own default
+    tone = doc.get("skin_tone", base.skin_tone)
+    if tone not in SKIN_TONES:
+        raise ValueError("unknown skin tone")
+    return Look(hair, colour, tone)
+
+
+def mesh_key(sex: str, height_cm: float, girths: dict[str, float], look: Look) -> str:
+    """One key for one measurement set, sex and look (and the fit's version): what the .glb is cached under."""
+    doc = json.dumps(
+        {"v": MESH_VERSION, "sex": sex, "height": round(float(height_cm), 1), "girths": sorted(girths.items()), "look": [look.hair, look.hair_colour, look.skin_tone]},
+        separators=(",", ":"),
+    )
     return hashlib.sha256(doc.encode()).hexdigest()[:32]
 
 
@@ -51,6 +94,7 @@ class BodyMesher:
         self._builder = builder
         self._lock = threading.Lock()
         self._cache: OrderedDict[str, bytes] = OrderedDict()
+        self._shapes: OrderedDict[str, dict[str, float]] = OrderedDict()
 
     @property
     def builder(self):
@@ -60,13 +104,14 @@ class BodyMesher:
             self._builder = BodyBuilder()
         return self._builder
 
-    def glb(self, sex: str, height_cm: float, girths: dict[str, float]) -> tuple[str, bytes]:
-        key = mesh_key(sex, height_cm, girths)
+    def glb(self, sex: str, height_cm: float, girths: dict[str, float], look: Look | None = None) -> tuple[str, bytes]:
+        look = look or default_look(sex)
+        key = mesh_key(sex, height_cm, girths, look)
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
                 return key, self._cache[key]
-            data = self._build(sex, height_cm, girths)
+            data = self._build(sex, height_cm, girths, look)
             self._cache[key] = data
             while len(self._cache) > CACHE_SIZE:
                 self._cache.popitem(last=False)
@@ -86,11 +131,20 @@ class BodyMesher:
         return {k: v * 100 * scale for k, v in (("bust", bust), ("waist", waist), ("hip", hip)) if v}
 
     def fit_shape(self, sex: str, height_cm: float, girths: dict[str, float]) -> dict[str, float]:
+        """The body's phenotype for the measurement set; a new look on the same set reuses it."""
+        key = mesh_key(sex, height_cm, girths, Look("", "", ""))
+        if key not in self._shapes:
+            self._shapes[key] = self._fit_shape(sex, height_cm, girths)
+            while len(self._shapes) > CACHE_SIZE:
+                self._shapes.popitem(last=False)
+        return self._shapes[key]
+
+    def _fit_shape(self, sex: str, height_cm: float, girths: dict[str, float]) -> dict[str, float]:
         from scipy.optimize import minimize
 
         builder = self.builder
         base = {
-            "gender": 0.95 if sex == "women" else 0.05,
+            "gender": GENDER_OF[sex],
             "age": 0.5,
             "muscle": 0.5,
             "weight": 0.6,
@@ -100,7 +154,7 @@ class BodyMesher:
             "african": 1 / 3,
             "asian": 1 / 3,
         }
-        free = [k for k in FITTED if sex == "women" or k != "cupsize"]
+        free = [k for k in FITTED if sex != "men" or k != "cupsize"]
 
         def shape_of(x) -> dict[str, float]:
             return builder.phenotype(sex, {**base, **dict(zip(free, (float(v) for v in x), strict=True))})
@@ -113,10 +167,32 @@ class BodyMesher:
         best = minimize(loss, start, method="Powell", bounds=[RANGES[k] for k in free], options={"maxfev": MAX_EVALS, "xtol": 1e-2, "ftol": 1e-2})
         return shape_of(best.x)
 
-    def _build(self, sex: str, height_cm: float, girths: dict[str, float]) -> bytes:
-        from anny_fit.tape import build_shape
+    def _build(self, sex: str, height_cm: float, girths: dict[str, float], look: Look) -> bytes:
+        from body3d.export import build_glb
+        from body3d.params import PRESETS, BodyParams
 
-        model = self.builder.model
         shape = self.fit_shape(sex, height_cm, girths)
-        body = build_shape(model, shape, height_cm / 100.0)
-        return glb_bytes(body.down_vertices, triangles(model.faces))
+        relaxed = PRESETS["amara"].expression
+        params = BodyParams(
+            name="customer",
+            gender=shape["gender"],
+            age=shape["age"],
+            weight=shape["weight"],
+            cupsize=shape["cupsize"],
+            muscle=shape["muscle"],
+            proportions=shape["proportions"],
+            african=shape["african"],
+            asian=shape["asian"],
+            caucasian=shape["caucasian"],
+            skin_tone=look.skin_tone,
+            hair=look.hair,
+            hair_colour=look.hair_colour,
+            eyebrows={"women": "eyebrow001", "men": "eyebrow002"}.get(sex, "eyebrow004"),
+            eyelashes="eyelashes01" if sex != "men" else None,
+            expression=dict(relaxed),
+        )
+        params.validate()
+        with tempfile.TemporaryDirectory(prefix="body-") as tmp:
+            path = Path(tmp) / "body.glb"
+            build_glb(params, path, height_cm=height_cm, texture_size=TEXTURE_SIZE)
+            return path.read_bytes()

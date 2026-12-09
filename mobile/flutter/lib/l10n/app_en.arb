@@ -4145,5 +4145,61 @@
   "@clientPhotoCheckSubtitleSide": {"placeholders": {"name": {"type": "String"}}},
   "clientPhotoCheckSubtitleBoth": "We couldn’t read either photo. Retake both so we can measure {name}.",
   "@clientPhotoCheckSubtitleBoth": {"placeholders": {"name": {"type": "String"}}},
-  "clientGuideStep3Title": "Set the Phone Up"
+  "clientGuideStep3Title": "Set the Phone Up",
+  "bodyLookHairstyle": "Hairstyle",
+  "bodyLookHairColour": "Hair Colour",
+  "bodyLookFabric": "Fabric",
+  "bodyLookSkinTone": "Skin Tone",
+  "bodyLookAskTone": "Pick the tone closest to yours, so your body looks like you.",
+  "bodyLookBuilding": "Building your body…",
+  "bodyLookSaveFailed": "Your look could not be saved. Try again.",
+  "bodyHairAfro": "Afro",
+  "bodyHairTwists": "Twists",
+  "bodyHairLocs": "Locs",
+  "bodyHairBraids": "Braids",
+  "bodyHairLowCut": "Low Cut",
+  "bodyHairFade": "Fade",
+  "bodyHairBald": "Bald",
+  "bodyHairStraight": "Straight",
+  "bodyHairWavy": "Wavy",
+  "bodyHairBob": "Bob",
+  "bodyHairSidePart": "Side Part",
+  "bodyHairCrop": "Crop",
+  "bodyHairHijab": "Hijab",
+  "bodyHairHeadWrap": "Head Wrap",
+  "bodyColourBlack": "Black",
+  "bodyColourDarkBrown": "Dark Brown",
+  "bodyColourBrown": "Brown",
+  "bodyColourAuburn": "Auburn",
+  "bodyColourBurgundy": "Burgundy",
+  "bodyColourBlonde": "Blonde",
+  "bodyColourGrey": "Grey",
+  "bodyColourWhite": "White",
+  "bodyColourIvory": "Ivory",
+  "bodyColourNavy": "Navy",
+  "bodyColourSage": "Sage",
+  "bodyColourTerracotta": "Terracotta",
+  "bodyColourDustyRose": "Dusty Rose",
+  "bodyToneVeryLight": "Very Light",
+  "bodyToneLight": "Light",
+  "bodyToneLightMedium": "Light Medium",
+  "bodyToneMedium": "Medium",
+  "bodyToneMediumDeep": "Medium Deep",
+  "bodyToneDeep": "Deep",
+  "bodyToneVeryDeep": "Very Deep",
+  "bodyToneEbony": "Ebony",
+  "bodyLookRowTitle": "Hair and Skin",
+  "bodyLookRowDetail": "{hair}, {tone}",
+  "@bodyLookRowDetail": {
+    "placeholders": {
+      "hair": {
+        "type": "String"
+      },
+      "tone": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyLookRowAsk": "Choose your skin tone",
+  "bodyLookSheetTitle": "Your Look"
 }

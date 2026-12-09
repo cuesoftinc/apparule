@@ -72,7 +72,6 @@ def _base_index_map() -> np.ndarray:
 def _phenotype_kwargs(params: BodyParams, height: float) -> dict[str, float]:
     kw = params.phenotype()
     kw["height"] = height
-    kw["cupsize"] = 0.5
     kw["firmness"] = 0.5
     return kw
 
