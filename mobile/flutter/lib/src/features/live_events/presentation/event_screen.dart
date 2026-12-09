@@ -363,6 +363,10 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     final open = status == EventStatus.upcoming || status == EventStatus.live;
     final editable =
         status == EventStatus.draft || status == EventStatus.upcoming;
+    // The small buttons hug their labels on the iPad; the phone keeps its
+    // drawing.
+    Widget hug(Widget button) =>
+        LiveLayout.wide(context) ? IntrinsicWidth(child: button) : button;
     final parts = <Widget>[
       if (!event.isHost && event.myInvite?.state == InviteState.pending)
         _InviteCard(
@@ -426,7 +430,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                             : _cancel(event),
                       ),
               ),
-          ],
+          ].map(hug).toList(),
         ),
     ];
     if (parts.isEmpty) return null;

@@ -239,12 +239,20 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
         tierId: tier.id,
         quantity: quantity,
       );
-      final verified = checkout.settled
-          ? await repo.verifyPayment(
-              checkout.order.id,
-              reference: checkout.order.reference,
-            )
-          : await runTicketCheckout(repo, checkout, open: widget.open);
+      final TicketVerification? verified;
+      if (!checkout.settled) {
+        verified = await runTicketCheckout(repo, checkout, open: widget.open);
+      } else if (checkout.tickets.isNotEmpty) {
+        verified = TicketVerification(
+          order: checkout.order,
+          tickets: checkout.tickets,
+        );
+      } else {
+        verified = await repo.verifyPayment(
+          checkout.order.id,
+          reference: checkout.order.reference,
+        );
+      }
       if (!mounted) return;
       ref
         ..invalidate(ticketTiersProvider(widget.event.id))

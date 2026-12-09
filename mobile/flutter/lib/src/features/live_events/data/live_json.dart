@@ -225,6 +225,9 @@ TicketCheckout ticketCheckoutFromJson(Map<String, dynamic> json) {
     provider: checkout['provider'] as String? ?? '',
     testMode: checkout['test_mode'] as bool? ?? true,
     url: checkout['url'] as String?,
+    tickets: <Ticket>[
+      for (final ticket in listOf(json['tickets'])) ticketFromJson(ticket),
+    ],
   );
 }
 
@@ -250,12 +253,12 @@ TicketSales ticketSalesFromJson(Map<String, dynamic> json) => TicketSales(
   grossMinor: (json['gross_minor'] as num?)?.toInt() ?? 0,
   currency: json['currency'] as String? ?? '',
   byTier: <TierSales>[
-    for (final tier in listOf(json['by_tier']))
+    for (final row in listOf(json['by_tier']))
       TierSales(
-        tierId: (tier['tier_id'] ?? tier['id'] ?? '') as String,
-        name: tier['name'] as String? ?? '',
-        sold: (tier['sold'] as num?)?.toInt() ?? 0,
-        grossMinor: (tier['gross_minor'] as num?)?.toInt() ?? 0,
+        tierId: mapOf(row['tier'])['id'] as String? ?? '',
+        name: mapOf(row['tier'])['name'] as String? ?? '',
+        sold: (row['sold'] as num?)?.toInt() ?? 0,
+        grossMinor: (row['gross_minor'] as num?)?.toInt() ?? 0,
       ),
   ],
 );

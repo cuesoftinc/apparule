@@ -626,6 +626,7 @@ class EventRepositoryFake implements EventRepository {
     return TicketCheckout(
       order: _orderOf(order),
       provider: 'fake',
+      tickets: List<Ticket>.of(order.tickets),
     );
   }
 

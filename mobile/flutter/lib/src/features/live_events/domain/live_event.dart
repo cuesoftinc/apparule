@@ -490,12 +490,16 @@ class TicketCheckout {
     this.provider = '',
     this.testMode = true,
     this.url,
+    this.tickets = const <Ticket>[],
   });
 
   final TicketOrder order;
   final String provider;
   final bool testMode;
   final String? url;
+
+  /// The tickets a free tier made at once; empty for a priced tier.
+  final List<Ticket> tickets;
 
   /// A free tier is paid at once and has no page to open.
   bool get settled => order.status == TicketOrderStatus.paid;

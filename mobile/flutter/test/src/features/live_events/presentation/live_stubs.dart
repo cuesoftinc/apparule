@@ -198,6 +198,9 @@ class StubLive implements LiveRepository {
 
 /// An event repository the test drives.
 class StubEvents implements EventRepository {
+  StubEvents({EventRepositoryFake? inner})
+    : inner = inner ?? EventRepositoryFake();
+
   List<Event> list = <Event>[];
   Error? listError;
   Event? one;
@@ -267,7 +270,7 @@ class StubEvents implements EventRepository {
   }
 
   /// What the tickets, invites and host calls answer: the in-memory fake.
-  final EventRepositoryFake inner = EventRepositoryFake();
+  final EventRepositoryFake inner;
   List<Event> mine = <Event>[];
   Error? mineError;
 

@@ -355,11 +355,11 @@ class _TierFormState extends State<TierForm> {
             label: l10n.ticketTierSave,
             expand: true,
             onPressed: () {
+              final name = _name.text.trim();
+              final count = int.tryParse(_quantity.text.trim());
               setState(() => _tried = true);
-              if (invalid) return;
-              Navigator.of(context).pop(
-                _Save(_name.text.trim(), _priceMinor ?? 0, quantity),
-              );
+              if (name.isEmpty || count == null || count < 1) return;
+              Navigator.of(context).pop(_Save(name, _priceMinor ?? 0, count));
             },
           ),
         if (widget.tier != null && !locked)
