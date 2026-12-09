@@ -323,6 +323,10 @@ double sheetCardWidth(Size window) {
   return math.min(540 + grow, window.width - 2 * AppSpaceTokens.s16);
 }
 
+/// The one width of the small menu cards (Repost, the chat More menu) on a
+/// medium or expanded window: the Figma Repost frame's 360.
+const double kMenuCardWidth = 360;
+
 /// The one height of the comment cards (feed and Reels) on a medium or
 /// expanded window: 553, kept clear of the keyboard and 32 at top and foot.
 double sheetCommentsHeight(Size window, double keyboard) =>

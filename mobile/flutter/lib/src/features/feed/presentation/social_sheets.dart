@@ -119,7 +119,7 @@ Future<bool> showRepostSheet(
     context,
     title: l10n.reelsRepost,
     glass: true,
-    cardWidth: 360,
+    cardWidth: kMenuCardWidth,
     compactHead: true,
     bodyPadding: EdgeInsets.zero,
     child: Builder(
