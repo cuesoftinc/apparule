@@ -1,57 +1,260 @@
 {
-  "_comment": "§6 designer cast — the four Nigerian designer personas verbatim from the web mock seed (web/src/mocks/seed.ts seedDesigners), incl. eniola.stitches (Abuja) — the non-Lagos contrast that makes explore's near-me proximity ranking visible. Avatars follow the web audit rule: each designer fronts their OWN published work (initials-only reads as broken beside the canvas); media URLs use the web /demo/* form and resolve to assets/seed/dev/demo/*.",
+  "_comment": "§6 designer cast — the C47 international set's designers (api/common/internal/localseed/spec.json): the four Nigerian designers the web mock seed carried and four more across London, Milan, Houston and Accra. Each fronts their own photograph (avatars under assets/seed/dev/social/avatars); followers_count mirrors accounts.json exactly.",
   "designers": [
     {
-      "id": "des-amara",
-      "account_id": "acc-amara",
-      "username": "amara.designs",
-      "display_name": "Amara Designs",
-      "bio": "Ankara & contemporary tailoring. Lagos. Made-to-measure only.",
-      "avatar_url": null,
+      "id": "des-adaora",
+      "account_id": "acc-adaora",
+      "username": "maisonadaora",
+      "display_name": "Maison Adaora",
+      "bio": "Bridal and eveningwear, cut and beaded by hand in Lagos. Made to measure, two fittings included.",
+      "avatar_url": "/social/avatars/maisonadaora.jpg",
       "verified": true,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" },
+      "location": {
+        "city": "Lagos",
+        "state": "Lagos",
+        "country": "NG"
+      },
       "followers_count": 8,
       "following_count": 2,
       "posts_count": 3
     },
     {
-      "id": "des-tunde",
-      "account_id": "acc-tunde",
-      "username": "tunde.o",
-      "display_name": "Tunde Okonkwo",
-      "bio": "Agbada, senator suits, and sharp menswear.",
-      "avatar_url": "/demo/outfit-w15.jpg",
+      "id": "des-iyabo",
+      "account_id": "acc-iyabo",
+      "username": "iyabo.asooke",
+      "display_name": "Iyabo Aso-Oke House",
+      "bio": "Aso-oke, adire and agbada from Ibadan. Hand-woven cloth, ceremony-ready finishing. We ship worldwide.",
+      "avatar_url": "/social/avatars/iyabo.asooke.jpg",
       "verified": true,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" },
+      "location": {
+        "city": "Ibadan",
+        "state": "Oyo",
+        "country": "NG"
+      },
       "followers_count": 4,
       "following_count": 1,
       "posts_count": 3
     },
     {
-      "id": "des-bisi",
-      "account_id": "acc-bisi",
-      "username": "maisonbisi",
-      "display_name": "Maison Bisi",
-      "bio": "Aso-oke ceremonial wear — weddings, chieftaincy, statement pieces.",
-      "avatar_url": null,
+      "id": "des-yaba",
+      "account_id": "acc-yaba",
+      "username": "yabathreadclub",
+      "display_name": "Yaba Thread Club",
+      "bio": "Streetwear from Yaba. Heavy cotton, boxy cuts, adire and ankara hits. Drops every few weeks.",
+      "avatar_url": "/social/avatars/yabathreadclub.jpg",
       "verified": true,
-      "location": { "city": "Lagos", "state": "Lagos", "country": "NG" },
+      "location": {
+        "city": "Lagos",
+        "state": "Lagos",
+        "country": "NG"
+      },
       "followers_count": 6,
       "following_count": 1,
       "posts_count": 4
     },
     {
-      "id": "des-eniola",
-      "account_id": "acc-eniola",
-      "username": "eniola.stitches",
-      "display_name": "Eniola Stitches",
-      "bio": "Bespoke womenswear from the Abuja atelier — corporate and occasion.",
-      "avatar_url": "/demo/outfit-w18.jpg",
+      "id": "des-aisha",
+      "account_id": "acc-aisha",
+      "username": "aisha.garba.atelier",
+      "display_name": "Aisha Garba Atelier",
+      "bio": "Modest wear and kaftans from Abuja. Soft fabrics, clean lines, made to your measurements.",
+      "avatar_url": "/social/avatars/aisha.garba.atelier.jpg",
       "verified": true,
-      "location": { "city": "Abuja", "state": "FCT", "country": "NG" },
+      "location": {
+        "city": "Abuja",
+        "state": "FCT",
+        "country": "NG"
+      },
       "followers_count": 1,
       "following_count": 1,
       "posts_count": 1
+    },
+    {
+      "id": "des-ifeoma",
+      "account_id": "acc-ifeoma",
+      "username": "atelier.ifeoma",
+      "display_name": "Atelier Ifeoma",
+      "bio": "Lagos-trained, London-made bridal and eveningwear. Fittings in Peckham, video fittings worldwide.",
+      "avatar_url": "/social/avatars/atelier.ifeoma.jpg",
+      "verified": true,
+      "location": {
+        "city": "London",
+        "state": "England",
+        "country": "GB"
+      },
+      "followers_count": 3,
+      "following_count": 0,
+      "posts_count": 5
+    },
+    {
+      "id": "des-marchetti",
+      "account_id": "acc-marchetti",
+      "username": "sartoria.marchetti",
+      "display_name": "Sartoria Marchetti",
+      "bio": "Sartoria milanese: giacche, abiti e cerimonia su misura. Anche per chi sposa un abito africano.",
+      "avatar_url": "/social/avatars/sartoria.marchetti.jpg",
+      "verified": true,
+      "location": {
+        "city": "Milan",
+        "state": "Lombardy",
+        "country": "IT"
+      },
+      "followers_count": 3,
+      "following_count": 0,
+      "posts_count": 5
+    },
+    {
+      "id": "des-kemi",
+      "account_id": "acc-kemi",
+      "username": "kemi.asoebi",
+      "display_name": "Kemi Aso-Ebi House",
+      "bio": "Aso-ebi and bridal for the Naija-American wedding season. Houston studio, ships across the US and home.",
+      "avatar_url": "/social/avatars/kemi.asoebi.jpg",
+      "verified": true,
+      "location": {
+        "city": "Houston",
+        "state": "Texas",
+        "country": "US"
+      },
+      "followers_count": 6,
+      "following_count": 0,
+      "posts_count": 5
+    },
+    {
+      "id": "des-kwabena",
+      "account_id": "acc-kwabena",
+      "username": "kente.kwabena",
+      "display_name": "Kwabena Kente Studio",
+      "bio": "Kente tailoring from Accra. Hand-woven strips from Bonwire, cut for modern wardrobes.",
+      "avatar_url": "/social/avatars/kente.kwabena.jpg",
+      "verified": true,
+      "location": {
+        "city": "Accra",
+        "state": "Greater Accra",
+        "country": "GH"
+      },
+      "followers_count": 6,
+      "following_count": 0,
+      "posts_count": 5
+    },
+    {
+      "id": "des-wanjiru",
+      "account_id": "acc-wanjiru",
+      "username": "wanjiru.tailoring",
+      "display_name": "Wanjiru Tailoring",
+      "bio": "Tailoring for women and men in Nairobi. Sharp shoulders, kitenge and kanga details, fittings in Westlands.",
+      "avatar_url": "/social/avatars/wanjiru.tailoring.jpg",
+      "verified": true,
+      "location": {
+        "city": "Nairobi",
+        "state": "Nairobi",
+        "country": "KE"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-thandi",
+      "account_id": "acc-thandi",
+      "username": "thandi.studio",
+      "display_name": "Thandi Nkosi Studio",
+      "bio": "Joburg tailoring and street-ready shweshwe. Made in Maboneng, shipped everywhere.",
+      "avatar_url": "/social/avatars/thandi.studio.jpg",
+      "verified": true,
+      "location": {
+        "city": "Johannesburg",
+        "state": "Gauteng",
+        "country": "ZA"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-awa",
+      "account_id": "acc-awa",
+      "username": "awa.dakar",
+      "display_name": "Awa Sarr Couture",
+      "bio": "Grands boubous, kaftans et wax, cousus à Dakar. Teranga dans chaque couture.",
+      "avatar_url": "/social/avatars/awa.dakar.jpg",
+      "verified": true,
+      "location": {
+        "city": "Dakar",
+        "state": "Dakar",
+        "country": "SN"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-salimata",
+      "account_id": "acc-salimata",
+      "username": "salimata.paris",
+      "display_name": "Salimata Paris",
+      "bio": "Robes du soir et kaftans, de Paris à Dakar. Coupe française, couleurs d’Afrique de l’Ouest.",
+      "avatar_url": "/social/avatars/salimata.paris.jpg",
+      "verified": true,
+      "location": {
+        "city": "Paris",
+        "state": "Île-de-France",
+        "country": "FR"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-noor",
+      "account_id": "acc-noor",
+      "username": "noor.dubai",
+      "display_name": "Noor Modest",
+      "bio": "Modest wear for every occasion. Abayas, kaftans and linen sets, made to measure in Dubai.",
+      "avatar_url": "/social/avatars/noor.dubai.jpg",
+      "verified": true,
+      "location": {
+        "city": "Dubai",
+        "state": "Dubai",
+        "country": "AE"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-jiwoo",
+      "account_id": "acc-jiwoo",
+      "username": "jiwoo.han.studio",
+      "display_name": "Jiwoo Han Studio",
+      "bio": "Seoul street style. Oversized shapes, layered techwear, quiet details. Small runs.",
+      "avatar_url": "/social/avatars/jiwoo.han.studio.jpg",
+      "verified": true,
+      "location": {
+        "city": "Seoul",
+        "state": "Seoul",
+        "country": "KR"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
+    },
+    {
+      "id": "des-aiko",
+      "account_id": "acc-aiko",
+      "username": "aiko.matsuda.tokyo",
+      "display_name": "Aiko Matsuda Tokyo",
+      "bio": "Kimono-inspired jackets and dresses from Tokyo, made with vintage and new Nishijin silk.",
+      "avatar_url": "/social/avatars/aiko.matsuda.tokyo.jpg",
+      "verified": true,
+      "location": {
+        "city": "Tokyo",
+        "state": "Tokyo",
+        "country": "JP"
+      },
+      "followers_count": 0,
+      "following_count": 0,
+      "posts_count": 0
     }
   ]
 }

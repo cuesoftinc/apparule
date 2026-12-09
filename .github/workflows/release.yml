@@ -27,8 +27,9 @@ env:
   SERVICES: |
     [
       {"service":"common","image":"cuesoft/apparule-api-common","context":"api/common","file":"api/common/Dockerfile","paths":["api/common"]},
+      {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
       {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
-      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"]},
+      {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]}
     ]
 
@@ -126,6 +127,7 @@ jobs:
           tags: |
             ${{ matrix.image }}:${{ needs.changes.outputs.sha }}
             ${{ matrix.image }}:latest
+          build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
@@ -136,6 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       common: ${{ steps.digests.outputs.common }}
+      moderation: ${{ steps.digests.outputs.moderation }}
       uploads: ${{ steps.digests.outputs.uploads }}
       segmentation: ${{ steps.digests.outputs.segmentation }}
       commerce: ${{ steps.digests.outputs.commerce }}
@@ -188,10 +191,12 @@ jobs:
       id-token: write # Workload Identity Federation: no JSON keys
     env:
       REGION: ${{ vars.GCP_REGION }}
-      COMMON: docker.io/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
-      UPLOADS: docker.io/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
-      SEGMENTATION: docker.io/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
-      COMMERCE: docker.io/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
+      # The project's Artifact Registry repository (cuesoft-iac gcp.artifactRegistry), copied into from Docker Hub below.
+      COMMON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
+      MODERATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-moderation@${{ needs.images.outputs.moderation }}
+      UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
+      SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
+      COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
@@ -199,36 +204,58 @@ jobs:
           sparse-checkout: .github/scripts
 
       - name: Authenticate to Google Cloud
+        id: auth
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
           project_id: ${{ vars.GCP_PROJECT_ID }}
+          token_format: access_token
 
       - name: Setup gcloud
         uses: google-github-actions/setup-gcloud@v3
 
-      # Deploy by digest, never by tag: Cloud Run pulls Docker Hub images
-      # through mirror.gcr.io, which has served stale manifests for tags and
-      # can lag a fresh digest, so each deploy retries image pull failures.
+      - name: Log in to Artifact Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Cloud Run pulls Docker Hub through mirror.gcr.io, which lags fresh digests: deploy only from the project's registry.
+      # Each tag names its commit and digest, so the registry's immutable tags are never re-pointed.
+      - name: Copy the images to Artifact Registry
+        run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
+
+      # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      # moderation before uploads: the gateway asks it before it stores anything.
+      - name: Deploy api-moderation
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-uploads
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-segmentation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-commerce
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       # Don't report success without checking the terminal state: every
       # service's latest revision must be the one serving and Ready.
       - name: Verify revisions are ready
         run: |
-          for svc in apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce; do
+          for svc in apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce; do
             ready=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestReadyRevisionName)')
             created=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestCreatedRevisionName)')
             echo "$svc: created=$created ready=$ready"
@@ -236,3 +263,25 @@ jobs:
           done
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
+
+      # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
+      - name: Record the digests staging runs
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" > staging-digests.txt
+
+      - name: Upload the digests staging runs
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-digests
+          path: staging-digests.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+      - name: Write the release version to Datadog
+        env:
+          DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
+          DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/datadog-release-version.sh created "sha-${GITHUB_SHA::7}" "$GCP_PROJECT_ID" apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce

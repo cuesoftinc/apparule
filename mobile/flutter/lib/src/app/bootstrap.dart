@@ -1,5 +1,6 @@
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
@@ -29,6 +30,7 @@ Future<void> bootstrap({
   }
   runApp(
     ProviderScope(
+      retry: appProviderRetry,
       overrides: <Override>[
         appFlavorProvider.overrideWith((ref) => flavor),
         ...overrides,

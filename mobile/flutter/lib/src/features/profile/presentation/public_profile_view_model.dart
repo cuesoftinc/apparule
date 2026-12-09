@@ -7,19 +7,30 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'public_profile_view_model.freezed.dart';
 part 'public_profile_view_model.g.dart';
 
-/// The C9 `/profile/{username}` view state — the B6 header block plus
-/// the designer's published grid (regular users carry no grid: saved is
-/// viewer-private and vaults are never public).
+/// The `/profile/{username}` view state: the header block and the
+/// looks list. Saved looks stay viewer-private and are never listed.
 @freezed
 abstract class PublicProfileState with _$PublicProfileState {
   const factory PublicProfileState({
     required PublicProfile profile,
     @Default(<Post>[]) List<Post> posts,
   }) = _PublicProfileState;
+
+  const PublicProfileState._();
+
+  /// The shortest turnaround across the designer's looks, for "Ready in N
+  /// days"; null when no look states one.
+  int? get leadDays {
+    final days = <int>[
+      for (final post in posts)
+        if (post.turnaroundDays > 0) post.turnaroundDays,
+    ];
+    return days.isEmpty ? null : days.reduce((a, b) => a < b ? a : b);
+  }
 }
 
-/// C9 other — a family over the username; follow morphs route through
-/// `FollowGraphController`, which invalidates this family.
+/// `/profile/{username}`: a family over the username; follow morphs route
+/// through `FollowGraphController`, which invalidates this family.
 @riverpod
 class PublicProfileViewModel extends _$PublicProfileViewModel {
   @override
@@ -28,9 +39,7 @@ class PublicProfileViewModel extends _$PublicProfileViewModel {
     final profile = await repository.publicProfile(username);
     return PublicProfileState(
       profile: profile,
-      posts: profile.isDesigner
-          ? await repository.postsBy(username)
-          : const <Post>[],
+      posts: await repository.postsBy(username),
     );
   }
 }

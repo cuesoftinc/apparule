@@ -21,7 +21,54 @@ const testWeb = "https://app.example.com"
 type fakeAuthService struct {
 	handoffErr error
 	revoked    []string
+	epoch      int64 // the account's current session epoch
 	challenge  string
+
+	appleIdentity *auth.AppleIdentity
+	appleErr      error
+	codeRequests  []string
+	codeSource    string
+	codeBinding   string
+	codeErr       error
+	verifyErr     error
+	verifyBinding string
+	verifyCalls   int
+	dropped       []string
+	issueErr      error
+}
+
+func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity) (string, error) {
+	f.appleIdentity = id
+	if f.appleErr != nil {
+		return "", f.appleErr
+	}
+	return uuid.NewString(), nil
+}
+
+func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, binding, source string) error {
+	f.codeRequests = append(f.codeRequests, email)
+	f.codeBinding, f.codeSource = binding, source
+	return f.codeErr
+}
+
+func (f *fakeAuthService) VerifyEmailCode(_ context.Context, _, _, binding string) (string, error) {
+	f.verifyBinding = binding
+	f.verifyCalls++
+	if f.verifyErr != nil {
+		return "", f.verifyErr
+	}
+	return "session-token", nil
+}
+
+func (f *fakeAuthService) DropAppleToken(_ context.Context, token string) {
+	f.dropped = append(f.dropped, token)
+}
+
+func (f *fakeAuthService) IssueSession(context.Context, string) (string, error) {
+	if f.issueErr != nil {
+		return "", f.issueErr
+	}
+	return "session-token", nil
 }
 
 func (f *fakeAuthService) SignInGoogle(context.Context, *auth.Identity) (string, error) {
@@ -40,9 +87,13 @@ func (f *fakeAuthService) RedeemSSOHandoff(context.Context, string, string, stri
 	return "session-token", nil
 }
 
-func (f *fakeAuthService) RevokeSession(_ context.Context, id string) error {
+func (f *fakeAuthService) RevokeSession(_ context.Context, id string, epoch int64) (bool, error) {
+	if epoch != f.epoch {
+		return false, nil
+	}
 	f.revoked = append(f.revoked, id)
-	return nil
+	f.epoch++
+	return true, nil
 }
 
 type fakeGoogle struct{}
@@ -59,9 +110,10 @@ func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 	cfg := &config.Config{WebURL: testWeb, CORSOrigins: []string{testWeb, "https://second.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	cfg.Auth = config.Auth{
 		GoogleRedirectURI: "https://api.example.com/api/v1/auth/sso/google/callback",
-		JWTSecret:         "secret", JWTAccessTTL: time.Hour,
+		JWTSecret:         "secret", JWTAccessTTL: time.Hour, EmailCodeTTL: 10 * time.Minute, EmailCodeResendGap: 30 * time.Second,
 		SessionCookieName: "sess", OAuthStateCookie: "state",
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
+		EmailVerifySourceHour: 3, EmailVerifyGlobalHour: 5,
 	}
 	return NewAuthHandler(cfg, svc, ratelimit.NewMemorySSOStore(), fakeGoogle{})
 }
@@ -301,6 +353,35 @@ func TestLogout(t *testing.T) {
 	h.Logout(rec, cross)
 	if rec.Code != http.StatusForbidden || len(svc.revoked) != 1 {
 		t.Fatalf("cross-site logout: status = %d revoked = %v", rec.Code, svc.revoked)
+	}
+}
+
+func TestLogoutWithARevokedTokenLeavesTheNewerSessionAlone(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	id := uuid.NewString()
+	logout := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.Logout(rec, req)
+		return rec
+	}
+	old, _ := auth.IssueToken("secret", time.Hour, id, "a@example.com", 0, time.Now())
+	if rec := logout(old); rec.Code != http.StatusNoContent || len(svc.revoked) != 1 || svc.epoch != 1 {
+		t.Fatalf("first logout: status = %d revoked = %v epoch = %d", rec.Code, svc.revoked, svc.epoch)
+	}
+	newer, _ := auth.IssueToken("secret", time.Hour, id, "a@example.com", 1, time.Now())
+
+	rec := logout(old)
+	if rec.Code != http.StatusNoContent || svc.epoch != 1 || len(svc.revoked) != 1 {
+		t.Fatalf("stale token logout: status = %d revoked = %v epoch = %d, want the newer session kept", rec.Code, svc.revoked, svc.epoch)
+	}
+	if c := cookieNamed(rec, "sess"); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("stale token logout left the session cookie: %+v", c)
+	}
+	if rec := logout(newer); rec.Code != http.StatusNoContent || svc.epoch != 2 {
+		t.Fatalf("newer token logout: status = %d epoch = %d", rec.Code, svc.epoch)
 	}
 }
 

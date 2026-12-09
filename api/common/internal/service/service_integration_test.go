@@ -118,6 +118,9 @@ var (
 
 func TestMain(m *testing.M) {
 	exit := m.Run()
+	if embedded == nil && templateName != "" {
+		_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+templateName+` WITH (FORCE)`)
+	}
 	if embedded != nil {
 		_ = embedded.Stop()
 	}
@@ -159,6 +162,9 @@ func superExec(ctx context.Context, stmts ...string) error {
 func buildTemplate() error {
 	ctx := context.Background()
 	superURL = os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		return fmt.Errorf("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
 	if superURL == "" {
 		port, err := freePort()
 		if err != nil {
@@ -209,11 +215,18 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	pool, err := pgxpool.New(ctx, appURL(dbName))
+	// The staging pool is one connection (pool_max_conns=1): a code path that holds a
+	// connection while it acquires another waits on itself, so the tests run on one too.
+	pool, err := pgxpool.New(ctx, appURL(dbName)+"&pool_max_conns=1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
+	t.Cleanup(func() {
+		pool.Close()
+		if embedded == nil {
+			_ = superExec(context.Background(), `DROP DATABASE IF EXISTS `+dbName+` WITH (FORCE)`)
+		}
+	})
 	db := &repository.DB{Pool: pool}
 
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
@@ -223,16 +236,24 @@ func setup(t *testing.T) *env {
 	}
 	cfg := &config.Config{UploadsURL: "/api/v1/uploads", Paystack: config.Paystack{SecretKey: paystackSecret, PublicKey: "pk_test"},
 		Limits: config.Limits{ImageMaxBytes: 10 << 20, UploadBytesDay: 100 << 20, CapturesPerMin: 10, CapturesPerDay: 100,
-			SocialPerMin: 60, CommentsPerMin: 10, RequestsPerDay: 20, OpenRequests: 10, PostsPerDay: 20,
-			ProcessingResend: time.Minute, ProcessingFail: 3 * time.Minute}}
+			SocialPerMin: 60, PublicReadsPerMin: 120, CommentsPerMin: 10, RequestsPerDay: 20, OpenRequests: 10, PostsPerDay: 20,
+			ProcessingResend: time.Minute, ProcessingFail: 3 * time.Minute, RefusalsPerHour: 5, RefusalPause: time.Hour}}
 	store := &memStore{objects: map[string][]byte{}}
 	store.probe = func(op string) {
 		if n := pool.Stat().AcquiredConns(); n != 0 {
 			t.Errorf("storage %s while %d pooled connection(s) are held (the staging pool has one)", op, n)
 		}
 	}
+	// No test reaches Paystack: a hosted page that cannot be made is skipped,
+	// and the bank list is the fixture of paystackBankList.
+	noPaystack := &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet && r.URL.Path == "/bank" {
+			return paystackBankList(r), nil
+		}
+		return nil, errors.New("Paystack is not reachable in tests")
+	})}
 	return &env{db: db, store: store, contract: contract, s: &service.Services{
-		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now}}
+		DB: db, Store: store, Tickets: ticket.NewSigner("test", key, 5*time.Minute), Config: cfg, Now: time.Now, PaystackHTTPClient: noPaystack}}
 }
 
 func (e *env) signIn(t *testing.T, uid, email string) *service.Principal {
@@ -409,7 +430,7 @@ func TestCaptureFlow(t *testing.T) {
 	e.store.objects[front], e.store.objects[side] = []byte("f"), []byte("s")
 	upload(first.JTI, map[string]any{"front": image(front), "side": image(side)})
 	readyMsgs := e.outbox(t, kafka.EventCaptureReady)
-	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 17 {
+	if len(readyMsgs) != 1 || readyMsgs[0]["attempt"].(float64) != 1 || len(readyMsgs[0]["measures"].([]any)) != 18 {
 		t.Fatalf("capture.ready: %+v", readyMsgs)
 	}
 	// Single use: a replayed upload changes nothing.
@@ -448,7 +469,7 @@ func TestCaptureFlow(t *testing.T) {
 
 	// A stale result for attempt 1 is ignored; attempt 2 measures.
 	measured := func(attempt int) map[string]any {
-		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "mediapipe_2d_v2",
+		return map[string]any{"session_id": started.ID, "attempt": attempt, "status": "measured", "method": "anny_fit_v1",
 			"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
 			"measurements": []map[string]any{{"name": "bust", "value_cm": 91.24, "confidence": 0.74}, {"name": "waist", "value_cm": 74.8, "confidence": 0.71}},
 			"meta":         map[string]any{"height_suspect": false, "ms": 1800}}
@@ -459,7 +480,7 @@ func TestCaptureFlow(t *testing.T) {
 	}
 	e.deliver(t, kafka.EventCaptureMeasured, measured(2), e.s.OnCaptureMeasured)
 	s, _ = e.s.Session(ctx, kiki, started.ID)
-	if s.Status != "pending_save" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
+	if s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("measured: %+v", s)
 	}
 	// One silent push per result: the failed check, then the measurements.
@@ -507,6 +528,65 @@ func TestCaptureFlow(t *testing.T) {
 	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf")
 	if err != nil || !strings.HasPrefix(exp.URL, "https://signed.test/apparule/test/exports/") {
 		t.Fatalf("export: %v %+v", err, exp)
+	}
+}
+
+func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
+	for _, d := range []string{"tos", "privacy"} {
+		if _, err := e.s.RecordConsent(ctx, kiki, d, "2026-07"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tmpl := "women"
+	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
+		t.Fatal(err)
+	}
+	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-unreadable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := func(jti string, poses map[string]any) {
+		e.deliver(t, kafka.EventCaptureUploaded, map[string]any{"ticket_id": jti, "account_id": kiki.AccountID,
+			"session_id": started.ID, "poses": poses}, e.s.OnCaptureUploaded)
+	}
+	front, side := "apparule/test/tmp/capture/u/1/front.jpg", "apparule/test/tmp/capture/u/1/side.jpg"
+	e.store.objects[front], e.store.objects[side] = []byte("f"), []byte("s")
+	upload(claimsOf(t, started.Upload.Ticket).JTI, map[string]any{"front": image(front), "side": image(side)})
+	e.outbox(t, kafka.EventCaptureReady)
+
+	// The estimator refuses the capture: both photos are failed, the code is not_measurable.
+	e.deliver(t, kafka.EventCaptureMeasured, map[string]any{"session_id": started.ID, "attempt": 1, "status": "failed_qc",
+		"method": "anny_fit_v1", "thresholds_version": "qc-test", "poses": map[string]string{"front": "failed", "side": "failed"},
+		"qc": map[string]string{"code": "not_measurable", "pose": "front"}}, e.s.OnCaptureMeasured)
+	s, err := e.s.Session(ctx, kiki, started.ID)
+	const want = "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background"
+	if err != nil || s.Status != "failed_qc" || s.QC == nil || s.QC.Code != "not_measurable" || s.QC.Guidance != want ||
+		s.Poses["front"] != "failed" || s.Poses["side"] != "failed" {
+		t.Fatalf("after not_measurable: %v %+v", err, s)
+	}
+
+	// Either photo can be retaken, and the other one is kept for the new attempt.
+	for _, pose := range []string{"side", "front"} {
+		retake, err := e.s.RetakeTicket(ctx, kiki, started.ID, pose)
+		if err != nil || retake.Upload.MaxFiles != 1 {
+			t.Fatalf("retake %s: %v %+v", pose, err, retake)
+		}
+	}
+	retake, err := e.s.RetakeTicket(ctx, kiki, started.ID, "front")
+	if err != nil {
+		t.Fatal(err)
+	}
+	front2 := "apparule/test/tmp/capture/u/2/front.jpg"
+	e.store.objects[front2] = []byte("f2")
+	upload(claimsOf(t, retake.Upload.Ticket).JTI, map[string]any{"front": image(front2)})
+	ready := e.outbox(t, kafka.EventCaptureReady)
+	poses := ready[0]["poses"].(map[string]any)
+	if len(ready) != 1 || ready[0]["attempt"].(float64) != 2 || poses["front"].(map[string]any)["object"].(map[string]any)["key"] != front2 ||
+		poses["side"].(map[string]any)["object"].(map[string]any)["key"] != side {
+		t.Fatalf("retake capture.ready: %+v", ready)
 	}
 }
 
@@ -635,7 +715,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 	price := int64(4_500_000)
 	post, err := e.s.CreatePost(ctx, designer, service.PostInput{Caption: "Ankara wrap gown — made to measure", StyleTags: []string{"Ankara"},
-		BasePriceCents: &price, Media: []struct {
+		Price: &service.PriceInput{AmountMinor: price, Currency: "NGN"}, Media: []struct {
 			MediaID string `json:"media_id"`
 			URL     string `json:"url"`
 			AltText string `json:"alt_text"`
@@ -655,7 +735,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if err := e.s.SetFollow(ctx, customer, designer.Username, true); err != nil {
 		t.Fatal(err)
 	}
-	feed, err := e.s.Feed(ctx, customer, "", 10)
+	feed, err := e.s.Feed(ctx, customer, "following", "", 10)
 	if err != nil || len(feed.Items) != 1 || feed.Items[0].ID != post.ID {
 		t.Fatalf("feed: %v %+v", err, feed)
 	}
@@ -678,6 +758,10 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
 		t.Fatalf("want post_unavailable, got %v", err)
 	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
+		return err
+	})
 	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
 	if err != nil || pa.KYCState != "pending" {
 		t.Fatalf("payout account: %v %+v", err, pa)
@@ -881,11 +965,11 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("delivered transition: %+v", delivered)
 	}
 	// The designer, not the customer who confirmed, hears about delivery.
-	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}); err != nil ||
+	if list, err := e.s.Notifications(ctx, designer, service.Paging{Limit: 50}, ""); err != nil ||
 		!strings.Contains(fmt.Sprint(list), "Order #"+order.OrderNumber+" was delivered; your payout is on its way") {
 		t.Fatalf("designer notifications: %v %v", err, list)
 	}
-	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}); strings.Contains(fmt.Sprint(list), "delivered") {
+	if list, _ := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, ""); strings.Contains(fmt.Sprint(list), "delivered") {
 		t.Fatalf("the customer confirmed delivery and needs no note of it: %v", list)
 	}
 
@@ -933,7 +1017,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	// Notifications reached both parties and respect the visible kinds.
-	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50})
+	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, "")
 	if err != nil || !strings.Contains(fmt.Sprint(list), "Payment received") {
 		t.Fatalf("customer notifications: %v %v", err, list)
 	}

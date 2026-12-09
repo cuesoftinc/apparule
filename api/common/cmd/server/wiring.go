@@ -1,0 +1,176 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"slices"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/router"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
+)
+
+// publishInterval is how often a publisher that loops (CPU always allocated) flushes.
+const publishInterval = time.Second
+
+// lane is a Kafka consumer as the server runs it: kafka.Consumer.
+type lane interface {
+	Drain(ctx context.Context, budget time.Duration) (bool, error)
+	Running() bool
+	Run(ctx context.Context) error
+}
+
+// publisher is the outbox publisher as the server runs it: outbox.Publisher.
+type publisher interface {
+	Flush(ctx context.Context) (int, error)
+	Run(ctx context.Context)
+}
+
+// jobSource builds the scheduler's jobs: app.App.
+type jobSource interface {
+	Jobs(withMigrate bool, settle func(context.Context)) map[string]func(context.Context) error
+}
+
+// pinger answers whether the database is reachable: repository.DB.
+type pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// settleWiring is what run builds around the settle: the publisher that wakes the consumers of what it
+// publishes, the dispatcher behind it, the settle itself, the two HTTP entry points that run it, and the
+// readiness, flush and loops that depend on where the server runs.
+type settleWiring struct {
+	// onRequest is true where CPU is allocated only while a request runs: nothing runs between requests, so
+	// the publisher and the consumers work inside a request or a settle.
+	onRequest  bool
+	publisher  publisher
+	lanes      []lane
+	db         pinger
+	dispatcher *wake.Dispatcher
+	settle     settler
+	jobs       *handler.Jobs
+	settles    *handler.Settle
+}
+
+// settleParts are the things the settle is wired from; newSettleWiring fills them with the app's own.
+type settleParts struct {
+	cfg       *config.Config
+	publisher publisher
+	// setWake gives the publisher the hook that wakes the consumers of what it publishes.
+	setWake  func(func(ctx context.Context, events []string))
+	ledger   wake.Ledger
+	verifier handler.Verifier
+	lanes    []lane
+	app      jobSource
+	db       pinger
+}
+
+// newSettleWiring wires the settle from the config and the app's own parts.
+func newSettleWiring(cfg *config.Config, db *repository.DB, producer outbox.Sender, lanes []lane, app jobSource) *settleWiring {
+	p := &outbox.Publisher{DB: db, Producer: producer, Interval: publishInterval}
+	return assembleSettle(settleParts{
+		cfg: cfg, publisher: p, setWake: func(f func(context.Context, []string)) { p.Wake = f },
+		ledger: outbox.Ledger{DB: db}, verifier: handler.NewGoogleVerifier(), lanes: lanes, app: app, db: db,
+	})
+}
+
+func assembleSettle(in settleParts) *settleWiring {
+	cfg := in.cfg
+	wakeFor := func(event string) string {
+		if event == kafka.EventCaptureReady {
+			return cfg.Wake.Segmentation
+		}
+		return cfg.Wake.Commerce // every other request goes to commerce
+	}
+	w := &settleWiring{onRequest: cfg.OnCloudRun, publisher: in.publisher, lanes: in.lanes, db: in.db}
+	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor}
+	w.settle = wireSettle(w.onRequest, in.setWake, w.dispatcher, drainAll(in.lanes), in.publisher.Flush)
+	w.jobs = &handler.Jobs{
+		Run: in.app.Jobs(false, func(ctx context.Context) {
+			if !w.settle.run(ctx) {
+				slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")
+			}
+		}),
+		Verifier: in.verifier, Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail,
+		Deadline: jobDeadline,
+	}
+	w.settles = &handler.Settle{
+		Run: w.settle.run, Verifier: in.verifier, Audience: cfg.SchedulerAudience,
+		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...),
+	}
+	return w
+}
+
+// drainAll drains every lane in parallel, each for the whole budget, and answers whether all caught up.
+func drainAll(lanes []lane) func(context.Context, time.Duration) bool {
+	return func(ctx context.Context, budget time.Duration) bool {
+		caughtUp := make([]bool, len(lanes))
+		var dg errgroup.Group
+		for i, c := range lanes {
+			dg.Go(func() error {
+				ok, err := c.Drain(ctx, budget)
+				if err != nil {
+					slog.WarnContext(ctx, "consumer not caught up; the next pass continues", "step", "settle", "error", err)
+				}
+				caughtUp[i] = ok
+				return nil
+			})
+		}
+		_ = dg.Wait()
+		return !slices.Contains(caughtUp, false)
+	}
+}
+
+// ready is the readiness check: the database answers and, where the consumers run between requests, they run.
+func (w *settleWiring) ready(ctx context.Context) error {
+	if err := w.db.Ping(ctx); err != nil {
+		return err
+	}
+	if w.onRequest {
+		return nil // consumers run inside a settle, not between requests
+	}
+	for _, c := range w.lanes {
+		if !c.Running() {
+			return errors.New("consumer stopped")
+		}
+	}
+	return nil
+}
+
+// flushOutbox publishes the outbox, for a request that is about to answer.
+func (w *settleWiring) flushOutbox(ctx context.Context) {
+	if _, err := w.publisher.Flush(ctx); err != nil {
+		slog.WarnContext(ctx, "outbox flush failed; the next pass retries", "step", "outbox", "error", err)
+	}
+}
+
+// handler is the HTTP API: the router with the jobs, the settle and the readiness behind it, and, where CPU
+// is allocated only during a request, the outbox published before every response.
+func (w *settleWiring) handler(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string) http.Handler {
+	api := router.New(h, sso, auth, corsOrigins, w.ready, w.jobs, w.settles)
+	if w.onRequest {
+		api = flushBeforeResponse(api, w.flushOutbox)
+	}
+	return api
+}
+
+// start runs, where CPU is always allocated, the publisher loop and every consumer; elsewhere nothing runs
+// between requests.
+func (w *settleWiring) start(ctx context.Context, g *errgroup.Group) {
+	if w.onRequest {
+		return
+	}
+	g.Go(func() error { w.publisher.Run(ctx); return nil })
+	for _, c := range w.lanes {
+		g.Go(func() error { return c.Run(ctx) })
+	}
+}

@@ -1,7 +1,7 @@
 "use client";
 
 // /auth/callback: the API redirects here with a one-time handoff code after
-// Google sign-in. The code is redeemed once with this tab's verifier, the
+// Google or Apple sign-in. The code is redeemed once with this tab's verifier, the
 // query string is stripped before anything else runs, and the account is
 // loaded through the auth context before routing into the app.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,23 +9,32 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { readCallbackContract } from "@/auth/callback-contract";
-import { getSsoCompletionErrorMessage } from "@/auth/oauth-errors";
+import {
+  getSsoCompletionErrorMessage,
+  getSsoRestartErrorMessage,
+} from "@/auth/oauth-errors";
 import {
   clearSsoClientState,
   exchangeSsoSelectedChannel,
+  readSsoProvider,
   selectSsoExchangeChannel,
-  startGoogleSso,
+  startSso,
   type SsoExchangeChannel,
+  type SsoProvider,
 } from "@/auth/sso";
 import { ApiError } from "@/lib/api";
 import { Spinner } from "@/components/ui/Spinner";
+import {
+  clearReturnPath,
+  DEFAULT_RETURN_PATH,
+  readReturnPath,
+} from "@/lib/return-path";
 
 const CONTRACT_ERROR =
   "This sign-in response is invalid or no longer supported. Please start sign-in again.";
 const CLEANUP_ERROR =
   "This browser could not secure the sign-in callback. Close this tab and try again.";
 const ACCOUNT_ERROR = "Sign-in completed, but Apparule could not be reached.";
-const RESTART_ERROR = "Google sign-in could not restart. Please try again.";
 
 type Recovery =
   { kind: "exchange"; selected: SsoExchangeChannel } | { kind: "restart" };
@@ -35,6 +44,8 @@ export default function AuthCallbackPage() {
   const { completeSignIn } = useAuth();
   const startedRef = useRef(false);
   const recoveryRef = useRef<Recovery>({ kind: "restart" });
+  const providerRef = useRef<SsoProvider>("google");
+  const returnRef = useRef<string>(DEFAULT_RETURN_PATH);
   const [error, setError] = useState<string | null>(null);
   const [retryLabel, setRetryLabel] = useState("Start sign-in again");
 
@@ -61,13 +72,14 @@ export default function AuthCallbackPage() {
           });
           return;
         }
-        router.replace("/dashboard");
+        clearReturnPath();
+        router.replace(returnRef.current);
       } catch (reason) {
         const retryable =
           (reason instanceof ApiError && reason.status >= 500) ||
           reason instanceof TypeError;
         showError(
-          getSsoCompletionErrorMessage(reason),
+          getSsoCompletionErrorMessage(reason, providerRef.current),
           retryable ? "Retry completion" : "Start sign-in again",
           retryable ? { kind: "exchange", selected } : { kind: "restart" },
         );
@@ -81,6 +93,8 @@ export default function AuthCallbackPage() {
     startedRef.current = true;
 
     queueMicrotask(() => {
+      providerRef.current = readSsoProvider();
+      returnRef.current = readReturnPath();
       const { hash, search, pathname } = window.location;
       try {
         window.history.replaceState(window.history.state, "", pathname);
@@ -89,7 +103,7 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      const contract = readCallbackContract(search, hash);
+      const contract = readCallbackContract(search, hash, providerRef.current);
       if (contract.kind === "invalid") {
         showError(CONTRACT_ERROR, "Start sign-in again", { kind: "restart" });
         return;
@@ -117,8 +131,11 @@ export default function AuthCallbackPage() {
       void exchangeAndEnter(recovery.selected);
       return;
     }
-    startGoogleSso().catch(() => {
-      showError(RESTART_ERROR, "Start sign-in again", { kind: "restart" });
+    const provider = providerRef.current;
+    startSso(provider).catch(() => {
+      showError(getSsoRestartErrorMessage(provider), "Start sign-in again", {
+        kind: "restart",
+      });
     });
   };
 

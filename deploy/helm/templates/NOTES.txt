@@ -5,5 +5,22 @@ Services:
   - {{ $name }} (ClusterIP :{{ $svc.port }})
 {{- end }}
 
+{{- with .Values.services.common }}
+{{- $hops := toString (index (.env | default dict) "TRUSTED_PROXY_HOPS") }}
+{{- if and (ne $hops "0") (not $.Values.ingress.enabled) }}
+
+WARNING: common trusts {{ $hops }} proxy hop(s) in X-Forwarded-For, but ingress is off.
+If nothing in front of common adds that header, a caller can write its own and
+pick its own per-source sign-in limit. Set services.common.env.TRUSTED_PROXY_HOPS
+to the number of proxies that really sit in front (0 for none).
+{{- end }}
+{{- if and (eq $hops "0") $.Values.ingress.enabled }}
+
+WARNING: common trusts 0 proxy hops, but ingress is on. Every caller then looks
+like the ingress and shares one per-source sign-in limit (20 code requests an
+hour for the whole deployment). Set services.common.env.TRUSTED_PROXY_HOPS to 1.
+{{- end }}
+{{- end }}
+
 Port-forward the web UI:
   kubectl -n {{ .Release.Namespace }} port-forward svc/web 3000:3000

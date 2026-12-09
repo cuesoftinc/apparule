@@ -216,8 +216,8 @@ return $default(_that.profile,_that.posts);case _:
 /// @nodoc
 
 
-class _PublicProfileState implements PublicProfileState {
-  const _PublicProfileState({required this.profile,  List<Post> posts = const <Post>[]}): _posts = posts;
+class _PublicProfileState extends PublicProfileState {
+  const _PublicProfileState({required this.profile,  List<Post> posts = const <Post>[]}): _posts = posts,super._();
   
 
 @override final  PublicProfile profile;

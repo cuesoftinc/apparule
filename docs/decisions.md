@@ -71,7 +71,7 @@ a later re-architecture decision made with real demand data.
 **Recommendation ⭐:** report post/user, block user, designer-verification
 badge, and a minimal admin moderation queue (hide post, suspend account) are
 **launch-blocking for the social phase** — UGC without them doesn't go public.
-Automated media moderation deferred.
+Automated media moderation was deferred here and is now the upload gate (A-12).
 
 ☑ Ratified
 
@@ -105,8 +105,8 @@ user's choice.
 
 **Recommendation ⭐:** adopt the field list collected from a practicing
 Nigerian tailor as the canonical MANUAL measurement vocabulary, split into
-two per-customer templates, **women** (17 measures) and **men** (14; 7
-shared), selected by a new `CUSTOMER.measurement_template` field
+two per-customer templates, **women** (18 measures; `hip` added 2026-12-03,
+C24) and **men** (14; 8 shared), selected by a new `CUSTOMER.measurement_template` field
 (`women | men`, nullable): the manual sheet interposes a one-time chooser
 when unset and persists the answer, editable in profile settings. The
 canonical field lists + advisory ranges live in flows/vault.md §2.
@@ -138,6 +138,22 @@ make-me-this-style requests. Body data NEVER rides a share by default:
 the post option is a deliberate per-share choice, unchecked every time.
 
 ☑ Ratified 2026-07-31
+
+## A-12 · Upload gate: nothing is stored before it is checked
+
+**Recommendation ⭐:** every post photo or video and every thread attachment
+is judged before it is stored: fashion and safety for posts, products, shows
+and videos, safety only for avatars and attachments; the two measurement
+photos are skipped. A refusal is a plain reason, never a silent drop; an
+**unsure** photo (never a clear refusal) can be sent to staff with **Ask for
+Review**, once, within 7 days, and staff approve or dismiss it in the existing
+moderation queue. The gate fails closed (a slow or absent gate is a 503, never
+an allow). It is a separate Python service (`api/moderation`) with the model
+behind one seam; the model is SigLIP2 with Falconsai and SigLIP2 safety
+checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-gate.md#7-the-model)).
+[flows/upload-gate.md](flows/upload-gate.md)
+
+☑ Ratified as ruling C25 (3 Dec 2026)
 
 ## System design (S-1 … S-15)
 
@@ -175,21 +191,29 @@ gateway answers `503` with `Retry-After` while the bus is away.
 ## Cross-cutting (shared with sibling products)
 
 - **X-1 Central account service / identity (RATIFIED)**: sign-in is
-  **Google-only and runs inside `api/common`**: the API drives the Google
-  OAuth code flow with PKCE, upserts the account by Google subject
-  (`google_sub`), hands the browser a one-time code, and signs its own
-  session JWT (HS256, `JWT_SECRET`, lifetime `JWT_ACCESS_TTL`) plus a sealed
-  session cookie (`SESSION_SECRET`, `SESSION_COOKIE_NAME`). No third-party
-  identity platform sits between Google and the API. A central account
-  service is not built yet, so each app replicates the sign-in screens
-  **in-app** (own UI per its design system); a central facade can front the
-  same sign-in later without contract changes, and the in-app screens then
-  become optional, not obsolete. **HARDENED 2026-07-16: Google sign-in is the
-  ONLY method, with no username/password signup or login, product-wide.**
-  The API has no password or email endpoint and rejects a Google account
-  without a verified email; the UI ships exactly one auth CTA. Full
-  contract: [flows/auth.md](flows/auth.md). Environment and secrets live in
-  your secrets manager. ☑
+  **passwordless and runs inside `api/common`**: Google, Sign in with Apple,
+  or a six-digit code emailed to the address. The API drives the Google and
+  Apple OAuth code flows (PKCE, state, nonce), upserts the account by provider
+  subject (`google_sub`, `apple_sub`), links a returning person by verified
+  email (never by Apple's private-relay address; only a verified, non-relay
+  Apple email is stored, and one address names at most one account), hands
+  the browser a one-time code, and signs its own session JWT (HS256, `JWT_SECRET`, lifetime
+  `JWT_ACCESS_TTL`) plus a sealed session cookie (`SESSION_SECRET`,
+  `SESSION_COOKIE_NAME`). An emailed code proves the address the same way and
+  returns the same session. No third-party identity platform sits between the
+  provider and the API. A central account service is not built yet, so each app
+  replicates the sign-in screens **in-app** (own UI per its design system); a
+  central facade can front the same sign-in later without contract changes, and
+  the in-app screens then become optional, not obsolete. **Product-wide: no
+  username/password signup or login.** The API has no password endpoint and
+  rejects a Google account without a verified email (an Apple ID that shares
+  none is keyed on `apple_sub` alone); both deployments
+  (`apparule.cuesoft.io` and `apparule.com`) ship the same build and the same
+  sign-in options. Deleting the account in app starts a 30-day grace that any
+  sign-in cancels; the final retention sweep revokes the Apple authorization
+  before it deletes [Decided 2026-12-03, matches the "30 days to change your
+  mind" copy]. Full contract: [flows/auth.md](flows/auth.md). Environment and
+  secrets live in your secrets manager. ☑
 - **X-2 Docs platform**: GitBook org with **one space per product**,
   Git-synced from each repo's `docs/`; API refs rendered by **Scalar** from
   OpenAPI, embedded in each docs space. ☑
@@ -218,17 +242,16 @@ gateway answers `503` with `Retry-After` while the bus is away.
   `<project-id>` (per-product prefixes `apparule/<env>/…`) for capture
   media, exports, and artifacts. Self-host compose keeps its bundled
   stores. ☑
-- **X-6 Environments & deploy gating (RATIFIED 2026-07-16, deliberate
-  deviation from the norm)**: `stg` = **sandbox** and is the ONLY
-  environment — no production deployment exists for these products. Secrets
-  live in your secrets manager. Because these repos are **open-source**,
-  merge-to-main must NOT deploy: main-merge runs build+test only. **Deploys
-  happen exclusively on tag creation (`v*`)**, treated as production-grade:
-  a GitHub tag ruleset restricts `v*` creation to owner-level access, and the
-  deploy workflow additionally runs in a protected GitHub environment. ☑
-  **Revised 2026-10-27:** "Deploy on merge to main". A merge to
-  `main` that touches `api/**` deploys the API services to the sandbox; no
-  `v*` tags, since the open-source products cut no releases yet.
+- **X-6 Environments & deploy gating (RATIFIED 2026-07-16, revised
+  2026-10-27 and 2026-12-08)**: two environments, secrets in your secrets
+  manager. **Staging** (`stg`, the sandbox): "Deploy on merge to main", a
+  merge to `main` that touches `api/**` deploys the API services; the
+  `Sandbox` GitHub environment holds the deploy identity. **Production**
+  (`prd`, project `apparule-website`, owner 2026-12-08: "I said you can
+  proceed with the production setup"): only a published GitHub release of a
+  tag `vX.Y.Z` on `main` deploys, through `release-production.yml` in the
+  protected `Production` environment, promoting the digests staging already
+  deployed; CI itself never deploys. ☑
 - **X-7 Transactional email (RATIFIED 2026-07-16)**: **Brevo REST
   API** for all product email (alert emails, money-event receipts, purge
   confirmations…) — `BREVO_API_KEY`, `BREVO_FROM_EMAIL`,
@@ -261,9 +284,9 @@ gateway answers `503` with `Retry-After` while the bus is away.
   OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS,
   OTEL_RESOURCE_ATTRIBUTES. ☑
 - **X-10 Identity, profile & KYC tiers (RATIFIED 2026-07-16)**: layered on
-  X-1 — Google-only sign-in stays the sole credential; tiers add profile data and
-  verification, never alternative logins. **Tier 0 — Google identity** (all
-  products): Google subject (`google_sub`) + Google-verified email; grants all read/basic use.
+  X-1 — passwordless sign-in stays the only credential; tiers add profile data and
+  verification, never alternative logins. **Tier 0 — verified identity** (all
+  products): a provider subject (`google_sub` or `apple_sub`) or a code-verified email, plus a verified email; grants all read/basic use.
   **Tier 1, self-attested profile & location** (captured in product
   profile/settings; sensitive PII, never logged): apparule = bio + profile
   location {city, state, country} powering proximity-ranked designer
@@ -327,8 +350,8 @@ gateway answers `503` with `Retry-After` while the bus is away.
   and the legacy `provider ^6.0.5` package is superseded outright, not
   bridged; **go_router + go_router_builder** typed routes accepted **in
   maintenance mode** (first-party; revisit only on a successor package),
-  `StatefulShellRoute` driving the Home·Explore·➕·Orders·Profile tab
-  shell (pages.md Part C) with one top-level auth `redirect` off the
+  `StatefulShellRoute` driving the tab shell (pages.md Part C: built
+  Home·Explore·➕·Orders·Profile, target Home·Reels·Messages·Discover·You, C43) with one top-level auth `redirect` off the
   session provider. ☑
 - **M-3 Legacy auth retirement, X-1 execution via the quarantine
   pattern (RATIFIED 2026-07-21, revised same day)**:
@@ -452,11 +475,11 @@ gateway answers `503` with `Retry-After` while the bus is away.
   (already the web idiom; C15 mobile uses the device picker) — no live
   camera enters the composer. api.md is unchanged beyond M-10: the
   endpoint takes two images regardless of source. ☑
-- **M-13 Mobile sign-in rides the API's Google SSO handoff (RATIFIED
-  2026-10-28: one sign-in method across
-  every client)**: the app opens the API's Google sign-in in a browser tab, the
+- **M-13 Mobile sign-in rides the API's SSO handoff (RATIFIED
+  2026-10-28: the same sign-in methods across
+  every client)**: the app opens the API's Google or Apple sign-in in a browser tab, the
   API hands back to `apparule://app`, and the app exchanges the handoff
   (PKCE verifier) for a session token sent as Bearer. Firebase Auth is
   retired on mobile (`firebase_auth` and `google_sign_in` removed);
   `firebase_core` stays for push. Brings mobile in line with X-1's API-driven
-  sign-in. ☑
+  sign-in; the emailed code is two API calls with no browser tab. Apple shows on iOS and web. ☑

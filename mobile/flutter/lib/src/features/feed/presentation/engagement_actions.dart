@@ -2,7 +2,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -15,11 +15,11 @@ part 'engagement_actions.g.dart';
 /// outside this façade is banned.
 ///
 /// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
@@ -50,6 +50,19 @@ class EngagementActions extends _$EngagementActions {
     final updated = await ref.read(postRepositoryProvider).toggleSave(postId);
     _fanOut(postId);
     return updated;
+  }
+
+  /// Repost toggle.
+  Future<Post> toggleRepost(String postId) async {
+    final updated = await ref.read(postRepositoryProvider).toggleRepost(postId);
+    _fanOut(postId);
+    return updated;
+  }
+
+  /// One more share of the post, counted when the share sheet sends or copies.
+  Future<void> countShare(String postId) async {
+    await ref.read(postRepositoryProvider).countShare(postId);
+    _fanOut(postId);
   }
 
   /// MI-18 comment post — the count echoes into C2's "View all N
@@ -84,15 +97,21 @@ class EngagementActions extends _$EngagementActions {
           snapshotSessionId: snapshotSessionId,
         );
     ref
-      ..invalidate(homeFeedViewModelProvider)
+      ..invalidate(homeFeedListProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(profileViewModelProvider);
     return post;
   }
 
+  /// Send a photo the upload gate was unsure about to our team
+  /// (docs/flows/upload-gate.md). Nothing derived from the post corpus
+  /// changes, so nothing re-derives.
+  Future<void> askForReview(String appealToken) =>
+      ref.read(postRepositoryProvider).askForReview(appealToken);
+
   void _fanOut(String postId) {
     ref
-      ..invalidate(homeFeedViewModelProvider)
+      ..invalidate(homeFeedListProvider)
       ..invalidate(postDetailViewModelProvider(postId))
       ..invalidate(profileViewModelProvider);
   }

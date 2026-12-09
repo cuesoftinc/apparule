@@ -1,0 +1,227 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/chip_row.dart';
+import 'package:apparule/src/core/ui/event_card.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Events (Figma 419:11939): All, This Week and one chip per city; the next
+/// event large with its RSVP pills, then the rest as rows. Hosts see Host.
+class EventsScreen extends ConsumerStatefulWidget {
+  const EventsScreen({super.key});
+
+  @override
+  ConsumerState<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends ConsumerState<EventsScreen> {
+  /// 0 is All, 1 is This Week, then one index per city.
+  int _filter = 0;
+  final Map<String, Event> _updated = <String, Event>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final events = ref.watch(eventsListProvider);
+    final viewer = ref.watch(signedInViewerProvider).value;
+    return LivePage(
+      title: l10n.eventsTitle,
+      trailing: viewer != null && viewer.canHostEvents
+          ? AppHeaderAction(
+              label: l10n.eventsHost,
+              onPressed: () =>
+                  unawaited(const EventCreateRoute().push<void>(context)),
+            )
+          : null,
+      body: switch (events) {
+        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
+          icon: AppIcons.calendar,
+          title: l10n.eventsEmptyTitle,
+          body: l10n.eventsEmptyBody,
+          actionLabel: l10n.eventsEmptyAction,
+          onAction: () =>
+              unawaited(const FashionWeeksRoute().push<void>(context)),
+        ),
+        AsyncValue(:final value?) => _list(context, value),
+        AsyncError() => LiveLoadFailed(
+          title: l10n.eventsErrorTitle,
+          onRetry: () => ref.invalidate(eventsListProvider),
+        ),
+        _ => const _EventsSkeleton(),
+      },
+    );
+  }
+
+  Widget _list(BuildContext context, List<Event> all) {
+    final l10n = context.l10n;
+    final cities = <String>{
+      for (final e in all)
+        if (e.city.isNotEmpty) e.city,
+    }.toList()..sort();
+    final index = _filter.clamp(0, cities.length + 1);
+    final now = ref.watch(clockProvider)();
+    final events = <Event>[
+      for (final raw in all)
+        if (_matches(_updated[raw.id] ?? raw, index, cities, now))
+          _updated[raw.id] ?? raw,
+    ];
+    final chips = ChipRow.filter(
+      labels: <String>[l10n.eventsFilterAll, l10n.eventsFilterWeek, ...cities],
+      selected: <int>{index},
+      onToggle: (i) => setState(() => _filter = i),
+    );
+    if (events.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          chips,
+          Expanded(
+            child: LiveStateView.empty(
+              icon: AppIcons.calendar,
+              title: l10n.eventsNoMatchTitle,
+              body: l10n.eventsNoMatchBody,
+              actionLabel: l10n.eventsNoMatchAction,
+              onAction: () => setState(() => _filter = 0),
+            ),
+          ),
+        ],
+      );
+    }
+    final first = events.first;
+    return ListView(
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
+      children: <Widget>[
+        chips,
+        const SizedBox(height: AppSpaceTokens.s12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: EventCard(
+            title: first.title,
+            month: liveMonth(first.startsAt),
+            day: '${first.startsAt.day}',
+            meta:
+                '${first.place} · ${liveDay(first.startsAt)}, '
+                '${liveTime(first.startsAt).replaceAll(':00', '')}',
+            goingLabel: l10n.eventsGoing('${first.going}'),
+            cover: livePicture(first.coverAsset),
+            trailing: first.status == EventStatus.upcoming
+                ? RsvpControl(
+                    value: rsvpToControl(first.rsvp),
+                    onChanged: (v) => _rsvp(first, rsvpFromControl(v)),
+                  )
+                : null,
+            onPressed: () =>
+                unawaited(EventRoute(id: first.id).push<void>(context)),
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        for (final e in events.skip(1))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            child: EventRowCard(event: e),
+          ),
+      ],
+    );
+  }
+
+  bool _matches(Event e, int index, List<String> cities, DateTime now) {
+    if (index == 0) return true;
+    if (index == 1) {
+      return !e.startsAt.isBefore(now) &&
+          e.startsAt.isBefore(now.add(const Duration(days: 7)));
+    }
+    return e.city == cities[index - 2];
+  }
+
+  Future<void> _rsvp(Event event, Rsvp value) async {
+    final before = _updated[event.id];
+    setState(() => _updated[event.id] = event.copyWith(rsvp: value));
+    await runAction(
+      context,
+      () async {
+        final saved = await ref
+            .read(eventRepositoryProvider)
+            .rsvp(event.id, value);
+        if (mounted) setState(() => _updated[event.id] = saved);
+        ref.invalidate(eventDetailProvider(event.id));
+      },
+      rollback: () {
+        if (!mounted) return;
+        setState(() {
+          if (before == null) {
+            _updated.remove(event.id);
+          } else {
+            _updated[event.id] = before;
+          }
+        });
+      },
+    );
+  }
+}
+
+class _EventsSkeleton extends StatelessWidget {
+  const _EventsSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    children: <Widget>[
+      const Row(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          LiveBar(width: 44, height: 40, radius: 20),
+          LiveBar(width: 92, height: 40, radius: 20),
+          LiveBar(width: 92, height: 40, radius: 20),
+        ],
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      LayoutBuilder(
+        builder: (context, box) =>
+            LiveBar(width: box.maxWidth, height: 190, radius: 16),
+      ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      const LiveBar(width: 200, height: 18),
+      const SizedBox(height: AppSpaceTokens.s8),
+      const LiveBar(width: 120, height: 14),
+      const SizedBox(height: AppSpaceTokens.s24),
+      for (var i = 0; i < 4; i++)
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+          child: Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              LiveBar(width: 56, height: 56, radius: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  LiveBar(width: 220, height: 14),
+                  LiveBar(width: 140, height: 12),
+                ],
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}

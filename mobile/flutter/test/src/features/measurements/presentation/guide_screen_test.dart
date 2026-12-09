@@ -20,6 +20,7 @@ void main() {
   }) async {
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -50,12 +51,19 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Get ready'), findsOneWidget);
+    expect(find.text('Get Ready'), findsOneWidget);
     expect(stepOf(tester), GuideStep.ready);
+    // The clothing rule the upload gate's safety check enforces.
+    expect(
+      find.text(
+        'Keep your clothes on — a photo that shows nudity can’t be used.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Set your phone up'), findsOneWidget);
+    expect(find.text('Set Your Phone Up'), findsOneWidget);
     expect(stepOf(tester), GuideStep.setup);
     // The NEW canvas lighting bullet — teaches the poor_lighting/blurry
     // QC checks before the camera opens (529:8935).
@@ -68,13 +76,13 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Strike the pose'), findsOneWidget);
+    expect(find.text('Strike the Pose'), findsOneWidget);
     expect(stepOf(tester), GuideStep.poseFront);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     // The side pose is the LAST step (540:9172 — M-10 two-pose canon).
-    expect(find.text('Turn to the side'), findsOneWidget);
+    expect(find.text('Turn to the Side'), findsOneWidget);
     expect(stepOf(tester), GuideStep.poseSide);
     expect(
       find.text('Turn right 90 degrees — your side to the camera.'),
@@ -85,7 +93,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
-    expect(find.text('Start capture'), findsOneWidget);
+    expect(find.text('Start Capture'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
   });
 
@@ -98,7 +106,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('Start capture'));
+    await tester.tap(find.text('Start Capture'));
     // The replacement opens on the viewfinder — pump past the camera
     // init microtask AND the route transition (MI-12 pulses forever;
     // never settle).

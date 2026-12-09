@@ -76,6 +76,7 @@ class RequestViewModel extends _$RequestViewModel {
             ],
           ),
           delivery: delivery,
+          sessionId: session.id,
           notes: notes,
           budgetCents: budgetCents,
           targetDate: targetDate,

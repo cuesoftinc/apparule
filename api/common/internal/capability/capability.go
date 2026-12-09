@@ -1,0 +1,161 @@
+// Package capability says which optional parts of the platform this
+// deployment runs, derived once from configuration and never from a client
+// claim. A part that is not deployed answers with the typed error from
+// service.CapabilityUnavailable instead of hanging or failing with a 500. The
+// one client input is StoreHeader, and it can only turn buying promotion off.
+package capability
+
+import "strings"
+
+// Name is a capability's stable wire name.
+type Name string
+
+const (
+	UploadsImages Name = "uploads_images"
+	UploadsVideo  Name = "uploads_video"
+	Reels         Name = "reels"
+	Live          Name = "live"
+	AdsMedia      Name = "ads_media"
+	Realtime      Name = "realtime"
+	BuyPromotion  Name = "buy_promotion"
+	// TryOnRender is a look's draped render (GET /posts/{id}/try-on
+	// render_url) and BodyViews the rendered views of a person's own body;
+	// no service stores either yet, so both are off on every deployment.
+	TryOnRender Name = "try_on_render"
+	BodyViews   Name = "body_views"
+)
+
+// StoreHeader names the app store a native build was published through
+// (app_store or play); a browser sends none.
+const StoreHeader = "X-Apparule-Store"
+
+// Report is GET /api/v1/capabilities: booleans only, no settings.
+type Report struct {
+	UploadsImages bool `json:"uploads_images"`
+	UploadsVideo  bool `json:"uploads_video"`
+	Reels         bool `json:"reels"`
+	Live          bool `json:"live"`
+	AdsMedia      bool `json:"ads_media"`
+	Realtime      bool `json:"realtime"`
+	BuyPromotion  bool `json:"buy_promotion"`
+	TryOnRender   bool `json:"try_on_render"`
+	BodyViews     bool `json:"body_views"`
+}
+
+// All is every capability on: tests, fakes and a stack that runs everything.
+func All() Report {
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true}
+}
+
+// Has reports whether n is on.
+func (r Report) Has(n Name) bool {
+	switch n {
+	case UploadsImages:
+		return r.UploadsImages
+	case UploadsVideo:
+		return r.UploadsVideo
+	case Reels:
+		return r.Reels
+	case Live:
+		return r.Live
+	case AdsMedia:
+		return r.AdsMedia
+	case Realtime:
+		return r.Realtime
+	case BuyPromotion:
+		return r.BuyPromotion
+	case TryOnRender:
+		return r.TryOnRender
+	case BodyViews:
+		return r.BodyViews
+	}
+	return false
+}
+
+// Message is the plain sentence a client may show when n is off.
+func (n Name) Message() string {
+	switch n {
+	case UploadsImages:
+		return "Photo uploads aren't available on this site yet"
+	case UploadsVideo:
+		return "Video uploads aren't available on this site yet"
+	case Reels:
+		return "Reels aren't available on this site yet"
+	case Live:
+		return "Live isn't available on this site yet"
+	case AdsMedia:
+		return "Ad creatives aren't available on this site yet"
+	case Realtime:
+		return "Live updates aren't available on this site yet"
+	case BuyPromotion:
+		return "Buying promotion isn't available here"
+	case TryOnRender:
+		return "Try-on renders aren't available on this site yet"
+	case BodyViews:
+		return "3D body views aren't available on this site yet"
+	}
+	return "This isn't available on this site yet"
+}
+
+// Settings are the deployment switches a Report derives from.
+type Settings struct {
+	// ModerationURL is api/moderation. Every upload, measurement photos
+	// included, passes its gate (ruling C25) and an ad is never approved unchecked, so
+	// without it nothing is stored and nothing is submitted: the gate never
+	// fails open.
+	ModerationURL string
+	// VideoUploads is false where the uploads service cannot re-encode clips.
+	VideoUploads bool
+	// Transcoder names the adapter api/media runs (ffmpeg or gcp); empty means
+	// api/media is not deployed and a Reel would wait for a transcode that
+	// never comes.
+	Transcoder string
+	// LiveProvider names the live channel provider (mediamtx or gcp); empty
+	// means no provider answers live.requested.
+	LiveProvider string
+	// RealtimeURL is the public wss URL of api/realtime.
+	RealtimeURL string
+}
+
+// From derives the report.
+func From(s Settings) Report {
+	images := strings.TrimSpace(s.ModerationURL) != ""
+	video := images && s.VideoUploads
+	return Report{
+		UploadsImages: images,
+		UploadsVideo:  video,
+		Reels:         video && Switched(s.Transcoder),
+		Live:          Switched(s.LiveProvider),
+		AdsMedia:      images,
+		Realtime:      strings.TrimSpace(s.RealtimeURL) != "",
+		// A boost is an ad, so it is bought only where ads are checked.
+		BuyPromotion: images,
+	}
+}
+
+// ForStore is r as a build published through store sees it: an app store
+// requires its own billing for a digital feature bought in an app, so buying
+// promotion stays on there only when sellIn lists that store
+// (PROMOTION_PURCHASE_STORES). An empty store is a browser and changes nothing.
+func (r Report) ForStore(store string, sellIn []string) Report {
+	store = strings.ToLower(strings.TrimSpace(store))
+	if store == "" {
+		return r
+	}
+	for _, s := range sellIn {
+		if strings.ToLower(strings.TrimSpace(s)) == store {
+			return r
+		}
+	}
+	r.BuyPromotion = false
+	return r
+}
+
+// Switched reads an adapter setting: empty, none, off and false mean off.
+func Switched(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", "none", "off", "false":
+		return false
+	}
+	return true
+}

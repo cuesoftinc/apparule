@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/ads.spend_batch.schema.json",
+  "title": "apparule.ads.spend_batch",
+  "description": "common (counters_flush) -> commerce, on cuelabs.requests. A campaign's durable impression totals since it started, read from flushed ad_rollup rows. The totals are cumulative, so a replayed or duplicated batch recognises nothing twice: commerce moves floor(impressions x cpm / 1000) per placement minus what it already recognised, from ad_escrow to ad_revenue, never past the budget (D76, D80). Key: campaign id. The request_id is the ad_spend_batch row id.",
+  "type": "object",
+  "required": ["batch_id", "campaign_id", "currency", "impressions"],
+  "additionalProperties": false,
+  "properties": {
+    "batch_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "campaign_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "currency": { "$ref": "defs.schema.json#/$defs/currency_code" },
+    "impressions": {
+      "type": "object",
+      "required": ["feed", "story"],
+      "additionalProperties": false,
+      "properties": {
+        "feed": { "type": "integer", "minimum": 0 },
+        "story": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "budget_minor": { "type": "integer", "minimum": 1, "description": "The budget paid so far, so commerce never recognises more than was paid." },
+    "cpm_minor": {
+      "type": "object",
+      "description": "The prices frozen at approval; commerce uses its own copy and treats a mismatch as a reconciliation mismatch.",
+      "additionalProperties": false,
+      "properties": {
+        "feed": { "type": "integer", "minimum": 1 },
+        "story": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

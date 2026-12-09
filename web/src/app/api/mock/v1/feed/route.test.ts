@@ -1,11 +1,16 @@
 // Route-handler contract: envelope shapes + pagination over the mock store.
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetStore } from "@/mocks/store";
 import { GET as getFeed } from "./route";
 import { GET as getPost } from "../posts/[id]/route";
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_TEST_MODE", "true");
   resetStore();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("GET /api/mock/v1/feed", () => {

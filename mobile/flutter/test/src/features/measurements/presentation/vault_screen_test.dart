@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/measurement_card.dart';
+import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -12,19 +15,17 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-// Test harness overrides the platform interface directly without adding it
-// as an explicit top-level pubspec dependency.
-// ignore: depend_on_referenced_packages
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/notched.dart';
 
-/// C7 over the seeded fake (canvas 173:698): the MI-11 freshness-ring
-/// header with the Retake capture-options sheet, one MeasurementCard per
-/// METRIC (latest value + sparkline history, tap → history sheet with
-/// per-session delete), and the consent note with the B4 rights links.
+/// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
+/// eyebrow and read-out, one Measurement Row per METRIC (tap opens the
+/// history sheet with per-session delete, a row's measure corrects the latest
+/// value), the consent note with the B4 rights links, and Retake and Share.
 void main() {
   final fakeShare = _FakeSharePlatform();
   late SharePlatform originalPlatform;
@@ -53,6 +54,7 @@ void main() {
     addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -63,35 +65,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders the freshness header and one card per metric with '
+  testWidgets('renders the freshness read-out and one row per metric with '
       'the latest value', (tester) async {
     await bootToVault(tester);
 
-    // Newest seeded session is the 12-day scan → fresh header.
-    expect(find.text('Measured 12 days ago'), findsOneWidget);
-    expect(find.text('Up to date · 17 measurements'), findsOneWidget);
+    // Newest seeded session is the 12-day scan: fresh read-out.
+    expect(find.text('Measured 12 Days Ago'), findsOneWidget);
+    expect(find.text('Your Measurements'), findsOneWidget);
+    expect(find.text('Up to Date'), findsOneWidget);
+    expect(
+      find.text('Last measured 12 days ago · 17 measurements'),
+      findsOneWidget,
+    );
     expect(find.text('Retake'), findsOneWidget);
 
-    // Metric-centric: one card per A-10 women-template field — the grid
-    // virtualizes, so the leading cards + the derived header count (17,
-    // asserted above) stand in for an exact widget count.
-    expect(find.byType(MeasurementCard, skipOffstage: false), findsWidgets);
+    // Metric-centric: one row per A-10 women-template field.
+    expect(find.byType(AppMeasurementRow, skipOffstage: false), findsWidgets);
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('Bust'), findsOneWidget);
 
-    // Latest values lead their cards (42.5 cm canonical → inches
-    // display by default, A-9); the 0.68 waist renders its
-    // low-confidence chip (web-parity numbers).
+    // Latest values lead their rows (42.5 cm canonical, inches by default,
+    // A-9); the 0.68 waist reads as Verify.
     expect(find.text('16.7 in'), findsOneWidget);
-    expect(
-      find.text('Low confidence · 0.68', skipOffstage: false),
-      findsOneWidget,
-    );
+    expect(find.bySemanticsLabel(RegExp(r', Verify$')), findsOneWidget);
 
-    // Consent note + the B4 rights links — below the 17-card grid now,
-    // so bring them into the built viewport first.
     await tester.scrollUntilVisible(
-      find.text('Download my data'),
+      find.text('Download My Data'),
       400,
       scrollable: find.byType(Scrollable).first,
     );
@@ -102,8 +101,52 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Download my data'), findsOneWidget);
-    expect(find.text('Delete all measurements'), findsOneWidget);
+    expect(find.text('Download My Data'), findsOneWidget);
+    expect(find.text('Delete All Measurements'), findsOneWidget);
+  });
+
+  testWidgets('an unsaved capture shows its chip above Retake, and takes no '
+      'room when there is none', (tester) async {
+    await bootToVault(tester);
+    final slot = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_UnsavedCapture',
+    );
+    final retake = find.text('Retake');
+    expect(find.text('1 unsaved capture'), findsNothing);
+    expect(tester.getSize(slot).height, 0);
+    final resting = tester.getRect(retake).top;
+    final restingButton = tester.getRect(
+      find.ancestor(of: retake, matching: find.byType(Button)),
+    );
+    expect(tester.getRect(slot).bottom, restingButton.top);
+
+    final drafts = ProviderScope.containerOf(
+      tester.element(slot),
+    ).read(captureDraftStoreProvider);
+    await drafts.write(
+      CaptureDraft(
+        front: Uint8List.fromList(<int>[1]),
+        side: Uint8List.fromList(<int>[2]),
+        heightCm: 170,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final chip = tester.getRect(
+      find.ancestor(
+        of: find.text('1 unsaved capture'),
+        matching: find.byType(AppChip),
+      ),
+    );
+    final button = tester.getRect(
+      find.ancestor(of: retake, matching: find.byType(Button)),
+    );
+    expect(tester.getRect(retake).top, resting);
+    expect(button.top - chip.bottom, 12);
+
+    await drafts.clear();
+    await tester.pumpAndSettle();
+    expect(find.text('1 unsaved capture'), findsNothing);
+    expect(tester.getSize(slot).height, 0);
   });
 
   testWidgets('Retake opens the capture-options sheet; the camera card '
@@ -113,7 +156,7 @@ void main() {
     await tester.tap(find.text('Retake'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Retake your measurements'), findsOneWidget);
+    expect(find.text('Retake Your Measurements'), findsOneWidget);
     expect(find.byType(CaptureOptionCard), findsNWidgets(2));
 
     await tester.tap(find.text('Use your camera'));
@@ -133,25 +176,23 @@ void main() {
     expect(find.byType(ManualEntryScreen), findsOneWidget);
   });
 
-  testWidgets('tapping a card opens its history sheet; deleting a session '
-      're-derives the vault with the "Session deleted" toast (D48)', (
-    tester,
-  ) async {
+  testWidgets('deleting a session re-derives the vault with the "Session '
+      'deleted" toast (D48)', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
-    // All three seeded sessions carry a shoulder value.
-    expect(find.text('Shoulder history'), findsOneWidget);
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(3));
+    // All three seeded sessions are listed.
+    expect(find.text('Session History'), findsOneWidget);
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
 
     // Delete the newest (42.5 cm / 16.7 in) session → the card
     // re-derives to the manual session's 42.2 cm (16.6 in) and the
     // header ages to the 58-day manual.
-    await tester.tap(find.bySemanticsLabel('Delete session').first);
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(2));
     expect(find.text('Session deleted'), findsOneWidget);
 
     // Dismiss the sheet via its barrier.
@@ -160,8 +201,49 @@ void main() {
 
     expect(find.text('16.6 in'), findsOneWidget);
     expect(find.text('16.7 in'), findsNothing);
-    expect(find.text('Measured 58 days ago'), findsOneWidget);
-    expect(find.text('Aging · 17 measurements'), findsOneWidget);
+    expect(find.text('Measured 58 Days Ago'), findsOneWidget);
+    expect(find.text('Aging'), findsOneWidget);
+    expect(
+      find.text('Last measured 58 days ago · 17 measurements'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('History lists every session, newest first, with export and '
+      'delete', (tester) async {
+    await bootToVault(tester);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session History'), findsOneWidget);
+    expect(find.bySemanticsLabel('Export Session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
+
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(2));
+    expect(find.text('Session deleted'), findsOneWidget);
+  });
+
+  testWidgets('a row opens its measure to correct the latest value through '
+      'the repository, and the history sparkline rides the sheet', (
+    tester,
+  ) async {
+    await bootToVault(tester);
+
+    expect(find.text('16.7 in'), findsOneWidget);
+    await tester.tap(find.text('Shoulder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+
+    await tester.enterText(find.bySemanticsLabel('Shoulder value'), '17');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('16.7 in'), findsNothing);
+    expect(find.text('17.0 in'), findsOneWidget);
   });
 
   testWidgets('a failed delete rolls back with the shared toast, never '
@@ -169,32 +251,32 @@ void main() {
     final repository = MeasurementRepositoryFake();
     await bootToVault(tester, measurementRepository: repository);
 
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
     repository.failNext = Exception('server 500');
-    await tester.tap(find.bySemanticsLabel('Delete session').first);
+    await tester.tap(find.bySemanticsLabel('Delete Session').first);
     await tester.pumpAndSettle();
 
     // The row stays and the failure toasts.
-    expect(find.bySemanticsLabel('Delete session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Delete Session'), findsNWidgets(3));
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
   });
 
   testWidgets('per-session export sheet offers PDF and CSV; the share sheet '
       'receives the file (PLAT-004, F2-9, #387)', (tester) async {
     await bootToVault(tester);
-    await tester.tap(find.text('Shoulder'));
+    await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('Export session'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Export Session'), findsNWidgets(3));
 
     // Tap export on the first session -> opens export sheet
-    await tester.tap(find.bySemanticsLabel('Export session').first);
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
     await tester.pumpAndSettle();
 
     // Export sheet offers PDF and CSV
-    expect(find.text('Export session'), findsWidgets);
+    expect(find.text('Export Session'), findsWidgets);
     expect(find.text('PDF'), findsOneWidget);
     expect(find.text('CSV'), findsOneWidget);
 
@@ -214,7 +296,7 @@ void main() {
     expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
 
     // The history sheet is still open — tap export again to test CSV
-    await tester.tap(find.bySemanticsLabel('Export session').first);
+    await tester.tap(find.bySemanticsLabel('Export Session').first);
     await tester.pumpAndSettle();
 
     expect(find.text('CSV'), findsOneWidget);
@@ -227,10 +309,7 @@ void main() {
     final csvFile = fakeShare.lastParams!.files!.first;
     expect(csvFile.mimeType, 'text/csv');
     final csvContent = await csvFile.readAsString();
-    expect(
-      csvContent,
-      startsWith('Measurement,Inches,Centimetres'),
-    );
+    expect(csvContent, startsWith('Measurement,Inches,Centimetres'));
     expect(csvContent, contains('Shoulder,16.7 in,42.5 cm'));
   });
 
@@ -241,7 +320,7 @@ void main() {
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Share measurements'), findsOneWidget);
+    expect(find.text('Share Measurements'), findsOneWidget);
     expect(find.text('Text message (WhatsApp, SMS)'), findsOneWidget);
     expect(find.text('PDF'), findsOneWidget);
     expect(find.text('CSV'), findsOneWidget);
@@ -271,15 +350,18 @@ void main() {
     );
 
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('No measurements yet'), findsOneWidget);
     expect(
-      find.text('No measurements yet — take your first scan'),
+      find.text(
+        'Take your first scan and your measurements will show up here.',
+      ),
       findsOneWidget,
     );
     // Canvas 212:5925: the capture options live behind the CTA, not
     // above the empty state.
     expect(find.byType(CaptureOptionCard), findsNothing);
 
-    await tester.tap(find.text('Take measurement'));
+    await tester.tap(find.text('Take Measurements'));
     await tester.pumpAndSettle();
     expect(find.byType(CaptureOptionCard), findsNWidgets(2));
 
@@ -294,10 +376,7 @@ void main() {
     await bootToVault(tester, measurementRepository: repository);
     repository.healed = true;
 
-    expect(
-      find.text("The vault couldn't load — try again"),
-      findsOneWidget,
-    );
+    expect(find.text('The vault couldn’t load — try again'), findsOneWidget);
     expect(find.textContaining('Exception'), findsNothing);
 
     await tester.tap(find.text('Retry'));

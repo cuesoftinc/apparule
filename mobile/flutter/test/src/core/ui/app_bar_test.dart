@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,12 +8,15 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('AppTopBar', () {
-    testWidgets('root paints the title with no back control', (tester) async {
+    testWidgets('root paints the wordmark with no back control', (
+      tester,
+    ) async {
       await tester.pumpApp(
         const Scaffold(appBar: AppTopBar(title: 'Apparule')),
       );
 
-      expect(find.text('Apparule'), findsOneWidget);
+      final wordmark = tester.widget<BrandWordmark>(find.byType(BrandWordmark));
+      expect(wordmark.semanticsLabel, 'Apparule');
       expect(find.bySemanticsLabel('Back'), findsNothing);
     });
 
@@ -55,7 +60,7 @@ void main() {
     });
 
     testWidgets('sub titles center on the BAR, not the leftover flow space '
-        '(centered title)', (tester) async {
+        '(iOS centered title)', (tester) async {
       // Back present, no trailing — the old in-flow layout grew the title
       // into the hidden-trailing space and skewed it right.
       await tester.pumpApp(
@@ -64,6 +69,7 @@ void main() {
             kind: AppTopBarKind.sub,
             title: 'Vault',
             onBack: () {},
+            platform: AppPlatform.ios,
           ),
         ),
       );
@@ -81,6 +87,7 @@ void main() {
             kind: AppTopBarKind.sub,
             title: 'Ankara maxi skirt with structured waistband and train',
             onBack: () {},
+            platform: AppPlatform.ios,
           ),
         ),
       );
@@ -92,13 +99,29 @@ void main() {
       final back = tester.getRect(find.bySemanticsLabel('Back'));
 
       // Still truly centered…
-      expect(
-        title.center.dx,
-        moreOrLessEquals(bar.center.dx, epsilon: 1),
-      );
+      expect(title.center.dx, moreOrLessEquals(bar.center.dx, epsilon: 1));
       // …and clear of the leading slot (padding = max slot width keeps
       // the ellipsis symmetric instead of running under a slot).
       expect(title.left, greaterThanOrEqualTo(back.right - 1));
+    });
+
+    testWidgets('Android sub title is centred on the bar like iOS', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        Scaffold(
+          appBar: AppTopBar(
+            kind: AppTopBarKind.sub,
+            title: 'Vault',
+            onBack: () {},
+            platform: AppPlatform.android,
+          ),
+        ),
+      );
+
+      final bar = tester.getRect(find.byType(AppTopBar));
+      final title = tester.getRect(find.text('Vault'));
+      expect(title.center.dx, moreOrLessEquals(bar.center.dx, epsilon: 1));
     });
   });
 }

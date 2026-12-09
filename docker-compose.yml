@@ -40,7 +40,11 @@ services:
     ports:
       - "9094:9094"
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1",
+        ]
       interval: 10s
       timeout: 10s
       retries: 12
@@ -97,7 +101,37 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3000/api/v1/auth/sso/google/callback}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-}
+      APPLE_BUNDLE_IDS: ${APPLE_BUNDLE_IDS:-}
+      APPLE_AUTH_BASE_URL: ${APPLE_AUTH_BASE_URL:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME:-Apparule}
+      # Off unless .env sets it: a stack that logs sign-in codes is local only.
+      MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
+      # The store review sign-in, off unless .env sets both (flows/auth.md).
+      REVIEW_SIGNIN_EMAIL: ${REVIEW_SIGNIN_EMAIL:-}
+      REVIEW_SIGNIN_CODE: ${REVIEW_SIGNIN_CODE:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      # Proxies in front of common, so the sign-in limits read the real caller.
+      # 0 here: this stack has no proxy and its callers are one machine (every
+      # web caller reaches common as the web container; an app on the API port
+      # is read by its own address). Behind a proxy or ingress set the real count
+      # in .env, or every caller shares one limit (the server warns at start when
+      # it is unset). CLIENT_ADDRESS_SECRET is for Cloud Run and not set here.
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-0}
+      # Proof that a sign-in code request is from a person or the genuine app, off
+      # for this local stack (docs/setup.md has the modes).
+      TURNSTILE_MODE: ${TURNSTILE_MODE:-off}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      PLAY_INTEGRITY_MODE: ${PLAY_INTEGRITY_MODE:-off}
+      PLAY_INTEGRITY_SERVICE_ACCOUNT: ${PLAY_INTEGRITY_SERVICE_ACCOUNT:-}
+      APP_ATTEST_MODE: ${APP_ATTEST_MODE:-off}
+      APP_ATTEST_APP_ID: ${APP_ATTEST_APP_ID:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-24h}
@@ -123,6 +157,22 @@ services:
       PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
       PAYSTACK_PUBLIC_KEY: ${PAYSTACK_PUBLIC_KEY:-}
       PAYMENT_VERIFICATION_BATCH_SIZE: ${PAYMENT_VERIFICATION_BATCH_SIZE:-25}
+      # Ads (flows/ads.md): the currencies Paystack takes (the rest are Stripe's), Stripe's key once the owner has one, and the text policy.
+      PAYSTACK_CURRENCIES: ${PAYSTACK_CURRENCIES:-NGN,GHS,KES,ZAR,XOF,USD}
+      STRIPE_PUBLIC_KEY: ${STRIPE_PUBLIC_KEY:-}
+      # Stripe hosted Checkout for the other currencies: a test key from Stripe, or the local emulator below
+      # (STRIPE_API_BASE=http://stripe-emulator:8091 with any sk_test_ key and the matching webhook secret).
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_API_BASE: ${STRIPE_API_BASE:-}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://apparule.cuesoft.io}
+      MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      # Which optional parts this stack runs (GET /api/v1/capabilities): clips
+      # (the same value on uploads), the api/media adapter and the live provider
+      # below. Empty TRANSCODER or LIVE_PROVIDER turns Reels or live off.
+      VIDEO_UPLOADS_ENABLED: ${VIDEO_UPLOADS_ENABLED:-true}
+      TRANSCODER: ${TRANSCODER:-ffmpeg}
+      LIVE_PROVIDER: ${LIVE_PROVIDER:-mediamtx}
       # No WAKE_* here: everything always runs, so the publisher and the
       # consumers loop; settles exist only for request-based CPU (S-14).
     depends_on:
@@ -141,11 +191,19 @@ services:
       # Repo-root context: the image copies api/common/contract's schemas.
       context: .
       dockerfile: api/segmentation/Dockerfile
+      args:
+        WITH_ANNY: ${SEGMENTATION_WITH_ANNY:-false}
     image: cuesoft/apparule-api-segmentation:latest
     ports:
       - "8081:8081"
+    # The host's trained Anny fit (ANNY_FIT_MODELS_DIR) is mounted over the pinned files the Anny image carries.
+    volumes:
+      - ${ANNY_FIT_MODELS_DIR:-${HOME}/work/apparule-ml/models/anny_fit_v1_r3}:/models/anny_fit_v1_r3:ro
     environment:
       PORT: "8081"
+      # mediapipe_2d_v2, or anny_fit_v1 with SEGMENTATION_WITH_ANNY=true (`make up-measure`).
+      MEASURE_METHOD: ${MEASURE_METHOD:-mediapipe_2d_v2}
+      ANNY_FIT_MODELS: /models/anny_fit_v1_r3
       KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
       KAFKA_USERNAME: ${KAFKA_USERNAME:-}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
@@ -162,17 +220,94 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # The upload gate's classifier (ruling C25). Locally it runs the
+  # deterministic fake (TEST_MODE) in a light image; `make up-moderation-model`
+  # builds the image with the real model (CLASSIFIER=classifier.siglip:create,
+  # MODERATION_TEST_MODE=false, MODERATION_WITH_MODEL=true).
+  moderation:
+    build:
+      context: .
+      dockerfile: api/moderation/Dockerfile
+      args:
+        WITH_MODEL: ${MODERATION_WITH_MODEL:-false}
+    image: cuesoft/apparule-api-moderation:latest
+    ports:
+      - "8084:8084"
+    environment:
+      PORT: "8084"
+      CLASSIFIER: ${CLASSIFIER:-fake}
+      TEST_MODE: ${MODERATION_TEST_MODE:-true}
+      FASHION_ALLOW_MIN: ${FASHION_ALLOW_MIN:-0.70}
+      FASHION_REFUSE_MAX: ${FASHION_REFUSE_MAX:-0.30}
+      UNSAFE_REFUSE_MIN: ${UNSAFE_REFUSE_MIN:-0.35}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(''http://127.0.0.1:8084/ready'').status==200 else 1)"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
   uploads:
     build:
       context: .
       dockerfile: api/uploads/Dockerfile
     image: cuesoft/apparule-api-uploads:latest
+    # The video sandbox (bubblewrap, api/uploads/src/video/sandbox.ts) needs the
+    # seccomp profile (Docker's default plus clone, unshare, mount, pivot_root and
+    # umount2: scripts/seccomp-profile.py), no capabilities and no privilege gain.
+    # On a Linux host with AppArmor start with UPLOADS_APPARMOR=unconfined.
+    security_opt:
+      - seccomp=./deploy/helm/files/seccomp/apparule-uploads-bwrap.json
+      - no-new-privileges:true
+      - apparmor=${UPLOADS_APPARMOR:-docker-default}
+    cap_drop:
+      - ALL
     ports:
       - "8082:8082"
     environment:
       PORT: "8082"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       UPLOAD_TICKET_PUBLIC_KEYS: ${UPLOAD_TICKET_PUBLIC_KEYS:?set UPLOAD_TICKET_PUBLIC_KEYS in .env}
+      MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      VIDEO_UPLOADS_ENABLED: ${VIDEO_UPLOADS_ENABLED:-true}
+      MODERATION_TIMEOUT_MS: ${MODERATION_TIMEOUT_MS:-10000}
+      MODERATION_VIDEO_TIMEOUT_MS: ${MODERATION_VIDEO_TIMEOUT_MS:-105000}
+      REVIEW_RETENTION_HOURS: ${REVIEW_RETENTION_HOURS:-168}
+      KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+      KAFKA_USERNAME: ${KAFKA_USERNAME:-}
+      KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
+      KAFKA_SSL_CA: ${KAFKA_SSL_CA:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-apparule-local}
+      STORAGE_PREFIX: ${STORAGE_PREFIX:-apparule/local}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-seaweedfs:8333}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-minioadmin}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
+      STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+    depends_on:
+      common:
+        condition: service_healthy
+      moderation:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Transcodes uploaded clips into an HLS ladder and a poster with ffmpeg (ruling
+  # C66's local path); the cloud edition answers the same events with the Google
+  # Transcoder API.
+  media:
+    build:
+      context: .
+      dockerfile: api/media/Dockerfile
+    image: cuesoft/apparule-api-media:latest
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: "8085"
       KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
       KAFKA_USERNAME: ${KAFKA_USERNAME:-}
       KAFKA_PASSWORD: ${KAFKA_PASSWORD:-}
@@ -210,7 +345,12 @@ services:
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
       # Empty = notify-only (self-host without payments, §10.2).
-      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      # commerce alone talks to Paystack's emulator locally (bank resolve, payouts, refunds);
+      # common stays without a Paystack key so orders and ads pay through Stripe.
+      PAYSTACK_SECRET_KEY: ${COMMERCE_PAYSTACK_SECRET_KEY:-${PAYSTACK_SECRET_KEY:-}}
+      PAYSTACK_BASE_URL: ${PAYSTACK_BASE_URL:-https://api.paystack.co}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_BASE_URL: ${STRIPE_API_BASE:-https://api.stripe.com}
       GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
@@ -232,11 +372,110 @@ services:
         i=0
         while true; do
           ./jobs captures
-          [ $$((i % 5)) -eq 0 ] && ./jobs payments
-          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile
+          ./jobs ads_flush
+          ./jobs live_reaper
+          ./jobs media
+          ./jobs stories
+          [ $$((i % 5)) -eq 0 ] && ./jobs payments && ./jobs ads_schedule
+          [ $$((i % 5)) -eq 0 ] && ./jobs event_reminders
+          [ $$((i % 60)) -eq 0 ] && ./jobs orders && ./jobs reconcile && ./jobs parent_consent
           [ $$((i % 1440)) -eq 0 ] && ./jobs retention
           i=$$((i + 1)); sleep 60
         done
+    depends_on:
+      common:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Live video locally (C66): MediaMTX takes the host's RTMP or WHIP stream and
+  # serves HLS; liveprovider answers live.requested and checks every publish
+  # and read against the stream's key. Cloud uses the Google Live Stream API.
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    environment:
+      MTX_API: "yes"
+      MTX_APIADDRESS: ":9997"
+      MTX_RTMPADDRESS: ":1935"
+      MTX_HLSADDRESS: ":8888"
+      MTX_HLSALLOWORIGINS: "*"
+      MTX_HLSVARIANT: mpegts
+      MTX_HLSSEGMENTDURATION: 1s
+      MTX_HLSALWAYSREMUX: "yes"
+      MTX_WEBRTCADDRESS: ":8889"
+      MTX_WEBRTCADDITIONALHOSTS: ${LIVE_PUBLIC_HOST:-localhost}
+      MTX_RTSP: "no"
+      MTX_SRT: "no"
+      MTX_AUTHMETHOD: http
+      MTX_AUTHHTTPADDRESS: http://liveprovider:8090/auth
+      MTX_AUTHHTTPEXCLUDE: ""
+      # One fMP4 file per stream (the cap is 4 hours), which liveprovider
+      # stores as the replay; MediaMTX drops its copy after 6 hours.
+      MTX_PATHDEFAULTS_RECORD: "yes"
+      MTX_PATHDEFAULTS_RECORDPATH: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f%z
+      MTX_PATHDEFAULTS_RECORDFORMAT: fmp4
+      MTX_PATHDEFAULTS_RECORDSEGMENTDURATION: 5h
+      MTX_PATHDEFAULTS_RECORDDELETEAFTER: 6h
+    volumes:
+      - apparule-live-recordings:/recordings
+    ports:
+      - "1935:1935"
+      - "8888:8888"
+      - "8889:8889"
+      - "8189:8189/udp"
+    depends_on:
+      liveprovider:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Stripe's hosted Checkout for the local stack (no Stripe key here): the
+  # pay page opens on the phone at STRIPE_EMULATOR_URL and posts the signed
+  # webhook to common. Start with `make up-stripe-emulator`.
+  # Paystack's payout, refund and bank-resolve calls for the local stack (no Paystack key here).
+  paystack-emulator:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./paystackemulator"]
+    profiles: ["stripe-emulator"]
+    environment:
+      PORT: "8092"
+    restart: unless-stopped
+
+  stripe-emulator:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./stripeemulator"]
+    profiles: ["stripe-emulator"]
+    environment:
+      PORT: "8091"
+      PUBLIC_URL: ${STRIPE_EMULATOR_URL:-http://localhost:8091}
+      WEBHOOK_URL: http://common:8080/webhooks/payments
+      WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local}
+    ports:
+      - "8091:8091"
+    depends_on:
+      common:
+        condition: service_healthy
+    restart: unless-stopped
+
+  liveprovider:
+    image: cuesoft/apparule-api-common:latest
+    pull_policy: never
+    entrypoint: ["./liveprovider"]
+    environment:
+      <<: *common-env
+      LIVE_PUBLIC_HOST: ${LIVE_PUBLIC_HOST:-localhost}
+      LIVE_RTMP_PORT: "1935"
+      LIVE_HLS_PORT: "8888"
+      MEDIAMTX_API: http://mediamtx:9997
+      LIVE_RECORDINGS_DIR: /recordings
+    volumes:
+      - apparule-live-recordings:/recordings:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
     depends_on:
       common:
         condition: service_healthy
@@ -249,6 +488,12 @@ services:
       # /docs/api); pruned by web/Dockerfile.dockerignore.
       context: .
       dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        # The local stack is the open-source edition: the landing plus the open-source sections.
+        NEXT_PUBLIC_EDITION: ${NEXT_PUBLIC_EDITION:-open-source}
+        # The public origin of this deployment; unset takes the edition's own host.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
     ports:
       - "3000:3000"
     environment:
@@ -265,3 +510,4 @@ services:
 volumes:
   apparule-postgres:
   apparule-objects:
+  apparule-live-recordings:

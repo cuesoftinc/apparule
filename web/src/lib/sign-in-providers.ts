@@ -1,0 +1,56 @@
+// Server-only: which sign-in methods the API offers, read from
+// GET /api/v1/auth/providers (public, booleans only) so the sign-in page shows
+// Apple's button only when the API has Sign in with Apple configured.
+import { env, serverEnv } from "@/config/env";
+
+export interface SignInProviders {
+  google: boolean;
+  apple: boolean;
+  email: boolean;
+}
+
+/** TEST_MODE has no API: every method shows, as the mock account signs in with each. */
+const TEST_MODE_PROVIDERS: SignInProviders = {
+  google: true,
+  apple: true,
+  email: true,
+};
+
+/** An unreachable or unreadable API hides Apple and leaves the others as they are. */
+const UNKNOWN_PROVIDERS: SignInProviders = {
+  google: true,
+  apple: false,
+  email: true,
+};
+
+export const signInProviders = async ({
+  testMode = env.testMode,
+  apiUrl = serverEnv().apiUrl ?? null,
+  fetchImpl = fetch,
+  timeoutMs = 2000,
+}: {
+  testMode?: boolean;
+  apiUrl?: string | null;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+} = {}): Promise<SignInProviders> => {
+  if (testMode) return TEST_MODE_PROVIDERS;
+  if (!apiUrl) return UNKNOWN_PROVIDERS;
+  try {
+    const response = await fetchImpl(`${apiUrl}/api/v1/auth/providers`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) return UNKNOWN_PROVIDERS;
+    const body = (await response.json()) as Partial<
+      Record<keyof SignInProviders, unknown>
+    > | null;
+    return {
+      google: body?.google !== false,
+      apple: body?.apple === true,
+      email: body?.email !== false,
+    };
+  } catch {
+    return UNKNOWN_PROVIDERS;
+  }
+};

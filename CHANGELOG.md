@@ -7,8 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+
 ### Added
 
+- Staff remove a reported chat message for everyone in the chat.
+- Staff restrict, suspend or remove members named in chat and group reports.
+- Child Safety report reason in the app and on the web.
+- Child Safety reports sit at the top of the staff queue.
+- Staff console shows held messages and ends live streams, hides events, pauses ads.
+- Staff console hides a reported live stream chat comment.
+
+### Fixed
+
+- New web accounts can measure and enter measurements after signing in.
+
+### Security
+
+- Adults no longer find unconnected teen accounts in search, Explore or lists.
+- The app asks each new account its age, not only each device.
+- Unanswered accounts no longer find teen accounts in search or lists.
+- Story look cards no longer show an unconnected teen's look.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+
+- iPhone and iPad sign in with Apple through the system sheet.
+- Report and Block on profiles, posts, Reels, comments, stories, live and events.
+- Blocked Accounts in Privacy settings lists blocked people with Unblock.
+- A block takes the person's content off every screen at once.
+- Each block tells the trust and safety team, never the blocked person.
+- Reporters get a notification once staff decide on their report.
+- Measurement photos pass a safety check before anything is stored.
+- Capture names paused uploads, limits and a starting safety check.
+- Uploads wait up to two minutes while the safety check starts.
+- Teen accounts wait on Parent Approval until a parent approves by email.
+- Parents approve, decline or later withdraw consent from an emailed link.
+- Parent approval answers show in activity and on Parent Approval.
+- App Store and Google Play icons and the Play feature graphic.
+- Public Child Safety Standards page at `/child-safety`.
+- Posts publish and ask for review through the API in store builds.
+- A post sends its measurement snapshot only where the server accepts one.
+- Web boost offers a currency choice when the advertiser has none.
+- Store reviewers sign in with a review address and a fixed code.
+- The store review account can design but never takes payouts.
+- `GET /me` says whether the account takes payouts.
+- Public Support and Delete Account pages, linked from sign-in and Settings.
+- Try On reads each look's fabrics, colours and fit points from the API.
+- Advertisers choose a priced currency when their country has none.
+- Store release scripts for iPhone, iPad and Android, with a check that no secret is passed on a command line.
+- Link cards use Apparule violet, the wordmark and a look photo.
+- Landing page adds a fashion weeks calendar linking to event pages.
+- Upload gate refuses non-fashion and unsafe photos and videos before storing them.
+- Video check scores every 0.5 seconds and every cut to a new picture.
+- Five refused uploads in an hour pause that account's uploads for an hour.
+- Video uploads wait 105 seconds for the gate, then fail closed.
+- Video sandbox runs under a narrow seccomp profile, never unconfined.
+- Sandboxed ffmpeg cannot make namespaces or mount filesystems.
+- Video check scores a cut that only looks like a safe frame at thumbnail size.
+- Unreadable or oversized uploads are refused plainly, not told to retry later.
+- Ask for Review sends an unsure photo to the staff moderation queue.
+- Composer shows refused photos as Not accepted on web and mobile.
+- Sign in with Apple on web and mobile.
+- `GET /api/v1/auth/providers` reports which sign-in methods are configured; web hides Apple until it is.
+- Sign in with an emailed one-time code on web and mobile.
+- Proof of a person on the code request: Turnstile, Play Integrity, App Attest.
+- Account deletion revokes the Apple token and keeps a 30-day grace period.
 - Server-side Paystack reference verification on checkout return and scheduled
   recovery, with idempotent settlement and shared-account reconciliation.
 - Google sign-in through the API with a PKCE handoff on web and mobile.
@@ -176,6 +241,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Child Safety page states parent approval, profile reports and unblocking.
+- Store builds offer no boost or ad purchase; the web still sells them.
+- Store builds show existing campaigns and results read only.
+- Store build notifications and pushes name no ad amount or payment prompt.
+- The app reads the signed-in account from the API, never a sample persona.
+- Ads, Boost, Go Live and Everyone stories open only to adult designers.
+- Ads and boosts reach the account’s own country, never an assumed one.
+- Web prices and Discover bands use the API’s exchange rates.
+- Location, venue and address forms preselect no country.
+- A post without a price names no currency.
+- Account deletion erases order addresses, measurements and payer details.
+- Reports never delay a deletion; kept report previews last 30 days.
+- Privacy and terms links open the Apparule pages.
+- `support` is reserved and cannot be taken as a username.
+- Reel creation and Reel comments use the real API in store builds.
+- Your Body and the events avatar read the signed-in account from the API.
+- Payout banks come from the API for the country on the profile.
+- Prices show in the look's own currency, never an assumed one.
+- Picture grids share one tile shape and a 2 px gap on web and app.
+- Landing card pictures are equal height in every grid.
+- Buttons stay still; cards holding controls fade in plainly.
+- Each web element uses one text colour and one background.
+- Footer legal line now credits Cuesoft Inc. as the maker of Apparule™.
 - `NEXT_PUBLIC_TEST_MODE` is switched on with `true` instead of `1`.
 - Docs describe provisioning without naming internal repositories.
 - Release workflow deploys the API services on merge to main, not tags.
@@ -491,8 +579,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The app hides Reels, live, uploads and ads the server does not run.
+- The splash waits for the server's answer, then offers Try Again.
+- Create menus wait while reading, never claiming a part is off.
+- Ads Manager and Boost say ads are off only once the server says.
+- Event pages say no Live where the server runs no live.
+- Camera, microphone and photo prompts name only what the app offers.
+- The story camera asks for the microphone only where videos are on.
+- Your own Reels show no Follow and no empty options menu.
+- Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
+- Try Again on your own story reads it again after a failed load.
+- Following or blocking someone refreshes the story tray from the server.
+- Story posting, Reel posting and the ad form fill the iPad screen.
+- An ad photo that did not upload says why, not "pick another".
+- Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
+- Landing hero fills the first screen with the nav floating over it.
+- Landing nav keeps its links and Get the App on screen at large text.
+- Deleting a designer who bought a boost now finishes.
+- Sign-in refuses a return path that leads to another site.
+- Messages switch in Settings silences direct, group and request messages.
+- A profile address opens that profile on the web.
+- Scheduled jobs answer inside the scheduler's 60 s deadline.
+- Rate limits count each visitor by their own address.
+- Kafka clients redial quietly while the network comes up.
+- Deploys pull service images from Artifact Registry by digest.
+- Late settle answers are logged as dispatched and confirmed by a later pass.
+- Commerce and segmentation connect to Kafka as soon as the network is up.
+- Commerce and segmentation Kafka connects take a bounded share of NAT ports.
+- Settle passes always keep time to confirm and report unhandled rows.
+- Uploads logs a failed ID token fetch as a failed settle.
+- Published outbox rows from before the upgrade count as settled.
+- Release deploys also retry while the region is out of CPU quota.
 - Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
 - Partial retention sweeps fail with HTTP 500 instead of reporting success.
+- Uploads sent at once can no longer outrun the refusal pause.
 - `PrivacySettingsView` shows a retry-able error instead of looking like an
   empty consent history when it fails to load, and `AccountDataView` shows a
   loading skeleton (previously a matching error state) while account data is
@@ -1242,4 +1363,9 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- An upload ticket from before an upload pause never reaches the gate.
+- Emailed code requests and verifies are limited per address, source and overall.
+- Logout from an ended session no longer signs out a newer session.
+- Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
+- Cloud Run refuses to start without a proxy hop count and client address secret.
 - Pinned `postcss` (XSS advisory) and updated `js-yaml`.

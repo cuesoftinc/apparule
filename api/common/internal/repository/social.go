@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 )
@@ -20,7 +21,6 @@ type MediaURL func(key string) string
 
 type DesignerRow struct {
 	model.DesignerProfile
-	BankCode        *string
 	PayoutAttemptID *string
 }
 
@@ -31,14 +31,14 @@ const designerCols = `d.id, d.account_id, a.username, d.display_name, d.bio, a.a
 	d.payout_attempt_id, a.profile_location,
 	(SELECT count(*) FROM follow f WHERE f.designer_id = d.id),
 	(SELECT count(*) FROM follow f WHERE f.follower_id = d.account_id),
-	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL)`
+	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = 'image')`
 
 func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	var d DesignerRow
 	var location []byte
 	pa := &d.PayoutAccount
 	err := r.Scan(&d.ID, &d.AccountID, &d.Username, &d.DisplayName, &d.Bio, &d.AvatarURL, &d.Verified,
-		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &d.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
+		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &pa.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
 		&d.PayoutAttemptID, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
 	if err != nil {
 		return nil, translate(err)
@@ -62,7 +62,7 @@ func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, erro
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL`, username))
+		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
 }
 
 // EnableDesigner creates the profile if missing and returns its id.
@@ -98,7 +98,7 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
-	p.base_price_cents, p.currency, p.turnaround_days, p.like_count, p.comment_count,
+	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	p.created_at`
@@ -107,15 +107,34 @@ const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id J
 
 // notBlocked hides posts by designers the viewer blocked or who blocked the
 // viewer (data-model.md §6.2), and posts by suspended accounts.
-const notBlocked = ` AND a.suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM block b
+const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
 	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))`
+
+// discoverableFor is D72's discovery rule for the account aliased acct as seen
+// by viewer (a placeholder): an account aged 13 to 17, or with no band, comes up
+// in search, Explore, For You, Reels, events, reposts, tags, story looks and
+// other people's follow lists only for a viewer who answered 13 to 17, follows
+// them or shares an order with them; a viewer who has not answered and a
+// signed-out viewer find adults only. Lookups by name or id and the account's
+// own lists do not use it.
+func discoverableFor(viewer, acct string) string {
+	v := viewer + `::uuid`
+	return ` (` + acct + `.age_band = '18_plus' OR ` + acct + `.id = ` + v + `
+		OR EXISTS (SELECT 1 FROM account dv WHERE dv.id = ` + v + ` AND dv.age_band = '13_17')
+		OR EXISTS (SELECT 1 FROM follow df JOIN designer_profile dd ON dd.id = df.designer_id WHERE df.follower_id = ` + v + ` AND dd.account_id = ` + acct + `.id)
+		OR EXISTS (SELECT 1 FROM request dr WHERE (dr.customer_account_id = ` + v + ` AND dr.designer_account_id = ` + acct + `.id)
+			OR (dr.designer_account_id = ` + v + ` AND dr.customer_account_id = ` + acct + `.id)))`
+}
+
+// discoverable is discoverableFor account a with the viewer in $1.
+var discoverable = discoverableFor("$1", "a")
 
 func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]model.Post, error) {
 	posts, err := collect(rows, func(r pgx.Row) (*model.Post, error) {
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.Liked, &p.Saved, &p.CreatedAt)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt)
 	})
 	if err != nil || len(posts) == 0 {
 		return posts, err
@@ -159,7 +178,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 
 // GetPost reads a visible post with the viewer's engagement state.
 func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaURL) (*model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id = $2 AND p.hidden_at IS NULL`+notBlocked, viewerID, postID)
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)`+notBlocked, viewerID, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +194,7 @@ func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaU
 
 // PostsByIDs reads visible posts in the given order (ranked pages).
 func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, url MediaURL) ([]model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL`+notBlocked, viewerID, ids)
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +219,7 @@ func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, u
 // first (api.md §5 v1 ranking).
 func FeedIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+postFrom+`
-		WHERE p.hidden_at IS NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`+notBlocked+`
+		WHERE p.hidden_at IS NULL AND p.kind = 'image' AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`+notBlocked+`
 		ORDER BY p.created_at DESC, p.id LIMIT $2`, viewerID, max)
 }
 
@@ -213,10 +232,27 @@ type ExploreFilter struct {
 	NearMe            bool
 }
 
+// priceBandCondition filters a band within its own currency: the bands are
+// NGN amounts (budget <25k, mid 25-100k, premium >100k, api.md §5), a post
+// in another currency is never compared against them, and no exchange rate
+// applies until C37's daily rate lands.
+func priceBandCondition(band string) string {
+	const ngn = `p.currency = 'NGN' AND `
+	switch band {
+	case "budget":
+		return ngn + `p.base_price_cents < 2500000`
+	case "mid":
+		return ngn + `p.base_price_cents BETWEEN 2500000 AND 10000000`
+	case "premium":
+		return ngn + `p.base_price_cents > 10000000`
+	}
+	return ""
+}
+
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
-	where := []string{"p.hidden_at IS NULL"}
+	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'", "p.playback_state = 'ready'", discoverable}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
 		args = append(args, v)
@@ -229,13 +265,8 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	if len(f.Tags) > 0 {
 		add(`p.style_tags && ?`, f.Tags)
 	}
-	switch f.PriceBand { // NGN bands: budget <25k, mid 25-100k, premium >100k
-	case "budget":
-		where = append(where, `p.base_price_cents < 2500000`)
-	case "mid":
-		where = append(where, `p.base_price_cents BETWEEN 2500000 AND 10000000`)
-	case "premium":
-		where = append(where, `p.base_price_cents > 10000000`)
+	if cond := priceBandCondition(f.PriceBand); cond != "" {
+		where = append(where, cond)
 	}
 	if f.MaxTurnaroundDays > 0 {
 		add(`p.turnaround_days <= ?`, f.MaxTurnaroundDays)
@@ -244,7 +275,9 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 	if f.NearMe && home != nil {
 		args = append(args, home.Country, home.State, home.City)
 		c, s, ci := "$"+itoa(len(args)-2), "$"+itoa(len(args)-1), "$"+itoa(len(args))
-		order = `CASE WHEN a.profile_location IS NULL OR a.profile_location->>'country' <> ` + c + ` THEN 3
+		// Only a designer aged 18 and over has a location to rank by: a 13 to 17 or unbanded
+		// account's place never shows in an order a viewer can steer with their own home.
+		order = `CASE WHEN a.age_band IS DISTINCT FROM '18_plus' OR a.profile_location IS NULL OR a.profile_location->>'country' <> ` + c + ` THEN 3
 			WHEN a.profile_location->>'state' = ` + s + ` AND a.profile_location->>'city' = ` + ci + ` THEN 0
 			WHEN a.profile_location->>'state' = ` + s + ` THEN 1 ELSE 2 END, ` + order
 	}
@@ -253,7 +286,7 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 }
 
 func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE d.id = $2 AND p.hidden_at IS NULL`+notBlocked+`
+	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE d.id = $2 AND p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+`
 		ORDER BY p.created_at DESC, p.id OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
 		return nil, err
@@ -263,7 +296,7 @@ func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string
 
 func SavedPosts(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
 	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` JOIN post_save sv ON sv.post_id = p.id AND sv.account_id = $1
-		WHERE p.hidden_at IS NULL`+notBlocked+` ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		WHERE p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+` ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -276,6 +309,7 @@ type NewPost struct {
 	Caption        string
 	StyleTags      []string
 	BasePriceCents *int64
+	Currency       string // empty: none (the post has no price)
 	TurnaroundDays int
 }
 
@@ -287,13 +321,16 @@ type NewPostMedia struct {
 }
 
 func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia) (string, error) {
+	if p.BasePriceCents != nil && p.Currency == "" {
+		return "", ErrPriceWithoutCurrency
+	}
 	var id string
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
 	}
-	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days)
-		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5) RETURNING id`,
-		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency)
+		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, '')) RETURNING id`,
+		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency).Scan(&id)
 	if err != nil {
 		return "", err
 	}
@@ -340,12 +377,17 @@ type PostAuthor struct {
 	ThumbKey   *string
 }
 
+// postReadable is the one rule for reading a post, its comments or reporting
+// them: not hidden, ready to play, and its author's account not suspended. p is
+// the post and a the account of its designer.
+const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`
+
 func GetPostAuthor(ctx context.Context, tx pgx.Tx, postID string) (*PostAuthor, error) {
 	var p PostAuthor
 	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND p.hidden_at IS NULL AND a.suspended_at IS NULL`, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
+		WHERE p.id = $1 AND `+postReadable, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
 	return &p, translate(err)
 }
 
@@ -370,44 +412,149 @@ func SetLike(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) 
 	return true, err
 }
 
+// SetSave toggles a save idempotently, keeping save_count in the same
+// transaction (S-10): the count moves only when the row does.
 func SetSave(ctx context.Context, tx pgx.Tx, postID, accountID string, on bool) error {
+	var tag interface{ RowsAffected() int64 }
 	var err error
 	if on {
-		_, err = tx.Exec(ctx, `INSERT INTO post_save (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
+		tag, err = tx.Exec(ctx, `INSERT INTO post_save (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
 	} else {
-		_, err = tx.Exec(ctx, `DELETE FROM post_save WHERE post_id = $1 AND account_id = $2`, postID, accountID)
+		tag, err = tx.Exec(ctx, `DELETE FROM post_save WHERE post_id = $1 AND account_id = $2`, postID, accountID)
 	}
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	delta := 1
+	if !on {
+		delta = -1
+	}
+	_, err = tx.Exec(ctx, `UPDATE post SET save_count = save_count + $2 WHERE id = $1`, postID, delta)
 	return err
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
 
+const commentCols = `c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count,
+	EXISTS (SELECT 1 FROM comment_like l WHERE l.comment_id = c.id AND l.account_id = $1), c.created_at`
+
+func scanComment(r pgx.Row) (*model.Comment, error) {
+	var c model.Comment
+	return &c, r.Scan(&c.ID, &c.PostID, &c.ParentID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.Liked, &c.CreatedAt)
+}
+
+// commentFrom joins a comment c to its author a and, for a reply, to the
+// top-level comment t it sits under and that comment's author ta.
+const commentFrom = `comment c JOIN account a ON a.id = c.author_id
+	LEFT JOIN comment t ON t.id = c.parent_id LEFT JOIN account ta ON ta.id = t.author_id`
+
+// commentVisible is the one rule for reading, replying to or liking another
+// account's comment: not hidden by moderation, its author active and not
+// blocked either way, and the same for the top-level comment a reply sits
+// under. $1 is the viewer; c is the comment, a its author, t and ta the thread top.
+const commentVisible = `NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
+	AND (t.id IS NULL OR (NOT t.hidden_by_moderation AND ta.suspended_at IS NULL AND ta.parent_held IS NOT TRUE AND NOT app_blocked($1, ta.id)))`
+
 func ListComments(ctx context.Context, tx pgx.Tx, viewerID, postID string, offset, limit int) ([]model.Comment, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id, c.post_id, a.id, a.username, a.avatar_url, c.body, c.like_count, c.created_at
-		FROM comment c JOIN account a ON a.id = c.author_id
-		WHERE c.post_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL
-			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
+	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
+		FROM `+commentFrom+`
+		WHERE c.post_id = $2 AND `+commentVisible+`
 		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, viewerID, postID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(r pgx.Row) (*model.Comment, error) {
-		var c model.Comment
-		return &c, r.Scan(&c.ID, &c.PostID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.CreatedAt)
-	})
+	return collect(rows, scanComment)
 }
 
-func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string) (*model.Comment, error) {
-	var c model.Comment
-	err := tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body) VALUES ($1, $2, $3)
-			RETURNING id, post_id, author_id, body, like_count, created_at)
-		SELECT c.id, c.post_id, a.id, a.username, a.avatar_url, c.body, c.like_count, c.created_at FROM c JOIN account a ON a.id = c.author_id`,
-		postID, authorID, body).Scan(&c.ID, &c.PostID, &c.Author.ID, &c.Author.Username, &c.Author.AvatarURL, &c.Body, &c.LikeCount, &c.CreatedAt)
+// publicCommentAuthors keeps a signed-out reader to comments whose author, and
+// whose thread top's author, anyone may read.
+const publicCommentAuthors = `a.deletion_state = 'active' AND NOT a.is_private
+	AND (t.id IS NULL OR (ta.deletion_state = 'active' AND NOT ta.is_private))`
+
+// PublicListComments is ListComments for a reader who is not signed in.
+func PublicListComments(ctx context.Context, tx pgx.Tx, postID string, offset, limit int) ([]model.Comment, error) {
+	rows, err := tx.Query(ctx, `SELECT `+commentCols+`
+		FROM `+commentFrom+`
+		WHERE c.post_id = $2 AND `+commentVisible+` AND `+publicCommentAuthors+`
+		ORDER BY c.created_at, c.id OFFSET $3 LIMIT $4`, AnonymousViewer, postID, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, scanComment)
+}
+
+// InsertComment adds a comment; a reply names a top-level comment of the same
+// post as parentID, and a reply to a reply is stored under its top-level parent.
+func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {
+	if parentID != nil {
+		var top *string
+		err := tx.QueryRow(ctx, `SELECT coalesce(c.parent_id, c.id)::text FROM `+commentFrom+`
+			WHERE c.id = $2 AND c.post_id = $3 AND `+commentVisible,
+			authorID, *parentID, postID).Scan(&top)
+		if err != nil {
+			return nil, translate(err)
+		}
+		parentID = top
+	}
+	c, err := scanComment(tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body, parent_id) VALUES ($1, $2, $3, $4)
+			RETURNING id, post_id, parent_id, author_id, body, like_count, created_at)
+		SELECT c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count, false, c.created_at FROM c JOIN account a ON a.id = c.author_id`,
+		postID, authorID, body, parentID))
 	if err != nil {
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE post SET comment_count = comment_count + 1 WHERE id = $1`, postID)
-	return &c, err
+	return c, err
+}
+
+// CommentPost returns the post a comment the viewer may see belongs to.
+func CommentPost(ctx context.Context, tx pgx.Tx, viewerID, commentID string) (string, error) {
+	var postID string
+	err := tx.QueryRow(ctx, `SELECT c.post_id::text FROM `+commentFrom+`
+		WHERE c.id = $2 AND `+commentVisible, viewerID, commentID).Scan(&postID)
+	return postID, translate(err)
+}
+
+// SetCommentLike toggles a comment like idempotently, keeping like_count in
+// the same transaction, and returns the comment as the caller now sees it.
+func SetCommentLike(ctx context.Context, tx pgx.Tx, commentID, accountID string, on bool) (*model.Comment, error) {
+	var tag interface{ RowsAffected() int64 }
+	var err error
+	if on {
+		tag, err = tx.Exec(ctx, `INSERT INTO comment_like (comment_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, commentID, accountID)
+	} else {
+		tag, err = tx.Exec(ctx, `DELETE FROM comment_like WHERE comment_id = $1 AND account_id = $2`, commentID, accountID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() > 0 {
+		delta := 1
+		if !on {
+			delta = -1
+		}
+		if _, err = tx.Exec(ctx, `UPDATE comment SET like_count = like_count + $2 WHERE id = $1`, commentID, delta); err != nil {
+			return nil, err
+		}
+	}
+	c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comment c JOIN account a ON a.id = c.author_id WHERE c.id = $2`, accountID, commentID))
+	return c, translate(err)
+}
+
+// AddShare records the account's share of a post once and returns the new
+// total: the count moves only when the row is new.
+func AddShare(ctx context.Context, tx pgx.Tx, postID, accountID string) (int, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO post_share (post_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, postID, accountID)
+	if err != nil {
+		return 0, translate(err)
+	}
+	delta := 0
+	if tag.RowsAffected() > 0 {
+		delta = 1
+	}
+	var n int
+	err = tx.QueryRow(ctx, `UPDATE post SET share_count = share_count + $2 WHERE id = $1 RETURNING share_count`, postID, delta).Scan(&n)
+	return n, translate(err)
 }
 
 // ── Follows, profiles, lists ────────────────────────────────────────────
@@ -448,7 +595,9 @@ func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN account a ON a.id = fo.follower_id
 		LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
+		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
+			AND (EXISTS (SELECT 1 FROM designer_profile od WHERE od.id = $2 AND od.account_id = $1::uuid) OR`+discoverable+`)
+		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -458,7 +607,8 @@ func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, of
 func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN designer_profile d ON d.id = fo.designer_id
 		JOIN account a ON a.id = d.account_id
-		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
+		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND ($2::uuid = $1::uuid OR`+discoverable+`)
+		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -468,7 +618,7 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 // SuggestedDesigners are designers the viewer doesn't follow yet.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL
+		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
@@ -480,7 +630,8 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset,
 
 func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.suspended_at IS NULL AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+		WHERE a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+			AND`+discoverable+`
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY a.username OFFSET $3 LIMIT $4`, viewerID, "%"+escapeLike(strings.ToLower(q))+"%", offset, limit)
 	if err != nil {
@@ -491,8 +642,15 @@ func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset,
 
 // PublicAccount is a non-designer's public face (pages.md B6).
 func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, acc model.ProfileAccount, err error) {
-	err = tx.QueryRow(ctx, `SELECT id, username, display_name, avatar_url FROM account
-		WHERE lower(username) = lower($1) AND suspended_at IS NULL`, username).Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL)
+	var location []byte
+	err = tx.QueryRow(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, a.bio, a.profile_location,
+			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id)
+		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username).
+		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount)
+	if len(location) > 0 {
+		acc.Location = &model.Location{}
+		_ = json.Unmarshal(location, acc.Location)
+	}
 	return id, acc, translate(err)
 }
 
@@ -521,14 +679,16 @@ func PruneSnapshots(ctx context.Context, tx pgx.Tx) (int64, error) {
 
 // ── Blocks ──────────────────────────────────────────────────────────────
 
-func SetBlock(ctx context.Context, tx pgx.Tx, blockerID, blockedID string, on bool) error {
+// SetBlock writes or removes a block and reports whether a row changed.
+func SetBlock(ctx context.Context, tx pgx.Tx, blockerID, blockedID string, on bool) (bool, error) {
+	var tag pgconn.CommandTag
 	var err error
 	if on {
-		_, err = tx.Exec(ctx, `INSERT INTO block (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, blockerID, blockedID)
+		tag, err = tx.Exec(ctx, `INSERT INTO block (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, blockerID, blockedID)
 	} else {
-		_, err = tx.Exec(ctx, `DELETE FROM block WHERE blocker_id = $1 AND blocked_id = $2`, blockerID, blockedID)
+		tag, err = tx.Exec(ctx, `DELETE FROM block WHERE blocker_id = $1 AND blocked_id = $2`, blockerID, blockedID)
 	}
-	return err
+	return err == nil && tag.RowsAffected() > 0, err
 }
 
 // Blocked reports a block in either direction.

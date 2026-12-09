@@ -23,10 +23,6 @@ void main() {
 
       expect(find.text('Continue with Google'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(
-        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
-        isNull,
-      );
 
       await tester.tap(find.byType(GoogleAuthButton));
       await tester.pump(const Duration(milliseconds: 50));

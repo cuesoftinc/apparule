@@ -69,9 +69,7 @@ class ChoiceCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                      style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ],
                 ),

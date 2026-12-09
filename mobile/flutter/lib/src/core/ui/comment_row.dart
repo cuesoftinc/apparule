@@ -1,0 +1,218 @@
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/author_name_tap.dart';
+import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `Comment Row` Surface axis (500:3280): Feed sits on the page
+/// surface, Reels on the dark comments sheet.
+enum CommentSurface { feed, reels }
+
+/// The Figma `Comment Row` Kind axis: a comment, the post author's comment
+/// (an "Author" tag and the text in the accent) or an indented reply.
+enum CommentKind { comment, author, reply }
+
+/// CommentRow — the Figma `Comment Row` set (500:3280): a 44 dp story ring,
+/// the name and age (and the Author tag), the text, a 44 dp Reply target and
+/// the inline like with its count. Replies indent one ring under their
+/// parent. [likeCount] arrives formatted.
+class CommentRow extends StatelessWidget {
+  const CommentRow({
+    required this.name,
+    required this.image,
+    required this.text,
+    required this.age,
+    this.kind = CommentKind.comment,
+    this.indent = false,
+    this.surface = CommentSurface.feed,
+    this.likeCount,
+    this.liked = false,
+    this.authorLabel = 'Author',
+    this.replyLabel = 'Reply',
+    this.replyText = 'Reply',
+    this.profileLabel,
+    this.ring = StoryRingKind.seen,
+    this.onLike,
+    this.onReply,
+    this.onAuthor,
+    this.onLongPress,
+    super.key,
+  });
+
+  final String name;
+  final ImageProvider<Object>? image;
+  final String text;
+  final String age;
+  final CommentKind kind;
+
+  /// Indents the row under its parent; a reply by the post's author takes
+  /// [CommentKind.author] and this together.
+  final bool indent;
+  final CommentSurface surface;
+  final String? likeCount;
+  final bool liked;
+  final String authorLabel;
+  final String replyLabel;
+
+  /// The visible Reply word; [replyLabel] is its accessible name.
+  final String replyText;
+
+  /// Accessible name of the avatar; "View name profile" when null.
+  final String? profileLabel;
+  final StoryRingKind ring;
+  final VoidCallback? onLike;
+  final VoidCallback? onReply;
+  final VoidCallback? onAuthor;
+
+  /// Opens the row's actions (Report Comment).
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final reels = surface == CommentSurface.reels;
+    final ink = reels ? colors.textOnMedia : colors.textPrimary;
+    final soft = reels ? colors.textOnMediaSoft : colors.textSecondary;
+    final reply = kind == CommentKind.reply || indent;
+    final author = kind == CommentKind.author;
+    final textInk = author && !reels ? colors.accentDefault : ink;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s4,
+          AppSpaceTokens.s4,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            StoryRing(
+              name: name,
+              image: image,
+              kind: ring,
+              size: StoryRingSize.s,
+              onPressed: onAuthor,
+              semanticLabel: profileLabel ?? 'View $name profile',
+            ),
+            const SizedBox(width: AppSpaceTokens.s8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      height: author ? 20 : 16,
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: AuthorNameTap(
+                              onPressed: onAuthor,
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.name.copyWith(
+                                  color: ink,
+                                  fontSize: 12,
+                                  height: 16 / 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpaceTokens.s6),
+                          Text(age, style: type.caption.copyWith(color: soft)),
+                          if (author) ...<Widget>[
+                            const SizedBox(width: AppSpaceTokens.s6),
+                            Container(
+                              height: 20,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: reels
+                                    ? AppColors.light.accentTint
+                                    : colors.accentTint,
+                                borderRadius: BorderRadius.circular(
+                                  context.appRadii.full,
+                                ),
+                              ),
+                              child: Text(
+                                authorLabel,
+                                style: type.label.copyWith(
+                                  color: reels
+                                      ? AppColors.light.textPrimary
+                                      : colors.accentPressed,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Text.rich(
+                      _withMention(
+                        text,
+                        type.body.copyWith(color: textInk),
+                        reels ? colors.violetSoft : null,
+                      ),
+                    ),
+                    AppTapArea(
+                      onPressed: onReply,
+                      radius: BorderRadius.circular(context.appRadii.sm),
+                      semanticLabel: replyLabel,
+                      builder: (context, state) => Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          replyText,
+                          style: type.label.copyWith(color: soft),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            MediaAction(
+              kind: MediaActionKind.like,
+              layout: reels ? MediaActionLayout.rail : MediaActionLayout.inline,
+              active: liked,
+              count: likeCount,
+              onPressed: onLike,
+              semanticLabel: liked ? 'Unlike comment' : 'Like comment',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// [text] with a leading @mention in [mention] when one is given.
+TextSpan _withMention(String text, TextStyle style, Color? mention) {
+  final match = mention == null
+      ? null
+      : RegExp('^@[A-Za-z0-9_.]+').firstMatch(text);
+  if (match == null) return TextSpan(text: text, style: style);
+  return TextSpan(
+    style: style,
+    children: <InlineSpan>[
+      TextSpan(
+        text: match.group(0),
+        style: style.copyWith(color: mention),
+      ),
+      TextSpan(text: text.substring(match.end)),
+    ],
+  );
+}

@@ -5,18 +5,24 @@
  * construction (design.md §2 tokens + the marketing wordmark), so the
  * committed binaries have reproducible provenance:
  *
- *   src/app/opengraph-image.png      1200×630 og/twitter card
- *   src/app/opengraph-image.alt.txt  alt text for the card
- *   src/app/favicon.ico              PNG-in-ICO 16/32/48/256
+ *   src/app/favicon.ico              PNG-in-ICO 16/32/48
  *   src/app/apple-icon.png           180×180 apple-touch-icon
+ *
+ * Apparule first rewrites the ring and the a of src/app/icon.svg from
+ * public/brand/mark.svg, then draws the Story mark from icon.svg (the ring-a
+ * from 32 px up, the a alone at 24 px and below); its link cards are
+ * rendered by the Cuesoft design system (tools/og-card), so it has no `og`
+ * entry here. Every other product renders type in Inter. Font resolution: $INTER_WOFF2 (path to
+ * any Inter variable woff2 — e.g. the `.p.` latin file under
+ * web/.next/static/media after a build) or, when unset, the official
+ * Inter distribution at rsms.me is fetched.
  *
  * Run manually (assets are committed, not built):
  *   node scripts/generate-brand-assets.mjs
- *
- * Type renders in Inter (the product family typeface). Font
- * resolution: $INTER_WOFF2 (path to any Inter variable woff2 — e.g. the
- * `.p.` latin file under web/.next/static/media after a build) or, when
- * unset, the official Inter distribution at rsms.me is fetched.
+ * Each run writes scripts/brand-assets.manifest.json, the input and output
+ * hashes; src/app/brand-assets.test.ts fails when a committed asset, the
+ * script or the mark no longer matches it, and when icon.svg does not carry
+ * the ring and the a of public/brand/mark.svg.
  *
  * The engine is shared; the per-product section below is keyed by
  * `package.json` name. Raw hex is intentional here — assets are rendered
@@ -43,6 +49,52 @@ const appDir = path.join(webRoot, "src", "app");
 const ZAP_PATH =
   "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z";
 
+/** Writes the ring and the a of public/brand/mark.svg into the full and lone layers of src/app/icon.svg. */
+function writeStoryIcon() {
+  const mark = readFileSync(
+    path.join(webRoot, "public", "brand", "mark.svg"),
+    "utf8",
+  );
+  const ds = [...mark.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
+  if (ds.length !== 2) {
+    throw new Error(
+      `public/brand/mark.svg: expected 2 paths (ring, a), found ${ds.length}`,
+    );
+  }
+  const [ring, a] = ds;
+  const file = path.join(appDir, "icon.svg");
+  const layers =
+    /(class="a full"><path d=")[^"]+("\/><path d=")[^"]+("\/><\/g><path class="a lone" d=")[^"]+(")/;
+  const icon = readFileSync(file, "utf8");
+  if (!layers.test(icon)) throw new Error("src/app/icon.svg: layers not found");
+  writeFileSync(file, icon.replace(layers, `$1${ring}$2${a}$3${a}$4`));
+}
+
+/** The Story tile (Apparule): ring-a for [kind] "favicon" | "apple", the a
+ * alone for "lone", drawn from the layers of src/app/icon.svg. */
+function storyTile(size, radiusRatio, kind) {
+  const icon = readFileSync(path.join(appDir, "icon.svg"), "utf8");
+  const full = icon.match(
+    /<g transform="([^"]+)" class="a full">([\s\S]*?)<\/g>/,
+  );
+  const lone = icon.match(
+    /<path class="a lone" d="([^"]+)" transform="([^"]+)"\/>/,
+  );
+  if (!full || !lone) throw new Error("src/app/icon.svg: layers not found");
+  const fill = (icon.match(/\.t\{fill:(#[0-9A-Fa-f]{6})\}/) ?? [])[1];
+  const onFill = (icon.match(/\.a\{fill:(#[0-9A-Fa-f]{6})\}/) ?? [])[1];
+  if (!fill || !onFill) throw new Error("src/app/icon.svg: colours not found");
+  // The apple tile is full bleed (iOS masks it) with the ring at 78% of the tile.
+  const fullTransform =
+    kind === "apple" ? `translate(32 32) scale(${(64 * 0.78) / 496})` : full[1];
+  const mark =
+    kind === "lone"
+      ? `<path d="${lone[1]}" transform="${lone[2]}" fill="${onFill}"/>`
+      : `<g transform="${fullTransform}" fill="${onFill}">${full[2]}</g>`;
+  const rx = kind === "apple" ? 0 : radiusRatio * 64;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" style="position:fixed;top:0;left:0"><rect width="64" height="64" rx="${rx}" fill="${fill}"/>${mark}</svg>`;
+}
+
 const zapSvg = (color, cssSize) =>
   `<svg style="width:${cssSize};height:${cssSize};" viewBox="0 0 24 24" fill="${color}" xmlns="http://www.w3.org/2000/svg"><path d="${ZAP_PATH}"/></svg>`;
 
@@ -54,16 +106,10 @@ const zapSvg = (color, cssSize) =>
 const PRODUCTS = {
   apparule: {
     displayName: "Apparule",
-    tagline: "Two photos. A perfect fit.",
-    og: {
-      background: "#ffffff", // --ap-bg (light, the design default)
-      taglineColor: "#111111", // --ap-text
-      // The mark IS the gradient wordmark (marketing nav construction).
-      brandHtml: `<span style="font-size:120px;font-weight:700;letter-spacing:-2px;background:linear-gradient(135deg,#e1306c,#f77737);-webkit-background-clip:text;background-clip:text;color:transparent;">Apparule</span>`, // --ap-accent-gradient
-    },
     tile: {
-      background: "linear-gradient(135deg,#e1306c,#f77737)", // --ap-accent-gradient
-      markHtml: `<span style="color:#ffffff;font-weight:700;font-size:62cqmin;line-height:1;">A</span>`, // --ap-on-accent
+      radiusRatio: 14 / 64,
+      svg: storyTile,
+      source: writeStoryIcon,
     },
   },
   expendit: {
@@ -120,11 +166,15 @@ async function resolveInter(workDir) {
 
 const pageShell = (fontUrl, body) => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
-@font-face {
+${
+  fontUrl
+    ? `@font-face {
   font-family: "Inter";
   src: url("${fontUrl}") format("woff2");
   font-weight: 100 900;
   font-style: normal;
+}`
+    : ""
 }
 * { margin: 0; box-sizing: border-box; }
 html, body { background: transparent; }
@@ -148,8 +198,11 @@ body {
 const ogBody = (p) =>
   `<div class="og" style="background:${p.og.background};">${p.og.brandHtml}<div style="font-size:42px;font-weight:500;color:${p.og.taglineColor};">${p.tagline}</div></div>`;
 
-const tileBody = (p, size, radius) =>
-  `<div class="tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${p.tile.background};">${p.tile.markHtml}</div>`;
+/** [kind]: "favicon" (rounded tile) | "apple" (full bleed); small sizes get the a alone. */
+const tileBody = (p, size, radius, kind = "favicon") =>
+  p.tile.svg
+    ? p.tile.svg(size, p.tile.radiusRatio, size <= 24 ? "lone" : kind)
+    : `<div class="tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${p.tile.background};">${p.tile.markHtml}</div>`;
 
 /** Pack PNG buffers into a .ico container (PNG-in-ICO, 32bpp entries). */
 function packIco(images) {
@@ -180,9 +233,10 @@ async function main() {
   const product = PRODUCTS[pkg.name];
   if (!product) throw new Error(`No brand config for package "${pkg.name}"`);
 
+  product.tile.source?.();
   const workDir = mkdtempSync(path.join(tmpdir(), "brand-assets-"));
-  const fontPath = await resolveInter(workDir);
-  const fontUrl = `file://${fontPath}`;
+  // A product with no card to draw here (Apparule's are rendered by the design system) and no type in its tile loads no font.
+  const fontUrl = product.og ? `file://${await resolveInter(workDir)}` : "";
 
   const browser = await chromium.launch();
   const page = await browser.newPage({
@@ -198,22 +252,31 @@ async function main() {
     return page.screenshot({ clip, omitBackground: true });
   };
 
-  // 1) opengraph-image.png — 1200×630 card.
-  const og = await shoot(ogBody(product), {
-    x: 0,
-    y: 0,
-    width: 1200,
-    height: 630,
-  });
-  writeFileSync(path.join(appDir, "opengraph-image.png"), og);
-  writeFileSync(
-    path.join(appDir, "opengraph-image.alt.txt"),
-    `${product.displayName} — ${product.tagline}\n`,
-  );
+  // 1) opengraph-image.png — 1200×630 card, for products that draw it here.
+  const written = [
+    ...(product.tile.source ? ["icon.svg"] : []),
+    "favicon.ico",
+    "apple-icon.png",
+  ];
+  if (product.og) {
+    const og = await shoot(ogBody(product), {
+      x: 0,
+      y: 0,
+      width: 1200,
+      height: 630,
+    });
+    writeFileSync(path.join(appDir, "opengraph-image.png"), og);
+    writeFileSync(
+      path.join(appDir, "opengraph-image.alt.txt"),
+      `${product.displayName} — ${product.tagline}\n`,
+    );
+    written.push("opengraph-image.png");
+  }
 
-  // 2) favicon.ico — rounded-square tile at 16/32/48/256 (PNG-in-ICO).
+  // 2) favicon.ico — rounded-square tile at 16/32/48 (PNG-in-ICO).
   const faviconPngs = [];
-  for (const size of [16, 32, 48, 256]) {
+  const faviconSizes = product.tile.svg ? [16, 32, 48] : [16, 32, 48, 256];
+  for (const size of faviconSizes) {
     const buf = await shoot(tileBody(product, size, Math.round(size * 0.2)), {
       x: 0,
       y: 0,
@@ -225,7 +288,7 @@ async function main() {
   writeFileSync(path.join(appDir, "favicon.ico"), packIco(faviconPngs));
 
   // 3) apple-icon.png — 180×180 full-bleed square (iOS applies the mask).
-  const apple = await shoot(tileBody(product, 180, 0), {
+  const apple = await shoot(tileBody(product, 180, 0, "apple"), {
     x: 0,
     y: 0,
     width: 180,
@@ -235,11 +298,32 @@ async function main() {
 
   await browser.close();
 
-  for (const rel of ["opengraph-image.png", "favicon.ico", "apple-icon.png"]) {
+  const sha256 = (file) =>
+    createHash("sha256").update(readFileSync(file)).digest("hex");
+  for (const rel of written) {
     const buf = readFileSync(path.join(appDir, rel));
-    const sha = createHash("sha256").update(buf).digest("hex");
-    console.log(`${rel}  ${buf.length}B  sha256 ${sha}`);
+    console.log(
+      `${rel}  ${buf.length}B  sha256 ${sha256(path.join(appDir, rel))}`,
+    );
   }
+  const inputs = [
+    "scripts/generate-brand-assets.mjs",
+    ...(product.tile.source ? ["public/brand/mark.svg"] : []),
+  ];
+  const manifest = {
+    inputs: Object.fromEntries(
+      inputs.map((f) => [f, sha256(path.join(webRoot, f))]),
+    ),
+    outputs: Object.fromEntries(
+      [...written]
+        .sort()
+        .map((rel) => [`src/app/${rel}`, sha256(path.join(appDir, rel))]),
+    ),
+  };
+  writeFileSync(
+    path.join(__dirname, "brand-assets.manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
 }
 
 main().catch((err) => {

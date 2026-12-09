@@ -1,0 +1,11 @@
+{
+  "type": "apparule.ads.refund_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a000a",
+  "request_id": "44444444-4444-4444-8444-444444444444:refund:ended",
+  "produced_at": "2026-12-08T12:00:00Z",
+  "data": {
+    "campaign_id": "44444444-4444-4444-8444-444444444444",
+    "reason": "ended"
+  }
+}

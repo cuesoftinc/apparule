@@ -17,17 +17,17 @@ void main() {
       'Agbada set — brocade, relaxed fit, made to your measurements.';
   const media = <PickedMedia>[
     PickedMedia(
-      url: '/demo/outfit-w16.jpg',
+      url: '/social/looks/adaora-lace-aso-ebi.jpg',
       sizeBytes: 512 * 1024,
       mimeType: 'image/jpeg',
     ),
     PickedMedia(
-      url: '/demo/outfit-w17.jpg',
+      url: '/social/looks/iyabo-agbada-royal.jpg',
       sizeBytes: 512 * 1024,
       mimeType: 'image/jpeg',
     ),
     PickedMedia(
-      url: '/demo/outfit-w18.jpg',
+      url: '/social/looks/aisha-linen-kaftan.jpg',
       sizeBytes: 512 * 1024,
       mimeType: 'image/jpeg',
     ),

@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/measurements/data/capture_guide_flag.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,7 +53,12 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
       (
         step: GuideStep.ready,
         title: l10n.guideStep2Title,
-        bullets: <String>[l10n.guideStep2Body1, l10n.guideStep2Body2],
+        bullets: <String>[
+          l10n.guideStep2Body1,
+          l10n.guideStep2Body2,
+          // The upload gate refuses a measurement photo that shows nudity.
+          l10n.guideStep2Body3,
+        ],
       ),
       (
         step: GuideStep.setup,
@@ -80,7 +87,16 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
   Future<void> _finish() async {
     await ref.read(captureGuideFlagProvider.notifier).markCompleted();
     if (!mounted) return;
-    const CaptureRoute().pushReplacement(context);
+    // Opened from the viewfinder's Help: go back to it. From the launcher
+    // there is no viewfinder yet, so the guide is replaced by one.
+    final open = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration.matches;
+    if (open.any((m) => m.matchedLocation == const CaptureRoute().location)) {
+      context.pop();
+    } else {
+      const CaptureRoute().pushReplacement(context);
+    }
   }
 
   @override
@@ -96,28 +112,24 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
     final seenBefore = ref.watch(captureGuideFlagProvider).value ?? false;
 
     return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.guideTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const HomeRoute().go(context);
-          }
-        },
-        trailing: seenBefore
-            ? Button(
-                label: l10n.guideSkip,
-                kind: ButtonKind.link,
-                size: ButtonSize.sm,
-                onPressed: _finish,
-              )
-            : null,
-      ),
+      backgroundColor: colors.bgGround,
       body: SafeArea(
         child: Column(
           children: <Widget>[
+            AppHeader(
+              title: l10n.guideTitle,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  const HomeRoute().go(context);
+                }
+              },
+              backLabel: l10n.captureBack,
+              trailing: seenBefore
+                  ? AppHeaderAction(label: l10n.guideSkip, onPressed: _finish)
+                  : null,
+            ),
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -126,7 +138,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
                 itemBuilder: (context, index) {
                   final step = steps[index];
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpaceTokens.s20),
                     child: GuidePage(
                       step: step.step,
                       title: step.title,
@@ -137,37 +149,28 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s16,
+              ),
+              child: Column(
+                spacing: AppSpaceTokens.s16,
                 children: <Widget>[
                   Semantics(
-                    label: l10n.guidePageLabel(
-                      _currentIndex + 1,
-                      steps.length,
-                    ),
+                    label: l10n.guidePageLabel(_currentIndex + 1, steps.length),
                     // The dots are presentational; the label carries the
                     // position.
                     excludeSemantics: true,
-                    child: Row(
-                      children: <Widget>[
-                        for (var i = 0; i < steps.length; i++)
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.only(right: 8),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: i == _currentIndex
-                                  ? colors.accentStart
-                                  : colors.border,
-                            ),
-                          ),
-                      ],
+                    child: AppPageDots(
+                      page: _currentIndex + 1,
+                      count: steps.length,
                     ),
                   ),
-                  const Spacer(),
                   Button(
                     label: lastPage ? l10n.guideStartCapture : l10n.guideNext,
+                    expand: true,
                     onPressed: lastPage
                         ? _finish
                         : () => unawaited(

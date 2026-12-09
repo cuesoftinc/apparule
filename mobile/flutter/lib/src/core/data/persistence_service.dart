@@ -9,8 +9,10 @@ part 'persistence_service.g.dart';
 /// Session tokens live in [FlutterSecureStorage] — never SharedPreferences
 /// (§9; the legacy PII-as-session pattern was retired, never migrated —
 /// CV-2). SharedPreferences carries only non-secret UI flags: the theme
-/// preference (§11 REWRITE of `persistence.dart`) and the C6
+/// preference (§11 REWRITE of `persistence.dart`), the height unit and the C6
 /// guide-completion flag (§10 — the guide turns skippable once completed).
+/// The capture draft (photos not yet measured, flows/vault.md §1) is body
+/// data, so it lives in secure storage beside the token and goes with it.
 class PersistenceService {
   PersistenceService({FlutterSecureStorage? secureStorage})
     : _secureStorage = secureStorage ?? const FlutterSecureStorage();
@@ -18,14 +20,20 @@ class PersistenceService {
   final FlutterSecureStorage _secureStorage;
 
   static const String _sessionTokenKey = 'session_token';
+  static const String _captureDraftKey = 'capture_draft';
+  static const String _captureDraftFrontKey = 'capture_draft_front';
+  static const String _captureDraftSideKey = 'capture_draft_side';
   static const String _themeModeKey = 'theme_mode';
+  static const String _heightUnitKey = 'height_unit';
   static const String _captureGuideSeenKey = 'capture_guide_seen';
   static const String _firstActionSeenKey = 'first_action_seen';
+  static const String _onboardingSeenKey = 'onboarding_seen';
   static const String _firstSaveToastKey = 'first_save_toast_shown';
   static const String _recentSearchesKey = 'explore_recent_searches';
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
   static const String _fakeSavedPostIdsKey = 'fake_saved_post_ids';
   static const String _fakeFollowsKey = 'fake_follows';
+  static const String _parentClearedKey = 'parent_consent_cleared_uid';
 
   Future<String?> readSessionToken() =>
       _secureStorage.read(key: _sessionTokenKey);
@@ -33,8 +41,40 @@ class PersistenceService {
   Future<void> writeSessionToken(String token) =>
       _secureStorage.write(key: _sessionTokenKey, value: token);
 
-  Future<void> clearSessionToken() =>
-      _secureStorage.delete(key: _sessionTokenKey);
+  /// Signing out (every caller, online or not) also drops the capture
+  /// draft, so one account's photos never reach the next.
+  Future<void> clearSessionToken() async {
+    await _secureStorage.delete(key: _sessionTokenKey);
+    await clearCaptureDraft();
+  }
+
+  /// The capture draft's parts: its details as JSON and each photo as
+  /// base64, in the platform keystore (Keychain, Android Keystore).
+  Future<({String? meta, String? front, String? side})>
+  readCaptureDraft() async => (
+    meta: await _secureStorage.read(key: _captureDraftKey),
+    front: await _secureStorage.read(key: _captureDraftFrontKey),
+    side: await _secureStorage.read(key: _captureDraftSideKey),
+  );
+
+  Future<void> writeCaptureDraft({
+    required String meta,
+    String? front,
+    String? side,
+  }) async {
+    Future<void> put(String key, String? value) => value == null
+        ? _secureStorage.delete(key: key)
+        : _secureStorage.write(key: key, value: value);
+    await put(_captureDraftFrontKey, front);
+    await put(_captureDraftSideKey, side);
+    await put(_captureDraftKey, meta);
+  }
+
+  Future<void> clearCaptureDraft() async {
+    await _secureStorage.delete(key: _captureDraftKey);
+    await _secureStorage.delete(key: _captureDraftFrontKey);
+    await _secureStorage.delete(key: _captureDraftSideKey);
+  }
 
   /// Persisted theme preference: `light` / `dark` / `system`; null (never
   /// set) also reads as follow-system.
@@ -46,6 +86,18 @@ class PersistenceService {
   Future<void> writeThemeMode(String mode) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeModeKey, mode);
+  }
+
+  /// The last height unit the person picked (`ftIn` or `cm`); null until
+  /// the first explicit pick, so the phone region decides.
+  Future<String?> readHeightUnit() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_heightUnitKey);
+  }
+
+  Future<void> writeHeightUnit(String unit) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_heightUnitKey, unit);
   }
 
   /// Whether the C6 instructional guide has been completed once
@@ -74,6 +126,19 @@ class PersistenceService {
     await prefs.setBool(_firstActionSeenKey, true);
   }
 
+  /// Whether the first-run onboarding (C36) has been left once — Skip or
+  /// Get Started on any install; the router sends a signed-out first
+  /// launch to it until this flips.
+  Future<bool> readOnboardingSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_onboardingSeenKey) ?? false;
+  }
+
+  Future<void> writeOnboardingSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_onboardingSeenKey, true);
+  }
+
   /// Whether the MI-3 first-save toast has ever shown ("Saved to your
   /// looks" — once per install, the web `first-save.ts` localStorage
   /// gate's mobile sibling; saved state itself lives in the repository).
@@ -98,6 +163,24 @@ class PersistenceService {
   Future<void> writeRecentSearches(List<String> terms) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_recentSearchesKey, terms);
+  }
+
+  /// The account this device last read as needing no parent approval (18 or
+  /// older, or approved); null when none. While a cold start has not read
+  /// the approval yet, only this account goes into the app: any other is
+  /// held on Parent Approval until the read lands (the hold fails closed).
+  Future<String?> readParentClearedUid() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_parentClearedKey);
+  }
+
+  Future<void> writeParentClearedUid(String? uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (uid == null) {
+      await prefs.remove(_parentClearedKey);
+    } else {
+      await prefs.setString(_parentClearedKey, uid);
+    }
   }
 
   // -- seed-fake engagement overlay (CLASS 1, D01's restart half) ------------

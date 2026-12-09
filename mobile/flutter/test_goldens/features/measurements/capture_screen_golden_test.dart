@@ -5,6 +5,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
@@ -49,6 +50,11 @@ final MeasurementSession _resultsFixture = MeasurementSession(
 /// themes. The viewfinder/processing steps host repeating MI-12 motion,
 /// so every scenario pumps the deterministic bounded frame.
 void main() {
+  // The height step reads the saved unit through the persistence seam;
+  // goldens run outside test/, so the analyzer can't see this is still a test.
+  // ignore: invalid_use_of_visible_for_testing_member
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+
   themedGoldenTest(
     'CaptureScreen height step',
     fileName: 'capture_screen_height',

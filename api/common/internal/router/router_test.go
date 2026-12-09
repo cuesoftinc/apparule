@@ -7,8 +7,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 type allowAll struct{}
@@ -97,4 +101,85 @@ type asEmail string
 
 func (e asEmail) Verify(context.Context, string, string) (handler.Claims, error) {
 	return handler.Claims{Email: string(e), EmailVerified: true}, nil
+}
+
+// The web app's start-up check is a public route on common.
+func TestClientAddressCheckRoute(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	cfg := &config.Config{Auth: config.Auth{ClientAddressSecret: secret}}
+	sso := handler.NewAuthHandler(cfg, nil, nil, nil)
+	jobs := &handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}
+	h := New(&handler.Handlers{}, sso, func(next http.Handler) http.Handler { return next }, nil,
+		func(context.Context) error { return nil }, jobs, &handler.Settle{})
+	ask := func(header string) string {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/client-address", nil)
+		if header != "" {
+			req.Header.Set(handler.ClientAddressHeader, header)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+		}
+		return strings.TrimSpace(rec.Body.String())
+	}
+	if got := ask(handler.SignClientAddress(secret, "192.0.2.1", time.Now())); got != `{"verified":true}` {
+		t.Fatalf("signed with common's secret = %s", got)
+	}
+	if got := ask(handler.SignClientAddress("another-secret-another-secret-0000", "192.0.2.1", time.Now())); got != `{"verified":false}` {
+		t.Fatalf("signed with another secret = %s", got)
+	}
+}
+
+// Clients ask which sign-in methods to offer before anyone has a session.
+func TestProvidersRouteIsPublic(t *testing.T) {
+	cfg := &config.Config{Auth: config.Auth{GoogleClientID: "google-client"}}
+	sso := handler.NewAuthHandler(cfg, nil, nil, nil)
+	jobs := &handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}
+	h := New(&handler.Handlers{}, sso, func(next http.Handler) http.Handler { return next }, nil,
+		func(context.Context) error { return nil }, jobs, &handler.Settle{})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true}` {
+		t.Fatalf("body = %s", got)
+	}
+}
+
+// Clients ask which optional parts to show before anyone has a session.
+func TestCapabilitiesRouteIsPublic(t *testing.T) {
+	report := capability.Report{UploadsImages: true}
+	h := New(&handler.Handlers{S: &service.Services{Capabilities: &report}}, nil, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	}, nil, func(context.Context) error { return nil },
+		&handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}, &handler.Settle{})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/capabilities", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	want := `{"uploads_images":true,"uploads_video":false,"reels":false,"live":false,"ads_media":false,"realtime":false,"buy_promotion":false,"try_on_render":false,"body_views":false}`
+	if got := strings.TrimSpace(rec.Body.String()); got != want {
+		t.Fatalf("body = %s", got)
+	}
+}
+
+// The store app starts and finishes a native Apple sign-in with no session.
+func TestNativeAppleRoutesArePublic(t *testing.T) {
+	sso := handler.NewAuthHandler(&config.Config{}, nil, nil, nil)
+	h := New(&handler.Handlers{}, sso, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	}, nil, func(context.Context) error { return nil },
+		&handler.Jobs{Verifier: allowAll{}, Audience: "https://svc", Invoker: "scheduler@example.com"}, &handler.Settle{})
+	for _, path := range []string{"/api/v1/auth/sso/apple/native/start", "/api/v1/auth/sso/apple/native"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "apple_native_unavailable") {
+			t.Fatalf("%s: status = %d: %s", path, rec.Code, rec.Body)
+		}
+	}
 }

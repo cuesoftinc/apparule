@@ -21,8 +21,9 @@ abstract class EarningsRepository {
     String? bio,
   });
 
-  /// The C13 bank Select options (web store `BANK_NAMES` parity).
-  Future<List<BankOption>> banks();
+  /// Where the designer is paid out and the C13 bank Select options: the
+  /// country is the profile's own, never the phone's.
+  Future<PayoutBanks> banks();
 
   /// Paystack account resolution (pages.md B8 scripted states): a
   /// 10-digit number resolves to the holder's registered name; numbers
@@ -42,6 +43,11 @@ abstract class EarningsRepository {
   /// non-designers (web 403 parity — C14 renders the become-a-designer
   /// empty state).
   Future<Earnings> earnings();
+
+  /// Whether the ellipsis early-payout control exists: the engine releases
+  /// each payout by itself when delivery is confirmed, so it has no route to
+  /// ask for one.
+  bool get canRequestPayout => true;
 
   /// Requests an early payout of the released balance: the fake mutates
   /// honestly — available moves into a processing payout row, never a

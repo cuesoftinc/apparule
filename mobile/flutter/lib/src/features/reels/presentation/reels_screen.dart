@@ -1,0 +1,738 @@
+import 'dart:async' show Timer, unawaited;
+import 'dart:math' as math;
+
+import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/feed_tabs.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/reel_player.dart';
+import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/reel_video_pool.dart';
+import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// The least gap between the player card and the window edge or the rail's
+/// side, and the gap to the comments panel on wide windows.
+const double _playerMargin = 24;
+const double _playerGap = 24;
+
+/// The Header sits 12 below the card's top edge on the iPad frames.
+const double _playerHeaderTop = 12;
+
+/// The card's top and bottom margin on the iPad frames: 24 on a 744 high
+/// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
+double playerInset(double windowHeight) =>
+    math.max<double>(24, (24 + (windowHeight - 744) / 28).roundToDouble());
+
+/// The two Reels tabs in the header.
+enum ReelsTab { reels, following }
+
+/// The Reels of a tab, newest first.
+// ignore: specify_nonobvious_property_types
+final reelsListProvider = FutureProvider.autoDispose
+    .family<List<Reel>, ReelsTab>(
+      (ref, tab) => ref
+          .watch(reelRepositoryProvider)
+          .reels(following: tab == ReelsTab.following),
+    );
+
+/// The Reels tab: the Figma `Reels` frames. Full-screen vertical Reels that
+/// snap one at a time, autoplay with the track filling, a Sound Toggle (tap
+/// toggles sound, SI-2), the action rail, look tag, author, caption and
+/// audio line, and the comments sheet; Loading, Empty and Error. The tab is
+/// always drawn on its dark immersive ground, in Light too.
+class ReelsScreen extends ConsumerStatefulWidget {
+  const ReelsScreen({super.key});
+
+  @override
+  ConsumerState<ReelsScreen> createState() => _ReelsScreenState();
+}
+
+class _ReelsScreenState extends ConsumerState<ReelsScreen>
+    with SingleTickerProviderStateMixin {
+  final PageController _pages = PageController();
+  late final AnimationController _play = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 24),
+  );
+  ReelsTab _tab = ReelsTab.reels;
+  int _index = 0;
+  bool _muted = true;
+  bool _held = false;
+  bool _commentsOpen = true;
+
+  /// How far the playing clip is, 0 to 1; null while no clip runs.
+  final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
+  final Map<String, Reel> _changed = <String, Reel>{};
+  final Set<String> _followed = <String>{};
+  Timer? _toastTimer;
+  String? _toast;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_play.repeat());
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    _pages.dispose();
+    _play.dispose();
+    _videoProgress.dispose();
+    super.dispose();
+  }
+
+  void _select(ReelsTab tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _index = 0;
+      _held = false;
+    });
+    _videoProgress.value = null;
+    unawaited(_play.repeat());
+  }
+
+  void _onPage(int index, List<Reel> reels) {
+    setState(() {
+      _index = index;
+      _held = false;
+    });
+    _videoProgress.value = null;
+    _play
+      ..duration = reels[index].duration
+      ..value = 0;
+    unawaited(_play.repeat());
+  }
+
+  void _hold({required bool on}) {
+    setState(() => _held = on);
+    if (on) {
+      _play.stop();
+    } else {
+      unawaited(_play.repeat(min: 0, max: 1));
+    }
+  }
+
+  Reel _of(Reel base) => _changed[base.id] ?? base;
+
+  /// Reads the Reel back after a comment, so the rail shows its new count;
+  /// a failed read keeps the count it had.
+  Future<void> _recount(String id) async {
+    try {
+      await _apply((r) => r.reel(id));
+    } on Object {
+      return;
+    }
+  }
+
+  Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
+    final updated = await call(ref.read(reelRepositoryProvider));
+    if (mounted) setState(() => _changed[updated.id] = updated);
+    return updated;
+  }
+
+  /// The Figma `Reels · Reposted` Toast: a few seconds under the header.
+  void _showToast(String message) {
+    _toastTimer?.cancel();
+    setState(() => _toast = message);
+    _toastTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _toast = null);
+    });
+  }
+
+  /// A tap on repost: phones toggle it at once with the in-player toast;
+  /// medium and expanded windows ask on the Repost card first and answer
+  /// with a toast at the top centre.
+  Future<void> _repost(Reel reel) async {
+    final l10n = context.l10n;
+    if (context.windowClass.isCompact) {
+      await runAction(context, () async {
+        final updated = await _apply((r) => r.toggleRepost(reel.id));
+        if (updated.reposted) _showToast(l10n.reelsRepostedToast);
+      });
+      return;
+    }
+    final chosen = await showRepostSheet(
+      context,
+      subjectId: reel.id,
+      reposted: reel.reposted,
+    );
+    if (!chosen || !mounted) return;
+    try {
+      final updated = await _apply((r) => r.toggleRepost(reel.id));
+      if (!mounted) return;
+      showTopToast(
+        context,
+        message: updated.reposted
+            ? l10n.reelsRepostedToast
+            : l10n.repostRemovedToast,
+        kind: updated.reposted ? ToastKind.success : ToastKind.info,
+      );
+    } on Object {
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.repostFailedToast,
+          kind: ToastKind.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _follow(Reel reel) async {
+    setState(() => _followed.add(reel.designer));
+    await ref
+        .read(postRepositoryProvider)
+        .setFollow(reel.designer, follow: true);
+  }
+
+  /// A Reel's ⋯: Report on someone else's Reel, and Boost Reel on an
+  /// advertiser's own Reel where the server said this session that promotion
+  /// can be bought; one's own Reel has no ⋯ otherwise (the server refuses a
+  /// report on one's own content, see [_mineOrUnread]), and a ⋯ drawn before
+  /// that changed opens nothing. A block from the report's Sent state drops
+  /// the Reel through the post-block step.
+  Future<void> _menu(Reel reel) async {
+    SignedInViewer? viewer;
+    try {
+      viewer = await ref.read(signedInViewerProvider.future);
+    } on Object {
+      viewer = null;
+    }
+    if (!mounted) return;
+    final mine = viewer != null && viewer.owns(reel.designer);
+    final report = ref.read(capabilitiesProvider);
+    final buy =
+        report.allows(Capability.adsMedia) &&
+        report.allows(Capability.buyPromotion);
+    if (mine && (!viewer.canAdvertise || !buy)) return;
+    if (mine) {
+      final boost = await Sheet.show<bool>(
+        context,
+        title: 'Reel Options',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MenuItem(
+              icon: AppIcons.megaphone,
+              label: 'Boost Reel',
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (boost ?? false) {
+        await showBoostSheet(context, postId: reel.id);
+      }
+      return;
+    }
+    await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.reel, reel.id),
+      blockUsername: reel.designer,
+      blockName: reel.displayName,
+    );
+  }
+
+  /// One more share, counted once per account; the rail shows the total the
+  /// server answers with. A failed count leaves the old number.
+  Future<void> _countShare(Reel reel) async {
+    try {
+      await _apply((r) => r.countShare(reel.id));
+    } on Object {
+      return;
+    }
+  }
+
+  Future<void> _share(Reel reel) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final copied = context.l10n.feedShareCopied;
+    final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
+    unawaited(_countShare(reel));
+    try {
+      await SharePlus.instance.share(ShareParams(text: link));
+    } on Object {
+      await Clipboard.setData(ClipboardData(text: link));
+      showAppToastOn(messenger, copied, kind: ToastKind.success);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.dark();
+    final ground = context.windowClass.hasRail
+        ? context.appColors.bgImmersive
+        : dark.extension<AppColors>()!.bgImmersive;
+    final feed = ref.watch(reelsListProvider(_tab));
+    // The video, its scrims and the rail follow the app's theme (Figma
+    // Light and Dark rows differ in the scrim); the header and the states
+    // are always on the dark immersive ground.
+    Widget onDark(Widget child) => Theme(data: dark, child: child);
+    final stack = Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        switch (feed) {
+          AsyncValue(:final value?) when value.isEmpty => onDark(
+            Builder(builder: (context) => _stateOf(context, empty: true)),
+          ),
+          AsyncValue(:final value?) => _pager(context, value),
+          AsyncError() => onDark(
+            Builder(builder: (context) => _stateOf(context, empty: false)),
+          ),
+          _ => onDark(const _ReelsLoading()),
+        },
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: context.windowClass.hasRail ? _playerHeaderTop : 0,
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: onDark(Builder(builder: _header)),
+            ),
+          ),
+        ),
+        if (_toast != null)
+          Positioned(
+            left: AppSpaceTokens.s16,
+            right: AppSpaceTokens.s16,
+            // Figma: 8 under the 44 high header, which sits under the
+            // status bar.
+            top: MediaQuery.paddingOf(context).top + 44 + 8,
+            child: Center(
+              child: SizedBox(
+                width: 361,
+                height: 52,
+                child: AppToast(message: _toast!, kind: ToastKind.success),
+              ),
+            ),
+          ),
+      ],
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: ColoredBox(
+        color: ground,
+        child: context.windowClass.hasRail
+            ? _wide(context, dark, feed.value, stack)
+            : stack,
+      ),
+    );
+  }
+
+  /// Medium and expanded windows: a rounded 9:16 player centred beside the
+  /// rail, and on an expanded window the comments in a panel at its side.
+  Widget _wide(
+    BuildContext context,
+    ThemeData dark,
+    List<Reel>? reels,
+    Widget stack,
+  ) {
+    final windowClass = context.windowClass;
+    final size = MediaQuery.sizeOf(context);
+    final panel = windowClass.isExpanded && _commentsOpen;
+    final inset = playerInset(size.height);
+    final room = size.width - 2 * _playerMargin;
+    final fromHeight = (size.height - 2 * inset) * 9 / 16;
+    final fromWidth = panel ? (room - _playerGap) / 2 : room;
+    final width = math.max<double>(0, math.min(fromHeight, fromWidth));
+    final height = width * 16 / 9;
+    final current = reels == null || reels.isEmpty
+        ? null
+        : reels[_index.clamp(0, reels.length - 1)];
+    final player = SizedBox(
+      width: width,
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: ColoredBox(
+          color: context.appColors.overlayScrim,
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            removeBottom: true,
+            child: stack,
+          ),
+        ),
+      ),
+    );
+    // Centred on the whole window when that clears the rail, else in the
+    // space right of it.
+    final ios = AppPlatform.resolve(context).isIos;
+    final clear = AdaptiveMetrics.railClear(
+      ios: ios,
+      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
+    );
+    final windowWidth = context.windowSize.width;
+    final group = panel ? 2 * width + _playerGap : width;
+    final windowLeft = (windowWidth - group) / 2;
+    final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
+    return Align(
+      alignment: fits ? Alignment.centerLeft : Alignment.center,
+      child: Padding(
+        padding: EdgeInsets.only(left: fits ? windowLeft - clear : 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _playerGap,
+          children: <Widget>[
+            player,
+            if (panel && current != null)
+              SizedBox(
+                width: width,
+                height: height,
+                child: Theme(
+                  data: dark,
+                  child: ReelCommentsSheet(
+                    key: ValueKey<String>(current.id),
+                    reelId: current.id,
+                    now: ref.read(clockProvider)(),
+                    panel: true,
+                    onCommented: () => unawaited(_recount(current.id)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final l10n = context.l10n;
+    final ink = context.appColors.textOnMedia;
+    return AppHeader(
+      style: AppHeaderStyle.reels,
+      // The rail carries Create from medium windows up.
+      leading: context.windowClass.hasRail
+          ? null
+          : AppIconButton(
+              icon: AppIcons.plus,
+              size: AppIconButtonSize.l,
+              style: AppIconButtonStyle.bare,
+              iconColor: ink,
+              semanticLabel: l10n.homeCreateLabel,
+              onPressed: () => unawaited(showCreateChooser(context)),
+            ),
+      center: AppFeedTabs<ReelsTab>(
+        tabs: <(ReelsTab, String)>[
+          (ReelsTab.reels, l10n.reelsTabReels),
+          (ReelsTab.following, l10n.reelsTabFollowing),
+        ],
+        selected: _tab,
+        onChanged: _select,
+      ),
+      trailing: AppIconButton(
+        icon: AppIcons.filter,
+        size: AppIconButtonSize.l,
+        style: AppIconButtonStyle.bare,
+        iconColor: ink,
+        semanticLabel: l10n.reelsFilterLabel,
+        onPressed: () {},
+      ),
+    );
+  }
+
+  Widget _stateOf(BuildContext context, {required bool empty}) {
+    final l10n = context.l10n;
+    final ios = AppPlatform.resolve(context).isIos;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Padding(
+        padding: EdgeInsets.only(top: ios ? 256 : 287.5),
+        child: empty
+            ? StateMessage(
+                kind: StateMessageKind.empty,
+                icon: LucideIcons.video,
+                title: l10n.reelsEmptyTitle,
+                body: l10n.reelsEmptyBody,
+                actionLabel: l10n.reelsFindDesigners,
+                onAction: () => const ExploreRoute().go(context),
+              )
+            : StateMessage(
+                kind: StateMessageKind.error,
+                icon: LucideIcons.circleAlert,
+                title: l10n.reelsErrorTitle,
+                body: l10n.reelsErrorBody,
+                actionLabel: l10n.homeTryAgain,
+                onAction: () => ref.invalidate(reelsListProvider(_tab)),
+              ),
+      ),
+    );
+  }
+
+  /// The next Reel's clip starts loading, paused, so the swipe lands on it.
+  void _warmNext(List<Reel> reels) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final next = _index + 1;
+    if (next >= reels.length) return;
+    final url = _of(reels[next]).videoAsset;
+    if (url != null && url.isNotEmpty) {
+      ref.read(reelVideoPoolProvider).warm(url);
+    }
+  }
+
+  void _syncDuration(List<Reel> reels) {
+    final d = reels[_index.clamp(0, reels.length - 1)].duration;
+    if (_play.duration == d) return;
+    _play.duration = d;
+    if (!_held) unawaited(_play.repeat());
+  }
+
+  /// Whether [reel] is, or may be, the viewer's own: true while who is signed
+  /// in is still being read, false once that read failed. An own Reel draws
+  /// no Follow (the server refuses following oneself), and its ⋯ only boosts
+  /// it.
+  static bool _mineOrUnread(Reel reel, AsyncValue<SignedInViewer> viewer) {
+    if (!viewer.hasValue) return !viewer.hasError;
+    return viewer.requireValue.owns(reel.designer);
+  }
+
+  /// An own Reel's ⋯ offers only Boost Reel, so where the viewer cannot
+  /// boost it has no ⋯ at all, and no Reel has one while who is signed in is
+  /// still being read (it could be the viewer's own).
+  static bool _withoutMenu(
+    Reel reel,
+    AsyncValue<SignedInViewer> viewer, {
+    required bool buy,
+  }) {
+    if (!_mineOrUnread(reel, viewer)) return false;
+    final who = viewer.value;
+    return who == null || !(who.canAdvertise && buy);
+  }
+
+  Widget _pager(BuildContext context, List<Reel> reels) {
+    final l10n = context.l10n;
+    final viewer = ref.watch(signedInViewerProvider);
+    final buy =
+        ref.capabilityAllows(Capability.adsMedia) &&
+        ref.capabilityAllows(Capability.buyPromotion);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncDuration(reels);
+      _warmNext(reels);
+    });
+    final now = ref.read(clockProvider)();
+    return PageView.builder(
+      key: ValueKey<ReelsTab>(_tab),
+      controller: _pages,
+      scrollDirection: Axis.vertical,
+      onPageChanged: (i) => _onPage(i, reels),
+      itemCount: reels.length,
+      itemBuilder: (context, i) {
+        final reel = _of(reels[i]);
+        final current = i == _index;
+        final playing = current && reel.videoAsset != null;
+        return AnimatedBuilder(
+          animation: playing ? _videoProgress : _play,
+          builder: (context, _) => ReelPlayer(
+            video: ReelVideo(
+              key: ValueKey<String>('reel-video-${reel.id}'),
+              poster: seedMediaImage(reel.posterAsset),
+              url: reel.videoAsset,
+              play: current,
+              paused: _held,
+              muted: _muted,
+              priority: 2,
+              onProgress: current ? (p) => _videoProgress.value = p : null,
+              playLabel: l10n.reelsVideoPlay,
+              retryLabel: l10n.reelsVideoRetry,
+            ),
+            authorName: reel.displayName,
+            authorImage: seedMediaImageOrNull(reel.avatarAsset),
+            caption: reel.caption,
+            audioLabel: l10n.reelsOriginalAudio(reel.displayName),
+            // No Follow on an own Reel, or before it is known whose it is.
+            following:
+                _followed.contains(reel.designer) ||
+                _tab == ReelsTab.following ||
+                _mineOrUnread(reel, viewer),
+            lookLabel: reel.lookLabel,
+            likeCount: formatCount(reel.likes),
+            commentCount: formatCount(reel.comments),
+            repostCount: formatCount(reel.reposts),
+            shareCount: formatCount(reel.shares),
+            saveCount: formatCount(reel.saves),
+            liked: reel.liked,
+            reposted: reel.reposted,
+            saved: reel.saved,
+            muted: _muted,
+            paused: current && _held,
+            progress: !current
+                ? 0
+                : (playing ? _videoProgress.value : null) ?? _play.value,
+            smoothProgress: playing,
+            moreLabel: l10n.homeCaptionMore,
+            followLabel: l10n.reelsFollow,
+            soundOffLabel: l10n.reelsSoundOff,
+            soundOnLabel: l10n.reelsSoundOn,
+            onTap: () => setState(() => _muted = !_muted),
+            onDoubleTap: () {
+              if (!reel.liked) {
+                unawaited(
+                  runAction(
+                    context,
+                    () => _apply((r) => r.toggleLike(reel.id)),
+                  ),
+                );
+              }
+            },
+            onHold: (on) => current ? _hold(on: on) : null,
+            onAuthor: () => unawaited(
+              PublicProfileRoute(username: reel.designer).push<void>(context),
+            ),
+            onFollow: () => unawaited(runAction(context, () => _follow(reel))),
+            onLook: () {
+              final post = reel.lookPostId;
+              if (post != null) {
+                unawaited(
+                  showLookSheet(
+                    context,
+                    postId: post,
+                    title: reel.lookLabel?.split(' · ').first,
+                  ),
+                );
+              }
+            },
+            onLike: () => unawaited(
+              runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
+            ),
+            onComment: () {
+              if (context.windowClass.isExpanded) {
+                setState(() => _commentsOpen = !_commentsOpen);
+                return;
+              }
+              unawaited(
+                showReelCommentsSheet(
+                  context,
+                  reelId: reel.id,
+                  now: now,
+                  onCommented: () => unawaited(_recount(reel.id)),
+                ),
+              );
+            },
+            onRepost: () => unawaited(_repost(reel)),
+            onShare: () => unawaited(_share(reel)),
+            onSave: () => unawaited(
+              runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
+            ),
+            onMenu: _withoutMenu(reel, viewer, buy: buy)
+                ? null
+                : () => unawaited(_menu(reel)),
+            onToggleSound: () => setState(() => _muted = !_muted),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Loading: placeholders where the author, caption and rail will be, the
+/// Figma `Reels · Loading` frames (iOS ends 29 dp higher than Android's
+/// body because the Figma Android frames place them 60 dp lower).
+class _ReelsLoading extends StatelessWidget {
+  const _ReelsLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context).isIos;
+    final height = ios ? 852.0 : 835.0;
+    final shift = ios ? 0.0 : 60.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        Widget at({
+          required double top,
+          required double h,
+          required Widget child,
+          double? left,
+          double? right,
+        }) => Positioned(
+          left: left,
+          right: right,
+          bottom: height - top - h,
+          child: child,
+        );
+
+        return Stack(
+          children: <Widget>[
+            at(
+              left: 16,
+              top: 625 + shift,
+              h: 44,
+              child: const Skeleton.block(width: 44, height: 44, round: true),
+            ),
+            at(
+              left: 68,
+              top: 633 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 120, height: 12),
+            ),
+            at(
+              left: 68,
+              top: 651 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 80, height: 12),
+            ),
+            at(
+              left: 16,
+              top: 689 + shift,
+              h: 12,
+              child: Skeleton.block(width: width - 110, height: 12),
+            ),
+            at(
+              left: 16,
+              top: 709 + shift,
+              h: 12,
+              child: const Skeleton.block(width: 200, height: 12),
+            ),
+            for (var i = 0; i < 5; i++)
+              at(
+                right: 16,
+                top: 445 + shift + i * 60,
+                h: 44,
+                child: const Skeleton.block(width: 44, height: 44, round: true),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -39,11 +39,11 @@ describe("Sheet (§8.2)", () => {
         <p>Body</p>
       </Sheet>,
     );
-    // Figma master (50:256): full-bleed progress track + a single centered
-    // "Step n of N · Label" caption for the current step.
+    // Figma request dialog: segmented progress + a "Step · n of N" caption
+    // (the step name stays in the accessible text).
     const stepper = screen.getByTestId("sheet-stepper");
-    expect(stepper).toHaveTextContent("Step 2 of 3 · Notes & budget");
-    expect(screen.getByText(/Step 2 of 3/)).toHaveAttribute(
+    expect(stepper).toHaveTextContent("Step · 2 of 3 · Notes & budget");
+    expect(screen.getByText(/Step · 2 of 3/)).toHaveAttribute(
       "aria-current",
       "step",
     );
@@ -112,5 +112,20 @@ describe("Sheet (§8.2)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("Sheet compact (the followers and following dialog)", () => {
+  it("is a centred 420px card with no phone grabber at every width", () => {
+    render(
+      <Sheet open onOpenChange={() => {}} title="ibukun" size="compact">
+        <p>Body</p>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("md:w-[420px]");
+    expect(dialog.className).toContain("left-1/2");
+    expect(dialog.className).not.toContain("bottom-0");
+    expect(screen.getByText("ibukun").className).toContain("text-left");
   });
 });

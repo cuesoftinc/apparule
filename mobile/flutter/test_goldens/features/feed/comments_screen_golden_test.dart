@@ -22,7 +22,7 @@ void main() {
         GoldenTestScenario(
           name: 'asooke comments',
           child: screenFrame(
-            const CommentsScreen(postId: 'post-asooke-set'),
+            const CommentsScreen(postId: 'post-ytc-ankara-bomber'),
             postRepository: PostRepositoryFake(now: () => pinned),
             overrides: <Override>[
               clockProvider.overrideWith(

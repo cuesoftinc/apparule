@@ -40,8 +40,7 @@ class CountdownRing extends StatelessWidget {
     final motion = theme.extension<AppMotion>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    // On-media white — documented exception, never a theme token.
-    const onMediaWhite = Color(0xFFFFFFFF);
+    final onMedia = theme.extension<AppColors>()!.textOnMedia;
 
     return Semantics(
       container: true,
@@ -67,7 +66,7 @@ class CountdownRing extends StatelessWidget {
                 duration: motion.slow,
                 curve: motion.standardEasing,
                 builder: (context, fraction, _) => CustomPaint(
-                  painter: _RingPainter(fraction: fraction),
+                  painter: _RingPainter(fraction: fraction, color: onMedia),
                 ),
               ),
             ),
@@ -81,9 +80,7 @@ class CountdownRing extends StatelessWidget {
                   Transform.scale(scale: scale, child: child),
               child: Text(
                 '${count.value}',
-                style: typography.display32Bold.copyWith(
-                  color: onMediaWhite,
-                ),
+                style: typography.display32Bold.copyWith(color: onMedia),
               ),
             ),
           ],
@@ -94,11 +91,11 @@ class CountdownRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.fraction});
+  const _RingPainter({required this.fraction, required this.color});
 
   final double fraction;
+  final Color color;
 
-  static const Color _onMediaWhite = Color(0xFFFFFFFF);
   static const double _stroke = 4;
 
   @override
@@ -113,7 +110,7 @@ class _RingPainter extends CustomPainter {
         center,
         radius,
         Paint()
-          ..color = _onMediaWhite.withValues(alpha: 0.25)
+          ..color = color.withValues(alpha: 0.25)
           ..style = PaintingStyle.stroke
           ..strokeWidth = _stroke,
       )
@@ -124,7 +121,7 @@ class _RingPainter extends CustomPainter {
         2 * math.pi * fraction,
         false,
         Paint()
-          ..color = _onMediaWhite
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeWidth = _stroke
           ..strokeCap = StrokeCap.round,
@@ -133,5 +130,5 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
-      oldDelegate.fraction != fraction;
+      oldDelegate.fraction != fraction || oldDelegate.color != color;
 }

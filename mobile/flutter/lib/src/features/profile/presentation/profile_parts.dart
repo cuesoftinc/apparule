@@ -1,0 +1,190 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
+import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// The loading drawing of a profile: the loaded layout's geometry (72 px
+/// avatar and three stats, name, bio and two 44 px buttons, the 48 px tab
+/// strip, then the tile grid).
+class ProfileHeaderSkeleton extends StatelessWidget {
+  const ProfileHeaderSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const CustomScrollView(
+      physics: NeverScrollableScrollPhysics(),
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: ProfileHeaderBlockSkeleton()),
+        SliverToBoxAdapter(child: SizedBox(height: 48)),
+        ProfileTilesSkeleton(),
+      ],
+    );
+  }
+}
+
+/// The header's loading drawing alone (avatar and three stats, name, bio and
+/// two buttons), for the profile pane beside the looks.
+class ProfileHeaderBlockSkeleton extends StatelessWidget {
+  const ProfileHeaderBlockSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Skeleton.block(width: 72, height: 72, round: true),
+              SizedBox(width: AppSpaceTokens.s20),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    Skeleton.block(width: 56, height: 36),
+                    Skeleton.block(width: 56, height: 36),
+                    Skeleton.block(width: 56, height: 36),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppSpaceTokens.s12),
+          Skeleton.block(width: 140, height: 16),
+          SizedBox(height: AppSpaceTokens.s8),
+          Skeleton.block(width: 260, height: 14),
+          SizedBox(height: AppSpaceTokens.s12),
+          Row(
+            children: <Widget>[
+              Expanded(child: Skeleton.block(width: 0, height: 44)),
+              SizedBox(width: AppSpaceTokens.s8),
+              Expanded(child: Skeleton.block(width: 0, height: 44)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The link a shared profile carries.
+String profileLink(String username) =>
+    'https://apparule.cuesoft.io/profile/$username';
+
+/// Share Profile: the system share sheet, the link copied when none opens.
+Future<void> shareProfile(BuildContext context, String username) async {
+  final link = profileLink(username);
+  try {
+    await SharePlus.instance.share(ShareParams(text: link));
+  } on Object {
+    await Clipboard.setData(ClipboardData(text: link));
+  }
+}
+
+/// The header's "more" control: opens [entries] in a sheet.
+class ProfileMoreButton extends StatelessWidget {
+  const ProfileMoreButton({
+    required this.title,
+    required this.entries,
+    super.key,
+  });
+
+  final String title;
+  final List<ProfileMenuEntry> entries;
+
+  @override
+  Widget build(BuildContext context) => AppIconButton(
+    icon: AppIcons.more,
+    style: AppIconButtonStyle.bare,
+    semanticLabel: 'More',
+    onPressed: () => Sheet.show<void>(
+      context,
+      title: title,
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final entry in entries)
+              MenuItem(
+                icon: entry.icon,
+                label: entry.label,
+                kind: entry.destructive
+                    ? MenuItemKind.destructive
+                    : MenuItemKind.defaultKind,
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  entry.onPressed();
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// One row of a profile's more menu.
+class ProfileMenuEntry {
+  const ProfileMenuEntry(
+    this.icon,
+    this.label,
+    this.onPressed, {
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  /// A danger row (Block).
+  final bool destructive;
+}
+
+/// The tab bar a profile screen draws under itself where it sits outside the
+/// shell (another account's profile): the You tab lit, the others go to
+/// their tab.
+class ProfileShellBar extends ConsumerWidget {
+  const ProfileShellBar({
+    required this.youImage,
+    required this.youName,
+    this.platform,
+    super.key,
+  });
+
+  final ImageProvider<Object>? youImage;
+  final String youName;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AppTabBar(
+    active: AppTab.you,
+    tabs: ref.watch(shellTabsProvider),
+    youImage: youImage,
+    youName: youName,
+    platform: platform,
+    onSelect: (tab) => switch (tab) {
+      AppTab.home => const HomeRoute().go(context),
+      AppTab.reels => const ReelsRoute().go(context),
+      AppTab.messages => const MessagesRoute().go(context),
+      AppTab.discover => const ExploreRoute().go(context),
+      AppTab.you => const ProfileRoute().go(context),
+    },
+  );
+}

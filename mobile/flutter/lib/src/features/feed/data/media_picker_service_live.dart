@@ -19,6 +19,9 @@ class MediaPickerServiceLive implements MediaPickerService {
     'jpeg': 'image/jpeg',
     'png': 'image/png',
     'webp': 'image/webp',
+    'mp4': 'video/mp4',
+    'mov': 'video/quicktime',
+    'webm': 'video/webm',
   };
 
   @override
@@ -38,6 +41,28 @@ class MediaPickerServiceLive implements MediaPickerService {
           mimeType: file.mimeType ?? _mimeOf(file.path),
         ),
     ];
+  }
+
+  @override
+  Future<PickedMedia?> pickMedia() async {
+    final file = await _picker.pickMedia();
+    if (file == null) return null;
+    return PickedMedia(
+      url: file.path,
+      sizeBytes: await file.length(),
+      mimeType: file.mimeType ?? _mimeOf(file.path),
+    );
+  }
+
+  @override
+  Future<PickedMedia?> pickVideo() async {
+    final file = await _picker.pickVideo(source: ImageSource.gallery);
+    if (file == null) return null;
+    return PickedMedia(
+      url: file.path,
+      sizeBytes: await file.length(),
+      mimeType: file.mimeType ?? _mimeOf(file.path),
+    );
   }
 
   static String _mimeOf(String path) {

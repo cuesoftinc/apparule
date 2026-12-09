@@ -184,11 +184,13 @@ type SessionUpdate struct {
 	QCCode, QCPose  *string
 	ClearQC         bool
 	ErrorCode       *string
+	ClearError      bool
 	PipelineMeta    json.RawMessage
 	ProcessingSince *time.Time
 	ClearProcessing bool
 	ResentAt        *time.Time
 	Saved           bool
+	Method          *string
 }
 
 func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) error {
@@ -197,14 +199,15 @@ func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) e
 			attempt = coalesce($3, attempt),
 			qc_code = CASE WHEN $6 THEN NULL ELSE coalesce($4, qc_code) END,
 			qc_pose = CASE WHEN $6 THEN NULL ELSE coalesce($5, qc_pose) END,
-			error_code = coalesce($7, error_code),
+			error_code = CASE WHEN $14 THEN NULL ELSE coalesce($7, error_code) END,
 			pipeline_meta = coalesce($8, pipeline_meta),
 			processing_since = CASE WHEN $10 THEN NULL ELSE coalesce($9, processing_since) END,
 			resent_at = CASE WHEN $10 THEN NULL ELSE coalesce($11, resent_at) END,
-			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END
+			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END,
+			method = coalesce($13, method)
 		WHERE id = $1`,
 		id, u.Status, u.Attempt, u.QCCode, u.QCPose, u.ClearQC, u.ErrorCode, nilIfEmpty(u.PipelineMeta),
-		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved)
+		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved, u.Method, u.ClearError)
 	return err
 }
 

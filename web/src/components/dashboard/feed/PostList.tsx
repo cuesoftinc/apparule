@@ -1,0 +1,199 @@
+"use client";
+
+// PostList — the feed column's list for one useFeed controller: skeleton,
+// error, empty, cards (with the Sponsored serve and Reposted-by lines) and
+// the MI-6 prefetch at 3 cards from the end. Modals stay with FeedView; this
+// hands them the post.
+import { useEffect, useRef, type ReactNode } from "react";
+import type { Post } from "@/models";
+import { maybeFirstSaveToast } from "../first-save";
+import { useToasts } from "../toast-context";
+import { useAuth } from "@/auth/AuthContext";
+import { useFeed } from "@/controllers/use-feed";
+import { Button } from "@/components/ui/Button";
+import { PostCard } from "@/components/ui/PostCard";
+import { ErrorState } from "@/components/ui/ErrorState";
+
+export type FeedController = ReturnType<typeof useFeed>;
+
+export interface PostListHandlers {
+  onComment: (post: Post) => void;
+  onShare: (post: Post) => void;
+  onOverflow: (post: Post) => void;
+  onRequest: (post: Post) => void;
+}
+
+export function PostList({
+  feed,
+  handlers,
+  flashPostId,
+  hasStoryRing,
+  empty,
+  errorTitle,
+  hideEnd = false,
+  endSlot,
+  testId = "feed",
+}: {
+  feed: FeedController;
+  handlers: PostListHandlers;
+  flashPostId: string | null;
+  hasStoryRing: (username: string) => boolean;
+  empty: ReactNode;
+  errorTitle: string;
+  hideEnd?: boolean;
+  /** Rendered after the last card once the ranked page is exhausted. */
+  endSlot?: ReactNode;
+  /** Test id prefix: `${testId}-list`, `-loading-more`, `-load-more-retry`. */
+  testId?: string;
+}) {
+  const { account } = useAuth();
+  const { showToast } = useToasts();
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const { loadMore, caughtUp } = feed;
+  const postCount = feed.posts.length;
+
+  // MI-6 infinite scroll: prefetch the next ranked page when any of the last
+  // 3 cards enters the viewport; loadMore self-gates (cursor + in-flight ref).
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || caughtUp || postCount === 0) return;
+    const cards = [...list.querySelectorAll(":scope > li")].slice(-3);
+    if (cards.length === 0) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+    });
+    for (const card of cards) observer.observe(card);
+    return () => observer.disconnect();
+  }, [loadMore, caughtUp, postCount]);
+
+  const like = (post: Post) =>
+    feed.toggleLike(post).catch(() =>
+      showToast({
+        kind: "error",
+        message: "Couldn't like the post",
+        onRetry: () => void feed.toggleLike(post),
+      }),
+    );
+  const save = (post: Post) =>
+    feed
+      .toggleSave(post)
+      .then(() => {
+        // MI-3: post.saved is the pre-toggle value — false means this
+        // toggle saved it.
+        if (!post.saved) {
+          maybeFirstSaveToast(showToast, account?.username ?? null);
+        }
+      })
+      .catch(() =>
+        showToast({
+          kind: "error",
+          message: "Couldn't save the post",
+          onRetry: () => void feed.toggleSave(post),
+        }),
+      );
+  const repost = (post: Post) =>
+    feed.toggleRepost(post).then(
+      () => {
+        // C43: Undo for 3 s on a repost.
+        if (!post.reposted) {
+          showToast({
+            kind: "neutral",
+            message: "Reposted",
+            action: {
+              label: "Undo",
+              onClick: () =>
+                void feed.toggleRepost({ ...post, reposted: true }),
+            },
+          });
+        }
+      },
+      () =>
+        showToast({
+          kind: "error",
+          message: "Couldn't repost",
+          onRetry: () => void feed.toggleRepost(post),
+        }),
+    );
+
+  if (feed.loading) {
+    return (
+      <div aria-busy="true" className="flex flex-col gap-6">
+        <PostCard skeleton />
+        <PostCard skeleton />
+      </div>
+    );
+  }
+  if (feed.error) {
+    return (
+      <ErrorState
+        title={errorTitle}
+        onRetry={() => void feed.reload()}
+        className="pt-32"
+      />
+    );
+  }
+  if (feed.posts.length === 0) return <>{empty}</>;
+  return (
+    <>
+      <ul
+        ref={listRef}
+        className="flex flex-col gap-6"
+        data-testid={`${testId}-list`}
+      >
+        {feed.posts.map((post) => (
+          <li
+            key={post.sponsored?.serve_id ?? post.id}
+            className={
+              flashPostId === post.id ? "rounded-card ring-1 ring-accent" : ""
+            }
+          >
+            <div className="bg-bg">
+              <PostCard
+                post={post}
+                authorHref={`/dashboard/${post.designer.username}`}
+                storyRing={hasStoryRing(post.designer.username)}
+                onToggleLike={() => void like(post)}
+                onToggleSave={() => void save(post)}
+                onToggleRepost={() => void repost(post)}
+                onComment={() => handlers.onComment(post)}
+                onShare={() => handlers.onShare(post)}
+                onOverflow={() => handlers.onOverflow(post)}
+                onRequest={() => handlers.onRequest(post)}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {feed.loadingMore ? (
+        // MI-6: skeleton ×2 while the next page is in flight.
+        <div
+          aria-busy="true"
+          className="flex flex-col gap-6 pt-6"
+          data-testid={`${testId}-loading-more`}
+        >
+          <PostCard skeleton />
+          <PostCard skeleton />
+        </div>
+      ) : feed.loadMoreError ? (
+        // A cursor page failed: offer an explicit retry (PR #103 review).
+        <div
+          role="status"
+          className="flex items-center justify-center gap-3 py-6"
+        >
+          <span className="text-body text-text-2">
+            Couldn&apos;t load more posts.
+          </span>
+          <Button
+            kind="tonal"
+            size="sm"
+            data-testid={`${testId}-load-more-retry`}
+            onClick={() => void feed.loadMore()}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : null}
+      {feed.caughtUp && !hideEnd ? endSlot : null}
+    </>
+  );
+}

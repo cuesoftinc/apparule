@@ -1,91 +1,201 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/morph_swap.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/profile_header.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// C9 — designer public profile (canvas 267:8539; pages.md B6): story-
-/// ring avatar, graph-derived counts (followers/following open C12),
-/// bio, the MI-7 Follow morph (gradient ⇄ quiet with the unfollow
-/// confirm) beside the quiet "Request an outfit" CTA (→ C5 over the
-/// newest post — never a blank compose), and the published grid alone —
-/// saved is viewer-private, so other viewers never see tabs
-/// ([Decided 2026-07-20]). Regular users render the private-vault
-/// variant instead.
-class PublicProfileScreen extends ConsumerWidget {
+/// Another account's profile (Figma `Profile · Designer Looks` and Tagged):
+/// back, the @handle, a more menu; the ringed avatar, counts, name, bio, the
+/// designer line (city, Made to Measure, lead time), Follow beside Message;
+/// then the Looks, Reels, Reposts and Tagged tabs. A shopper has nothing to
+/// follow, so Message stands alone. The Follow button morphs with the unfollow
+/// confirm (MI-7).
+class PublicProfileScreen extends ConsumerStatefulWidget {
   const PublicProfileScreen({required this.username, super.key});
 
   final String username;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PublicProfileScreen> createState() =>
+      _PublicProfileScreenState();
+}
+
+class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
+  ProfileTab _tab = ProfileTab.looks;
+
+  // A blocked profile reads as unavailable both ways, so the screen leaves,
+  // whether the block came straight from the menu or after a report.
+  Future<void> _report(PublicProfile profile) async {
+    final blocked = await showReportSheet(
+      context,
+      ReportSubject(ReportSubjectKind.account, profile.username),
+      blockName: profile.displayName,
+      blockLocation: profile.locality,
+      blockImage: seedMediaImageOrNull(profile.avatarUrl),
+    );
+    if (blocked && mounted) leaveScreen(context);
+  }
+
+  Future<void> _block(PublicProfile profile) async {
+    final blocked = await showBlockSheet(
+      context,
+      profile.username,
+      displayName: profile.displayName,
+      location: profile.locality,
+      image: seedMediaImageOrNull(profile.avatarUrl),
+    );
+    if (blocked && mounted) leaveScreen(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A tab the deployment does not run falls back to Looks.
+    final tab = ref.watch(profileTabsProvider).contains(_tab)
+        ? _tab
+        : ProfileTab.looks;
     final l10n = context.l10n;
-    final state = ref.watch(publicProfileViewModelProvider(username));
+    final state = ref.watch(publicProfileViewModelProvider(widget.username));
+    final viewer = ref.watch(signedInViewerProvider).value;
+    final profile = state.value?.profile;
 
     return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: username,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const HomeRoute().go(context);
-          }
-        },
-      ),
-      // Value-preserving switch (CLASS 2): the follow fan-out
-      // invalidates this family — the rendered header/grid must survive
-      // the rebuild instead of flashing to skeleton per tap (D18).
-      body: switch (state) {
-        AsyncValue(:final value?) => _PublicProfileBody(state: value),
-        AsyncError() => Center(child: Text(l10n.profileNotFound(username))),
-        _ => ListView(
-          padding: const EdgeInsets.all(16),
-          children: const <Widget>[
-            Row(
-              children: <Widget>[
-                Skeleton(kind: SkeletonKind.avatar),
-                SizedBox(width: 16),
-                Expanded(child: Skeleton()),
-              ],
+      backgroundColor: context.appColors.bgSurface,
+      extendBody:
+          AppPlatform.resolve(context).isIos && !context.windowClass.hasRail,
+      // From medium up the side rail replaces the bottom bar.
+      bottomNavigationBar: context.windowClass.hasRail
+          ? null
+          : ProfileShellBar(
+              youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+              youName: viewer?.displayName ?? 'You',
             ),
-            SizedBox(height: 16),
-            Skeleton(kind: SkeletonKind.card),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            AppHeader(
+              style: AppHeaderStyle.profile,
+              title: '@${widget.username}',
+              backLabel: l10n.settingsBack,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  const HomeRoute().go(context);
+                }
+              },
+              trailing: profile == null
+                  ? null
+                  : ProfileMoreButton(
+                      title: '@${profile.username}',
+                      entries: <ProfileMenuEntry>[
+                        ProfileMenuEntry(
+                          AppIcons.share,
+                          'Share Profile',
+                          () => unawaited(
+                            shareProfile(context, profile.username),
+                          ),
+                        ),
+                        if (profile.isDesigner &&
+                            (state.value?.posts.isNotEmpty ?? false))
+                          ProfileMenuEntry(
+                            AppIcons.tryOn,
+                            l10n.profileRequestOutfit,
+                            () => RequestRoute(
+                              postId: state.value!.posts.first.id,
+                            ).push<void>(context),
+                          ),
+                        if (!profile.viewerIsSelf) ...<ProfileMenuEntry>[
+                          ProfileMenuEntry(
+                            AppIcons.flag,
+                            l10n.reportSheetTitleProfile,
+                            () => unawaited(_report(profile)),
+                          ),
+                          ProfileMenuEntry(
+                            AppIcons.block,
+                            l10n.blockSheetAction('@${profile.username}'),
+                            () => unawaited(_block(profile)),
+                            destructive: true,
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+            // Value-preserving switch: the follow fan-out invalidates this
+            // family, so the drawn header and grid survive the rebuild
+            // instead of flashing to skeleton per tap (D18).
+            Expanded(
+              child: switch (state) {
+                AsyncValue(:final value?) => _PublicBody(
+                  state: value,
+                  tab: tab,
+                  onTab: (tab) => setState(() => _tab = tab),
+                ),
+                AsyncError(:final error)
+                    when isNotFound(error) || isNoAccess(error) =>
+                  NotFoundState(
+                    kind: EmptyStateKind.profileUnavailable,
+                    onBack: () => leaveScreen(context),
+                  ),
+                AsyncError() => AppLoadFailed(
+                  message: l10n.screenLoadFailed,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(
+                    publicProfileViewModelProvider(widget.username),
+                  ),
+                ),
+                _ => const ProfileHeaderSkeleton(),
+              },
+            ),
           ],
         ),
-      },
+      ),
     );
   }
 }
 
-class _PublicProfileBody extends ConsumerWidget {
-  const _PublicProfileBody({required this.state});
+class _PublicBody extends ConsumerWidget {
+  const _PublicBody({
+    required this.state,
+    required this.tab,
+    required this.onTab,
+  });
 
   final PublicProfileState state;
+  final ProfileTab tab;
+  final ValueChanged<ProfileTab> onTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final profile = state.profile;
     // The optimistic overlay morphs the button THIS frame (D18); the
     // reconciled profile (follower count tick) lands behind it.
@@ -103,7 +213,6 @@ class _PublicProfileBody extends ConsumerWidget {
           image: seedMediaImageOrNull(profile.avatarUrl),
         );
         if (confirmed && context.mounted) {
-          // Rollback + toast on failure (CLASS 4/MI-18).
           await runAction(
             context,
             () => controller.setFollow(profile.username, follow: false),
@@ -117,238 +226,89 @@ class _PublicProfileBody extends ConsumerWidget {
       }
     }
 
+    Future<void> openChat() async {
+      final summary = await ref.read(conversationRepositoryProvider).create(
+        <String>[profile.username],
+      );
+      if (context.mounted) await ChatRoute(id: summary.id).push<void>(context);
+    }
+
+    final meta = profile.isDesigner
+        ? <String?>[
+            profile.locality,
+            'Made to Measure',
+            if (state.leadDays case final days?) 'Ready in $days days',
+          ].whereType<String>().join(' · ')
+        : profile.locality;
+
     return CustomScrollView(
       slivers: <Widget>[
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Row(
-              children: <Widget>[
-                Avatar(
-                  name: profile.displayName,
-                  image: seedMediaImageOrNull(profile.avatarUrl),
-                  size: AvatarSize.s96,
-                  // B6: designer headers carry the story-ring
-                  // construction; regular users render plain (MI-11 —
-                  // rings mean vault only on one's OWN header).
-                  ring: profile.isDesigner
-                      ? AvatarRing.gradient
-                      : AvatarRing.none,
-                  badge: profile.verified
-                      ? AvatarBadge.designerVerified
-                      : AvatarBadge.none,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: <Widget>[
-                      Expanded(
-                        child: _StatColumn(
-                          value: profile.postsCount,
-                          label: l10n.profilePosts,
-                        ),
-                      ),
-                      Expanded(
-                        child: _StatColumn(
-                          value: profile.followersCount,
-                          label: l10n.profileFollowers,
-                          onTap: () => FollowersRoute(
-                            username: profile.username,
-                          ).push<void>(context),
-                        ),
-                      ),
-                      Expanded(
-                        child: _StatColumn(
-                          value: profile.followingCount,
-                          label: l10n.profileFollowingLabel,
-                          onTap: () => FollowingRoute(
-                            username: profile.username,
-                          ).push<void>(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        SliverToBoxAdapter(
+          child: ProfileHeader(
+            kind: ProfileHeaderKind.designer,
+            name: profile.displayName,
+            image: seedMediaImageOrNull(profile.avatarUrl),
+            bio: profile.bio,
+            meta: meta,
+            metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
+            hasStory: profile.isDesigner,
+            following: viewerFollows,
+            loading:
+                tab != ProfileTab.looks &&
+                ref
+                    .watch(
+                      profileTilesProvider((
+                        username: profile.username,
+                        tab: tab,
+                      )),
+                    )
+                    .isLoading,
+            stats: <ProfileStat>[
+              ProfileStat(
+                figure: formatCount(profile.postsCount),
+                label: 'Looks',
+              ),
+              ProfileStat(
+                figure: formatCount(profile.followersCount),
+                label: 'Followers',
+                onPressed: () => FollowersRoute(
+                  username: profile.username,
+                ).push<void>(context),
+              ),
+              ProfileStat(
+                figure: formatCount(profile.followingCount),
+                label: 'Following',
+                onPressed: () => FollowingRoute(
+                  username: profile.username,
+                ).push<void>(context),
+              ),
+            ],
+            primaryLabel: profile.isDesigner && !profile.viewerIsSelf
+                ? (viewerFollows ? l10n.exploreFollowing : l10n.exploreFollow)
+                : null,
+            onPrimary: () => unawaited(toggleFollow()),
+            secondaryLabel: l10n.profileMessage,
+            onSecondary: profile.viewerIsSelf
+                ? null
+                : () => unawaited(openChat()),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                if (profile.isDesigner)
-                  Text(
-                    <String?>[
-                      profile.displayName,
-                      profile.locality,
-                    ].whereType<String>().join(' · '),
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
-                    ),
-                  )
-                else
-                  Text(
-                    profile.displayName,
-                    style: typography.body16SemiBold.copyWith(
-                      color: colors.text,
-                    ),
-                  ),
-                if (profile.bio case final bio?) ...<Widget>[
-                  const SizedBox(height: 2),
-                  Text(
-                    bio,
-                    style: typography.body14.copyWith(color: colors.text),
-                  ),
-                ],
-                if (!profile.isDesigner) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: <Widget>[
-                      Icon(LucideIcons.lock, size: 12, color: colors.text2),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          l10n.profileMeasurementsPrivate,
-                          style: typography.caption13.copyWith(
-                            color: colors.text2,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+        SliverToBoxAdapter(
+          child: ProfileTabs(
+            selected: tab,
+            onSelect: onTab,
+            tabs: ref.watch(profileTabsProvider),
           ),
         ),
-        if (profile.isDesigner && !profile.viewerIsSelf)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: <Widget>[
-                  // Canvas 267:8539: Follow carries the gradient; the
-                  // Request CTA is quiet. MI-7: the swap cross-morphs
-                  // 150ms (MorphSwap) off the optimistic overlay.
-                  Expanded(
-                    child: MorphSwap(
-                      child: Button(
-                        key: ValueKey<bool>(viewerFollows),
-                        label: viewerFollows
-                            ? l10n.exploreFollowing
-                            : l10n.exploreFollow,
-                        kind: viewerFollows
-                            ? ButtonKind.quiet
-                            : ButtonKind.gradientPrimary,
-                        expand: true,
-                        onPressed: () => unawaited(toggleFollow()),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Button(
-                      label: l10n.profileRequestOutfit,
-                      kind: ButtonKind.quiet,
-                      expand: true,
-                      onPressed: state.posts.isEmpty
-                          ? null
-                          : () => RequestRoute(
-                              postId: state.posts.first.id,
-                            ).push<void>(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (profile.isDesigner)
-          SliverPadding(
-            padding: const EdgeInsets.only(top: 8),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                childCount: state.posts.length,
-                (context, index) => _GridTile(post: state.posts[index]),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _StatColumn extends StatelessWidget {
-  const _StatColumn({required this.value, required this.label, this.onTap});
-
-  final int value;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    final column = Column(
-      children: <Widget>[
-        Text(
-          formatCount(value),
-          style: typography.body16SemiBold.copyWith(
-            color: colors.text,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
-        ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: typography.caption13.copyWith(color: colors.text2),
+        ProfileTabSliver(
+          username: profile.username,
+          tab: tab,
+          looks: state.posts,
+          own: false,
+          shopperLooksAreSaved: false,
+          isPrivate: profile.isPrivate,
         ),
       ],
-    );
-    if (onTap == null) return column;
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: column,
-      ),
-    );
-  }
-}
-
-class _GridTile extends StatelessWidget {
-  const _GridTile({required this.post});
-
-  final Post post;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    return Semantics(
-      button: true,
-      label: post.media.first.altText,
-      child: GestureDetector(
-        onTap: () => PostDetailRoute(id: post.id).push<void>(context),
-        child: ColoredBox(
-          color: colors.border.withValues(alpha: 0.3),
-          child: Image(
-            image: seedMediaImage(post.media.first.url),
-            fit: BoxFit.cover,
-          ),
-        ),
-      ),
     );
   }
 }

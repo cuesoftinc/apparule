@@ -46,17 +46,25 @@ func (s *statusWriter) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// Logger writes one line per request: ids and timings only, never bodies
-// or query strings (the never-log list, engineering.md §5).
+// Logger writes one line per request: ids and timings only, never bodies,
+// query strings or a credential in the path (the never-log list,
+// engineering.md §5). The route is the matched template (Route); the path
+// fills it in without the secret values.
 func Logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
+		ctx, rt := withRoute(r.Context())
+		next.ServeHTTP(sw, r.WithContext(ctx))
 		if r.URL.Path == "/health" || r.URL.Path == "/ready" {
 			return
 		}
-		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
+		matched := r
+		if rt.r != nil {
+			matched = rt.r
+		}
+		route, path := RouteOf(matched)
+		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", "method", r.Method, "route", route, "path", path, "status", sw.status,
 			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey))
 	})
 }

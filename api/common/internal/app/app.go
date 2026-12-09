@@ -6,9 +6,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -24,6 +28,10 @@ type App struct {
 	Limiter  *ratelimit.Limiter
 	Contract *kafka.Contract
 	Services *service.Services
+	// Apple is the Sign in with Apple client; nil where Apple is off.
+	Apple *auth.Apple
+	// Rooms is the Redis live presence; nil where Redis is off.
+	Rooms *ratelimit.Presence
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -41,10 +49,62 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	}
 	limiter := ratelimit.New(cfg.Redis)
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
-	return &App{
-		Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract,
-		Services: &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now},
-	}, nil
+	var appleClient *auth.Apple
+	report := cfg.CapabilityReport()
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), Capabilities: &report}
+	if pings := realtime.New(cfg.Redis); pings != nil {
+		services.Pings = pings
+	}
+	// Live rooms count in Redis where it is configured, else in process.
+	var rooms *ratelimit.Presence
+	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
+		services.Presence = rooms
+	}
+	services.Ads = adsDeps(cfg, limiter)
+	services.Slotter = service.NewAdsSlotter(services)
+	services.ServeCampaign = services.ServeCampaignOf
+	// The server signs in with Apple and the retention job revokes Apple on
+	// purge, so both get the client.
+	if cfg.Auth.AppleEnabled() {
+		apple, err := auth.NewApple(auth.AppleConfig{
+			ClientID: cfg.Auth.AppleClientID, TeamID: cfg.Auth.AppleTeamID, KeyID: cfg.Auth.AppleKeyID,
+			PrivateKey: cfg.Auth.ApplePrivateKey, RedirectURI: cfg.Auth.AppleRedirectURI,
+			BaseURL: cfg.Auth.AppleAuthBaseURL, Audiences: cfg.Auth.AppleAudiences,
+		})
+		if err != nil {
+			return nil, err
+		}
+		services.Apple, appleClient = apple, apple
+	}
+	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient, Rooms: rooms}, nil
+}
+
+// adsDeps wires the ads domain's outside parts. Without Redis nothing is
+// counted or served (fails closed); without a moderation URL nothing is submitted.
+func adsDeps(cfg *config.Config, limiter *ratelimit.Limiter) service.AdsDeps {
+	var deps service.AdsDeps
+	if client, prefix := limiter.Client(); client != nil {
+		deps.Counters = ads.NewRedis(client, prefix)
+	}
+	deps.Serve = ads.NewSigner(cfg.Ticket.PrivateKey)
+	if cfg.Ads.ModerationURL != "" {
+		deps.Policy = service.NewAdPolicyHTTP(cfg.Ads.ModerationURL)
+	}
+	return deps
+}
+
+// mailer is Brevo when its key is set, the logging stub only when a local run
+// asks for it with MAIL_LOG_ONLY, and nothing otherwise: a deployment never
+// logs a sign-in code, and without a sender email sign-in answers that it is
+// unavailable.
+func mailer(cfg *config.Config) mail.Sender {
+	switch {
+	case cfg.Mail.BrevoAPIKey != "":
+		return mail.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoFromEmail, cfg.Mail.BrevoFromName, cfg.Mail.BrevoURL)
+	case cfg.Mail.LogOnly && !cfg.OnCloudRun:
+		return mail.Log{}
+	}
+	return nil
 }
 
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.
@@ -62,4 +122,7 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 func (a *App) Close() {
 	a.DB.Close()
 	_ = a.Limiter.Close()
+	if a.Rooms != nil {
+		_ = a.Rooms.Close()
+	}
 }

@@ -1,0 +1,194 @@
+"use client";
+
+// Figma file A, Web pages 07 "Enter Measurements": the ft in or cm switch,
+// height, then the template's fields on hairlines. Values already in the
+// vault are filled in; a value outside the usual range asks for a
+// double-check and never blocks the save (flows/vault.md §2).
+import { useState } from "react";
+import { CM_PER_IN } from "@/lib/format";
+import {
+  heightCmFromText,
+  heightTextFromCm,
+  heightTextTouched,
+  type HeightText,
+  type UnitSystem,
+} from "@/lib/height";
+import {
+  MANUAL_TEMPLATES,
+  type MeasurementTemplate,
+} from "@/models/entities/measurement";
+import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { Banner } from "@/components/ui/Banner";
+import { DialogAction } from "./DialogAction";
+import { HeightField, UnderlineField, UnitSwitch } from "./fields";
+import { VaultDialog } from "./VaultDialog";
+
+const unitWord = (system: UnitSystem) => (system === "metric" ? "cm" : "in");
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+const cmToText = (cm: number, system: UnitSystem) =>
+  round1(system === "metric" ? cm : cm / CM_PER_IN).toFixed(1);
+
+const textToCm = (text: string, system: UnitSystem): number | null => {
+  if (text.trim() === "") return null;
+  const n = Number(text);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return system === "metric" ? n : n * CM_PER_IN;
+};
+
+/** The non-blocking out-of-range advisory, in the unit the person types. */
+export function manualAdvisory(
+  cm: number | null,
+  min: number,
+  max: number,
+  system: UnitSystem,
+): string | undefined {
+  if (cm === null || (cm >= min && cm <= max)) return undefined;
+  const range =
+    system === "metric"
+      ? `${min}–${max} cm`
+      : `${round1(min / CM_PER_IN)}–${round1(max / CM_PER_IN)} in`;
+  return `Double-check this one — outside the usual ${range}.`;
+}
+
+export interface ManualEntrySave {
+  measurements: { name: string; value_cm: number }[];
+  heightCm: number | null;
+}
+
+export function ManualEntryDialog({
+  open,
+  onOpenChange,
+  template,
+  system,
+  onSystemChange,
+  initialValuesCm,
+  initialHeightCm,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  template: MeasurementTemplate;
+  system: UnitSystem;
+  onSystemChange: (system: UnitSystem) => void;
+  /** Latest saved value per field name, in cm. */
+  initialValuesCm: Record<string, number>;
+  initialHeightCm: number | null;
+  onSave: (entry: ManualEntrySave) => Promise<void>;
+}) {
+  const metrics = MANUAL_TEMPLATES[template];
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      metrics
+        .filter((m) => initialValuesCm[m.name] !== undefined)
+        .map((m) => [m.name, cmToText(initialValuesCm[m.name]!, system)]),
+    ),
+  );
+  const [height, setHeight] = useState<HeightText>(() =>
+    heightTextFromCm(initialHeightCm),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const heightCm = heightCmFromText(height, system);
+  const heightInvalid = heightCm === null && heightTextTouched(height, system);
+  const entered = metrics.flatMap((m) => {
+    const cm = textToCm(values[m.name] ?? "", system);
+    return cm === null ? [] : [{ name: m.name, value_cm: round1(cm) }];
+  });
+  const canSave = entered.length > 0 && !heightInvalid && !busy;
+
+  const switchSystem = (next: UnitSystem) => {
+    // The same physical values read in the other unit.
+    setValues((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).map(([name, text]) => {
+          const cm = textToCm(text, system);
+          return [name, cm === null ? text : cmToText(cm, next)];
+        }),
+      ),
+    );
+    if (heightCm !== null) setHeight(heightTextFromCm(heightCm));
+    onSystemChange(next);
+  };
+
+  const save = async () => {
+    if (!canSave) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({ measurements: entered, heightCm });
+      onOpenChange(false);
+    } catch {
+      setError("Couldn’t save the session — try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Enter Measurements"
+      testId="manual-entry-dialog"
+    >
+      <form
+        className="flex flex-col"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div className="flex max-h-[min(520px,calc(100dvh-220px))] flex-col gap-4 overflow-y-auto px-4 py-4">
+          {error ? <Banner tone="error">{error}</Banner> : null}
+          <UnitSwitch system={system} onChange={switchSystem} />
+          <HeightField
+            system={system}
+            text={height}
+            onTextChange={setHeight}
+            invalid={heightInvalid}
+            testId="manual-height"
+          />
+          {metrics.map((metric) => {
+            const cm = textToCm(values[metric.name] ?? "", system);
+            const advisory = manualAdvisory(cm, metric.min, metric.max, system);
+            return (
+              <div key={metric.name} className="flex flex-col gap-1">
+                <UnderlineField
+                  label={humanizeMeasureName(metric.name)}
+                  unit={unitWord(system)}
+                  value={values[metric.name] ?? ""}
+                  onChange={(text) =>
+                    setValues((prev) => ({ ...prev, [metric.name]: text }))
+                  }
+                  testId={`manual-${metric.name}`}
+                />
+                {advisory ? (
+                  <p role="status" className="text-caption text-warn-text">
+                    {advisory}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
+          <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
+            Cancel
+          </DialogAction>
+          <DialogAction
+            type="submit"
+            kind="primary"
+            disabled={!canSave}
+            loading={busy}
+            data-testid="manual-save"
+          >
+            Save Measurements
+          </DialogAction>
+        </div>
+      </form>
+    </VaultDialog>
+  );
+}

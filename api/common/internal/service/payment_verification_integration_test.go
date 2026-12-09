@@ -49,7 +49,7 @@ func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Princi
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: "Payment verification test", CustomerAccountID: customer.AccountID,
 			DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
-			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{},
+			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{}, Currency: "NGN",
 		})
 		if err != nil {
 			return err
@@ -245,16 +245,17 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	claimReference := "apr_sweep_00"
 	// Hold two distinct database sessions open before they contend for one
 	// reference, so this exercises cross-session conditional-update behavior.
-	claimConnA, err := e.db.Pool.Acquire(ctx)
+	// They are outside the test pool, which has the staging pool's one connection.
+	claimConnA, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer claimConnA.Release()
-	claimConnB, err := e.db.Pool.Acquire(ctx)
+	defer claimConnA.Close(ctx)
+	claimConnB, err := pgx.ConnectConfig(ctx, e.db.Pool.Config().ConnConfig)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer claimConnB.Release()
+	defer claimConnB.Close(ctx)
 	claimTxA, err := claimConnA.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -620,5 +621,25 @@ func assertSingleSettlement(t *testing.T, e *env, requestID, reference string) {
 	}
 	if escrow != 1000 {
 		t.Fatalf("escrow balance = %d, want 1000", escrow)
+	}
+}
+
+func TestPaymentSweepCompletesOnAOneConnectionPool(t *testing.T) {
+	e := setup(t)
+	if got := e.db.Pool.Config().MaxConns; got != 1 {
+		t.Fatalf("test pool has %d connections, want the staging pool's one", got)
+	}
+	customer := e.signIn(t, "pool-one-customer", "pool-one-customer@example.com")
+	designer := e.signIn(t, "pool-one-designer", "pool-one-designer@example.com")
+	if _, err := e.s.EnableDesigner(context.Background(), designer, "Pool One Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	insertPaymentOrder(t, e, customer, designer, "apr_pool_one", "pending", "quoted")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	job := &sweep.Sweeper{DB: e.db, Services: e.s, Limits: config.Limits{PaymentVerificationBatchSize: 5}}
+	if err := job.Payments(ctx); err != nil {
+		t.Fatalf("the sweep did not finish on a one-connection pool: %v", err)
 	}
 }

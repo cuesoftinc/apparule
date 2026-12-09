@@ -21,7 +21,7 @@ test("home: first Tab is the skip link; Enter focuses <main>", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByTestId("hero-phone")).toBeVisible();
+  await expect(page.getByTestId("hero-art")).toBeVisible();
   await expectSkipLinkWorks(page);
 });
 

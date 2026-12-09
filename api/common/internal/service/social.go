@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -73,13 +75,6 @@ func (s *Services) rankedPage(ctx context.Context, p *Principal, fingerprint, cu
 	return out, err
 }
 
-// Feed is followed designers' posts, newest first (api.md §5).
-func (s *Services) Feed(ctx context.Context, p *Principal, cursor string, limit int) (model.Page[model.Post], error) {
-	return s.rankedPage(ctx, p, "feed", cursor, limit, func(tx pgx.Tx) ([]string, error) {
-		return repository.FeedIDs(ctx, tx, p.AccountID, rankDepth)
-	})
-}
-
 func (s *Services) Explore(ctx context.Context, p *Principal, f repository.ExploreFilter, cursor string, limit int) (model.Page[model.Post], error) {
 	near := ""
 	if f.NearMe {
@@ -97,7 +92,10 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 			if err != nil {
 				return nil, err
 			}
-			home = a.ProfileLocation
+			// The phone's "Use My City for Nearby Recommendations" switch.
+			if a.PrivacyPrefs.NearbyRecommendations {
+				home = a.ProfileLocation
+			}
 		}
 		return repository.ExploreIDs(ctx, tx, p.AccountID, f, home, rankDepth)
 	})
@@ -119,8 +117,13 @@ func (s *Services) Post(ctx context.Context, p *Principal, id string) (*model.Po
 // PostInput is POST /posts. Media items name uploaded media by id, or by
 // the URL a media batch returned (the mock's {url, alt_text} shape).
 type PostInput struct {
-	Caption        string   `json:"caption"`
-	StyleTags      []string `json:"style_tags"`
+	// Kind is image (the default) or reel (docs/api.md §2.7).
+	Kind      string      `json:"kind"`
+	Price     *PriceInput `json:"price"`
+	Caption   string      `json:"caption"`
+	StyleTags []string    `json:"style_tags"`
+	// Tagged are the usernames the look is made for or worn by (at most 10).
+	Tagged         []string `json:"tagged"`
 	BasePriceCents *int64   `json:"base_price_cents"`
 	TurnaroundDays *int     `json:"turnaround_days"`
 	Media          []struct {
@@ -147,6 +150,9 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if len(in.Media) == 0 || len(in.Media) > 10 {
 		return nil, invalid("Posts carry 1-10 images")
 	}
+	if len(in.Tagged) > 10 {
+		return nil, invalid("A post tags at most 10 accounts")
+	}
 	turnaround := 14
 	if in.TurnaroundDays != nil {
 		turnaround = *in.TurnaroundDays
@@ -154,15 +160,21 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	if in.BasePriceCents != nil && *in.BasePriceCents <= 0 {
-		return nil, invalid("base_price_cents must be positive or null")
-	}
-	tags := make([]string, 0, len(in.StyleTags))
-	for _, t := range in.StyleTags {
-		if t = strings.ToLower(strings.TrimSpace(t)); t != "" && len(tags) < 10 {
-			tags = append(tags, t)
+	priceCurrency := ""
+	if in.Price != nil {
+		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
 		}
+		in.BasePriceCents, priceCurrency = amount, code
+	} else if in.BasePriceCents != nil {
+		amount, code, err := s.legacyPrice(ctx, p, *in.BasePriceCents)
+		if err != nil {
+			return nil, err
+		}
+		in.BasePriceCents, priceCurrency = amount, code
 	}
+	tags := cleanTags(in.StyleTags)
 	ids := make([]string, len(in.Media))
 	for i, m := range in.Media {
 		ids[i] = m.MediaID
@@ -240,7 +252,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 			items[i].Key = moves[i][1]
 		}
 		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{
-			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, TurnaroundDays: turnaround,
+			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, Currency: priceCurrency, TurnaroundDays: turnaround,
 		}, items); err != nil {
 			return err
 		}
@@ -249,7 +261,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 				return err
 			}
 		}
-		return nil
+		return s.tagAccounts(ctx, tx, p, postID, in.Tagged)
 	})
 	if err != nil {
 		// An ambiguous commit error may still have saved the post: only
@@ -275,6 +287,7 @@ func mediaIDFromURL(u string) string {
 
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
+	var hls string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -284,12 +297,18 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return newErr(403, "forbidden", "Only the author can delete")
 		}
 		keys = k
+		prefix, sources, err := repository.ReelObjects(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		hls, keys = prefix, append(keys, sources...)
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
 		for _, k := range keys {
 			_ = s.Store.Delete(ctx, k)
 		}
+		s.deleteLadder(ctx, hls)
 	}
 	return err
 }
@@ -355,7 +374,7 @@ func (s *Services) Comments(ctx context.Context, p *Principal, postID string, pg
 	return page(list, pg), err
 }
 
-func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string) (*model.Comment, error) {
+func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string, parentID *string) (*model.Comment, error) {
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 500 {
 		return nil, invalid("Comment body must be 1-500 characters")
@@ -372,7 +391,7 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 		if err != nil {
 			return err
 		}
-		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body); err != nil {
+		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body, parentID); err != nil {
 			return err
 		}
 		if author.AccountID == p.AccountID {
@@ -382,6 +401,47 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 			Text: p.Username + " commented on your post", Actor: s.actor(ctx, tx, p), ThumbKey: author.ThumbKey})
 	})
 	return out, err
+}
+
+// SetCommentLike is an idempotent toggle on a comment of a visible post and
+// answers the comment as the caller now sees it.
+func (s *Services) SetCommentLike(ctx context.Context, p *Principal, commentID string, on bool) (*model.Comment, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return nil, err
+	}
+	var out *model.Comment
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		postID, err := repository.CommentPost(ctx, tx, p.AccountID, commentID)
+		if err != nil {
+			return err
+		}
+		if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+			return err
+		}
+		out, err = repository.SetCommentLike(ctx, tx, commentID, p.AccountID, on)
+		return err
+	})
+	return out, err
+}
+
+// AddShare counts one share of a visible post and answers the new total.
+func (s *Services) AddShare(ctx context.Context, p *Principal, postID string) (int, error) {
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return 0, err
+	}
+	var n int
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+			return err
+		}
+		var err error
+		n, err = repository.AddShare(ctx, tx, postID, p.AccountID)
+		return err
+	})
+	return n, err
 }
 
 // ── Profiles and follows (pages.md B6, B2) ──────────────────────────────
@@ -399,6 +459,13 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 				return err
 			}
 			profile := publicDesigner(d)
+			if d.AccountID != p.AccountID {
+				adult, err := isAdult(ctx, tx, d.AccountID)
+				if err != nil {
+					return err
+				}
+				profile.Location = publicCity(profile.Location, adult)
+			}
 			out = &model.PublicProfile{Kind: "designer", Designer: &profile, ViewerFollows: &follows, ViewerIsSelf: d.AccountID == p.AccountID}
 			return nil
 		}
@@ -412,10 +479,23 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
 			return err
 		}
+		if id != p.AccountID {
+			acc.Location = nil
+		}
 		out = &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == p.AccountID}
 		return nil
 	})
 	return out, err
+}
+
+// publicCity is all a stranger sees of a designer's location: the business
+// city of a designer aged 18 and over, and nothing for a 13 to 17 account or
+// one with no band. Only the owner reads the full location.
+func publicCity(loc *model.Location, adult bool) *model.Location {
+	if loc == nil || !adult || loc.City == "" {
+		return nil
+	}
+	return &model.Location{City: loc.City}
 }
 
 // publicDesigner hides the payout details of someone else's profile.
@@ -428,13 +508,8 @@ func publicDesigner(d *repository.DesignerRow) model.DesignerProfile {
 func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.Post
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByUsername(ctx, tx, username)
-		if errors.Is(err, repository.ErrNotFound) {
-			// A regular user has no posts, but exists.
-			_, _, err = repository.PublicAccount(ctx, tx, username)
-			return err
-		}
-		if err != nil {
+		_, d, err := visibleProfile(ctx, tx, p, username)
+		if err != nil || d == nil { // a regular user has no posts, but exists
 			return err
 		}
 		list, err = repository.PostsByDesigner(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1, nil)
@@ -442,6 +517,29 @@ func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username stri
 	})
 	s.signPosts(ctx, list)
 	return page(list, pg), err
+}
+
+// visibleProfile applies the rule of GET /profiles/{username}: a missing,
+// suspended or blocked profile is not found. It returns the account id and,
+// for a designer, the designer row.
+func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
+	d, err := repository.DesignerByUsername(ctx, tx, username)
+	var id string
+	switch {
+	case err == nil:
+		id = d.AccountID
+	case errors.Is(err, repository.ErrNotFound):
+		d = nil
+		if id, _, err = repository.PublicAccount(ctx, tx, username); err != nil {
+			return "", nil, err
+		}
+	default:
+		return "", nil, err
+	}
+	if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
+		return "", nil, err
+	}
+	return id, d, nil
 }
 
 func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any, error) {
@@ -458,8 +556,8 @@ func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any
 func (s *Services) Followers(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByUsername(ctx, tx, username)
-		if err != nil {
+		_, d, err := visibleProfile(ctx, tx, p, username)
+		if err != nil || d == nil { // a regular user has no followers, but exists
 			return err
 		}
 		list, err = repository.FollowersOf(ctx, tx, p.AccountID, d.ID, pg.Offset, pg.Limit+1)
@@ -471,7 +569,7 @@ func (s *Services) Followers(ctx context.Context, p *Principal, username string,
 func (s *Services) Following(ctx context.Context, p *Principal, username string, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		id, err := repository.AccountByUsername(ctx, tx, username)
+		id, _, err := visibleProfile(ctx, tx, p, username)
 		if err != nil {
 			return err
 		}
@@ -531,29 +629,132 @@ func (s *Services) SetFollow(ctx context.Context, p *Principal, username string,
 // SetBlock is silent (data-model.md §6.2): no notification. Blocking also
 // drops follows in both directions.
 func (s *Services) SetBlock(ctx context.Context, p *Principal, username string, on bool) error {
+	return s.SetBlockFrom(ctx, p, username, on, nil)
+}
+
+// BlockSource is the content a block was made from, as the Report Sheet names
+// it (`subject_kind` and `subject_id`); it only dresses the staff signal.
+type BlockSource struct {
+	Kind string `json:"from_kind"`
+	ID   string `json:"from_id"`
+}
+
+// SetBlockFrom is SetBlock with where the block was made. A new block also
+// files a `blocked` row in the staff queue (Apple guideline 1.2: a block
+// notifies the developer): the blocker as reporter, the blocked account as
+// subject and [from] as detail, named only when it resolves to content the
+// blocker can see and the blocked account owns. The row shares no allowance
+// with the block itself: an account on its way out, or one past
+// blockSignalsPerHour new signals, still blocks but files nothing. The blocked
+// account is never told, and the row changes nothing the blocker reads
+// (flows/trust-safety.md §3).
+func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username string, on bool, from *BlockSource) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error {
-		id, err := repository.AccountByUsername(ctx, tx, username)
+		id, err := repository.AccountByRef(ctx, tx, username)
 		if err != nil {
 			return err
 		}
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
 		}
-		if err := repository.SetBlock(ctx, tx, p.AccountID, id, on); err != nil || !on {
+		var name, detail string
+		if on {
+			if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1`, id).Scan(&name); err != nil {
+				return err
+			}
+			// The source is read before the block hides it from the blocker.
+			if detail, err = s.blockDetail(ctx, tx, p, id, from); err != nil {
+				return err
+			}
+		}
+		changed, err := repository.SetBlock(ctx, tx, p.AccountID, id, on)
+		if err != nil || !on {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
-			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id)
-		return err
+		if _, err = tx.Exec(ctx, `DELETE FROM follow f USING designer_profile d WHERE f.designer_id = d.id AND
+			((f.follower_id = $1 AND d.account_id = $2) OR (f.follower_id = $2 AND d.account_id = $1))`, p.AccountID, id); err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
+}
+
+// blockSignalsPerHour bounds the staff rows one account's blocks file, as
+// reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
+const blockSignalsPerHour = reportsPerHour
+
+// blockSignal files the staff row for a new block, once while one is open.
+func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName, detail string) error {
+	if active(p) != nil {
+		return nil
+	}
+	var open bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM report WHERE reporter_id = $1 AND subject_kind = 'account'
+		AND subject_id = $2 AND reason = 'blocked' AND status = 'open')`, p.AccountID, blockedID).Scan(&open); err != nil || open {
+		return err
+	}
+	if ok, _ := s.Limiter.Take(ctx, p.AccountID, 1, ratelimit.Rule{Name: "block_signals", Max: blockSignalsPerHour, Window: time.Hour}); !ok {
+		return nil
+	}
+	_, err := repository.InsertReportAt(ctx, tx, repository.NewReport{ReporterID: p.AccountID, Kind: "account", SubjectID: blockedID,
+		Reason: "blocked", Detail: &detail, Preview: model.ReportPreview{Text: blockedName, AuthorUsername: &blockedName},
+		DueAt: repository.DueAt("blocked", s.Now())})
+	return err
+}
+
+// blockDetail names where a block was made. The source is resolved as a
+// report subject is (the blocker must see it) and must be the blocked
+// account's own content or a conversation they are in; anything else reads
+// "Blocked", so the queue never names content the blocker made up.
+func (s *Services) blockDetail(ctx context.Context, tx pgx.Tx, p *Principal, blockedID string, from *BlockSource) (string, error) {
+	if from == nil {
+		return "Blocked", nil
+	}
+	kind, id := strings.TrimSpace(from.Kind), strings.TrimSpace(from.ID)
+	if !reportKinds[kind] || id == "" || len([]rune(id)) > 200 {
+		return "Blocked", nil
+	}
+	// A savepoint: a source that fails to resolve never aborts the block.
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	target, err := s.reportTarget(ctx, sp, p, kind, id)
+	owned := err == nil && target.OwnerID != nil && *target.OwnerID == blockedID
+	if err == nil && !owned && kind == "conversation" {
+		err = sp.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM conversation_member WHERE conversation_id = $1::uuid
+			AND account_id = $2 AND state IN ('active', 'requested'))`, target.SubjectID, blockedID).Scan(&owned)
+	}
+	if err != nil {
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
+			return "", rbErr
+		}
+		return "Blocked", nil
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return "", err
+	}
+	if !owned {
+		return "Blocked", nil
+	}
+	switch {
+	case kind == "account":
+		return "Blocked from the profile", nil
+	case strings.HasPrefix(target.SubjectID, "live_comment:"):
+		return "Blocked from live comment " + strings.TrimPrefix(target.SubjectID, "live_comment:"), nil
+	}
+	return "Blocked from " + kind + " " + target.SubjectID, nil
 }
 
 func (s *Services) actor(ctx context.Context, tx pgx.Tx, p *Principal) *model.Actor {
 	a, err := repository.LoadAccountNotify(ctx, tx, p.AccountID)
 	if err != nil {
-		return &model.Actor{Username: p.Username}
+		return &model.Actor{Username: p.Username, AccountID: p.AccountID}
 	}
-	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL}
+	return &model.Actor{Username: a.Username, AvatarURL: a.AvatarURL, AccountID: p.AccountID}
 }
 
 // ── Media batches (create-then-upload for post media and attachments) ──
@@ -574,8 +775,14 @@ func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, re
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.require(capability.UploadsImages); err != nil {
+		return nil, err
+	}
 	var out *model.MediaBatch
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
+			return err
+		}
 		if err := s.checkQuota(ctx, tx, p); err != nil {
 			return err
 		}
@@ -596,6 +803,7 @@ func (s *Services) startBatch(ctx context.Context, p *Principal, kind string, re
 // MediaBatch is polled by the client after its upload.
 func (s *Services) MediaBatch(ctx context.Context, p *Principal, id string) (*model.MediaBatch, error) {
 	var b *repository.BatchRow
+	var decision *repository.Decision
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
 		if b, err = repository.GetMediaBatch(ctx, tx, id); err != nil {
 			return err
@@ -603,12 +811,13 @@ func (s *Services) MediaBatch(ctx context.Context, p *Principal, id string) (*mo
 		if b.AccountID != p.AccountID {
 			return repository.ErrNotFound
 		}
-		return nil
+		decision, err = repository.LatestDecision(ctx, tx, b.ID)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := &model.MediaBatch{ID: b.ID, Kind: b.Kind, Status: b.Status, Items: []model.MediaItem{}}
+	out := &model.MediaBatch{ID: b.ID, Kind: b.Kind, Status: b.Status, Items: []model.MediaItem{}, Moderation: s.batchModeration(decision, b.Status)}
 	for _, m := range b.Items { // signed after the transaction closes
 		url, err := s.Store.SignedURL(ctx, m.Key, time.Hour)
 		if err != nil {
@@ -629,6 +838,7 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 			ID   string `json:"id"`
 		} `json:"target"`
 		Images []imageRef `json:"images"`
+		Video  *videoRef  `json:"video"`
 	}
 	if err := jsonUnmarshal(raw, &msg); err != nil {
 		return err
@@ -644,6 +854,25 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 		if t.TargetID != msg.Target.ID || t.AccountID != msg.AccountID || t.TargetKind != msg.Target.Kind {
 			return nil
 		}
+		if msg.Video != nil {
+			if !s.inTmp(msg.Video) {
+				slog.Warn("upload dropped", "step", "media", "reason", "foreign_key", "ticket", msg.TicketID)
+				return nil
+			}
+			var poster *string
+			if msg.Video.Poster != nil {
+				poster = &msg.Video.Poster.Key
+			}
+			_, err = repository.FillVideoBatch(ctx, tx, msg.Target.ID, msg.AccountID, msg.Target.Kind, msg.Video.Object.Key,
+				msg.Video.Width, msg.Video.Height, msg.Video.Object.Size, msg.Video.DurationMS, poster)
+			return err
+		}
+		for _, img := range msg.Images {
+			if !s.objectInTmp(img.Object.Bucket, img.Object.Key) {
+				slog.Warn("upload dropped", "step", "media", "reason", "foreign_key", "ticket", msg.TicketID)
+				return nil
+			}
+		}
 		rows := make([]repository.MediaRow, len(msg.Images))
 		for i, img := range msg.Images {
 			rows[i] = repository.MediaRow{AccountID: msg.AccountID, Kind: msg.Target.Kind, Key: img.Object.Key,
@@ -652,4 +881,33 @@ func (s *Services) OnMediaUploaded(ctx context.Context, raw json.RawMessage) err
 		_, err = repository.FillMediaBatch(ctx, tx, msg.Target.ID, rows)
 		return err
 	})
+}
+
+// tagAccounts tags the named accounts on a new post. A name nobody holds is
+// refused; an account blocked either way is left out without a word.
+func (s *Services) tagAccounts(ctx context.Context, tx pgx.Tx, p *Principal, postID string, usernames []string) error {
+	var accounts []string
+	seen := map[string]bool{}
+	for _, name := range usernames {
+		name = strings.TrimPrefix(strings.TrimSpace(name), "@")
+		if name == "" {
+			continue
+		}
+		id, err := repository.AccountByUsername(ctx, tx, name)
+		if errors.Is(err, repository.ErrNotFound) {
+			return invalid("No account is named @" + name)
+		}
+		if err != nil {
+			return err
+		}
+		if id == p.AccountID || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, id)); err != nil {
+			continue
+		}
+		accounts = append(accounts, id)
+	}
+	return repository.TagPost(ctx, tx, postID, accounts)
 }

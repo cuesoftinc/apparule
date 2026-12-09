@@ -1,0 +1,425 @@
+"use client";
+
+// Chat pane — pages.md DM3 (thread, request, group chat) with DM7 beside it as
+// the Group Info panel. States: Loading skeleton, "Say hello" empty, the
+// "Couldn’t load new messages" banner over saved messages, "Couldn’t load this
+// chat" when nothing was saved, a locked composer once you are out of a group
+// or cannot message the account, the Request bar for a request sent to you,
+// and "Waiting for them to accept" after you wrote first.
+import clsx from "clsx";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { ReportSubjectKind } from "@/models";
+import { useAuth } from "@/auth/AuthContext";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  useConversation,
+  type ChatEntry,
+  type SendResult,
+} from "@/controllers/use-conversation";
+import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
+import { ReportDialog } from "../safety/ReportDialog";
+import { useToasts } from "../toast-context";
+import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
+import { ChatHeader } from "./ChatHeader";
+import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
+import { Composer } from "./Composer";
+import { GroupInfoPanel } from "./GroupInfoPanel";
+import { MessageActionsDialog } from "./MessageActionsDialog";
+import { PeopleDialog } from "./PeopleDialog";
+import { RoundButton, dayKey, dayLabel } from "./parts";
+import { RequestBar } from "./RequestBar";
+import { copyText } from "@/lib/copy-text";
+
+export function ChatPane({ id }: { id: string }) {
+  const router = useRouter();
+  const { account } = useAuth();
+  const { showToast } = useToasts();
+  const viewerId = account?.id ?? null;
+  const chat = useConversation(id, viewerId);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ChatEntry | null>(null);
+  const [actions, setActions] = useState<{
+    entry: ChatEntry;
+    anchor: DOMRect;
+  } | null>(null);
+  const [report, setReport] = useState<{
+    kind: ReportSubjectKind;
+    id: string;
+    blocks?: BlockTarget;
+  } | null>(null);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  const { conversation, entries } = chat;
+  const listLength = entries.length;
+  const typing = chat.typing;
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [listLength, typing, chat.loading, infoOpen]);
+
+  const back = () => router.push("/dashboard/messages");
+  const toast = (message: string, kind: "neutral" | "error" = "neutral") =>
+    showToast({ kind, message });
+
+  const active =
+    conversation?.members.filter((m) => m.state === "active") ?? [];
+  const others = active.filter((m) => m.account.id !== viewerId);
+  const isGroup = conversation?.kind === "group";
+  const other = others[0]?.account;
+  const people = others.map((m) => m.account);
+  const requestFrom = conversation?.request?.from;
+  const title = isGroup
+    ? (conversation?.title ??
+      others.map((m) => m.account.display_name).join(", "))
+    : (requestFrom?.display_name ?? other?.display_name ?? "Message");
+  const status = requestFrom
+    ? "Message request"
+    : conversation?.request_sent
+      ? "Request sent"
+      : isGroup
+        ? `${active.length} members`
+        : "Active now";
+  const locked = conversation?.locked === true;
+  const lockedReason = !locked
+    ? undefined
+    : isGroup
+      ? "You’re no longer in this group"
+      : "You can’t message this account";
+  const hasOwn = entries.some((e) => e.mine && !e.message.deleted);
+  const waiting = conversation?.request_sent === true && hasOwn;
+
+  const afterSend = (result: Promise<SendResult>) =>
+    void result.then((r) => {
+      if (r === "request_pending") toast("Waiting for them to accept");
+    });
+
+  const runAnswer = async (task: () => Promise<void>, done: () => void) => {
+    setWorking(true);
+    try {
+      await task();
+      done();
+    } catch {
+      toast("Couldn’t do that. Try again.", "error");
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const copy = async (entry: ChatEntry) => {
+    const text =
+      entry.message.body ??
+      (entry.message.shared_ref
+        ? `${window.location.origin}/p/${entry.message.shared_ref.id}`
+        : "");
+    try {
+      await copyText(text);
+    } catch {
+      // clipboard unavailable: the toast still confirms the action
+    }
+    toast("Copied");
+  };
+
+  const blockTarget: BlockTarget | undefined = other
+    ? {
+        username: other.username,
+        name: other.display_name,
+        avatarUrl: other.avatar_url,
+      }
+    : undefined;
+
+  const replyOf = (entry: ChatEntry) =>
+    entry.message.reply_to_id
+      ? entries.find((e) => e.message.id === entry.message.reply_to_id)?.message
+      : undefined;
+
+  const header = (
+    <ChatHeader
+      title={title}
+      status={status}
+      people={people}
+      group={isGroup}
+      profileHref={other ? `/dashboard/${other.username}` : undefined}
+      onBack={back}
+      onInfo={() => setInfoOpen(true)}
+      onReport={() =>
+        setReport({ kind: "conversation", id, blocks: blockTarget })
+      }
+      onBlock={() => setBlockOpen(true)}
+    />
+  );
+
+  let body: React.ReactNode;
+  if (chat.loading) {
+    body = (
+      <>
+        <header
+          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
+          aria-hidden="true"
+        >
+          <span className="size-8 rounded-pill bg-border" />
+          <span className="flex flex-col gap-1.5">
+            <span className="h-2.5 w-24 rounded-pill bg-border" />
+            <span className="h-2 w-16 rounded-pill bg-border" />
+          </span>
+        </header>
+        <ChatSkeleton />
+        <Composer
+          onSend={() => undefined}
+          onPhoto={() => undefined}
+          lockedReason="Message"
+        />
+      </>
+    );
+  } else if (chat.failed || !conversation) {
+    body = (
+      <>
+        <header className="flex h-14 shrink-0 items-center border-b border-border pl-1">
+          <RoundButton label="Back" onClick={back}>
+            <ChevronLeft size={24} aria-hidden />
+          </RoundButton>
+        </header>
+        <div className="flex flex-1 items-center justify-center">
+          <ErrorState
+            title="Couldn’t load this chat"
+            onRetry={() => void chat.reload()}
+          />
+        </div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        {header}
+        {chat.stale ? <StaleBanner onRetry={() => void chat.reload()} /> : null}
+        {entries.length === 0 && !typing && !requestFrom ? (
+          <ChatIntro
+            name={title}
+            handle={other ? `@${other.username}` : ""}
+            src={other?.avatar_url}
+            profileHref={
+              !isGroup && other ? `/dashboard/${other.username}` : undefined
+            }
+          />
+        ) : (
+          <div
+            ref={listRef}
+            role="log"
+            aria-label="Messages"
+            aria-live="polite"
+            className={clsx(
+              "flex min-h-0 flex-1 flex-col overflow-y-auto pr-2",
+              conversation.request_sent && "justify-end",
+            )}
+          >
+            {chat.hasEarlier ? (
+              <div className="flex justify-center py-2">
+                <button
+                  type="button"
+                  onClick={() => void chat.loadEarlier()}
+                  className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
+                >
+                  Show earlier messages
+                </button>
+              </div>
+            ) : null}
+            {entries.map((entry, index) => {
+              const day = dayKey(new Date(entry.message.created_at));
+              const previous = entries[index - 1];
+              const divider =
+                !previous ||
+                dayKey(new Date(previous.message.created_at)) !== day;
+              return (
+                <div key={entry.message.id} className="flex flex-col">
+                  {divider ? (
+                    <DateDivider label={dayLabel(entry.message.created_at)} />
+                  ) : null}
+                  <ChatBubble
+                    entry={entry}
+                    replyTo={replyOf(entry)}
+                    reaction={chat.reactions[entry.message.id]}
+                    onActions={(e, anchor) => setActions({ entry: e, anchor })}
+                    onRetry={(key) => afterSend(chat.retry(key))}
+                  />
+                </div>
+              );
+            })}
+            {typing && !locked ? (
+              <TypingBubble
+                src={other?.avatar_url}
+                name={other?.display_name ?? title}
+              />
+            ) : null}
+            {waiting ? (
+              <div className="flex justify-center px-4 py-2">
+                <span
+                  data-testid="waiting-pill"
+                  className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
+                >
+                  Waiting for them to accept
+                </span>
+              </div>
+            ) : null}
+          </div>
+        )}
+        {requestFrom ? (
+          <RequestBar
+            from={requestFrom}
+            working={working}
+            onAccept={() =>
+              void runAnswer(chat.accept, () => toast("Request accepted"))
+            }
+            onDecline={() =>
+              void runAnswer(chat.decline, () => {
+                toast("Request declined");
+                back();
+              })
+            }
+          />
+        ) : (
+          <Composer
+            key={id}
+            lockedReason={lockedReason}
+            replyingTo={
+              replyTarget
+                ? {
+                    name: replyTarget.mine
+                      ? "yourself"
+                      : (replyTarget.message.sender?.display_name ?? title),
+                    preview: replyTarget.message.body ?? "",
+                  }
+                : null
+            }
+            onCancelReply={() => setReplyTarget(null)}
+            onPhoto={() =>
+              toast("Photos in chats are coming in a later update.")
+            }
+            onSend={(text) => {
+              afterSend(chat.send(text, replyTarget?.message.id));
+              setReplyTarget(null);
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div
+      className="flex min-h-0 flex-1"
+      data-testid="chat-pane"
+      data-conversation={id}
+    >
+      <section
+        aria-label="Conversation"
+        className={clsx(
+          "flex min-w-0 flex-1 flex-col pt-2 md:pt-6",
+          infoOpen && "hidden min-[1264px]:flex",
+        )}
+      >
+        {body}
+      </section>
+      {infoOpen ? (
+        <aside
+          aria-label="Group"
+          className="flex min-w-0 flex-1 flex-col border-border min-[1264px]:w-[360px] min-[1264px]:flex-none min-[1264px]:border-l"
+        >
+          <GroupInfoPanel
+            conversation={conversation}
+            loading={chat.loading}
+            failed={chat.failed}
+            viewerId={viewerId}
+            onBack={() => setInfoOpen(false)}
+            onRetry={() => void chat.reload()}
+            onAdd={() => setAddOpen(true)}
+            onMute={(m) =>
+              void chat
+                .setMuted(m)
+                .catch(() => toast("Couldn’t change that. Try again.", "error"))
+            }
+            onLeave={() =>
+              void runAnswer(
+                () => chat.removeMember(viewerId ?? ""),
+                () => toast("You left the group"),
+              )
+            }
+            onRemove={(accountId) =>
+              void runAnswer(
+                () => chat.removeMember(accountId),
+                () => toast("Removed from the group"),
+              )
+            }
+            onReport={() => setReport({ kind: "conversation", id })}
+          />
+        </aside>
+      ) : null}
+      <MessageActionsDialog
+        target={actions}
+        reaction={
+          actions ? chat.reactions[actions.entry.message.id] : undefined
+        }
+        onClose={() => setActions(null)}
+        onReply={(e) => setReplyTarget(e)}
+        onCopy={(e) => void copy(e)}
+        onDelete={(e) =>
+          void chat
+            .removeMessage(e.message.id)
+            .catch(() =>
+              toast("Couldn’t delete the message. Try again.", "error"),
+            )
+        }
+        onReact={(e, emoji) => chat.react(e.message.id, emoji)}
+        onReport={(e) =>
+          setReport({
+            kind: "message",
+            id: e.message.id,
+            blocks: e.message.sender
+              ? {
+                  username: e.message.sender.username,
+                  name: e.message.sender.display_name,
+                  avatarUrl: e.message.sender.avatar_url,
+                }
+              : undefined,
+          })
+        }
+      />
+      {report ? (
+        <ReportDialog
+          open
+          onOpenChange={(o) => !o && setReport(null)}
+          subject={{ kind: report.kind, id: report.id }}
+          blockTarget={report.blocks}
+          // A blocked direct chat disappears for the blocker, as after Block;
+          // a group survives a block (flows/trust-safety.md §3).
+          onBlocked={() =>
+            isGroup ? void chat.reload() : router.replace("/dashboard/messages")
+          }
+        />
+      ) : null}
+      {blockTarget ? (
+        <BlockDialog
+          open={blockOpen}
+          onOpenChange={setBlockOpen}
+          target={blockTarget}
+          from={{ kind: "conversation", id }}
+          onBlocked={() => router.replace("/dashboard/messages")}
+        />
+      ) : null}
+      <PeopleDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        mode="add"
+        groupId={id}
+        current={active.map((m) => m.account.id)}
+        onCreated={() => {
+          toast("People added");
+          void chat.reload();
+        }}
+      />
+    </div>
+  );
+}

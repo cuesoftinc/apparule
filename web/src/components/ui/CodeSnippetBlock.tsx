@@ -5,6 +5,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
+import { copyText } from "@/lib/copy-text";
 
 export interface CodeSnippetBlockProps {
   code?: string;
@@ -19,7 +20,7 @@ export function CodeSnippetBlock({
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await copyText(code);
     } catch {
       // clipboard unavailable — morph anyway so the action never feels dead
     }

@@ -1,0 +1,202 @@
+"""Ad money (flows/ads.md §5, C67): a charge settles with its VAT apart, spend is
+recognised from impressions, and the unspent remainder is refunded with its
+share of the VAT, newest charge first."""
+
+import asyncio
+
+import httpx
+import pytest
+
+from kafka import topics
+from payments import ads, settle
+from stripe import Stripe
+from tests.conftest import FakePaystack, ok
+
+CAMPAIGN = "44444444-4444-4444-8444-444444444444"
+EVENT = "11111111-1111-4111-8111-111111111111"
+
+
+def _charge(**changes) -> dict:
+    msg = {
+        "provider_event_id": EVENT,
+        "provider": "stripe",
+        "event": "charge.success",
+        "received_at": "2026-12-06T12:00:00Z",
+        "payload": {
+            "id": "cs_test_1",
+            "status": "success",
+            "reference": "adc_44444444444444448444444444444444_1",
+            "amount": 1_075_000,
+            "currency": "USD",
+            "domain": "test",
+            "provider_ref": "pi_1",
+        },
+        "ad_charge": {
+            "campaign_id": CAMPAIGN,
+            "charge_id": "22222222-2222-4222-8222-222222222222",
+            "campaign_status": "approved",
+            "payment": {"amount": 1_000_000, "currency": "USD"},
+            "vat": {"amount": 75_000, "currency": "USD"},
+            "reference": "adc_44444444444444448444444444444444_1",
+        },
+    }
+    msg["payload"].update(changes.pop("payload", {}))
+    msg["ad_charge"].update(changes)
+    return msg
+
+
+def test_a_charge_with_vat_settles_into_escrow_and_vat_payable(contract):
+    out = settle.decide(_charge(), 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_charge_settled"
+    assert out["ad_amount"] == {"amount": 1_000_000, "currency": "USD"}
+    assert out["ad_vat"] == {"amount": 75_000, "currency": "USD"}
+    assert sum(line["amount"] for line in out["ledger"]) == 0
+    assert {line["account"]: line["amount"] for line in out["ledger"]} == {"customer_funds": -1_075_000, "ad_escrow": 1_000_000, "vat_payable": 75_000}
+    assert out["provider_ref"] == "pi_1"
+    assert settle.decide(_charge(), 1000)["outcome_id"] == out["outcome_id"]
+
+
+def test_a_zero_rated_charge_carries_no_vat_line(contract):
+    out = settle.decide(_charge(vat={"amount": 0, "currency": "USD"}, payload={"amount": 1_000_000}), 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert "ad_vat" not in out
+    assert [line["account"] for line in out["ledger"]] == ["customer_funds", "ad_escrow"]
+
+
+@pytest.mark.parametrize(
+    "changes, reason",
+    [
+        ({"payload": {"amount": 1_000_000}}, "amount_mismatch"),
+        ({"payload": {"currency": "GBP"}}, "currency_mismatch"),
+        ({"payload": {"status": "failed"}}, "provider_error"),
+        ({"campaign_status": "rejected"}, "order_not_payable"),
+        ({"campaign_status": "ended"}, "order_not_payable"),
+    ],
+)
+def test_a_charge_that_disagrees_is_rejected_with_its_reason(contract, changes, reason):
+    out = settle.decide(_charge(**changes), 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_charge_rejected"
+    assert out["reason"] == reason
+
+
+def test_an_unknown_ad_reference_decides_nothing():
+    msg = _charge()
+    msg["ad_charge"] = None
+    assert settle.decide(msg, 1000) is None
+
+
+def test_the_state_after_a_charge_is_active_and_never_lowers_the_spend(contract):
+    msg = _charge(spent={"total": 4000, "feed": 4000, "story": 0})
+    out = settle.decide(msg, 1000)
+    state = ads.state_after_charge(msg, out)
+    contract.validate_data(topics.ADS_CAMPAIGN_STATE, state)
+    assert state["state"] == "active"
+    assert state["spent"]["total"]["amount"] == 4000
+
+
+def _batch(feed=0, story=0, budget=1_000_000, cpm=None):
+    return {
+        "batch_id": "33333333-3333-4333-8333-333333333333",
+        "campaign_id": CAMPAIGN,
+        "currency": "USD",
+        "impressions": {"feed": feed, "story": story},
+        "cpm_minor": cpm or {"feed": 200, "story": 300},
+        "budget_minor": budget,
+    }
+
+
+def test_spend_is_recognised_per_placement_rounded_down(contract):
+    state = ads.spend(_batch(feed=3201, story=1001))
+    contract.validate_data(topics.ADS_CAMPAIGN_STATE, state)
+    assert state["spent"] == {"total": {"amount": 940, "currency": "USD"}, "feed": 640, "story": 300}
+    assert state["state"] == "active"
+
+
+def test_spend_never_passes_the_budget_and_marks_it_used(contract):
+    state = ads.spend(_batch(feed=10_000_000, story=1, budget=5_000))
+    contract.validate_data(topics.ADS_CAMPAIGN_STATE, state)
+    assert state["spent"]["total"]["amount"] == 5_000
+    assert state["state"] == "budget_used"
+
+
+def test_a_batch_without_a_budget_decides_nothing():
+    batch = _batch(feed=100)
+    del batch["budget_minor"]
+    assert ads.spend(batch) is None
+
+
+def _refund_request(charges, feed=0, story=0):
+    return {
+        "campaign_id": CAMPAIGN,
+        "reason": "ended",
+        "currency": "USD",
+        "impressions": {"feed": feed, "story": story},
+        "cpm_minor": {"feed": 200, "story": 300},
+        "charges": charges,
+    }
+
+
+def _stripe(calls):
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
+        return httpx.Response(200, json={"id": "re_1", "status": "succeeded"})
+
+    return Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
+
+
+def test_the_unspent_remainder_is_refunded_with_its_share_of_vat(contract):
+    calls: list = []
+    charge = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
+    # 2,000,000 feed impressions at 200 per 1,000 recognise 400,000.
+    outcomes = asyncio.run(ads.refund(_refund_request([charge], feed=2_000_000), None, _stripe(calls)))
+    assert len(outcomes) == 1
+    out = outcomes[0]
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_refund_issued"
+    assert out["ad_amount"]["amount"] == 600_000
+    assert out["ad_vat"]["amount"] == 45_000
+    assert sum(line["amount"] for line in out["ledger"]) == 0
+    assert calls == [("POST", "/v1/refunds", {"payment_intent": "pi_1", "amount": "645000"}, f"ad-refund-{CAMPAIGN}:adc_a_1")]
+
+
+def test_a_top_up_is_refunded_before_the_first_charge():
+    calls: list = []
+    first = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
+    top_up = {"reference": "adc_a_2", "provider": "stripe", "provider_ref": "pi_2", "budget_minor": 500_000, "vat_minor": 37_500, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([first, top_up], feed=2_500_000), None, _stripe(calls)))
+    # 500,000 recognised of 1,500,000 paid: 1,000,000 comes back, the top-up first.
+    assert [o["reference"] for o in outcomes] == ["adc_a_2", "adc_a_1"]
+    assert [o["ad_amount"]["amount"] for o in outcomes] == [500_000, 500_000]
+    assert sum(o["ad_amount"]["amount"] for o in outcomes) == 1_000_000
+
+
+def test_a_campaign_that_spent_its_whole_budget_refunds_nothing():
+    charge = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000, "vat_minor": 75, "refunded_minor": 0}
+    assert asyncio.run(ads.refund(_refund_request([charge], feed=99_999_999), None, _stripe([]))) == []
+
+
+def test_a_paystack_charge_is_refunded_through_paystack():
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 9001})})
+    charge = {"reference": "adc_a_1", "provider": "paystack", "provider_ref": "4099260516", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([charge]), fake.client(), None))
+    assert outcomes[0]["kind"] == "ad_refund_issued"
+    assert fake.calls == [("POST", "/refund", {"transaction": "4099260516", "amount": 1_075_000})]
+
+
+def test_a_provider_that_is_away_fails_the_refund_for_a_human():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503)
+
+    down = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    charge = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([charge]), None, down))
+    assert outcomes[0]["kind"] == "ad_refund_failed"
+    assert outcomes[0]["reason"] == "provider_error"
+
+
+def test_a_charge_with_no_provider_reference_cannot_be_refunded():
+    charge = {"reference": "adc_a_1", "provider": "stripe", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([charge]), None, _stripe([])))
+    assert outcomes[0]["kind"] == "ad_refund_failed"

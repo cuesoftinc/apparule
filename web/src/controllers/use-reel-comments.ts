@@ -1,0 +1,181 @@
+"use client";
+
+// Reel comments controller: the thread of one Reel, optimistic post and
+// reply (MI-18), comment likes, and the loading, empty and error states of
+// the panel. Views render from it and never fetch.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReelComment } from "@/models/entities/reel";
+import { reelsRepo } from "@/models/repositories/reels-repo";
+import { useOnBlockChange } from "./block-events";
+
+export interface CommentAuthorSeed {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+}
+
+export type CommentStatus = "loading" | "ready" | "error";
+
+export interface CommentThread {
+  comment: ReelComment;
+  replies: ReelComment[];
+}
+
+export const COMMENT_MAX = 500;
+
+export function useReelComments(
+  reelId: string | null,
+  me: CommentAuthorSeed | null,
+  onCountChange?: (reelId: string, delta: number) => void,
+) {
+  const [items, setItems] = useState<ReelComment[]>([]);
+  const [status, setStatus] = useState<CommentStatus>("loading");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [posting, setPosting] = useState<Set<string>>(new Set());
+  const [sendFailed, setSendFailed] = useState(false);
+  const [boundId, setBoundId] = useState(reelId);
+  const requestRef = useRef(0);
+  const seq = useRef(0);
+
+  if (boundId !== reelId) {
+    setBoundId(reelId);
+    setItems([]);
+    setStatus("loading");
+    setCursor(null);
+    setSendFailed(false);
+  }
+
+  const load = useCallback(() => {
+    if (!reelId) return Promise.resolve();
+    const token = ++requestRef.current;
+    return reelsRepo.comments(reelId).then(
+      (page) => {
+        if (token !== requestRef.current) return;
+        setItems(page.items);
+        setCursor(page.next_cursor);
+        setStatus("ready");
+      },
+      () => {
+        if (token !== requestRef.current) return;
+        setStatus("error");
+      },
+    );
+  }, [reelId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    void load();
+  }, [load]);
+
+  // The post-block step: the blocked person's comments leave at once.
+  useOnBlockChange(() => void load());
+
+  const loadMore = useCallback(() => {
+    if (!reelId || !cursor) return;
+    void reelsRepo.comments(reelId, cursor).then((page) => {
+      setItems((prev) => [
+        ...prev,
+        ...page.items.filter((c) => !prev.some((p) => p.id === c.id)),
+      ]);
+      setCursor(page.next_cursor);
+    });
+  }, [reelId, cursor]);
+
+  const send = useCallback(
+    async (body: string, parentId: string | null): Promise<boolean> => {
+      const text = body.trim();
+      if (!reelId || !me || !text || text.length > COMMENT_MAX) return false;
+      const tempId = `tmp-${++seq.current}`;
+      const temp: ReelComment = {
+        id: tempId,
+        post_id: reelId,
+        parent_id: parentId,
+        author: me,
+        body: text,
+        like_count: 0,
+        liked: false,
+        hidden_by_moderation: false,
+        created_at: new Date().toISOString(),
+      };
+      setSendFailed(false);
+      setItems((prev) => [...prev, temp]);
+      setPosting((prev) => new Set(prev).add(tempId));
+      try {
+        const saved = await reelsRepo.addComment(reelId, text, parentId);
+        setItems((prev) => prev.map((c) => (c.id === tempId ? saved : c)));
+        onCountChange?.(reelId, 1);
+        return true;
+      } catch {
+        setItems((prev) => prev.filter((c) => c.id !== tempId));
+        setSendFailed(true);
+        return false;
+      } finally {
+        setPosting((prev) => {
+          const next = new Set(prev);
+          next.delete(tempId);
+          return next;
+        });
+      }
+    },
+    [reelId, me, onCountChange],
+  );
+
+  const toggleLike = useCallback(
+    (commentId: string) => {
+      const current = items.find((c) => c.id === commentId);
+      if (!current) return;
+      const on = !current.liked;
+      const apply = (liked: boolean, delta: number) =>
+        setItems((prev) =>
+          prev.map((c) =>
+            c.id === commentId
+              ? { ...c, liked, like_count: c.like_count + delta }
+              : c,
+          ),
+        );
+      apply(on, on ? 1 : -1);
+      const call = on
+        ? reelsRepo.likeComment(commentId)
+        : reelsRepo.unlikeComment(commentId);
+      void call.catch(() => apply(!on, on ? -1 : 1));
+    },
+    [items],
+  );
+
+  const threads = useMemo<CommentThread[]>(() => {
+    const byId = new Map(items.map((c) => [c.id, c]));
+    const rootOf = (c: ReelComment): string => {
+      let cur = c;
+      const seen = new Set<string>();
+      while (cur.parent_id && byId.has(cur.parent_id) && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        cur = byId.get(cur.parent_id)!;
+      }
+      return cur.id;
+    };
+    const tops = items.filter((c) => !c.parent_id || !byId.has(c.parent_id));
+    return tops.map((comment) => ({
+      comment,
+      replies: items.filter(
+        (c) => c.id !== comment.id && rootOf(c) === comment.id,
+      ),
+    }));
+  }, [items]);
+
+  return {
+    status,
+    threads,
+    empty: status === "ready" && items.length === 0,
+    hasMore: cursor !== null,
+    posting,
+    sendFailed,
+    retry,
+    loadMore,
+    send,
+    toggleLike,
+  };
+}

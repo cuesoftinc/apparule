@@ -1,0 +1,161 @@
+// Order thread (Figma Web 06 · Order Thread): header, summary, bubbles, notes
+// and the composer; loading, error and empty states.
+import { expectGlyph } from "@/components/ui/test-glyph";
+import { MessageSquare } from "lucide-react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { daysAgo } from "@/components/ui/fixtures";
+import { orderApi, orderAt, push } from "./pane-test-utils";
+
+const useOrderMock = vi.fn();
+const useThreadMock = vi.fn();
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: { username: "kiki.adeyemi", designer: { enabled: false } },
+  }),
+}));
+vi.mock("@/controllers/use-orders", () => ({
+  useOrder: (...a: unknown[]) => useOrderMock(...a),
+}));
+vi.mock("@/controllers/use-thread", () => ({
+  useThread: (...a: unknown[]) => useThreadMock(...a),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+
+import { OrderThreadPane } from "./OrderThreadPane";
+
+const message = (id: string, author: string, body: string, days = 1) => ({
+  id,
+  request_id: "req-1",
+  author_id: author,
+  body,
+  image_url: null,
+  created_at: daysAgo(days),
+  state: "sent" as const,
+});
+
+function thread(extra = {}) {
+  return {
+    messages: [],
+    loading: false,
+    error: false,
+    reload: vi.fn(),
+    typing: false,
+    send: vi.fn(),
+    retry: vi.fn(),
+    ...extra,
+  };
+}
+
+function show(order = orderAt("paid"), threadState = thread()) {
+  useOrderMock.mockReturnValue(orderApi(order));
+  useThreadMock.mockReturnValue(threadState);
+  render(<OrderThreadPane orderId="req-1" />);
+  return threadState;
+}
+
+describe("OrderThreadPane", () => {
+  beforeEach(() => {
+    useOrderMock.mockReset();
+    useThreadMock.mockReset();
+    push.mockReset();
+  });
+
+  it("names the counterparty and the order in the header", () => {
+    show();
+    expect(
+      screen.getByRole("heading", { name: "amara.designs" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Order APR-1042")).toBeInTheDocument();
+  });
+
+  it("draws received and sent bubbles, a day mark and the status note", () => {
+    show(
+      orderAt("paid"),
+      thread({
+        messages: [
+          message("m1", "des-amara", "I can match the print."),
+          message("m2", "acc-kiki", "Lovely. Keep it ankle length."),
+        ],
+      }),
+    );
+    expect(screen.getByText("I can match the print.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Lovely. Keep it ankle length."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Payment received")).toBeInTheDocument();
+    expect(screen.getByTestId("order-card")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Order" })).toHaveAttribute(
+      "href",
+      "/dashboard/orders/req-1",
+    );
+  });
+
+  it("sends the draft from the composer and clears it", async () => {
+    const state = show();
+    const field = screen.getByLabelText("Message amara.designs");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await userEvent.type(field, "Can't wait!");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(state.send).toHaveBeenCalledWith("Can't wait!");
+    expect(field).toHaveValue("");
+  });
+
+  it("Enter sends too", async () => {
+    const state = show();
+    await userEvent.type(
+      screen.getByLabelText("Message amara.designs"),
+      "On my way{Enter}",
+    );
+    expect(state.send).toHaveBeenCalledWith("On my way");
+  });
+
+  it("the menu offers a dispute while the payout is held", async () => {
+    show(orderAt("paid"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Order options" }),
+    );
+    await userEvent.click(screen.getByText("Open a Dispute"));
+    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/dispute");
+  });
+
+  it("the menu has no dispute once the order is delivered", async () => {
+    show(orderAt("delivered"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Order options" }),
+    );
+    expect(screen.getAllByText("View Order").length).toBeGreaterThan(1);
+    expect(screen.queryByText("Open a Dispute")).toBeNull();
+  });
+
+  it("loading draws a skeleton", () => {
+    show(orderAt("paid"), thread({ loading: true }));
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+  });
+
+  it("an error offers Try Again", async () => {
+    const state = show(orderAt("paid"), thread({ error: true }));
+    expect(screen.getByText("Couldn't load messages")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(state.reload).toHaveBeenCalledOnce();
+  });
+
+  it("an empty thread invites the first message", () => {
+    show(orderAt("requested", { events: [] }));
+    const title = screen.getByText("No messages yet");
+    expect(title).toBeInTheDocument();
+    expectGlyph(title.closest("[data-context]")!, MessageSquare);
+  });
+
+  it("the back arrow returns to the order", async () => {
+    show();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to order" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1");
+  });
+});

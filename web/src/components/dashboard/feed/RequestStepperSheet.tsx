@@ -5,30 +5,59 @@
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
-import { useId, useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
-import type { Post } from "@/models";
-import { formatNaira, formatCm } from "@/lib/format";
+import { format } from "date-fns";
+import {
+  Check,
+  CreditCard,
+  MapPin,
+  Ruler,
+  Shirt,
+  StickyNote,
+} from "lucide-react";
+import type { DeliveryAddress, Post } from "@/models";
+import {
+  currencySymbol,
+  formatMoney,
+  formatCm,
+  inputToMinor,
+  minorToInput,
+} from "@/lib/format";
 import {
   useRequestStepper,
   type StepperDetails,
 } from "@/controllers/use-request-stepper";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
-import { AddressFieldset } from "@/components/ui/AddressFieldset";
-import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { FormRow } from "@/components/ui/FormRow";
-import { Input } from "@/components/ui/Input";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 import { SessionRow } from "@/components/ui/SessionRow";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Bone } from "../orders/OrdersSkeletons";
+import {
+  LineField,
+  PaneError,
+  lineInputClass,
+} from "@/components/dashboard/settings/PaneParts";
+import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 
-const STEPS = ["Measurements", "Notes & budget", "Review"];
+const STEPS = ["Measurements", "Delivery and notes", "Review"];
+const STEP_TITLES = [
+  "Pick a Measurement Snapshot",
+  "Delivery and Notes",
+  "Review Your Request",
+];
+
+/** Delivery fields a person fills; the rest come from their last order. */
+const EXTRA_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
+  { key: "phone", label: "Phone" },
+  { key: "state", label: "State" },
+  { key: "country", label: "Country" },
+];
 
 export interface RequestStepperSheetProps {
   post: Post | null;
@@ -64,8 +93,18 @@ export function RequestStepperSheet({
   post,
   onOpenChange,
 }: RequestStepperSheetProps) {
-  const stepper = useRequestStepper(post);
-  const budgetId = useId();
+  const { account } = useAuth();
+  const location = account?.profile_location;
+  const stepper = useRequestStepper(post, {
+    ...(account ? { recipient_name: account.display_name } : {}),
+    ...(location
+      ? {
+          city: location.city,
+          state: location.state,
+          country: location.country,
+        }
+      : {}),
+  });
   const router = useRouter();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
@@ -80,6 +119,8 @@ export function RequestStepperSheet({
     step,
     sessions,
     sessionsLoading,
+    sessionsError,
+    reloadSessions,
     selectedSessionId,
     setSelectedSessionId,
     selectedSession,
@@ -101,13 +142,20 @@ export function RequestStepperSheet({
     key: K,
     value: StepperDetails[K],
   ) => setDetails({ ...details, [key]: value });
+  const duplicate = failure?.code === "duplicate_request";
 
   return (
     <Sheet
       open={post !== null}
       onOpenChange={close}
-      title="Request this outfit"
-      stepper={createdOrder ? undefined : { steps: STEPS, current: step }}
+      title={createdOrder ? "Request Sent" : "Request This Outfit"}
+      centered
+      onBack={!createdOrder && step > 0 ? back : undefined}
+      stepper={
+        createdOrder
+          ? undefined
+          : { steps: STEPS, current: step, label: "New Request" }
+      }
     >
       {createdOrder ? (
         <section
@@ -117,53 +165,95 @@ export function RequestStepperSheet({
           <ConfettiBurst />
           <span
             aria-hidden
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-gradient text-title text-on-accent"
+            className="grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent"
           >
-            ✓
+            <Check size={24} />
           </span>
-          <h3 className="text-title font-bold text-text">Request sent</h3>
+          <h3 className="font-display text-body-lg font-bold text-text">
+            Request sent
+          </h3>
           <p className="max-w-sm text-body text-text-2">
             {createdOrder.designer.username} has your measurements for order #
             {createdOrder.order_number} — you&apos;ll hear back with a quote.
           </p>
           <Link
             href={`/dashboard/orders/${createdOrder.id}`}
-            className="inline-flex h-11 items-center justify-center rounded-card bg-accent-gradient px-4 text-body font-semibold text-on-accent"
+            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
           >
-            View order
+            View Order
           </Link>
         </section>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {failure ? (
-            <Banner
-              tone="error"
-              actionLabel={
-                failure.code === "duplicate_request" ? "View orders" : undefined
+            <NoticeRow
+              icon="alert"
+              tone={duplicate ? "warn" : "error"}
+              role="alert"
+              title={
+                duplicate
+                  ? "You already have an open request for this outfit."
+                  : "Couldn't send your request"
               }
-              onAction={
-                failure.code === "duplicate_request"
-                  ? () => {
-                      router.push("/dashboard/orders");
-                    }
-                  : undefined
+              line={
+                duplicate
+                  ? "Open it from your orders to follow up."
+                  : failure.code === "network_failed" ||
+                      failure.code === "unknown_error"
+                    ? "Check your connection and try again."
+                    : failure.message
               }
-            >
-              {failure.message}
-            </Banner>
+              className="-mx-4 py-0"
+            />
           ) : null}
 
           {step === 0 ? (
             <fieldset
-              className="flex flex-col gap-2"
+              className="flex flex-col gap-0"
               data-testid="stepper-step-1"
             >
-              <legend className="pb-2 text-body text-text-2">
-                Pick the measurement set to share — only{" "}
-                {post.designer.username} sees it, only for this order.
+              <legend className="pb-2">
+                <span className="block font-display text-body-lg font-bold text-text">
+                  {STEP_TITLES[0]}
+                </span>
+                <span className="mt-1 block text-body text-text-2">
+                  Choose the measurements the designer will use.
+                </span>
               </legend>
+              {staleWarning ? (
+                <NoticeRow
+                  icon="alert"
+                  title="This snapshot is over 90 days old"
+                  line="Your fit may have changed. A new scan gives the best result."
+                  className="-mx-4"
+                />
+              ) : null}
               {sessionsLoading ? (
-                <Skeleton kind="card" />
+                <div
+                  role="status"
+                  aria-busy="true"
+                  aria-label="Loading"
+                  className="flex flex-col"
+                >
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-3 border-b border-border py-4"
+                    >
+                      <Bone className="size-6 shrink-0 rounded-pill" />
+                      <div className="flex flex-1 flex-col gap-2">
+                        <Bone className="h-3 w-[110px] rounded-pill" />
+                        <Bone className="h-3 w-[200px] max-w-full rounded-pill" />
+                      </div>
+                      <Bone className="h-6 w-16 shrink-0 rounded-pill" />
+                    </div>
+                  ))}
+                </div>
+              ) : sessionsError ? (
+                <PaneError
+                  title="Couldn't load your measurements"
+                  onRetry={reloadSessions}
+                />
               ) : sessions.length === 0 ? (
                 <EmptyState
                   context="vault"
@@ -172,7 +262,11 @@ export function RequestStepperSheet({
                   onCta={() => router.push("/dashboard/vault")}
                 />
               ) : (
-                <ul className="flex flex-col gap-2">
+                <ul
+                  className="flex flex-col"
+                  role="radiogroup"
+                  aria-label="Measurement snapshots"
+                >
                   {sessions.map((session) => (
                     <li key={session.id}>
                       <SessionRow
@@ -185,186 +279,91 @@ export function RequestStepperSheet({
                   ))}
                 </ul>
               )}
-              {staleWarning ? (
-                <Banner tone="warn">
-                  These measurements are more than 90 days old — consider a
-                  retake before commissioning.
-                </Banner>
-              ) : null}
             </fieldset>
           ) : null}
 
           {step === 1 ? (
-            <div className="flex flex-col gap-4" data-testid="stepper-step-2">
-              <FormRow label="Notes for the designer">
-                <Input
-                  kind="textarea"
-                  aria-label="Notes for the designer"
-                  placeholder="Fit preferences, occasion, fabric ideas…"
-                  maxLength={500}
-                  value={details.notes}
-                  onChange={(e) => setDetail("notes", e.target.value)}
-                />
-              </FormRow>
-              <FormRow
-                label="Budget (optional)"
-                helper={
-                  post.base_price_cents !== null
-                    ? `Designer's base price is ${formatNaira(post.base_price_cents)}`
-                    : undefined
-                }
-              >
-                <Input
-                  id={budgetId}
-                  kind="currency"
-                  aria-label="Budget"
-                  placeholder="45,000"
-                  value={
-                    details.budgetCents !== null
-                      ? String(details.budgetCents / 100)
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const parsed = Number(
-                      e.target.value.replace(/[^\d.]/g, ""),
-                    );
-                    setDetail(
-                      "budgetCents",
-                      Number.isFinite(parsed) && e.target.value !== ""
-                        ? Math.round(parsed * 100)
-                        : null,
-                    );
-                  }}
-                />
-              </FormRow>
-              {budgetWarning ? (
-                <Banner tone="warn">
-                  Your budget is below the designer&apos;s base price — they may
-                  decline or quote higher.
-                </Banner>
-              ) : null}
-              <FormRow label="Target date (optional)">
-                <DateInput
-                  aria-label="Target date"
-                  value={
-                    details.targetDate ? new Date(details.targetDate) : null
-                  }
-                  onChange={(date) =>
-                    setDetail(
-                      "targetDate",
-                      date ? date.toISOString().slice(0, 10) : null,
-                    )
-                  }
-                  minDate={new Date()}
-                />
-              </FormRow>
-              {turnaroundWarning ? (
-                <Banner tone="warn">
-                  Designer&apos;s typical turnaround is {post.turnaround_days}{" "}
-                  days — that date may be tight.
-                </Banner>
-              ) : null}
-              <AddressFieldset
-                context="delivery"
-                value={details.delivery}
-                onChange={(delivery) => setDetail("delivery", delivery)}
-              />
-            </div>
+            <DeliveryStep
+              post={post}
+              details={details}
+              setDetail={setDetail}
+              budgetWarning={budgetWarning}
+              turnaroundWarning={turnaroundWarning}
+            />
           ) : null}
 
           {step === 2 ? (
-            <div className="flex flex-col gap-4" data-testid="stepper-step-3">
-              <section
-                aria-label="Outfit summary"
-                className="flex items-center gap-3 rounded-card border border-border p-3"
-              >
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-card">
-                  <Image
-                    src={post.media[0]?.url ?? ""}
-                    alt={post.media[0]?.alt_text ?? ""}
-                    fill
-                    sizes="56px"
-                    className="object-cover"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-body font-semibold text-text">
-                    {post.caption.split(" — ")[0]}
-                  </p>
-                  <p className="text-caption text-text-2">
-                    {post.designer.username}
-                    {post.base_price_cents !== null
-                      ? ` · from ${formatNaira(post.base_price_cents)}`
-                      : " · quote on request"}
-                  </p>
-                </div>
-              </section>
-
-              {selectedSession ? (
-                <section
-                  aria-label="Measurement snapshot"
-                  className="rounded-card border border-border"
-                >
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between px-3 py-2 text-body font-semibold text-text"
-                    aria-expanded={snapshotOpen}
-                    onClick={() => setSnapshotOpen((v) => !v)}
-                  >
-                    Snapshot · {selectedSession.measurements.length} values
-                    <ChevronDown
-                      size={20}
-                      className={
-                        snapshotOpen
-                          ? "rotate-180 transition-transform duration-200 ease-standard motion-reduce:transition-none"
-                          : "transition-transform duration-200 ease-standard motion-reduce:transition-none"
-                      }
+            <div className="flex flex-col" data-testid="stepper-step-3">
+              <h3 className="pb-1 font-display text-body-lg font-bold text-text">
+                {STEP_TITLES[2]}
+              </h3>
+              <div className="-mx-4 flex flex-col">
+                <SettingsRow
+                  icon={Shirt}
+                  title={post.caption.split(" — ")[0]!}
+                  subtitle={`${post.designer.username}${
+                    post.base_price_cents !== null
+                      ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
+                      : " · quote on request"
+                  }`}
+                />
+                {selectedSession ? (
+                  <>
+                    <SettingsRow
+                      icon={Ruler}
+                      title={`Snapshot · ${selectedSession.measurements.length} values`}
+                      subtitle={`${format(new Date(selectedSession.created_at), "MMM d, yyyy")} · scan`}
+                      chevron
+                      onClick={() => setSnapshotOpen((v) => !v)}
+                      testId="snapshot-toggle"
                     />
-                  </button>
-                  {snapshotOpen ? (
-                    <ul className="border-t border-border px-3 py-2">
-                      {selectedSession.measurements.map((m) => (
-                        <li
-                          key={m.id}
-                          className="flex justify-between py-1 text-body"
-                        >
-                          <span className="text-text-2">
-                            {humanizeMeasureName(m.name)}
-                          </span>
-                          <span className="tnum text-text">
-                            {formatCm(m.value_cm)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </section>
-              ) : null}
-
-              <dl className="flex flex-col gap-1 text-body">
-                {details.notes ? (
-                  <div className="flex justify-between gap-4">
-                    <dt className="shrink-0 text-text-2">Notes</dt>
-                    <dd className="text-right text-text">{details.notes}</dd>
-                  </div>
+                    {snapshotOpen ? (
+                      <ul
+                        aria-label="Snapshot values"
+                        className="border-t border-border px-4 py-2"
+                      >
+                        {selectedSession.measurements.map((m) => (
+                          <li
+                            key={m.id}
+                            className="flex justify-between py-1 text-body"
+                          >
+                            <span className="text-text-2">
+                              {humanizeMeasureName(m.name)}
+                            </span>
+                            <span className="tnum text-text">
+                              {formatCm(m.value_cm)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </>
                 ) : null}
-                <div className="flex justify-between gap-4">
-                  <dt className="text-text-2">Budget</dt>
-                  <dd className="tnum text-text">
-                    {details.budgetCents !== null
-                      ? formatNaira(details.budgetCents)
-                      : "Open to quote"}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-text-2">Deliver to</dt>
-                  <dd className="text-right text-text">
-                    {details.delivery.recipient_name}, {details.delivery.city}
-                  </dd>
-                </div>
-              </dl>
-
-              <p className="text-micro text-text-2">
+                <SettingsRow
+                  icon={MapPin}
+                  title={details.delivery.recipient_name ?? ""}
+                  subtitle={[details.delivery.line1, details.delivery.city]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+                {details.notes ? (
+                  <SettingsRow
+                    icon={StickyNote}
+                    title="Notes"
+                    subtitle={details.notes}
+                  />
+                ) : null}
+                <SettingsRow
+                  icon={CreditCard}
+                  title="Budget"
+                  subtitle={
+                    details.budgetCents !== null
+                      ? formatMoney(details.budgetCents, post.currency)
+                      : "Open to quote"
+                  }
+                />
+              </div>
+              <p className="pt-2 text-micro text-text-2">
                 Measurements are AI-assisted estimates — confirm critical fits.
                 Your measurements are shared only with this designer, for this
                 order.
@@ -372,17 +371,19 @@ export function RequestStepperSheet({
             </div>
           ) : null}
 
-          <footer className="flex items-center justify-between gap-2 pt-2">
-            {step > 0 ? (
-              <Button kind="quiet" onClick={back}>
-                Back
-              </Button>
-            ) : (
-              <span />
-            )}
-            {step < 2 ? (
+          <footer className="sticky bottom-0 bg-bg-elev pb-2 pt-3">
+            {duplicate ? (
               <Button
                 kind="gradient-primary"
+                className="w-full"
+                onClick={() => router.push("/dashboard/orders")}
+              >
+                View Orders
+              </Button>
+            ) : step < 2 ? (
+              <Button
+                kind={canContinue ? "gradient-primary" : "tonal"}
+                className="w-full"
                 disabled={!canContinue}
                 onClick={next}
               >
@@ -390,17 +391,176 @@ export function RequestStepperSheet({
               </Button>
             ) : (
               <Button
-                kind="gradient-primary"
-                loading={submitting}
+                kind={submitting ? "tonal" : "gradient-primary"}
+                className="w-full"
+                loading={false}
+                disabled={submitting}
                 onClick={() => void submit()}
                 data-testid="stepper-submit"
               >
-                Submit request
+                {submitting ? "Submitting…" : "Submit Request"}
               </Button>
             )}
           </footer>
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Step 2: underline fields, the way the Delivery and Notes frame draws them. */
+function DeliveryStep({
+  post,
+  details,
+  setDetail,
+  budgetWarning,
+  turnaroundWarning,
+}: {
+  post: Post;
+  details: StepperDetails;
+  setDetail: <K extends keyof StepperDetails>(
+    key: K,
+    value: StepperDetails[K],
+  ) => void;
+  budgetWarning: boolean;
+  turnaroundWarning: boolean;
+}) {
+  // The fields the last order did not fill stay on the form while typing.
+  const [extra] = useState(() =>
+    EXTRA_DELIVERY.filter(({ key }) => !details.delivery[key]),
+  );
+  const setAddress = (key: keyof DeliveryAddress, value: string) =>
+    setDetail("delivery", { ...details.delivery, [key]: value });
+  return (
+    <div className="flex flex-col gap-3" data-testid="stepper-step-2">
+      <h3 className="font-display text-body-lg font-bold text-text">
+        {STEP_TITLES[1]}
+      </h3>
+      <LineField label="Recipient Name">
+        {({ id }) => (
+          <input
+            id={id}
+            placeholder="Full name"
+            autoComplete="name"
+            value={details.delivery.recipient_name ?? ""}
+            onChange={(e) => setAddress("recipient_name", e.target.value)}
+            className={lineInputClass()}
+          />
+        )}
+      </LineField>
+      <LineField label="Address">
+        {({ id }) => (
+          <input
+            id={id}
+            placeholder="Street address"
+            autoComplete="street-address"
+            value={details.delivery.line1 ?? ""}
+            onChange={(e) => setAddress("line1", e.target.value)}
+            className={lineInputClass()}
+          />
+        )}
+      </LineField>
+      <LineField label="City">
+        {({ id }) => (
+          <input
+            id={id}
+            placeholder="City"
+            autoComplete="address-level2"
+            value={details.delivery.city ?? ""}
+            onChange={(e) => setAddress("city", e.target.value)}
+            className={lineInputClass()}
+          />
+        )}
+      </LineField>
+      {extra.map(({ key, label }) => (
+        <LineField key={key} label={label}>
+          {({ id }) => (
+            <input
+              id={id}
+              placeholder={label}
+              value={details.delivery[key] ?? ""}
+              onChange={(e) => setAddress(key, e.target.value)}
+              className={lineInputClass()}
+            />
+          )}
+        </LineField>
+      ))}
+      <LineField
+        label="Budget"
+        helper={
+          post.base_price_cents !== null
+            ? `Designer's base price is ${formatMoney(post.base_price_cents, post.currency)}`
+            : undefined
+        }
+      >
+        {({ id, describedBy }) => (
+          <span className="flex items-center gap-2 border-b border-border focus-within:border-accent">
+            <span aria-hidden className="text-body-lg text-text-2">
+              {currencySymbol(post.currency)}
+            </span>
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              inputMode="decimal"
+              placeholder="0"
+              value={minorToInput(details.budgetCents, post.currency)}
+              onChange={(e) =>
+                setDetail(
+                  "budgetCents",
+                  inputToMinor(e.target.value, post.currency),
+                )
+              }
+              className="h-14 min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+            />
+          </span>
+        )}
+      </LineField>
+      {budgetWarning ? (
+        <NoticeRow
+          icon="alert"
+          title="Your budget is below the base price"
+          line="The designer may decline or quote higher."
+          className="-mx-4 py-0"
+        />
+      ) : null}
+      <LineField label="Target date (optional)">
+        {() => (
+          <DateInput
+            aria-label="Target date"
+            value={details.targetDate ? new Date(details.targetDate) : null}
+            onChange={(date) =>
+              setDetail(
+                "targetDate",
+                date ? date.toISOString().slice(0, 10) : null,
+              )
+            }
+            minDate={new Date()}
+          />
+        )}
+      </LineField>
+      {turnaroundWarning ? (
+        <NoticeRow
+          icon="alert"
+          title="That date may be tight"
+          line={`The designer's typical turnaround is ${post.turnaround_days} days.`}
+          className="-mx-4 py-0"
+        />
+      ) : null}
+      <div className="flex flex-col">
+        <p className="text-micro text-text-2">Optional</p>
+        <LineField label="Notes">
+          {({ id }) => (
+            <input
+              id={id}
+              placeholder="Anything the designer should know"
+              maxLength={500}
+              value={details.notes}
+              onChange={(e) => setDetail("notes", e.target.value)}
+              className={lineInputClass()}
+            />
+          )}
+        </LineField>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,207 @@
+import 'dart:convert';
+
+import 'package:apparule/src/features/profile/data/profile_repository_api.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/recording_dio.dart';
+
+const Map<String, Object?> _account = <String, Object?>{
+  'id': 'acct-1',
+  'email': 'temi.adeyemi@example.com',
+  'username': 'temi.adeyemi',
+  'display_name': 'Temitope Adeyemi',
+  'avatar_url': null,
+  'bio': 'Lagos girl who lives in ankara and lace.',
+  'profile_location': <String, String>{
+    'city': 'Lagos',
+    'state': 'Lagos',
+    'country': 'NG',
+  },
+  'deletion_state': 'active',
+  'measurement_template': 'women',
+  'notification_prefs': <String, bool>{
+    'quotes': true,
+    'order_status': false,
+    'social': true,
+    'payouts': true,
+    'new_requests': true,
+    'new_followers': false,
+    'fresh_outfits': true,
+    'freshness_reminders': false,
+    'email_digest': true,
+  },
+  'privacy_prefs': <String, bool>{
+    'ai_processing': true,
+    'nearby_recommendations': false,
+  },
+  'consent': <Map<String, String>>[
+    <String, String>{
+      'document': 'terms',
+      'version': '2026-07',
+      'accepted_at': '2026-07-01T10:00:00Z',
+    },
+  ],
+};
+
+void main() {
+  test('me maps the account onto the profile', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final profile = await ProfileRepositoryApi(dio: rig.dio).me();
+
+    expect(rig.requests.single.options.path, '/api/v1/me');
+    expect(profile?.username, 'temi.adeyemi');
+    expect(profile?.location?.city, 'Lagos');
+    expect(profile?.measurementTemplate, MeasurementTemplate.women);
+    expect(profile?.consent.single.document, 'terms');
+    expect(profile?.deletionPending, isFalse);
+    // quotes on, order_status off: the combined switch reads off.
+    expect(profile?.notificationPrefs.quotesOrderStatus, isFalse);
+    // The other switches and the privacy switches come from the account.
+    expect(profile?.notificationPrefs.newFollowers, isFalse);
+    expect(profile?.notificationPrefs.freshnessReminders, isFalse);
+    expect(profile?.notificationPrefs.emailDigest, isTrue);
+    expect(profile?.privacyPrefs.nearbyRecommendations, isFalse);
+    expect(profile?.privacyPrefs.aiProcessing, isTrue);
+  });
+
+  test('me maps sign_in_method onto how the account signs in', () async {
+    Future<SignInMethod?> methodFor(Object? wire) async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          ..._account,
+          'sign_in_method': ?wire,
+        }),
+      );
+      return (await ProfileRepositoryApi(dio: rig.dio).me())?.signInMethod;
+    }
+
+    expect(await methodFor('email'), SignInMethod.emailCode);
+    expect(await methodFor('google'), SignInMethod.google);
+    expect(await methodFor('apple'), SignInMethod.apple);
+    // An API that does not say never reads as Google.
+    expect(await methodFor(null), isNull);
+    expect(await methodFor('passkey'), isNull);
+  });
+
+  test('a signed-out session reads as no profile', () async {
+    final rig = RecordingDio(
+      (options, body) => jsonReply(401, <String, String>{'code': 'unauth'}),
+    );
+
+    expect(await ProfileRepositoryApi(dio: rig.dio).me(), isNull);
+  });
+
+  test('updateMe patches the display name, bio and location', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    final profile = await repository.updateMe(
+      displayName: 'Temitope A.',
+      bio: 'bridal',
+      location: const ProfileLocation(
+        city: 'Abuja',
+        state: 'FCT',
+        country: 'NG',
+      ),
+    );
+
+    final request = rig.requests.single;
+    expect(request.options.method, 'PATCH');
+    expect(jsonDecode(request.body), <String, Object?>{
+      'display_name': 'Temitope A.',
+      'bio': 'bridal',
+      'profile_location': <String, String>{
+        'city': 'Abuja',
+        'state': 'FCT',
+        'country': 'NG',
+      },
+    });
+    expect(profile.bio, 'Lagos girl who lives in ankara and lace.');
+  });
+
+  test('clearing the location sends null', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    await ProfileRepositoryApi(dio: rig.dio).updateMe(clearLocation: true);
+
+    expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+      'profile_location': null,
+    });
+  });
+
+  test('the template and the notification flags go through PATCH', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    await repository.setMeasurementTemplate(MeasurementTemplate.men);
+    await repository.setNotificationPrefs(
+      const NotificationPrefs(likesComments: false),
+    );
+
+    expect(jsonDecode(rig.requests[0].body), <String, Object?>{
+      'measurement_template': 'men',
+    });
+    expect(jsonDecode(rig.requests[1].body), <String, Object?>{
+      'notification_prefs': <String, bool>{
+        'quotes': true,
+        'order_status': true,
+        'social': false,
+        'payouts': true,
+        'new_requests': true,
+        'new_followers': false,
+        'fresh_outfits': true,
+        'freshness_reminders': true,
+        'email_digest': false,
+      },
+    });
+  });
+
+  test('every switch is saved on the account, none in memory', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    await repository.setNotificationPrefs(
+      const NotificationPrefs(newRequests: false, emailDigest: true),
+    );
+    await repository.setPrivacyPrefs(const PrivacyPrefs(aiProcessing: false));
+
+    final notifications =
+        (jsonDecode(rig.requests[0].body)
+                as Map<String, Object?>)['notification_prefs']!
+            as Map<String, Object?>;
+    expect(notifications['new_requests'], isFalse);
+    expect(notifications['email_digest'], isTrue);
+    expect(jsonDecode(rig.requests[1].body), <String, Object?>{
+      'privacy_prefs': <String, bool>{
+        'ai_processing': false,
+        'nearby_recommendations': true,
+      },
+    });
+    // A fresh repository reads the saved values back from the account.
+    final again = await ProfileRepositoryApi(dio: rig.dio).me();
+    expect(again?.notificationPrefs.emailDigest, isTrue);
+    expect(again?.privacyPrefs.nearbyRecommendations, isFalse);
+  });
+
+  test('deletion and export hit their endpoints', () async {
+    final rig = RecordingDio((options, body) {
+      if (options.path.endsWith('/export')) {
+        return jsonReply(200, <String, Object?>{'account': _account});
+      }
+      return jsonReply(200, <String, Object?>{
+        ..._account,
+        'deletion_state': 'deletion_pending',
+      });
+    });
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+
+    final profile = await repository.requestDeletion();
+    final export = await repository.exportData();
+
+    expect(rig.requests[0].options.path, '/api/v1/me/deletion');
+    expect(rig.requests[0].options.method, 'POST');
+    expect(profile.deletionPending, isTrue);
+    expect(rig.requests[1].options.path, '/api/v1/me/export');
+    expect(export.keys, contains('account'));
+  });
+}

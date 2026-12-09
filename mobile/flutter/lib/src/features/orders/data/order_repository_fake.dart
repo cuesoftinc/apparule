@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -15,14 +16,14 @@ import 'package:flutter/services.dart';
 /// list re-reads.
 class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   /// [viewer] switches the seeded role perspective over the SAME
-  /// narrative: the default is the §6 test user (`kiki.adeyemi`,
-  /// customer side); tests pass a designer username (`tunde.o`) to walk
+  /// narrative: the default is the §6 test user (`temi.adeyemi`,
+  /// customer side); tests pass a designer username (`iyabo.asooke`) to walk
   /// the designer surfaces (quote/decline) — the web store's
   /// username-scoped method shape.
   OrderRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.viewer = 'kiki.adeyemi',
+    this.viewer = 'temi.adeyemi',
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -111,7 +112,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       notes: json['notes'] as String? ?? '',
       budgetCents: (json['budget_cents'] as num?)?.toInt(),
       quoteCents: (json['quote_cents'] as num?)?.toInt(),
-      currency: json['currency'] as String? ?? 'NGN',
+      currency: json['currency'] as String? ?? '',
       dueAt: dueInDays == null ? null : seedDaysAgo(now, -dueInDays),
       tracking: json['tracking'] as String?,
       declineReason: switch (json['decline_reason'] as String?) {
@@ -122,9 +123,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       dispute: dispute == null
           ? null
           : OrderDispute(
-              reason: DisputeReason.fromWireName(
-                dispute['reason'] as String,
-              ),
+              reason: DisputeReason.fromWireName(dispute['reason'] as String),
               detail: dispute['detail'] as String?,
             ),
       delivery: _deliveryFromSeed(json['delivery'] as Map<String, dynamic>),
@@ -204,7 +203,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   Order _orderById(String id) => _orders.firstWhere(
     (order) => order.id == id,
     orElse: () {
-      throw StateError('Order not found: $id');
+      throw NotFoundError('Order not found: $id');
     },
   );
 
@@ -257,9 +256,8 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
             .toList()
           // Newest activity first — the C8 list leads with what moved.
           ..sort(
-            (a, b) => b.events.last.createdAt.compareTo(
-              a.events.last.createdAt,
-            ),
+            (a, b) =>
+                b.events.last.createdAt.compareTo(a.events.last.createdAt),
           );
     return List<Order>.unmodifiable(visible);
   }
@@ -304,7 +302,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
           id: 'msg-local-${++_messageSequence}',
           orderId: orderId,
           authorId: order.designer.id,
-          body: "Got it — thanks! I'll take a look and reply properly shortly.",
+          body: 'Got it — thanks! I’ll take a look and reply properly shortly.',
           own: false,
           createdAt: _now().add(const Duration(milliseconds: 1)),
         ),
@@ -319,6 +317,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     required OrderParty designer,
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
+    String? sessionId,
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
@@ -331,12 +330,14 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       orderNumber: 'APR-${_firstLocalOrderNumber + _orderSequence - 1}',
       post: post,
       // The §6 signed-in test user submits as the customer.
-      customer: OrderParty(id: 'acc-kiki', username: viewer),
+      customer: OrderParty(id: 'acc-temi', username: viewer),
       designer: designer,
       status: OrderStatus.requested,
       viewerRole: OrderRole.customer,
       notes: notes,
       budgetCents: budgetCents,
+      // The summary carries no price: the dev set's currency stands in.
+      currency: 'NGN',
       delivery: delivery,
       // Frozen copy — later vault changes never mutate the order.
       snapshot: snapshot,

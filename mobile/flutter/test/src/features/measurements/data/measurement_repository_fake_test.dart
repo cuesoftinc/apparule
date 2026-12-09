@@ -67,8 +67,8 @@ void main() {
       expect(shoulder.name, 'shoulder');
       expect(shoulder.valueCm, 42.5);
       expect(shoulder.confidence, 0.93);
-      // The full women template (A-10b: a scan maps every field) with
-      // exactly one low-confidence row (waist) reachable from boot.
+      // The seeded recent scan predates the hip field (sessions are
+      // immutable) and has exactly one low-confidence row (waist).
       expect(recent.measurements, hasLength(17));
       final waist = recent.measurements.firstWhere((m) => m.name == 'waist');
       expect(waist.confidence, 0.68);
@@ -196,6 +196,7 @@ void main() {
       'qc_camera_tilt': 'camera_tilt',
       'qc_arms_position': 'arms_position',
       'qc_too_far': 'too_far',
+      'qc_not_measurable': 'not_measurable',
     };
 
     for (final MapEntry(key: scenario, value: code) in frontCodes.entries) {
@@ -250,11 +251,7 @@ void main() {
     test('front table runs first: both poses failing reports the FRONT '
         'failure (per-pose reporting, front first)', () async {
       await expectLater(
-        submit(
-          repository(),
-          front: 'qc_blurry',
-          side: 'qc_not_side_profile',
-        ),
+        submit(repository(), front: 'qc_blurry', side: 'qc_not_side_profile'),
         throwsA(
           isA<CaptureQcException>()
               .having((e) => e.code, 'code', 'blurry')
@@ -328,9 +325,16 @@ void main() {
           reason: '$wire must carry QCHintChip guidance copy',
         );
       }
-      // The catalog reaches every code the chip knows: 12 codes — the 11
-      // front-era codes + not_side_profile (M-10).
-      expect(QcFailCode.values, hasLength(12));
+      // The chip knows 14 codes: the 11 front-era codes, not_side_profile
+      // (M-10), not_measurable (the estimator's refusal) and refused_unsafe
+      // (the upload gate's, which no pipeline metric reaches). The catalog
+      // reaches every QC one.
+      final qcCodes = QcFailCode.values.where(
+        (code) => code != QcFailCode.refusedUnsafe,
+      );
+      expect(QcFailCode.values, hasLength(14));
+      expect(wires, hasLength(qcCodes.length));
+      expect(wires, qcCodes.map((code) => code.wireName).toSet());
       // And every catalog scenario belongs to a pose group the dev
       // selector lists.
       expect(
@@ -447,10 +451,7 @@ void main() {
       '(CLASS 4 seam)', () async {
     final repo = repository()..failNext = Exception('server 500');
 
-    await expectLater(
-      repo.deleteSession('sess-scan-fresh'),
-      throwsException,
-    );
+    await expectLater(repo.deleteSession('sess-scan-fresh'), throwsException);
 
     // Disarmed: the vault still holds three sessions and the retry lands.
     expect(await repo.vaultSessions(), hasLength(3));

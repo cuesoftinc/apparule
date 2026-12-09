@@ -1,11 +1,11 @@
-// B7 sub-screen — Notifications (web-implementation.md §4 route map).
+// B7 sub-screen — Notifications.
 import type { Metadata } from "next";
-import { NotificationSettingsView } from "@/components/dashboard/settings/NotificationSettingsView";
+import { NotificationsPane } from "@/components/dashboard/settings/NotificationsPane";
 
 export const metadata: Metadata = {
   title: "Notification settings — Apparule",
 };
 
-export default function NotificationSettingsPage() {
-  return <NotificationSettingsView />;
+export default function NotificationsPage() {
+  return <NotificationsPane />;
 }

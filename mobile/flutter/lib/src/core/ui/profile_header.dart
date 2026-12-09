@@ -1,0 +1,220 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/morph_swap.dart';
+import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Figma `Profile Header` Kind axis (528:4038).
+enum ProfileHeaderKind { own, designer }
+
+/// One stat in the header: a figure and its label.
+@immutable
+class ProfileStat {
+  const ProfileStat({
+    required this.figure,
+    required this.label,
+    this.onPressed,
+  });
+
+  final String figure;
+  final String label;
+  final VoidCallback? onPressed;
+}
+
+/// ProfileHeader — the Figma `Profile Header` set (528:4038): the 72 px
+/// Story Ring avatar, three stats (Looks, Followers, Following) 20 px beside
+/// it, name, one-line bio, a meta line (city, Made to Measure, lead time) and
+/// two 44 px buttons. Own: Edit Profile and Share Profile, the avatar with
+/// the add badge. Designer: Follow (or Following) and Message, the avatar
+/// ringed when a story is live. A null [primaryLabel] draws the second
+/// button alone (a shopper has nothing to follow). Platform changes the
+/// button radius (iOS 12, Android pill).
+class ProfileHeader extends StatelessWidget {
+  const ProfileHeader({
+    required this.kind,
+    required this.name,
+    required this.image,
+    required this.stats,
+    required this.secondaryLabel,
+    required this.onSecondary,
+    this.primaryLabel,
+    this.onPrimary,
+    this.bio,
+    this.meta,
+    this.metaIcon = AppIcons.link,
+    this.hasStory = false,
+    this.following = false,
+    this.loading = false,
+    this.onAvatar,
+    this.addStory = true,
+    this.platform,
+    super.key,
+  });
+
+  final ProfileHeaderKind kind;
+  final String name;
+  final ImageProvider<Object>? image;
+  final List<ProfileStat> stats;
+  final String? bio;
+  final String? meta;
+  final IconData metaIcon;
+  final bool hasStory;
+
+  /// Designer: the viewer follows this designer, so the primary button is
+  /// the quiet "Following".
+  final bool following;
+
+  /// The grid below is still loading: the primary action draws as the quiet,
+  /// disabled button until it lands (Figma `Profile · Loading`).
+  final bool loading;
+  final String? primaryLabel;
+  final VoidCallback? onPrimary;
+  final String secondaryLabel;
+  final VoidCallback? onSecondary;
+  final VoidCallback? onAvatar;
+
+  /// Own profile: the avatar carries the add-story plus; false where no
+  /// story can be made (the deployment takes no photos), and the avatar is
+  /// the bare photo, opening the own story if one is up ([onAvatar]).
+  final bool addStory;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final designer = kind == ProfileHeaderKind.designer;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              StoryRing(
+                name: name,
+                image: image,
+                kind: designer
+                    ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
+                    : StoryRingKind.ownAdd,
+                addBadge: designer || addStory,
+                onPressed: onAvatar,
+              ),
+              const SizedBox(width: AppSpaceTokens.s20),
+              Expanded(
+                child: Row(
+                  children: <Widget>[
+                    for (final stat in stats)
+                      Expanded(
+                        child: AppTapArea(
+                          onPressed: stat.onPressed,
+                          radius: BorderRadius.circular(context.appRadii.md),
+                          semanticLabel: '${stat.figure} ${stat.label}',
+                          dim: false,
+                          builder: (context, state) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                stat.figure,
+                                maxLines: 1,
+                                style: type.price.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpaceTokens.s2),
+                              Text(
+                                stat.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.name.copyWith(color: colors.textPrimary),
+          ),
+          if (bio != null) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s2),
+            Text(
+              bio!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.body.copyWith(color: colors.textPrimary),
+            ),
+          ],
+          if (meta != null) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s2),
+            Row(
+              children: <Widget>[
+                Icon(metaIcon, size: 16, color: colors.textSecondary),
+                const SizedBox(width: AppSpaceTokens.s6),
+                Expanded(
+                  child: Text(
+                    meta!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpaceTokens.s12),
+          Row(
+            children: <Widget>[
+              if (primaryLabel != null) ...<Widget>[
+                Expanded(
+                  child: MorphSwap(
+                    child: Button(
+                      key: ValueKey<bool>(following),
+                      label: primaryLabel!,
+                      onPressed: loading ? null : onPrimary,
+                      kind: designer && !following && !loading
+                          ? ButtonKind.primary
+                          : ButtonKind.secondary,
+                      size: ButtonSize.profile,
+                      expand: true,
+                      platform: platform,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpaceTokens.s8),
+              ],
+              Expanded(
+                child: Button(
+                  label: secondaryLabel,
+                  onPressed: onSecondary,
+                  kind: ButtonKind.secondary,
+                  size: ButtonSize.profile,
+                  expand: true,
+                  platform: platform,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

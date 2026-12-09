@@ -1,36 +1,20 @@
 import 'package:apparule/src/app/bootstrap.dart';
-import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/prod_overrides.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
-import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
-import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
 
 /// prod entrypoint (the default): bare applicationId
-/// `io.cuesoft.apparule`, env from your secrets manager.
+/// `io.cuesoft.apparule`, env from your secrets manager
+/// (`--dart-define-from-file=env/prod.json`, see env/README.md).
 ///
-/// Still on the fake override set: the real auth swap is one diff here
-/// once the flavor's `API_URL` is set in its env file:
-///
-/// ```dart
-/// bootstrap(
-///   flavor: AppFlavor.prod,
-///   overrides: <Override>[
-///     ...fakeRepositoryOverrides(),
-///     apiAuthRepositoryOverride(),
-///   ],
-/// )
-/// ```
-///
-/// — no screen or ViewModel changes, by construction
-/// (mobile-implementation.md §6/§9). `*Remote` repositories follow with
-/// the API wave (§1 phase 4) the same way.
+/// That file also carries `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`,
+/// which the emailed-code device check on Android reads.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
-  // The real C6 viewfinder and the real C15 photo picker (hardware and
-  // the photo library aren't env-gated the way `*Remote` repositories
-  // are); measurements and posts still ride the fake set until the API
-  // wave.
-  overrides: fakeRepositoryOverrides(
-    cameraService: CameraServiceLive(),
-    mediaPickerService: MediaPickerServiceLive(),
+  overrides: prodOverrides(
+    apiUrl: const String.fromEnvironment('API_URL'),
+    // ignore: avoid_redundant_argument_values, the define is unset in a store build.
+    socialFake: const String.fromEnvironment('SOCIAL_FAKE'),
+    // ignore: avoid_redundant_argument_values, the define is unset in a store build.
+    capturePhotos: const String.fromEnvironment('CAPTURE_PHOTOS'),
   ),
 );

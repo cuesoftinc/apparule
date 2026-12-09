@@ -15,7 +15,7 @@ vi.mock("@/models/repositories/vault-repo", () => ({
   },
 }));
 
-import { useCapture } from "./use-capture";
+import { useCapture, type CaptureOutcome } from "./use-capture";
 
 const pendingSession = {
   id: "sess-p",
@@ -50,7 +50,7 @@ describe("useCapture", () => {
       createCaptureSession.mockResolvedValue(pendingSession);
       const onSaved = vi.fn();
       const { result } = renderHook(() => useCapture(onSaved));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -67,6 +67,7 @@ describe("useCapture", () => {
         side,
         168,
         expect.any(String),
+        expect.any(Function),
       );
     } finally {
       vi.useRealTimers();
@@ -88,7 +89,7 @@ describe("useCapture", () => {
         ),
       );
       const { result } = renderHook(() => useCapture(vi.fn()));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -103,9 +104,47 @@ describe("useCapture", () => {
         code: "not_side_profile",
         guidance: "Turn your right side to the camera",
         pose: "side",
+        poses: ["side"],
       });
-      // Re-picking the failing pose clears the error.
-      act(() => result.current.clearQcFailure());
+      // Re-picking the failing pose clears the error; an accepted pose's
+      // re-pick changes nothing.
+      act(() => result.current.repick("front"));
+      expect(result.current.qcFailure?.poses).toEqual(["side"]);
+      act(() => result.current.repick("side"));
+      expect(result.current.qcFailure).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a not_measurable refusal fails both poses until both are re-picked", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession.mockRejectedValue(
+        new ApiError(
+          "not_measurable",
+          "We could not measure these photos",
+          422,
+          {
+            guidance: "We could not measure these photos",
+            pose: "front",
+          },
+        ),
+      );
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      let uploadPromise: Promise<CaptureOutcome>;
+      act(() => {
+        uploadPromise = result.current.upload(front, side, 168);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1900);
+        await uploadPromise!;
+      });
+      expect(result.current.phase).toBe("idle");
+      expect(result.current.qcFailure?.poses).toEqual(["front", "side"]);
+      act(() => result.current.repick("front"));
+      expect(result.current.qcFailure?.poses).toEqual(["side"]);
+      act(() => result.current.repick("side"));
       expect(result.current.qcFailure).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -121,7 +160,7 @@ describe("useCapture", () => {
         }),
       );
       const { result } = renderHook(() => useCapture(vi.fn()));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -135,6 +174,123 @@ describe("useCapture", () => {
     }
   });
 
+  it("reports how each upload ended; a network failure is not a QC failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      const run = async (): Promise<CaptureOutcome> => {
+        let outcome!: Promise<CaptureOutcome>;
+        act(() => {
+          outcome = result.current.upload(front, side, 168);
+        });
+        let value!: CaptureOutcome;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1900);
+          value = await outcome;
+        });
+        return value;
+      };
+
+      createCaptureSession.mockResolvedValueOnce(pendingSession);
+      expect(await run()).toBe("results");
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("blurry", "Hold steady and retake", 422, {
+          pose: "side",
+          guidance: "Hold steady and retake",
+        }),
+      );
+      expect(await run()).toBe("qc");
+      expect(result.current.problem).toBeNull();
+
+      // Photos that uploaded and were not measured are not a lost connection.
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("pipeline_busy", "Measuring took too long", 503),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "measuring" });
+      expect(result.current.qcFailure).toBeNull();
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("results_unreachable", "No result", 0),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "results_unreachable" });
+
+      // An answer no state names is the API's error, not the connection.
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("internal", "Something broke", 500),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "server" });
+
+      // Each answer a capture can get before QC has its own state.
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError(
+          "uploads_paused",
+          "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+          429,
+        ),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({
+        kind: "paused",
+        message:
+          "Several of your uploads were turned away, so uploads are paused for now. Try again in 42 minutes.",
+      });
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError(
+          "service_unavailable",
+          "Uploads are temporarily unavailable",
+          503,
+          {
+            reason: "moderation_unavailable",
+            retry_after: 30,
+          },
+        ),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "safety_unavailable" });
+
+      // A capture limit or the daily quota names its own end.
+      for (const message of [
+        "Daily upload limit reached. Try again in 5 hours.",
+        "You've sent a lot of measurement photos. Try again in 1 minute.",
+      ]) {
+        createCaptureSession.mockRejectedValueOnce(
+          new ApiError("rate_limited", message, 429),
+        );
+        expect(await run()).toBe("error");
+        expect(result.current.problem).toEqual({ kind: "limited", message });
+      }
+
+      createCaptureSession.mockRejectedValueOnce(
+        new ApiError("capability_unavailable", "This isn't available", 503, {
+          capability: "uploads_images",
+        }),
+      );
+      expect(await run()).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "uploads_off" });
+
+      // A lost connection that the three retries do not get past.
+      createCaptureSession.mockRejectedValue(new TypeError("offline"));
+      let offline!: Promise<CaptureOutcome>;
+      act(() => {
+        offline = result.current.upload(front, side, 168);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await offline;
+      });
+      expect(await offline).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "network" });
+      expect(result.current.phase).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("save completes the pending session; retake purges it", async () => {
     vi.useFakeTimers();
     try {
@@ -143,7 +299,7 @@ describe("useCapture", () => {
       deleteSession.mockResolvedValue(undefined);
       const onSaved = vi.fn();
       const { result } = renderHook(() => useCapture(onSaved));
-      let uploadPromise: Promise<void>;
+      let uploadPromise: Promise<CaptureOutcome>;
       act(() => {
         uploadPromise = result.current.upload(front, side, 168);
       });
@@ -168,6 +324,83 @@ describe("useCapture", () => {
       await act(() => result.current.retake());
       expect(deleteSession).toHaveBeenCalledWith("sess-p");
       expect(result.current.phase).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("useCapture sending the same photos again", () => {
+  const run = async (
+    result: { current: ReturnType<typeof useCapture> },
+    files: [File, File] = [front, side],
+  ): Promise<CaptureOutcome> => {
+    let outcome!: Promise<CaptureOutcome>;
+    act(() => {
+      outcome = result.current.upload(files[0], files[1], 168);
+    });
+    let value!: CaptureOutcome;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+      value = await outcome;
+    });
+    return value;
+  };
+
+  it("retries a lost connection three times with the same key", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession
+        .mockRejectedValueOnce(new TypeError("Network request failed"))
+        .mockRejectedValueOnce(new TypeError("Network request failed"))
+        .mockRejectedValueOnce(new TypeError("Network request failed"))
+        .mockResolvedValueOnce(pendingSession);
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      expect(await run(result)).toBe("results");
+      expect(createCaptureSession).toHaveBeenCalledTimes(4);
+      const keys = createCaptureSession.mock.calls.map((c) => c[3]);
+      expect(new Set(keys).size).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Try Again with the same photos keeps the key; new photos get a new one", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession.mockRejectedValue(
+        new TypeError("Network request failed"),
+      );
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      expect(await run(result)).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "network" });
+      const first = createCaptureSession.mock.calls.at(-1)![3];
+      expect(await run(result)).toBe("error");
+      expect(createCaptureSession.mock.calls.at(-1)![3]).toBe(first);
+      const other = new File(["y"], "front2.jpg", { type: "image/jpeg" });
+      expect(await run(result, [other, side])).toBe("error");
+      expect(createCaptureSession.mock.calls.at(-1)![3]).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Try Again after the measuring failed is a new attempt with a new key", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession
+        .mockRejectedValueOnce(
+          new ApiError("pipeline_busy", "Measuring took too long", 503),
+        )
+        .mockResolvedValueOnce(pendingSession);
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      expect(await run(result)).toBe("error");
+      expect(result.current.problem).toEqual({ kind: "measuring" });
+      const failed = createCaptureSession.mock.calls.at(-1)![3];
+      // The same photos and height: the old key would answer the failed
+      // session with no ticket, so the photos would never be sent.
+      expect(await run(result)).toBe("results");
+      expect(createCaptureSession.mock.calls.at(-1)![3]).not.toBe(failed);
     } finally {
       vi.useRealTimers();
     }

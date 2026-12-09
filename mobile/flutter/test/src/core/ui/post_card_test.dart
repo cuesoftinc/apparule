@@ -36,7 +36,7 @@ void main() {
         child: SizedBox(
           width: 390,
           child: PostCard(
-            username: 'eniola.stitches',
+            username: 'aisha.garba.atelier',
             media: List<ImageProvider<Object>>.filled(mediaCount, _pixel),
             liked: liked,
             saved: false,
@@ -88,9 +88,7 @@ void main() {
 
     testWidgets('comments line fires onComment', (tester) async {
       var comments = 0;
-      await tester.pumpApp(
-        card(commentCount: 5, onComment: () => comments++),
-      );
+      await tester.pumpApp(card(commentCount: 5, onComment: () => comments++));
 
       await tester.ensureVisible(find.text('View all 5 comments'));
       await tester.tap(find.text('View all 5 comments'));
@@ -127,7 +125,7 @@ void main() {
       // The header identity is ONE labelled control covering avatar and
       // username (the live-QA defect: neither navigated).
       await tester.tap(
-        find.bySemanticsLabel('View eniola.stitches profile').first,
+        find.bySemanticsLabel('View aisha.garba.atelier profile').first,
       );
       await tester.pump();
 
@@ -158,17 +156,17 @@ void main() {
       await tester.pumpApp(card());
 
       expect(
-        find.bySemanticsLabel('View eniola.stitches profile'),
+        find.bySemanticsLabel('View aisha.garba.atelier profile'),
         findsNothing,
       );
     });
 
     testWidgets('the cta axis follows onRequest', (tester) async {
       await tester.pumpApp(card());
-      expect(find.text('Request this outfit'), findsNothing);
+      expect(find.text('Request This Outfit'), findsNothing);
 
       await tester.pumpApp(card(onRequest: () {}));
-      expect(find.text('Request this outfit'), findsOneWidget);
+      expect(find.text('Request This Outfit'), findsOneWidget);
     });
 
     testWidgets('carousel media shows the count pill', (tester) async {
@@ -177,9 +175,7 @@ void main() {
       expect(find.text('1/3'), findsOneWidget);
     });
 
-    testWidgets('skeleton state renders the Skeleton anatomy', (
-      tester,
-    ) async {
+    testWidgets('skeleton state renders the Skeleton anatomy', (tester) async {
       await tester.pumpApp(
         const SingleChildScrollView(
           child: SizedBox(

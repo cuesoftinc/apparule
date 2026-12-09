@@ -1,0 +1,168 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { Measurement } from "@/models";
+import {
+  MeasurementsPanel,
+  type MeasurementsPanelProps,
+} from "./MeasurementsPanel";
+
+const m = (
+  name: string,
+  value_cm: number,
+  confidence: number | null,
+): Measurement => ({
+  id: name,
+  session_id: "s",
+  name,
+  value_cm,
+  source: "pipeline",
+  confidence,
+});
+
+function setup(over: Partial<MeasurementsPanelProps> = {}) {
+  const props: MeasurementsPanelProps = {
+    template: "women",
+    onTemplateChange: vi.fn(),
+    system: "imperial",
+    onSystemChange: vi.fn(),
+    values: new Map([
+      ["shoulder", m("shoulder", 38.1, 0.9)],
+      ["bust_span", m("bust_span", 17.8, 0.5)],
+    ]),
+    confidence: { lowCount: 0 },
+    onRowClick: vi.fn(),
+    canSave: false,
+    saving: false,
+    onSave: vi.fn(),
+    onBack: vi.fn(),
+    ...over,
+  };
+  render(<MeasurementsPanel {...props} />);
+  return props;
+}
+
+describe("MeasurementsPanel", () => {
+  it("lists the women's fields with values, dashes for what is missing", () => {
+    setup();
+    const grid = screen.getByTestId("vault-grid");
+    expect(grid.querySelectorAll("li")).toHaveLength(18);
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "15.0 in",
+    );
+    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent("—");
+    expect(screen.getByTestId("measure-row-bust_span")).toHaveTextContent(
+      "7.0 in",
+    );
+  });
+
+  it("a low-confidence row carries the dot and says to verify it", () => {
+    setup();
+    expect(screen.getAllByTestId("low-confidence")).toHaveLength(1);
+    expect(screen.getByTestId("measure-row-bust_span")).toHaveAccessibleName(
+      "Bust span 7.0 in, verify with a tape, view history",
+    );
+  });
+
+  it("the confidence banner reads High Confidence with the accuracy", () => {
+    setup();
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "High Confidence",
+    );
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "Most fields are within 0.6 in.",
+    );
+  });
+
+  it("verify counts read in the singular and plural", () => {
+    setup({ confidence: { lowCount: 1 } });
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "1 Field to Verify",
+    );
+  });
+
+  it("many to verify; the accuracy follows the unit", () => {
+    setup({ confidence: { lowCount: 3 } });
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "3 Fields to Verify",
+    );
+  });
+
+  it("tape values carry no confidence banner", () => {
+    setup({ confidence: null });
+    expect(screen.queryByTestId("confidence-summary")).toBeNull();
+  });
+
+  it("metric accuracy and values read in cm", () => {
+    setup({ system: "metric" });
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "38.1 cm",
+    );
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "within 1.5 cm",
+    );
+  });
+
+  it("the Women, Men and unit switches call back and show what is pressed", () => {
+    const props = setup();
+    expect(screen.getByRole("button", { name: "Women" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Men" }));
+    expect(props.onTemplateChange).toHaveBeenCalledWith("men");
+    expect(screen.getByRole("button", { name: "Inches" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Centimetres" }));
+    expect(props.onSystemChange).toHaveBeenCalledWith("metric");
+  });
+
+  it("the men's set lists the men's fields", () => {
+    setup({ template: "men", values: new Map() });
+    expect(
+      screen.getByTestId("vault-grid").querySelectorAll("li"),
+    ).toHaveLength(14);
+    expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
+  });
+
+  it("Save to Vault is off until there is something to save", () => {
+    const { onSave } = setup();
+    expect(screen.getByTestId("save-to-vault")).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("Save to Vault saves when a scan is waiting", () => {
+    const props = setup({ canSave: true });
+    fireEvent.click(screen.getByTestId("save-to-vault"));
+    expect(props.onSave).toHaveBeenCalled();
+  });
+
+  it("a row opens the history; Back goes back", () => {
+    const props = setup();
+    fireEvent.click(screen.getByTestId("measure-row-shoulder"));
+    expect(props.onRowClick).toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
+    expect(props.onBack).toHaveBeenCalled();
+  });
+
+  it("carries the privacy line, the rights links and Help", () => {
+    setup();
+    expect(
+      screen.getByText(
+        /Your measurements are private\. Only a designer you send a request to/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Download My Data" }),
+    ).toHaveAttribute("href", "/dashboard/settings/account");
+    expect(screen.getByRole("link", { name: "Delete All" })).toHaveAttribute(
+      "href",
+      "/dashboard/settings/account",
+    );
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/support",
+    );
+  });
+});

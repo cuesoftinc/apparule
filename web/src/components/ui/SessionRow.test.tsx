@@ -45,18 +45,18 @@ describe("SessionRow (§8.2b)", () => {
     const radio = screen.getByRole("radio");
     expect(radio).toHaveAttribute("aria-checked", "true");
     expect(screen.getByTestId("picker-radio")).toBeInTheDocument();
-    expect(screen.getByText("Fresh")).toBeInTheDocument();
-    expect(screen.queryByTestId("freshness-warning")).not.toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText(/measurements ·/)).toBeInTheDocument();
   });
 
-  it("picker warns on aging/stale sessions", () => {
+  it("picker marks an aging session with the Aging badge", () => {
     render(
       <SessionRow
         session={{ ...fixtureSession, created_at: daysAgo(58) }}
         context="picker"
       />,
     );
-    expect(screen.getByTestId("freshness-warning")).toHaveTextContent(/retak/i);
+    expect(screen.getByText("Aging")).toBeInTheDocument();
   });
 
   it("picker select fires onSelect", async () => {

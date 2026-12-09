@@ -1,0 +1,206 @@
+"use client";
+
+// Progress and failure cards of Figma file A, Web pages 07: "Checking Your
+// Photos" while the pipeline reads them (and while the safety check starts),
+// and the card for photos that were not measured, one per reason.
+import {
+  CircleAlert,
+  CirclePause,
+  Clock,
+  CloudOff,
+  ImageOff,
+  Ruler,
+  ServerCrash,
+  ShieldAlert,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { CaptureProblem } from "@/controllers/use-capture";
+import { CAPABILITY_COPY } from "@/models/entities/capabilities";
+import { DialogAction } from "./DialogAction";
+import { VaultDialog } from "./VaultDialog";
+
+export function CheckingDialog({
+  open,
+  onOpenChange,
+  previewUrl,
+  safetyStarting = false,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  previewUrl: string | null;
+  /** The safety check is starting after a quiet spell; the photos are sent again. */
+  safetyStarting?: boolean;
+}) {
+  // The bar eases toward 90 percent while the photos are read.
+  const [grown, setGrown] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => setGrown(true), 30);
+    return () => {
+      window.clearTimeout(id);
+      setGrown(false);
+    };
+  }, [open]);
+
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Checking Your Photos"
+      size="lg"
+      testId="checking-dialog"
+    >
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="capture-processing"
+        className="flex items-center gap-4 p-6"
+      >
+        <div className="size-[68px] shrink-0 overflow-hidden rounded-card bg-border/40">
+          {previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
+            <img src={previewUrl} alt="" className="size-full object-cover" />
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-body font-semibold text-text">
+            {safetyStarting
+              ? "Starting the safety check"
+              : "Checking your photos"}
+          </span>
+          <span
+            className="text-caption text-text-2"
+            data-testid="capture-processing-detail"
+          >
+            {safetyStarting
+              ? "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers."
+              : "Checking it follows our rules"}
+          </span>
+          <div
+            aria-hidden
+            className="mt-1 h-1 w-full overflow-hidden rounded-pill bg-border"
+          >
+            <div
+              className="h-full rounded-pill bg-accent-start transition-[width] duration-[1800ms] ease-out motion-reduce:transition-none"
+              style={{ width: grown ? "90%" : "8%" }}
+            />
+          </div>
+        </div>
+      </div>
+    </VaultDialog>
+  );
+}
+
+const PROBLEM_COPY: Record<
+  CaptureProblem["kind"],
+  { icon: LucideIcon; title: string; body: string; retry: boolean }
+> = {
+  network: {
+    icon: CircleAlert,
+    title: "Couldn’t upload your photos",
+    body: "Check your connection and try again. Try Again sends the same two photos.",
+    retry: true,
+  },
+  measuring: {
+    icon: Ruler,
+    title: "Couldn’t measure your photos",
+    body: "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    retry: true,
+  },
+  results_unreachable: {
+    icon: CloudOff,
+    title: "Couldn’t get your results",
+    body: "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    retry: true,
+  },
+  server: {
+    icon: ServerCrash,
+    title: "Something went wrong",
+    body: "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+    retry: true,
+  },
+  safety_unavailable: {
+    icon: ShieldAlert,
+    title: "The safety check isn’t answering",
+    body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    retry: true,
+  },
+  paused: {
+    icon: CirclePause,
+    title: "Photo uploads are paused",
+    body: "",
+    retry: false,
+  },
+  limited: {
+    icon: Clock,
+    title: "You’ve reached the photo limit",
+    body: "",
+    retry: false,
+  },
+  uploads_off: {
+    icon: ImageOff,
+    title: CAPABILITY_COPY.uploads_images.title,
+    body: CAPABILITY_COPY.uploads_images.body,
+    retry: false,
+  },
+};
+
+export function UploadErrorDialog({
+  open,
+  onOpenChange,
+  problem,
+  onRetry,
+  onEnterManually,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  problem: CaptureProblem;
+  onRetry: () => void;
+  onEnterManually: () => void;
+}) {
+  const copy = PROBLEM_COPY[problem.kind];
+  const Icon = copy.icon;
+  // A pause or a limit names its own end: its sentence is shown as given.
+  const body =
+    problem.kind === "paused" || problem.kind === "limited"
+      ? problem.message
+      : copy.body;
+  return (
+    <VaultDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Upload Two Photos"
+      size="lg"
+      testId="upload-error-dialog"
+    >
+      <div
+        role="alert"
+        data-problem={problem.kind}
+        className="flex flex-col items-center gap-2 px-10 py-10 text-center"
+      >
+        <span
+          aria-hidden
+          className="mb-2 grid size-[60px] place-items-center rounded-pill bg-border/30 text-error"
+        >
+          <Icon size={28} />
+        </span>
+        <h3 className="text-body-lg font-semibold text-text">{copy.title}</h3>
+        <p className="max-w-[320px] text-body text-text-2">{body}</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-3">
+          {copy.retry ? (
+            <DialogAction kind="primary" onClick={onRetry}>
+              Try Again
+            </DialogAction>
+          ) : null}
+          <DialogAction
+            kind={copy.retry ? "secondary" : "primary"}
+            onClick={onEnterManually}
+          >
+            Enter Manually
+          </DialogAction>
+        </div>
+      </div>
+    </VaultDialog>
+  );
+}

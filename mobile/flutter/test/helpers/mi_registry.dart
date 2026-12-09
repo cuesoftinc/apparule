@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/post_card.dart';
-import 'package:apparule/src/core/ui/spring_badge.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -34,6 +33,7 @@ Future<void> _bootToOrderDetail(WidgetTester tester, String orderId) async {
   addTearDown(tester.view.reset);
   await pumpBootedApp(
     tester,
+    reducedMotion: true,
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
@@ -105,11 +105,11 @@ class MiRegistryEntry {
 final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
   MiRegistryEntry(
     screen: 'shell tab bar',
-    mi: 'MI-16 badge spring',
-    primitive: SpringBadge,
+    mi: 'MI-16 unread dot on Messages',
+    primitive: AppTabBar,
     pump: (tester) async {
       await tester.pumpApp(
-        AppTabBar(active: AppTab.home, onSelect: (_) {}, ordersBadge: 3),
+        AppTabBar(active: AppTab.home, onSelect: (_) {}, messagesUnread: true),
       );
     },
   ),
@@ -123,13 +123,14 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
       routerOf(
         tester,
-      ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -142,7 +143,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Submit request'));
+      await tester.tap(find.text('Submit Request'));
       await tester.pumpAndSettle();
     },
   ),
@@ -157,6 +158,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
@@ -173,6 +175,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
@@ -191,7 +194,7 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
           child: SizedBox(
             width: 390,
             child: PostCard(
-              username: 'eniola.stitches',
+              username: 'aisha.garba.atelier',
               media: List<ImageProvider<Object>>.filled(2, pixelImage),
               liked: false,
               saved: false,
@@ -217,8 +220,8 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
     pump: (tester) async {
       await tester.pumpApp(
         UserRow(
-          username: 'amara.designs',
-          meta: 'Amara Okafor · designer',
+          username: 'maisonadaora',
+          meta: 'Adaora Okafor · designer',
           trailing: UserRowTrailing.follow,
           onFollow: () {},
         ),
@@ -256,13 +259,14 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
       addTearDown(tester.view.reset);
       await pumpBootedApp(
         tester,
+        reducedMotion: true,
         authRepository: AuthRepositoryFake(
           initialSession: AuthRepositoryFake.seedSession,
         ),
       );
       routerOf(
         tester,
-      ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+      ).go(const RequestRoute(postId: 'post-adaora-ivory-mermaid').location);
       await tester.pumpAndSettle();
     },
   ),

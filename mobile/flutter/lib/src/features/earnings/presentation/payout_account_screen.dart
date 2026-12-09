@@ -1,24 +1,40 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// C13 — Payout account (canvas 205:2/6544/6553; pages.md B8 banking
-/// form): bank Select (sheet of option rows) + account number with the
-/// scripted Paystack resolution states — resolving spinner → resolved
-/// name confirm ("Account name matches your profile") → save, or the
-/// failed state with Retry + the contact-support link. Paystack handles
-/// verification; Apparule never stores a BVN (footer).
+/// Payout account: a bank select (a sheet of choice rows) and an account
+/// number with the Paystack resolution states, then Save pinned in the
+/// Actions block. Resolving shows a spinner and "Checking with your bank…",
+/// resolved confirms the account name against the profile, failed offers
+/// Retry and the contact-support link, and unavailable (an account the
+/// API never pays) shows only that sentence: no intro, inputs, footer,
+/// retry or save. Paystack handles verification; Apparule never stores a
+/// BVN (footer). The country is the profile's own: with none named the
+/// screen asks for it, and where a payout account cannot be completed
+/// today it says so instead of offering the form.
 class PayoutAccountScreen extends ConsumerStatefulWidget {
   const PayoutAccountScreen({super.key});
 
@@ -36,20 +52,15 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     super.dispose();
   }
 
-  Future<void> _pickBank(List<BankOption> banks) async {
-    final picked = await Sheet.show<BankOption>(
+  Future<void> _pickBank(PayoutFormState state) async {
+    final picked = await showAppSelectSheet<BankOption>(
       context,
       title: context.l10n.payoutBankLabel,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final bank in banks)
-            _BankOptionRow(
-              bank: bank,
-              onTap: () => Navigator.of(context).pop(bank),
-            ),
-        ],
-      ),
+      selected: state.bank,
+      options: <AppSelectOption<BankOption>>[
+        for (final bank in state.banks)
+          AppSelectOption<BankOption>(value: bank, label: bank.name),
+      ],
     );
     if (picked != null) {
       ref.read(payoutAccountViewModelProvider.notifier).setBank(picked);
@@ -61,8 +72,10 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
         .read(payoutAccountViewModelProvider.notifier)
         .save();
     if (saved && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.payoutSavedToast)),
+      showAppToast(
+        context,
+        context.l10n.payoutSavedToast,
+        kind: ToastKind.success,
       );
       if (context.canPop()) {
         context.pop();
@@ -77,270 +90,228 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     final state = ref.watch(payoutAccountViewModelProvider);
+    final unavailable = state.phase == PayoutFormPhase.unavailable;
+    final where = ref.watch(payoutBanksProvider);
+    void back() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        const SettingsRoute().go(context);
+      }
+    }
 
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
+    // No form where it cannot be completed: no country, a country payouts
+    // do not reach yet, or a list that could not be read.
+    final Widget? blocked = switch (where) {
+      AsyncData(:final value) when !value.available && value.country == null =>
+        StateMessage(
+          kind: StateMessageKind.empty,
+          icon: AppIcons.mapPin,
+          title: l10n.payoutNoCountryTitle,
+          body: l10n.payoutNoCountryBody,
+          actionLabel: l10n.payoutNoCountryCta,
+          onAction: () =>
+              unawaited(const EditProfileRoute().push<void>(context)),
+        ),
+      AsyncData(:final value) when !value.available => StateMessage(
+        kind: StateMessageKind.empty,
+        icon: AppIcons.wallet,
+        title: l10n.payoutUnavailableTitle(
+          countryByCode(
+                ref.watch(countriesProvider).value,
+                value.country,
+              )?.name ??
+              value.country!,
+        ),
+        body: l10n.payoutUnavailableBody,
+      ),
+      AsyncError() when !where.hasValue => StateMessage(
+        kind: StateMessageKind.error,
+        icon: AppIcons.alert,
+        title: l10n.payoutBanksErrorTitle,
+        body: l10n.payoutBanksErrorBody,
+        actionLabel: l10n.payoutBanksErrorCta,
+        onAction: () => ref.invalidate(payoutBanksProvider),
+      ),
+      _ => null,
+    };
+    if (blocked != null && !unavailable) {
+      return AppScreen(
+        heading: l10n.payoutTitle,
+        onBack: back,
+        backLabel: l10n.screenBackLabel,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+            child: blocked,
+          ),
+        ),
+      );
+    }
 
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
-      child: Text(
-        text,
-        style: typography.body14.copyWith(
-          fontWeight: FontWeight.w600,
-          color: colors.text,
+    final status = switch (state.phase) {
+      PayoutFormPhase.idle => const SizedBox.shrink(),
+      PayoutFormPhase.resolving => AppSurface(
+        child: Semantics(
+          liveRegion: true,
+          label: l10n.payoutResolving,
+          child: const ExcludeSemantics(
+            child: Row(
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Skeleton.block(width: 36, height: 36, round: true),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 160, height: 12),
+                    Skeleton.block(width: 220, height: 12),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-    );
-
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.payoutTitle,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            const SettingsRoute().go(context);
-          }
-        },
+      PayoutFormPhase.resolved => AppSurface(
+        child: AppInfoRow(
+          icon: AppIcons.check,
+          title: state.resolution?.accountName ?? '',
+          detail: l10n.payoutResolvedHelper,
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: <Widget>[
-          Text(
-            l10n.payoutIntro,
-            style: typography.body14.copyWith(color: colors.text2),
-          ),
-          label(l10n.payoutBankLabel),
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              onTap: () => _pickBank(state.banks),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.bgElev,
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(radii.card),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        state.bank?.name ?? l10n.payoutBankHint,
-                        style: typography.body14.copyWith(
-                          color: state.bank == null
-                              ? colors.text2
-                              : colors.text,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronDown,
-                      size: 20,
-                      color: colors.text2,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          label(l10n.payoutAccountNumberLabel),
-          TextField(
-            controller: _accountNumber,
-            keyboardType: TextInputType.number,
-            inputFormatters: <TextInputFormatter>[
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
-            style: typography.body14.copyWith(
-              color: colors.text,
-              fontFeatures: const <FontFeature>[
-                FontFeature.tabularFigures(),
-              ],
-            ),
-            decoration: InputDecoration(
-              hintText: l10n.payoutAccountNumberHint,
-              hintStyle: typography.body14.copyWith(color: colors.text2),
-              isDense: true,
-              filled: true,
-              fillColor: colors.bgElev,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-              border: border(),
-              enabledBorder: border(),
-            ),
-            onChanged: (value) => ref
-                .read(payoutAccountViewModelProvider.notifier)
-                .setAccountNumber(value),
-          ),
-          const SizedBox(height: 20),
-          switch (state.phase) {
-            PayoutFormPhase.idle => const SizedBox.shrink(),
-            PayoutFormPhase.resolving => Row(
-              children: <Widget>[
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: colors.accentStart,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  l10n.payoutResolving,
-                  style: typography.body14.copyWith(color: colors.text2),
-                ),
-              ],
-            ),
-            PayoutFormPhase.resolved => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(LucideIcons.check, size: 18, color: colors.success),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            state.resolution?.accountName ?? '',
-                            style: typography.body14.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.text,
-                            ),
-                          ),
-                          Text(
-                            l10n.payoutResolvedHelper,
-                            style: typography.caption13.copyWith(
-                              color: colors.text2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Button(
-                  label: l10n.payoutSave,
-                  loading: state.saving,
-                  expand: true,
-                  onPressed: _save,
-                ),
-              ],
-            ),
-            PayoutFormPhase.failed => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Icon(
-                      LucideIcons.triangleAlert,
-                      size: 18,
-                      color: colors.error,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            l10n.payoutFailedTitle,
-                            style: typography.body14.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.error,
-                            ),
-                          ),
-                          Text(
-                            l10n.payoutFailedHelper,
-                            style: typography.caption13.copyWith(
-                              color: colors.text2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Button(
-                  label: l10n.payoutRetry,
-                  kind: ButtonKind.quiet,
-                  expand: true,
-                  onPressed: () =>
-                      ref.read(payoutAccountViewModelProvider.notifier).retry(),
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Button(
-                    label: l10n.payoutContactSupport,
-                    kind: ButtonKind.link,
-                    onPressed: () => launchUrl(
-                      Uri.parse('https://cuesoft.io/support'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          },
-          const SizedBox(height: 48),
-          Text(
-            l10n.payoutFooter,
-            textAlign: TextAlign.center,
-            style: typography.caption13.copyWith(color: colors.text2),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BankOptionRow extends StatelessWidget {
-  const _BankOptionRow({required this.bank, required this.onTap});
-
-  final BankOption bank;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+      PayoutFormPhase.unavailable => AppSurface(
+        child: Semantics(
+          liveRegion: true,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s12,
             children: <Widget>[
+              Icon(AppIcons.alert, size: 20, color: colors.textSecondary),
               Expanded(
                 child: Text(
-                  bank.name,
-                  style: typography.body14.copyWith(color: colors.text),
+                  l10n.payoutUnavailable,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+      PayoutFormPhase.failed => AppSurface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Icon(AppIcons.alert, size: 20, color: colors.stateDanger),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: <Widget>[
+                      Text(
+                        l10n.payoutFailedTitle,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.stateDanger,
+                        ),
+                      ),
+                      Text(
+                        l10n.payoutFailedHelper,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Button(
+              label: l10n.payoutRetry,
+              kind: ButtonKind.secondary,
+              expand: true,
+              onPressed: () =>
+                  ref.read(payoutAccountViewModelProvider.notifier).retry(),
+            ),
+            Center(
+              child: Button(
+                label: l10n.payoutContactSupport,
+                kind: ButtonKind.ghost,
+                size: ButtonSize.sm,
+                onPressed: () => launchUrl(
+                  Uri.parse(kSupportUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    };
+
+    return AppScreen(
+      heading: l10n.payoutTitle,
+      subtitle: unavailable ? null : l10n.payoutIntro,
+      onBack: back,
+      backLabel: l10n.screenBackLabel,
+      actions: <Widget>[
+        if (!unavailable)
+          Button(
+            label: l10n.payoutSave,
+            loading: state.saving,
+            expand: true,
+            onPressed: state.phase == PayoutFormPhase.resolved ? _save : null,
+          ),
+      ],
+      body: ListView(
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        ),
+        children: unavailable
+            ? <Widget>[status]
+            : <Widget>[
+                AppSelectField(
+                  label: l10n.payoutBankLabel,
+                  value: state.bank?.name,
+                  hintText: l10n.payoutBankHint,
+                  onPressed: state.banks.isEmpty
+                      ? null
+                      : () => _pickBank(state),
+                ),
+                const SizedBox(height: AppSpaceTokens.s16),
+                AppTextField(
+                  label: l10n.payoutAccountNumberLabel,
+                  controller: _accountNumber,
+                  hintText: l10n.payoutAccountNumberHint,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  onChanged: (value) => ref
+                      .read(payoutAccountViewModelProvider.notifier)
+                      .setAccountNumber(value),
+                ),
+                const SizedBox(height: AppSpaceTokens.s20),
+                status,
+                const SizedBox(height: AppSpaceTokens.s32),
+                Text(
+                  l10n.payoutFooter,
+                  textAlign: TextAlign.center,
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
       ),
     );
   }

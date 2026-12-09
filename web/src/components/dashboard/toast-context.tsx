@@ -18,6 +18,8 @@ export interface ToastInput {
   kind?: ToastKind;
   message: string;
   onRetry?: () => void;
+  /** Trailing action button (Reposted → Undo). */
+  action?: { label: string; onClick: () => void };
   /** Trailing link action (MI-3 "Saved to your looks" → View). */
   link?: { href: string; label: string };
 }
@@ -34,7 +36,14 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 let toastSeq = 0;
 
+/**
+ * The toast host. The root layout mounts one for the whole app, so a toast
+ * shown just before a route change (Block on a post permalink, then leave)
+ * outlives the page that showed it; a provider inside another one defers to
+ * the outer host and adds none of its own.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const outer = useContext(ToastContext);
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
 
   const dismiss = useCallback((id: number) => {
@@ -48,13 +57,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ showToast }), [showToast]);
 
+  if (outer) return <>{children}</>;
+
   return (
     <ToastContext.Provider value={value}>
       {children}
       {toasts.length > 0 ? (
         <div
           aria-live="polite"
-          className="fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2 px-4"
+          className="fixed inset-x-0 bottom-24 z-50 md:bottom-6 flex flex-col items-center gap-2 px-4"
         >
           {toasts.map((t) => (
             <Toast
@@ -62,6 +73,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               kind={t.kind}
               message={t.message}
               link={t.link}
+              action={
+                t.action
+                  ? {
+                      label: t.action.label,
+                      onClick: () => {
+                        dismiss(t.id);
+                        t.action?.onClick();
+                      },
+                    }
+                  : undefined
+              }
               onRetry={
                 t.onRetry
                   ? () => {
@@ -77,6 +99,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       ) : null}
     </ToastContext.Provider>
   );
+}
+
+/** The toasts where a provider is mounted, else null. */
+export function useOptionalToasts(): ToastContextValue | null {
+  return useContext(ToastContext);
 }
 
 export function useToasts(): ToastContextValue {

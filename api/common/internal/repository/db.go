@@ -22,6 +22,10 @@ var ErrNotFound = errors.New("not found")
 // ErrConflict is returned for unique-constraint violations.
 var ErrConflict = errors.New("conflict")
 
+// ErrPriceWithoutCurrency is returned for a price whose currency is not named;
+// none is assumed (C37).
+var ErrPriceWithoutCurrency = errors.New("a price needs its currency")
+
 type DB struct {
 	Pool *pgxpool.Pool
 }
@@ -48,6 +52,13 @@ func (db *DB) AsAccount(ctx context.Context, accountID string, fn func(pgx.Tx) e
 		}
 		return fn(tx)
 	})
+}
+
+// AsAnonymous runs fn for a reader who is not signed in: no account and no
+// bypass, so row-level security hides every private row, and the transaction
+// is read-only. Only the public social tables are readable through it.
+func (db *DB) AsAnonymous(ctx context.Context, fn func(pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, db.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, fn)
 }
 
 // AsSystem runs fn with row-level security bypassed: sign-in, consumers,

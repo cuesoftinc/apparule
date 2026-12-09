@@ -6,3 +6,6 @@ tmp
 *.log
 *.md
 **/*_test.go
+# Test-only local Apple: never part of the production image.
+cmd/appleissuer
+internal/auth/appletest

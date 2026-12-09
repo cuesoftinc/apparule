@@ -1,0 +1,362 @@
+// Chat pane: every state of DM3 and what the footer is for each kind of chat.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ChatMessage, Conversation } from "@/models";
+import type { ChatEntry } from "@/controllers/use-conversation";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: { id: "kiki", username: "kiki.adeyemi" },
+  }),
+}));
+const showToast = vi.fn();
+vi.mock("../toast-context", () => ({
+  useToasts: () => ({ showToast }),
+  useOptionalToasts: () => ({ showToast }),
+}));
+const block = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/controllers/use-moderation", () => ({
+  useReport: () => ({ submitting: false, fileReport: vi.fn() }),
+  useBlock: () => ({ working: false, block }),
+}));
+vi.mock("@/controllers/use-shared-post", () => ({
+  useSharedPost: () => ({ post: null, loading: false }),
+}));
+const useConversationMock = vi.fn();
+vi.mock("@/controllers/use-conversation", () => ({
+  useConversation: (...a: unknown[]) => useConversationMock(...a),
+}));
+
+import { ChatPane } from "./ChatPane";
+
+const acc = (id: string, name: string) => ({
+  id,
+  username: id,
+  display_name: name,
+  avatar_url: null,
+});
+const nneka = acc("nneka", "Nneka Obi");
+
+const conv = (over: Partial<Conversation> = {}): Conversation => ({
+  id: "c1",
+  kind: "direct",
+  title: "Nneka Obi",
+  locked: false,
+  members: [
+    { account: acc("kiki", "Kiki Adeyemi"), role: "member", state: "active" },
+    { account: nneka, role: "member", state: "active" },
+  ],
+  ...over,
+});
+
+const msg = (
+  id: string,
+  body: string,
+  mine: boolean,
+  over: Partial<ChatMessage> = {},
+): ChatEntry => ({
+  mine,
+  state: "sent",
+  message: {
+    id,
+    conversation_id: "c1",
+    kind: "text",
+    body,
+    created_at: new Date().toISOString(),
+    deleted: false,
+    sender: mine ? acc("kiki", "Kiki Adeyemi") : nneka,
+    ...over,
+  },
+});
+
+const controller = (over: Record<string, unknown> = {}) => ({
+  conversation: conv(),
+  entries: [
+    msg("1", "Can you make it in ivory?", false),
+    msg("2", "Yes, in five days.", true),
+  ],
+  loading: false,
+  failed: false,
+  stale: false,
+  typing: false,
+  reactions: {},
+  hasEarlier: false,
+  reload: vi.fn(),
+  loadEarlier: vi.fn(),
+  send: vi.fn().mockResolvedValue("sent"),
+  retry: vi.fn().mockResolvedValue("sent"),
+  removeMessage: vi.fn().mockResolvedValue(undefined),
+  react: vi.fn(),
+  accept: vi.fn().mockResolvedValue(undefined),
+  decline: vi.fn().mockResolvedValue(undefined),
+  setMuted: vi.fn().mockResolvedValue(undefined),
+  addMembers: vi.fn(),
+  removeMember: vi.fn().mockResolvedValue(undefined),
+  ...over,
+});
+
+const show = (over: Record<string, unknown> = {}) => {
+  const c = controller(over);
+  useConversationMock.mockReturnValue(c);
+  render(<ChatPane id="c1" />);
+  return c;
+};
+
+beforeEach(() => {
+  useConversationMock.mockReset();
+  push.mockReset();
+  showToast.mockReset();
+});
+
+describe("ChatPane", () => {
+  it("default: header with status, the thread, the composer", () => {
+    show();
+    expect(
+      screen.getByRole("heading", { name: "Nneka Obi" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Active now")).toBeInTheDocument();
+    expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
+  });
+
+  it("sends from the composer", async () => {
+    const c = show();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "On my way{Enter}",
+    );
+    expect(c.send).toHaveBeenCalledWith("On my way", undefined);
+  });
+
+  it("Loading shows skeleton bubbles and no thread", () => {
+    show({ loading: true, conversation: null, entries: [] });
+    expect(screen.getByTestId("chat-skeleton")).toBeInTheDocument();
+    expect(screen.queryByRole("log")).toBeNull();
+  });
+
+  it("Error with nothing saved asks to try again", async () => {
+    const c = show({ failed: true, conversation: null, entries: [] });
+    expect(screen.getByText("Couldn’t load this chat")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(c.reload).toHaveBeenCalledOnce();
+  });
+
+  it("a failed refresh keeps the saved messages under a banner", async () => {
+    const c = show({ stale: true });
+    expect(screen.getByText("Couldn’t load new messages")).toBeInTheDocument();
+    expect(
+      screen.getByText("Showing the messages we saved."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(c.reload).toHaveBeenCalledOnce();
+  });
+
+  it("a failed send shows Not sent. Tap to retry and retries", async () => {
+    const failed: ChatEntry = { ...msg("k1", "Hello", true), state: "failed" };
+    const c = show({ entries: [failed] });
+    await userEvent.click(screen.getByRole("button", { name: /Not sent/ }));
+    expect(c.retry).toHaveBeenCalledWith("k1");
+  });
+
+  it("an empty chat says hello with View Profile", () => {
+    show({ entries: [] });
+    expect(screen.getByText("Say hello")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute(
+      "href",
+      "/dashboard/nneka",
+    );
+    expect(screen.queryByRole("log")).toBeNull();
+  });
+
+  it("typing shows the dots", () => {
+    show({ typing: true });
+    expect(screen.getByTestId("typing-bubble")).toBeInTheDocument();
+  });
+
+  it("a request shows the Request bar, status and no composer, then Accept answers", async () => {
+    const c = show({
+      conversation: conv({ request: { from: nneka, state: "pending" } }),
+      entries: [msg("1", "Is the Ankara suit available in my size?", false)],
+    });
+    expect(screen.getByText("Message request")).toBeInTheDocument();
+    expect(
+      screen.getByText("You do not follow each other"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(c.accept).toHaveBeenCalledOnce();
+  });
+
+  it("Decline answers and leaves the chat", async () => {
+    const c = show({
+      conversation: conv({ request: { from: nneka, state: "pending" } }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(c.decline).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/dashboard/messages"),
+    );
+  });
+
+  it("a request you sent says Request sent and Waiting for them to accept", () => {
+    show({ conversation: conv({ request_sent: true }) });
+    expect(screen.getByText("Request sent")).toBeInTheDocument();
+    expect(screen.getByTestId("waiting-pill")).toHaveTextContent(
+      "Waiting for them to accept",
+    );
+  });
+
+  it("a group you left locks the composer with its reason", () => {
+    show({
+      conversation: conv({
+        kind: "group",
+        title: "Atelier Fans",
+        locked: true,
+      }),
+    });
+    const field = screen.getByRole("textbox");
+    expect(field).toBeDisabled();
+    expect(field).toHaveAttribute(
+      "placeholder",
+      "You’re no longer in this group",
+    );
+  });
+
+  it("a chat you cannot write to says so", () => {
+    show({ conversation: conv({ locked: true }) });
+    expect(screen.getByRole("textbox")).toHaveAttribute(
+      "placeholder",
+      "You can’t message this account",
+    );
+  });
+
+  it("a group header counts its members and opens Group Info, replacing the thread below the wide breakpoint", async () => {
+    show({
+      conversation: conv({
+        kind: "group",
+        title: "Atelier Fans",
+        members: [
+          {
+            account: acc("kiki", "Kiki Adeyemi"),
+            role: "member",
+            state: "active",
+          },
+          {
+            account: acc("kola", "Kola Studio"),
+            role: "owner",
+            state: "active",
+          },
+          {
+            account: acc("chidi", "Chidi Okafor"),
+            role: "member",
+            state: "active",
+          },
+        ],
+      }),
+    });
+    expect(screen.getByText("3 members")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Group info" }));
+    expect(
+      screen.getByRole("region", { name: "Group info" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to chat" }));
+    expect(screen.queryByRole("region", { name: "Group info" })).toBeNull();
+  });
+
+  it("Back returns to the inbox", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(push).toHaveBeenCalledWith("/dashboard/messages");
+  });
+
+  it("the options on a bubble open the actions and Reply fills the composer chip", async () => {
+    const c = show();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[0]!,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.getByTestId("reply-chip")).toHaveTextContent(
+      "Replying to Nneka Obi",
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "Yes{Enter}",
+    );
+    expect(c.send).toHaveBeenCalledWith("Yes", "1");
+  });
+
+  it("Delete for Everyone on your own message calls the controller", async () => {
+    const c = show();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[1]!,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete for Everyone" }),
+    );
+    expect(c.removeMessage).toHaveBeenCalledWith("2");
+  });
+
+  it("Report on a received message opens the Report dialog", async () => {
+    show();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Message options" })[0]!,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Report" }));
+    expect(screen.getByTestId("report-dialog")).toHaveTextContent(
+      "Report Message",
+    );
+  });
+
+  it("the header menu offers View Profile, Report and Block, and Block opens the confirm", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "View Profile" }),
+    ).toHaveAttribute("href", "/dashboard/nneka");
+    await userEvent.click(screen.getByRole("menuitem", { name: "Block" }));
+    expect(screen.getByTestId("block-dialog")).toHaveTextContent(
+      "Block Nneka Obi?",
+    );
+  });
+
+  it("a direct Block from the header tells staff it came from this conversation", async () => {
+    block.mockClear();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Block" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Block Nneka Obi" }),
+    );
+    expect(block).toHaveBeenCalledWith("nneka", {
+      kind: "conversation",
+      id: "c1",
+    });
+  });
+
+  it("Report in the header menu reports the conversation", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+    expect(screen.getByTestId("report-dialog")).toHaveTextContent(
+      "Report Conversation",
+    );
+  });
+
+  it("the camera control says photos come later", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Add a photo" }));
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Photos in chats are coming in a later update.",
+      }),
+    );
+  });
+});

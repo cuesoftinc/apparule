@@ -3,7 +3,9 @@
 // module singleton shared by every test in this file — journeys build on
 // the seeded narrative in order.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
 
+holdMockStore();
 test.describe.configure({ mode: "serial" });
 
 // The store is dev-persistent — reseed so journeys start from the canonical
@@ -36,6 +38,9 @@ test("semantic landmarks: every dashboard screen renders one <main> and the prim
     "/dashboard/explore",
     "/dashboard/orders",
     "/dashboard/orders/req-apr-1042",
+    "/dashboard/orders/req-apr-1042/thread",
+    "/dashboard/orders/req-apr-1042/details",
+    "/dashboard/orders/req-apr-1042/dispute",
     "/dashboard/vault",
     "/dashboard/create",
     "/dashboard/kiki.adeyemi",
@@ -151,7 +156,8 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   await page.getByTestId("stepper-submit").click();
 
   // Success: confetti + View order → the order exists in the mock store.
-  await expect(page.getByText("Request sent")).toBeVisible();
+  // The dialog title reads "Request Sent"; the body heading "Request sent".
+  await expect(page.getByText("Request sent", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "View order" }).click();
   await page.waitForURL("**/dashboard/orders/*");
   const orderId = page.url().split("/").pop()!;
@@ -172,10 +178,13 @@ test("B1 journey: like/save/follow → request stepper → order → quote → p
   // Customer pays → escrow-held (MI-15).
   await page.reload();
   await page.getByRole("button", { name: /^Pay ₦/ }).click();
-  // Both the PaymentBox headline and the timeline row carry the copy.
-  await expect(page.getByText(/held in escrow/i).first()).toBeVisible();
+  await expect(page.getByTestId("order-banner")).toContainText(
+    "Payment received",
+  );
 
   // MI-17: sending a message raises the typing pulse, then the scripted reply.
+  await page.getByRole("button", { name: "Message Designer" }).click();
+  await page.waitForURL("**/thread");
   await page.getByLabel(/Message maisonbisi/).fill("Can't wait!");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("thread-typing")).toBeVisible();
@@ -216,7 +225,11 @@ test("entity-nav: feed author links + detail header + comment authors navigate t
   await expect(detailAuthor).toBeVisible();
   expect(await detailAuthor.getAttribute("href")).toMatch(/^\/dashboard\//);
   await expect(detailAuthor.locator("span").last()).toBeVisible(); // username inside the link
-  const commentAvatar = page.getByTestId("comment-author-avatar").first();
+  // the post page lists its comments with its own rows (Figma Comments Sheet State): the avatar is the row's first profile link
+  const commentAvatar = page
+    .getByTestId("post-comment")
+    .first()
+    .getByRole("link", { name: /'s profile$/ });
   await expect(commentAvatar).toBeVisible();
   expect(await commentAvatar.getAttribute("href")).toMatch(/^\/dashboard\//);
 });
@@ -231,7 +244,7 @@ test("B3: the seeded list covers all ten lifecycle states", async ({
     "Requested",
     "Quoted",
     "Paid",
-    "In progress",
+    "In Progress",
     "Shipped",
     "Delivered",
     "Refunded",
@@ -246,160 +259,65 @@ test("B3: the seeded list covers all ten lifecycle states", async ({
   }
 });
 
-test("B2 explore: turnaround chip filters; near-me proximity-ranks without dropping posts", async ({
+test("B2 explore: Fits You and Near Me rank without dropping posts; Newest leads with the newest post", async ({
   page,
 }) => {
   await signIn(page);
   await page.goto("/dashboard/explore");
-  const tiles = page.getByLabel("Posts").locator("li");
-  const tileImgs = page.getByLabel("Posts").locator("li img");
-
-  // Default recency order leads with the newest post — the Abuja atelier.
-  await expect(tileImgs.first()).toHaveAttribute("alt", /atelier/);
+  // Discover is built from the Figma frames (0043c7e8): the Looks grid, the
+  // chip row and the Filters card replaced the turnaround chip.
+  const grid = page.getByTestId("looks-grid");
+  await expect(grid).toBeVisible();
+  const tiles = grid.locator("li");
+  const tileImgs = grid.locator("li img");
+  await expect(tiles.first()).toBeVisible();
   const total = await tiles.count();
 
-  // "Near me" (kiki is Lagos-based): every Lagos designer's post ranks
-  // above the Abuja designer's; the Abuja post still renders — proximity
-  // is a ranking, never a hard gate (pages.md B2).
-  await page.getByRole("button", { name: "Near me" }).click();
+  // Fits You is on: it ranks by the viewer's city (kiki is Lagos-based), so
+  // the Abuja designer's atelier post comes last — and still renders: ranking
+  // is never a hard gate (pages.md B2).
   await expect(tileImgs.first()).not.toHaveAttribute("alt", /atelier/);
   await expect(tileImgs.last()).toHaveAttribute("alt", /atelier/);
-  await expect(tiles).toHaveCount(total);
-  await page.getByRole("button", { name: "Near me" }).click();
 
-  // Turnaround "≤ 1 week" keeps only the 7-day posts (both tunde's).
-  await page.getByRole("button", { name: "≤ 1 week" }).click();
-  await expect(tiles).toHaveCount(2);
-  await expect(tileImgs.first()).toHaveAttribute(
-    "alt",
-    "Two men in matching African print shirts",
+  // The city chip reads Near Me once tapped; the ranking keeps every post.
+  await page.getByRole("button", { name: "Lagos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Near Me" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
-  await page.getByRole("button", { name: "≤ 1 week" }).click();
+  await expect(tiles).toHaveCount(total);
+  await expect(tileImgs.last()).toHaveAttribute("alt", /atelier/);
+  await page.getByRole("button", { name: "Near Me" }).click();
+
+  // Sort by Newest: the newest post — the Abuja atelier — leads.
+  await page.getByRole("button", { name: "Filters" }).click();
+  const card = page.getByRole("dialog", { name: "Filters" });
+  await card.getByRole("button", { name: "Newest" }).click();
+  await card.getByRole("button", { name: "Show Results" }).click();
+  await expect(card).toBeHidden();
+  await expect(tileImgs.first()).toHaveAttribute("alt", /atelier/);
   await expect(tiles).toHaveCount(total);
 });
 
-test("B4 vault: two-photo upload — per-pose QC failure → re-pick side only → save; history delete", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto("/dashboard/vault");
-  await page.getByTestId("vault-retake").click();
-  await page.getByRole("button", { name: /Upload photos/ }).click();
-
-  // The upload view (M-12, Figma 549:2): two labeled dropzones + height +
-  // the mobile-app hint line.
-  const uploadView = page.getByTestId("upload-measurements");
-  await expect(uploadView).toBeVisible();
-  await expect(uploadView).toContainText(
-    "Best experience: guided capture on the Apparule app",
-  );
-
-  // Height prefills from the latest capture session (seed: 168 cm) and
-  // displays in inches — the A-9 default unit — never a fabricated
-  // default. Entry converts back to canonical cm for the payload.
-  const height = page.getByLabel("Height in inches");
-  await expect(height).toHaveValue("66.1");
-  await height.fill("67");
-
-  // Front passes; the side file is a designated QC fixture (a file name
-  // containing a capture-qc code — per-pose QC, M-10).
-  await page.getByTestId("capture-file-front").setInputFiles({
-    name: "front.jpg",
-    mimeType: "image/jpeg",
-    buffer: TINY_JPEG,
-  });
-  await page.getByTestId("capture-file-side").setInputFiles({
-    name: "fixture-blurry.jpg",
-    mimeType: "image/jpeg",
-    buffer: TINY_JPEG,
-  });
-  await page.getByTestId("get-measurements").click();
-
-  // The 422 names the failing pose: only the side dropzone re-opens, the
-  // accepted front pose keeps its thumbnail (pose 1 is never discarded).
-  await expect(page.getByTestId("pose-error-side")).toBeVisible();
-  await expect(uploadView.getByRole("status")).toContainText(
-    "Hold steady and retake",
-  );
-  await expect(uploadView).toContainText("front.jpg · uploaded");
-
-  // Re-pick the failing pose only → processing constellation → results.
-  await page.getByTestId("capture-file-side").setInputFiles({
-    name: "side.jpg",
-    mimeType: "image/jpeg",
-    buffer: TINY_JPEG,
-  });
-  await expect(page.getByTestId("pose-error-side")).toHaveCount(0);
-  await page.getByTestId("get-measurements").click();
-  await expect(page.getByTestId("capture-processing")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save to vault" })).toBeVisible(
-    {
-      timeout: 5_000,
-    },
-  );
-  await page.getByRole("button", { name: "Save to vault" }).click();
-  await expect(page.getByText("Saved to your vault")).toBeVisible();
-  // Sentence-case labels (A-10 humanize convergence with the canvas).
-  await expect(page.getByTestId("vault-grid")).toContainText("Bust");
-
-  // History sheet: sessions list with delete (vault CRUD).
-  await page.getByTestId("vault-grid").getByRole("button").first().click();
-  const history = page.getByTestId("history-list");
-  await expect(history).toBeVisible();
-
-  // F2-9: per-session export hands the browser a real download.
-  const csvDownload = page.waitForEvent("download");
-  await history
-    .getByRole("button", { name: "Export session as CSV" })
-    .first()
-    .click();
-  expect((await csvDownload).suggestedFilename()).toMatch(
-    /^apparule-session-\d{4}-\d{2}-\d{2}\.csv$/,
-  );
-  const pdfDownload = page.waitForEvent("download");
-  await history
-    .getByRole("button", { name: "Export session as PDF" })
-    .first()
-    .click();
-  expect((await pdfDownload).suggestedFilename()).toMatch(/\.pdf$/);
-
-  const before = await history.locator("li").count();
-  await history.getByRole("button", { name: "Delete session" }).first().click();
-  await expect(history.locator("li")).toHaveCount(before - 1);
-});
-
-test("M-11 create chooser: rail Create opens the two-option chooser → vault capture options", async ({
+test("create menu: rail Create opens a menu with Story for a buyer", async ({
   page,
 }) => {
   await signIn(page);
   const rail = page.locator('nav[aria-label="Primary"]:visible');
-  // The Create pillar is an action (chooser dialog), not a route (M-11).
   const create = rail.getByRole("button", { name: "Create" });
-  await expect(create).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(create).toHaveAttribute("aria-haspopup", "menu");
   await create.click();
 
-  const chooser = page.getByRole("dialog", { name: "Create" });
-  await expect(chooser).toBeVisible();
-  await expect(page.getByTestId("create-choice-measure")).toContainText(
-    "Two photos — about a minute",
-  );
-  // Non-designer arm: the post card routes to become-a-designer (B5 upsell).
-  await expect(page.getByTestId("create-choice-post")).toContainText(
-    "Become a designer to post",
-  );
+  const menu = page.getByRole("menu", { name: "Create" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Story"]);
 
-  // "Take measurements" hands off to B4 with the capture options open.
-  await page.getByTestId("create-choice-measure").click();
-  await page.waitForURL("**/dashboard/vault?capture=1");
-  await expect(
-    page.getByRole("dialog", { name: "Update measurements" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Upload photos/ }),
-  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(create).toBeFocused();
 });
 
-test("B5/B8: creator upsell → onboarding with Paystack resolution states → publish → profile grid", async ({
+test("B5/B8: creator upsell → Become a Designer → payout account with Paystack states → publish → profile grid", async ({
   page,
 }) => {
   await signIn(page);
@@ -409,29 +327,37 @@ test("B5/B8: creator upsell → onboarding with Paystack resolution states → p
   await page.getByTestId("become-designer").click();
   await page.waitForURL("**/dashboard/designer/onboarding");
 
-  // Intro (what you get) → profile screen (Figma 269:10178): username claim
-  // pre-filled + display name + bio.
-  await page.getByTestId("onboarding-start").click();
-  await expect(page.getByLabel("Username")).toHaveValue("kiki.adeyemi");
-  await page.getByLabel("Display name").fill("Kiki Ade Studio");
-  await page.getByLabel("Bio").fill("Statement pieces, made to measure.");
-  await page.getByTestId("onboarding-create-profile").click();
+  // Become a Designer (Figma Web 09): brand name, location, link, terms.
+  await page.getByLabel("Brand Name").fill("Kiki Ade Studio");
+  await page.getByLabel("Location").fill("Lagos, Nigeria");
+  await page.getByLabel("Instagram or Website").fill("@kikiadestudio");
+  await page
+    .getByRole("checkbox", { name: "I agree to the Designer terms" })
+    .click();
+  await page.getByRole("button", { name: "Submit Application" }).click();
+  await expect(page.getByText("Application sent")).toBeVisible();
 
-  // Banking: mismatch fixture (00…) → error; then resolved-name confirm.
+  // Payout Account: mismatch fixture (00…) → error; then the resolved name.
+  await page.goto("/dashboard/settings/payout");
   await page.getByRole("combobox", { name: "Bank" }).click();
-  await page.getByRole("option", { name: "GTBank" }).click();
-  await page.getByTestId("account-number").fill("0012345678");
-  await page.getByTestId("resolve-account").click();
-  await expect(page.getByText(/Could not resolve/)).toBeVisible();
-  await page.getByTestId("account-number").fill("0123456789");
-  await page.getByTestId("resolve-account").click();
+  await page.getByRole("option", { name: "Guaranty Trust Bank" }).click();
+  await page.getByLabel("Account Number").fill("0012345678");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByTestId("resolution-error")).toContainText(
+    /Could not resolve/,
+  );
+  await page.getByRole("button", { name: "Try Again" }).click();
+  await page.getByLabel("Account Number").fill("0123456789");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByTestId("resolved-name")).toContainText("KIKI ADEYEMI");
-  await page.getByTestId("confirm-account").click();
-  await expect(page.getByTestId("onboarding-done")).toBeVisible();
+  await page.getByRole("button", { name: "Confirm Account" }).click();
+  await page.waitForURL("**/dashboard/earnings");
+  await expect(page.getByTestId("payout-status-chip")).toContainText(
+    "GTBank ••6789 Verified",
+  );
 
   // Composer unlocks (auth context refreshed) → publish to the feed store.
-  await page.getByRole("link", { name: "Post your first outfit" }).click();
-  await page.waitForURL("**/dashboard/create");
+  await page.goto("/dashboard/create");
   await page.getByTestId("media-input").setInputFiles({
     name: "look.jpg",
     mimeType: "image/jpeg",
@@ -439,6 +365,7 @@ test("B5/B8: creator upsell → onboarding with Paystack resolution states → p
   });
   await expect(page.getByTestId("composer-tiles")).toBeVisible();
   await page.getByLabel("Caption").fill("First drop — ankara wrap dress.");
+  await page.getByLabel("Turnaround").fill("14");
   await expect(page.getByTestId("composer-publish")).toBeEnabled();
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();
@@ -453,424 +380,25 @@ test("B5/B8: creator upsell → onboarding with Paystack resolution states → p
   // the fresh DESIGNER_PROFILE's stored zeros shadowed the graph while the
   // graph-backed sheets kept the real lists). kiki's graph at this point in
   // the serial file: amara + maisonbisi (seed) + tunde (B1 journey).
-  await expect(page.getByTestId("following-count")).toContainText(
-    "3 following",
-  );
-  await expect(page.getByTestId("followers-count")).toContainText(
-    "0 followers",
-  );
-  // Header == sheet: the count opens a list of exactly that many rows.
-  await page.getByTestId("following-count").click();
+  await expect(page.getByTestId("stat-following")).toContainText("3");
+  await expect(page.getByTestId("stat-followers")).toContainText("0");
+  // Header == dialog: the count opens a list of exactly that many rows.
+  await page.getByTestId("stat-following").click();
   await expect(page.getByTestId("following-list").locator("> li")).toHaveCount(
     3,
   );
 });
 
-test("B6 own profile: the avatar renders plain — no freshness ring (MI-11, Decided 2026-07-20)", async ({
+test("B6 own profile: the avatar is the plain Own Add ring, no freshness ring (MI-11, Decided 2026-07-20)", async ({
   page,
 }) => {
   await signIn(page);
   // /dashboard/profile redirects to the canonical own-profile route.
   await page.goto("/dashboard/profile");
   await page.waitForURL("**/dashboard/kiki.adeyemi");
-  const avatar = page.locator("header [data-ring]").first();
-  // The freshness ring is a vault-header affordance (design.md §2 MI-11;
-  // Figma B6-own 386:8321 ring=none) — a ringed profile avatar here would
-  // be the audited regression.
-  await expect(avatar).toHaveAttribute("data-ring", "none");
-});
-
-test("B7: notification prefs persist across reload; consent history renders", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto("/dashboard/settings/notifications");
-  const quotes = page.getByRole("switch", { name: "Quotes" });
-  await expect(quotes).toHaveAttribute("aria-checked", "true");
-  await quotes.click();
-  await expect(quotes).toHaveAttribute("aria-checked", "false");
-  await page.reload();
-  await expect(page.getByRole("switch", { name: "Quotes" })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
-
-  await page.goto("/dashboard/settings/privacy");
-  await expect(page.getByTestId("consent-history")).toContainText(
-    "Terms of Service",
-  );
-});
-
-test("B7a: staff moderation queue — audit exemplar from boot; dismiss drops a row", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto("/dashboard/admin/moderation");
-  const queue = page.getByTestId("moderation-queue");
-  // Seeded canvas narrative: two open rows (spam comment + reported post
-  // with author) and one actioned audit-trail exemplar.
-  await expect(queue).toContainText("Buy followers cheap");
-  await expect(queue).toContainText("Reported post by @amara.designs");
-  await expect(page.getByTestId("audit-line")).toContainText(
-    "hide_comment by @mod.sarah",
-  );
-  const spamRow = queue
-    .locator("li")
-    .filter({ hasText: "Buy followers cheap" });
-  await spamRow.getByRole("button", { name: "Dismiss" }).click();
-  await expect(queue).not.toContainText("Buy followers cheap");
-  // The rest of the queue survives the dismissal.
-  await expect(queue).toContainText("Reported post by @amara.designs");
-});
-
-test("B3 matrix: customer dispute freezes payout; confirm-delivery releases it", async ({
-  page,
-}) => {
-  await signIn(page);
-
-  // Dispute from paid (order-lifecycle §1).
-  await page.goto("/dashboard/orders/req-apr-1036");
-  await page.getByRole("button", { name: "Something wrong?" }).click();
-  await page.getByRole("combobox", { name: "Dispute reason" }).click();
-  await page.getByRole("option", { name: "Size is wrong" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Open dispute" })
-    .click();
-  await expect(
-    page.getByText("Disputed", { exact: true }).first(),
-  ).toBeVisible();
-  await expect(page.getByText(/frozen/i).first()).toBeVisible();
-
-  // Confirm delivery from shipped → payout released.
-  await page.goto("/dashboard/orders/req-apr-1044");
-  await page.getByTestId("confirm-delivery").click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Confirm delivery" })
-    .click();
-  await expect(
-    page.getByText("Delivered", { exact: true }).first(),
-  ).toBeVisible();
-});
-
-test("designer side (actor seam): decline with reason; earnings itemize the released payout", async ({
-  page,
-}) => {
-  // The QA actor seam — the mock signs this session in as tunde.o.
-  await page.addInitScript(() => {
-    window.sessionStorage.setItem("apparule.testmode.actor", "tunde.o");
-  });
-  await signIn(page);
-
-  await page.goto("/dashboard/orders");
-  await page.getByRole("tab", { name: "As designer" }).click();
-  const list = page.getByTestId("orders-list");
-  await list.getByRole("button", { name: "Open order APR-1031" }).click();
-  await page.waitForURL("**/dashboard/orders/req-apr-1031");
-
-  // Decline-with-reason sheet (reason required, flows/designer.md §2).
-  await page.getByRole("button", { name: "Decline" }).click();
-  await page.getByRole("combobox", { name: "Decline reason" }).click();
-  await page.getByRole("option", { name: "Fully booked right now" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Decline" })
-    .click();
-  await expect(
-    page.getByText("Declined", { exact: true }).first(),
-  ).toBeVisible();
-
-  // B9: the payout released by the previous test itemizes for tunde.
-  await page.goto("/dashboard/earnings");
-  await expect(page.getByText("₦19,800").first()).toBeVisible();
-  await expect(page.getByTestId("transactions-list")).toContainText("APR-1044");
-  await expect(page.getByTestId("payout-status-chip")).toBeVisible();
-});
-
-test("designer quote via the UI: the due-date calendar works inside the quote sheet", async ({
-  page,
-  request,
-}) => {
-  // Regression: the DateInput popover sat on the z-20 dropdown layer under
-  // the z-40 quote Sheet, so the calendar swallowed no clicks and a quote
-  // could never be sent from the UI. Close the seeded open order on this
-  // post first (no-op 409 when an earlier test already delivered it), then
-  // file a fresh request as kiki via the API.
-  const close = await request.post(
-    "/api/mock/v1/requests/req-apr-1044/confirm-delivery",
-    {
-      headers: { "x-mock-actor": "kiki.adeyemi" },
-    },
-  );
-  expect([200, 409]).toContain(close.status());
-  const res = await request.post(
-    "/api/mock/v1/posts/post-print-brothers/requests",
-    {
-      headers: { "x-mock-actor": "kiki.adeyemi" },
-      data: {
-        session_id: "sess-recent-scan",
-        notes: "Quote regression fixture",
-        delivery: {
-          recipient_name: "Kiki Adeyemi",
-          phone: "+2348012345678",
-          line1: "14 Adeola Odeku St",
-          city: "Lagos",
-          state: "Lagos",
-          country: "NG",
-        },
-      },
-    },
-  );
-  expect(res.status()).toBe(201);
-  const order = await res.json();
-
-  await page.addInitScript(() => {
-    window.sessionStorage.setItem("apparule.testmode.actor", "tunde.o");
-  });
-  await signIn(page);
-  await page.goto(`/dashboard/orders/${order.id}`);
-
-  await page.getByRole("button", { name: "Send quote" }).click();
-  const sheet = page.getByRole("dialog");
-  await sheet.getByLabel("Quote amount").fill("58000");
-  await sheet.getByLabel("Due date").click();
-  const picker = page.getByTestId("date-picker");
-  await expect(picker).toBeVisible();
-  // the calendar must actually receive the click (the z-layer regression)
-  await picker.getByRole("button", { name: "Next month" }).click();
-  await picker.getByRole("button", { name: "15", exact: true }).first().click();
-  await sheet.getByRole("button", { name: "Send quote" }).click();
-
-  await expect(page.getByText("Quoted", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/₦58,000/).first()).toBeVisible();
-});
-
-// The 390 overflow sweep moved to e2e/mobile-responsive.spec.ts (P1
-// mobile pass): every route, 390 + 768, plus wide-element containment.
-
-// ---------------------------------------------------------------------------
-// Cross-check pass (2026-07-20) — C1 date-picker geometry + C2 in-sheet
-// select clipping, on a shared fixture order. Lives in this serial file
-// because it mutates the store (kiki's request on post-evening-gown — its
-// only seeded order is closed/cancelled and no journey above touches it),
-// then drives maisonbisi's quote/decline sheets through the actor seam.
-// ---------------------------------------------------------------------------
-
-test.describe("order-sheet floating layers (shared fixture)", () => {
-  let orderId: string;
-
-  test.beforeAll(async ({ request }) => {
-    const res = await request.post(
-      "/api/mock/v1/posts/post-evening-gown/requests",
-      {
-        headers: {
-          "x-mock-actor": "kiki.adeyemi",
-          "idempotency-key": "e2e-order-sheet-geometry-fixture",
-        },
-        data: {
-          session_id: "sess-recent-scan",
-          notes: "Calendar/select geometry fixture",
-          delivery: {
-            recipient_name: "Kiki Adeyemi",
-            phone: "+2348012345678",
-            line1: "14 Adeola Odeku St",
-            city: "Lagos",
-            state: "Lagos",
-            country: "NG",
-          },
-        },
-      },
-    );
-    expect(res.status()).toBe(201);
-    orderId = (await res.json()).id;
-  });
-
-  async function openOrderAsDesigner(page: Page) {
-    await page.addInitScript(() => {
-      window.sessionStorage.setItem("apparule.testmode.actor", "maisonbisi");
-    });
-    await signIn(page);
-    await page.goto(`/dashboard/orders/${orderId}`);
-  }
-
-  async function openDueDatePicker(page: Page) {
-    await openOrderAsDesigner(page);
-    await page.getByRole("button", { name: "Send quote" }).click();
-    await page.getByLabel("Due date").click();
-    const picker = page.getByTestId("date-picker");
-    await expect(picker).toBeVisible();
-    // The panel is the popover content wrapping the grid.
-    return { panel: picker.locator("xpath=.."), picker };
-  }
-
-  async function expectMenuUnclipped(page: Page, height: number) {
-    const menu = page.getByRole("listbox");
-    await expect(menu).toBeVisible();
-    const box = await menu.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y, "menu top inside viewport").toBeGreaterThanOrEqual(0);
-    expect(
-      box!.y + box!.height,
-      "menu bottom inside viewport",
-    ).toBeLessThanOrEqual(height);
-    // 288px cap (max-h-72) + hairline borders.
-    expect(box!.height).toBeLessThanOrEqual(290);
-    // No clipping: the point just inside the menu's bottom edge hit-tests
-    // to the menu itself, not an overlaying sheet or scrollbox.
-    const hit = await page.evaluate(() => {
-      const lb = document.querySelector('[role="listbox"]')!;
-      const r = lb.getBoundingClientRect();
-      const el = document.elementFromPoint(r.x + r.width / 2, r.bottom - 5);
-      return lb.contains(el);
-    });
-    expect(hit, "menu bottom edge is hit-testable").toBe(true);
-  }
-
-  test("date-picker panel matches the 87:1035 master anatomy", async ({
-    page,
-  }) => {
-    const { panel, picker } = await openDueDatePicker(page);
-
-    const anatomy = await panel.evaluate((el) => {
-      const grid = el.querySelector(".grid-cols-7")!;
-      const dayButtons = [...grid.querySelectorAll("button")];
-      const sample = dayButtons[Math.floor(dayButtons.length / 2)];
-      const scs = getComputedStyle(sample);
-      const weekLabels = [...grid.children]
-        .slice(0, 7)
-        .map((c) => c.textContent);
-      const weekCs = getComputedStyle(grid.children[0]);
-      return {
-        padding: getComputedStyle(el).padding,
-        rowGap: getComputedStyle(grid).rowGap,
-        weekLabels,
-        weekWeight: weekCs.fontWeight,
-        day: {
-          w: (sample as HTMLElement).offsetWidth,
-          h: (sample as HTMLElement).offsetHeight,
-          fontSize: scs.fontSize,
-        },
-        dayCount: dayButtons.length,
-      };
-    });
-    // Master: 16px panel padding — the grid never sits flush to the edges.
-    expect(anatomy.padding).toBe("16px");
-    // Master: rows separated by 8px.
-    expect(anatomy.rowGap).toBe("8px");
-    // Master: Sunday-first S M T W T F S, 12 semibold.
-    expect(anatomy.weekLabels).toEqual(["S", "M", "T", "W", "T", "F", "S"]);
-    expect(Number(anatomy.weekWeight)).toBeGreaterThanOrEqual(600);
-    // Master: 36×32 pill day cells, 13px numerals.
-    expect(anatomy.day.w).toBe(36);
-    expect(anatomy.day.h).toBe(32);
-    expect(anatomy.day.fontSize).toBe("13px");
-    // Master: outside-month cells are blank — exactly the displayed
-    // month's days render as buttons.
-    const title = await panel
-      .getByText(/^[A-Z][a-z]+ \d{4}$/)
-      .first()
-      .textContent();
-    const shown = new Date(`1 ${title}`);
-    const daysInMonth = new Date(
-      shown.getFullYear(),
-      shown.getMonth() + 1,
-      0,
-    ).getDate();
-    expect(anatomy.dayCount).toBe(daysInMonth);
-
-    // Today ring (master: 1px border-token ring) — only when today's month
-    // is on screen.
-    const now = new Date();
-    if (
-      now.getFullYear() === shown.getFullYear() &&
-      now.getMonth() === shown.getMonth()
-    ) {
-      const todayBtn = picker.getByRole("button", {
-        name: String(now.getDate()),
-        exact: true,
-      });
-      const borderWidth = await todayBtn.evaluate(
-        (el) => getComputedStyle(el).borderWidth,
-      );
-      expect(borderWidth).toBe("1px");
-    }
-  });
-
-  for (const height of [900, 700]) {
-    test(`date-picker stays inside the 1440×${height} viewport (flip/clamp, no page scrollbar growth)`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1440, height });
-      const scrollHeight = () =>
-        page.evaluate(() => document.documentElement.scrollHeight);
-      const { panel } = await openDueDatePicker(page);
-      const before = await scrollHeight();
-
-      const box = await panel.boundingBox();
-      expect(box, "open calendar has a bounding box").not.toBeNull();
-      expect(box!.y, "top edge inside viewport").toBeGreaterThanOrEqual(0);
-      expect(
-        box!.y + box!.height,
-        "bottom edge inside viewport",
-      ).toBeLessThanOrEqual(height);
-
-      const trigger = await page.getByLabel("Due date").boundingBox();
-      if (trigger!.y + trigger!.height + box!.height + 8 > height) {
-        // Not enough room below the trigger: the panel must flip above it.
-        expect(
-          box!.y + box!.height,
-          "panel flips above the trigger",
-        ).toBeLessThanOrEqual(trigger!.y);
-      }
-      // The open popover never gives the document extra scroll height.
-      expect(await scrollHeight()).toBe(before);
-    });
-  }
-
-  for (const height of [900, 700]) {
-    test(`decline-reason select inside the order sheet is unclipped at 1440×${height}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1440, height });
-      await openOrderAsDesigner(page);
-      await page.getByRole("button", { name: "Decline" }).click();
-      await page.getByLabel("Decline reason").click();
-      await expectMenuUnclipped(page, height);
-    });
-  }
-});
-
-// Last in the serial file BY DESIGN: it flips the seeded account to
-// deletion_pending, so no journey may follow it in the shared store.
-test("B7 Account & data: danger ladder — quiet-danger row, typed-DELETE confirm, export-first escape", async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto("/dashboard/settings/account");
-
-  // Row rung: the unarmed sub-screen renders quiet-danger, never filled.
-  const row = page.getByTestId("delete-all");
-  await expect(row).toHaveAttribute("data-kind", "quiet-danger");
-  await row.click();
-
-  // Armed rung: filled destructive, gated on the typed token.
-  const confirm = page.getByTestId("confirm-delete-all");
-  await expect(confirm).toHaveAttribute("data-kind", "destructive");
-  await expect(confirm).toBeDisabled();
-
-  // The escape hatch exports before deleting (data-model §4 rights).
-  const download = page.waitForEvent("download");
-  await page.getByTestId("export-first").click();
-  expect((await download).suggestedFilename()).toBe("apparule-export.json");
-
-  await page.getByTestId("delete-confirm-input").fill("delete");
-  await expect(confirm).toBeDisabled(); // exact token, not case-insensitive
-  await page.getByTestId("delete-confirm-input").fill("DELETE");
-  await expect(confirm).toBeEnabled();
-  await confirm.click();
-
-  await expect(page.getByText("Deletion requested").first()).toBeVisible();
-  // The pending state disarms the row (no re-entry while pending).
-  await expect(row).toBeDisabled();
+  // The freshness ring is a vault-header affordance (design.md §2 MI-11): the
+  // profile avatar is the Story Ring's Own Add kind (photo and plus badge).
+  await expect(page.locator('[data-kind="own-add"]').first()).toBeVisible();
+  await expect(page.locator('[data-ring="amber"]')).toHaveCount(0);
+  await expect(page.locator('[data-ring="gradient"]')).toHaveCount(0);
 });

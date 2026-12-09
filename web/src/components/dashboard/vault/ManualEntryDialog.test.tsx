@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import type { UnitSystem } from "@/lib/height";
+import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { manualAdvisory, ManualEntryDialog } from "./ManualEntryDialog";
+
+function Dialog({
+  onSave = vi.fn().mockResolvedValue(undefined),
+  template = "women" as MeasurementTemplate,
+  start = "imperial" as UnitSystem,
+  values = { shoulder: 38.1, bust: 92.7 } as Record<string, number>,
+  height = 172.7 as number | null,
+}) {
+  const [system, setSystem] = useState<UnitSystem>(start);
+  return (
+    <ManualEntryDialog
+      open
+      onOpenChange={vi.fn()}
+      template={template}
+      system={system}
+      onSystemChange={setSystem}
+      initialValuesCm={values}
+      initialHeightCm={height}
+      onSave={onSave}
+    />
+  );
+}
+
+describe("manualAdvisory", () => {
+  it("speaks the unit the person types and never blocks", () => {
+    expect(manualAdvisory(10, 30, 60, "metric")).toBe(
+      "Double-check this one — outside the usual 30–60 cm.",
+    );
+    expect(manualAdvisory(10, 30, 60, "imperial")).toBe(
+      "Double-check this one — outside the usual 11.8–23.6 in.",
+    );
+    expect(manualAdvisory(40, 30, 60, "metric")).toBeUndefined();
+    expect(manualAdvisory(null, 30, 60, "metric")).toBeUndefined();
+  });
+});
+
+describe("ManualEntryDialog", () => {
+  it("fills in what the vault holds, in inches, with the template's fields", () => {
+    render(<Dialog />);
+    expect(
+      screen.getByRole("dialog", { name: "Enter Measurements" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
+    expect(screen.getByTestId("manual-bust")).toHaveValue("36.5");
+    expect(screen.getByTestId("manual-under_bust")).toHaveValue("");
+    expect(screen.getByLabelText("Shoulder to bust point")).toBeInTheDocument();
+    expect(screen.getByTestId("manual-height-ft")).toHaveValue("5");
+  });
+
+  it("the men's set lists the men's fields", () => {
+    render(<Dialog template="men" values={{}} />);
+    expect(screen.getByLabelText("Chest")).toBeInTheDocument();
+    expect(screen.getByLabelText("Trouser inseam")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Bust")).toBeNull();
+  });
+
+  it("saves the entered values as canonical centimetres with the height", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog onSave={onSave} />);
+    fireEvent.change(screen.getByTestId("manual-waist"), {
+      target: { value: "32" },
+    });
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    const entry = onSave.mock.calls[0]![0];
+    expect(entry.heightCm).toBe(172.7);
+    expect(entry.measurements).toEqual(
+      expect.arrayContaining([
+        { name: "waist", value_cm: 81.3 },
+        { name: "shoulder", value_cm: 38.1 },
+      ]),
+    );
+  });
+
+  it("switching to cm converts what was typed and keeps the same body", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "cm" }));
+    expect(screen.getByTestId("manual-shoulder")).toHaveValue("38.1");
+    expect(screen.getByTestId("manual-height-cm")).toHaveValue("173");
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].measurements).toContainEqual({
+      name: "shoulder",
+      value_cm: 38.1,
+    });
+  });
+
+  it("a bad height reads as an error and turns Save off", () => {
+    render(<Dialog />);
+    fireEvent.change(screen.getByTestId("manual-height-ft"), {
+      target: { value: "8" },
+    });
+    fireEvent.change(screen.getByTestId("manual-height-in"), {
+      target: { value: "2" },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a height from 3 ft 3 in to 7 ft 7 in.",
+    );
+    expect(screen.getByTestId("manual-save")).toBeDisabled();
+  });
+
+  it("an unusual value asks for a double-check and still saves", () => {
+    render(<Dialog values={{}} height={null} />);
+    fireEvent.change(screen.getByTestId("manual-waist"), {
+      target: { value: "3" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Double-check this one",
+    );
+    expect(screen.getByTestId("manual-save")).toBeEnabled();
+  });
+
+  it("nothing entered keeps Save off; a failed save says so and stays open", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error("x"));
+    render(<Dialog values={{}} height={null} onSave={onSave} />);
+    expect(screen.getByTestId("manual-save")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("manual-hip"), {
+      target: { value: "40" },
+    });
+    fireEvent.click(screen.getByTestId("manual-save"));
+    expect(
+      await screen.findByText("Couldn’t save the session — try again."),
+    ).toBeInTheDocument();
+  });
+});

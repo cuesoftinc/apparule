@@ -1,20 +1,34 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
+import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
+import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
+import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,26 +48,69 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final windowClass = context.windowClass;
+    if (hasOrderPanes(context)) return OrdersSplit(openId: orderId);
+    if (windowClass.hasRail) return OrderDetailPad(orderId: orderId);
     final state = ref.watch(orderDetailViewModelProvider(orderId));
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: state.value?.order.post.caption ?? '',
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            // Deep-linked (push notification) with an empty stack.
-            const OrdersRoute().go(context);
-          }
-        },
-      ),
+    return AppScreen(
+      title: state.value?.order.post.caption ?? '',
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          // Deep-linked (push notification) with an empty stack.
+          const OrdersRoute().go(context);
+        }
+      },
+      backLabel: context.l10n.screenBackLabel,
       body: switch (state) {
         AsyncData(:final value) => _OrderDetailBody(state: value),
-        AsyncError(:final error) => Center(child: Text('$error')),
-        _ => const Center(child: CircularProgressIndicator()),
+        AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+          EmptyStateBody(
+            kind: EmptyStateKind.orderUnavailable,
+            onCta: () => const OrdersRoute().go(context),
+            padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
+          ),
+        AsyncError() => AppLoadFailed(
+          message: context.l10n.screenLoadFailed,
+          retryLabel: context.l10n.screenRetry,
+          onRetry: () => ref.invalidate(orderDetailViewModelProvider(orderId)),
+        ),
+        _ => const _OrderDetailSkeleton(),
       },
+    );
+  }
+}
+
+/// The loading state in the loaded layout: summary, timeline, snapshot.
+class _OrderDetailSkeleton extends StatelessWidget {
+  const _OrderDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
+      ),
+      children: const <Widget>[
+        AppBone(height: 80),
+        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 20, width: 140),
+        SizedBox(height: AppSpaceTokens.s12),
+        AppBone(height: 40),
+        SizedBox(height: AppSpaceTokens.s8),
+        AppBone(height: 40),
+        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 140),
+      ],
     );
   }
 }
@@ -107,6 +164,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
     final result = await showQuoteSheet(
       context,
       suggestedCents: _order.quoteCents ?? _order.budgetCents,
+      currency: _order.currency,
     );
     if (result != null && mounted) {
       await runAction(
@@ -128,7 +186,15 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
       children: <Widget>[
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s24,
+              ),
+            ),
             children: <Widget>[
               _SummaryCard(order: order),
               const SizedBox(height: 16),
@@ -141,6 +207,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                       ? PaymentRole.designer
                       : PaymentRole.customer,
                   quoteCents: order.quoteCents ?? 0,
+                  currency: order.currency,
                   // MI-15 (D64): the explainer expands on the just-paid
                   // moment only — never on every re-entry to a paid order.
                   showEscrowExplainer:
@@ -178,9 +245,8 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 _MessageBubble(
                   entry: entry,
                   onRetry: entry.sendState == ThreadSendState.failed
-                      ? () => unawaited(
-                          _viewModel.retryMessage(entry.message.id),
-                        )
+                      ? () =>
+                            unawaited(_viewModel.retryMessage(entry.message.id))
                       : null,
                 ),
               // MI-17 (D13): the counterparty "responding…" pulse while
@@ -240,13 +306,13 @@ class _DeclinedNote extends StatelessWidget {
       children: <Widget>[
         Text(
           l10n.orderDeclinedReason(declineReasonLabel(context, reason)),
-          style: typography.body14.copyWith(color: colors.text2),
+          style: typography.body.copyWith(color: colors.textSecondary),
         ),
         if (note case final note?) ...<Widget>[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpaceTokens.s4),
           Text(
             '“$note”',
-            style: typography.body14.copyWith(color: colors.text2),
+            style: typography.body.copyWith(color: colors.textSecondary),
           ),
         ],
       ],
@@ -275,7 +341,7 @@ class _DisputeNote extends StatelessWidget {
         // punctuation follows.
         detail == null ? '' : ' — ${detail.replaceAll(RegExp(r'\.$'), '')}',
       ),
-      style: typography.body14.copyWith(color: colors.text2),
+      style: typography.body.copyWith(color: colors.textSecondary),
     );
   }
 }
@@ -301,18 +367,14 @@ class _SummaryCard extends StatelessWidget {
         ? l10n.ordersDesignerLine(order.designer.username)
         : l10n.ordersCustomerLine(order.customer.username);
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.bgElev,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(radii.card),
-      ),
+    return AppSurface(
+      padding: const EdgeInsets.all(AppSpaceTokens.s12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
         children: <Widget>[
           ClipRRect(
-            borderRadius: BorderRadius.circular(radii.card),
+            borderRadius: BorderRadius.circular(radii.md),
             child: Image(
               image: seedMediaImage(order.post.thumbUrl),
               width: 56,
@@ -320,7 +382,6 @@ class _SummaryCard extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,42 +390,32 @@ class _SummaryCard extends StatelessWidget {
                   order.post.caption,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: typography.body14.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.text,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Semantics(
-                  // One node (the StoryRailItem pattern) — the line's
-                  // text is visual; the node announces the affordance.
-                  container: true,
-                  excludeSemantics: true,
-                  label: 'View $counterpartyUsername profile',
-                  button: true,
-                  onTap: () => PublicProfileRoute(
+                const SizedBox(height: AppSpaceTokens.s2),
+                AppPressable(
+                  onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => PublicProfileRoute(
-                      username: counterpartyUsername,
-                    ).push<void>(context),
-                    child: Text(
-                      counterparty,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                  semanticLabel: 'View $counterpartyUsername profile',
+                  excludeSemantics: true,
+                  builder: (context, state) => Text(
+                    counterparty,
+                    style: typography.caption.copyWith(
+                      color: state.hovered || state.pressed
+                          ? colors.accentPressed
+                          : colors.textSecondary,
                     ),
                   ),
                 ),
                 if (order.displayAmountCents case final amount?) ...<Widget>[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpaceTokens.s4),
                   Text(
-                    formatNaira(amount),
-                    style: typography.body14.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.text,
+                    formatMoney(amount, currency: order.currency),
+                    style: typography.bodyStrong.copyWith(
+                      color: colors.textPrimary,
                       fontFeatures: const <FontFeature>[
                         FontFeature.tabularFigures(),
                       ],
@@ -374,8 +425,7 @@ class _SummaryCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          StatusPill(status: statusPillOf(order.status)),
+          AppTrailingCap(child: StatusPill(status: statusPillOf(order.status))),
         ],
       ),
     );
@@ -438,7 +488,9 @@ class _Timeline extends StatelessWidget {
       'quoted' =>
         order.quoteCents == null
             ? l10n.timelineQuotedPending
-            : l10n.timelineQuoted(formatNaira(order.quoteCents!)),
+            : l10n.timelineQuoted(
+                formatMoney(order.quoteCents!, currency: order.currency),
+              ),
       'paid' => l10n.timelinePaid,
       'in_progress' => l10n.timelineInProgress,
       'shipped' =>
@@ -490,27 +542,24 @@ class _Timeline extends StatelessWidget {
             // MI-14 (D41): the 400ms connector draw + current-dot pulse
             // live in the shared primitive.
             TimelineConnector(state: dot, last: last),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
                       label,
-                      style: typography.body14.copyWith(
-                        fontWeight: emphasize
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: colors.text,
-                      ),
+                      style:
+                          (emphasize ? typography.bodyStrong : typography.body)
+                              .copyWith(color: colors.textPrimary),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
                       meta,
-                      style: typography.micro12.copyWith(
-                        color: colors.text2,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
                         fontFeatures: const <FontFeature>[
                           FontFeature.tabularFigures(),
                         ],
@@ -559,63 +608,68 @@ class _SnapshotCard extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
     const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.bgElev,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(radii.card),
-      ),
+    return AppSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Icon(LucideIcons.ruler, size: 18, color: colors.text2),
-              const SizedBox(width: 8),
+              Icon(LucideIcons.ruler, size: 18, color: colors.textSecondary),
               Expanded(
                 child: Text(
                   l10n.orderSnapshotHeading,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: typography.body16SemiBold.copyWith(
-                    color: colors.text,
+                  style: typography.bodyStrong.copyWith(
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          for (final measurement in order.snapshot.measurements)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      humanizeMeasureName(measurement.name),
-                      style: typography.body14.copyWith(color: colors.text2),
-                    ),
-                  ),
-                  Text(
-                    formatCm(measurement.valueCm),
-                    style: typography.body14.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.text,
-                      fontFeatures: tnum,
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          if (order.snapshot.measurements.isEmpty) ...<Widget>[
+            Text(
+              l10n.orderSnapshotEmpty,
+              style: typography.body.copyWith(color: colors.textPrimary),
             ),
-          Text(
-            l10n.orderSnapshotFrozen(formatDayMonth(order.createdAt)),
-            style: typography.micro12.copyWith(color: colors.text2),
-          ),
+            Text(
+              l10n.orderSnapshotEmptyDetail,
+              style: typography.caption.copyWith(color: colors.textSecondary),
+            ),
+          ] else ...<Widget>[
+            for (final measurement in order.snapshot.measurements)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        humanizeMeasureName(measurement.name),
+                        style: typography.body.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      formatCm(measurement.valueCm),
+                      style: typography.bodyStrong.copyWith(
+                        color: colors.textPrimary,
+                        fontFeatures: tnum,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              l10n.orderSnapshotFrozen(formatDayMonth(order.createdAt)),
+              style: typography.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
         ],
       ),
     );
@@ -658,6 +712,7 @@ class _Actions extends StatelessWidget {
     final result = await showQuoteSheet(
       context,
       suggestedCents: order.budgetCents,
+      currency: order.currency,
     );
     if (result != null && context.mounted) {
       await runAction(
@@ -706,19 +761,13 @@ class _Actions extends StatelessWidget {
   Future<void> _ship(BuildContext context) async {
     final result = await showShipSheet(context);
     if (result != null && context.mounted) {
-      await runAction(
-        context,
-        () => viewModel.ship(tracking: result.tracking),
-      );
+      await runAction(context, () => viewModel.ship(tracking: result.tracking));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final customer = order.viewerRole == OrderRole.customer;
     final children = <Widget>[];
 
@@ -770,7 +819,7 @@ class _Actions extends StatelessWidget {
         children.add(
           Button(
             label: l10n.orderStartWork,
-            kind: ButtonKind.quiet,
+            kind: ButtonKind.secondary,
             expand: true,
             onPressed: () =>
                 unawaited(runAction(context, viewModel.startProgress)),
@@ -781,7 +830,7 @@ class _Actions extends StatelessWidget {
         children.add(
           Button(
             label: l10n.orderMarkShipped,
-            kind: ButtonKind.quiet,
+            kind: ButtonKind.secondary,
             expand: true,
             onPressed: () => unawaited(_ship(context)),
           ),
@@ -801,21 +850,17 @@ class _Actions extends StatelessWidget {
       children: <Widget>[
         for (final child in children)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
             child: child,
           ),
         if (disputable)
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              onTap: () => unawaited(_dispute(context)),
-              child: Text(
-                l10n.orderSomethingWrong,
-                style: typography.body14.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.link,
-                ),
-              ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Button(
+              label: l10n.orderSomethingWrong,
+              kind: ButtonKind.ghost,
+              size: ButtonSize.sm,
+              onPressed: () => unawaited(_dispute(context)),
             ),
           ),
       ],
@@ -823,16 +868,16 @@ class _Actions extends StatelessWidget {
   }
 }
 
-/// MI-17 thread bubble — own messages right on the text fill, the
-/// counterparty left on the elevated surface. Carries the MI-18 send
-/// ladder (D40): `sending` dims the bubble, `failed` swaps the timestamp
-/// for the retry affordance so the text is never silently lost.
+/// MI-17 thread bubble: own messages right on the accent fill, the
+/// counterparty left on the surface. Carries the MI-18 send ladder (D40):
+/// `sending` dims the bubble, `failed` swaps the timestamp for the retry
+/// affordance so the text is never silently lost.
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({required this.entry, this.onRetry});
 
   final ThreadEntry entry;
 
-  /// Non-null only for failed rows — tapping re-sends the same body.
+  /// Non-null only for failed rows: tapping re-sends the same body.
   final VoidCallback? onRetry;
 
   @override
@@ -848,29 +893,29 @@ class _MessageBubble extends StatelessWidget {
     final meta = switch (entry.sendState) {
       ThreadSendState.sending => Text(
         l10n.threadSending,
-        style: typography.micro12.copyWith(color: colors.text2),
+        style: typography.caption.copyWith(color: colors.textSecondary),
       ),
-      ThreadSendState.failed => Semantics(
-        button: true,
-        child: GestureDetector(
-          onTap: onRetry,
-          child: Text(
-            l10n.threadFailedRetry,
-            style: typography.micro12.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.error,
-            ),
+      ThreadSendState.failed => AppPressable(
+        onPressed: onRetry,
+        builder: (context, state) => Text(
+          l10n.threadFailedRetry,
+          style: typography.caption.copyWith(
+            fontWeight: FontWeight.w600,
+            color: colors.stateDanger,
+            decoration: state.hovered || state.pressed
+                ? TextDecoration.underline
+                : null,
           ),
         ),
       ),
       ThreadSendState.sent => Text(
         formatClock(message.createdAt),
-        style: typography.micro12.copyWith(color: colors.text2),
+        style: typography.caption.copyWith(color: colors.textSecondary),
       ),
     };
 
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
       child: Column(
         crossAxisAlignment: own
             ? CrossAxisAlignment.end
@@ -884,20 +929,20 @@ class _MessageBubble extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 280),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+                  horizontal: AppSpaceTokens.s12,
+                  vertical: AppSpaceTokens.s8,
                 ),
                 decoration: BoxDecoration(
-                  color: own ? colors.text : colors.bgElev,
-                  border: own ? null : Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(radii.card * 1.5),
+                  color: own ? colors.accentDefault : colors.bgSurface,
+                  border: own ? null : Border.all(color: colors.lineHairline),
+                  borderRadius: BorderRadius.circular(radii.lg),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     if (message.imageUrl case final image?) ...<Widget>[
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(radii.card),
+                        borderRadius: BorderRadius.circular(radii.md),
                         child: Image(
                           image: seedMediaImage(image),
                           width: 200,
@@ -905,12 +950,12 @@ class _MessageBubble extends StatelessWidget {
                           fit: BoxFit.cover,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpaceTokens.s8),
                     ],
                     Text(
                       message.body,
-                      style: typography.body14.copyWith(
-                        color: own ? colors.bg : colors.text,
+                      style: typography.body.copyWith(
+                        color: own ? colors.textOnAccent : colors.textPrimary,
                       ),
                     ),
                   ],
@@ -918,7 +963,7 @@ class _MessageBubble extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpaceTokens.s2),
           meta,
         ],
       ),
@@ -949,7 +994,7 @@ class _ComposerState extends State<_Composer> {
     final body = _controller.text;
     if (body.trim().isEmpty) return;
     // MI-18 (D40): the optimistic bubble takes custody of the text in
-    // the same frame (web parity — the composer clears at send; a failed
+    // the same frame (web parity: the composer clears at send; a failed
     // send keeps the text alive in the failed bubble with retry, so
     // nothing is ever silently lost).
     _controller.clear();
@@ -959,69 +1004,40 @@ class _ComposerState extends State<_Composer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
+    final colors = Theme.of(context).extension<AppColors>()!;
     final counterparty = widget.order.viewerRole == OrderRole.customer
         ? widget.order.designer.username
         : widget.order.customer.username;
 
-    OutlineInputBorder border() => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radii.card),
-      borderSide: BorderSide(color: colors.border),
-    );
-
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.bg,
-        border: Border(top: BorderSide(color: colors.border)),
+        color: colors.bgGround,
+        border: Border(top: BorderSide(color: colors.lineHairline)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s8,
+          ),
           child: Row(
+            spacing: AppSpaceTokens.s8,
             children: <Widget>[
               Expanded(
-                child: TextField(
+                child: AppTextField(
                   controller: _controller,
-                  onSubmitted: (_) => _send(),
+                  hintText: l10n.orderThreadHint(counterparty),
                   textInputAction: TextInputAction.send,
-                  style: typography.body14.copyWith(color: colors.text),
-                  decoration: InputDecoration(
-                    hintText: l10n.orderThreadHint(counterparty),
-                    hintStyle: typography.body14.copyWith(
-                      color: colors.text2,
-                    ),
-                    isDense: true,
-                    filled: true,
-                    fillColor: colors.bgElev,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: border(),
-                    enabledBorder: border(),
-                  ),
+                  onSubmitted: (_) => unawaited(_send()),
                 ),
               ),
-              Semantics(
-                label: l10n.orderThreadSendLabel,
-                button: true,
-                child: InkResponse(
-                  onTap: _send,
-                  radius: 22,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      LucideIcons.send,
-                      size: 22,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
+              AppIconButton(
+                icon: LucideIcons.send,
+                semanticLabel: l10n.orderThreadSendLabel,
+                onPressed: () => unawaited(_send()),
               ),
             ],
           ),

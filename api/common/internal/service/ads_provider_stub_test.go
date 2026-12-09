@@ -1,0 +1,93 @@
+package service_test
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+)
+
+// providerStub is Paystack and Stripe as the ads flow sees them: it makes the
+// hosted pages, answers Stripe's session read, and hands every other request to
+// a verifier a test installs.
+type providerStub struct {
+	mu       sync.Mutex
+	sessions map[string]*stripeStubSession
+	verify   func(*http.Request) (*http.Response, error)
+	refunds  []url.Values
+}
+
+type stripeStubSession struct {
+	ID, Reference, Currency string
+	Amount                  int64
+	Paid                    bool
+}
+
+func newProviderStub() *providerStub { return &providerStub{sessions: map[string]*stripeStubSession{}} }
+
+func respond(r *http.Request, status int, body string) (*http.Response, error) {
+	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+}
+
+func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
+	path := r.URL.EscapedPath()
+	switch {
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize"):
+		var in struct {
+			Reference string `json:"reference"`
+		}
+		body, _ := io.ReadAll(r.Body)
+		_ = jsonUnmarshal(body, &in)
+		return respond(r, 200, fmt.Sprintf(`{"status":true,"data":{"authorization_url":"https://checkout.paystack.test/%s"}}`, in.Reference))
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/v1/checkout/sessions"):
+		body, _ := io.ReadAll(r.Body)
+		form, _ := url.ParseQuery(string(body))
+		ref := form.Get("client_reference_id")
+		var amount int64
+		_, _ = fmt.Sscan(form.Get("line_items[0][price_data][unit_amount]"), &amount)
+		s := &stripeStubSession{ID: "cs_test_" + ref, Reference: ref, Amount: amount, Currency: form.Get("line_items[0][price_data][currency]")}
+		p.mu.Lock()
+		p.sessions[s.ID] = s
+		p.mu.Unlock()
+		return respond(r, 200, fmt.Sprintf(`{"id":%q,"url":"https://checkout.stripe.test/%s","payment_status":"unpaid","client_reference_id":%q}`, s.ID, s.ID, ref))
+	case r.Method == http.MethodGet && strings.Contains(path, "/v1/checkout/sessions/"):
+		id, _ := url.PathUnescape(path[strings.LastIndex(path, "/")+1:])
+		p.mu.Lock()
+		s := p.sessions[id]
+		p.mu.Unlock()
+		if s == nil {
+			return respond(r, 404, `{"error":{"message":"no such session"}}`)
+		}
+		status := "unpaid"
+		if s.Paid {
+			status = "paid"
+		}
+		return respond(r, 200, fmt.Sprintf(`{"id":%q,"status":"complete","payment_status":%q,"amount_total":%d,"currency":%q,"client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}`,
+			s.ID, status, s.Amount, s.Currency, s.Reference, s.ID))
+	}
+	if p.verify != nil {
+		return p.verify(r)
+	}
+	return respond(r, 404, `{"status":false}`)
+}
+
+// pay marks the Checkout Session of a reference as paid.
+func (p *providerStub) pay(reference string) *stripeStubSession {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range p.sessions {
+		if s.Reference == reference {
+			s.Paid = true
+			return s
+		}
+	}
+	return nil
+}
+
+func (p *providerStub) sessionCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.sessions)
+}

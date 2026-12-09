@@ -1,8 +1,8 @@
-// QCHintChip — design.md §8.2b: code ×12, one actionable guidance line each.
+// QCHintChip — design.md §8.2b: one actionable guidance line per code.
 // Fail codes from capture-qc.md §1–2 (per-pose QC, M-10: the side pose adds
-// `not_side_profile` and swaps the `arms_position` copy); canonical retake
-// copy from the flows/vault.md QC-failures row (the same strings the 422
-// envelope carries).
+// `not_side_profile` and swaps the `arms_position` copy) plus the upload
+// gate's `refused_unsafe`; canonical retake copy from the flows/vault.md
+// QC-failures row (the same strings the 422 envelope carries).
 import clsx from "clsx";
 import { Camera, Ruler, Search, User, X, type LucideIcon } from "lucide-react";
 
@@ -18,7 +18,9 @@ export type QcFailCode =
   | "not_side_profile"
   | "camera_tilt"
   | "arms_position"
-  | "too_far";
+  | "too_far"
+  | "not_measurable"
+  | "refused_unsafe";
 
 /** Canonical guidance copy — flows/vault.md QC-failures row, verbatim. */
 export const QC_GUIDANCE: Record<QcFailCode, string> = {
@@ -34,6 +36,10 @@ export const QC_GUIDANCE: Record<QcFailCode, string> = {
   camera_tilt: "Hold the phone upright",
   arms_position: "Keep arms slightly away from your body",
   too_far: "Move closer — fill more of the frame",
+  not_measurable:
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  refused_unsafe:
+    "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
 };
 
 /**
@@ -66,6 +72,8 @@ const QC_ICON: Record<QcFailCode, LucideIcon> = {
   camera_tilt: Camera,
   arms_position: User,
   too_far: Search,
+  not_measurable: Camera,
+  refused_unsafe: X,
 };
 
 export interface QCHintChipProps {

@@ -29,6 +29,7 @@ vi.mock("@/models/repositories/posts-repo", () => ({
   },
 }));
 
+import { announceBlockChange } from "./block-events";
 import { useFeed } from "./use-feed";
 
 function post(id: string, overrides: Partial<Post> = {}): Post {
@@ -66,6 +67,27 @@ beforeEach(() => {
 });
 
 describe("useFeed", () => {
+  it("a block anywhere re-reads the feed, so the blocked person's look leaves at once", async () => {
+    const theirs = post("p1", {
+      designer: { ...post("p1").designer, username: "kente.house" },
+    });
+    // The server stops listing the pair once the block lands.
+    feed.mockResolvedValueOnce({
+      items: [theirs, post("p2")],
+      next_cursor: null,
+    });
+    feed.mockResolvedValue({ items: [post("p2")], next_cursor: null });
+
+    const { result } = renderHook(() => useFeed("feed"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p1", "p2"]);
+
+    act(() => announceBlockChange({ username: "kente.house", blocked: true }));
+    await waitFor(() =>
+      expect(result.current.posts.map((p) => p.id)).toEqual(["p2"]),
+    );
+  });
+
   it("syncPost replaces the rendered item with the server copy", async () => {
     const stale = post("p1");
     feed.mockResolvedValue({ items: [stale, post("p2")], next_cursor: null });
@@ -111,12 +133,12 @@ describe("useFeed", () => {
     const { result } = renderHook(() => useFeed("feed"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     // The feed requests the MI-6 page size, not the api.md default 50.
-    expect(feed).toHaveBeenCalledWith(undefined, 4);
+    expect(feed).toHaveBeenCalledWith(undefined, 4, "following");
     expect(result.current.posts).toHaveLength(4);
     expect(result.current.caughtUp).toBe(false);
 
     await act(() => result.current.loadMore());
-    expect(feed).toHaveBeenLastCalledWith("c2", 4);
+    expect(feed).toHaveBeenLastCalledWith("c2", 4, "following");
     expect(result.current.posts.map((p) => p.id)).toEqual([
       "p1",
       "p2",

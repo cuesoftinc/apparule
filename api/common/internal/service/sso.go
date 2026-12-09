@@ -132,9 +132,15 @@ func (s *Services) ResolveSession(ctx context.Context, claims *auth.Claims) (*Pr
 	return p, err
 }
 
-// RevokeSession ends every session of the account (logout).
-func (s *Services) RevokeSession(ctx context.Context, accountID string) error {
-	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		return repository.BumpSessionEpoch(ctx, tx, accountID)
+// RevokeSession ends every session of the account (logout) when the token's
+// epoch is the account's current one, and does nothing for a token that an
+// earlier revoke already ended, so it cannot sign the person out of a newer
+// session. It reports whether sessions were ended.
+func (s *Services) RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error) {
+	var revoked bool
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		revoked, err = repository.BumpSessionEpochFrom(ctx, tx, accountID, epoch)
+		return err
 	})
+	return revoked, err
 }

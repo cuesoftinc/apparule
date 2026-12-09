@@ -75,6 +75,13 @@ Success is `202 {"target": {kind, id}, "status": "processing"}` for a capture,
 7. Magic bytes are JPEG, PNG, WebP or HEIC: else `415 unsupported_type`
    (with `pose`).
 8. The image decodes: else `422 undecodable_image` (with `pose`).
+9. The upload gate (post media and attachments only; never captures): the
+   cleaned images go to `api/moderation` before anything is stored. A refusal
+   is `422` with the code `refused_not_fashion`, `refused_unsure` or
+   `refused_unsafe`, and `details {outcome, index, decision_id}` (plus
+   `appeal_token` for `refused_unsure`); the gate being slow or away is
+   `503 service_unavailable` (`details.reason: moderation_unavailable`), never
+   an allow. Every decision is published as `apparule.moderation.decided`.
 
 Then the gateway strips EXIF and GPS, re-encodes to JPEG at ≤ 2048 px on the
 long edge, writes `apparule/<env>/tmp/<kind>/<target id>/<jti>/<field>.jpg`,

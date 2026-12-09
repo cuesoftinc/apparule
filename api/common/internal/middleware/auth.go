@@ -33,9 +33,19 @@ type Sessions interface {
 func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ParentConsentPath(r) {
+				// The parent's page needs no session; one that resolves is kept
+				// so the child's own session can be refused.
+				next.ServeHTTP(w, r.WithContext(optionalPrincipal(cfg, sessions, r)))
+				return
+			}
 			token := bearer(r)
 			if token == "" {
 				cookie, err := r.Cookie(cfg.Auth.SessionCookieName)
+				if (err != nil || cookie.Value == "") && AnonymousRead(r) {
+					next.ServeHTTP(w, r) // a public page: the handler sees no principal
+					return
+				}
 				if err != nil || cookie.Value == "" {
 					deny(w, http.StatusUnauthorized, "unauthenticated", "Sign in to continue")
 					return
@@ -72,6 +82,63 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 		})
 	}
 }
+
+// ParentConsentPath is the parent or guardian's approval page (POST
+// /api/v1/parent-consent/open and /decision, the token in the body), open
+// without signing in.
+func ParentConsentPath(r *http.Request) bool {
+	return r.Method == http.MethodPost &&
+		(r.URL.Path == "/api/v1/parent-consent/open" || r.URL.Path == "/api/v1/parent-consent/decision")
+}
+
+// optionalPrincipal resolves the caller's session when there is a valid one,
+// and otherwise leaves the request anonymous.
+func optionalPrincipal(cfg *config.Config, sessions Sessions, r *http.Request) context.Context {
+	token := bearer(r)
+	if token == "" {
+		cookie, err := r.Cookie(cfg.Auth.SessionCookieName)
+		if err != nil || cookie.Value == "" || !CookieRequestAllowed(cfg, r) {
+			return r.Context()
+		}
+		token = cookie.Value
+	}
+	claims, err := auth.ParseToken(cfg.Auth.JWTSecret, token)
+	if err != nil {
+		return r.Context()
+	}
+	p, err := sessions.ResolveSession(r.Context(), claims)
+	if err != nil {
+		return r.Context()
+	}
+	return WithPrincipal(r.Context(), p)
+}
+
+// AnonymousRead is the set of reads open without signing in (openapi security
+// []): an event page and its calendar file, the fashion weeks, and a post with
+// its comments (the share permalink).
+func AnonymousRead(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	path, ok := strings.CutPrefix(r.URL.Path, "/api/v1/")
+	if !ok {
+		return false
+	}
+	switch {
+	case path == "fashion-weeks":
+		return true
+	case strings.HasPrefix(path, "fashion-weeks/"):
+		return singleSegment(strings.TrimPrefix(path, "fashion-weeks/"))
+	case strings.HasPrefix(path, "events/"):
+		return singleSegment(strings.TrimPrefix(path, "events/"))
+	case strings.HasPrefix(path, "posts/"):
+		id, rest, _ := strings.Cut(strings.TrimPrefix(path, "posts/"), "/")
+		return singleSegment(id) && (rest == "" || rest == "comments")
+	}
+	return false
+}
+
+func singleSegment(s string) bool { return s != "" && !strings.Contains(s, "/") }
 
 // CookieRequestAllowed guards cookie-authenticated requests: a present Origin
 // must be the web app exactly, and Fetch Metadata must be same-origin or

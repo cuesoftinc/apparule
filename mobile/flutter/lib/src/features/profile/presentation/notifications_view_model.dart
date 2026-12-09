@@ -1,3 +1,5 @@
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -26,6 +28,11 @@ Future<Set<String>> viewerFollowingSet(Ref ref) async {
   return <String>{for (final user in following) user.username};
 }
 
+/// Whether a notification of [kind] is listed: a live start only where the
+/// deployment runs live (its row would open a viewer that is not there).
+bool notificationShown(NotificationKind kind, {required bool live}) =>
+    kind != NotificationKind.liveStarted || live;
+
 /// C10's ViewModel — the activity list. Opening the sheet marks all rows
 /// read in the REPOSITORY (persisting for the session) without touching
 /// the loaded snapshot, so unread tints stay visible for this visit and
@@ -33,8 +40,19 @@ Future<Set<String>> viewerFollowingSet(Ref ref) async {
 @riverpod
 class NotificationsViewModel extends _$NotificationsViewModel {
   @override
-  Future<List<AppNotification>> build() =>
-      ref.watch(notificationRepositoryProvider).notifications();
+  Future<List<AppNotification>> build() async {
+    final live = ref.watch(capabilityShownProvider(Capability.live));
+    final repository = ref.watch(notificationRepositoryProvider);
+    if (repository is NotificationVisits) {
+      (repository as NotificationVisits).beginVisit();
+    }
+    final all = await repository.notifications();
+    ref.read(parentConsentNoticesProvider.notifier).seen(all);
+    return <AppNotification>[
+      for (final notification in all)
+        if (notificationShown(notification.kind, live: live)) notification,
+    ];
+  }
 
   Future<void> markAllRead() async {
     await ref.read(notificationRepositoryProvider).markAllRead();
