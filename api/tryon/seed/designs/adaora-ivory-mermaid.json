@@ -10,17 +10,13 @@
   "meta.wb": null,
   "shirt.width": 1.0,
   "collar.fc_depth": 0.5,
-  "collar.bc_depth": 1.0,
+  "collar.bc_depth": 0.5,
   "shirt.length": 0.6,
   "collar.f_collar": "CurvyNeckHalf",
   "collar.b_collar": "CurvyNeckHalf",
   "collar.width": 0.5,
   "sleeve.sleeveless": true,
-  "meta.bottom": "GodetSkirt",
-  "godet-skirt.base": "PencilSkirt",
-  "godet-skirt.insert_depth": 50,
-  "godet-skirt.insert_w": 32,
-  "godet-skirt.num_inserts": 8,
-  "pencil-skirt.flare": 1.0
+  "meta.bottom": "PencilSkirt",
+  "pencil-skirt.flare": 1.35
  }
 }
