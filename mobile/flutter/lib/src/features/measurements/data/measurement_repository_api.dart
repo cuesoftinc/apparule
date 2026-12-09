@@ -147,6 +147,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     }
   }
 
+  static bool? _weightMissing(Map<String, dynamic> json) {
+    final meta = json['pipeline_meta'] ?? json['meta'];
+    return meta is Map<String, dynamic> && meta['weight_missing'] is bool
+        ? meta['weight_missing'] as bool
+        : null;
+  }
+
   MeasurementSession _session(Map<String, dynamic> json) {
     final rows = <String, Measurement>{};
     for (final raw in json['measurements'] as List<dynamic>? ?? <dynamic>[]) {
@@ -176,6 +183,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
       inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
+      weightMissingFlag: _weightMissing(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       measurements: rows.values.toList(),
     );

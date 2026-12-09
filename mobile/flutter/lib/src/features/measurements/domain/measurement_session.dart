@@ -64,6 +64,10 @@ abstract class MeasurementSession with _$MeasurementSession {
     /// The optional weight typed beside the height (R38); null when the scan
     /// was measured without one.
     double? inputWeightKg,
+
+    /// The result's own flag (`meta.weight_missing`) when the API sends one;
+    /// it wins over the echoed weight.
+    bool? weightMissingFlag,
   }) = _MeasurementSession;
 
   const MeasurementSession._();
@@ -73,7 +77,8 @@ abstract class MeasurementSession with _$MeasurementSession {
 
   /// R38: a scan measured without a weight reads its girths less accurately.
   /// A manual entry is tape truth and never asks.
-  bool get weightMissing => !isManual && inputWeightKg == null;
+  bool get weightMissing =>
+      !isManual && (weightMissingFlag ?? inputWeightKg == null);
 }
 
 /// Whether a wire method identifier is a manual entry; any other method is
