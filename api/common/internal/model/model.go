@@ -378,6 +378,11 @@ type ConnectLink struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+// DashboardLink is a one-time sign-in to the designer's Stripe Express dashboard.
+type DashboardLink struct {
+	URL string `json:"url"`
+}
+
 type DesignerProfile struct {
 	ID             string        `json:"id"`
 	AccountID      string        `json:"account_id"`

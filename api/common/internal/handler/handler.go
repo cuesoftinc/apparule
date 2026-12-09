@@ -587,6 +587,13 @@ func (h *Handlers) StartConnectOnboarding(w http.ResponseWriter, r *http.Request
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// ConnectDashboard is POST /designer/payout-account/connect/dashboard: a
+// one-time link into the designer's Stripe Express dashboard.
+func (h *Handlers) ConnectDashboard(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.ConnectDashboardLink(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // SubmitPayoutAccount backs both B8 calls (resolve, attach): verification is
 // asynchronous through commerce, so the answer is 202 with kyc_state
 // pending, and GET /designer/payout-account shows the result.

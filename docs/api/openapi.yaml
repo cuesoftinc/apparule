@@ -529,6 +529,16 @@ paths:
         "422": { description: "payout_country_missing | payout_route_not_stripe (details.route is paystack or none) | validation_failed (a return address off the web app)" }
         "502": { description: "provider_unavailable: Stripe could not be reached" }
         "503": { description: "payouts_unavailable: Stripe is not switched on (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)" }
+  /api/v1/designer/payout-account/connect/dashboard:
+    post:
+      tags: [designer]
+      summary: "A one-time link into the designer's Stripe Express dashboard (balance, payouts, bank details); needs an account from the connect call above"
+      responses:
+        "200": { description: "One-time dashboard link", content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string, format: uri } } } } } }
+        "403": { description: "designer_profile_required | payouts_unavailable (the store review account)" }
+        "409": { description: "connect_not_started (no account yet) | dashboard_unavailable (Stripe will not issue one until onboarding is done)" }
+        "502": { description: "provider_unavailable: Stripe could not be reached" }
+        "503": { description: "payouts_unavailable: Stripe is not switched on" }
   /api/v1/designer/payout-account/resolve:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:

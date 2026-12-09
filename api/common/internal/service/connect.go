@@ -57,6 +57,14 @@ type ConnectAPI interface {
 	CreateAccount(ctx context.Context, designerID, country, email string) (*ConnectAccount, error)
 	Account(ctx context.Context, id string) (*ConnectAccount, error)
 	AccountLink(ctx context.Context, accountID, returnURL, refreshURL string) (*model.ConnectLink, error)
+	// LoginLink is a one-time sign-in to the account's Express dashboard.
+	LoginLink(ctx context.Context, accountID string) (*model.DashboardLink, error)
+	// HasBalance reports whether the account holds any funds, available or pending.
+	HasBalance(ctx context.Context, accountID string) (bool, error)
+	// Delete removes the account; Stripe refuses while it holds funds.
+	Delete(ctx context.Context, accountID string) error
+	// Reject closes the account for the platform (reason "other").
+	Reject(ctx context.Context, accountID string) error
 }
 
 // connect is the fake when one is set, else Stripe's own API; nil where no
@@ -100,7 +108,7 @@ func (c stripeConnect) CreateAccount(ctx context.Context, designerID, country, e
 	}
 	form.Set("capabilities[transfers][requested]", "true")
 	form.Set("metadata[designer_id]", designerID)
-	if c.s.Config.Ads.Stripe.ConnectRecipientAgreement {
+	if c.s.Config.Ads.Stripe.ConnectRecipientAgreement && payroute.RecipientAgreement(country) {
 		form.Set("tos_acceptance[service_agreement]", "recipient")
 	}
 	var out stripeAccountJSON
@@ -141,6 +149,64 @@ func (c stripeConnect) AccountLink(ctx context.Context, accountID, returnURL, re
 		return nil, fmt.Errorf("incomplete Stripe account link")
 	}
 	return &model.ConnectLink{URL: out.URL, ExpiresAt: time.Unix(out.ExpiresAt, 0).UTC()}, nil
+}
+
+func (c stripeConnect) LoginLink(ctx context.Context, accountID string) (*model.DashboardLink, error) {
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := c.s.stripeDoKey(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(accountID)+"/login_links", url.Values{}, "", &out); err != nil {
+		return nil, err
+	}
+	if out.URL == "" {
+		return nil, fmt.Errorf("incomplete Stripe login link")
+	}
+	return &model.DashboardLink{URL: out.URL}, nil
+}
+
+func (c stripeConnect) HasBalance(ctx context.Context, accountID string) (bool, error) {
+	var out struct {
+		Available []struct {
+			Amount int64 `json:"amount"`
+		} `json:"available"`
+		Pending []struct {
+			Amount int64 `json:"amount"`
+		} `json:"pending"`
+	}
+	if err := c.s.stripeDoFor(ctx, http.MethodGet, "/v1/balance", nil, "", accountID, &out); err != nil {
+		return false, err
+	}
+	for _, b := range out.Available {
+		if b.Amount != 0 {
+			return true, nil
+		}
+	}
+	for _, b := range out.Pending {
+		if b.Amount != 0 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (c stripeConnect) Delete(ctx context.Context, accountID string) error {
+	var out struct {
+		Deleted bool `json:"deleted"`
+	}
+	if err := c.s.stripeDo(ctx, http.MethodDelete, "/v1/accounts/"+url.PathEscape(accountID), nil, &out); err != nil {
+		return err
+	}
+	if !out.Deleted {
+		return fmt.Errorf("Stripe account not deleted")
+	}
+	return nil
+}
+
+func (c stripeConnect) Reject(ctx context.Context, accountID string) error {
+	form := url.Values{}
+	form.Set("reason", "other")
+	var out stripeAccountJSON
+	return c.s.stripeDo(ctx, http.MethodPost, "/v1/accounts/"+url.PathEscape(accountID)+"/reject", form, &out)
 }
 
 var errConnectOff = newErr(http.StatusServiceUnavailable, "payouts_unavailable", "Payouts are not available on this server")
@@ -265,10 +331,7 @@ func (s *Services) refreshConnect(ctx context.Context, d *repository.DesignerRow
 	if state == d.StripeState && slices.Equal(due, d.StripeDue) {
 		return
 	}
-	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		_, err := repository.ApplyStripeState(ctx, tx, *d.StripeAccountID, state, due)
-		return err
-	}); err != nil {
+	if err := s.applyConnectState(ctx, *d.StripeAccountID, state, due); err != nil {
 		slog.WarnContext(ctx, "Stripe account state not stored", "step", "connect.refresh", "error", err)
 		return
 	}
@@ -331,10 +394,111 @@ func (s *Services) onConnectAccountUpdated(ctx context.Context, object json.RawM
 		return nil
 	}
 	state, due := j.account().State()
+	return s.applyConnectState(ctx, j.ID, state, due)
+}
+
+// applyConnectState stores what Stripe says of an account and, the one time it
+// turns payouts on, tells the designer in the app, by push and by email.
+func (s *Services) applyConnectState(ctx context.Context, stripeAccountID, state string, due []string) error {
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		_, err := repository.ApplyStripeState(ctx, tx, j.ID, state, due)
+		was, designerAccount, found, err := repository.TransitionStripeState(ctx, tx, stripeAccountID, state, due)
+		if err != nil || !found || state != "active" || was == "active" {
+			return err
+		}
+		return notify(ctx, tx, note{To: designerAccount, Kind: kindPayoutsActive, PayloadRef: designerAccount, RefKind: "account",
+			Text: "Payouts are on. Your earnings will now be paid to your Stripe account.", Email: true})
+	})
+}
+
+// kindPayoutsActive is the notification that a designer's Stripe account can
+// now be paid.
+const kindPayoutsActive = "payout_ready"
+
+// ConnectDashboardLink is POST /designer/payout-account/connect/dashboard: a
+// one-time sign-in to the designer's Stripe Express dashboard, where they see
+// their balance and payouts and change their bank details.
+func (s *Services) ConnectDashboardLink(ctx context.Context, p *Principal) (*model.DashboardLink, error) {
+	designerID, err := requireDesigner(p, "Enable a designer profile first")
+	if err != nil {
+		return nil, err
+	}
+	if p.ReviewAccount {
+		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
+	}
+	api := s.connect()
+	if api == nil {
+		return nil, errConnectOff
+	}
+	var accountID *string
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		d, err := repository.DesignerByID(ctx, tx, designerID)
+		if err == nil {
+			accountID = d.StripeAccountID
+		}
 		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	if accountID == nil {
+		return nil, conflict("connect_not_started", "Set up payouts first")
+	}
+	link, err := api.LoginLink(ctx, *accountID)
+	if _, refused := stripeRefused(err); refused {
+		return nil, conflict("dashboard_unavailable", "Finish setting up payouts to open your Stripe dashboard")
+	}
+	if err != nil {
+		return nil, connectDown(ctx, "connect.login", err)
+	}
+	return link, nil
+}
+
+// CloseConnectAccount ends a designer's Stripe account when their Apparule
+// account is deleted, and clears it from their profile. An account with funds
+// is let go, not closed: Stripe pays an Express account's balance out to its
+// bank on its own schedule, and the platform stops holding a reference. An
+// empty one is deleted; when Stripe will not delete it, it is rejected. The
+// result is "deleted", "rejected", "detached" or "absent" (Stripe no longer
+// knows it). An error leaves the profile as it was, so the caller retries.
+func (s *Services) CloseConnectAccount(ctx context.Context, stripeAccountID string) (string, error) {
+	api := s.connect()
+	if api == nil {
+		return "", errConnectOff
+	}
+	outcome := ""
+	hasFunds, err := api.HasBalance(ctx, stripeAccountID)
+	switch status, refused := stripeRefused(err); {
+	case refused && status == http.StatusNotFound:
+		outcome = "absent" // Stripe says this platform has no such account
+	case err != nil:
+		return "", err
+	case hasFunds:
+		outcome = "detached"
+	default:
+		switch err := api.Delete(ctx, stripeAccountID); {
+		case err == nil:
+			outcome = "deleted"
+		case isMissingAccount(err):
+			outcome = "absent"
+		default:
+			if _, refused := stripeRefused(err); !refused {
+				return "", err
+			}
+			if err := api.Reject(ctx, stripeAccountID); err != nil && !isMissingAccount(err) {
+				return "", err
+			}
+			outcome = "rejected"
+		}
+	}
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.ClearStripeAccount(ctx, tx, stripeAccountID) }); err != nil {
+		return "", err
+	}
+	return outcome, nil
+}
+
+func isMissingAccount(err error) bool {
+	status, refused := stripeRefused(err)
+	return refused && status == http.StatusNotFound
 }
 
 // onStripeTransfer hands a transfer event for one of our payouts (its

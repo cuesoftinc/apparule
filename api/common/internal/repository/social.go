@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -129,6 +130,32 @@ func ApplyStripeState(ctx context.Context, tx pgx.Tx, accountID, state string, d
 			kyc_state = CASE WHEN $2 = 'active' THEN 'verified' WHEN kyc_state = 'verified' THEN 'lapsed' ELSE 'pending' END
 		WHERE stripe_account_id = $1`, accountID, state, due)
 	return tag.RowsAffected() > 0, err
+}
+
+// TransitionStripeState is ApplyStripeState that also says what the state was
+// and whose account it is, read under the row's lock, so the one caller that
+// sees the move to active is the one that tells the designer. found is false
+// when no designer holds the account.
+func TransitionStripeState(ctx context.Context, tx pgx.Tx, stripeAccountID, state string, due []string) (was, designerAccount string, found bool, err error) {
+	if due == nil {
+		due = []string{}
+	}
+	err = tx.QueryRow(ctx, `WITH old AS (SELECT id, stripe_state FROM designer_profile WHERE stripe_account_id = $1 FOR UPDATE)
+		UPDATE designer_profile d SET stripe_state = $2, stripe_due = $3,
+			kyc_state = CASE WHEN $2 = 'active' THEN 'verified' WHEN d.kyc_state = 'verified' THEN 'lapsed' ELSE 'pending' END
+		FROM old WHERE d.id = old.id RETURNING old.stripe_state, d.account_id::text`, stripeAccountID, state, due).Scan(&was, &designerAccount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	return was, designerAccount, err == nil, err
+}
+
+// ClearStripeAccount forgets a designer's Connect account once it is closed or
+// let go, so the profile points at nothing Stripe no longer holds.
+func ClearStripeAccount(ctx context.Context, tx pgx.Tx, stripeAccountID string) error {
+	_, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = NULL, stripe_state = 'none', stripe_due = '{}', kyc_state = 'none'
+		WHERE stripe_account_id = $1`, stripeAccountID)
+	return err
 }
 
 // ── Posts ───────────────────────────────────────────────────────────────

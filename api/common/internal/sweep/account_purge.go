@@ -229,7 +229,8 @@ func setList(columns map[string]string) string {
 // own transaction, so an account that cannot go holds back only itself. It
 // returns the object keys of the files that went with them.
 func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64) ([]string, error) {
-	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL`
+	settled := settledDeletion + ` AND a.apple_refresh_ciphertext IS NULL
+		AND NOT EXISTS (SELECT 1 FROM designer_profile d WHERE d.account_id = a.id AND d.stripe_account_id IS NOT NULL)`
 	var due []string
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error

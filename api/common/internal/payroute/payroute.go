@@ -23,17 +23,32 @@ const (
 // resolution), so another Paystack market is added here with its resolution.
 var paystackBankCountries = map[string]string{"NG": "nigeria"}
 
-// stripeConnectCountries are the countries a Connect Express account can be
-// opened in for a platform paying by transfer. Paystack's countries are never
-// in it.
-var stripeConnectCountries = map[string]bool{
-	"AE": true, "AT": true, "AU": true, "BE": true, "BG": true, "BR": true, "CA": true, "CH": true,
-	"CY": true, "CZ": true, "DE": true, "DK": true, "EE": true, "ES": true, "FI": true, "FR": true,
-	"GB": true, "GI": true, "GR": true, "HK": true, "HR": true, "HU": true, "ID": true, "IE": true,
-	"IT": true, "JP": true, "LI": true, "LT": true, "LU": true, "LV": true, "MT": true, "MX": true,
-	"MY": true, "NL": true, "NO": true, "NZ": true, "PL": true, "PT": true, "RO": true, "SE": true,
-	"SG": true, "SI": true, "SK": true, "TH": true, "US": true,
+// stripeRecipientCountries are the countries a Connect Express account with
+// the transfers capability can be opened in under Stripe's recipient service
+// agreement, for a platform in the United States (Stripe's docs endpoint
+// get-requirement-selections-for-platform-country, 9 Dec 2026). Nigeria is
+// left out: Paystack pays it.
+var stripeRecipientCountries = map[string]bool{
+	"AE": true, "AG": true, "AL": true, "AM": true, "AO": true, "AR": true, "AT": true, "AU": true,
+	"AZ": true, "BA": true, "BD": true, "BE": true, "BG": true, "BH": true, "BJ": true, "BN": true,
+	"BO": true, "BS": true, "BT": true, "BW": true, "CA": true, "CH": true, "CI": true, "CL": true,
+	"CO": true, "CR": true, "CY": true, "CZ": true, "DE": true, "DK": true, "DO": true, "DZ": true,
+	"EC": true, "EE": true, "EG": true, "ES": true, "ET": true, "FI": true, "FR": true, "GA": true,
+	"GB": true, "GH": true, "GM": true, "GR": true, "GT": true, "GY": true, "HK": true, "HR": true,
+	"HU": true, "ID": true, "IE": true, "IL": true, "IN": true, "IS": true, "IT": true, "JM": true,
+	"JO": true, "JP": true, "KE": true, "KH": true, "KR": true, "KW": true, "KZ": true, "LA": true,
+	"LC": true, "LI": true, "LK": true, "LT": true, "LU": true, "LV": true, "MA": true, "MC": true,
+	"MD": true, "MG": true, "MK": true, "MN": true, "MO": true, "MT": true, "MU": true, "MX": true,
+	"MY": true, "MZ": true, "NA": true, "NE": true, "NL": true, "NO": true, "NZ": true, "OM": true,
+	"PA": true, "PE": true, "PH": true, "PK": true, "PL": true, "PT": true, "PY": true, "QA": true,
+	"RO": true, "RS": true, "RW": true, "SA": true, "SE": true, "SG": true, "SI": true, "SK": true,
+	"SM": true, "SN": true, "SV": true, "TH": true, "TN": true, "TR": true, "TT": true, "TW": true,
+	"TZ": true, "UY": true, "UZ": true, "VN": true, "ZA": true,
 }
+
+// stripeFullOnlyCountries take Express accounts only under the full service
+// agreement: the platform's own country and Gibraltar.
+var stripeFullOnlyCountries = map[string]bool{"GI": true, "US": true}
 
 // For is the route of an ISO 3166 alpha-2 country; an empty or unknown
 // country has none.
@@ -42,7 +57,7 @@ func For(country string) Route {
 	if _, ok := paystackBankCountries[c]; ok {
 		return Paystack
 	}
-	if stripeConnectCountries[c] {
+	if stripeRecipientCountries[c] || stripeFullOnlyCountries[c] {
 		return Stripe
 	}
 	return None
@@ -58,9 +73,18 @@ func PaystackBankSlug(country string) (string, bool) {
 // StripeCountries lists the Connect countries, for a check that none of them
 // is also a Paystack country.
 func StripeCountries() []string {
-	out := make([]string, 0, len(stripeConnectCountries))
-	for c := range stripeConnectCountries {
+	out := make([]string, 0, len(stripeRecipientCountries)+len(stripeFullOnlyCountries))
+	for c := range stripeRecipientCountries {
+		out = append(out, c)
+	}
+	for c := range stripeFullOnlyCountries {
 		out = append(out, c)
 	}
 	return out
+}
+
+// RecipientAgreement reports whether a Connect account in the country can be
+// opened under the recipient service agreement.
+func RecipientAgreement(country string) bool {
+	return stripeRecipientCountries[strings.ToUpper(strings.TrimSpace(country))]
 }
