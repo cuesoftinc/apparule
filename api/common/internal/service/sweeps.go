@@ -127,3 +127,9 @@ func (s *Services) RetryPayout(ctx context.Context, tx pgx.Tx, id string) error 
 	}
 	return s.publishTransition(ctx, tx, o, "delivered", "delivered", "system", eventID, at)
 }
+
+// OnCarrierDelivered records a tracked delivery for the auto-release clock;
+// the shipping work calls it when a carrier's delivered event arrives.
+func (s *Services) OnCarrierDelivered(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	return repository.RecordCarrierDelivery(ctx, tx, id, at)
+}

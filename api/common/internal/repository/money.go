@@ -385,7 +385,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
-			coalesce(po.updated_at, p.updated_at), r.status, r.shipped_at, r.refund_cents, p.refunded_cents, p.chargeback
+			coalesce(po.updated_at, p.updated_at), r.status, coalesce(r.carrier_delivered_at, r.shipped_at), r.refund_cents, p.refunded_cents, p.chargeback
 		FROM payment p JOIN request r ON r.id = p.request_id LEFT JOIN payout po ON po.request_id = r.id
 		WHERE r.designer_id = $1 AND p.state IN ('held', 'released')`, designerID)
 	if err != nil {

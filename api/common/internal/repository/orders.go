@@ -18,9 +18,11 @@ type OrderRow struct {
 	DesignerAccountID string
 	QuotedAt          *time.Time
 	ShippedAt         *time.Time
-	Reference         *string
-	ProviderRef       *string
-	RecipientCode     *string
+	// CarrierDeliveredAt is a tracked delivery (the shipping work records it); nil until then.
+	CarrierDeliveredAt *time.Time
+	Reference          *string
+	ProviderRef        *string
+	RecipientCode      *string
 	// The designer's Connect account and the country of their profile, which picks the payout route.
 	StripeAccountID *string
 	StripeState     string
@@ -37,7 +39,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
 	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
-	r.refund_cents, pay.refunded_cents, pay.chargeback, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id)`
+	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id)`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -63,7 +65,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
 		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
-		&o.RefundCents, &payRefunded, &payChargeback, &o.Reviewed)
+		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -309,14 +311,16 @@ const notSeeded = `NOT EXISTS (SELECT 1 FROM account a WHERE a.seed_set IS NOT N
 
 // DueOrders lists order ids in a status whose clock column is older than age.
 func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Duration) ([]string, error) {
-	col := map[string]string{"quoted_at": "quoted_at", "shipped_at": "shipped_at", "paid": "created_at"}[clock]
+	col := map[string]string{"quoted_at": "r.quoted_at", "shipped_at": "r.shipped_at", "paid": "r.created_at",
+		// The auto-release clock: a tracked delivery when there is one, else shipping.
+		"release_clock": "coalesce(r.carrier_delivered_at, r.shipped_at)"}[clock]
 	if status == "paid" {
 		// Escrow timeout counts from the paid event.
 		return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = 'paid' AND `+notSeeded+`
 			AND (SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'paid') < now() - make_interval(secs => $1)`,
 			age.Seconds())
 	}
-	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND r.`+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
 // UnpaidDeliveries lists delivered orders whose payment is still held although
@@ -373,4 +377,13 @@ func DisputedOrders(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.
 		}
 		return &d, err
 	})
+}
+
+// RecordCarrierDelivery stores the moment a carrier reports the parcel
+// delivered; it moves the auto-release clock for an order still shipped, and a
+// later report never moves it earlier.
+func RecordCarrierDelivery(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE request SET carrier_delivered_at = $2
+		WHERE id = $1 AND status = 'shipped' AND (carrier_delivered_at IS NULL OR carrier_delivered_at > $2)`, id, at)
+	return err
 }

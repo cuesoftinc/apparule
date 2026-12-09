@@ -16,7 +16,10 @@ ALTER TABLE payment
   ADD COLUMN chargeback text CHECK (chargeback IN ('open', 'won', 'lost')),
   ADD COLUMN chargeback_at timestamptz;
 ALTER TABLE request
-  ADD COLUMN refund_cents bigint NOT NULL DEFAULT 0 CHECK (refund_cents >= 0);
+  ADD COLUMN refund_cents bigint NOT NULL DEFAULT 0 CHECK (refund_cents >= 0),
+  -- When a carrier says the parcel arrived; the auto-release clock starts here
+  -- when it is set, and from shipped_at when it is not.
+  ADD COLUMN carrier_delivered_at timestamptz;
 
 CREATE TABLE review (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -379,3 +379,59 @@ func TestSupportListsTheDisputedOrdersWithTheHeldPayment(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+// The auto-release clock starts at a tracked delivery when there is one and at
+// shipping otherwise; the order's own release date follows the same start.
+func TestTheReleaseClockStartsAtATrackedDeliveryElseAtShipping(t *testing.T) {
+	r := heldOrder(t, "clock1", "shipped")
+	ctx := context.Background()
+	due := func() bool {
+		var found bool
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			ids, err := repository.DueOrders(ctx, tx, "shipped", "release_clock", service.AutoReleaseAfter)
+			for _, id := range ids {
+				found = found || id == r.id
+			}
+			return err
+		})
+		return found
+	}
+	// Shipped 20 days ago and nothing tracked: due, from shipping.
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE request SET shipped_at = now() - interval '20 days' WHERE id = $1`, r.id)
+		return err
+	})
+	if !due() {
+		t.Fatal("with no tracked delivery the clock runs from shipping")
+	}
+	// The carrier delivered it yesterday: the clock restarts there.
+	yesterday := time.Now().Add(-24 * time.Hour)
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.OnCarrierDelivered(ctx, tx, r.id, yesterday) })
+	if due() {
+		t.Fatal("a tracked delivery yesterday starts the 14 days then")
+	}
+	order, err := r.e.s.Order(ctx, r.customer, r.id)
+	want := yesterday.Add(service.AutoReleaseAfter)
+	if err != nil || order.AutoReleaseAt == nil || order.AutoReleaseAt.Sub(want).Abs() > time.Second {
+		t.Fatalf("the release date follows the tracked delivery: %v %v want %v", err, order.AutoReleaseAt, want)
+	}
+	if _, pend, _ := r.earnings(t); pend != 90_000 {
+		t.Fatalf("pending: %d", pend)
+	}
+	earn, _ := r.e.s.Earnings(ctx, r.designer)
+	if earn.Transactions[0].ReleaseAt == nil || earn.Transactions[0].ReleaseAt.Sub(want).Abs() > time.Second {
+		t.Fatalf("the designer's row follows it too: %+v", earn.Transactions[0])
+	}
+	// A tracked delivery 15 days ago makes it due; a later report never moves it earlier.
+	old := time.Now().Add(-15 * 24 * time.Hour)
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.OnCarrierDelivered(ctx, tx, r.id, old) })
+	if !due() {
+		t.Fatal("a tracked delivery 15 days ago is due")
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return r.e.s.OnCarrierDelivered(ctx, tx, r.id, time.Now())
+	})
+	if !due() {
+		t.Fatal("a later report must not move the clock back")
+	}
+}

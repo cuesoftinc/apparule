@@ -42,6 +42,17 @@ var transitions = map[string][]string{
 // clock.
 const AutoReleaseAfter = 14 * 24 * time.Hour
 
+// ReleaseClockStart is when the auto-release window opens: the carrier's
+// delivery when one is tracked, otherwise the day the designer shipped. The
+// order sweep, the order's own release date and the designer's pending rows all
+// read it, so a tracked delivery moves every one of them together.
+func ReleaseClockStart(shippedAt, carrierDeliveredAt *time.Time) *time.Time {
+	if carrierDeliveredAt != nil {
+		return carrierDeliveredAt
+	}
+	return shippedAt
+}
+
 func canTransition(from, to string) bool {
 	for _, t := range transitions[from] {
 		if t == to {
