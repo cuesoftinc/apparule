@@ -66,16 +66,16 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 
 // ownedObjects lists every stored file the account ($1) or its designer
 // profile ($2) owns, read before the rows that point at them go: capture
-// photos and exports of its vault, its posts' images, posters and Reel
+// photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
 // upload gate held for its appeal, and an avatar kept in the store.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT se.object_key FROM session_export se
 		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
 	UNION SELECT j.source_object_key FROM media_job j

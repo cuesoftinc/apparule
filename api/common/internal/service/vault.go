@@ -116,6 +116,12 @@ func validMeasurements(ms []ManualInput) error {
 
 // CreateManualSession stores tape values (MI-13): complete at once, no height.
 func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []ManualInput, key string) (*model.Session, error) {
+	return s.createManual(ctx, p, p.SelfCustomerID, ms, key)
+}
+
+// createManual stores tape values for customerID, the caller's own vault or
+// one of their clients.
+func (s *Services) createManual(ctx context.Context, p *Principal, customerID string, ms []ManualInput, key string) (*model.Session, error) {
 	if err := validMeasurements(ms); err != nil {
 		return nil, err
 	}
@@ -125,7 +131,7 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 			return err
 		}
 		if key != "" {
-			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
+			if id, err := repository.SessionByIdempotencyKey(ctx, tx, customerID, key); err == nil {
 				row, err := repository.GetSession(ctx, tx, id)
 				if err == nil {
 					out = view(row)
@@ -134,7 +140,7 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 			}
 		}
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID, Method: "manual", Status: "complete", IdempotencyKey: optional(key),
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "manual", Status: "complete", IdempotencyKey: optional(key),
 		})
 		if err != nil {
 			return err
@@ -161,6 +167,15 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 // state, rate limits, the daily upload quota, and the upload gate the two
 // photos pass for safety (flows/upload-gate.md).
 func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, key string) (*model.CaptureStarted, error) {
+	return s.createCapture(ctx, p, p.SelfCustomerID, heightCM, nil, key)
+}
+
+// createCapture starts a capture for customerID, the caller's own vault or one
+// of their clients, with the optional weight (R38).
+func (s *Services) createCapture(ctx context.Context, p *Principal, customerID string, heightCM float64, weightKG *float64, key string) (*model.CaptureStarted, error) {
+	if weightKG != nil && (math.IsNaN(*weightKG) || *weightKG < 25 || *weightKG > 300) {
+		return nil, invalid("Weight must be 25-300 kg")
+	}
 	if math.IsNaN(heightCM) || heightCM < 100 || heightCM > 230 {
 		return nil, invalid("Height must be 100-230 cm")
 	}
@@ -181,7 +196,7 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 			return err
 		}
 		var err error
-		template, err = repository.CustomerTemplate(ctx, tx, p.SelfCustomerID)
+		template, err = repository.CustomerTemplate(ctx, tx, customerID)
 		if err != nil {
 			return err
 		}
@@ -190,7 +205,7 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 			return conflict("template_required", "Choose a measurement set first")
 		}
 		if key != "" {
-			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
+			if id, err := repository.SessionByIdempotencyKey(ctx, tx, customerID, key); err == nil {
 				replayID = id
 			}
 		}
@@ -219,11 +234,16 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 		}
 		h := round1(heightCM)
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID, Method: "mediapipe_2d_v2", HeightCM: &h,
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "mediapipe_2d_v2", HeightCM: &h,
 			Status: "awaiting_upload", Template: template, IdempotencyKey: optional(key),
 		})
 		if err != nil {
 			return err
+		}
+		if weightKG != nil {
+			if err := repository.SetSessionWeight(ctx, tx, id, round1(*weightKG)); err != nil {
+				return err
+			}
 		}
 		return s.captureTicket(ctx, tx, p, id, poses, &out)
 	})
@@ -475,7 +495,9 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 	if err != nil {
 		return err
 	}
-	s.dropBodyMesh(ctx, p, gone, left)
+	if gone.CustomerID == p.SelfCustomerID {
+		s.dropBodyMesh(ctx, p, gone, left)
+	}
 	for _, k := range keys {
 		if err := s.Store.Delete(ctx, k); err != nil {
 			slog.Warn("capture image delete failed; the sweep retries", "error", err)
