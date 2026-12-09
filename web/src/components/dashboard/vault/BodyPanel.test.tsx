@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-const env = vi.hoisted(() => ({ testMode: true }));
-vi.mock("@/config/env", () => ({ env }));
+const body3d = vi.hoisted(() => vi.fn());
+vi.mock("@/components/body-viewer/Body3D", () => ({
+  Body3D: (props: { view?: string }) => {
+    body3d(props);
+    return <div data-testid="body3d-stub" data-view={props.view} />;
+  },
+}));
 
 import { BodyPanel, type BodyPanelProps } from "./BodyPanel";
 
@@ -35,7 +40,7 @@ function setup(over: Partial<BodyPanelProps> = {}) {
 }
 
 beforeEach(() => {
-  env.testMode = true;
+  body3d.mockClear();
 });
 
 describe("BodyPanel", () => {
@@ -76,31 +81,21 @@ describe("BodyPanel", () => {
     expect(document.querySelector('[aria-label="Back"]')).toBeNull();
   });
 
-  it("switching the view swaps the render and the thumbnails", () => {
+  it("shows the person's own 3D body and the view buttons turn it", () => {
     setup();
-    expect(screen.getByAltText("Front view of your 3D body")).toHaveAttribute(
-      "src",
-      "/demo/body-render-front.jpg",
+    expect(screen.getByTestId("body3d-stub")).toHaveAttribute(
+      "data-view",
+      "front",
     );
     expect(screen.getByRole("button", { name: "Front" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     fireEvent.click(screen.getByRole("button", { name: "Side" }));
-    expect(screen.getByAltText("Side view of your 3D body")).toHaveAttribute(
-      "src",
-      "/demo/body-render-side.jpg",
+    expect(screen.getByTestId("body3d-stub")).toHaveAttribute(
+      "data-view",
+      "side",
     );
-    expect(
-      screen.getByRole("button", { name: "Front view" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Back view" }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Back view" }));
-    expect(
-      screen.getByAltText("Back view of your 3D body"),
-    ).toBeInTheDocument();
   });
 
   it("men's values read as Chest; missing figures read as a dash", () => {
@@ -110,11 +105,5 @@ describe("BodyPanel", () => {
     expect(screen.getByText("Chest")).toBeInTheDocument();
     expect(screen.queryByText("Bust")).toBeNull();
     expect(screen.getByTestId("height-stat")).toHaveTextContent("—");
-  });
-
-  it("outside TEST_MODE no stock render stands in for the person", () => {
-    env.testMode = false;
-    setup();
-    expect(screen.queryByAltText("Front view of your 3D body")).toBeNull();
   });
 });

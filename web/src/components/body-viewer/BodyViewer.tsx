@@ -17,6 +17,12 @@ export interface BodyViewerProps {
   /** Static picture shown when WebGL or the model is unavailable. */
   fallbackSrc?: string;
   initialView?: BodyView;
+  /** A preset the parent drives; changing it turns the body to that view. */
+  view?: Exclude<BodyView, "free">;
+  /** Classes for the stage (its height); default 520 px tall. */
+  stageClassName?: string;
+  /** False hides the view chips and leaves one Reset View button over the stage. */
+  controls?: boolean;
   showRings?: boolean;
   className?: string;
 }
