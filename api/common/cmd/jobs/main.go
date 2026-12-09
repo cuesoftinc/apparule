@@ -23,9 +23,11 @@ import (
 )
 
 func main() {
-	slog.SetDefault(logging.New(os.Stdout, os.Getenv("LOG_LEVEL")))
+	_, stop := logging.Setup(logging.ServiceCommon)
+	defer stop()
 	if err := run(os.Args[1:]); err != nil {
 		slog.Error("job failed", "error", err)
+		stop()
 		os.Exit(1)
 	}
 }
