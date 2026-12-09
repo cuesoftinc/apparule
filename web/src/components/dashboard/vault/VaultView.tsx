@@ -33,7 +33,7 @@ import { CaptureOptionsDialog } from "./CaptureOptionsDialog";
 import { EditHeightDialog } from "./HeightDialogs";
 import { HistoryDialog } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
-import { measurementsShareText } from "./measurements-share";
+import { swavesPasteText } from "./swaves-paste";
 import {
   MeasurementsHeader,
   MeasurementsPanel,
@@ -102,6 +102,12 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
     complete.find((s) => s.method !== "manual" && s.input_height_cm !== null)
       ?.input_height_cm ?? null;
   const knownHeight = units.heightCm ?? lastScanHeight;
+
+  const swavesText = swavesPasteText(
+    [...values.values()],
+    units.system === "metric" ? "cm" : "in",
+    template,
+  );
 
   const confidence =
     onShow && onShow.method !== "manual"
@@ -337,24 +343,45 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
                 void capture.save().finally(() => setSavingPending(false));
               }}
             />
-            {values.size > 0 ? (
-              <Button
-                kind="link"
-                data-testid="vault-share"
-                // its text, not its 16 px padding, on the column's edge
-                className="self-start md:-ml-4"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(measurementsShareText([...values.values()]))
-                    .catch(() => {});
-                  showToast({
-                    kind: "neutral",
-                    message: "Measurements copied",
-                  });
-                }}
-              >
-                Share Measurements
-              </Button>
+            {swavesText ? (
+              <div className="flex flex-wrap items-center gap-x-2 self-start md:-ml-4">
+                <Button
+                  kind="link"
+                  data-testid="vault-copy-swaves"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(swavesText)
+                      .catch(() => {});
+                    showToast({
+                      kind: "success",
+                      message: "Copied. Paste it into Swaves.",
+                    });
+                  }}
+                >
+                  Copy for Swaves
+                </Button>
+                <Button
+                  kind="link"
+                  data-testid="vault-share"
+                  onClick={() => {
+                    if (typeof navigator.share === "function") {
+                      void navigator
+                        .share({ text: swavesText })
+                        .catch(() => {});
+                      return;
+                    }
+                    void navigator.clipboard
+                      .writeText(swavesText)
+                      .catch(() => {});
+                    showToast({
+                      kind: "neutral",
+                      message: "Measurements copied",
+                    });
+                  }}
+                >
+                  Share Measurements
+                </Button>
+              </div>
             ) : null}
           </div>
         </div>
