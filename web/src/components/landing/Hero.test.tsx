@@ -40,7 +40,7 @@ describe("Hero", () => {
     const video = screen.getByTestId("runway-video");
     expect(video).toHaveAttribute(
       "poster",
-      "/landing/runway/runway-first.avif",
+      "/landing/runway/hero-walk-first.avif",
     );
     expect(video).not.toHaveAttribute("loop");
     expect(video).not.toHaveAttribute("autoplay");
