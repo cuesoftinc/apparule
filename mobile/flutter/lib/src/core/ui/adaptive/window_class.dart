@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 /// The one breakpoint system, driven by the window's width (never the device
 /// type), so Split View, Slide Over, resizable windows and rotation all land
 /// in the right band: under 600 compact, 600 to 839 medium, 840 and up
-/// expanded. A window under 480 high (a phone turned sideways) stays compact.
+/// expanded. The navigation follows the width alone (a short wide window
+/// keeps the rail); a window under 480 high is never expanded, so it cannot
+/// carry two panes.
 enum WindowClass {
   compact,
   medium,
@@ -15,8 +17,11 @@ enum WindowClass {
   static const double minHeight = 480;
 
   static WindowClass of(Size size) {
-    if (size.height < minHeight) return WindowClass.compact;
-    if (size.width >= expandedMin) return WindowClass.expanded;
+    if (size.width >= expandedMin) {
+      return size.height < minHeight
+          ? WindowClass.medium
+          : WindowClass.expanded;
+    }
     if (size.width >= mediumMin) return WindowClass.medium;
     return WindowClass.compact;
   }

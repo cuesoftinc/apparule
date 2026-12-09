@@ -17,9 +17,12 @@ void main() {
       expect(WindowClass.of(const Size(1194, 834)), WindowClass.expanded);
     });
 
-    test('a phone turned sideways stays compact', () {
-      expect(WindowClass.of(const Size(852, 393)), WindowClass.compact);
-      expect(WindowClass.of(const Size(932, 430)), WindowClass.compact);
+    test('a short wide window keeps the rail but never two panes', () {
+      expect(WindowClass.of(const Size(1280, 400)), WindowClass.medium);
+      expect(WindowClass.of(const Size(900, 450)), WindowClass.medium);
+      expect(WindowClass.of(const Size(700, 400)), WindowClass.medium);
+      expect(WindowClass.of(const Size(500, 400)), WindowClass.compact);
+      expect(WindowClass.of(const Size(1280, 480)), WindowClass.expanded);
     });
 
     test('only compact has no rail', () {
@@ -127,39 +130,33 @@ void main() {
       }
     });
 
-    test(
-      'the You pages are pages of the You tab at every iPad width',
-      () {
-        for (final path in <String>[
-          '/profile',
-          '/profile/edit',
-          '/profile/iyabo.asooke',
-          '/profile/iyabo.asooke/followers',
-          '/settings',
-          '/settings/account',
-          '/vault',
-          '/earnings',
-          '/designer/onboarding',
-          '/designer/onboarding/payout',
-          '/ads',
-          '/ads/new',
-          '/ads/receipts',
-          '/ads/cmp-1',
-          '/ads/cmp-1/pay',
+    test('the You pages are pages of the You tab at every iPad width', () {
+      for (final path in <String>[
+        '/profile',
+        '/profile/edit',
+        '/profile/iyabo.asooke',
+        '/profile/iyabo.asooke/followers',
+        '/settings',
+        '/settings/account',
+        '/vault',
+        '/earnings',
+        '/designer/onboarding',
+        '/designer/onboarding/payout',
+        '/ads',
+        '/ads/new',
+        '/ads/receipts',
+        '/ads/cmp-1',
+        '/ads/cmp-1/pay',
+      ]) {
+        for (final windowClass in <WindowClass>[
+          WindowClass.medium,
+          WindowClass.expanded,
         ]) {
-          for (final windowClass in <WindowClass>[
-            WindowClass.medium,
-            WindowClass.expanded,
-          ]) {
-            final spec = adaptiveSpecFor(path, windowClass);
-            expect(spec.active, AdaptiveDestination.you, reason: path);
-          }
-          expect(
-            adaptiveSpecFor(path, WindowClass.compact),
-            AdaptiveSpec.phone,
-          );
+          final spec = adaptiveSpecFor(path, windowClass);
+          expect(spec.active, AdaptiveDestination.you, reason: path);
         }
-      },
-    );
+        expect(adaptiveSpecFor(path, WindowClass.compact), AdaptiveSpec.phone);
+      }
+    });
   });
 }

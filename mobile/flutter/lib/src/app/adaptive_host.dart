@@ -136,13 +136,31 @@ class _RailHost extends ConsumerWidget {
         if (navigator != null) unawaited(showCreateMenu(navigator));
       },
     );
+    final Widget themed = spec.immersive
+        ? Theme(data: AppTheme.dark(), child: rail)
+        : rail;
+    final pill = AppSideRail.heightFor(
+      ref.watch(railDestinationsProvider).length,
+    );
+    final short =
+        AppPlatform.resolve(context, null).isIos &&
+        MediaQuery.sizeOf(context).height < pill + 2 * AdaptiveMetrics.railGap;
     return Align(
       alignment: Alignment.centerLeft,
       child: Material(
         type: MaterialType.transparency,
-        child: spec.immersive
-            ? Theme(data: AppTheme.dark(), child: rail)
-            : rail,
+        // The iOS pill scrolls in a window shorter than itself.
+        child: short
+            ? SizedBox(
+                width: AdaptiveMetrics.railClearIos,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AdaptiveMetrics.railGap,
+                  ),
+                  child: themed,
+                ),
+              )
+            : themed,
       ),
     );
   }
