@@ -390,11 +390,11 @@ export function VaultView({
                       .catch(() => {});
                     showToast({
                       kind: "success",
-                      message: "Copied. Paste it into Swaves.",
+                      message: "Measurements copied.",
                     });
                   }}
                 >
-                  Copy for Swaves
+                  Copy Measurements
                 </Button>
                 <Button
                   kind="link"
