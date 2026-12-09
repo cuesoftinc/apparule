@@ -282,6 +282,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `PUT /posts/{id}/model-tags` · `DELETE /posts/{id}/model-tags/me` | the look's designer replaces the models tagged on it `{usernames}` (at most 5; each holds the model role, is an adult and not blocked); every post carries `model_tags [PersonRef]`; a tagged model removes their own tag. Model tags are `post_tag` rows flagged `model`, so a tagged model's `GET /profiles/{username}/tagged` lists the look as well |
 | `POST /moderation/live/{id}/cut` | staff: end a stream now; the reason is internal |
 | `POST /staff/fashion-weeks` · `PATCH /staff/fashion-weeks/{id}` | staff entry from the research, with `cover_media_id?` (an `event_cover` upload; `409 slug_taken`) |
+| `PUT /staff/fashion-weeks/{id}/pictures/{kind}` · `DELETE …` | one slot of the week's picture strip (R55); `kind` is `runway`, `front_row`, `pit` or `backstage`; body `{media_id}` (an `event_cover` upload); `GET /fashion-weeks/{slug}` returns `pictures: [{kind, url}]` in that order, filled slots only |
 
 ### 2.10 Ads **[Built 2026-12-05]**
 
