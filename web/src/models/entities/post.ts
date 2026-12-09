@@ -48,6 +48,14 @@ export interface Post {
   };
   /** Ad serve (D77): sponsored cards carry no repost control. */
   sponsored?: Sponsored;
+  /** Models tagged in the look; absent when none. */
+  model_tags?: {
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+    is_designer: boolean;
+  }[];
   /** Viewer state (optimistic toggles, MI-18). */
   liked: boolean;
   saved: boolean;
