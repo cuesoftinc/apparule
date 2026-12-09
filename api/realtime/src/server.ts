@@ -1,0 +1,153 @@
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { Duplex } from "node:stream";
+import { WebSocketServer } from "ws";
+import type { Audience } from "./audience";
+import type { Bus } from "./bus";
+import type { Config } from "./config";
+import type { Logger } from "./log";
+import { Session } from "./session";
+import { TicketError, TicketVerifier } from "./ticket";
+
+export interface Deps {
+  cfg: Config;
+  bus: Bus;
+  audience: Audience;
+  log: Logger;
+}
+
+export interface Gateway {
+  server: Server;
+  /** Sends every socket a goodbye and stops accepting new ones. */
+  drain(): void;
+  connections(): number;
+}
+
+const refuse = (socket: Duplex, status: number, text: string) => {
+  socket.write(
+    `HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+  );
+  socket.destroy();
+};
+
+const ticketOf = (req: IncomingMessage): string | undefined =>
+  new URL(req.url ?? "/", "http://gateway").searchParams.get("ticket") ??
+  undefined;
+
+export const createGateway = (deps: Deps): Gateway => {
+  const { cfg, bus, log } = deps;
+  const verifier = new TicketVerifier(cfg.ticketPublicKeys);
+  const sockets = new Map<string, Set<Session>>();
+  let total = 0;
+  let draining = false;
+
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: cfg.maxFrameBytes,
+    perMessageDeflate: false,
+  });
+
+  const server = createServer((req, res) => {
+    const path = (req.url ?? "").split("?")[0];
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (req.method === "GET" && path === "/health") {
+      return json(200, { status: "healthy" });
+    }
+    if (req.method === "GET" && path === "/ready") {
+      return bus.ready() && !draining
+        ? json(200, { status: "ready", connections: total })
+        : json(503, { status: "not_ready" });
+    }
+    json(404, { error: "not_found" });
+  });
+
+  server.on("upgrade", (req, socket, head) => {
+    void (async () => {
+      const path = (req.url ?? "").split("?")[0];
+      if (path !== "/v1/socket") return refuse(socket, 404, "Not Found");
+      if (draining || total >= cfg.maxConnections) {
+        return refuse(socket, 503, "Service Unavailable");
+      }
+      const origin = req.headers.origin;
+      if (origin !== undefined && !cfg.allowedOrigins.includes(origin)) {
+        log.warn("socket refused", { why: "origin" });
+        return refuse(socket, 403, "Forbidden");
+      }
+      let claims;
+      try {
+        claims = verifier.verify(ticketOf(req));
+      } catch (err) {
+        log.warn("socket refused", {
+          why: err instanceof TicketError ? err.message : "ticket",
+        });
+        return refuse(socket, 401, "Unauthorized");
+      }
+      try {
+        const ttl = claims.exp - Date.now() / 1000 + 60;
+        if (!(await bus.claimTicket(claims.jti, ttl))) {
+          log.warn("socket refused", { why: "ticket_used" });
+          return refuse(socket, 401, "Unauthorized");
+        }
+      } catch (err) {
+        // Without Redis a ticket cannot be made single use: refuse rather than guess.
+        log.error("ticket claim failed", { error: String(err) });
+        return refuse(socket, 503, "Service Unavailable");
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        total++;
+        const session = new Session(claims.account_id, ws, deps, (s) => {
+          total--;
+          const set = sockets.get(s.account);
+          set?.delete(s);
+          if (set?.size === 0) sockets.delete(s.account);
+        });
+        const set = sockets.get(claims.account_id) ?? new Set<Session>();
+        sockets.set(claims.account_id, set);
+        set.add(session);
+        while (set.size > cfg.maxSocketsPerAccount) {
+          const oldest = [...set].sort((a, b) => a.startedAt - b.startedAt)[0];
+          oldest.close("replaced");
+        }
+        session.start().catch((err) => {
+          log.error("subscribe failed", { error: String(err) });
+          session.close("ticket_expired");
+        });
+      });
+    })().catch((err) => {
+      log.error("upgrade failed", { error: String(err) });
+      socket.destroy();
+    });
+  });
+
+  // A socket that stopped answering pings is dropped.
+  const alive = new WeakSet<object>();
+  wss.on("connection", (ws) => {
+    alive.add(ws);
+    ws.on("pong", () => alive.add(ws));
+  });
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) {
+        ws.terminate();
+        continue;
+      }
+      alive.delete(ws);
+      ws.ping();
+    }
+  }, 25_000);
+  heartbeat.unref();
+  server.on("close", () => clearInterval(heartbeat));
+
+  return {
+    server,
+    connections: () => total,
+    drain: () => {
+      draining = true;
+      for (const set of [...sockets.values()]) {
+        for (const s of [...set]) s.close("ticket_expired");
+      }
+    },
+  };
+};
