@@ -2,6 +2,7 @@ import { Controller, Get, HttpStatus, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { KafkaProducerService } from "../kafka/kafka-producer.service";
 import { StorageService } from "../storage/storage.service";
+import { versionInfo } from "../telemetry/version";
 
 @Controller()
 export class HealthController {
@@ -14,6 +15,12 @@ export class HealthController {
   @Get("health")
   health() {
     return { status: "healthy" };
+  }
+
+  /** The release this instance runs. */
+  @Get("version")
+  version() {
+    return versionInfo();
   }
 
   /** Readiness: can hand off an upload (Kafka connected, bucket reachable). */
