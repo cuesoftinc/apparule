@@ -105,6 +105,8 @@ export interface Layout {
   open?: { id: string; area: Rect };
   /** Screen px per world unit across the card, when its width is known. */
   pxPerUnit?: number;
+  /** Names are drawn a type step smaller (a card under 400 px wide). */
+  compact?: boolean;
   /** The same map with no card open: its arrows are kept when a card opens, so a reader never loses the line they follow. */
   closed?: Layout;
 }
@@ -125,6 +127,13 @@ export function nodeBox(layout: Pick<Layout, "tileD">, p: Placed): Rect {
 /** A name's pill as drawn: 12 px semibold, 8 px either side, at most 124 px or 1.7 tiles wide (ArchitectureDiagram). */
 const NAME_CHAR_PX = 7.2;
 const NAME_PAD_PX = 16;
+/** Under 400 px wide (a card under this) names drop to 10 px with 4 px either side. */
+export const COMPACT_BELOW_PX = 368;
+export const COMPACT_NAME = { font: 10, line: 12, pad: 4 } as const;
+const COMPACT_CHAR_PX = 6;
+const COMPACT_PAD_PX = COMPACT_NAME.pad * 2;
+export const isCompact = (widthPx: number | undefined) =>
+  !!widthPx && widthPx < COMPACT_BELOW_PX;
 /** Air kept between two names side by side, px. */
 const NAME_GAP_PX = 6;
 
@@ -138,7 +147,7 @@ export function nameMaxPx(kind: LayoutKind, tilePx: number): number {
 
 /** The ground a tile's name takes when it is wider than its tile, at the card's scale; null when it fits the tile. */
 export function nameBox(
-  layout: Pick<Layout, "kind" | "tileD" | "pxPerUnit">,
+  layout: Pick<Layout, "kind" | "tileD" | "pxPerUnit" | "compact">,
   p: Placed,
   label: string,
 ): Rect | null {
@@ -147,7 +156,9 @@ export function nameBox(
   const tilePx = TILE.w * scale;
   const px = Math.min(
     nameMaxPx(layout.kind, tilePx),
-    label.length * NAME_CHAR_PX + NAME_PAD_PX,
+    layout.compact
+      ? label.length * COMPACT_CHAR_PX + COMPACT_PAD_PX
+      : label.length * NAME_CHAR_PX + NAME_PAD_PX,
   );
   if (px <= tilePx) return null;
   const half = px / scale / 2;
@@ -323,6 +334,7 @@ export function layoutNodes(options: LayoutOptions): Layout {
     zones: zones.map(shiftRect),
     bounds: shiftRect(bounds),
     pxPerUnit,
+    compact: isCompact(options.widthPx),
     closed: openNode ? layoutNodes({ ...options, open: undefined }) : undefined,
     open: openNode
       ? {

@@ -17,6 +17,7 @@ import {
   cardHeight,
   layoutFor,
   layoutNodes,
+  COMPACT_NAME,
   nameMaxPx,
   openDepth,
   sectionProgress,
@@ -206,6 +207,7 @@ export function ArchitectureDiagram() {
   const invalidate = useRef<() => void>(() => {});
   const projection = useRef<Projection | null>(null);
   const modeRef = useRef<LayoutOptions["kind"]>("wide");
+  const compactRef = useRef(false);
   /** Bands: the tile whose card has ground opened under its row, and how deep. */
   const openRef = useRef<{ id: string; depth: number } | null>(null);
   const relayout = useRef<() => void>(() => {});
@@ -269,6 +271,10 @@ export function ArchitectureDiagram() {
       // translate is no layout shift, as left and top were while the map follows the scroll.
       name.style.translate = `calc(${point.x.toFixed(1)}px - 50%) ${(point.y + 3).toFixed(1)}px`;
       // A name may take the tile's width plus the lane beside it.
+      const compact = compactRef.current;
+      name.style.fontSize = compact ? `${COMPACT_NAME.font}px` : "";
+      name.style.lineHeight = compact ? `${COMPACT_NAME.line}px` : "";
+      name.style.paddingInline = compact ? `${COMPACT_NAME.pad}px` : "";
       name.style.maxWidth = `${nameMaxPx(modeRef.current, point.w).toFixed(0)}px`;
       // The tile's extent on screen, for the checks that nothing covers it.
       name.dataset.tileTop = point.top.toFixed(1);
@@ -385,6 +391,7 @@ export function ArchitectureDiagram() {
       // names are laid at the size they are drawn at this width, so arrows keep off a name wider than its tile
       const drawn = { ...base, widthPx: width };
       layout = layoutNodes(open ? { ...drawn, open } : drawn);
+      compactRef.current = !!layout.compact;
       scene?.setLayout(layout);
       const h = cardHeight(width, layout);
       canvasH.current = h;
