@@ -4,8 +4,8 @@
 // inbox is not beside the chat), the photo or the
 // stacked group photos, name over a status line (Active now, Message request,
 // Request sent, or "12 members"), and the more control. A group's more
-// control opens Group Info; a direct chat's opens View Profile, Report, Block.
-import { ChevronLeft, Ellipsis, Flag, Ban, User } from "lucide-react";
+// control opens Group Info; a direct chat's opens View Profile, Report, Block, Delete Conversation.
+import { ChevronLeft, Ellipsis, Flag, Ban, Trash2, User } from "lucide-react";
 import Link from "next/link";
 import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";
@@ -24,6 +24,7 @@ export interface ChatHeaderProps {
   onInfo?: () => void;
   onReport?: () => void;
   onBlock?: () => void;
+  onDelete?: () => void;
 }
 
 export function ChatHeader({
@@ -36,6 +37,7 @@ export function ChatHeader({
   onInfo,
   onReport,
   onBlock,
+  onDelete,
 }: ChatHeaderProps) {
   const t = useT();
   const lead =
@@ -107,6 +109,12 @@ export function ChatHeader({
             icon={Ban}
             label={t("Block")}
             onSelect={onBlock}
+            destructive
+          />
+          <MenuItem
+            icon={Trash2}
+            label={t("Delete Conversation")}
+            onSelect={onDelete}
             destructive
           />
         </Popover>

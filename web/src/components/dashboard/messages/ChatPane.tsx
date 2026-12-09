@@ -12,6 +12,7 @@ import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import { INBOX_REFRESH_EVENT } from "@/controllers/use-inbox";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   useConversation,
@@ -32,6 +33,7 @@ import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { hideConversation } from "@/lib/hidden-conversations";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
@@ -114,6 +116,20 @@ export function ChatPane({ id }: { id: string }) {
     }
   };
 
+  // A request is declined; a direct chat the API keeps leaves this inbox.
+  const deleteConversation = () => {
+    if (requestFrom) {
+      void runAnswer(chat.decline, () => {
+        toast("Request declined");
+        back();
+      });
+      return;
+    }
+    hideConversation(id);
+    window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    back();
+  };
+
   const copy = async (entry: ChatEntry) => {
     const text =
       entry.message.body ??
@@ -171,6 +187,7 @@ export function ChatPane({ id }: { id: string }) {
         setReport({ kind: "conversation", id, blocks: blockTarget })
       }
       onBlock={() => setBlockOpen(true)}
+      onDelete={deleteConversation}
     />
   );
 

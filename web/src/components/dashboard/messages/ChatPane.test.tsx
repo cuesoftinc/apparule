@@ -33,6 +33,7 @@ vi.mock("@/controllers/use-conversation", () => ({
   useConversation: (...a: unknown[]) => useConversationMock(...a),
 }));
 
+import { hiddenConversations } from "@/lib/hidden-conversations";
 import { ChatPane } from "./ChatPane";
 
 const acc = (id: string, name: string) => ({
@@ -348,6 +349,18 @@ describe("ChatPane", () => {
     expect(screen.getByTestId("report-dialog")).toHaveTextContent(
       "Report Conversation",
     );
+  });
+
+  it("Delete Conversation in the header menu hides a direct chat for the session", async () => {
+    window.sessionStorage.clear();
+    push.mockClear();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "More options" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete Conversation" }),
+    );
+    expect(hiddenConversations().has("c1")).toBe(true);
+    expect(push).toHaveBeenCalledWith("/dashboard/messages");
   });
 
   it("chosen photos and the reply target go to send", async () => {
