@@ -3520,7 +3520,7 @@
     "placeholders": {"event": {"type": "String"}}
   },
   "goLiveNoTiers": "Add a ticket tier to the event before going live ticketed.",
-  "goLiveNoTiersYet": "This event sells no tickets yet. Add a tier to go live ticketed.",
+  "goLiveNoTiersYet": "Add ticket tiers first",
   "goLiveAddTiers": "Add Ticket Tiers",
   "goLiveEditTiers": "Edit Ticket Tiers",
   "goLiveTierLine": "{name} · {price} · {left} left",

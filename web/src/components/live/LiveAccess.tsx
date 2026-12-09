@@ -37,8 +37,13 @@ function Radio({ on }: { on: boolean }) {
 const ROW =
   "flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-2.5 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
-function Tiers({ eventId }: { eventId: string }) {
-  const { state } = useEventTiers(eventId, true);
+function Tiers({
+  eventId,
+  state,
+}: {
+  eventId: string;
+  state: ReturnType<typeof useEventTiers>["state"];
+}) {
   if (state.status === "loading") {
     return (
       <p className="px-2 text-caption text-text-2" aria-busy="true">
@@ -50,8 +55,8 @@ function Tiers({ eventId }: { eventId: string }) {
   return (
     <div data-testid="access-tiers" className="mt-1 flex flex-col gap-1 px-2">
       {tiers.length === 0 ? (
-        <p className="text-caption text-text-2">
-          This event sells no tickets yet. Add a tier to go live ticketed.
+        <p role="status" className="text-caption font-semibold text-text">
+          Add ticket tiers first
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -94,6 +99,10 @@ export function AccessDialog({
   onSelect: (choice: AccessChoice) => void;
 }) {
   const { state } = useMyEvents();
+  const chosen = value.kind === "ticketed" ? value.event.id : null;
+  const tiers = useEventTiers(chosen, true);
+  // Done waits for a tier: the server is never the first to refuse an event with none.
+  const ready = tiers.state.status === "ready" && tiers.state.data.length > 0;
   const events =
     state.status === "ready"
       ? state.data.filter((e) => e.status === "published")
@@ -155,7 +164,7 @@ export function AccessDialog({
                     {event.title}
                   </span>
                 </button>
-                {on ? <Tiers eventId={event.id} /> : null}
+                {on ? <Tiers eventId={event.id} state={tiers.state} /> : null}
               </div>
             );
           })
@@ -164,8 +173,9 @@ export function AccessDialog({
       {value.kind === "ticketed" ? (
         <button
           type="button"
+          disabled={!ready}
           onClick={() => onOpenChange(false)}
-          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent motion-reduce:transition-none"
         >
           Done
         </button>

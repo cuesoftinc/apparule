@@ -15,8 +15,8 @@ import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
-import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service_fake.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
@@ -802,7 +802,41 @@ void main() {
       },
     );
 
-    testWidgets('a show that can not be ticketed is closed and says why', (
+    testWidgets(
+      'a ticketed show with no tier waits and asks the server nothing',
+      (
+        tester,
+      ) async {
+        final live = StubLive();
+        final hosted = event('e1', isHost: true);
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          live: live,
+          overrides: <Override>[
+            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            ticketTiersProvider(
+              'e1',
+            ).overrideWith((ref) async => <TicketTier>[]),
+          ],
+        );
+        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ticketed · Night Market e1'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add Ticket Tiers'), findsOneWidget);
+        expect(find.text('Add ticket tiers first'), findsOneWidget);
+        await tester.enterText(
+          find.byType(EditableText).first,
+          'Opening Night',
+        );
+        await tester.tap(find.text('Go Live').last, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
+      },
+    );
+
+    testWidgets('a show the server still refuses is closed and says why', (
       tester,
     ) async {
       final live = StubLive();
@@ -814,15 +848,24 @@ void main() {
         scale: _RefusingScale(),
         overrides: <Override>[
           myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
-          ticketTiersProvider('e1').overrideWith((ref) async => <TicketTier>[]),
+          ticketTiersProvider('e1').overrideWith(
+            (ref) async => const <TicketTier>[
+              TicketTier(
+                id: 't1',
+                eventId: 'e1',
+                name: 'General',
+                priceMinor: 500000,
+                currency: 'NGN',
+                quantity: 100,
+              ),
+            ],
+          ),
         ],
       );
       await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
       await tester.pumpAndSettle();
-      expect(find.text('Ticketed · Night Market e1'), findsOneWidget);
       await tester.tap(find.text('Ticketed · Night Market e1'));
       await tester.pumpAndSettle();
-      expect(find.text('Add Ticket Tiers'), findsOneWidget);
       await tester.enterText(find.byType(EditableText).first, 'Opening Night');
       await tester.tap(find.text('Go Live').last);
       await tester.pumpAndSettle();

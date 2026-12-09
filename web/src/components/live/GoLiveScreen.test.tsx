@@ -293,6 +293,7 @@ describe("GoLiveScreen", () => {
       const list = await screen.findByTestId("access-tiers");
       expect(list).toHaveTextContent("General");
       expect(list).toHaveTextContent("Front Row");
+      expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
       expect(
         within(list).getByRole("link", { name: "Edit Ticket Tiers" }),
       ).toHaveAttribute("href", "/dashboard/events/e1/tickets");
@@ -336,6 +337,8 @@ describe("GoLiveScreen", () => {
       expect(
         await screen.findByRole("link", { name: "Add Ticket Tiers" }),
       ).toBeVisible();
+      expect(screen.getByText("Add ticket tiers first")).toBeVisible();
+      expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
     });
 
     it("says so when there is no published event", async () => {

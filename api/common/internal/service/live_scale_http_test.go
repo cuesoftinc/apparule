@@ -727,11 +727,47 @@ func TestAnOrganisersClipsPostUnderTheirAccount(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM designer_profile WHERE account_id = $1`, org.AccountID); n != 1 {
 		t.Fatalf("creator profiles: %d", n)
 	}
+	// A creator profile is not a designer: no badge, no listing, no search hit, no designer account.
+	e.call(t, org, "POST", "/live/"+id+"/comments", map[string]any{"body": "Welcome to the show"})
+	shopper := e.shopper(t, "watcher")
+	control := e.designer(t, "orgcontrol", true)
+	cs := e.call(t, shopper, "GET", "/live/"+id+"/comments", nil).json(t)["items"].([]any)
+	if len(cs) != 1 || cs[0].(map[string]any)["author"].(map[string]any)["is_designer"] != false {
+		t.Fatalf("an organiser's comment carries a designer badge: %v", cs)
+	}
+	if k := e.text(t, `SELECT kind FROM designer_profile WHERE account_id = $1`, org.AccountID); k != "organiser" {
+		t.Fatalf("creator profile kind %s", k)
+	}
+	found := func(path string) int {
+		return len(e.call(t, shopper, "GET", path, nil).json(t)["items"].([]any))
+	}
+	if found("/designers?q=organiser") != 0 || found("/designers?q=orgcontrol") != 1 {
+		t.Fatal("designer search lists an organiser, or misses a designer")
+	}
+	for _, it := range e.call(t, shopper, "GET", "/designers/suggested", nil).json(t)["items"].([]any) {
+		if it.(map[string]any)["username"] == org.Username {
+			t.Fatal("an organiser is suggested as a designer")
+		}
+	}
+	if me := e.call(t, org, "GET", "/me", nil).json(t); me["designer"].(map[string]any)["enabled"] != false {
+		t.Fatalf("an organiser's account carries a designer profile: %v", me["designer"])
+	}
+	_ = control
+	e.exec(t, `UPDATE post SET playback_state = 'ready' WHERE id = $1`, post)
+	if reels := e.call(t, shopper, "GET", "/profiles/"+org.Username+"/reels", nil).json(t)["items"].([]any); len(reels) != 1 {
+		t.Fatalf("the organiser's reels show on their profile: %d", len(reels))
+	}
 	// Its replay posts too.
 	e.call(t, org, "POST", "/live/"+id+"/end", nil)
 	e.state(t, "", map[string]any{"stream_id": id, "state": "recording_ready", "duration_s": 600,
 		"recording": map[string]any{"bucket": "test", "key": "apparule/test/live/" + id + "/rec.mp4"}})
 	if r := e.call(t, org, "POST", "/live/"+id+"/replay", nil); r.Status != 202 {
 		t.Fatalf("organiser replay: %d %s", r.Status, r.Body)
+	}
+	// With a creator profile, the organiser still hosts as an organiser.
+	r2 := e.call(t, org, "POST", "/live", map[string]any{"title": "Second Show"})
+	if r2.Status != 201 || r2.json(t)["host"].(map[string]any)["is_designer"] != false ||
+		e.count(t, `SELECT count(*) FROM live_stream WHERE organiser_id = $1`, org.AccountID) != 2 {
+		t.Fatalf("second organiser show: %d %s", r2.Status, r2.Body)
 	}
 }

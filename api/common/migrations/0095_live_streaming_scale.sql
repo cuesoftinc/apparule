@@ -8,6 +8,10 @@ ALTER TABLE live_stream
   ADD COLUMN playback_kind     text NOT NULL DEFAULT 'hls' CHECK (playback_kind IN ('hls', 'll_hls')),
   ADD COLUMN current_look_id   uuid;
 
+-- Who a creator profile belongs to: a designer, or an organiser whose reels post under their account.
+-- An organiser is not a designer: designer lists, search, suggestions and badges read only 'designer'.
+ALTER TABLE designer_profile ADD COLUMN kind text NOT NULL DEFAULT 'designer' CHECK (kind IN ('designer', 'organiser'));
+
 -- The looks a stream shows, in running order; shop the runway reads this.
 CREATE TABLE live_look (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),

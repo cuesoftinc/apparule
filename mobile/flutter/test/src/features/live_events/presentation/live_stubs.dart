@@ -143,8 +143,8 @@ class StubLive implements LiveRepository {
 
   @override
   Future<LiveStream> goLive({
-    String? eventId,
     required String title,
+    String? eventId,
     String? lookPostId,
     bool allowComments = true,
   }) async {

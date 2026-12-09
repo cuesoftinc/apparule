@@ -166,10 +166,16 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
         ],
       );
     }
+    // A ticketed show waits for a tier; the server never refuses first.
+    final ticketed = _ticketedEvent;
+    final tiersReady =
+        ticketed == null ||
+        (ref.watch(ticketTiersProvider(ticketed.id)).value?.isNotEmpty ??
+            false);
     final start = Button(
       label: l10n.goLiveStart,
       expand: true,
-      onPressed: _ready ? () => unawaited(_goLive()) : null,
+      onPressed: _ready && tiersReady ? () => unawaited(_goLive()) : null,
     );
     final notice = _cameraDenied || _failure != null
         ? AppBannerRow(
@@ -422,7 +428,7 @@ class _TierSummary extends ConsumerWidget {
           if (none)
             Text(
               l10n.goLiveNoTiersYet,
-              style: type.caption.copyWith(color: colors.textSecondary),
+              style: type.caption.copyWith(color: colors.textPrimary),
             ),
           for (final t in tiers ?? const <TicketTier>[])
             Text(

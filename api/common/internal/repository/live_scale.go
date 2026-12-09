@@ -89,8 +89,8 @@ const publicReplayGate = ` AND NOT EXISTS (SELECT 1 FROM live_stream ls WHERE ls
 // EnsureCreatorProfile gives an account the profile its posts are authored
 // under; an organiser's reels are posted under their account this way.
 func EnsureCreatorProfile(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
-	if _, err := tx.Exec(ctx, `INSERT INTO designer_profile (account_id, display_name)
-		SELECT id, display_name FROM account WHERE id = $1 ON CONFLICT (account_id) DO NOTHING`, accountID); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO designer_profile (account_id, display_name, kind)
+		SELECT id, display_name, 'organiser' FROM account WHERE id = $1 ON CONFLICT (account_id) DO NOTHING`, accountID); err != nil {
 		return "", err
 	}
 	var id string
