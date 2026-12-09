@@ -41,9 +41,9 @@ export function PaneHeader({
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(
-            "absolute left-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
+            "absolute start-3 top-[26px] grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text",
             "transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-            "md:static md:-ml-4",
+            "md:static md:-ms-4",
             hideBackOnWide && "min-[880px]:hidden",
           )}
         >

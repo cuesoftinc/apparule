@@ -407,12 +407,12 @@ export class ModelsStore {
   }
 
   enableRole(username: string, role: AccountRole): AccountRole[] {
-    if (role !== "organiser" && role !== "model") {
+    if (!["organiser", "model", "press", "buyer"].includes(role)) {
       throw new MockApiError("validation_failed", "Unknown role", 422);
     }
     const account = this.accountOf(username);
     if (!account) throw new MockApiError("not_found", "Account not found", 404);
-    if (role === "organiser" && account.age_band !== "18_plus") {
+    if (role !== "model" && account.age_band !== "18_plus") {
       if (account.age_band !== undefined) {
         throw new MockApiError(
           "age_band",

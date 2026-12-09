@@ -1,0 +1,153 @@
+// The mock API of press and buyer accounts behaves like the real one.
+import { beforeEach, describe, expect, it } from "vitest";
+import { MockApiError } from "./http";
+import { resetModelsStore } from "./models-store";
+import { resetTradeStore, type TradeStore } from "./trade-store";
+
+let store: TradeStore;
+const actor = "kiki.adeyemi";
+const call = (
+  method: string,
+  path: string,
+  body: Record<string, unknown> = {},
+  as = actor,
+) => store.route(method, path, as, body);
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof MockApiError) return `${e.status} ${e.code}`;
+    throw e;
+  }
+  return "no error";
+};
+
+beforeEach(() => {
+  resetModelsStore();
+  store = resetTradeStore();
+});
+
+describe("press", () => {
+  it("is off until a profile is saved, then carries the role", () => {
+    expect(code(() => call("GET", "me/press-profile"))).toBe(
+      "403 press_required",
+    );
+    expect(code(() => call("PUT", "me/press-profile", { outlet: " " }))).toBe(
+      "422 validation_failed",
+    );
+    const saved = call("PUT", "me/press-profile", { outlet: "Vogue Africa" })!
+      .body as { verification: { status: string } };
+    expect(saved.verification.status).toBe("unverified");
+    expect(call("GET", "me/press-profile")!.status).toBe(200);
+  });
+
+  it("asks for verification once and cancels it when the outlet changes", () => {
+    call("PUT", "me/press-profile", { outlet: "Vogue Africa" });
+    expect(code(() => call("POST", "me/press-profile/verification", {}))).toBe(
+      "422 validation_failed",
+    );
+    call("POST", "me/press-profile/verification", { note: "staff page" });
+    expect(
+      code(() =>
+        call("POST", "me/press-profile/verification", { note: "again" }),
+      ),
+    ).toBe("409 verification_not_open");
+    const changed = call("PUT", "me/press-profile", {
+      outlet: "Another Paper",
+    })!.body as { verification: { status: string } };
+    expect(changed.verification.status).toBe("unverified");
+  });
+
+  it("requests a pass, answers it once and lists it", () => {
+    call("PUT", "me/press-profile", { outlet: "Vogue Africa" });
+    const made = call("POST", "events/ev-1/accreditations", {
+      note: "March issue",
+    })!.body as { id: string; pass_code: string | null };
+    expect(made.pass_code).toBeNull();
+    const approved = call("POST", `accreditations/${made.id}/approve`)!
+      .body as { pass_code: string };
+    expect(approved.pass_code).toMatch(/^PRESS-/);
+    expect(code(() => call("POST", `accreditations/${made.id}/decline`))).toBe(
+      "409 accreditation_not_requested",
+    );
+    expect(
+      (call("GET", "me/accreditations")!.body as { items: unknown[] }).items,
+    ).toHaveLength(1);
+  });
+
+  it("holds early access for verified press", () => {
+    call("PUT", "me/press-profile", { outlet: "Vogue Africa" });
+    expect(code(() => call("GET", "press/replays"))).toBe("403 forbidden");
+  });
+});
+
+describe("buyers and wholesale", () => {
+  it("opens a collection to buyers once the designer turns wholesale on", () => {
+    call("PUT", "me/buyer-profile", {
+      store_name: "Zuri Boutique",
+      store_type: "boutique",
+    });
+    expect(code(() => call("GET", "designers/maker/wholesale"))).toBe(
+      "404 not_found",
+    );
+    call(
+      "PUT",
+      "me/wholesale",
+      { enabled: true, min_order_units: 5, lead_time_days: 21 },
+      "maker",
+    );
+    const view = call("GET", "designers/maker/wholesale")!.body as {
+      prices_locked: boolean;
+    };
+    expect(view.prices_locked).toBe(true);
+  });
+
+  it("runs an inquiry thread between the two parties only", () => {
+    call("PUT", "me/buyer-profile", {
+      store_name: "Zuri Boutique",
+      store_type: "boutique",
+    });
+    call("PUT", "me/wholesale", { enabled: true }, "maker");
+    const made = call("POST", "designers/maker/wholesale-inquiries", {
+      subject: "Line sheet",
+      message: "Minimums?",
+    })!.body as { id: string };
+    expect(
+      code(() => call("GET", `wholesale-inquiries/${made.id}`, {}, "stranger")),
+    ).toBe("404 not_found");
+    expect(
+      code(() =>
+        call("POST", `wholesale-inquiries/${made.id}/messages`, {
+          body: "quote",
+          quote: { min_units: 3 },
+        }),
+      ),
+    ).toBe("403 forbidden");
+    call(
+      "POST",
+      `wholesale-inquiries/${made.id}/messages`,
+      {
+        body: "Five pieces.",
+        quote: {
+          min_units: 5,
+          unit_price_minor: 100,
+          currency: "NGN",
+          lead_time_days: 21,
+        },
+      },
+      "maker",
+    );
+    const thread = call("GET", `wholesale-inquiries/${made.id}`, {}, "maker")!
+      .body as { as: string; messages: unknown[] };
+    expect(thread.as).toBe("designer");
+    expect(thread.messages).toHaveLength(2);
+    call("POST", `wholesale-inquiries/${made.id}/close`);
+    expect(
+      code(() =>
+        call("POST", `wholesale-inquiries/${made.id}/messages`, {
+          body: "more",
+        }),
+      ),
+    ).toBe("409 inquiry_closed");
+  });
+});

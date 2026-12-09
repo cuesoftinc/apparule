@@ -87,7 +87,7 @@ function FrameBody({ children }: { children: ReactNode }) {
           className={clsx(
             // The rows' own 16 px inset bleeds past the content edge, so
             // their icons line up with the page title.
-            "w-full shrink-0 md:-mx-4 md:mt-2 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
+            "w-full shrink-0 md:-mx-4 md:mt-2 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ms-4 min-[880px]:mt-0 min-[880px]:block min-[880px]:w-[320px] min-[880px]:overflow-y-auto lg:w-[360px] xl:w-[400px]",
             index ? "block" : "hidden",
           )}
         >
@@ -106,7 +106,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         <div
           data-testid="settings-pane-slot"
           className={clsx(
-            "min-w-0 flex-1 md:-mx-4 min-[880px]:ml-0 min-[880px]:-mr-4 min-[880px]:overflow-y-auto",
+            "min-w-0 flex-1 md:-mx-4 min-[880px]:ms-0 min-[880px]:-me-4 min-[880px]:overflow-y-auto",
             index ? "hidden min-[880px]:flex" : "flex",
           )}
         >

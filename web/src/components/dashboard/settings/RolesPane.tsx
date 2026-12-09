@@ -4,20 +4,27 @@
 // minor) and Model, each a switch. Turning Model on points to the portfolio.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Camera } from "lucide-react";
+import { CalendarDays, Camera, Newspaper, Store } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { Switch } from "@/components/ui/Switch";
 import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
+import { useT } from "@/i18n/I18nProvider";
 import type { AccountRole } from "@/models/entities/account";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 
-const ICON = { organiser: CalendarDays, model: Camera } as const;
+const ICON = {
+  organiser: CalendarDays,
+  model: Camera,
+  press: Newspaper,
+  buyer: Store,
+} as const;
 const ORDER: AccountRole[] = ["organiser", "model"];
 
 export function RolesPane() {
   const router = useRouter();
+  const t = useT();
   const roles = useRoles();
   const { state } = roles;
 
@@ -71,6 +78,22 @@ export function RolesPane() {
               />
             );
           })}
+          <SettingsRow
+            icon={Newspaper}
+            title={t("rolesPressTitle")}
+            subtitle={roles.isPress ? t("rolesPressOn") : t("rolesPressMeta")}
+            wrapSubtitle
+            href="/dashboard/settings/press"
+            testId="role-row-press"
+          />
+          <SettingsRow
+            icon={Store}
+            title={t("rolesBuyerTitle")}
+            subtitle={roles.isBuyer ? t("rolesBuyerOn") : t("rolesBuyerMeta")}
+            wrapSubtitle
+            href="/dashboard/settings/buyer"
+            testId="role-row-buyer"
+          />
           {roles.isModel ? (
             <p className="px-4 pt-3 text-caption text-text-2">
               <Link

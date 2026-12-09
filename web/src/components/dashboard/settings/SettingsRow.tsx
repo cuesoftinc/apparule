@@ -97,7 +97,7 @@ export function SettingsRow({
     </>
   );
   const classes = clsx(
-    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left",
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start",
     "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     interactive &&
       !disabled &&

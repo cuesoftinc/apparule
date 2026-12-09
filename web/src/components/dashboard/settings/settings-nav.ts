@@ -8,9 +8,12 @@ import {
   Lock,
   MapPin,
   MessageSquare,
+  Newspaper,
   Ruler,
   ShoppingBag,
   Sparkles,
+  Store,
+  Tag,
   User,
   Users,
   type LucideIcon,
@@ -26,6 +29,10 @@ export type SettingsPane =
   | "sharing"
   | "location"
   | "roles"
+  | "press"
+  | "buyer"
+  | "wholesale"
+  | "inquiries"
   | "appearance"
   | "designer"
   | "payout"
@@ -101,6 +108,20 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/roles",
       icon: Users,
     },
+    {
+      pane: "press",
+      title: "Press Account",
+      subtitle: "Accreditation, press kits and early replays",
+      href: "/dashboard/settings/press",
+      icon: Newspaper,
+    },
+    {
+      pane: "buyer",
+      title: "Buyer Account",
+      subtitle: "Wholesale inquiries and line sheets",
+      href: "/dashboard/settings/buyer",
+      icon: Store,
+    },
   ],
 };
 
@@ -145,6 +166,20 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       href: "/dashboard/earnings",
       icon: BarChart3,
     },
+    {
+      pane: "wholesale",
+      title: "Wholesale Settings",
+      subtitle: "What buyers see of your collection",
+      href: "/dashboard/settings/wholesale",
+      icon: Tag,
+    },
+    {
+      pane: "inquiries",
+      title: "Wholesale Inquiries",
+      subtitle: "Your line sheet requests",
+      href: "/dashboard/settings/inquiries",
+      icon: MessageSquare,
+    },
   ],
 };
 
@@ -168,6 +203,10 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "privacy",
     "location",
     "roles",
+    "press",
+    "buyer",
+    "wholesale",
+    "inquiries",
     "appearance",
     "designer",
     "payout",

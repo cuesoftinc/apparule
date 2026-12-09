@@ -72,7 +72,7 @@ export interface ParentConsentLink {
 }
 
 /** What else an account can be besides a shopper (GET /me `roles`). */
-export type AccountRole = "organiser" | "model";
+export type AccountRole = "organiser" | "model" | "press" | "buyer";
 
 export interface Account {
   id: string;
