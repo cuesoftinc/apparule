@@ -39,6 +39,25 @@ var reactions = map[string]bool{"love": true, "fire": true, "clap": true, "laugh
 // maxPhotos is how many photos one message carries.
 const maxPhotos = 10
 
+// checkPhotoIDs refuses, before anything is read or copied, a photo list that
+// is empty, too long, repeats a photo or names something that is not an id.
+func checkPhotoIDs(ids []string) error {
+	if len(ids) == 0 {
+		return invalid("An image message names the image you uploaded")
+	}
+	if len(ids) > maxPhotos {
+		return invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if !validID(id) || seen[id] {
+			return invalid("An image message names each image you uploaded once")
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
 // stagedImage is an uploaded image copied to its place before the message commits.
 type stagedImage struct {
 	ID     string
@@ -139,8 +158,8 @@ func (s *Services) sendOne(ctx context.Context, p *Principal, convID string, in 
 // upload area, copies it to the conversation's folder before any transaction
 // holds a connection (the same two steps as an order's attachment).
 func (s *Services) stageImage(ctx context.Context, p *Principal, convID string, in MessageInput) ([]stagedImage, error) {
-	if len(in.MediaIDs) == 0 {
-		return nil, invalid("An image message names the image you uploaded")
+	if err := checkPhotoIDs(in.MediaIDs); err != nil {
+		return nil, err
 	}
 	var staged []stagedImage
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -480,18 +499,10 @@ func (s *Services) checkContent(ctx context.Context, tx pgx.Tx, p *Principal, c 
 			return nm, invalid("A message is 1 to 1000 characters")
 		}
 	case "image":
-		if len(in.MediaIDs) == 0 {
-			return nm, invalid("An image message names the image you uploaded")
+		if err := checkPhotoIDs(in.MediaIDs); err != nil {
+			return nm, err
 		}
-		if len(in.MediaIDs) > maxPhotos {
-			return nm, invalid(fmt.Sprintf("A message carries at most %d photos", maxPhotos))
-		}
-		seen := map[string]bool{}
 		for _, id := range in.MediaIDs {
-			if !validID(id) || seen[id] {
-				return nm, invalid("An image message names each image you uploaded once")
-			}
-			seen[id] = true
 			a, err := s.attachmentFor(ctx, tx, p, c, id)
 			if err != nil {
 				return nm, err
@@ -735,8 +746,10 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 		if r.ReplyToID != nil && r.DeletedAt == nil {
 			if q, ok := quoted[*r.ReplyToID]; ok {
 				quote := &model.ReplyQuote{ID: q.ID, Kind: q.Kind, Deleted: q.Deleted}
+				// Links are withheld by who wrote the quoted message, not who replies.
+				plain := withhold && (q.SenderID == nil || *q.SenderID != viewer)
 				if !q.Deleted {
-					quote.Preview = quotePreview(q, withhold && !mine)
+					quote.Preview = quotePreview(q, plain)
 				}
 				if q.SenderID != nil && !q.Deleted {
 					peer, ok := peers[*q.SenderID]
@@ -745,7 +758,7 @@ func (s *Services) hydrate(ctx context.Context, tx pgx.Tx, viewer string, withho
 					}
 					if ok {
 						ref := peer.AccountRef
-						if withhold && !mine {
+						if plain {
 							ref = plainRef(ref)
 						}
 						quote.Sender = &ref

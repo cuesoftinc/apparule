@@ -151,3 +151,58 @@ func TestReplyCarriesTheQuotedMessage(t *testing.T) {
 		t.Fatalf("the quote of a deleted message: %v", got)
 	}
 }
+
+func TestPhotoListIsRefusedBeforeAnythingIsCopied(t *testing.T) {
+	c := newChat(t)
+	amara, kiki := c.designer(t, "amara"), c.user(t, "kiki")
+	c.follow(t, kiki, amara)
+	conv := c.open(t, amara, kiki, "hello")
+	ids := c.uploadPhotos(t, amara, conv, 2)
+	copies, inner := 0, c.store.probe
+	c.store.probe = func(op string) {
+		inner(op)
+		if op == "copy" {
+			copies++
+		}
+	}
+	tooMany := make([]string, 10+1)
+	for i := range tooMany {
+		tooMany[i] = ids[0]
+	}
+	distinct := append([]string{}, ids...)
+	for i := 0; len(distinct) <= 10; i++ {
+		distinct = append(distinct, fmt.Sprintf("00000000-0000-4000-8000-%012d", i))
+	}
+	for name, list := range map[string][]string{
+		"eleven photos":  distinct,
+		"a repeated id":  {ids[0], ids[1], ids[0]},
+		"a repeated one": tooMany,
+		"not an id":      {ids[0], "nope"},
+	} {
+		if status, out := c.do(t, amara, "POST", "/conversations/"+conv+"/messages", map[string]any{"kind": "image", "media_ids": list}); status != 422 {
+			t.Fatalf("%s: %d %v", name, status, out)
+		}
+		if copies != 0 {
+			t.Fatalf("%s: %d copies were made before the list was refused", name, copies)
+		}
+	}
+}
+
+func TestAQuoteIsWithheldByItsOwnSender(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka := c.user(t, "kiki"), c.user(t, "nneka")
+	conv := c.open(t, kiki, nneka, "Hello, see https://example.com/pay now")
+	// nneka has not accepted: the request is in her Requests folder. A reply of
+	// her own that quotes the stranger's line must still show it without links.
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO message (conversation_id, sender_id, kind, body, reply_to_id)
+			SELECT $1, $2, 'text', 'noted', id FROM message WHERE conversation_id = $1 AND sender_id = $3`,
+			conv, nneka.AccountID, kiki.AccountID)
+		return err
+	})
+	_, got := c.do(t, nneka, "GET", "/conversations/"+conv+"/messages?limit=1", nil)
+	q, _ := items(t, got)[0]["reply_to"].(map[string]any)
+	if q == nil || strings.Contains(str(q, "preview"), "https://") {
+		t.Fatalf("a stranger's link is live in a quote: %v", got)
+	}
+}
