@@ -156,7 +156,10 @@ class FashionWeekCardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+    // On an iPad the cover fills its pane edge to edge; the phone insets it.
+    padding: EdgeInsets.symmetric(
+      horizontal: LiveLayout.wide(context) ? 0 : AppSpaceTokens.s16,
+    ),
     child: LayoutBuilder(
       builder: (context, box) => FashionWeekCard(
         name: week.name,
@@ -166,6 +169,7 @@ class FashionWeekCardHeader extends StatelessWidget {
         eventsLabel: counts,
         actionLabel: context.l10n.fashionWeeksViewShows,
         onPressed: null,
+        bleed: LiveLayout.wide(context),
         coverHeight: LiveLayout.wide(context)
             ? weekCoverHeight(box.maxWidth)
             : null,
