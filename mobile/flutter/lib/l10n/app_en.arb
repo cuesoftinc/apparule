@@ -660,12 +660,34 @@
   "vaultShareText": "Text message (WhatsApp, SMS)",
   "vaultShareCopied": "Measurements copied",
   "shareSheetTitle": "Share This Outfit",
-  "shareLookTitle": "Share Look",
-  "shareSendInMessage": "Send in Message",
-  "shareReport": "Report",
+  "sendToTitle": "Send To",
+  "sendToSearchHint": "Search people",
+  "sendToDesigner": "Designer",
+  "sendToFollowing": "People You Follow",
+  "sendToNote": "Note",
+  "sendToNoteHint": "Add a note",
+  "sendToSend": "Send",
+  "sendToEmpty": "No accounts match",
+  "sendToLoadFailed": "Couldn’t load people. Try again.",
+  "sendToFailed": "Couldn’t send. Try again.",
+  "sendToRemove": "Remove",
+  "sendToSentOne": "Sent to {name}",
+  "@sendToSentOne": {
+    "description": "Toast after a look is sent to one person (C80).",
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "sendToSentMany": "Sent to {name} and {count, plural, =1{1 other} other{{count} others}}",
+  "@sendToSentMany": {
+    "description": "Toast after a look is sent to several people (C80).",
+    "placeholders": {
+      "name": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
   "shareLinkOnly": "Share Link",
   "shareLinkWithMeasurements": "Share Link + My Measurements",
-  "shareWithMeasurementsHint": "Adding measurements shares your latest tape values as text — handy when asking a tailor to make you this style.",
   "feedShareCopiedWithMeasurements": "Link + measurements copied",
   "manualTemplateTitle": "Choose Your Measurement Set",
   "manualTemplateBody": "Which measurement set fits this profile? Tailors keep different fields for women and men — you can change this later in Settings.",
@@ -2349,6 +2371,10 @@
   "reelsCommentsSend": "Send",
   "@reelsCommentsSend": {
     "description": "Reels comments composer send button."
+  },
+  "chatAttachedRemove": "Remove attached look",
+  "@chatAttachedRemove": {
+    "description": "Chat: removes the look Message Designer attached above the composer (C80)."
   },
   "chatLookUnavailable": "This look is no longer available",
   "@chatLookUnavailable": {
