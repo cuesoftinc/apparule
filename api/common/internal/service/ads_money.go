@@ -583,7 +583,7 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 // settles its ad charge or its order; every other event is acknowledged and
 // ignored.
 func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signature string) error {
-	if !verifyStripeSignature(body, signature, s.Config.Ads.Stripe.WebhookSecret, s.Now()) {
+	if !stripeSigned(s.Config.Ads.Stripe.WebhookSecret, s.Config.Ads.Stripe.ConnectWebhookSecret, body, signature, s.Now()) {
 		return ErrBadSignature
 	}
 	var evt struct {
@@ -611,4 +611,9 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 		return nil
 	}
 	return s.enqueueStripePaid(ctx, &se)
+}
+
+// stripeSigned accepts an event signed by the platform endpoint or the connected-accounts endpoint.
+func stripeSigned(platform, connect string, body []byte, signature string, now time.Time) bool {
+	return verifyStripeSignature(body, signature, platform, now) || verifyStripeSignature(body, signature, connect, now)
 }
