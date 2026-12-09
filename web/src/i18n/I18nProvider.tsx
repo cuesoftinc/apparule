@@ -142,3 +142,9 @@ export function I18nProvider({
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
+
+/** Translates a plain string child by its English text; other nodes pass through. */
+export function useTranslateNode(): (node: ReactNode) => ReactNode {
+  const t = useT();
+  return (node) => (typeof node === "string" ? t(node) : node);
+}

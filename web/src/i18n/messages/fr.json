@@ -1931,5 +1931,11 @@
   "webLanguageSection": "Langue",
   "webLanguageDevice": "Langue de l’appareil",
   "webThemeSection": "Thème",
-  "webMatchDevice": "Suivre votre appareil"
+  "webMatchDevice": "Suivre votre appareil",
+  "webSettings": "Réglages",
+  "webBackToProfile": "Retour au profil",
+  "webPrivacyMeta": "Entraînement des modèles et historique des consentements",
+  "webProfileLocation": "Localisation du profil",
+  "webProfileLocationMeta": "Sert à recommander des stylistes proches",
+  "webCheckConnection": "Vérifiez votre connexion et réessayez."
 }

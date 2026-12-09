@@ -1931,5 +1931,11 @@
   "webLanguageSection": "اللغة",
   "webLanguageDevice": "لغة الجهاز",
   "webThemeSection": "السمة",
-  "webMatchDevice": "مطابقة جهازك"
+  "webMatchDevice": "مطابقة جهازك",
+  "webSettings": "الإعدادات",
+  "webBackToProfile": "العودة إلى الملف الشخصي",
+  "webPrivacyMeta": "تدريب النماذج وسجل الموافقات",
+  "webProfileLocation": "موقع الملف الشخصي",
+  "webProfileLocationMeta": "تُستخدم للتوصية بمصممين قريبين",
+  "webCheckConnection": "تحقق من اتصالك وحاول مرة أخرى."
 }

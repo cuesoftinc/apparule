@@ -108,7 +108,7 @@ export function QueueRows({
               <ChevronRight
                 size={20}
                 aria-hidden
-                className="shrink-0 text-text-2 rtl:rotate-180"
+                className="shrink-0 text-text-2"
               />
             </Link>
           </li>

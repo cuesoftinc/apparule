@@ -20,6 +20,7 @@ import {
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeFilled } from "@/components/icons/HomeFilled";
+import { useTranslateNode } from "@/i18n/I18nProvider";
 
 interface PhoneTab {
   key: string;
@@ -55,6 +56,7 @@ export function PhoneTabBar({
   avatarUrl: string | null;
   name: string;
 }) {
+  const tn = useTranslateNode();
   return (
     <nav
       aria-label="Tabs"
@@ -68,7 +70,7 @@ export function PhoneTabBar({
             key={tab.key}
             href={tab.key === "profile" ? profileHref : tab.href}
             prefetch={false}
-            aria-label={tab.label}
+            aria-label={tn(tab.label) as string}
             aria-current={active ? "page" : undefined}
             data-state={active ? "active" : "default"}
             className={clsx(

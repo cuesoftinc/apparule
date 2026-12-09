@@ -1931,5 +1931,11 @@
   "webLanguageSection": "Idioma",
   "webLanguageDevice": "Idioma do dispositivo",
   "webThemeSection": "Tema",
-  "webMatchDevice": "Igual ao dispositivo"
+  "webMatchDevice": "Igual ao dispositivo",
+  "webSettings": "Definições",
+  "webBackToProfile": "Voltar ao perfil",
+  "webPrivacyMeta": "Treino de modelos e histórico de consentimentos",
+  "webProfileLocation": "Localização do perfil",
+  "webProfileLocationMeta": "Usada para recomendar estilistas próximos",
+  "webCheckConnection": "Verifica a tua ligação e tenta novamente."
 }

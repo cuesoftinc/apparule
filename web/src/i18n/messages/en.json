@@ -1931,5 +1931,11 @@
   "webLanguageSection": "Language",
   "webLanguageDevice": "Device Language",
   "webThemeSection": "Theme",
-  "webMatchDevice": "Match your device"
+  "webMatchDevice": "Match your device",
+  "webSettings": "Settings",
+  "webBackToProfile": "Back to profile",
+  "webPrivacyMeta": "Model training and consent history",
+  "webProfileLocation": "Profile Location",
+  "webProfileLocationMeta": "Used to recommend nearby designers",
+  "webCheckConnection": "Check your connection and try again."
 }

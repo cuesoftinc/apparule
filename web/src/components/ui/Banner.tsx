@@ -6,6 +6,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { useTranslateNode } from "@/i18n/I18nProvider";
 
 export type BannerTone = "info" | "warn" | "error" | "success";
 
@@ -49,6 +50,7 @@ export function Banner({
   className,
 }: BannerProps) {
   const [dismissed, setDismissed] = useState(false);
+  const tn = useTranslateNode();
   if (dismissed) return null;
   const Icon = TONE_ICON[tone];
   return (
@@ -74,7 +76,7 @@ export function Banner({
           tone === "success" && "text-success",
         )}
       />
-      <div className="flex-1">{children}</div>
+      <div className="flex-1">{tn(children)}</div>
       {actionLabel ? (
         <button
           type="button"
@@ -84,7 +86,7 @@ export function Banner({
             TONE_ACTION[tone],
           )}
         >
-          {actionLabel}
+          {actionLabel ? tn(actionLabel) : actionLabel}
         </button>
       ) : null}
       {dismissable ? (

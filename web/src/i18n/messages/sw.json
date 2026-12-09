@@ -1931,5 +1931,11 @@
   "webLanguageSection": "Lugha",
   "webLanguageDevice": "Lugha ya kifaa",
   "webThemeSection": "Mandhari",
-  "webMatchDevice": "Fuata kifaa chako"
+  "webMatchDevice": "Fuata kifaa chako",
+  "webSettings": "Mipangilio",
+  "webBackToProfile": "Rudi kwenye wasifu",
+  "webPrivacyMeta": "Mafunzo ya modeli na historia ya idhini",
+  "webProfileLocation": "Mahali pa wasifu",
+  "webProfileLocationMeta": "Hutumika kupendekeza wabunifu walio karibu",
+  "webCheckConnection": "Angalia muunganisho wako kisha ujaribu tena."
 }

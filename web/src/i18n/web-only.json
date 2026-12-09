@@ -26,5 +26,47 @@
     "pt": "Igual ao dispositivo",
     "sw": "Fuata kifaa chako",
     "ar": "مطابقة جهازك"
+  },
+  "webSettings": {
+    "en": "Settings",
+    "fr": "Réglages",
+    "pt": "Definições",
+    "sw": "Mipangilio",
+    "ar": "الإعدادات"
+  },
+  "webBackToProfile": {
+    "en": "Back to profile",
+    "fr": "Retour au profil",
+    "pt": "Voltar ao perfil",
+    "sw": "Rudi kwenye wasifu",
+    "ar": "العودة إلى الملف الشخصي"
+  },
+  "webPrivacyMeta": {
+    "en": "Model training and consent history",
+    "fr": "Entraînement des modèles et historique des consentements",
+    "pt": "Treino de modelos e histórico de consentimentos",
+    "sw": "Mafunzo ya modeli na historia ya idhini",
+    "ar": "تدريب النماذج وسجل الموافقات"
+  },
+  "webProfileLocation": {
+    "en": "Profile Location",
+    "fr": "Localisation du profil",
+    "pt": "Localização do perfil",
+    "sw": "Mahali pa wasifu",
+    "ar": "موقع الملف الشخصي"
+  },
+  "webProfileLocationMeta": {
+    "en": "Used to recommend nearby designers",
+    "fr": "Sert à recommander des stylistes proches",
+    "pt": "Usada para recomendar estilistas próximos",
+    "sw": "Hutumika kupendekeza wabunifu walio karibu",
+    "ar": "تُستخدم للتوصية بمصممين قريبين"
+  },
+  "webCheckConnection": {
+    "en": "Check your connection and try again.",
+    "fr": "Vérifiez votre connexion et réessayez.",
+    "pt": "Verifica a tua ligação e tenta novamente.",
+    "sw": "Angalia muunganisho wako kisha ujaribu tena.",
+    "ar": "تحقق من اتصالك وحاول مرة أخرى."
   }
 }
