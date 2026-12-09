@@ -14,6 +14,7 @@
     "actor": { "enum": ["customer", "designer", "system", "moderator"] },
     "occurred_at": { "type": "string", "format": "date-time" },
     "quote": { "$ref": "defs.schema.json#/$defs/money" },
+    "shipping": { "$ref": "defs.schema.json#/$defs/money", "description": "The part of the held charge that paid shipping (R48). The designer's fee and payout are worked on the charge without it." },
     "payment": {
       "type": "object",
       "description": "The held charge, present from `paid` onward.",

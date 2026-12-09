@@ -129,6 +129,9 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 	if o.Status != "quoted" || o.QuoteCents == nil {
 		return nil, conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
 	}
+	if o.Payment != nil && o.Payment.State == "pending" {
+		return nil, conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
+	}
 	if from == nil {
 		return nil, conflict("ship_from_missing", "The designer hasn't added a ship-from address yet")
 	}
@@ -170,6 +173,9 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
 		}
+		if o.Payment != nil && o.Payment.State == "pending" {
+			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
+		}
 		if err := repository.QuoteShipment(ctx, tx, o.ID, sh); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
 				return conflict("shipping_locked", "This order's label is already bought")
@@ -196,6 +202,9 @@ func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID 
 	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if o.Status != "quoted" {
 			return conflict("invalid_transition", "Shipping can be chosen while the order is quoted")
+		}
+		if o.Payment != nil && o.Payment.State == "pending" {
+			return conflict("payment_in_progress", "You have started paying this order, so shipping can't change now")
 		}
 		sh, err := repository.GetShipment(ctx, tx, o.ID)
 		if err != nil {
@@ -272,6 +281,10 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 	}
 	if !canTransition(o.Status, "shipped") {
 		return nil, invalidTransition(o.Status, "shipped")
+	}
+	// The label is only bought for the rate the shopper paid for.
+	if o.Payment == nil || o.Payment.State == "pending" || sh.Selected.AmountCents != o.Payment.ShippingCents {
+		return nil, conflict("shipping_mismatch", "The chosen shipping does not match what was paid")
 	}
 	if sh.TrackingNumber != nil { // a label bought on an earlier try
 		return &shipping.Label{Carrier: deref(sh.Carrier), TrackingNumber: *sh.TrackingNumber}, nil

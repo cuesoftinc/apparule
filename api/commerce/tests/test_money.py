@@ -313,8 +313,11 @@ async def test_a_stripe_payout_is_refused_or_waits_for_a_human(contract):
 def test_a_reversed_stripe_transfer_fails_the_payout(contract):
     ref = payout_reference(_delivered()["request_id"])
     msg = {
-        "provider_event_id": "11111111-1111-4111-8111-111111111111", "provider": "stripe", "event": "transfer.reversed",
-        "received_at": "2026-12-09T10:00:00Z", "order": None,
+        "provider_event_id": "11111111-1111-4111-8111-111111111111",
+        "provider": "stripe",
+        "event": "transfer.reversed",
+        "received_at": "2026-12-09T10:00:00Z",
+        "order": None,
         "payload": {"id": "tr_test_1", "reference": ref, "transfer_code": "tr_test_1", "amount": 4_050_000, "currency": "NGN", "status": "reversed"},
     }
     out = settle.decide(msg, FEE)
@@ -516,3 +519,68 @@ async def test_only_the_local_emulator_is_told_whose_account_it_resolves():
         client = Paystack("sk_test", base, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
         await client.resolve_account("0123456789", "058", "Adaeze Okafor")
         assert ("holder" in seen[-1]) is expected
+
+
+# Cross-border shipping (R48): the charge carries shipping, which pays the carrier.
+SHIPPING = 500_000
+
+
+def _with_shipping(msg: dict) -> dict:
+    msg["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    return msg
+
+
+async def test_payout_and_fee_leave_shipping_out(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    out = await Movements(fake.client(), FEE).on_transition(_with_shipping(_delivered()))
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    # 4 500 000 charged: 500 000 shipping, 4 000 000 goods, 10 % fee on the goods.
+    assert out["amount"]["amount"] == 3_600_000 and out["fee"]["amount"] == 400_000
+    assert fake.calls[0][2]["amount"] == 3_600_000
+    ledger = {line["account"]: line["amount"] for line in out["ledger"]}
+    assert ledger == {"escrow": -4_500_000, "designer_payable": 3_600_000, "platform_fee": 400_000, "shipping_payable": SHIPPING}
+    assert sum(ledger.values()) == 0
+
+
+async def test_a_stripe_payout_leaves_shipping_out(contract):
+    msg = _with_shipping(_delivered())
+    msg["payout_recipient"] = {"provider": "stripe", "account_id": "acct_test1"}
+    calls: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(httpx.QueryParams(request.content.decode())))
+        return httpx.Response(200, json={"id": "tr_1"})
+
+    stripe = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    out = await Movements(None, FEE, stripe).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert calls[0]["amount"] == "3600000"
+    assert sum(line["amount"] for line in out["ledger"]) == 0 and out["ledger"][0]["amount"] == -4_500_000
+
+
+async def test_a_refund_returns_the_whole_charge_shipping_included(contract):
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 7})})
+    msg = _with_shipping(_delivered()) | {"to": "refunded", "from": "paid"}
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    assert out["kind"] == "refund_issued" and out["amount"]["amount"] == 4_500_000
+
+
+def test_the_platform_fee_at_settlement_is_a_share_of_the_goods(contract):
+    msg = _event()
+    msg["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    out = settle.decide(msg, FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "charge_settled" and out["amount"]["amount"] == 4_500_000 and out["fee"]["amount"] == 400_000
+
+
+def test_the_contract_carries_shipping_and_refuses_a_negative_amount(contract):
+    from contract import ContractError
+
+    good = _with_shipping(_delivered())
+    contract.validate_data(topics.ORDERS_TRANSITION, good)
+    bad = good | {"shipping": {"amount": -1, "currency": "NGN"}}
+    with pytest.raises(ContractError):
+        contract.validate_data(topics.ORDERS_TRANSITION, bad)
+    event = _event()
+    event["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    contract.validate_data(topics.PROVIDER_EVENT, event)

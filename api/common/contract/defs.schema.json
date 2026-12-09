@@ -143,7 +143,7 @@
       "required": ["account", "amount"],
       "additionalProperties": false,
       "properties": {
-        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund", "ad_escrow", "ad_revenue", "ad_refund", "vat_payable"], "description": "ad_escrow, ad_revenue and ad_refund are the ad accounts (D76)." },
+        "account": { "enum": ["customer_funds", "escrow", "platform_fee", "designer_payable", "refund", "ad_escrow", "ad_revenue", "ad_refund", "vat_payable", "shipping_payable"], "description": "ad_escrow, ad_revenue and ad_refund are the ad accounts (D76); shipping_payable is the carrier share of an order payout (R48)." },
         "amount": { "type": "integer", "description": "Minor units; debit positive, credit negative." }
       }
     }
