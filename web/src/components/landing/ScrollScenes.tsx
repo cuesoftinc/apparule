@@ -54,7 +54,7 @@ import type { SceneId } from "./scenes/scene-math";
  */
 export const SCENES_BLOCK_CLASS =
   "flex flex-col [--sc-stage:calc(100svh_-_var(--landing-nav-h))]";
-const SCENE_VARS = [
+export const SCENE_VARS = [
   "[--sc-pad:16px] [--sc-frac:1] [--sc-hmax:min(451px,max(240px,calc(var(--sc-stage)_-_312px)))]",
   "[--sc-slotw:min(calc((100cqw_-_2_*_var(--sc-pad)_-_2px)_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))]",
   "[--sc-h:calc(var(--sc-slotw)_/_var(--sc-aspect))]",

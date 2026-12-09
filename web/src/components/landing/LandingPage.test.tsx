@@ -57,17 +57,11 @@ import {
   PHONE_WIDTHS,
 } from "./landing-pictures";
 
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
-
 const PUBLIC = join(__dirname, "../../../public/landing");
 
 describe("LandingPage", () => {
   it("renders the frames' sections in order with one h1", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const ids = [...container.querySelectorAll("main > section")].map(
       (s) => s.id,
@@ -85,7 +79,7 @@ describe("LandingPage", () => {
   });
 
   it("the motion layer adds only attributes: every section sits on the ground or the tint band, no progress hairline or glow, and nothing is hidden before script sets the mode", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const sections = [...container.querySelectorAll("main > section")].filter(
       (s) => s.id !== "fashion-weeks",
     );
@@ -113,7 +107,7 @@ describe("LandingPage", () => {
   });
 
   it("every in-page link lands on a section that exists", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const anchors = [
       ...container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
     ]
@@ -126,7 +120,7 @@ describe("LandingPage", () => {
   });
 
   it("carries the footer's three columns and the verbatim legal line", () => {
-    render(<LandingPage today="2026-12-06" />);
+    render(<LandingPage />);
     const footer = screen.getByRole("contentinfo");
     for (const column of FOOTER.columns) {
       const nav = within(footer).getByRole("navigation", {
@@ -151,7 +145,7 @@ describe("LandingPage", () => {
   });
 
   it("shows prices with the symbol, never a currency code (C60)", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(container.textContent).not.toMatch(/\b(NGN|GBP|USD|EUR)\b/);
     for (const look of [...Object.values(LOOKS), ...Object.values(SPONSORED)])
       expect(container.textContent).toContain(look.price);
@@ -159,7 +153,7 @@ describe("LandingPage", () => {
   });
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     // The Runway Walk clip's play button is the one real control until a
     // device carries a recording, whose control is the device's own; the
     // nav's Menu is the nav's own.
@@ -170,7 +164,7 @@ describe("LandingPage", () => {
   });
 
   it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
     expect(
       container.querySelectorAll("svg[data-glyph]").length,
@@ -187,7 +181,7 @@ describe("LandingPage", () => {
   });
 
   it("no element carries two text colours: the role's own colour is the one drawn", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const clashes: string[] = [];
     let read = 0;
     for (const el of container.querySelectorAll("[class]")) {
@@ -203,7 +197,7 @@ describe("LandingPage", () => {
   });
 
   it("renders three scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(SCENES.map((scene) => scene.id)).toEqual([
       "garment",
       "body",
@@ -251,7 +245,7 @@ describe("LandingPage", () => {
   });
 
   it("frames each scene as the site's own card: a rounded picture slot and the text beside it from 744, under it on phones, Scene 2 mirrored", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const block = container.querySelector<HTMLElement>("[data-scenes]")!;
     expect(block.className).toBe(SCENES_BLOCK_CLASS);
     const tracks = container.querySelectorAll("section[data-scene]");
@@ -348,7 +342,7 @@ describe("LandingPage", () => {
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const how = container.querySelector("#how-it-works") as HTMLElement;
     expect(how.querySelectorAll("ol > li")).toHaveLength(5);
     for (const img of how.querySelectorAll("img"))
@@ -358,7 +352,7 @@ describe("LandingPage", () => {
   });
 
   it("Get the App reads header, badges, then the iPhone and the Android, with Page Dots", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const get = container.querySelector("#get-the-app") as HTMLElement;
     const header = get.querySelector("header[data-header='centred']")!;
     const badges = get.querySelector("[data-get-badges]")!;
@@ -537,7 +531,7 @@ describe("landing pictures", () => {
   });
 
   it("the Figma pictures are in the page: no picture file is left unused", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const html = container.innerHTML;
     // the mock Reels and live screens use these outside the landing
     const outside = new Set([

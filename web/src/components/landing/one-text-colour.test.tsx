@@ -17,6 +17,8 @@ import { Marketplace } from "./Marketplace";
 import { SnapRow } from "./SnapRow";
 import { DeviceRow } from "./device/DeviceRow";
 import { RunwayVideo } from "./RunwayVideo";
+import { ReelsRow } from "./ReelsRow";
+import { RunwayEvents } from "./RunwayEvents";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
@@ -79,11 +81,6 @@ import {
   SectionHeader,
 } from "./parts";
 
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@/models/repositories/github-repo")>();
@@ -333,6 +330,8 @@ const PARTS: Record<string, ReactElement> = {
   Hero: <Hero />,
   Marketplace: <Marketplace />,
   HowItWorks: <HowItWorks />,
+  ReelsRow: <ReelsRow />,
+  RunwayEvents: <RunwayEvents />,
   ScrollScenes: <ScrollScenes />,
   ForDesigners: <ForDesigners />,
   Trust: <Trust />,
@@ -345,7 +344,7 @@ const PARTS: Record<string, ReactElement> = {
   CommunitySection: <CommunitySection />,
   FinalCallSection: <FinalCallSection />,
   OpenSourceSections: <OpenSourceSections />,
-  LandingPage: <LandingPage today="2026-12-06" />,
+  LandingPage: <LandingPage />,
   PublicPage: <PublicPage>content</PublicPage>,
   InfoCard: (
     <InfoCard icon="user" title="Title" body="Body">
@@ -411,7 +410,7 @@ describe("every landing part holds one text colour and one background", () => {
 describe("both editions of the landing page", () => {
   it("the commercial edition", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(count(container)).toBeGreaterThan(500);
     expect(doubled(container)).toEqual([]);
   });
@@ -419,7 +418,7 @@ describe("both editions of the landing page", () => {
   it("the open-source edition, with its five extra sections", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     const { container } = render(
-      <LandingPage today="2026-12-06">
+      <LandingPage>
         <OpenSourceSections />
       </LandingPage>,
     );

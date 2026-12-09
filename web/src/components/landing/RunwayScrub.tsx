@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import { RUNWAY_SCENE_CLIP, SCRUB_SMALL_PX, scrubSrc } from "./runway-clips";
+import {
+  RUNWAY_SCENE_CLIP,
+  SCRUB_SMALL_PX,
+  scrubSrc,
+  type RunwayClip,
+} from "./runway-clips";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 
 /** The video's time moves this far (in frames' worth of seconds) before a new seek is asked for. */
@@ -20,12 +25,15 @@ const FOLLOW_S = 0.12;
  * `onFail` when the file cannot be played.
  */
 export function RunwayScrub({
+  clip = RUNWAY_SCENE_CLIP,
   track,
   stage,
   className,
   onFrame,
   onFail,
 }: {
+  /** The walk to scrub; the Runway Walk scene's by default. */
+  clip?: RunwayClip;
   track: RefObject<HTMLElement | null>;
   stage: RefObject<HTMLElement | null>;
   className?: string;
@@ -59,7 +67,7 @@ export function RunwayScrub({
       if (started) return;
       started = true;
       // the whole file is fetched first and played from memory, so a seek never waits on the network
-      fetch(scrubSrc(RUNWAY_SCENE_CLIP, small, webm), { signal: abort.signal })
+      fetch(scrubSrc(clip, small, webm), { signal: abort.signal })
         .then((response) => {
           if (!response.ok) throw new Error(String(response.status));
           return response.blob();
@@ -76,7 +84,7 @@ export function RunwayScrub({
     const duration = () =>
       Number.isFinite(el.duration) && el.duration > 0
         ? el.duration
-        : RUNWAY_SCENE_CLIP.seconds;
+        : clip.seconds;
 
     const tick = (now: number) => {
       raf = 0;
@@ -159,7 +167,7 @@ export function RunwayScrub({
       el.load();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [track, stage]);
+  }, [clip, track, stage]);
 
   return (
     <video
