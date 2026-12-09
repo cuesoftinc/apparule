@@ -1,6 +1,7 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -295,7 +296,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     ref,
     ShareTarget(
       id: reel.id,
-      link: 'https://apparule.cuesoft.io/reels/${reel.id}',
+      link: reelShareLink(reel.id),
       designer: MessagePerson(
         username: reel.designer,
         displayName: reel.displayName,

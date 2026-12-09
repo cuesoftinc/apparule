@@ -18,10 +18,14 @@ class DoubleTapLike extends StatefulWidget {
     required this.liked,
     required this.onLike,
     this.enabled = true,
+    this.onTap,
     super.key,
   });
 
   final Widget child;
+
+  /// A single tap on the picture (opens the post).
+  final VoidCallback? onTap;
   final bool liked;
 
   /// Sets the like; called once per liking double tap.
@@ -86,9 +90,18 @@ class _DoubleTapLikeState extends State<DoubleTapLike> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    if (!widget.enabled) {
+      return widget.onTap == null
+          ? widget.child
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap,
+              child: widget.child,
+            );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
       onDoubleTapDown: (details) => _down = details.localPosition,
       onDoubleTap: _doubleTap,
       child: Stack(
