@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
@@ -31,7 +33,36 @@ const (
 	bodyModelTTL     = time.Hour
 	bodyMeshTimeout  = 150 * time.Second
 	bodyScan         = 20
+	// bodyFitsDay caps the fits one account starts a day; bodyCallsMin the reads of the body a minute; bodyFitsAtOnce the fits that run at once.
+	bodyFitsDay    = 10
+	bodyCallsMin   = 30
+	bodyFitsAtOnce = 2
 )
+
+var bodyFitSlots = make(chan struct{}, bodyFitsAtOnce)
+
+// BodyPrefix is where one customer's body meshes live, so erasing a customer removes them.
+func BodyPrefix(store storage.Store, customerID string) string {
+	return store.Prefix() + "/bodies/" + customerID + "/"
+}
+
+func bodyObject(store storage.Store, customerID, key string) string {
+	return BodyPrefix(store, customerID) + key + ".glb"
+}
+
+// bodyExists reads the store's listing of the exact key, never the object.
+func (s *Services) bodyExists(ctx context.Context, object string) (bool, error) {
+	list, err := s.Store.List(ctx, object)
+	if err != nil {
+		return false, err
+	}
+	for _, o := range list {
+		if o.Key == object {
+			return true, nil
+		}
+	}
+	return false, nil
+}
 
 // bodyGirths are the measurements the fitted body is shaped by (the chest stands for the bust).
 var bodyGirths = map[string]string{"bust": "bust", "chest": "bust", "waist": "waist", "hip": "hip"}
@@ -43,6 +74,9 @@ var bodyFlights singleflight.Group
 // store. status is "no_measurements" until a saved session carries a height
 // and a waist with one other girth.
 func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyModel, error) {
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh", Max: bodyCallsMin, Window: time.Minute}); err != nil {
+		return nil, err
+	}
 	var sessions []*repository.SessionRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
@@ -59,7 +93,7 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		}
 		height := math.Round(*row.InputHeightCM*10) / 10
 		key := bodyKey(height, girths)
-		url, err := s.bodyURL(ctx, key, height, girths)
+		url, err := s.bodyURL(ctx, p, key, height, girths)
 		if err != nil {
 			return nil, err
 		}
@@ -99,26 +133,59 @@ func bodyKey(height float64, girths map[string]float64) string {
 }
 
 // bodyURL signs the measurement set's glb, fitting and storing it first when this set has none.
-func (s *Services) bodyURL(ctx context.Context, key string, height float64, girths map[string]float64) (string, error) {
-	object := s.Store.Prefix() + "/bodies/" + key + ".glb"
-	if _, err := s.Store.Get(ctx, object); err != nil {
-		if !errors.Is(err, storage.ErrMissing) {
-			return "", err
-		}
+func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height float64, girths map[string]float64) (string, error) {
+	object := bodyObject(s.Store, p.SelfCustomerID, key)
+	have, err := s.bodyExists(ctx, object)
+	if err != nil {
+		return "", err
+	}
+	if !have {
 		if s.Mesher == nil {
 			return "", newErr(http.StatusServiceUnavailable, "body_unavailable", "Your 3D body is not available right now")
 		}
-		_, err, _ := bodyFlights.Do(key, func() (any, error) {
+		if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh_day", Max: bodyFitsDay, Window: 24 * time.Hour}); err != nil {
+			return "", err
+		}
+		_, err, _ := bodyFlights.Do(object, func() (any, error) {
+			select {
+			case bodyFitSlots <- struct{}{}:
+				defer func() { <-bodyFitSlots }()
+			default:
+				return nil, rateLimited(10*time.Second, "Your 3D body is being built for others; try again shortly")
+			}
+			fit, cancel := context.WithTimeout(context.WithoutCancel(ctx), bodyMeshTimeout)
+			defer cancel()
 			request, _ := json.Marshal(map[string]any{"height_cm": height, "measurements": girths})
-			glb, err := s.Mesher.BodyMesh(context.WithoutCancel(ctx), request)
+			glb, err := s.Mesher.BodyMesh(fit, request)
 			if err != nil {
 				return nil, err
 			}
-			return nil, s.Store.Put(context.WithoutCancel(ctx), object, glb, "model/gltf-binary")
+			return nil, s.Store.Put(fit, object, glb, "model/gltf-binary")
 		})
+		var apiErr *Error
+		if errors.As(err, &apiErr) {
+			return "", apiErr
+		}
 		if err != nil {
 			return "", newErr(http.StatusBadGateway, "body_unavailable", "Your 3D body could not be built right now")
 		}
 	}
 	return s.Store.SignedURL(ctx, object, bodyModelTTL)
+}
+
+// dropBodyMesh deletes the mesh of a deleted session's measurement set unless a session left to the customer still builds the same body.
+func (s *Services) dropBodyMesh(ctx context.Context, p *Principal, gone *repository.SessionRow, left []*repository.SessionRow) {
+	girths, ok := bodyGirthsOf(gone)
+	if !ok {
+		return
+	}
+	key := bodyKey(math.Round(*gone.InputHeightCM*10)/10, girths)
+	for _, r := range left {
+		if g, ok := bodyGirthsOf(r); ok && bodyKey(math.Round(*r.InputHeightCM*10)/10, g) == key {
+			return
+		}
+	}
+	if err := s.Store.Delete(ctx, bodyObject(s.Store, p.SelfCustomerID, key)); err != nil && !errors.Is(err, storage.ErrMissing) {
+		slog.Warn("body mesh delete failed", "error", err)
+	}
 }

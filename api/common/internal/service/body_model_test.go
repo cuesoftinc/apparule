@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,16 @@ func (m *memStore) Get(_ context.Context, k string) ([]byte, error) {
 	}
 	return nil, storage.ErrMissing
 }
+func (m *memStore) List(_ context.Context, prefix string) ([]storage.Object, error) {
+	var out []storage.Object
+	for k := range m.objects {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, storage.Object{Key: k})
+		}
+	}
+	return out, nil
+}
+func (m *memStore) Delete(_ context.Context, k string) error { delete(m.objects, k); return nil }
 func (m *memStore) Put(_ context.Context, k string, d []byte, _ string) error {
 	m.objects[k] = d
 	return nil
@@ -40,6 +51,8 @@ func (c *countingMesher) BodyMesh(context.Context, []byte) ([]byte, error) {
 	c.calls++
 	return []byte("glb"), c.err
 }
+
+var ada = &Principal{AccountID: "a", SelfCustomerID: "cust-ada"}
 
 func session(height float64, ms ...model.Measurement) *repository.SessionRow {
 	r := &repository.SessionRow{}
@@ -73,7 +86,7 @@ func TestAMeasurementSetIsFittedOnceAndThenServedFromTheStore(t *testing.T) {
 	s := &Services{Store: &memStore{objects: map[string][]byte{}}, Mesher: m}
 	g := map[string]float64{"waist": 70, "hip": 90}
 	for range 3 {
-		url, err := s.bodyURL(context.Background(), bodyKey(170, g), 170, g)
+		url, err := s.bodyURL(context.Background(), ada, bodyKey(170, g), 170, g)
 		if err != nil || url == "" {
 			t.Fatalf("url %q %v", url, err)
 		}
@@ -87,9 +100,59 @@ func TestAFailedFitIsABadGatewayAndStoresNothing(t *testing.T) {
 	st := &memStore{objects: map[string][]byte{}}
 	s := &Services{Store: st, Mesher: &countingMesher{err: errors.New("down")}}
 	g := map[string]float64{"waist": 70, "hip": 90}
-	_, err := s.bodyURL(context.Background(), "k", 170, g)
+	_, err := s.bodyURL(context.Background(), ada, "k", 170, g)
 	var e *Error
 	if !errors.As(err, &e) || e.Status != 502 || len(st.objects) != 0 {
 		t.Fatalf("err %v objects %v", err, st.objects)
+	}
+}
+
+func TestAMeshLivesUnderItsCustomerAndNeverUnderAnother(t *testing.T) {
+	st := &memStore{objects: map[string][]byte{}}
+	s := &Services{Store: st, Mesher: &countingMesher{}}
+	g := map[string]float64{"waist": 70, "hip": 90}
+	bob := &Principal{AccountID: "b", SelfCustomerID: "cust-bob"}
+	for _, p := range []*Principal{ada, bob} {
+		if _, err := s.bodyURL(context.Background(), p, "k", 170, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok := st.objects["p/bodies/cust-ada/k.glb"]; !ok || len(st.objects) != 2 {
+		t.Fatalf("objects %v", st.objects)
+	}
+}
+
+func TestOnlyTwoFitsRunAtOnce(t *testing.T) {
+	st := &memStore{objects: map[string][]byte{}}
+	s := &Services{Store: st, Mesher: &countingMesher{}}
+	for range bodyFitsAtOnce {
+		bodyFitSlots <- struct{}{}
+	}
+	defer func() {
+		for range bodyFitsAtOnce {
+			<-bodyFitSlots
+		}
+	}()
+	_, err := s.bodyURL(context.Background(), ada, "busy", 170, map[string]float64{"waist": 70, "hip": 90})
+	var e *Error
+	if !errors.As(err, &e) || e.Status != 429 || len(st.objects) != 0 {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestDeletingASessionKeepsTheMeshWhileAnotherSessionBuildsTheSameBody(t *testing.T) {
+	st := &memStore{objects: map[string][]byte{}}
+	s := &Services{Store: st}
+	ms := []model.Measurement{{Name: "waist", ValueCM: 70}, {Name: "hip", ValueCM: 90}}
+	key := bodyKey(170, map[string]float64{"waist": 70, "hip": 90})
+	object := bodyObject(st, "cust-ada", key)
+	st.objects[object] = []byte("glb")
+	s.dropBodyMesh(context.Background(), ada, session(170, ms...), []*repository.SessionRow{session(170, ms...)})
+	if _, ok := st.objects[object]; !ok {
+		t.Fatal("the mesh went while a session still needs it")
+	}
+	s.dropBodyMesh(context.Background(), ada, session(170, ms...), nil)
+	if len(st.objects) != 0 {
+		t.Fatalf("left %v", st.objects)
 	}
 }
