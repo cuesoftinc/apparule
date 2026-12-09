@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import clsx from "clsx";
 import {
   RUNWAY_SCENE_CLIP,
   SCRUB_SMALL_PX,
@@ -179,7 +180,7 @@ export function RunwayScrub({
       aria-hidden="true"
       tabIndex={-1}
       data-scene-video=""
-      className={className}
+      className={clsx("no-native-controls", className)}
     />
   );
 }

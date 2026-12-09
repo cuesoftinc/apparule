@@ -225,7 +225,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
         disablePictureInPicture
         disableRemotePlayback
         controlsList="nodownload nofullscreen noremoteplayback"
-        className="pointer-events-none absolute inset-0 size-full object-cover"
+        className="no-native-controls pointer-events-none absolute inset-0 size-full object-cover"
         onLoadedMetadata={(event) => {
           const video = event.currentTarget;
           if (Number.isFinite(video.duration) && video.duration > 0) {

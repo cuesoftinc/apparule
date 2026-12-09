@@ -420,3 +420,17 @@
 [data-state="active"] input[inputmode="decimal"] {
   color: var(--ap-accent-text);
 }
+
+/* A decorative video never shows the browser's own controls or start button,
+   with or without script: the clip is scrubbed by scroll or started by the
+   page's own control, never by the browser's. */
+@utility no-native-controls {
+  &::-webkit-media-controls,
+  &::-webkit-media-controls-enclosure,
+  &::-webkit-media-controls-panel,
+  &::-webkit-media-controls-overlay-play-button,
+  &::-webkit-media-controls-start-playback-button {
+    display: none !important;
+    -webkit-appearance: none;
+  }
+}
