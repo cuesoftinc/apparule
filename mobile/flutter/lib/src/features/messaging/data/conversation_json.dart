@@ -103,6 +103,45 @@ Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
   );
 }
 
+/// One order-thread message as the domain message: text and/or photos in
+/// order, and the quote when it replies. [me] marks the person's own.
+Message threadMessageFromJson(
+  Map<String, dynamic> json, {
+  required AccountRef me,
+}) {
+  final photos = <String>[
+    for (final a in listOf(json['attachments']))
+      if (a['url'] is String) a['url'] as String,
+  ];
+  if (photos.isEmpty && json['image_url'] is String) {
+    photos.add(json['image_url'] as String);
+  }
+  final quote = mapOf(json['reply_to']);
+  final quoteSender = mapOf(quote['sender']);
+  final body = json['body'] as String? ?? '';
+  final mine = json['author_id'] == me.id;
+  return Message(
+    id: json['id'] as String,
+    author: mine ? me.username : json['author_id'] as String,
+    kind: photos.isEmpty ? MessageKind.text : MessageKind.photo,
+    at: timeOf(json['created_at']),
+    text: photos.isNotEmpty && body.isEmpty ? null : body,
+    photos: photos,
+    quote: quote.isEmpty
+        ? null
+        : MessageQuote(
+            id: quote['id'] as String,
+            author:
+                quoteSender['display_name'] as String? ??
+                quoteSender['username'] as String? ??
+                '',
+            preview: quote['preview'] as String? ?? '',
+            deleted: quote['deleted'] == true,
+          ),
+    mine: mine,
+  );
+}
+
 String _price(Map<String, dynamic> price) => formatMoney(
   (price['amount_minor']! as num).toInt(),
   currency: price['currency']! as String,

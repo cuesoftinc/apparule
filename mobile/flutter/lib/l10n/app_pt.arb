@@ -720,6 +720,7 @@
   "connectActionSetUp": "Configurar pagamentos",
   "connectActionContinue": "Continuar configuração",
   "connectActionUpdate": "Atualizar dados",
+  "connectActionDashboard": "Abrir o painel da Stripe",
   "connectDone": "Concluído",
   "connectOpenError": "Não foi possível abrir a Stripe. Tenta novamente.",
   "connectStatusErrorTitle": "Não foi possível carregar o estado dos teus pagamentos",

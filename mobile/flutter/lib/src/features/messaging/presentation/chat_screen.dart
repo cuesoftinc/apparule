@@ -731,26 +731,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       controller: _controller,
       onSend: _send,
       composerFocus: _focus,
-      onCamera: order || !thread.canSend
-          ? null
-          : () => unawaited(_fromCamera()),
-      showCamera: !order && thread.canSend,
-      onLibrary: order || !thread.canSend
-          ? null
-          : () => unawaited(_fromLibrary()),
+      onCamera: !thread.canSend ? null : () => unawaited(_fromCamera()),
+      showCamera: thread.canSend,
+      onLibrary: !thread.canSend ? null : () => unawaited(_fromLibrary()),
       hasAttachment: _staged.isNotEmpty,
-      onReply: order
-          ? null
-          : (id) {
-              final m = all.where((m) => m.id == id).firstOrNull;
-              if (m != null &&
-                  m.state != MessageState.sending &&
-                  m.kind != MessageKind.system &&
-                  m.kind != MessageKind.deleted &&
-                  !m.id.startsWith('pending-')) {
-                _replyTo_(m);
-              }
-            },
+      onReply: (id) {
+        final m = all.where((m) => m.id == id).firstOrNull;
+        if (m != null &&
+            m.state != MessageState.sending &&
+            m.kind != MessageKind.system &&
+            m.kind != MessageKind.deleted &&
+            m.kind != MessageKind.orderCard &&
+            !m.id.startsWith('pending-')) {
+          _replyTo_(m);
+        }
+      },
       onRetry: (id) => unawaited(_retry(id)),
       deliveryLabels: <ui.MessageDelivery, String>{
         ui.MessageDelivery.sending: l10n.chatSending,

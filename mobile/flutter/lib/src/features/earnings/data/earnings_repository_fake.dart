@@ -210,6 +210,12 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   }
 
   @override
+  Future<Uri> connectDashboardLink() async {
+    maybeFailNext();
+    return Uri.parse('https://connect.stripe.test/express');
+  }
+
+  @override
   Future<BankResolution> resolveBank(
     String bankCode,
     String accountNumber,

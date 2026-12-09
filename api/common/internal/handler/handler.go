@@ -412,7 +412,13 @@ func (h *Handlers) AskForReview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) StartAttachment(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"))
+	var in struct {
+		Count int `json:"count"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.StartAttachment(r.Context(), principal(r), r.PathValue("id"), in.Count)
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
@@ -545,14 +551,11 @@ func (h *Handlers) Messages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) AddMessage(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Body     string  `json:"body"`
-		ImageURL *string `json:"image_url"`
-	}
+	var in service.ThreadInput
 	if !decode(w, r, &in) {
 		return
 	}
-	m, err := h.S.AddMessage(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ImageURL)
+	m, err := h.S.AddMessage(r.Context(), principal(r), r.PathValue("id"), in)
 	h.respond(w, r, http.StatusCreated, m, err)
 }
 
@@ -584,6 +587,13 @@ func (h *Handlers) StartConnectOnboarding(w http.ResponseWriter, r *http.Request
 		}
 	}
 	out, err := h.S.StartConnectOnboarding(r.Context(), principal(r), in.ReturnURL, in.RefreshURL)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// ConnectDashboard is POST /designer/payout-account/connect/dashboard: a
+// one-time link into the designer's Stripe Express dashboard.
+func (h *Handlers) ConnectDashboard(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.ConnectDashboardLink(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

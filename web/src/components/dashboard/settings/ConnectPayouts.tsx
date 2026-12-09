@@ -51,6 +51,7 @@ export function ConnectPayouts({ country }: { country: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ phase: "loading" });
   const [starting, setStarting] = useState(false);
+  const [openingDashboard, setOpeningDashboard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refreshed = useRef(false);
 
@@ -78,6 +79,20 @@ export function ConnectPayouts({ country }: { country: string }) {
         e instanceof ApiError ? e.message : "Couldn't open Stripe. Try again.",
       );
       setStarting(false);
+    }
+  }, []);
+
+  const openDashboard = useCallback(async () => {
+    setOpeningDashboard(true);
+    setError(null);
+    try {
+      const link = await designerRepo.connectDashboard();
+      window.location.assign(link.url);
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "Couldn't open Stripe. Try again.",
+      );
+      setOpeningDashboard(false);
     }
   }, []);
 
@@ -165,6 +180,16 @@ export function ConnectPayouts({ country }: { country: string }) {
           {t("Done")}
         </Button>
       )}
+      {connect.state !== "none" ? (
+        <Button
+          kind="quiet"
+          loading={openingDashboard}
+          onClick={() => void openDashboard()}
+          className="w-full"
+        >
+          {t("Open Stripe Dashboard")}
+        </Button>
+      ) : null}
     </div>
   );
 }

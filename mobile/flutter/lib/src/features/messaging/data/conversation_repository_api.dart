@@ -142,17 +142,7 @@ class ConversationRepositoryApi implements ConversationRepository {
   Future<ConversationThread> _orderThread(String id, AccountRef me) async {
     final raw = await fetchAll(_dio, '/api/v1/requests/$id/messages');
     final messages = <Message>[
-      for (final json in raw)
-        Message(
-          id: json['id'] as String,
-          author: json['author_id'] == me.id
-              ? me.username
-              : json['author_id'] as String,
-          kind: MessageKind.text,
-          at: timeOf(json['created_at']),
-          text: json['body'] as String? ?? '',
-          mine: json['author_id'] == me.id,
-        ),
+      for (final json in raw) threadMessageFromJson(json, me: me),
     ]..sort((a, b) => a.at.compareTo(b.at));
     final last = messages.isEmpty ? null : messages.last;
     return ConversationThread(
@@ -218,17 +208,9 @@ class ConversationRepositoryApi implements ConversationRepository {
     if (_orderThreads.contains(conversationId)) {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/requests/$conversationId/messages',
-        data: <String, Object?>{'body': text},
+        data: <String, Object?>{'body': text, 'reply_to_id': ?replyToId},
       );
-      final json = response.data!;
-      return Message(
-        id: json['id'] as String,
-        author: me.username,
-        kind: MessageKind.text,
-        at: timeOf(json['created_at']),
-        text: json['body'] as String? ?? text,
-        mine: true,
-      );
+      return threadMessageFromJson(response.data!, me: me);
     }
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/conversations/$conversationId/messages',
@@ -250,11 +232,25 @@ class ConversationRepositoryApi implements ConversationRepository {
   }) async {
     final me = await _viewer.me();
     return mapApiErrors(() async {
+      final order = _orderThreads.contains(conversationId);
       final ids = await _uploader.uploadAll(
         <UploadSource>[for (final path in paths) UploadSource(path)],
-        ticketPath: '/api/v1/conversations/$conversationId/attachments/tickets',
+        ticketPath: order
+            ? '/api/v1/requests/$conversationId/attachments/tickets'
+            : '/api/v1/conversations/$conversationId/attachments/tickets',
       );
       final caption = text?.trim() ?? '';
+      if (order) {
+        final posted = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/requests/$conversationId/messages',
+          data: <String, Object?>{
+            'media_ids': ids,
+            if (caption.isNotEmpty) 'body': caption,
+            'reply_to_id': ?replyToId,
+          },
+        );
+        return threadMessageFromJson(posted.data!, me: me);
+      }
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/conversations/$conversationId/messages',
         data: <String, Object?>{

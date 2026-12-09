@@ -719,6 +719,7 @@
   "connectActionSetUp": "Configurer les versements",
   "connectActionContinue": "Poursuivre la configuration",
   "connectActionUpdate": "Mettre à jour les informations",
+  "connectActionDashboard": "Ouvrir le tableau de bord Stripe",
   "connectDone": "Terminé",
   "connectOpenError": "Impossible d’ouvrir Stripe. Réessayez.",
   "connectStatusErrorTitle": "Impossible de charger l’état de vos versements",

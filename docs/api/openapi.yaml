@@ -474,11 +474,11 @@ paths:
   /api/v1/requests/{id}/dispute:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/messages:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message (<=1000 chars); image_url names an attachment uploaded through /attachments/tickets", requestBody: { content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] } } } } } }, responses: { "201": { description: Message } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message } } }
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: Thread, responses: { "200": { description: Page } } }
 
   /api/v1/requests/{id}/attachments/tickets:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Reserve a thread attachment upload (parties only), responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Reserve thread photo uploads (parties only): body {count} 1 to 10, default 1", responses: { "201": { description: Media batch with an upload ticket }, "429": { description: "rate_limited | uploads_paused (five refusals in an hour pause uploads for an hour; Retry-After)" } } }
   /api/v1/media/tickets:
     post:
       tags: ["social", "stories", "reels"]
@@ -529,6 +529,16 @@ paths:
         "422": { description: "payout_country_missing | payout_route_not_stripe (details.route is paystack or none) | validation_failed (a return address off the web app)" }
         "502": { description: "provider_unavailable: Stripe could not be reached" }
         "503": { description: "payouts_unavailable: Stripe is not switched on (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)" }
+  /api/v1/designer/payout-account/connect/dashboard:
+    post:
+      tags: [designer]
+      summary: "A one-time link into the designer's Stripe Express dashboard (balance, payouts, bank details); needs an account from the connect call above"
+      responses:
+        "200": { description: "One-time dashboard link", content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string, format: uri } } } } } }
+        "403": { description: "designer_profile_required | payouts_unavailable (the store review account)" }
+        "409": { description: "connect_not_started (no account yet) | dashboard_unavailable (Stripe will not issue one until onboarding is done)" }
+        "502": { description: "provider_unavailable: Stripe could not be reached" }
+        "503": { description: "payouts_unavailable: Stripe is not switched on" }
   /api/v1/designer/payout-account/resolve:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:

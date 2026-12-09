@@ -1255,6 +1255,54 @@ describe("notification prefs + moderation gate + thread auto-reply", () => {
     );
   });
 
+  it("an order thread message carries photos and replies to one of the same thread", () => {
+    const a = store.uploadMedia("aGk=", "image/jpeg");
+    const b = store.uploadMedia("aGk=", "image/jpeg");
+    const first = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "See",
+      null,
+      {
+        mediaIds: [a.id, b.id],
+      },
+    );
+    expect(first.attachments?.map((p) => p.id)).toEqual([a.id, b.id]);
+    expect(first.image_url).toBe(a.url);
+    // Photos alone, each once, at most ten, and only ones that were uploaded.
+    expect(
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [b.id],
+      }).body,
+    ).toBe("");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null, {
+        mediaIds: [a.id, a.id],
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "", null),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+    const reply = store.addMessage(
+      "req-apr-1042",
+      "kiki.adeyemi",
+      "Thanks",
+      null,
+      { replyToId: first.id },
+    );
+    expect(reply.reply_to).toMatchObject({
+      id: first.id,
+      kind: "image",
+      preview: "See",
+    });
+    expect(reply.reply_to?.sender?.username).toBe("kiki.adeyemi");
+    expect(() =>
+      store.addMessage("req-apr-1042", "kiki.adeyemi", "x", null, {
+        replyToId: "msg-elsewhere",
+      }),
+    ).toThrow(expect.objectContaining({ status: 422 }));
+  });
+
   it("exports data + flags deletion_pending", () => {
     const exported = store.exportData("kiki.adeyemi");
     expect(exported.sessions).toBeTruthy();

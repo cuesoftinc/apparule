@@ -1731,6 +1731,10 @@
   "@connectActionUpdate": {
     "description": "Stripe Connect button when Stripe needs more information."
   },
+  "connectActionDashboard": "Open Stripe Dashboard",
+  "@connectActionDashboard": {
+    "description": "Stripe Connect button that opens the designer's Stripe Express dashboard."
+  },
   "connectDone": "Done",
   "@connectDone": {
     "description": "Stripe Connect payouts, the button once the account is active."

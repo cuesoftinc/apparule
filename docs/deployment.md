@@ -237,6 +237,17 @@ or, when either is unset, 503.
   path. A broken release is rolled back before any forward fix.
 - Web env: `API_URL` and `UPLOADS_URL` are server-side and read per request.
 
+### 4.1 Stripe Connect payouts
+
+Designers outside Paystack's countries are paid by Stripe Connect Express (`api/common` `internal/service/connect.go`; countries in `internal/payroute/payroute.go`).
+
+- **Countries.** The list is Stripe's own for a US platform (the `get-requirement-selections-for-platform-country` endpoint behind <https://docs.stripe.com/connect/required-verification-information>, read 9 Dec 2026): every country whose Express accounts can request `transfers` under the recipient service agreement, plus the US and Gibraltar under the full agreement. Nigeria is Paystack's and is never in it. Re-read the endpoint when Stripe adds countries and update `payroute.go`.
+- **Agreement.** `STRIPE_CONNECT_RECIPIENT_AGREEMENT=true` is required in production: a US platform pays accounts abroad only under the recipient agreement. The US and Gibraltar accounts are opened under the full agreement whatever the flag says.
+- **Payouts on.** `account.updated` (and the studio's own read when a designer comes back from onboarding) stores the state; the first time it becomes `active` the designer gets a `payout_ready` notification in the app, a push, and an email (commerce `notify`, `EMAILED`). The Payouts switch in notification settings gates it.
+- **Dashboard.** `POST /designer/payout-account/connect/dashboard` returns a one-time Express dashboard link; `409 connect_not_started` before an account exists, `409 dashboard_unavailable` while Stripe will not issue one (onboarding unfinished).
+- **Account deletion.** The daily retention sweep closes the designer's Stripe account before it purges the Apparule account (after the 30-day grace, with no order or payout in flight): an empty account is deleted (`DELETE /v1/accounts/{id}`), one Stripe will not delete is rejected (`reason=other`), and one that holds funds is let go (the reference is dropped and Stripe pays the balance out to the designer's bank on its own schedule). If Stripe cannot be reached the account stays pending, the sweep reports `accounts wait on their Stripe account closing`, and the next run retries. Counts: `connect_deleted`, `connect_rejected`, `connect_detached`, `connect_absent`, `connect_held`.
+- **Shared Stripe account.** Cueprise uses the same Stripe account, so deleting or rejecting a connected account touches only the account whose id Apparule stored; never run a bulk close from the Stripe dashboard on accounts whose `metadata[designer_id]` is missing.
+
 ## 5. Self-host
 
 `make up` runs the whole stack on compose (system-design.md §10.2):

@@ -313,10 +313,26 @@ describe("ChatPane", () => {
     await userEvent.click(
       screen.getAllByRole("button", { name: "Message options" })[0]!,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    // The menu's Reply is the last: each bubble also carries its own Reply control.
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Reply" }).at(-1)!,
+    );
     expect(screen.getByTestId("reply-chip")).toHaveTextContent(
       "Replying to Nneka Obi",
     );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "Yes{Enter}",
+    );
+    expect(c.send).toHaveBeenCalledWith("Yes", "1", []);
+  });
+
+  it("each bubble has a Reply control that quotes it, for the keyboard", async () => {
+    const c = show();
+    const first = screen.getAllByRole("button", { name: "Reply" })[0]!;
+    first.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByTestId("reply-chip")).toBeInTheDocument();
     await userEvent.type(
       screen.getByRole("textbox", { name: "Message" }),
       "Yes{Enter}",

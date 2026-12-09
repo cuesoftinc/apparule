@@ -720,6 +720,7 @@
   "connectActionSetUp": "Sanidi malipo",
   "connectActionContinue": "Endelea kusanidi",
   "connectActionUpdate": "Sasisha maelezo",
+  "connectActionDashboard": "Fungua dashibodi ya Stripe",
   "connectDone": "Imekamilika",
   "connectOpenError": "Stripe imeshindwa kufunguliwa. Jaribu tena.",
   "connectStatusErrorTitle": "Hali ya malipo yako imeshindwa kupakiwa",

@@ -56,6 +56,16 @@ async def test_push_reads_push_text_and_the_email_keeps_the_amount():
     assert brevo.sent == [("tolu@example.com", "Apparule", "NGN 8,400 of unspent budget was refunded for Lace")]
 
 
+async def test_payouts_on_is_pushed_and_emailed_without_an_amount():
+    fcm, brevo = FakeFCM(), FakeBrevo()
+    msg = _msg(kind="payout_ready", ref={"kind": "account", "id": "a1"}, text="Payouts are on. Your earnings will now be paid to your Stripe account.")
+    msg.pop("money")
+    msg["recipient"]["email"] = "tolu@example.com"
+    await Notifier(fcm, brevo).deliver(msg)
+    assert fcm.sent[0]["title"] == "Payouts are on" and fcm.sent[0]["data"]["ref_kind"] == "account"
+    assert brevo.sent == [("tolu@example.com", "Payouts are on", msg["text"])]
+
+
 async def test_capture_results_go_silent_and_without_email():
     fcm, brevo = FakeFCM(), FakeBrevo()
     msg = _msg(kind="capture_result", ref={"kind": "session", "id": "s1"})

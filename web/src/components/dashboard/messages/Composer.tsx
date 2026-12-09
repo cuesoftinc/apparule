@@ -23,6 +23,8 @@ export interface ComposerProps {
   replyingTo?: { name: string; preview: string } | null;
   onCancelReply?: () => void;
   autoFocus?: boolean;
+  /** The field's accessible name; "Message" when not given. */
+  label?: string;
 }
 
 export function Composer({
@@ -32,6 +34,7 @@ export function Composer({
   replyingTo,
   onCancelReply,
   autoFocus = false,
+  label,
 }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState("");
@@ -181,7 +184,7 @@ export function Composer({
           disabled={locked}
           maxLength={1000}
           autoFocus={autoFocus}
-          aria-label={t("Message")}
+          aria-label={label ?? t("Message")}
           placeholder={lockedReason ?? t("Message")}
           className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed"
         />
