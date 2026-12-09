@@ -2,7 +2,7 @@
 // Send posts the look as a card in a chat, and the link rows, Report and More
 // sit below for outside apps.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post, Recipient } from "@/models";
 import { ToastProvider } from "../toast-context";
@@ -98,8 +98,10 @@ describe("pinDesigner", () => {
 describe("Send To", () => {
   it("pins the designer under Designer, then People You Follow", async () => {
     show();
-    const rows = await screen.findAllByTestId("share-person");
-    expect(rows).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("share-person")).toHaveLength(2),
+    );
+    const rows = screen.getAllByTestId("share-person");
     expect(screen.getByText("Designer", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText("People You Follow")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Designer")).toBeInTheDocument();
