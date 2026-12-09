@@ -6,7 +6,7 @@ set +x
 FLUTTER=${FLUTTER:-flutter}
 DART=${DART:-dart}
 ENV_FILE=${ENV_FILE:-env/prod.json}
-STORE_API_URL=${STORE_API_URL:-https://apparule.cuesoft.io}
+STORE_API_URL=${STORE_API_URL:-https://staging-api.apparule.com}
 APPLE_TEAM_ID=${APPLE_TEAM_ID:-NRV8VYHXC8}
 # shellcheck disable=SC2034
 PACKAGE_NAME=io.cuesoft.apparule

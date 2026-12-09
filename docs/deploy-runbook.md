@@ -446,18 +446,18 @@ Never set in cloud: `STORAGE_ENDPOINT` and the `STORAGE_*_KEY`s (those are
 for self-host).
 
 **Paystack:** in the dashboard, set the webhook URL to
-`https://apparule-api-common-<project-number>.us-central1.run.app/webhooks/payments`, and use test keys until
+`https://staging-api.apparule.com/webhooks/payments` (production: `https://api.apparule.com/webhooks/payments`), and use test keys until
 the money flow has run end to end on the sandbox.
 
 **Website (App Hosting, `web/`):**
 
-| Variable                | Available at | Value                                                                |
-| ----------------------- | ------------ | -------------------------------------------------------------------- |
-| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                         |
-| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com    |
-| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own |
-| `API_URL`               | runtime      | the common URL (`https://…run.app`)                                  |
-| `UPLOADS_URL`           | runtime      | the uploads URL                                                      |
+| Variable                | Available at | Value                                                                          |
+| ----------------------- | ------------ | ------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_TEST_MODE` | build        | `true` until §9, then remove                                                   |
+| `NEXT_PUBLIC_EDITION`   | build        | `open-source` on apparule.cuesoft.io; leave unset on apparule.com              |
+| `NEXT_PUBLIC_SITE_URL`  | build        | leave unset: the edition's own host; a self-hosted site sets its own           |
+| `API_URL`               | runtime      | the API host: `https://staging-api.apparule.com` or `https://api.apparule.com` |
+| `UPLOADS_URL`           | runtime      | the uploads URL                                                                |
 
 `web/apphosting.yaml` caps `runConfig.maxInstances` at 20 and keeps `minInstances` at 0: without it App Hosting asks Cloud Run
 for 100 instances, which Cloud Run refuses (it admits at most 20 vCPU per service in the region), and a rollout
@@ -488,6 +488,7 @@ repository `cuesoft` that the deploy account may write to: each release copies i
 | `apparule-api-moderation`   | service | `apparule-moderation`   | 8084 | **1**–2   | 2 / 2 GiB, startup probe ≥ 60 s                | request-based  | all · **authenticated only** (invoker: `apparule-uploads`)                                                          |
 
 Every service has the URL `https://<service>-<project-number>.us-central1.run.app`.
+`apparule-api-common` also answers on `https://staging-api.apparule.com` (staging) and `https://api.apparule.com` (production), the hosts the Stripe webhooks and the mobile app call; they are Cloud Run domain mappings and Cloudflare records in `cuesoft-iac`, DNS only so `TRUSTED_PROXY_HOPS=1` still reads the caller. Internal audiences and `WAKE_*` stay on the `run.app` URLs.
 Cloud Scheduler POSTs `/internal/jobs/<name>` on `apparule-api-common` for
 `captures`, `orders`, `reconcile` and `retention` (`17 3 * * *`), with an OIDC
 token from `scheduler-invoker` whose audience is the common URL; the jobs are
