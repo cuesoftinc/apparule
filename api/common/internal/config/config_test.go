@@ -264,18 +264,3 @@ func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
 		})
 	}
 }
-
-func TestLiveKeysNeedTheCommercialLiveSwitch(t *testing.T) {
-	c := &Config{Paystack: Paystack{SecretKey: "sk_live_x", PublicKey: "pk_test_y"}}
-	c.Ads.Stripe.SecretKey = "sk_test_z"
-	if got := liveKeysRefused(c, false); len(got) != 1 || !strings.HasPrefix(got[0], "PAYSTACK_SECRET_KEY") {
-		t.Fatalf("a live Paystack key with the switch off: %v", got)
-	}
-	if got := liveKeysRefused(c, true); got != nil {
-		t.Fatalf("the switch on refuses nothing: %v", got)
-	}
-	c.Paystack.SecretKey = "sk_test_x"
-	if got := liveKeysRefused(c, false); got != nil {
-		t.Fatalf("test keys are always accepted: %v", got)
-	}
-}

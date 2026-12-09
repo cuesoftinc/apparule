@@ -28,8 +28,6 @@ func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.
 	}
 	if ch.Provider == "paystack" {
 		body.PublicKey = s.Config.Paystack.PublicKey
-	} else {
-		body.PublicKey = s.Config.Ads.StripePublicKey
 	}
 	return body
 }

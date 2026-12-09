@@ -160,7 +160,6 @@ services:
       PAYMENT_VERIFICATION_BATCH_SIZE: ${PAYMENT_VERIFICATION_BATCH_SIZE:-25}
       # Ads (flows/ads.md): the currencies Paystack takes (the rest are Stripe's), Stripe's key once the owner has one, and the text policy.
       PAYSTACK_CURRENCIES: ${PAYSTACK_CURRENCIES:-NGN,GHS,KES,ZAR,XOF,USD}
-      STRIPE_PUBLIC_KEY: ${STRIPE_PUBLIC_KEY:-}
       # Stripe hosted Checkout for the other currencies: a test key from Stripe, or the local emulator below
       # (STRIPE_API_BASE=http://stripe-emulator:8091 with any sk_test_ key and the matching webhook secret).
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
