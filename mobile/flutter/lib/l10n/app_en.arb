@@ -2294,6 +2294,75 @@
   "@chatActionsTitle": {
     "description": "Message actions sheet title."
   },
+  "chatActionReply": "Reply",
+  "@chatActionReply": {
+    "description": "Message action."
+  },
+  "chatReplyingTo": "Replying to {name}",
+  "@chatReplyingTo": {
+    "description": "The strip over the composer while a reply is being written.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReplyingToSelf": "Replying to yourself",
+  "@chatReplyingToSelf": {
+    "description": "The reply strip when the quoted message is the viewer's own."
+  },
+  "chatReplyCancel": "Cancel Reply",
+  "@chatReplyCancel": {
+    "description": "Semantic label of the reply strip's close button."
+  },
+  "chatQuoteDeleted": "Message deleted",
+  "@chatQuoteDeleted": {
+    "description": "A quote whose original message was deleted."
+  },
+  "chatQuotePhoto": "Photo",
+  "@chatQuotePhoto": {
+    "description": "The quote line of a photo message with no caption."
+  },
+  "chatQuoteYou": "You",
+  "@chatQuoteYou": {
+    "description": "Author line of a quote of the viewer's own message."
+  },
+  "chatAttachCamera": "Camera",
+  "@chatAttachCamera": {
+    "description": "Composer button: take a photo."
+  },
+  "chatAttachLibrary": "Photos",
+  "@chatAttachLibrary": {
+    "description": "Composer button: choose photos from the library."
+  },
+  "chatPhotoRemove": "Remove Photo",
+  "@chatPhotoRemove": {
+    "description": "Semantic label of the close button on a photo waiting to be sent."
+  },
+  "chatPhotosLimit": "You can send up to 10 photos in one message.",
+  "@chatPhotosLimit": {
+    "description": "Shown when more than ten photos are chosen."
+  },
+  "chatPhotoOpen": "Open Photo",
+  "@chatPhotoOpen": {
+    "description": "Semantic label of a photo in a bubble."
+  },
+  "chatPhotoViewerClose": "Close",
+  "@chatPhotoViewerClose": {
+    "description": "Semantic label of the full-screen photo viewer's close button."
+  },
+  "chatPhotoIndex": "{index} of {total}",
+  "@chatPhotoIndex": {
+    "description": "Position of a photo in the full-screen viewer.",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "chatActionCopy": "Copy",
   "@chatActionCopy": {
     "description": "Message action."

@@ -4,7 +4,15 @@ import 'package:flutter/foundation.dart';
 enum ConversationKind { direct, group, order, request }
 
 /// The kind of a message bubble.
-enum MessageKind { text, sharedLook, storyReply, orderCard, deleted, system }
+enum MessageKind {
+  text,
+  photo,
+  sharedLook,
+  storyReply,
+  orderCard,
+  deleted,
+  system,
+}
 
 /// Delivery state of a message the viewer sent (MI-18).
 enum MessageState { sending, sent, failed, read }
@@ -46,6 +54,24 @@ class ConversationSummary {
   final String? orderId;
 }
 
+/// The message a reply answers: who wrote it and the first words (or Photo).
+@immutable
+class MessageQuote {
+  const MessageQuote({
+    required this.id,
+    required this.author,
+    required this.preview,
+    this.deleted = false,
+  });
+
+  final String id;
+
+  /// Display name of the quoted message's sender.
+  final String author;
+  final String preview;
+  final bool deleted;
+}
+
 /// One message in a thread, oldest first.
 @immutable
 class Message {
@@ -59,6 +85,8 @@ class Message {
     this.state = MessageState.sent,
     this.mine = false,
     this.reaction,
+    this.photos = const <String>[],
+    this.quote,
   });
 
   final String id;
@@ -75,6 +103,13 @@ class Message {
   /// The quick reaction the viewer left on it.
   final String? reaction;
 
+  /// A photo message's pictures in order: signed URLs, or device paths while
+  /// the message is sending.
+  final List<String> photos;
+
+  /// The message this one answers.
+  final MessageQuote? quote;
+
   Message copyWith({
     MessageState? state,
     MessageKind? kind,
@@ -87,6 +122,8 @@ class Message {
     at: at,
     text: kind == MessageKind.deleted ? null : text,
     refId: kind == MessageKind.deleted ? null : refId,
+    photos: kind == MessageKind.deleted ? const <String>[] : photos,
+    quote: kind == MessageKind.deleted ? null : quote,
     state: state ?? this.state,
     mine: mine,
     reaction: clearReaction || kind == MessageKind.deleted

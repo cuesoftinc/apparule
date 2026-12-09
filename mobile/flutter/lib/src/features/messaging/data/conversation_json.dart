@@ -53,7 +53,7 @@ ConversationSummary summaryFromInbox(
 }
 
 /// One message payload as the domain message; [viewerId] marks the person's
-/// own. A photo reads as a text row (the domain has no photo row yet).
+/// own. A photo message carries its pictures in order; a reply its quote.
 Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
   final sender = mapOf(json['sender']);
   final shared = mapOf(json['shared_ref']);
@@ -66,9 +66,32 @@ Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
           'shared_reel' ||
           'shared_story' => MessageKind.sharedLook,
           'system' => MessageKind.system,
+          'image' => MessageKind.photo,
           _ => MessageKind.text,
         };
+  final attachments = <String>[
+    for (final a in listOf(json['attachments']))
+      if (a['url'] is String) a['url'] as String,
+  ];
+  final quote = mapOf(json['reply_to']);
+  final quoteSender = mapOf(quote['sender']);
   return Message(
+    photos: kind == MessageKind.photo
+        ? attachments.isNotEmpty
+              ? attachments
+              : <String>[?json['image_url'] as String?]
+        : const <String>[],
+    quote: quote.isEmpty
+        ? null
+        : MessageQuote(
+            id: quote['id'] as String,
+            author:
+                quoteSender['display_name'] as String? ??
+                quoteSender['username'] as String? ??
+                '',
+            preview: quote['preview'] as String? ?? '',
+            deleted: quote['deleted'] == true,
+          ),
     id: json['id'] as String,
     author: sender['username'] as String? ?? '',
     kind: kind,
