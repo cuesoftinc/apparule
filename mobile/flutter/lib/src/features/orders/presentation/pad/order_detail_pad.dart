@@ -138,20 +138,18 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
 /// narrower page stacks them.
 const double kOrderColumnsMin = 480;
 
-/// The narrowest the state, progress and actions column gets beside a
-/// full-height look.
+/// The narrowest the state, progress and actions column gets beside the
+/// look on a portrait page: about a phone's width; narrower and the look
+/// goes above it.
+const double kOrderStoryPortraitMin = 360;
+
+/// The narrowest the story column gets beside the look on a landscape pane.
 const double kOrderStoryMin = 280;
 
-/// The least width of a full-height look, as a share of the page's
-/// height, so the look still reads from side to side (a 4:5 look then
-/// shows about 40% of its width).
-const double kOrderLookShare = 0.28;
-
-/// How an order page sets its look: [aside] (the 4:5 look beside the
-/// story, a landscape page), [full] (the look the page's full height beside
-/// the story, a portrait page) or [above] (the 4:5 look across a portrait
-/// pane too narrow for both, the story under it).
-enum OrderLookFit { aside, full, above }
+/// How an order page sets its look, always at its own 4:5, never cropped to
+/// the page's height: [aside] (beside the story) or [above] (across a pane
+/// too narrow for both, the story under it).
+enum OrderLookFit { aside, above }
 
 /// The layout of an order page whose body is [box]: how the look sits, its
 /// width and the gap to the story.
@@ -162,19 +160,12 @@ enum OrderLookFit { aside, full, above }
   if (inner < kOrderColumnsMin) {
     return (fit: OrderLookFit.above, look: inner, gap: gap);
   }
-  // A page taller than wide fills its height: the look runs from the top
-  // to the bottom of the page beside the story (C84), or across the page
-  // above it where the story would get too little room.
-  if (!box.hasBoundedHeight || box.maxHeight <= box.maxWidth) {
-    return (fit: OrderLookFit.aside, look: aside, gap: gap);
-  }
-  final need = (kOrderLookShare * box.maxHeight).roundToDouble();
-  final half = ((inner - gap) / 2).roundToDouble();
-  final look = need > half ? need : half;
-  if (inner - gap - look < kOrderStoryMin) {
+  final portrait = box.hasBoundedHeight && box.maxHeight > 1.2 * box.maxWidth;
+  final least = portrait ? kOrderStoryPortraitMin : kOrderStoryMin;
+  if (inner - gap - aside < least) {
     return (fit: OrderLookFit.above, look: inner, gap: gap);
   }
-  return (fit: OrderLookFit.full, look: look, gap: gap);
+  return (fit: OrderLookFit.aside, look: aside, gap: gap);
 }
 
 /// An order page's body: the look and the [story] beside it, then [below]
@@ -210,26 +201,6 @@ class _OrderColumns extends StatelessWidget {
       builder: (context, box) {
         final columns = orderColumns(box);
         final children = switch (columns.fit) {
-          OrderLookFit.full => <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                SizedBox(
-                  width: columns.look,
-                  height: box.maxHeight - _padding.vertical,
-                  child: look(fill: true),
-                ),
-                SizedBox(width: columns.gap),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpaceTokens.s24,
-                    children: <Widget>[story, ?below],
-                  ),
-                ),
-              ],
-            ),
-          ],
           OrderLookFit.aside => <Widget>[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
