@@ -352,19 +352,24 @@ for (const width of WIDTHS)
         out.push(...s.slot.map((b) => `scene-${id}: ${b}`));
         // the track
         counts.tracks += 1;
-        const track = 170 * svh - nav;
+        // the track is its stage (the card's own height) and 70svh of scrub
+        const track = s.stage.height + 70 * svh;
         if (Math.abs(s.track.height - track) > 1)
           out.push(
             `scene-${id}: track ${s.track.height.toFixed(1)} px, not ${track.toFixed(1)}`,
           );
-        // the stage pins under the nav and is one screen minus the nav
-        if (Math.abs(s.stage.stickyTop - nav) > 0.5)
+        // the stage is the card's height, and pins under the nav: centred in the screen from 744, 12 px under the nav on phones
+        if (Math.abs(s.stage.height - (s.card.bottom - s.card.top)) > 1)
           out.push(
-            `scene-${id}: stage pins at ${s.stage.stickyTop}, not ${nav}`,
+            `scene-${id}: stage ${s.stage.height.toFixed(1)} tall, its card ${(s.card.bottom - s.card.top).toFixed(1)}`,
           );
-        if (Math.abs(s.stage.height - (view.height - nav)) > 1)
+        const pin =
+          width < 744
+            ? nav + 12
+            : nav + Math.max(12, (view.height - nav - s.stage.height) / 2);
+        if (Math.abs(s.stage.stickyTop - pin) > 1)
           out.push(
-            `scene-${id}: stage ${s.stage.height.toFixed(1)} tall, not ${view.height - nav}`,
+            `scene-${id}: stage pins at ${s.stage.stickyTop}, not ${pin.toFixed(1)}`,
           );
         // the canvas box at its spec size, centred in its span and, from 744, in the stage
         counts.sizes += 1;
@@ -1101,3 +1106,36 @@ for (const width of [1440, 393] as const)
     expect(out).toEqual([]);
     await context.close();
   });
+
+// A scene that waits at 0% past the first-frame clock still scrubs: the
+// video shows its first frame there (no seek happens at the start) and
+// follows the scroll when it moves on.
+test(`See It First ${EDITION}: the runway video arrived at 0% for 10 s still follows the scroll to 50%`, async ({
+  browser,
+}) => {
+  test.setTimeout(2 * 60_000);
+  const { context, page } = await newView(browser, VIEWS[1440], "light", {
+    motionOff: true,
+  });
+  await openLanding(page);
+  const video = page.locator("[data-scene='runway'] video[data-scene-video]");
+  await expect(video).toHaveCount(1);
+  await toProgress(page, "runway", 0);
+  await page.waitForTimeout(10_000);
+  const stage = page.locator("[data-stage='scene-runway']");
+  expect(await stage.getAttribute("data-phase")).toBe("drawn");
+  expect(
+    await video.evaluate((el: HTMLVideoElement) => el.readyState),
+  ).toBeGreaterThanOrEqual(2);
+  await toProgress(page, "runway", 0.5);
+  await page.waitForTimeout(1500);
+  const read = await video.evaluate((el: HTMLVideoElement) => ({
+    time: el.currentTime,
+    duration: el.duration,
+    opacity: getComputedStyle(el).opacity,
+  }));
+  console.info(`runway at 0% then 50%: ${JSON.stringify(read)}`);
+  expect(Math.abs(read.time / read.duration - 0.5)).toBeLessThan(0.06);
+  expect(read.opacity).toBe("1");
+  await context.close();
+});

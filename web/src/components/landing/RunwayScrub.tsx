@@ -54,7 +54,7 @@ export function RunwayScrub({
     let last = 0;
     let current = -1;
     let velocity = 0;
-    // the file is asked for once the scene is within a viewport of the screen
+    // the file is asked for once the scene is within a viewport and a half of the screen
     const start = () => {
       if (started) return;
       started = true;
@@ -84,8 +84,7 @@ export function RunwayScrub({
       const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
       last = now;
       // stay clear of the very last frame, where a seek can land on the end
-      const target =
-        sceneProgress(trackEl, stageEl) * Math.max(0, duration() - 0.001);
+      const target = targetNow();
       if (current < 0) current = target;
       const next = damp(current, velocity, target, dt, FOLLOW_S);
       current = next.current;
@@ -106,11 +105,18 @@ export function RunwayScrub({
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
+    const targetNow = () =>
+      sceneProgress(trackEl, stageEl) * Math.max(0, duration() - 0.001);
     const onReady = () => {
       if (ready) return;
       ready = true;
       current = -1;
-      // the first seek puts the frame for the scroll position on the screen
+      // a frame is held once the data loads: at the scroll position's time it is shown now,
+      // else the first seek lands it (a seek to the time it is already at never fires "seeked")
+      if (!shown && Math.abs(el.currentTime - targetNow()) <= SEEK_EPSILON) {
+        shown = true;
+        done.current.onFrame();
+      }
       schedule();
     };
     const onSeeked = () => {
@@ -134,7 +140,7 @@ export function RunwayScrub({
           schedule();
         }
       },
-      { rootMargin: "100% 0px 100% 0px" },
+      { rootMargin: "150% 0px 150% 0px" },
     );
     seen.observe(trackEl);
     const onScroll = () => schedule();

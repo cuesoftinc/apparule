@@ -16,6 +16,7 @@ import {
   SCENE_GRID_FLIP,
   SCENE_LEAD_CLASS,
   SCENE_SPAN_CLASS,
+  SCENE_SCRUB_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
   SCENE_TITLE_CLASS,
@@ -229,7 +230,7 @@ describe("LandingPage", () => {
       );
       if (scene.id === "runway")
         expect(posters[0].getAttribute("src")).toBe(
-          "/landing/runway/runway-first.avif",
+          "/landing/runway/runway-scrub-first.avif",
         );
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");
@@ -278,14 +279,30 @@ describe("LandingPage", () => {
       expect(text.querySelector("p")!.className).toContain(SCENE_LEAD_CLASS);
     });
     // a scene scrolls at the page's pace: the stage plus 70svh of scrub, never a short snap
-    expect(SCENE_TRACK_CLASS).toBe(
-      "relative motion-safe:h-[calc(170svh_-_var(--landing-nav-h))]",
-    );
-    expect(SCENE_STAGE_CLASS).toContain("sticky top-(--landing-nav-h)");
+    expect(SCENE_TRACK_CLASS).toBe("relative");
+    // the stage is the card's own height, then 70svh of scrub in a spacer that Reduce Motion drops
+    expect(SCENE_SCRUB_CLASS).toBe("motion-safe:h-[70svh]");
+    for (const track of Array.from(tracks)) {
+      const spacer = track.lastElementChild as HTMLElement;
+      expect(spacer.className).toBe(SCENE_SCRUB_CLASS);
+      expect(spacer.getAttribute("aria-hidden")).toBe("true");
+      expect(spacer.previousElementSibling).toBe(
+        track.querySelector("[data-stage]"),
+      );
+    }
     expect(SCENE_STAGE_CLASS).toContain(
-      "h-[calc(100svh-var(--landing-nav-h))]",
+      "sticky top-[calc(var(--landing-nav-h)",
     );
+    expect(SCENE_STAGE_CLASS).toContain("(var(--sc-stage)_-_var(--sc-card))");
+    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-\[/);
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
+    expect(SCENE_TRACK_FIRST).toBe("mt-(--ln-header-gap)");
+    expect(SCENE_TRACK_NEXT).toBe("mt-(--ln-block-gap)");
+    // the track is a size container, so the stage reads the card's width as 100cqw
+    expect(sceneTrackClass("body", 1)).toContain(
+      "[container-type:inline-size]",
+    );
+    expect(sceneTrackClass("body", 1)).not.toContain("--sc-e");
     // the slot keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
     expect(SCENE_ASPECT_POSTER).toContain("[--sc-aspect:0.800443]");
     expect(SCENE_ASPECT_POSTER).toContain("min-[744px]:[--sc-aspect:0.8]");
