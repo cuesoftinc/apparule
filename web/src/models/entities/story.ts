@@ -6,6 +6,28 @@ export interface StoryAccount {
   avatar_url: string | null;
 }
 
+/** The ad behind a sponsored tray group (api.md §2.10): it has no stories of its own. */
+export interface StoryAdServe {
+  serve_id: string;
+  label: "Sponsored";
+  advertiser: StoryAccount;
+  cta?: "view_look" | "request_look" | "view_profile";
+  expires_at: string;
+  kind?: "promoted_post" | "story_ad";
+  post_id?: string;
+  /** The ad's own picture, signed. */
+  media_url?: string;
+  headline?: string;
+}
+
+/** The key a sponsored group carries in the viewer: its serve id, never a username. */
+export const AD_KEY_PREFIX = "ad:";
+export const adKey = (serveId: string): string => `${AD_KEY_PREFIX}${serveId}`;
+export const isAdKey = (key: string): boolean => key.startsWith(AD_KEY_PREFIX);
+
+/** One stop in the viewer's order: an account's stories, or a sponsored group keyed by `adKey`. */
+export type StoryStop = StoryAccount & { ad?: StoryAdServe };
+
 /** One ring in the tray: GET /stories/tray. */
 export interface StoryTrayItem {
   account: StoryAccount;
@@ -15,6 +37,8 @@ export interface StoryTrayItem {
   has_live: boolean;
   /** The viewer's own ring (first in the tray). */
   own?: boolean;
+  /** Set on a sponsored group: the ad itself; the viewer draws it. */
+  sponsored?: StoryAdServe;
 }
 
 /** The look a story tags: a chip under the caption opens that post. */

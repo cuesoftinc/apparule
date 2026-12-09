@@ -9,6 +9,7 @@ import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -91,6 +92,11 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
     unawaited(_progress.forward(from: 0));
   }
 
+  void _hidden() {
+    ref.read(hiddenStoryAdsProvider.notifier).hide(widget.ad.serveId);
+    widget.onNext();
+  }
+
   void _cta() {
     final ad = widget.ad;
     reportAdClick(ref, ad.serveId);
@@ -135,7 +141,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
             context,
             serveId: ad.serveId,
             ad: ad,
-            onHidden: widget.onNext,
+            onHidden: _hidden,
           ),
         ),
         onMenu: () => unawaited(
@@ -143,7 +149,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
             context,
             serveId: ad.serveId,
             ad: ad,
-            onHidden: widget.onNext,
+            onHidden: _hidden,
           ),
         ),
       ),

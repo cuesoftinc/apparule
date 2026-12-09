@@ -253,6 +253,7 @@ class FashionWeek {
     required this.last,
     required this.coverAsset,
     this.country = '',
+    this.pictures = const <FashionWeekPicture>[],
   });
 
   final String id;
@@ -264,6 +265,22 @@ class FashionWeek {
   final DateTime first;
   final DateTime last;
   final String coverAsset;
+
+  /// The strip under the week's caption (R55), in strip order; only the
+  /// filled slots, and only on the week's own page.
+  final List<FashionWeekPicture> pictures;
+}
+
+/// The four slots of a week's picture strip, in strip order.
+enum FashionWeekPictureKind { runway, frontRow, pit, backstage }
+
+/// One picture of a week's strip: its slot and where to load it.
+@immutable
+class FashionWeekPicture {
+  const FashionWeekPicture({required this.kind, required this.url});
+
+  final FashionWeekPictureKind kind;
+  final String url;
 }
 
 /// Where a host's encoder publishes: the ingest address and the stream key,

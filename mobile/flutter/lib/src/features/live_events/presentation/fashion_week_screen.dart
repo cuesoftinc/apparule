@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_picture_strip.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
@@ -77,6 +78,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           header,
+          FashionWeekPictureStrip(pictures: week.pictures),
           Expanded(
             child: LiveStateView.empty(
               icon: AppIcons.calendar,
@@ -101,6 +103,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
       ),
       children: <Widget>[
         header,
+        FashionWeekPictureStrip(pictures: week.pictures),
         const SizedBox(height: AppSpaceTokens.s16),
         ChipRow.filter(
           labels: <String>[

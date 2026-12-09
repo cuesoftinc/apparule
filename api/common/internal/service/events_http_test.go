@@ -927,3 +927,78 @@ func TestFashionWeekCoverFromStaffUpload(t *testing.T) {
 		t.Fatalf("hub: %v", hub)
 	}
 }
+
+func TestFashionWeekPictureStrip(t *testing.T) {
+	e := socialSetup(t)
+	staff := e.shopper(t, "staff")
+	e.makeStaff(t, staff)
+	fan := e.shopper(t, "fan")
+	media := func(owner *service.Principal, kind, name string) string {
+		var id string
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			batch, err := repository.InsertMediaBatch(ctx, tx, owner.AccountID, kind, nil)
+			if err != nil {
+				return err
+			}
+			if _, err := repository.FillMediaBatch(ctx, tx, batch, []repository.MediaRow{{AccountID: owner.AccountID, Kind: kind, Key: "apparule/test/tmp/" + name + ".jpg", Width: 1200, Height: 800, Size: 5}}); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT id FROM media WHERE batch_id = $1`, batch).Scan(&id)
+		})
+		e.store.objects["apparule/test/tmp/"+name+".jpg"] = []byte("jpeg")
+		return id
+	}
+	day := e.clock.now().Add(24 * time.Hour).Format("2006-01-02")
+	r := e.call(t, staff, "POST", "/staff/fashion-weeks", map[string]any{"slug": "strip-week", "name": "Strip Week", "city": "Lagos", "country": "Nigeria", "starts_on": day, "ends_on": day, "source_url": "https://example.com/strip"})
+	id := r.json(t)["id"].(string)
+	if m := e.call(t, nil, "GET", "/fashion-weeks/strip-week", nil).json(t); m["pictures"] != nil {
+		t.Fatalf("a week with no pictures: %v", m["pictures"])
+	}
+	// The strip comes back in its own order whatever the order it was filled in.
+	picOf := map[string]string{}
+	for _, kind := range []string{"backstage", "runway", "pit", "front_row"} {
+		picOf[kind] = media(staff, "event_cover", "p-"+kind)
+		if r := e.call(t, staff, "PUT", "/staff/fashion-weeks/"+id+"/pictures/"+kind, map[string]any{"media_id": picOf[kind]}); r.Status != 200 {
+			t.Fatalf("set %s: %d %s", kind, r.Status, r.Body)
+		}
+	}
+	pics := e.call(t, nil, "GET", "/fashion-weeks/strip-week", nil).json(t)["pictures"].([]any)
+	if len(pics) != 4 {
+		t.Fatalf("pictures: %v", pics)
+	}
+	for i, kind := range []string{"runway", "front_row", "pit", "backstage"} {
+		p := pics[i].(map[string]any)
+		if p["kind"] != kind || !contains(p["url"].(string), "/media/covers/"+picOf[kind]+".jpg") {
+			t.Fatalf("slot %d: %v", i, p)
+		}
+	}
+	// The hub list stays light: no pictures.
+	if hub := e.call(t, nil, "GET", "/fashion-weeks", nil).json(t)["items"].([]any); hub[0].(map[string]any)["pictures"] != nil {
+		t.Fatalf("hub carries pictures: %v", hub[0])
+	}
+	// A slot is replaced, not added to.
+	next := media(staff, "event_cover", "p-runway-2")
+	if r := e.call(t, staff, "PUT", "/staff/fashion-weeks/"+id+"/pictures/runway", map[string]any{"media_id": next}); r.Status != 200 {
+		t.Fatalf("replace: %d %s", r.Status, r.Body)
+	}
+	if n := e.count(t, `SELECT count(*) FROM fashion_week_picture`); n != 4 {
+		t.Fatalf("a replaced slot left %d rows", n)
+	}
+	// Only staff, only a known kind, only a picture of the right kind.
+	if r := e.call(t, fan, "PUT", "/staff/fashion-weeks/"+id+"/pictures/pit", map[string]any{"media_id": next}); r.Status != 403 {
+		t.Fatalf("fan: %d", r.Status)
+	}
+	if r := e.call(t, staff, "PUT", "/staff/fashion-weeks/"+id+"/pictures/stage", map[string]any{"media_id": next}); r.Status != 404 {
+		t.Fatalf("unknown kind: %d", r.Status)
+	}
+	if r := e.call(t, staff, "PUT", "/staff/fashion-weeks/"+id+"/pictures/pit", map[string]any{"media_id": media(staff, "live_cover", "wrong")}); r.Status != 422 {
+		t.Fatalf("wrong kind: %d", r.Status)
+	}
+	// Clearing empties the slot; deleting the week takes the strip with it.
+	if r := e.call(t, staff, "DELETE", "/staff/fashion-weeks/"+id+"/pictures/pit", nil); r.Status != 200 || len(r.json(t)["pictures"].([]any)) != 3 {
+		t.Fatalf("clear: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, fan, "DELETE", "/staff/fashion-weeks/"+id+"/pictures/pit", nil); r.Status != 403 {
+		t.Fatalf("fan clear: %d", r.Status)
+	}
+}

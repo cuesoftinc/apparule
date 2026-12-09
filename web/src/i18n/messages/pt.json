@@ -839,6 +839,7 @@
   "homeCaptionMore": "mais",
   "homeAuthorSubtitle": "{city} · Por medida",
   "homeStoryYours": "A tua story",
+  "homeStorySponsored": "Patrocinado",
   "homeStoriesEmptyHint": "Segue estilistas para veres as suas stories aqui",
   "homeFindDesigners": "Encontrar estilistas",
   "homeErrorTitle": "Não foi possível carregar o teu feed",
@@ -1280,6 +1281,11 @@
   "fashionWeeksViewShows": "Ver desfiles",
   "fashionWeeksCounts": "{runways, plural, =1{1 desfile} other{{runways} desfiles}} · {events, plural, =1{1 evento} other{{events} eventos}}",
   "fashionWeeksNote": "As datas vêm do calendário público de cada organizador.",
+  "fashionWeekPicturesLabel": "Ver fotos",
+  "fashionWeekPictureRunway": "A passarela",
+  "fashionWeekPictureFrontRow": "Primeira fila",
+  "fashionWeekPicturePit": "Fosso dos fotógrafos",
+  "fashionWeekPictureBackstage": "Bastidores",
   "fashionWeeksEmptyTitle": "Ainda sem semanas da moda listadas",
   "fashionWeeksEmptyBody": "Estamos a adicionar semanas da moda nigerianas e africanas. Volta em breve.",
   "fashionWeeksEmptyAction": "Explorar eventos",
@@ -3930,5 +3936,7 @@
   "webText1634": "{length} × {width} × {height} cm (estimativa)",
   "webText1635": "Resultados da pesquisa",
   "webText1636": "Anúncio ocultado. Você não o verá novamente.",
-  "webText1637": "Não foi possível ocultar este anúncio. Tente novamente."
+  "webText1637": "Não foi possível ocultar este anúncio. Tente novamente.",
+  "webPicturePrevious": "Foto anterior",
+  "webPictureNext": "Próxima foto"
 }

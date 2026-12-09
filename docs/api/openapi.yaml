@@ -1244,6 +1244,27 @@ paths:
         "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
         "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/staff/fashion-weeks/{id}/pictures/{kind}:
+    put:
+      tags: ["events"]
+      summary: "Staff fill one slot of the week's picture strip with an event_cover upload"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["runway", "front_row", "pit", "backstage"]}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid"}}}}}}
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["events"]
+      summary: "Staff empty one slot of the picture strip"
+      x-domain: "live-events"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "kind", "in": "path", "required": true, "schema": {"enum": ["runway", "front_row", "pit", "backstage"]}}]
+      responses:
+        "200": {"description": "Fashion week", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FashionWeek"}}}}
+        "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/ads/rate-card:
     get:
       tags: ["ads"]
@@ -1808,7 +1829,7 @@ components:
     Rsvp: {"type": "object", "required": ["state"], "properties": {"state": {"enum": ["going", "interested"]}, "remind": {"type": "boolean", "default": true}}}
     Attendee: {"type": "object", "required": ["account", "state", "created_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["going", "interested"]}, "created_at": {"type": "string", "format": "date-time"}, "followed": {"type": "boolean", "description": "the host follows this designer"}, "city": {"type": "string", "description": "where the person says they live"}}}
     AttendeePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Attendee"}}, "next_cursor": {"type": ["string", "null"]}}}
-    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "cover_url": {"type": ["string", "null"], "description": "signed picture of the week"}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
+    FashionWeek: {"type": "object", "description": "events is present on the single-week read, grouped by day by the client.", "required": ["id", "slug", "name", "city", "country", "starts_on", "ends_on"], "properties": {"id": {"type": "string", "format": "uuid"}, "slug": {"type": "string"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string"}, "cover_url": {"type": ["string", "null"], "description": "signed picture of the week"}, "pictures": {"type": "array", "description": "the strip under the caption (R55), in order; only filled slots appear; single-week read only", "items": {"type": "object", "required": ["kind", "url"], "properties": {"kind": {"enum": ["runway", "front_row", "pit", "backstage"]}, "url": {"type": "string", "description": "signed"}}}}, "events": {"type": "array", "items": {"$ref": "#/components/schemas/Event"}}}}
     FashionWeekWrite: {"type": "object", "required": ["slug", "name", "city", "country", "starts_on", "ends_on", "source_url"], "properties": {"slug": {"type": "string", "pattern": "^[a-z0-9-]{3,60}$"}, "name": {"type": "string"}, "city": {"type": "string"}, "country": {"type": "string"}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "source_url": {"type": "string", "format": "uri"}, "cover_media_id": {"type": "string", "format": "uuid", "description": "an event_cover upload by the staff member"}}}
     AdAudience: {"type": "object", "description": "Targeting is a rule, never a list of people; the age band is fixed to 18 and over (D78). interests needs style_tags or regions (422 audience_invalid).", "required": ["kind"], "properties": {"kind": {"enum": ["everyone", "followers", "interests"]}, "regions": {"type": "array", "items": {"type": "object", "required": ["country"], "properties": {"country": {"type": "string", "description": "ISO 3166-1 alpha-2"}, "state": {"type": "string"}, "city": {"type": "string"}}}}, "style_tags": {"type": "array", "items": {"type": "string"}}}}
     AdCreative: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["promoted_post", "story_ad"]}, "post_id": {"type": "string", "format": "uuid", "description": "promoted_post: an own post or Reel"}, "media_id": {"type": "string", "format": "uuid", "description": "story_ad: a media batch item of kind ad_creative"}, "media_url": {"type": "string", "description": "story_ad: a signed URL of the picture, on reads only"}, "headline": {"type": "string", "maxLength": 40}, "cta": {"enum": ["view_look", "request_look", "view_profile"]}, "review_state": {"enum": ["pending", "approved", "rejected"]}, "rejection_reason": {"enum": ["not_fashion", "unsafe", "misleading", "prohibited_product", "text_policy", "low_quality"]}}}

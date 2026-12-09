@@ -42,6 +42,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,7 +158,11 @@ class _HomeList extends ConsumerWidget {
     final l10n = context.l10n;
     final feed = ref.watch(homeFeedListProvider(tab));
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
-    final tray = <StoryTrayEntry>[...?trayEntries];
+    final hiddenAds = ref.watch(hiddenStoryAdsProvider);
+    final tray = <StoryTrayEntry>[
+      for (final e in trayEntries ?? const <StoryTrayEntry>[])
+        if (e.ad == null || !hiddenAds.contains(e.ad!.serveId)) e,
+    ];
     // Your Story carries the plus only where a story can be made.
     final addStory = ref.capabilityAllows(Capability.uploadsImages);
     final items = tray
@@ -165,7 +170,11 @@ class _HomeList extends ConsumerWidget {
           (e) => StoryTrayItem(
             id: e.username,
             name: e.displayName,
-            label: e.kind == StoryTrayKind.own ? l10n.homeStoryYours : null,
+            label: e.kind == StoryTrayKind.own
+                ? l10n.homeStoryYours
+                : e.ad != null
+                ? l10n.homeStorySponsored
+                : null,
             image: seedMediaImageOrNull(e.avatarAsset),
             kind: switch (e.kind) {
               StoryTrayKind.live => StoryRingKind.live,

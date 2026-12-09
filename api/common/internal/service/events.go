@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	_ "time/tzdata" // the runtime image has no zoneinfo
@@ -868,6 +869,9 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 		if w.Events, err = repository.EventsOfWeek(ctx, tx, viewerID(p), w.ID); err != nil {
 			return err
 		}
+		if w.Pictures, err = repository.FashionWeekPictures(ctx, tx, w.ID); err != nil {
+			return err
+		}
 		return decorateList(ctx, s, tx, p, w.Events)
 	})
 	if err != nil {
@@ -875,7 +879,96 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 	}
 	s.eventOut(ctx, w.Events...)
 	w.CoverURL = s.thumb(ctx, w.CoverKey)
+	s.signPictures(ctx, w.Pictures)
 	return w, nil
+}
+
+func (s *Services) signPictures(ctx context.Context, pics []model.FashionWeekPicture) {
+	for i := range pics {
+		if u := s.thumb(ctx, &pics[i].Key); u != nil {
+			pics[i].URL = *u
+		}
+	}
+}
+
+func validPictureKind(kind string) bool { return slices.Contains(model.FashionWeekPictureKinds, kind) }
+
+// SetFashionWeekPicture is PUT /staff/fashion-weeks/{id}/pictures/{kind}: an event_cover upload fills one slot of the strip.
+func (s *Services) SetFashionWeekPicture(ctx context.Context, p *Principal, id, kind, mediaID string) (*model.FashionWeek, error) {
+	if err := requireStaff(p); err != nil {
+		return nil, err
+	}
+	if !validUUID(id) || !validPictureKind(kind) {
+		return nil, repository.ErrNotFound
+	}
+	if !validUUID(mediaID) {
+		return nil, invalid("media_id must be an image you uploaded for this")
+	}
+	pic, err := s.prepareCover(ctx, p, mediaID, "event_cover")
+	if err != nil {
+		return nil, err
+	}
+	var out *model.FashionWeek
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := repository.FashionWeekByID(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := pic.confirm(ctx, tx); err != nil {
+			return err
+		}
+		if err := repository.SetFashionWeekPicture(ctx, tx, id, kind, pic.dst); err != nil {
+			return err
+		}
+		out, err = s.weekWithPictures(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		s.dropUnreferenced(ctx, pic.dst)
+		return nil, err
+	}
+	pic.finish(ctx, s)
+	return s.weekPicturesOut(ctx, out), nil
+}
+
+// ClearFashionWeekPicture is DELETE /staff/fashion-weeks/{id}/pictures/{kind}.
+func (s *Services) ClearFashionWeekPicture(ctx context.Context, p *Principal, id, kind string) (*model.FashionWeek, error) {
+	if err := requireStaff(p); err != nil {
+		return nil, err
+	}
+	if !validUUID(id) || !validPictureKind(kind) {
+		return nil, repository.ErrNotFound
+	}
+	var out *model.FashionWeek
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := repository.FashionWeekByID(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := repository.ClearFashionWeekPicture(ctx, tx, id, kind); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.weekWithPictures(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.weekPicturesOut(ctx, out), nil
+}
+
+func (s *Services) weekWithPictures(ctx context.Context, tx pgx.Tx, id string) (*model.FashionWeek, error) {
+	w, err := repository.FashionWeekByID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	w.Pictures, err = repository.FashionWeekPictures(ctx, tx, id)
+	return w, err
+}
+
+func (s *Services) weekPicturesOut(ctx context.Context, w *model.FashionWeek) *model.FashionWeek {
+	w.CoverURL = s.thumb(ctx, w.CoverKey)
+	s.signPictures(ctx, w.Pictures)
+	return w
 }
 
 // FashionWeekInput is the body of the staff routes; Has lists the keys it carried.

@@ -113,4 +113,48 @@ describe("StoryTray (Figma Story Tray: Default, Loading, Empty; error hides)", (
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("labels a sponsored ring Sponsored and opens it", async () => {
+    const onOpen = vi.fn();
+    const sponsored: StoryTrayItem = {
+      account: account("atelier.zainab", "Atelier Zainab"),
+      unseen: true,
+      latest_at: "2026-12-06T10:00:00Z",
+      has_live: false,
+      sponsored: {
+        serve_id: "serve-1",
+        label: "Sponsored",
+        advertiser: account("atelier.zainab", "Atelier Zainab"),
+        expires_at: "2026-12-07T00:00:00Z",
+        media_url: "/demo/outfit-w01.jpg",
+      },
+    };
+    tray({ items: [...items, sponsored], onOpen });
+    const ring = screen.getByRole("button", {
+      name: "Atelier Zainab, Sponsored",
+    });
+    expect(ring.textContent).toContain("Sponsored");
+    expect(ring.textContent).not.toContain("Atelier Zainab");
+    await userEvent.click(ring);
+    expect(onOpen).toHaveBeenCalledWith(sponsored);
+  });
+
+  it("an ad alone does not hide the follow hint", () => {
+    const sponsored: StoryTrayItem = {
+      account: account("atelier.zainab", "Atelier Zainab"),
+      unseen: true,
+      latest_at: "2026-12-06T10:00:00Z",
+      has_live: false,
+      sponsored: {
+        serve_id: "serve-1",
+        label: "Sponsored",
+        advertiser: account("atelier.zainab", "Atelier Zainab"),
+        expires_at: "2026-12-07T00:00:00Z",
+      },
+    };
+    tray({ items: [sponsored] });
+    expect(
+      screen.getByText("Follow designers to see their stories here"),
+    ).toBeTruthy();
+  });
 });

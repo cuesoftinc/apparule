@@ -78,10 +78,13 @@ function Reasons({ serveId }: { serveId: string }) {
 
 export function AdMenuSheet({
   target,
+  startAt = "menu",
   onOpenChange,
   onHidden,
 }: {
   target: AdTarget | null;
+  /** Where the sheet opens: the menu, or straight to Why You See This Ad. */
+  startAt?: "menu" | "why";
   onOpenChange: (open: boolean) => void;
   /** The ad was hidden: its card leaves the list. */
   onHidden?: (serveId: string) => void;
@@ -90,6 +93,12 @@ export function AdMenuSheet({
   const { showToast } = useToasts();
   const [step, setStep] = useState<Step>("menu");
   const [reporting, setReporting] = useState<AdTarget | null>(null);
+  const [openedFor, setOpenedFor] = useState<AdTarget | null>(null);
+  // A sheet opened for a new ad starts where it was asked to.
+  if (target !== openedFor) {
+    setOpenedFor(target);
+    if (target) setStep(startAt);
+  }
 
   const close = () => {
     onOpenChange(false);

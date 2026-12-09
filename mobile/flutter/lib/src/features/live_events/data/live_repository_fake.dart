@@ -814,8 +814,29 @@ class EventRepositoryFake implements EventRepository {
   ];
 
   @override
-  Future<FashionWeek> fashionWeek(String id) async =>
-      (await fashionWeeks()).firstWhere((w) => w.id == id);
+  Future<FashionWeek> fashionWeek(String id) async {
+    final week = (await fashionWeeks()).firstWhere((w) => w.id == id);
+    // The strip is on the week's own page only, as the API sends it.
+    if (id != 'fw-afw-nigeria') return week;
+    const slugs = <(FashionWeekPictureKind, String)>[
+      (FashionWeekPictureKind.runway, 'aisha-embroidered-kaftan'),
+      (FashionWeekPictureKind.frontRow, 'adaora-velvet-cape'),
+      (FashionWeekPictureKind.pit, 'adaora-corset-gown'),
+      (FashionWeekPictureKind.backstage, 'adaora-lace-aso-ebi'),
+    ];
+    return FashionWeek(
+      id: week.id,
+      name: week.name,
+      city: week.city,
+      first: week.first,
+      last: week.last,
+      coverAsset: week.coverAsset,
+      pictures: <FashionWeekPicture>[
+        for (final (kind, slug) in slugs)
+          FashionWeekPicture(kind: kind, url: sampleLookAsset(slug)),
+      ],
+    );
+  }
 }
 
 class _Order {

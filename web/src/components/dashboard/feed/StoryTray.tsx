@@ -4,7 +4,7 @@
 // Default (rings), Loading (skeleton rings), Empty (only Your Story plus a
 // hint); an error hides the tray (D-0 FD1). Items open the story viewer.
 import clsx from "clsx";
-import type { StoryTrayItem } from "@/models";
+import { adKey, type StoryTrayItem } from "@/models";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StoryRing, type StoryRingKind } from "@/components/ui/StoryRing";
@@ -63,12 +63,18 @@ export function StoryTray({
   const itemButton = (item: StoryTrayItem) => {
     const kind = kindOf(item);
     const label = item.account.display_name;
+    const sponsored = item.sponsored !== undefined;
     return (
       <button
         type="button"
         onClick={() => onOpen(item)}
         data-kind={kind}
-        aria-label={`${label}${item.has_live ? ", live" : ""}${item.unseen ? ", new story" : ""}`}
+        data-sponsored={sponsored ? "" : undefined}
+        aria-label={
+          sponsored
+            ? `${label}, ${t("Sponsored")}`
+            : `${label}${item.has_live ? ", live" : ""}${item.unseen ? ", new story" : ""}`
+        }
         className={BUTTON}
       >
         <StoryRing
@@ -83,15 +89,17 @@ export function StoryTray({
             item.unseen || item.has_live ? "text-text" : "text-text-2",
           )}
         >
-          {label}
+          {sponsored ? t("Sponsored") : label}
         </span>
       </button>
     );
   };
+  const keyOf = (i: StoryTrayItem) =>
+    i.sponsored ? adKey(i.sponsored.serve_id) : i.account.username;
   return (
     <section aria-label={t("Stories")} className="px-4 pb-0.5 pt-1">
       <ul className="flex items-start gap-3 overflow-x-auto">
-        {lead.map((i) => cell(i.account.username, itemButton(i)))}
+        {lead.map((i) => cell(keyOf(i), itemButton(i)))}
         {cell(
           "own",
           <button
@@ -112,8 +120,8 @@ export function StoryTray({
             </span>
           </button>,
         )}
-        {rest.map((i) => cell(i.account.username, itemButton(i)))}
-        {others.length === 0 ? (
+        {rest.map((i) => cell(keyOf(i), itemButton(i)))}
+        {others.every((i) => i.sponsored) ? (
           <li className="self-start pt-5 text-micro text-text-2">
             {t("Follow designers to see their stories here")}
           </li>

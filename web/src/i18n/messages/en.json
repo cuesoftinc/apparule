@@ -978,6 +978,7 @@
   "homeCaptionMore": "more",
   "homeAuthorSubtitle": "{city} · Made to Measure",
   "homeStoryYours": "Your Story",
+  "homeStorySponsored": "Sponsored",
   "homeStoriesEmptyHint": "Follow designers to see their stories here",
   "homeFindDesigners": "Find Designers",
   "homeErrorTitle": "Couldn’t load your feed",
@@ -1456,6 +1457,11 @@
   "fashionWeeksViewShows": "View Shows",
   "fashionWeeksCounts": "{runways, plural, =1{1 runway} other{{runways} runways}} · {events, plural, =1{1 event} other{{events} events}}",
   "fashionWeeksNote": "Dates come from each organiser’s public calendar.",
+  "fashionWeekPicturesLabel": "Show Pictures",
+  "fashionWeekPictureRunway": "The Runway",
+  "fashionWeekPictureFrontRow": "Front Row",
+  "fashionWeekPicturePit": "Photographers’ Pit",
+  "fashionWeekPictureBackstage": "Backstage",
   "fashionWeeksEmptyTitle": "No fashion weeks listed yet",
   "fashionWeeksEmptyBody": "We are adding Nigerian and African fashion weeks. Check back soon.",
   "fashionWeeksEmptyAction": "Browse Events",
@@ -3930,5 +3936,7 @@
   "webText1634": "{length} × {width} × {height} cm (estimate)",
   "webText1635": "Search results",
   "webText1636": "Ad hidden. You will not see it again.",
-  "webText1637": "Could not hide this ad. Try again."
+  "webText1637": "Could not hide this ad. Try again.",
+  "webPicturePrevious": "Previous Picture",
+  "webPictureNext": "Next Picture"
 }

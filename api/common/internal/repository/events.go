@@ -381,3 +381,29 @@ func UpdateFashionWeek(ctx context.Context, tx pgx.Tx, id string, w FashionWeekW
 		id, w.Slug, w.Name, w.City, w.Country, w.StartsOn, w.EndsOn, w.SourceURL, w.CoverKey)
 	return translate(err)
 }
+
+// FashionWeekPictures are a week's strip pictures in strip order; a slot with no picture is absent.
+func FashionWeekPictures(ctx context.Context, tx pgx.Tx, weekID string) ([]model.FashionWeekPicture, error) {
+	rows, err := tx.Query(ctx, `SELECT kind, object_key FROM fashion_week_picture WHERE week_id = $1
+		ORDER BY array_position(ARRAY['runway','front_row','pit','backstage'], kind)`, weekID)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.FashionWeekPicture, error) {
+		var p model.FashionWeekPicture
+		return &p, translate(r.Scan(&p.Kind, &p.Key))
+	})
+}
+
+// SetFashionWeekPicture puts a picture in one slot of a week's strip, replacing what was there.
+func SetFashionWeekPicture(ctx context.Context, tx pgx.Tx, weekID, kind, key string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO fashion_week_picture (week_id, kind, object_key) VALUES ($1, $2, $3)
+		ON CONFLICT (week_id, kind) DO UPDATE SET object_key = EXCLUDED.object_key`, weekID, kind, key)
+	return err
+}
+
+// ClearFashionWeekPicture empties one slot of a week's strip.
+func ClearFashionWeekPicture(ctx context.Context, tx pgx.Tx, weekID, kind string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM fashion_week_picture WHERE week_id = $1 AND kind = $2`, weekID, kind)
+	return err
+}

@@ -60,6 +60,38 @@ beforeEach(() => {
 });
 
 describe("FashionWeeksScreen", () => {
+  it("shows the week's picture strip under its card, and none for a week without", async () => {
+    get.mockResolvedValue({
+      ...full(),
+      pictures: [
+        {
+          kind: "runway",
+          url: "/landing/fashion-weeks/lagos-fashion-week.webp",
+        },
+        { kind: "pit", url: "/landing/fashion-weeks/edo-carnival.webp" },
+      ],
+    });
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    const strip = await within(pane).findByTestId("week-picture-strip");
+    expect(
+      within(strip)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["The Runway", "Photographers’ Pit"]);
+    const card = within(pane).getByTestId("fashion-week-card");
+    expect(
+      card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws no strip for a week with no pictures", async () => {
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    await within(pane).findByTestId("live-tile");
+    expect(within(pane).queryByTestId("week-picture-strip")).toBeNull();
+  });
+
   it("lists the weeks as cards and opens the first with its runways and events", async () => {
     render(<FashionWeeksScreen />);
     const cards = await screen.findAllByTestId("fashion-week-card");

@@ -200,7 +200,21 @@ type FashionWeek struct {
 	SourceURL string `json:"source_url"`
 	// CoverURL is a signed picture of the week, null until staff add one.
 	CoverURL *string `json:"cover_url"`
-	Events   []Event `json:"events,omitempty"`
+	// Pictures are the week's show pictures in strip order (runway, front row,
+	// photographers' pit, backstage); only the week's own page carries them.
+	Pictures []FashionWeekPicture `json:"pictures,omitempty"`
+	Events   []Event              `json:"events,omitempty"`
 
 	CoverKey *string `json:"-"`
 }
+
+// FashionWeekPicture is one picture of a week's strip, signed for the response.
+type FashionWeekPicture struct {
+	Kind string `json:"kind"`
+	URL  string `json:"url"`
+
+	Key string `json:"-"`
+}
+
+// FashionWeekPictureKinds are the strip's slots in order.
+var FashionWeekPictureKinds = []string{"runway", "front_row", "pit", "backstage"}

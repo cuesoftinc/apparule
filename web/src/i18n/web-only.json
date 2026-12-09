@@ -11569,5 +11569,19 @@
     "pt": "Não foi possível ocultar este anúncio. Tente novamente.",
     "sw": "Imeshindwa kuficha tangazo hili. Jaribu tena.",
     "ar": "تعذر إخفاء هذا الإعلان. حاول مرة أخرى."
+  },
+  "webPicturePrevious": {
+    "en": "Previous Picture",
+    "fr": "Photo précédente",
+    "pt": "Foto anterior",
+    "sw": "Picha Iliyotangulia",
+    "ar": "الصورة السابقة"
+  },
+  "webPictureNext": {
+    "en": "Next Picture",
+    "fr": "Photo suivante",
+    "pt": "Próxima foto",
+    "sw": "Picha Inayofuata",
+    "ar": "الصورة التالية"
   }
 }
