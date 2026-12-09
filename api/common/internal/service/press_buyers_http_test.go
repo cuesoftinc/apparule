@@ -146,6 +146,23 @@ func TestPressProfileVerificationAndBadge(t *testing.T) {
 		t.Fatalf("badge: %s", r.Body)
 	}
 
+	// A change while a request is pending cancels it; an approval needs the outlet the request was made for.
+	fresh := e.adult(t, "fresh")
+	e.call(t, fresh, "PUT", "/me/press-profile", map[string]any{"outlet": "Real Paper"})
+	e.call(t, fresh, "POST", "/me/press-profile/verification", map[string]any{"note": "staff page"})
+	e.call(t, fresh, "PUT", "/me/press-profile", map[string]any{"outlet": "Other Paper"})
+	if r := e.call(t, fresh, "GET", "/me/press-profile", nil); r.json(t)["verification"].(map[string]any)["status"] != "unverified" {
+		t.Fatalf("an outlet change left the request pending: %s", r.Body)
+	}
+	if r := e.call(t, staff, "POST", "/staff/verifications/press/"+fresh.Username, map[string]any{"decision": "approve"}); r.Status != 409 {
+		t.Fatalf("approving a cancelled request: %d", r.Status)
+	}
+	e.call(t, fresh, "POST", "/me/press-profile/verification", map[string]any{"note": "staff page"})
+	e.exec(t, `UPDATE press_profile SET outlet = 'Swapped Paper' WHERE account_id = $1`, fresh.AccountID)
+	if r := e.call(t, staff, "POST", "/staff/verifications/press/"+fresh.Username, map[string]any{"decision": "approve"}); r.Status != 409 {
+		t.Fatalf("approving for an outlet that changed under the request: %d", r.Status)
+	}
+
 	// The public page shows the outlet and the badge, never the evidence.
 	pub := e.call(t, minor, "GET", "/press/"+ada.Username, nil)
 	pv := pub.json(t)["verification"].(map[string]any)
@@ -221,7 +238,11 @@ func TestPressAccreditationForAnEvent(t *testing.T) {
 	if r := e.call(t, other, "POST", "/accreditations/"+id+"/approve", map[string]any{}); r.Status != 404 {
 		t.Fatalf("another designer approves: %d", r.Status)
 	}
+	e.call(t, press, "POST", "/me/press-profile/verification", map[string]any{"evidence_url": "https://example.com/private-proof", "note": "secret note"})
 	list := e.call(t, host, "GET", "/events/"+ev+"/accreditations?state=requested", nil)
+	if strings.Contains(string(list.Body), "private-proof") || strings.Contains(string(list.Body), "secret note") {
+		t.Fatalf("the host list leaks the verification evidence: %s", list.Body)
+	}
 	items := list.json(t)["items"].([]any)
 	if list.Status != 200 || len(items) != 1 || items[0].(map[string]any)["press"].(map[string]any)["outlet"] != "Vogue Africa" {
 		t.Fatalf("host list: %d %s", list.Status, list.Body)
@@ -423,6 +444,17 @@ func TestPressEarlyAccessToReplays(t *testing.T) {
 	}
 	if r := e.call(t, press, "GET", "/posts/"+replay, nil); r.Status != 200 {
 		t.Fatalf("verified press opens the replay: %d", r.Status)
+	}
+	for name, who := range map[string]*service.Principal{"fan": fan, "other designer": other, "unverified press": unverified} {
+		if r := e.call(t, who, "GET", "/posts/"+replay+"/comments", nil); r.Status != 404 {
+			t.Fatalf("%s reads comments of a held replay: %d", name, r.Status)
+		}
+		if r := e.call(t, who, "POST", "/posts/"+replay+"/like", nil); r.Status != 404 {
+			t.Fatalf("%s likes a held replay: %d", name, r.Status)
+		}
+	}
+	if r := e.call(t, press, "GET", "/posts/"+replay+"/comments", nil); r.Status != 200 {
+		t.Fatalf("verified press reads comments of the replay: %d", r.Status)
 	}
 	if r := e.call(t, press, "GET", "/press/replays", nil); r.Status != 200 || len(r.json(t)["items"].([]any)) != 1 {
 		t.Fatalf("press replays: %d %s", r.Status, r.Body)

@@ -417,12 +417,18 @@ type PostAuthor struct {
 // the post and a the account of its designer.
 const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`
 
-func GetPostAuthor(ctx context.Context, tx pgx.Tx, postID string) (*PostAuthor, error) {
+// readableFor is postReadable for a viewer, given as the SQL of their account id: a replay
+// in its press-only window reads only for its author and verified press.
+func readableFor(viewer string) string {
+	return postReadable + ` AND (p.press_until IS NULL OR p.press_until <= now() OR a.id = ` + viewer + ` OR app_press_verified(` + viewer + `))`
+}
+
+func GetPostAuthor(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*PostAuthor, error) {
 	var p PostAuthor
 	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND `+postReadable, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
+		WHERE p.id = $1 AND `+readableFor("$2"), postID, liveViewerArg(viewerID)).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
 	return &p, translate(err)
 }
 

@@ -20,6 +20,9 @@ CREATE TABLE press_profile (
   evidence_url    text NOT NULL DEFAULT '' CHECK (char_length(evidence_url) <= 300),
   evidence_note   text NOT NULL DEFAULT '' CHECK (char_length(evidence_note) <= 500),
   decision_note   text NOT NULL DEFAULT '' CHECK (char_length(decision_note) <= 500),
+  -- The outlet and address the request was made for; an approval needs them unchanged.
+  requested_name  text NOT NULL DEFAULT '',
+  requested_url   text NOT NULL DEFAULT '',
   requested_at    timestamptz,
   decided_at      timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now(),
@@ -113,6 +116,9 @@ CREATE TABLE buyer_profile (
   evidence_url    text NOT NULL DEFAULT '' CHECK (char_length(evidence_url) <= 300),
   evidence_note   text NOT NULL DEFAULT '' CHECK (char_length(evidence_note) <= 500),
   decision_note   text NOT NULL DEFAULT '' CHECK (char_length(decision_note) <= 500),
+  -- The outlet and address the request was made for; an approval needs them unchanged.
+  requested_name  text NOT NULL DEFAULT '',
+  requested_url   text NOT NULL DEFAULT '',
   requested_at    timestamptz,
   decided_at      timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now(),

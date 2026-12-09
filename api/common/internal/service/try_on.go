@@ -117,7 +117,7 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 	}
 	var out *model.TryOnLook
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
-		author, err := repository.GetPostAuthor(ctx, tx, postID)
+		author, err := repository.GetPostAuthor(ctx, tx, p.AccountID, postID)
 		if err != nil {
 			return err
 		}

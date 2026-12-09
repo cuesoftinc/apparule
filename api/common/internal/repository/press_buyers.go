@@ -62,6 +62,9 @@ const (
 	TableBuyer = "buyer_profile"
 )
 
+// verifyKeys are the two columns a verification request is made for.
+var verifyKeys = map[string][2]string{TablePress: {"outlet", "outlet_url"}, TableBuyer: {"store_name", "website"}}
+
 const verifyCols = `status, evidence_url, evidence_note, decision_note, requested_at, decided_at`
 
 func scanVerification(r pgx.Row, extra ...any) (model.Verification, error) {
@@ -73,14 +76,18 @@ func scanVerification(r pgx.Row, extra ...any) (model.Verification, error) {
 
 // RequestVerification moves an unverified or rejected profile to pending; it reports whether the state allowed it.
 func RequestVerification(ctx context.Context, tx pgx.Tx, table, accountID, url, note string) (bool, error) {
+	k := verifyKeys[table]
 	tag, err := tx.Exec(ctx, `UPDATE `+table+` SET status = 'pending', evidence_url = $2, evidence_note = $3, requested_at = now(), decided_at = NULL, decision_note = '',
-		updated_at = now() WHERE account_id = $1 AND status IN ('unverified', 'rejected')`, accountID, url, note)
+		requested_name = `+k[0]+`, requested_url = `+k[1]+`, updated_at = now() WHERE account_id = $1 AND status IN ('unverified', 'rejected')`, accountID, url, note)
 	return tag.RowsAffected() > 0, err
 }
 
 // DecideVerification is staff's answer on a pending request; it reports whether one was pending.
+// An approval stands only while the outlet and address are those the request was made for.
 func DecideVerification(ctx context.Context, tx pgx.Tx, table, accountID, status, note string) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE `+table+` SET status = $2, decision_note = $3, decided_at = now(), updated_at = now() WHERE account_id = $1 AND status = 'pending'`,
+	k := verifyKeys[table]
+	same := ` AND ($2 <> 'verified' OR (requested_name = ` + k[0] + ` AND requested_url = ` + k[1] + `))`
+	tag, err := tx.Exec(ctx, `UPDATE `+table+` SET status = $2, decision_note = $3, decided_at = now(), updated_at = now() WHERE account_id = $1 AND status = 'pending'`+same,
 		accountID, status, note)
 	return tag.RowsAffected() > 0, err
 }
@@ -149,7 +156,7 @@ func PressByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Pr
 func SavePress(ctx context.Context, tx pgx.Tx, accountID string, w PressWrite) error {
 	_, err := tx.Exec(ctx, `INSERT INTO press_profile (account_id, outlet, outlet_url, job_title, country, bio) VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (account_id) DO UPDATE SET
-			status = CASE WHEN press_profile.status = 'verified' AND (press_profile.outlet <> EXCLUDED.outlet OR press_profile.outlet_url <> EXCLUDED.outlet_url)
+			status = CASE WHEN press_profile.status IN ('verified', 'pending') AND (press_profile.outlet <> EXCLUDED.outlet OR press_profile.outlet_url <> EXCLUDED.outlet_url)
 				THEN 'unverified' ELSE press_profile.status END,
 			outlet = EXCLUDED.outlet, outlet_url = EXCLUDED.outlet_url, job_title = EXCLUDED.job_title, country = EXCLUDED.country, bio = EXCLUDED.bio, updated_at = now()`,
 		accountID, w.Outlet, w.OutletURL, w.JobTitle, w.Country, w.Bio)
@@ -186,7 +193,7 @@ func BuyerByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Bu
 func SaveBuyer(ctx context.Context, tx pgx.Tx, accountID string, w BuyerWrite) error {
 	_, err := tx.Exec(ctx, `INSERT INTO buyer_profile (account_id, store_name, store_type, city, country, website, about) VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT (account_id) DO UPDATE SET
-			status = CASE WHEN buyer_profile.status = 'verified' AND (buyer_profile.store_name <> EXCLUDED.store_name OR buyer_profile.website <> EXCLUDED.website)
+			status = CASE WHEN buyer_profile.status IN ('verified', 'pending') AND (buyer_profile.store_name <> EXCLUDED.store_name OR buyer_profile.website <> EXCLUDED.website)
 				THEN 'unverified' ELSE buyer_profile.status END,
 			store_name = EXCLUDED.store_name, store_type = EXCLUDED.store_type, city = EXCLUDED.city, country = EXCLUDED.country,
 			website = EXCLUDED.website, about = EXCLUDED.about, updated_at = now()`,
@@ -276,6 +283,7 @@ func AccreditationsOfEvent(ctx context.Context, tx pgx.Tx, eventID, state string
 			if err != nil {
 				return err
 			}
+			press.Verification.EvidenceURL, press.Verification.EvidenceNote, press.Verification.DecisionNote = "", "", ""
 			a.Press = press
 			out = append(out, a.Accreditation)
 		}

@@ -661,7 +661,7 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []mod
 		sql  string
 		args []any
 	}{
-		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready'`, nil},
+		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready' AND (press_until IS NULL OR press_until <= now())`, nil},
 		{stories, `SELECT s.id::text` + storyFrom + ` WHERE s.id = ANY($1::uuid[]) AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation
 			AND s.expires_at > now() AND (s.author_id = $2::uuid OR (a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($2::uuid, a.id) AND ` +
 			storyAudienceFor("$2::uuid") + `))`, []any{viewerID}},
@@ -707,7 +707,7 @@ func PutMessageNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (
 func PostShareable(ctx context.Context, tx pgx.Tx, id, me string, kinds []string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM post p JOIN designer_profile d ON d.id = p.designer_id
-		WHERE p.id = $1::uuid AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = ANY($3)
+		WHERE p.id = $1::uuid AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND (p.press_until IS NULL OR p.press_until <= now()) AND p.kind = ANY($3)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $2::uuid AND b.blocked_id = d.account_id)
 				OR (b.blocker_id = d.account_id AND b.blocked_id = $2::uuid)))`, id, me, kinds).Scan(&ok)
 	return ok, err

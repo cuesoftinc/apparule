@@ -347,7 +347,7 @@ func (s *Services) SetSave(ctx context.Context, p *Principal, postID string, on 
 // visiblePost returns a post's author, or not_found when the post is gone
 // or a block stands between the caller and its author.
 func (s *Services) visiblePost(ctx context.Context, tx pgx.Tx, p *Principal, postID string) (*repository.PostAuthor, error) {
-	author, err := repository.GetPostAuthor(ctx, tx, postID)
+	author, err := repository.GetPostAuthor(ctx, tx, p.AccountID, postID)
 	if err != nil {
 		return nil, err
 	}

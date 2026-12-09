@@ -73,7 +73,7 @@ func postTarget(ctx context.Context, tx pgx.Tx, viewerID, kind, id string) (*Rep
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1),
 			(SELECT poster_object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND `+postReadable+` AND ($3 = 'post' OR p.kind IN ('reel', 'replay'))
+		WHERE p.id = $1 AND `+readableFor("$2")+` AND ($3 = 'post' OR p.kind IN ('reel', 'replay'))
 			AND NOT app_blocked($2, a.id)`, id, viewerID, kind).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID, &key, &poster)
 	if err != nil {
@@ -94,7 +94,7 @@ func commentTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*Report
 	err := tx.QueryRow(ctx, `SELECT c.body, a.username, a.id
 		FROM `+commentFrom+`
 		WHERE c.id = $2 AND `+commentVisible+` AND EXISTS (SELECT 1 FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE p.id = c.post_id AND `+postReadable+` AND NOT app_blocked($1, a.id))`, viewerID, id).
+			WHERE p.id = c.post_id AND `+readableFor("$1")+` AND NOT app_blocked($1, a.id))`, viewerID, id).
 		Scan(&t.Preview.Text, &t.Preview.AuthorUsername, &t.OwnerID)
 	return t, translate(err)
 }
