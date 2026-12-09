@@ -86,7 +86,7 @@ func TestAnOrderThatIsNotDeliveredOrWasRefundedTakesNoReview(t *testing.T) {
 	if _, err := r.e.s.CreateReview(ctx, r.customer, r.id, 5, "Great", nil); code(err) != "not_a_buyer" {
 		t.Fatalf("a shopper whose money came back all is not a buyer: %v", err)
 	}
-	if _, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id); code(err) != "not_a_buyer" {
+	if _, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id, 0); code(err) != "not_a_buyer" {
 		t.Fatalf("no upload either: %v", err)
 	}
 }
@@ -308,5 +308,22 @@ func TestDeletingTheShopperOrTheDesignerRemovesTheirReviews(t *testing.T) {
 		if n := a.one(t, `SELECT count(*) FROM request WHERE id = $1`, order); n != 1 {
 			t.Fatalf("%s left: the order record must stay", who)
 		}
+	}
+}
+
+func TestAReviewPhotoTicketTakesOneToThreePhotos(t *testing.T) {
+	r := deliveredOrder(t, "rev7")
+	ctx := context.Background()
+	for _, n := range []int{-1, 4} {
+		if _, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id, n); code(err) != "validation_failed" {
+			t.Fatalf("count %d: %v", n, err)
+		}
+	}
+	batch, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id, 3)
+	if err != nil || claimsOf(t, batch.Upload.Ticket).JTI == "" {
+		t.Fatalf("three photos: %v", err)
+	}
+	if _, err := r.e.s.StartReviewPhoto(ctx, r.designer, r.id, 1); code(err) != "not_found" {
+		t.Fatalf("only the shopper uploads: %v", err)
 	}
 }

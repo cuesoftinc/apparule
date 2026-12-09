@@ -31,7 +31,13 @@ func (s *Services) reviewPhotoPath(orderID, mediaID string) string {
 // StartReviewPhoto reserves an upload for a review photo through the existing
 // upload path (the same gate and moderation as a thread attachment); only the
 // shopper of a delivered order may.
-func (s *Services) StartReviewPhoto(ctx context.Context, p *Principal, id string) (*model.MediaBatch, error) {
+func (s *Services) StartReviewPhoto(ctx context.Context, p *Principal, id string, count int) (*model.MediaBatch, error) {
+	if count == 0 {
+		count = 1
+	}
+	if count < 1 || count > maxReviewPhotos {
+		return nil, invalid("A review takes up to 3 photos")
+	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		o, err := repository.GetOrder(ctx, tx, id)
 		if err != nil {
@@ -41,7 +47,7 @@ func (s *Services) StartReviewPhoto(ctx context.Context, p *Principal, id string
 	}); err != nil {
 		return nil, err
 	}
-	return s.startBatch(ctx, p, "attachment", &id, 1)
+	return s.startBatch(ctx, p, "attachment", &id, count)
 }
 
 // reviewable says who may review an order: its shopper, once it is delivered,

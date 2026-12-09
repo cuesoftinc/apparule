@@ -2057,7 +2057,8 @@ export class MockStore {
   // -- reviews (R48) --------------------------------------------------------
 
   private reviewOut(r: MockReview, viewer: string): Review {
-    const { designer_username, hidden: _hidden, ...review } = r;
+    const { designer_username, hidden, ...review } = r;
+    void hidden;
     return {
       ...deepClone(review),
       mine: r.reviewer.username === viewer,

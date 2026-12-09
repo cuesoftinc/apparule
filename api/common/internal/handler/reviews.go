@@ -19,7 +19,11 @@ func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) StartReviewPhoto(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.StartReviewPhoto(r.Context(), principal(r), r.PathValue("id"))
+	var in struct {
+		Count int `json:"count"`
+	}
+	decodeQuiet(r, &in)
+	out, err := h.S.StartReviewPhoto(r.Context(), principal(r), r.PathValue("id"), in.Count)
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
