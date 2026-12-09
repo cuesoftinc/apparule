@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -22,6 +23,11 @@ abstract class PostRepository {
   /// and the near-me proximity RE-RANKING — city > state > country
   /// tiers, never a hard gate (pages.md B2 [Revised 2026-07-19]).
   Future<ExploreResults> explore({String query, String? tag, bool nearMe});
+
+  /// The designers Home's side column suggests (`GET
+  /// /designers/suggested`, web FeedSidebar): designers the viewer does
+  /// not follow yet.
+  Future<List<DesignerSummary>> suggestedDesigners();
 
   /// One post by id (C4).
   Future<Post> post(String id);

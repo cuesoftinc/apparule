@@ -5,6 +5,8 @@ import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
@@ -111,6 +113,14 @@ void main() {
               reason: '${stream.name} item $i is wider than the web card',
             );
           }
+          // Home's side column stands beside the feed from 1024 only.
+          expect(
+            find.byType(HomeSideColumn),
+            window.size.width >= FeedPageLayout.sideFrom
+                ? findsOneWidget
+                : findsNothing,
+            reason: 'the side column at ${window.name}',
+          );
         });
       }
     });

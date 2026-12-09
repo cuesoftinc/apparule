@@ -4,7 +4,6 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
-import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/brand_wordmark.dart';
@@ -34,6 +33,7 @@ import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
@@ -277,31 +277,26 @@ class _WideHomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final margin = FeedPageLayout.margin(context);
-    Widget trayRow(StoryTrayState state) => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: FeedPageLayout.phoneInset(context),
-      ),
-      child: tray(state),
-    );
+    Widget trayRow(StoryTrayState state) => tray(state);
     Widget centred(Widget child) =>
         SingleChildScrollView(padding: const EdgeInsets.all(16), child: child);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The feed is a stream: ONE column at the web card width (C121).
-        final side = StreamLayout.side(constraints.maxWidth, margin: margin);
+        // The feed is a stream: ONE column at the web card width, the web's
+        // side column beside it from 1024 (C121).
+        final columns = FeedPageLayout.homeColumns(
+          windowWidth: context.windowSize.width,
+          region: constraints.maxWidth,
+        );
         Widget row(Widget card, {required bool first}) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            side,
-            first ? AppSpaceTokens.s8 : FeedPageLayout.rowGap,
-            side,
-            0,
+          padding: EdgeInsets.only(
+            top: first ? AppSpaceTokens.s8 : FeedPageLayout.rowGap,
           ),
           child: card,
         );
 
-        return switch (feed) {
+        final body = switch (feed) {
           AsyncValue(:final value?) when value.items.isEmpty =>
             AdaptiveStateArea(
               header: trayRow(StoryTrayState.empty),
@@ -367,6 +362,22 @@ class _WideHomeList extends ConsumerWidget {
             ],
           ),
         };
+        return Padding(
+          padding: EdgeInsets.only(left: columns.left),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(width: columns.feed, child: body),
+              if (columns.hasSide) ...<Widget>[
+                SizedBox(width: columns.gap),
+                SizedBox(
+                  width: columns.side,
+                  child: HomeSideColumn(hideFreshness: feed.hasError),
+                ),
+              ],
+            ],
+          ),
+        );
       },
     );
   }

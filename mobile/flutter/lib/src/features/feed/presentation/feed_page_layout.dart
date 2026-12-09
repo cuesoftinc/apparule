@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +18,77 @@ abstract final class FeedPageLayout {
   /// lines up with the page margin.
   static double phoneInset(BuildContext context) => margin(context) - 16;
 
-  /// The gap between two Home posts.
+  /// The Home feed column at its widest: the stream column's width.
+  static const double feedMaxWidth = StreamLayout.maxWidth;
+
+  /// The side column beside the Home feed: the web's 320
+  /// (`FeedSidebar.tsx`, w-80).
+  static const double sideWidth = 320;
+
+  /// The window width the side column shows from: the web's lg, 1024.
+  static const double sideFrom = 1024;
+
+  /// The window width the gap beside the side column widens from: the
+  /// web's xl, 1280.
+  static const double wideGapFrom = 1280;
+
+  /// The gap between the feed and the side column: the web's 32 (lg:gap-8)
+  /// under [wideGapFrom], 64 (gap-16) from it.
+  static double sideGap(double windowWidth) =>
+      windowWidth >= wideGapFrom ? 64 : 32;
+
+  /// The gap between two posts in the Home feed column.
   static const double rowGap = 16;
+
+  /// Home's columns in a region [region] wide (C121): one feed column at
+  /// most [feedMaxWidth] wide, centred inside the page margins; from
+  /// [sideFrom] the side column stands beside it, the pair centred, and the
+  /// feed narrows to fit beside it as the web's does.
+  static HomeColumns homeColumns({
+    required double windowWidth,
+    required double region,
+  }) {
+    final margin = AdaptiveMetrics.pageMargin(windowWidth);
+    final content = math.max(0, region - 2 * margin).toDouble();
+    if (windowWidth < sideFrom) {
+      final feed = math.min(feedMaxWidth, content);
+      return HomeColumns(
+        left: margin + (content - feed) / 2,
+        feed: feed,
+        gap: 0,
+        side: 0,
+      );
+    }
+    final gap = sideGap(windowWidth);
+    final feed = math.min(feedMaxWidth, content - gap - sideWidth);
+    final total = feed + gap + sideWidth;
+    return HomeColumns(
+      left: margin + (content - total) / 2,
+      feed: feed,
+      gap: gap,
+      side: sideWidth,
+    );
+  }
+}
+
+/// Where Home's columns stand in the region beside the rail: the feed
+/// column from [left], [feed] wide, then (from 1024) [gap] and the [side]
+/// column.
+@immutable
+class HomeColumns {
+  const HomeColumns({
+    required this.left,
+    required this.feed,
+    required this.gap,
+    required this.side,
+  });
+
+  final double left;
+  final double feed;
+  final double gap;
+
+  /// The side column's width; 0 where it does not show.
+  final double side;
+
+  bool get hasSide => side > 0;
 }
