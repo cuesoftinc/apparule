@@ -224,15 +224,14 @@ int expectButtonsAtDesignedSize(WidgetTester tester, {required String reason}) {
 }
 
 /// Fails when a cover-fitted photo is cropped to a wide band without
-/// keeping the top of the picture (a fashion photo's head), when a wide
-/// crop keeps less than [FocusPhoto.leastKeptHeight] of the photo's
-/// height (read from the decoded picture), when the iPad event band does
-/// not show its photo whole, or when a Live Tile is not portrait. Returns
-/// how many photos and tiles it read.
+/// keeping the top of the picture (a fashion photo's head), when the iPad
+/// event band does not fill its box with its photo (a photo narrower than
+/// the band over a blurred, washed fill of itself), or when a Live Tile is
+/// not portrait. Returns how many photos and tiles it read.
 int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
   var read = 0;
-  // The event band on the iPad is far wider than any photo: it shows the
-  // photo whole (C84), so neither a face nor the garment is cut.
+  // The event band on the iPad fills its page or pane with its photo from
+  // edge to edge: no fade, wash or blurred fill beside a narrower photo.
   for (final element in find.byType(EventCover).evaluate()) {
     final cover = element.widget as EventCover;
     final box = element.renderObject as RenderBox?;
@@ -245,12 +244,28 @@ int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
             matching: find.byType(WholePicture),
           )
           .evaluate()
-          .isNotEmpty,
+          .isEmpty,
       isTrue,
       reason:
           '$reason: the ${box.size.width.round()} by '
-          '${box.size.height.round()} event band crops its photo instead '
-          'of showing it whole',
+          '${box.size.height.round()} event band shows its photo narrower '
+          'than the band over a shaded fill',
+    );
+    final photo = find.descendant(
+      of: find.byWidget(cover),
+      matching: find.byWidgetPredicate(
+        (w) => w is Image && w.fit == BoxFit.cover,
+      ),
+    );
+    expect(
+      photo.evaluate().isNotEmpty,
+      isTrue,
+      reason: '$reason: the event band has no photo filling it',
+    );
+    expect(
+      tester.getSize(photo.first),
+      box.size,
+      reason: '$reason: the event photo does not fill its band',
     );
   }
   for (final element in find.byType(Image).evaluate()) {
@@ -284,23 +299,6 @@ int expectCropsKeepHeads(WidgetTester tester, {required String reason}) {
           '${box.size.height.round()} photo crops from its centre, so a '
           "standing figure's head is cut off",
     );
-    if (box case final RenderImage render) {
-      final picture = render.image;
-      if (picture != null) {
-        final kept = FocusPhoto.keptHeight(
-          Size(picture.width.toDouble(), picture.height.toDouble()),
-          box.size,
-        );
-        expect(
-          kept,
-          greaterThanOrEqualTo(FocusPhoto.leastKeptHeight),
-          reason:
-              '$reason: a ${box.size.width.round()} by '
-              '${box.size.height.round()} crop keeps '
-              "${(kept * 100).round()}% of its photo's height",
-        );
-      }
-    }
   }
   for (final element in find.byType(LiveTile).evaluate()) {
     final box = element.renderObject! as RenderBox;

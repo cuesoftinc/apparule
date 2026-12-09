@@ -11,12 +11,12 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
-import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
@@ -340,7 +340,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         fit: StackFit.expand,
         children: <Widget>[
           if (path != null)
-            WholePicture(image: seedMediaImage(path))
+            FocusPhoto(image: seedMediaImage(path))
           else
             Center(
               child: Column(
