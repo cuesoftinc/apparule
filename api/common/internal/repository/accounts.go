@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,15 @@ type Principal struct {
 	// ReviewAccount is the one account a store reviewer signs in with
 	// (account.review_account): never staff, never linked, never paid out.
 	ReviewAccount bool
+	// Roles are the extra roles the account holds: "organiser" and "model".
+	Roles []string
 }
+
+// IsOrganiser reports the organiser role.
+func (p *Principal) IsOrganiser() bool { return slices.Contains(p.Roles, RoleOrganiser) }
+
+// IsModel reports the model role.
+func (p *Principal) IsModel() bool { return slices.Contains(p.Roles, RoleModel) }
 
 // Minor reports whether the 13_17 rules apply: a declared minor and an account
 // that has not answered are held to them (D72).
@@ -63,6 +72,9 @@ func (p *Principal) LiveSuspended(now time.Time) bool {
 const (
 	AgeBand13to17 = "13_17"
 	AgeBand18Plus = "18_plus"
+
+	RoleOrganiser = "organiser"
+	RoleModel     = "model"
 )
 
 // FindAccountBySub returns the account id for a Google subject.
@@ -218,7 +230,25 @@ func LoadPrincipal(ctx context.Context, tx pgx.Tx, accountID string) (*Principal
 	}
 	p.Suspended = suspended != nil
 	p.DeletionPending = deletion == "deletion_pending"
+	if p.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
 	return p, nil
+}
+
+// RolesOf lists the account's organiser and model roles, sorted.
+func RolesOf(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
+	return ids(ctx, tx, `SELECT role FROM account_role WHERE account_id = $1 ORDER BY role`, accountID)
+}
+
+// SetRole adds or removes a role; adding one the account holds is fine.
+func SetRole(ctx context.Context, tx pgx.Tx, accountID, role string, on bool) error {
+	if on {
+		_, err := tx.Exec(ctx, `INSERT INTO account_role (account_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`, accountID, role)
+		return err
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM account_role WHERE account_id = $1 AND role = $2`, accountID, role)
+	return err
 }
 
 // GetAccount reads the caller's own account (GET /me).
@@ -255,6 +285,9 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 		return nil, err
 	}
 	a.Consent = consent
+	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
 	if a.AgeBand != nil && *a.AgeBand == AgeBand13to17 {
 		if a.ParentConsent, err = parentConsentOf(ctx, tx, accountID); err != nil {
 			return nil, err

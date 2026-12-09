@@ -107,17 +107,19 @@ func SignInMethodFor(googleSub string, hasAppleSub bool) string {
 }
 
 type Account struct {
-	ID                  string            `json:"id"`
-	GoogleSub           string            `json:"google_sub"`
-	Email               string            `json:"email"`
-	Username            string            `json:"username"`
-	DisplayName         string            `json:"display_name"`
-	SignInMethod        string            `json:"sign_in_method"`
-	AvatarURL           *string           `json:"avatar_url"`
-	ProfileLocation     *Location         `json:"profile_location"`
-	Bio                 string            `json:"bio"`
-	DeletionState       string            `json:"deletion_state"`
-	Designer            DesignerFlags     `json:"designer"`
+	ID              string        `json:"id"`
+	GoogleSub       string        `json:"google_sub"`
+	Email           string        `json:"email"`
+	Username        string        `json:"username"`
+	DisplayName     string        `json:"display_name"`
+	SignInMethod    string        `json:"sign_in_method"`
+	AvatarURL       *string       `json:"avatar_url"`
+	ProfileLocation *Location     `json:"profile_location"`
+	Bio             string        `json:"bio"`
+	DeletionState   string        `json:"deletion_state"`
+	Designer        DesignerFlags `json:"designer"`
+	// Roles lists the extra roles the account holds: organiser and model.
+	Roles               []string          `json:"roles"`
 	IsStaff             bool              `json:"is_staff"`
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
