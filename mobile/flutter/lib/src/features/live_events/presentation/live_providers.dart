@@ -185,7 +185,7 @@ final Provider<HostAccess?> hostAccessProvider =
       );
     });
 
-/// How often a live room is read until the realtime service exists.
+/// How often a live room is read while the realtime socket is down.
 final liveRoomPollProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 3),
 );

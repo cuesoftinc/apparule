@@ -17,6 +17,7 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
@@ -66,6 +67,7 @@ extension PumpApp on WidgetTester {
     RolesRepository? rolesRepository,
     EarningsRepository? earningsRepository,
     ConversationRepository? conversationRepository,
+    RealtimeClient? realtimeClient,
     ReelRepository? reelRepository,
     StoryRepository? storyRepository,
     SafetyRepository? safetyRepository,
@@ -108,6 +110,7 @@ extension PumpApp on WidgetTester {
             rolesRepository: rolesRepository,
             earningsRepository: earningsRepository,
             conversationRepository: conversationRepository,
+            realtimeClient: realtimeClient,
             reelRepository: reelRepository,
             storyRepository: storyRepository,
             safetyRepository: safetyRepository,

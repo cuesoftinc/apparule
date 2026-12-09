@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -31,6 +31,7 @@ import 'package:apparule/src/features/messaging/presentation/group_info_screen.d
 import 'package:apparule/src/features/messaging/presentation/message_actions.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -89,6 +90,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   MessagingRestriction? _restriction;
   bool _reviewAsked = false;
 
+  /// The socket's tie to this thread: a ping reads it again, and while the
+  /// socket is down it is read every 5 seconds.
+  RealtimeLink? _link;
+  Timer? _typingClear;
+  bool _typing = false;
+  DateTime _typedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   /// Photos chosen and not yet sent, as paths or bundled samples.
   final List<String> _staged = <String>[];
 
@@ -103,6 +111,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     unawaited(_loadRestriction());
+    _link = RealtimeLink(
+      client: ref.read(realtimeClientProvider),
+      onFrame: _onFrame,
+      onPoll: () {
+        if (_thread != null) unawaited(_load());
+      },
+      pollEvery: threadPollEvery,
+    )..start();
+    _controller.addListener(_onComposerChanged);
+  }
+
+  /// How often a thread is read while the socket is down.
+  static const Duration threadPollEvery = Duration(seconds: 5);
+
+  void _onFrame(RealtimeFrame frame) {
+    if (frame.conversationId != widget.id) return;
+    if (frame.type == 'inbox.updated') {
+      unawaited(_load());
+    } else if (frame.type == 'typing') {
+      _typingClear?.cancel();
+      if (!_typing && mounted) setState(() => _typing = true);
+      _typingClear = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => _typing = false);
+      });
+    }
+  }
+
+  /// One typing frame goes out every few seconds while the person types.
+  void _onComposerChanged() {
+    if (_controller.text.isEmpty) return;
+    final now = ref.read(clockProvider)();
+    if (now.difference(_typedAt) < const Duration(seconds: 3)) return;
+    final sent = ref.read(realtimeClientProvider).send(<String, Object?>{
+      't': 'typing',
+      'conversation_id': widget.id,
+    });
+    if (sent) _typedAt = now;
   }
 
   /// A staff restriction on the viewer's messaging (Messaging Restricted).
@@ -140,6 +185,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   @override
   void dispose() {
+    _link?.dispose();
+    _typingClear?.cancel();
+    _controller.removeListener(_onComposerChanged);
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _focus.dispose();
@@ -761,6 +809,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       onLongPress: (id) => unawaited(_longPress(context, thread, all, id)),
       ground: widget.ground,
       composerState: composerState,
+      typing: _typing,
       composerHint: l10n.chatComposerHint,
       composerDisabledHint: restricted
           ? l10n.safetyRestrictedTitle
