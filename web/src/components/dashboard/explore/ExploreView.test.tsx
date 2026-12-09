@@ -7,6 +7,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post, UserSummary } from "@/models";
 import { DEFAULT_FILTERS } from "@/lib/discover-filters";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 
 const exploreMock = vi.fn();
 vi.mock("@/controllers/use-explore", () => ({
@@ -247,6 +248,42 @@ describe("states", () => {
     expect(
       screen.getByRole("heading", { name: "Runways and Events" }),
     ).toBeInTheDocument();
+  });
+
+  it("the loading grid is the loaded grid: its columns, tile shape and whole rows (R35)", () => {
+    exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
+    liveMock.mockReturnValue({ tiles: [], loading: true });
+    const loading = show();
+    const skeleton = screen.getByTestId("looks-loading");
+    const skeletonColumns = columnsOf(skeleton);
+    const skeletonTile = skeleton.querySelectorAll("li");
+    const skeletonAspect = aspectOf(skeletonTile[0]!);
+    const skeletonLive = screen
+      .getByRole("list", { name: "Runways and events" })
+      .querySelector("[data-kind=media]")!
+      .className.split(" ")
+      .filter((c) => /^(h|w)-\[/.test(c))
+      .sort();
+    loading.unmount();
+
+    exploreMock.mockReturnValue({ ...base });
+    liveMock.mockReturnValue({ tiles, loading: false });
+    show();
+    const grid = screen.getByTestId("looks-grid");
+    const liveTile = screen.getAllByTestId("live-tile")[0]!;
+    expect(skeletonColumns.length).toBeGreaterThan(0);
+    expect(skeletonColumns).toEqual(columnsOf(grid));
+    expect(skeletonAspect).toBe("aspect-[129.667/172]");
+    expect(aspectOf(grid.querySelector("li"))).toBe(skeletonAspect);
+    // whole rows at 3 columns and at 4
+    expect(skeletonTile.length % 12).toBe(0);
+    expect(skeletonLive.length).toBeGreaterThan(0);
+    expect(
+      liveTile.className
+        .split(" ")
+        .filter((c) => /^(h|w)-\[/.test(c))
+        .sort(),
+    ).toEqual(skeletonLive);
   });
 
   it("offline error keeps the search field and offers Try Again", async () => {
