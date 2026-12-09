@@ -626,6 +626,25 @@ class AppTypography extends ThemeExtension<AppTypography> {
     price: AppTypeTokens.price,
   );
 
+  /// The iPad and tablet step up from the phone scale (ipad-layout.md
+  /// section 4): body, name, label and button 14 to 17, caption and count
+  /// 12 to 14, line heights kept in proportion.
+  AppTypography get tabletStep {
+    TextStyle up(TextStyle s, double size) => s.copyWith(
+      fontSize: size,
+      height: (s.height ?? 1) * (s.fontSize ?? size) / size,
+    );
+    return copyWith(
+      body: up(body, 17),
+      bodyStrong: up(bodyStrong, 17),
+      name: up(name, 17),
+      button: up(button, 17),
+      label: up(label, 14),
+      caption: up(caption, 14),
+      count: up(count, 14),
+    );
+  }
+
   // Compatibility names of the previous design.
   TextStyle get display32Bold => display;
   TextStyle get title24Bold => title;

@@ -61,7 +61,7 @@ class StoryTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final type = context.appType;
+    final type = context.feedType;
     final loading = state == StoryTrayState.loading;
     final shown = state == StoryTrayState.empty
         ? items.where((i) => i.kind == StoryRingKind.ownAdd).toList()

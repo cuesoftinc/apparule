@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppFeedTabs — the Figma `Feed Tabs` row (483:2470): text tabs such as
@@ -54,7 +55,7 @@ class _FeedTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
+    final typography = context.feedType;
     final radius = BorderRadius.circular(12);
 
     return AppPressable(

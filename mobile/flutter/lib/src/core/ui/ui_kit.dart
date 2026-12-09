@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 extension AppThemeContext on BuildContext {
   AppColors get appColors => Theme.of(this).extension<AppColors>()!;
   AppTypography get appType => Theme.of(this).extension<AppTypography>()!;
+  /// The type of the feed family (tabs, story tray, post card): the phone
+  /// scale, stepped up from the medium window class.
+  AppTypography get feedType =>
+      windowClass.isCompact ? appType : appType.tabletStep;
   AppRadii get appRadii => Theme.of(this).extension<AppRadii>()!;
   AppMotion get appMotion => Theme.of(this).extension<AppMotion>()!;
 
