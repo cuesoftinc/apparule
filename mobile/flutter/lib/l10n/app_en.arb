@@ -597,6 +597,35 @@
   "resultsSave": "Save to Vault",
   "resultsRetakePhotos": "Retake Photos",
   "measureEditSave": "Save",
+  "weightFieldLabel": "Weight (Optional)",
+  "@weightFieldLabel": {
+    "description": "R38: the optional weight field beside height in the capture flow."
+  },
+  "weightHelper": "Optional. Adds accuracy to your girth measures.",
+  "weightHelperRange": "Enter a weight from {range}.",
+  "@weightHelperRange": {
+    "description": "Weight field out-of-range copy; range is `25 to 300 kg` or `55 to 661 lb`.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "weightFieldA11y": "Weight, optional",
+  "weightUnitKg": "kg",
+  "weightUnitLb": "lb",
+  "measureLessAccurate": "Less accurate without weight",
+  "@measureLessAccurate": {
+    "description": "R38: shown on a scan result that was measured without a weight."
+  },
+  "measureTabTitle": "Measure",
+  "@measureTabTitle": {
+    "description": "R13: the Measure tab's header title and its bar label."
+  },
+  "measureTabMeasureAgain": "Measure Again",
+  "measureTabHistoryTitle": "History",
+  "measureNudgeMessage": "Measure once and every look can be made to fit you.",
+  "measureNudgeAction": "Measure Now",
   "vaultHeading": "Your Measurements",
   "vaultHistory": "History",
   "vaultEyebrowToday": "Measured Today",

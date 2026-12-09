@@ -47,12 +47,9 @@ import 'package:share_plus/share_plus.dart';
 /// the freshness eyebrow and read-out, one Measurement Row per metric (tap
 /// opens that metric's history sheet, the pencil corrects the latest value),
 /// the consent note with the rights links, and Retake and Share pinned
-/// below. History in the header opens the session list. [asTab] mounts it as
-/// the Measure tab's page (no Back) until the Measure tab's own screen lands.
+/// below. History in the header opens the session list.
 class VaultScreen extends ConsumerWidget {
-  const VaultScreen({this.asTab = false, super.key});
-
-  final bool asTab;
+  const VaultScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,12 +65,12 @@ class VaultScreen extends ConsumerWidget {
           ),
           // Load-error recovery (D47): recovery copy and Retry, never raw
           // error text.
-          AsyncError() => const _VaultLoadError(),
-          _ => _VaultSkeleton(showBack: showBack),
+          AsyncError() => const VaultLoadError(),
+          _ => VaultSkeleton(showBack: showBack),
         },
       ),
     );
-    final scaffold = page(showBack: !asTab);
+    final scaffold = page();
     // An expanded window draws the 3D body beside the measurements; a
     // medium one (portrait) fills the region with the list alone (C84).
     if (context.windowClass.isCompact) return scaffold;
@@ -93,10 +90,7 @@ class VaultScreen extends ConsumerWidget {
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,
-      primary: YourBodyScreen(
-        showBack: !asTab,
-        onBack: () => _goBack(context),
-      ),
+      primary: YourBodyScreen(onBack: () => _goBack(context)),
       secondary: page(showBack: false),
     );
   }
@@ -173,8 +167,11 @@ class _UnsavedCaptureState extends ConsumerState<_UnsavedCapture> {
 
 /// The C7 load-error state: recovery copy and a Retry that re-derives the
 /// list (MI-19: errors land on a recovery state).
-class _VaultLoadError extends ConsumerWidget {
-  const _VaultLoadError();
+class VaultLoadError extends ConsumerWidget {
+  const VaultLoadError({this.tab = false, super.key});
+
+  /// The Measure tab's own header, with no back.
+  final bool tab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -185,7 +182,10 @@ class _VaultLoadError extends ConsumerWidget {
 
     return Column(
       children: <Widget>[
-        _inlineHeader(context),
+        if (tab)
+          AppHeader(title: l10n.measureTabTitle)
+        else
+          _inlineHeader(context),
         Expanded(
           child: YouStatePicture(
             picture: YouStatePictures.body,
@@ -221,7 +221,7 @@ class _VaultLoadError extends ConsumerWidget {
 
 /// The capture-options sheet, camera or manual entry (MI-13); shared by the
 /// Retake button and the empty-vault CTA (D17).
-Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
+Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
   return Sheet.show<void>(
     context,
@@ -254,8 +254,17 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
 /// The loading frame mirrors the loaded layout: the header with its static
 /// heading, the read-out block, the unit switch, row blocks and the two
 /// 52 px button blocks (MI-19: skeletons, never a bare spinner).
-class _VaultSkeleton extends StatelessWidget {
-  const _VaultSkeleton({this.showBack = true});
+class VaultSkeleton extends StatelessWidget {
+  const VaultSkeleton({
+    this.showBack = true,
+    this.title,
+    this.heading,
+    super.key,
+  });
+
+  /// The header's title and heading; the vault's own when null.
+  final String? title;
+  final String? heading;
 
   /// Off where the 3D body pane beside it carries the window's one back.
   final bool showBack;
@@ -268,8 +277,8 @@ class _VaultSkeleton extends StatelessWidget {
       children: <Widget>[
         AppHeader(
           style: AppHeaderStyle.largeTitle,
-          title: l10n.vaultTitle,
-          heading: l10n.vaultHeading,
+          title: title ?? l10n.vaultTitle,
+          heading: heading ?? l10n.vaultHeading,
           onBack: showBack ? () => _goBack(context) : null,
           backLabel: l10n.captureBack,
         ),
@@ -357,7 +366,7 @@ class _SkeletonBlock extends StatelessWidget {
 }
 
 /// One metric's latest value and its cross-session history.
-typedef _MetricEntry = ({
+typedef MetricEntry = ({
   String name,
   Measurement latest,
   MeasurementSession latestSession,
@@ -366,7 +375,7 @@ typedef _MetricEntry = ({
 
 /// Folds the session list (newest first) into one row per metric: the latest
 /// value, in first-appearance order from the newest session down.
-List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
+List<MetricEntry> metricsOf(List<MeasurementSession> sessions) {
   final names = <String>[];
   final latest = <String, (Measurement, MeasurementSession)>{};
   final history = <String, List<double>>{};
@@ -379,7 +388,7 @@ List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
       (history[measurement.name] ??= <double>[]).add(measurement.valueCm);
     }
   }
-  return <_MetricEntry>[
+  return <MetricEntry>[
     for (final name in names)
       (
         name: name,
@@ -418,7 +427,7 @@ class _VaultBody extends ConsumerWidget {
               picture: YouStatePictures.body,
               child: EmptyStateBody(
                 kind: EmptyStateKind.vault,
-                onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
+                onCta: () => unawaited(showCaptureOptionsSheet(context, ref)),
               ),
             ),
           ),
@@ -428,7 +437,7 @@ class _VaultBody extends ConsumerWidget {
 
     final now = ref.watch(clockProvider)();
     final profileTemplate = ref.watch(manualTemplateProvider).value;
-    final metrics = _metrics(sessions);
+    final metrics = metricsOf(sessions);
     final newest = sessions.first;
     final days = now.difference(newest.createdAt).inDays;
     // MI-11 ladder: fresh under 30 days, aging to 90, stale after.
@@ -456,7 +465,7 @@ class _VaultBody extends ConsumerWidget {
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
       trailingLabel: l10n.vaultHistory,
-      onTrailing: () => unawaited(_showSessionsSheet(context)),
+      onTrailing: () => unawaited(showSessionsSheet(context)),
       onBack: showBack ? () => _goBack(context) : null,
       readout: measurementsStatus(
         context,
@@ -544,7 +553,7 @@ class _VaultBody extends ConsumerWidget {
                   label: l10n.vaultRetake,
                   expand: true,
                   onPressed: () =>
-                      unawaited(_showCaptureOptionsSheet(context, ref)),
+                      unawaited(showCaptureOptionsSheet(context, ref)),
                 ),
                 // R9: the values as Swaves' paste reader reads them, in the
                 // unit on screen.
@@ -554,7 +563,7 @@ class _VaultBody extends ConsumerWidget {
                     kind: ButtonKind.secondary,
                     expand: true,
                     onPressed: () =>
-                        unawaited(_copyForSwaves(context, swavesText)),
+                        unawaited(copyForSwaves(context, swavesText)),
                   ),
                 // A-11: share the latest values; a deliberate tap, nothing
                 // shares body data by default.
@@ -563,7 +572,7 @@ class _VaultBody extends ConsumerWidget {
                   kind: ButtonKind.secondary,
                   expand: true,
                   onPressed: () => unawaited(
-                    _shareMeasurements(
+                    shareMeasurements(
                       context,
                       ref,
                       newest: newest,
@@ -581,7 +590,7 @@ class _VaultBody extends ConsumerWidget {
   }
 }
 
-Future<void> _showSessionsSheet(BuildContext context) {
+Future<void> showSessionsSheet(BuildContext context) {
   return Sheet.show<void>(
     context,
     title: context.l10n.vaultSessionsTitle,
@@ -590,7 +599,7 @@ Future<void> _showSessionsSheet(BuildContext context) {
 }
 
 /// Puts the Swaves paste text on the clipboard and says so.
-Future<void> _copyForSwaves(BuildContext context, String text) async {
+Future<void> copyForSwaves(BuildContext context, String text) async {
   final messenger = ScaffoldMessenger.of(context);
   final copied = context.l10n.vaultCopiedForSwaves;
   await Clipboard.setData(ClipboardData(text: text));
@@ -601,7 +610,7 @@ Future<void> _copyForSwaves(BuildContext context, String text) async {
 
 /// Share options sheet offering Text, PDF, and CSV; the text is the one
 /// Swaves reads, the plain lines when it matches no Swaves field.
-Future<void> _shareMeasurements(
+Future<void> shareMeasurements(
   BuildContext context,
   WidgetRef ref, {
   required MeasurementSession newest,

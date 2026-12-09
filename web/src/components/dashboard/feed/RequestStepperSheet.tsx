@@ -5,7 +5,7 @@
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,6 +108,20 @@ export function RequestStepperSheet({
       : {}),
   });
   const router = useRouter();
+  const needsMeasuring =
+    post !== null &&
+    !stepper.sessionsLoading &&
+    !stepper.sessionsError &&
+    stepper.sessions.length === 0;
+  // R7: the first Request with no measurements opens the capture, which
+  // returns here once saved.
+  useEffect(() => {
+    if (!needsMeasuring) return;
+    onOpenChange(false);
+    router.push(
+      `/dashboard/measure?capture=1&next=${encodeURIComponent(window.location.pathname)}`,
+    );
+  }, [needsMeasuring, onOpenChange, router]);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
   const close = (open: boolean) => {
@@ -260,9 +274,9 @@ export function RequestStepperSheet({
               ) : sessions.length === 0 ? (
                 <EmptyState
                   context="vault"
-                  line="You need measurements first — capture or enter them in your vault."
-                  ctaLabel="Go to Vault"
-                  onCta={() => router.push("/dashboard/vault")}
+                  line="You need measurements first — capture or enter them on the Measure tab."
+                  ctaLabel="Measure Now"
+                  onCta={() => router.push("/dashboard/measure?capture=1")}
                 />
               ) : (
                 <ul

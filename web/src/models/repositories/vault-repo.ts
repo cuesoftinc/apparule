@@ -65,6 +65,7 @@ async function captureOnBackend(
   inputHeightCm: number,
   idempotencyKey: string,
   onSafetyCheckStarting?: () => void,
+  inputWeightKg: number | null = null,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -86,7 +87,11 @@ async function captureOnBackend(
     started = await afterConsent(() =>
       apiFetch<CaptureStarted>("/v1/me/sessions", {
         method: "POST",
-        json: { method: "capture", input_height_cm: inputHeightCm },
+        json: {
+          method: "capture",
+          input_height_cm: inputHeightCm,
+          ...(inputWeightKg !== null ? { input_weight_kg: inputWeightKg } : {}),
+        },
         headers: { "Idempotency-Key": idempotencyKey },
       }),
     );
@@ -222,6 +227,7 @@ export const vaultRepo = {
     inputHeightCm: number,
     idempotencyKey: string,
     onSafetyCheckStarting?: () => void,
+    inputWeightKg: number | null = null,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -230,12 +236,15 @@ export const vaultRepo = {
         inputHeightCm,
         idempotencyKey,
         onSafetyCheckStarting,
+        inputWeightKg,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
+    if (inputWeightKg !== null)
+      form.set("input_weight_kg", String(inputWeightKg));
     return throughColdStart(
       () =>
         afterConsent(() =>

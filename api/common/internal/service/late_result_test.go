@@ -27,7 +27,7 @@ func TestALateCaptureResultReachesTheSessionThePhoneReads(t *testing.T) {
 	processing := func(n int) (*service.Principal, string) {
 		p := e.signIn(t, fmt.Sprintf("uid-late-%d", n), fmt.Sprintf("late-%d@example.com", n))
 		ready(e, t, p)
-		started, err := e.s.CreateCapture(ctx, p, 168, "")
+		started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}

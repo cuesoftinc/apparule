@@ -42,7 +42,10 @@ export function CaptureFlow({
     front: false,
     side: false,
   });
-  const lastHeight = useRef<number | null>(null);
+  const lastHeight = useRef<{
+    heightCm: number;
+    weightKg: number | null;
+  } | null>(null);
 
   const clearPhotos = useCallback(() => {
     setPhotos((prev) => {
@@ -85,21 +88,23 @@ export function CaptureFlow({
     setRejected((prev) => ({ ...prev, [pose]: false }));
   };
 
-  const measure = (heightCm: number) => {
+  const measure = (heightCm: number, weightKg: number | null) => {
     const { front, side } = photos;
     if (!front || !side) return;
-    lastHeight.current = heightCm;
+    lastHeight.current = { heightCm, weightKg };
     onStageChange("checking");
-    void capture.upload(front.file, side.file, heightCm).then((outcome) => {
-      if (outcome === "results") {
-        clearPhotos();
-        onStageChange(null);
-      } else if (outcome === "qc") {
-        onStageChange("photos");
-      } else {
-        onStageChange("error");
-      }
-    });
+    void capture
+      .upload(front.file, side.file, heightCm, weightKg)
+      .then((outcome) => {
+        if (outcome === "results") {
+          clearPhotos();
+          onStageChange(null);
+        } else if (outcome === "qc") {
+          onStageChange("photos");
+        } else {
+          onStageChange("error");
+        }
+      });
   };
 
   const failedPoses = capture.qcFailure?.poses ?? [];
@@ -127,9 +132,9 @@ export function CaptureFlow({
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialHeightCm}
-        onContinue={(cm) => {
+        onContinue={(cm, weightKg) => {
           onHeightChosen(cm);
-          measure(cm);
+          measure(cm, weightKg);
         }}
       />
       <CheckingDialog
@@ -147,7 +152,8 @@ export function CaptureFlow({
           onEnterManually();
         }}
         onRetry={() => {
-          if (lastHeight.current !== null) measure(lastHeight.current);
+          if (lastHeight.current !== null)
+            measure(lastHeight.current.heightCm, lastHeight.current.weightKg);
           else onStageChange("photos");
         }}
       />

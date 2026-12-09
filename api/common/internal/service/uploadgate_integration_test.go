@@ -546,7 +546,7 @@ func TestACaptureDecisionIsKeptWithScoresOnlyAndNeverHeld(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +574,7 @@ func TestUnsafeCaptureRefusalsPauseCapturesLikeAnyUpload(t *testing.T) {
 	base := time.Now()
 	e.s.Now = func() time.Time { return base }
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,13 +583,13 @@ func TestUnsafeCaptureRefusalsPauseCapturesLikeAnyUpload(t *testing.T) {
 		e.deliver(t, kafka.EventModerationDecided,
 			captureDecision(p, jti, started.ID, "refused_unsafe", uuid.NewString(), base.Add(-time.Duration(30-i)*time.Minute)), e.s.OnModerationDecided)
 	}
-	_, err = e.s.CreateCapture(ctx, p, 168, "")
+	_, err = e.s.CreateCapture(ctx, p, 168, nil, "")
 	var apiErr *service.Error
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusTooManyRequests || apiErr.Code != "uploads_paused" {
 		t.Fatalf("CreateCapture = %v, want 429 uploads_paused", err)
 	}
 	e.s.Now = func() time.Time { return base.Add(2 * time.Hour) }
-	if _, err := e.s.CreateCapture(ctx, p, 168, ""); err != nil {
+	if _, err := e.s.CreateCapture(ctx, p, 168, nil, ""); err != nil {
 		t.Fatalf("CreateCapture after the pause = %v", err)
 	}
 }

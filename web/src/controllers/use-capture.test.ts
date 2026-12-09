@@ -44,6 +44,32 @@ beforeEach(() => {
 });
 
 describe("useCapture", () => {
+  it("sends a given weight along with the photos and height (R38)", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession.mockResolvedValue(pendingSession);
+      const { result } = renderHook(() => useCapture(vi.fn()));
+      let uploadPromise: Promise<CaptureOutcome>;
+      act(() => {
+        uploadPromise = result.current.upload(front, side, 168, 68.5);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1900);
+        await uploadPromise!;
+      });
+      expect(createCaptureSession).toHaveBeenCalledWith(
+        front,
+        side,
+        168,
+        expect.any(String),
+        expect.any(Function),
+        68.5,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("paces the mock's instant answer behind the processing beat", async () => {
     vi.useFakeTimers();
     try {
@@ -68,6 +94,7 @@ describe("useCapture", () => {
         168,
         expect.any(String),
         expect.any(Function),
+        null,
       );
     } finally {
       vi.useRealTimers();

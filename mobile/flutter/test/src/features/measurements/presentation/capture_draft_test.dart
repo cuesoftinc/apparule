@@ -170,6 +170,7 @@ class _Flaky extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
+    double? userWeightKg,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
@@ -183,6 +184,7 @@ class _Flaky extends MeasurementRepositoryFake {
       front: front,
       side: side,
       userHeightCm: userHeightCm,
+      userWeightKg: userWeightKg,
       template: template,
       idempotencyKey: idempotencyKey,
     );

@@ -157,6 +157,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Method        string                `json:"method"`
 		InputHeightCM *float64              `json:"input_height_cm"`
+		InputWeightKG *float64              `json:"input_weight_kg"`
 		Measurements  []service.ManualInput `json:"measurements"`
 	}
 	if !decode(w, r, &in) {
@@ -172,7 +173,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "input_height_cm (capture) or measurements (manual) is required", nil)
 		return
 	}
-	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, key)
+	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, in.InputWeightKG, key)
 	h.respond(w, r, http.StatusCreated, s, err)
 }
 

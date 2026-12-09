@@ -7,7 +7,7 @@
 // figures. Height opens Edit Height.
 import clsx from "clsx";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
@@ -41,6 +41,10 @@ export interface BodyPanelProps {
   onEditHeight: () => void;
   /** Change it to read the 3D body again (after a retake or a correction). */
   refreshKey?: string | number;
+  /** The summary card's action; Measure Again on the Measure tab. */
+  retakeLabel?: string;
+  /** The Measure tab's own 3D body, on every width; replaces the preview card. */
+  previewSlot?: ReactNode;
 }
 
 // From 900 the preview card spans its column with the figures under it; at
@@ -64,6 +68,8 @@ export function BodyPanel({
   onRetake,
   onEditHeight,
   refreshKey,
+  retakeLabel = "Retake",
+  previewSlot,
 }: BodyPanelProps) {
   const [view, setView] = useState<View>("front");
   const values = built?.valuesCm ?? {};
@@ -112,7 +118,7 @@ export function BodyPanel({
           data-testid="vault-retake"
           className={BUTTON_TEXT}
         >
-          Retake
+          {retakeLabel}
         </button>
       </div>
       <p className="text-caption text-text-2 max-md:mb-8">
@@ -124,60 +130,68 @@ export function BodyPanel({
         </span>
       </p>
 
+      {previewSlot ? (
+        <div data-testid="body-slot" className="mt-2">
+          {previewSlot}
+        </div>
+      ) : null}
+
       <div data-preview-row="" className={PREVIEW_ROW}>
-        <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
-          <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
-            3D Preview
-          </span>
-          <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
-            <div className="relative aspect-[200/327]" data-testid="body-3d">
-              <Body3D
-                view={view}
-                controls={false}
-                stageClassName="h-full"
-                className="size-full [&>div]:h-full"
-                refreshKey={refreshKey}
-                onMeasure={onRetake}
-              />
+        {previewSlot ? null : (
+          <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
+            <span className="absolute right-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
+              3D Preview
+            </span>
+            <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
+              <div className="relative aspect-[200/327]" data-testid="body-3d">
+                <Body3D
+                  view={view}
+                  controls={false}
+                  stageClassName="h-full"
+                  className="size-full [&>div]:h-full"
+                  refreshKey={refreshKey}
+                  onMeasure={onRetake}
+                />
+              </div>
+              <div className="relative">
+                {callouts.map((c) => (
+                  <div
+                    key={c.label}
+                    className="absolute left-1 flex flex-col"
+                    style={{ top: c.top }}
+                  >
+                    <span className="text-micro text-text-2">{c.label}</span>
+                    <span className="text-title font-bold leading-6 text-text">
+                      {valueText(c.cm, system)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="relative">
-              {callouts.map((c) => (
-                <div
-                  key={c.label}
-                  className="absolute left-1 flex flex-col"
-                  style={{ top: c.top }}
+            <div
+              role="group"
+              aria-label="Body view"
+              className="mt-4 flex justify-center gap-1"
+            >
+              {VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={clsx(
+                    "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                    view === v
+                      ? "bg-accent-start/14 text-text"
+                      : "text-text-2 hover:bg-border/40 active:bg-border/70",
+                  )}
                 >
-                  <span className="text-micro text-text-2">{c.label}</span>
-                  <span className="text-title font-bold leading-6 text-text">
-                    {valueText(c.cm, system)}
-                  </span>
-                </div>
+                  {VIEW_LABEL[v]}
+                </button>
               ))}
             </div>
           </div>
-          <div
-            role="group"
-            aria-label="Body view"
-            className="mt-4 flex justify-center gap-1"
-          >
-            {VIEWS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={clsx(
-                  "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  view === v
-                    ? "bg-accent-start/14 text-text"
-                    : "text-text-2 hover:bg-border/40 active:bg-border/70",
-                )}
-              >
-                {VIEW_LABEL[v]}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
         <div className={FIGURES}>
           <button

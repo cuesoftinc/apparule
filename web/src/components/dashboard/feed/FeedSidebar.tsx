@@ -68,7 +68,7 @@ export function FeedSidebar({
           ) : (
             <>
               <Link
-                href="/dashboard/vault"
+                href="/dashboard/measure"
                 aria-label="Open your measurement vault"
                 className="shrink-0"
               >
@@ -90,7 +90,7 @@ export function FeedSidebar({
                 </p>
               </div>
               <Link
-                href="/dashboard/vault"
+                href="/dashboard/measure"
                 className="rounded-card px-2 py-1 font-display text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 {latestComplete ? "Retake" : "Measure"}

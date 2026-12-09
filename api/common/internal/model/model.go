@@ -172,10 +172,14 @@ type QCFailure struct {
 }
 
 type Session struct {
-	ID            string          `json:"id"`
-	CustomerID    string          `json:"customer_id"`
-	Method        string          `json:"method"`
-	InputHeightCM *float64        `json:"input_height_cm"`
+	ID            string   `json:"id"`
+	CustomerID    string   `json:"customer_id"`
+	Method        string   `json:"method"`
+	InputHeightCM *float64 `json:"input_height_cm"`
+	// R38: the optional weight typed beside the height; null without one.
+	InputWeightKG *float64 `json:"input_weight_kg"`
+	// WeightMissing is true for a scan measured without a weight: its girths are less accurate.
+	WeightMissing bool            `json:"weight_missing"`
 	Status        string          `json:"status"`
 	Measurements  []Measurement   `json:"measurements"`
 	PipelineMeta  json.RawMessage `json:"pipeline_meta"`
