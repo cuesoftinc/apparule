@@ -1,3 +1,5 @@
+import type { RatingSummary } from "./review";
+
 // DESIGNER_PROFILE + earnings entities — data-model.md §5, §6.5 (PAYOUT),
 // pages.md B9 (EarningsSummary + TransactionRow).
 
@@ -25,6 +27,8 @@ export interface DesignerProfile {
   followers_count: number;
   following_count: number;
   posts_count: number;
+  /** The designer's average and count of reviews. */
+  rating?: RatingSummary;
 }
 
 export interface Payout {
@@ -41,7 +45,7 @@ export interface Payout {
 /** One row in the earnings transaction list (pages.md B9). */
 export interface EarningsEntry {
   id: string;
-  kind: "payout" | "escrow_held" | "fee_line";
+  kind: "payout" | "escrow_held" | "escrow_frozen" | "fee_line" | "refund";
   /** Positive amounts in kobo/cents; fee lines are negative. */
   amount_cents: number;
   currency: string;
@@ -52,6 +56,8 @@ export interface EarningsEntry {
   /** Human display reference, e.g. "#APR-1058". */
   order_number: string;
   provider_ref: string | null;
+  /** On a held payment of a shipped order: when it releases if the shopper does nothing. */
+  release_at?: string | null;
   created_at: string;
 }
 
@@ -60,6 +66,8 @@ export interface Earnings {
   balance_cents: number;
   /** Pending escrow (held payments not yet released). */
   pending_cents: number;
+  /** Held on orders under dispute until support decides. */
+  frozen_cents?: number;
   currency: string;
   transactions: EarningsEntry[];
 }

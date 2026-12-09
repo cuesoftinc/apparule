@@ -118,12 +118,42 @@ describe("OrderDetailPane", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/thread");
   });
 
-  it("Open a Dispute opens the dispute pane", async () => {
+  it("a delivered order offers a review, not a dispute", async () => {
     show(orderApi(orderAt("delivered")));
+    expect(
+      screen.queryByRole("button", { name: "Open a Dispute" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Open a Dispute" }),
+      screen.getByRole("button", { name: "Rate This Order" }),
     );
-    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1/dispute");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Rate This Order");
+  });
+
+  it("a reviewed order shows the review and no second review button", () => {
+    show(
+      orderApi(
+        orderAt("delivered", {
+          reviewed: true,
+          review: {
+            id: "rev-1",
+            order_id: "req-1",
+            rating: 5,
+            body: "Perfect fit",
+            photos: [],
+            reviewer: { username: "kiki.adeyemi", avatar_url: null },
+            reply: null,
+            post_id: null,
+            created_at: new Date().toISOString(),
+            mine: true,
+            can_reply: false,
+          },
+        }),
+      ),
+    );
+    expect(screen.getByTestId("order-review")).toHaveTextContent("Perfect fit");
+    expect(
+      screen.queryByRole("button", { name: "Rate This Order" }),
+    ).not.toBeInTheDocument();
   });
 
   it("confirm delivery asks first, then releases the payout", async () => {

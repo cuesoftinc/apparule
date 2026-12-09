@@ -11,7 +11,8 @@ export type ReportSubjectKind =
   | "event"
   | "message"
   | "conversation"
-  | "ad";
+  | "ad"
+  | "review";
 export type ReportReason =
   | "spam"
   | "inappropriate"
@@ -30,6 +31,7 @@ export type ModerationAction =
   | "hide_post"
   | "hide_story"
   | "hide_event"
+  | "hide_review"
   | "cut_live"
   | "pause_ad"
   | "restrict_messaging"

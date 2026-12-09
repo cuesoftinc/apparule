@@ -25,9 +25,12 @@ import type {
   PayoutBanks,
   Post,
   PublicProfile,
+  RatingSummary,
   Report,
   ReportReason,
   ReportSubjectKind,
+  Review,
+  ReviewPage,
   ReviewStatus,
   ThreadMessage,
   UserSummary,
@@ -248,6 +251,7 @@ const REPORT_NOUNS: Record<string, string> = {
   event: "event",
   conversation: "conversation",
   ad: "ad",
+  review: "review",
 };
 
 /**
@@ -258,6 +262,7 @@ const STAFF_ACTIONS: Record<string, readonly string[]> = {
   hide_post: ["post", "reel", "comment", "live_comment"],
   hide_story: ["story"],
   hide_event: ["event"],
+  hide_review: ["review"],
   cut_live: ["live"],
   pause_ad: ["ad"],
   remove_message: ["message", "conversation"],
@@ -326,6 +331,60 @@ function id(prefix: string): string {
   // (js/insecure-randomness) is right that randomness feeding identifiers
   // should be cryptographic by default.
   return `${prefix}-${nextId++}-${uuid().slice(0, 8)}`;
+}
+
+/** A shipped order confirms itself after 14 days (order-lifecycle.md §1). */
+const AUTO_RELEASE_MS = 14 * 24 * 60 * 60 * 1000;
+
+interface MockReview extends Omit<Review, "mine" | "can_reply"> {
+  designer_username: string;
+  hidden: boolean;
+}
+
+function ratingOf(list: { rating: number }[]): RatingSummary {
+  const stars: RatingSummary["stars"] = [0, 0, 0, 0, 0];
+  for (const r of list) stars[r.rating - 1]! += 1;
+  const sum = list.reduce((n, r) => n + r.rating, 0);
+  return {
+    average: list.length ? Math.round((sum / list.length) * 10) / 10 : 0,
+    count: list.length,
+    stars,
+  };
+}
+
+function seedOrderReviews(): MockReview[] {
+  const at = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString();
+  const base = {
+    order_id: null,
+    photos: [],
+    post_id: null,
+    designer_username: "maisonbisi",
+    hidden: false,
+  };
+  return [
+    {
+      ...base,
+      id: "rev-seed-1",
+      rating: 5,
+      body: "The fit was perfect and it arrived two days early. The stitching on the collar is beautiful.",
+      reviewer: { username: "amara.designs", avatar_url: null },
+      reply: {
+        body: "Thank you, it was a joy to make.",
+        created_at: at(11),
+      },
+      created_at: at(12),
+    },
+    {
+      ...base,
+      id: "rev-seed-2",
+      rating: 4,
+      body: "Lovely fabric and colour. The sleeves needed a small adjustment but the designer fixed it quickly.",
+      reviewer: { username: "tunde.o", avatar_url: null },
+      reply: null,
+      created_at: at(30),
+    },
+  ];
 }
 
 function deepClone<T>(value: T): T {
@@ -481,6 +540,8 @@ export class MockStore {
   /** Report id → every account whose report joined that open row. */
   private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
+  /** Reviews of delivered orders (R48); a hidden one is off every list. */
+  orderReviews: MockReview[] = seedOrderReviews();
   reviews = deepClone(seedReviews);
   /** viewer engagement: `${accountId}:${postId}` */
   likes = new Set<string>(seedLikes.map(([acc, post]) => `${acc}:${post}`));
@@ -1979,7 +2040,162 @@ export class MockStore {
     );
     // party-only; others get 404 (openapi.yaml)
     if (!order) throw new MockApiError("not_found", "Order not found", 404);
-    return deepClone(order);
+    const out = deepClone(order);
+    const review = this.orderReviews.find((r) => r.order_id === order.id);
+    out.reviewed = review !== undefined;
+    out.review = review ? this.reviewOut(review, username) : null;
+    const shipped = order.events.find((e) => e.kind === "shipped");
+    out.auto_release_at =
+      order.status === "shipped" && shipped
+        ? new Date(
+            new Date(shipped.created_at).getTime() + AUTO_RELEASE_MS,
+          ).toISOString()
+        : null;
+    return out;
+  }
+
+  // -- reviews (R48) --------------------------------------------------------
+
+  private reviewOut(r: MockReview, viewer: string): Review {
+    const { designer_username, hidden: _hidden, ...review } = r;
+    return {
+      ...deepClone(review),
+      mine: r.reviewer.username === viewer,
+      can_reply: designer_username === viewer && r.reply === null,
+    };
+  }
+
+  createReview(
+    orderId: string,
+    username: string,
+    input: { rating?: number; body?: string; photo_ids?: string[] },
+  ): Review {
+    const order = this.orderAsCustomer(orderId, username);
+    const rating = input.rating ?? 0;
+    const body = (input.body ?? "").trim();
+    const photoIds = input.photo_ids ?? [];
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new MockApiError(
+        "validation_failed",
+        "rating must be from 1 to 5",
+        422,
+      );
+    }
+    if (body.length < 1 || body.length > 1000) {
+      throw new MockApiError(
+        "validation_failed",
+        "Write 1 to 1000 characters about the order",
+        422,
+      );
+    }
+    if (photoIds.length > 3 || new Set(photoIds).size !== photoIds.length) {
+      throw new MockApiError(
+        "validation_failed",
+        "A review takes up to 3 photos",
+        422,
+      );
+    }
+    if (order.status !== "delivered") {
+      throw new MockApiError(
+        "not_delivered",
+        "You can review an order once it is delivered",
+        409,
+      );
+    }
+    if (!order.payment || order.payment.state === "refunded") {
+      throw new MockApiError(
+        "not_a_buyer",
+        "Only a shopper who paid for the order can review it",
+        409,
+      );
+    }
+    if (this.orderReviews.some((r) => r.order_id === order.id)) {
+      throw new MockApiError(
+        "already_reviewed",
+        "You already reviewed this order",
+        409,
+      );
+    }
+    for (const photo of photoIds) this.getMedia(photo);
+    const review: MockReview = {
+      id: id("rev"),
+      order_id: order.id,
+      rating,
+      body,
+      photos: photoIds.map((photo) => ({
+        id: photo,
+        url: `/api/mock/v1/media/${photo}`,
+        width: 1200,
+        height: 1600,
+      })),
+      reviewer: { username, avatar_url: null },
+      reply: null,
+      post_id: order.post.id,
+      created_at: new Date().toISOString(),
+      designer_username: order.designer.username,
+      hidden: false,
+    };
+    this.orderReviews.unshift(review);
+    this.notify({
+      account_id: order.designer.id,
+      kind: "status_change",
+      payload_ref: order.id,
+      text: `${username} rated order #${order.order_number} ${rating} out of 5`,
+      actor: { username, avatar_url: null },
+      thumb_url: order.post.thumb_url,
+    });
+    return this.reviewOut(review, username);
+  }
+
+  replyToReview(reviewId: string, username: string, body: string): Review {
+    const review = this.orderReviews.find(
+      (r) => r.id === reviewId && !r.hidden,
+    );
+    if (!review || review.designer_username !== username) {
+      throw new MockApiError("not_found", "Review not found", 404);
+    }
+    const text = body.trim();
+    if (text.length < 1 || text.length > 1000) {
+      throw new MockApiError(
+        "validation_failed",
+        "Write 1 to 1000 characters in reply",
+        422,
+      );
+    }
+    if (review.reply) {
+      throw new MockApiError(
+        "already_replied",
+        "You already replied to this review",
+        409,
+      );
+    }
+    review.reply = { body: text, created_at: new Date().toISOString() };
+    return this.reviewOut(review, username);
+  }
+
+  reviewsOf(
+    scope: { designer: string } | { post: string },
+    viewer: string,
+  ): ReviewPage {
+    const shown = this.orderReviews
+      .filter((r) =>
+        "designer" in scope
+          ? r.designer_username === scope.designer
+          : r.post_id === scope.post,
+      )
+      .filter((r) => !r.hidden)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return {
+      summary: ratingOf(shown),
+      items: shown.map((r) => this.reviewOut(r, viewer)),
+      next_cursor: null,
+    };
+  }
+
+  /** Staff hide_review: the review shows nowhere and leaves the rating. */
+  hideReview(reviewId: string) {
+    const review = this.orderReviews.find((r) => r.id === reviewId);
+    if (review) review.hidden = true;
   }
 
   setPendingCheckoutReference(
@@ -2342,6 +2558,13 @@ export class MockStore {
     customerUsername: string,
   ): CommissionRequest {
     const order = this.orderAsCustomer(orderId, customerUsername);
+    if (order.status === "disputed") {
+      throw new MockApiError(
+        "under_dispute",
+        "Support is settling this dispute; the payment stays held until they do",
+        409,
+      );
+    }
     this.transition(order, "delivered", "customer");
     if (order.payment) order.payment.state = "released";
     this.notify({
@@ -2612,16 +2835,28 @@ export class MockStore {
     const transactions: EarningsEntry[] = [];
     let balance = 0;
     let pending = 0;
+    let frozen = 0;
     for (const order of this.orders) {
       if (order.designer.id !== designer.id || !order.payment) continue;
       const net = order.payment.amount_cents - order.payment.platform_fee_cents;
       if (order.payment.state === "held") {
-        pending += net;
+        const isFrozen = order.status === "disputed";
+        if (isFrozen) frozen += net;
+        else pending += net;
+        const shipped = order.events.find((e) => e.kind === "shipped");
         transactions.push({
           id: `txn-held-${order.id}`,
           request_id: order.id,
-          kind: "escrow_held",
-          label: `${order.post.caption} · held in escrow`,
+          kind: isFrozen ? "escrow_frozen" : "escrow_held",
+          label: isFrozen
+            ? `${order.post.caption} · frozen while support decides`
+            : `${order.post.caption} · held until delivery`,
+          release_at:
+            order.status === "shipped" && shipped
+              ? new Date(
+                  new Date(shipped.created_at).getTime() + AUTO_RELEASE_MS,
+                ).toISOString()
+              : null,
           amount_cents: net,
           currency: order.currency,
           order_number: `#${order.order_number}`,
@@ -2668,6 +2903,7 @@ export class MockStore {
     return {
       balance_cents: balance,
       pending_cents: pending,
+      frozen_cents: frozen,
       currency: "NGN",
       transactions,
     };
@@ -2683,6 +2919,21 @@ export class MockStore {
     detail?: string,
   ): Report {
     const reporter = this.accountByUsername(reporterUsername);
+    const reviewRow =
+      subjectKind === "review"
+        ? this.orderReviews.find((r) => r.id === subjectId && !r.hidden)
+        : undefined;
+    if (subjectKind === "review") {
+      if (!reviewRow)
+        throw new MockApiError("not_found", "Review not found", 404);
+      if (reviewRow.reviewer.username === reporterUsername) {
+        throw new MockApiError(
+          "validation_failed",
+          "You can't report your own content",
+          422,
+        );
+      }
+    }
     // One open row per subject: a second report joins it, and the same
     // account reporting again is the same report (api.md §5). A block's
     // staff row is its own and never takes a report in.
@@ -2713,9 +2964,14 @@ export class MockStore {
       subject_id: subjectId,
       subject_preview: {
         text:
-          post?.caption ?? comment?.body ?? storyRow?.text_overlay ?? subjectId,
+          reviewRow?.body ??
+          post?.caption ??
+          comment?.body ??
+          storyRow?.text_overlay ??
+          subjectId,
         thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
         author_username:
+          reviewRow?.reviewer.username ??
           post?.designer.username ??
           comment?.author.username ??
           storyRow?.author ??
@@ -3053,6 +3309,7 @@ export class MockStore {
       }
     }
     if (action === "restrict_messaging") report.action_days = input.days;
+    if (action === "hide_review") this.hideReview(report.subject_id);
     if (action === "hide_post" && report.subject_kind === "post") {
       this.posts = this.posts.filter((p) => p.id !== report.subject_id);
     }

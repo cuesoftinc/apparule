@@ -255,9 +255,7 @@ describe("VaultView page", () => {
     expect(text.split("\n")[0]).toBe("Template: Women");
     expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);
     expect(text).not.toContain("Hip");
-    expect(
-      await screen.findByText("Measurements copied."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Measurements copied.")).toBeInTheDocument();
   });
 
   it("Back goes back", () => {
