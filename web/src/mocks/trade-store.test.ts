@@ -152,6 +152,35 @@ describe("buyers and wholesale", () => {
   });
 });
 
+describe("wholesale looks", () => {
+  it("prices a look for buyers and takes the price back", () => {
+    const read = () =>
+      (
+        call("GET", "me/wholesale")!.body as {
+          looks: { post_id: string; price_minor: number | null }[];
+        }
+      ).looks.find((l) => l.post_id === "look-1")!;
+    expect(read().price_minor).toBeNull();
+    call("PUT", "me/wholesale/looks/look-1", {
+      price_minor: 48_000,
+      currency: "NGN",
+      min_units: 6,
+    });
+    expect(read().price_minor).toBe(48_000);
+    expect(
+      code(() =>
+        call("PUT", "me/wholesale/looks/look-1", {
+          price_minor: 0,
+          currency: "NGN",
+          min_units: 1,
+        }),
+      ),
+    ).toBe("422 validation_failed");
+    call("DELETE", "me/wholesale/looks/look-1");
+    expect(read().price_minor).toBeNull();
+  });
+});
+
 describe("press kit images and replays", () => {
   it("adds and removes a kit picture for its owner only", () => {
     const kit = call("GET", `designers/${actor}/press-kit`)!.body as {

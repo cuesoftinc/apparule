@@ -32,6 +32,10 @@ export class TradeStore {
   press = new Map<string, PressProfile>();
   buyers = new Map<string, BuyerProfile>();
   kits = new Map<string, PressKit>();
+  lookPrices = new Map<
+    string,
+    { price_minor: number; currency: string; min_units: number }
+  >();
   terms = new Map<string, WholesaleTerms>();
   accreditations: (Accreditation & { press_username: string; host: string })[] =
     [];
@@ -369,12 +373,46 @@ export class TradeStore {
         next_cursor: null,
       });
     }
+    if ((r = m(/^me\/wholesale\/looks\/([^/]+)$/))) {
+      if (method === "PUT") {
+        const price = Number(body.price_minor);
+        const units = Number(body.min_units);
+        if (
+          !(price > 0) ||
+          !(units >= 1) ||
+          !/^[A-Z]{3}$/.test(String(body.currency))
+        ) {
+          throw new MockApiError("validation_failed", "Invalid price", 422);
+        }
+        this.lookPrices.set(`${actor}:${r[1]}`, {
+          price_minor: price,
+          currency: String(body.currency),
+          min_units: units,
+        });
+        return ok({ post_id: r[1], visible: true });
+      }
+      if (method === "DELETE") {
+        this.lookPrices.delete(`${actor}:${r[1]}`);
+        return ok(undefined, 204);
+      }
+    }
     if (path === "me/wholesale") {
       if (method === "GET") {
-        return ok({
-          terms: this.terms.get(actor) ?? defaultTerms(),
-          looks: [],
+        const looks = [
+          { post_id: "look-1", caption: "Ankara Wrap Dress" },
+          { post_id: "look-2", caption: "Aso Oke Set" },
+        ].map((look) => {
+          const price = this.lookPrices.get(`${actor}:${look.post_id}`);
+          return {
+            ...look,
+            image_url: null,
+            price_minor: price?.price_minor ?? null,
+            currency: price?.currency ?? "NGN",
+            min_units: price?.min_units ?? 1,
+            visible: Boolean(price),
+          };
         });
+        return ok({ terms: this.terms.get(actor) ?? defaultTerms(), looks });
       }
       if (method === "PUT") {
         const t = { ...defaultTerms(), ...(body as Partial<WholesaleTerms>) };

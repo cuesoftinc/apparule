@@ -146,6 +146,34 @@ export function useWholesaleSettings() {
   };
 }
 
+/** The designer's own looks with their wholesale price (the phone app's Your Looks). */
+export function useWholesaleLooks() {
+  const { state, reload } = useLoad(
+    async () => (await wholesaleRepo.mine()).looks ?? [],
+    "wholesale-looks",
+  );
+  const saver = useSaver();
+  return {
+    state,
+    reload,
+    busy: saver.busy,
+    failure: saver.failure,
+    save: async (
+      postId: string,
+      body: { price_minor: number; currency: string; min_units: number },
+    ) => {
+      const done = await saver.run(() => wholesaleRepo.saveLook(postId, body));
+      if (done !== null) reload();
+      return done !== null;
+    },
+    remove: async (postId: string) => {
+      const done = await saver.run(() => wholesaleRepo.removeLook(postId));
+      if (done !== null) reload();
+      return done !== null;
+    },
+  };
+}
+
 export function useInquiries() {
   const { state, reload } = useLoad(
     async () => (await wholesaleRepo.inquiries()).items,

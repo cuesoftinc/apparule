@@ -14,6 +14,7 @@ import type {
   PressReplay,
   PressWrite,
   WholesaleCollection,
+  WholesaleLook,
   WholesaleQuote,
   WholesaleTerms,
 } from "../entities/trade";
@@ -91,7 +92,24 @@ export const buyerRepo = {
 };
 
 export const wholesaleRepo = {
-  mine: () => apiFetch<{ terms: WholesaleTerms }>("/v1/me/wholesale"),
+  mine: () =>
+    apiFetch<{ terms: WholesaleTerms; looks?: WholesaleLook[] }>(
+      "/v1/me/wholesale",
+    ),
+  /** PUT /me/wholesale/looks/{post_id}: price one look for buyers. */
+  saveLook: (
+    postId: string,
+    body: { price_minor: number; currency: string; min_units: number },
+  ) =>
+    apiFetch<unknown>(`/v1/me/wholesale/looks/${user(postId)}`, {
+      method: "PUT",
+      json: { ...body, visible: true },
+    }),
+  /** DELETE /me/wholesale/looks/{post_id}: takes the look out of the collection. */
+  removeLook: (postId: string) =>
+    apiFetch<void>(`/v1/me/wholesale/looks/${user(postId)}`, {
+      method: "DELETE",
+    }),
   save: (body: WholesaleTerms) =>
     apiFetch<WholesaleTerms>("/v1/me/wholesale", { method: "PUT", json: body }),
   collection: (username: string) =>
