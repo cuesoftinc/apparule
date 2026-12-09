@@ -19,6 +19,7 @@ import { runFit } from "./try-on-fit";
 import { stateForLook, type TryOnState } from "./try-on-state";
 
 const PENDING_POLL_MS = 5_000;
+const NO_GARMENT_COLOUR = "#cccccc";
 
 interface Loaded {
   look: TryOnLook;
@@ -102,7 +103,10 @@ export function useTryOn(postId: string) {
     [look],
   );
   const colours = useMemo<ColourOption[]>(
-    () => (look && garment ? colourOptions(look, garment) : []),
+    () =>
+      look
+        ? colourOptions(look, garment ?? { base_colour: NO_GARMENT_COLOUR })
+        : [],
     [look, garment],
   );
   const fabric =
@@ -144,6 +148,10 @@ export function useTryOn(postId: string) {
     queueSave({ fabric, colour: colours.find((c) => c.id === id) ?? null });
   };
 
+  const savedChoice = {
+    fabric_id: fabric?.fromLook ? fabric.id : null,
+    colour_id: colour?.fromLook ? colour.id : null,
+  };
   const garmentLook = fabric && colour ? garmentLookFor(fabric, colour) : null;
   const orderChoice: OrderChoice = {
     fabric: fabric
@@ -170,6 +178,7 @@ export function useTryOn(postId: string) {
     pickColour,
     garmentLook,
     orderChoice,
+    savedChoice,
     retry: () => {
       setState({ kind: "loading" });
       setAttempt((n) => n + 1);
