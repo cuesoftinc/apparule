@@ -34,6 +34,11 @@ AGREEMENT_PERCENTILE = 1.0  # the confidence floor is the held-out captures' 1st
 RESIDUAL_PERCENTILE = 99.0
 
 
+def sets_meta(sets: list[tuple[str, str, str]]) -> dict[str, dict[str, str]]:
+    """The training sets as meta.json records them: the file and the set's name, never a local path, so the file written here is the file published."""
+    return {name: {"file": Path(npz).name, "photos": name} for name, npz, _ in sets}
+
+
 def split(arrays: Arrays, val_fraction: float, seed: int) -> tuple[Arrays, Arrays]:
     order = np.random.default_rng(seed).permutation(len(arrays))
     n_val = max(1, int(round(val_fraction * len(arrays))))
@@ -212,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
             for n in direct_typed
         },
         "train": {
-            "sets": {name: {"file": Path(npz).name, "photos": str(photos[name])} for name, npz, _ in args.set},
+            "sets": sets_meta(args.set),
             "captures": len(train),
             "rows": len(x),
             "typed_draws": args.typed_draws,

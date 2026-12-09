@@ -87,3 +87,9 @@ def test_a_wrong_command_line_fetches_nothing(monkeypatch, args):
     monkeypatch.setattr(weights, "fetch", lambda *a: pytest.fail("fetched"))
     with pytest.raises(SystemExit):
         weights.main(args)
+
+
+def test_the_meta_a_training_writes_names_its_sets_and_no_local_path():
+    from anny_fit.train import sets_meta
+
+    assert sets_meta([("train-v1", "/home/x/learned/train-r3.npz", "/home/x/data/train-v1")]) == {"train-v1": {"file": "train-r3.npz", "photos": "train-v1"}}
