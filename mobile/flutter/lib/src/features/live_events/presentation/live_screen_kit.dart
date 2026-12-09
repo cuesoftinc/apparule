@@ -166,6 +166,61 @@ class LiveBar extends StatelessWidget {
   );
 }
 
+/// The chip row before it loads: `ChipRow`'s 44 px band and 16 px sides,
+/// a 32 px pill for each of [widths].
+class LiveChipsSkeleton extends StatelessWidget {
+  const LiveChipsSkeleton({required this.widths, super.key});
+
+  final List<double> widths;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 44,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // As many pills as stand whole in the room, none cut at its edge.
+          final shown = <double>[];
+          var used = 0.0;
+          for (final w in widths) {
+            final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s8) + w;
+            if (next > box.maxWidth) break;
+            shown.add(w);
+            used = next;
+          }
+          return Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (final w in shown) LiveBar(width: w, height: 32, radius: 16),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// A section head before it loads: the head's 48 px band, 16 px sides and a
+/// title bar.
+class LiveSectionHeadSkeleton extends StatelessWidget {
+  const LiveSectionHeadSkeleton({this.width = 96, super.key});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: LiveBar(width: width, height: 16),
+      ),
+    ),
+  );
+}
+
 /// A seed or served picture as an image provider, or null when empty.
 ImageProvider<Object>? livePicture(String url) => seedMediaImageOrNull(url);
 

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -185,9 +184,7 @@ class _Loaded extends StatelessWidget {
                 AppSpaceTokens.s16,
                 AppSpaceTokens.s16,
               ),
-              child: LiveGrid(
-                columns: runwayWeekColumns(context),
-                runGap: AppSpaceTokens.s24,
+              child: RunwayWeekGrid(
                 children: <Widget>[
                   for (final week in data.weeks.take(2))
                     FashionWeekListCard(week: week),
@@ -234,32 +231,51 @@ class _Loaded extends StatelessWidget {
             onAction: () =>
                 unawaited(const FashionWeeksRoute().push<void>(context)),
           ),
-          for (final week in data.weeks.take(2))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                0,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-              ),
-              child: FashionWeekListCard(week: week),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s16,
             ),
+            child: RunwayWeekGrid(
+              children: <Widget>[
+                for (final week in data.weeks.take(2))
+                  FashionWeekListCard(week: week),
+              ],
+            ),
+          ),
         ],
       ],
     );
   }
 }
 
-/// The columns of the two fashion weeks under the iPad Runways sections:
-/// side by side in landscape; one under another at the page's width in
-/// portrait, where the sections take one row and the weeks' wide covers
-/// carry the rest of the page.
-int runwayWeekColumns(BuildContext context) =>
-    AdaptiveMetrics.isLandscape(context.windowSize) ? 2 : 1;
+/// The fashion week cards under the Runways sections: as many columns of
+/// 3:4 cards as the width holds at [LiveLayout.minWeek], one on a phone. The
+/// loaded page and its loading layout share it, so they match.
+class RunwayWeekGrid extends StatelessWidget {
+  const RunwayWeekGrid({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => LiveGrid(
+      columns: LiveLayout.columns(
+        box.maxWidth,
+        min: LiveLayout.minWeek,
+        most: 3,
+      ),
+      runGap: AppSpaceTokens.s24,
+      children: children,
+    ),
+  );
+}
 
 /// How a row of Live Tiles fills [width]: two or more across, the row
 /// filled edge to edge; on the iPad each tile keeps at least
-/// [LiveLayout.minTile] and the phone tile's portrait shape.
+/// [LiveLayout.minTile]. Every tile is the one 3:4 portrait ([LiveTile]).
 ({int across, double width, double height, double gap}) runwayTileGrid(
   BuildContext context,
   double width, {
@@ -267,11 +283,12 @@ int runwayWeekColumns(BuildContext context) =>
 }) {
   if (!LiveLayout.wide(context)) {
     const gap = AppSpaceTokens.s8;
-    final across = (width / (170 + gap)).floor().clamp(2, 8);
+    final across = (width / (LiveTile.phoneWidth + gap)).floor().clamp(2, 8);
+    final tile = (width - gap * (across - 1)) / across;
     return (
       across: across,
-      width: (width - gap * (across - 1)) / across,
-      height: LiveLayout.phoneTileHeight,
+      width: tile,
+      height: LiveTile.heightFor(tile),
       gap: gap,
     );
   }
@@ -283,7 +300,7 @@ int runwayWeekColumns(BuildContext context) =>
   return (
     across: count,
     width: tile,
-    height: LiveLayout.tileHeight(context, tile),
+    height: LiveTile.heightFor(tile),
     gap: gap,
   );
 }
@@ -387,11 +404,7 @@ class RunwayTiles extends StatelessWidget {
           runSpacing: grid.gap,
           children: <Widget>[
             for (final s in streams)
-              RunwayStreamTile(
-                stream: s,
-                width: grid.width,
-                height: grid.height,
-              ),
+              RunwayStreamTile(stream: s, width: grid.width),
           ],
         );
       },
@@ -403,14 +416,12 @@ class RunwayTiles extends StatelessWidget {
 class RunwayStreamTile extends StatelessWidget {
   const RunwayStreamTile({
     required this.stream,
-    this.width = 170,
-    this.height = LiveLayout.phoneTileHeight,
+    this.width = LiveTile.phoneWidth,
     super.key,
   });
 
   final LiveStream stream;
   final double width;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +432,6 @@ class RunwayStreamTile extends StatelessWidget {
     };
     return LiveTile(
       width: width,
-      height: height,
       focus: LiveLayout.wide(context),
       kind: kind,
       title: stream.title,
@@ -441,60 +451,39 @@ class RunwayStreamTile extends StatelessWidget {
   }
 }
 
-class _RunwaysSkeleton extends StatelessWidget {
-  const _RunwaysSkeleton();
+/// Live Tile skeletons laid out as [RunwayTiles] lays its tiles: [across]
+/// to a row (as many as the width takes when null), one row, the sides and
+/// the tile grid the loaded row uses.
+class RunwayTilesSkeleton extends StatelessWidget {
+  const RunwayTilesSkeleton({this.across, super.key});
+
+  final int? across;
 
   @override
-  Widget build(BuildContext context) =>
-      LiveLayout.wide(context) ? const _WideRunwaysSkeleton() : _phone(context);
-
-  Widget _phone(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          LiveBar(width: 44, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-        ],
-      ),
-      const SizedBox(height: AppSpaceTokens.s16),
-      const LiveBar(width: 96, height: 16),
-      const SizedBox(height: AppSpaceTokens.s12),
-      LayoutBuilder(
-        builder: (context, box) {
-          final w = (box.maxWidth - AppSpaceTokens.s8) / 2;
-          return Row(
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: w, height: 260, radius: 16),
-              LiveBar(width: w, height: 260, radius: 16),
-            ],
-          );
-        },
-      ),
-      const SizedBox(height: AppSpaceTokens.s24),
-      const LiveBar(width: 120, height: 16),
-      const SizedBox(height: AppSpaceTokens.s12),
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 140, radius: 16),
-      ),
-    ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final grid = runwayTileGrid(context, box.maxWidth, across: across);
+        return Wrap(
+          spacing: grid.gap,
+          runSpacing: grid.gap,
+          children: <Widget>[
+            for (var i = 0; i < grid.across; i++)
+              LiveTileSkeleton(width: grid.width),
+          ],
+        );
+      },
+    ),
   );
 }
 
-/// The iPad loading layout, drawn as the loaded page is: the four chips,
-/// the Live Now, Upcoming and Replays sections side by side (one tile
-/// each, as [RunwaySectionRows] lays them) and the two fashion week cards.
-class _WideRunwaysSkeleton extends StatelessWidget {
-  const _WideRunwaysSkeleton();
-
-  /// A loading tile, for layout tests.
-  @visibleForTesting
-  static const Key tileKey = ValueKey<String>('runways-skeleton-tile');
+/// The Runways loading layout: the chips, a section of Live Tiles and the
+/// fashion week cards, drawn with the loaded page's own layout widgets
+/// ([RunwayTiles]' grid, [RunwaySectionRows], [RunwayWeekGrid]) so the
+/// tiles, columns and cards arrive where their skeletons stood.
+class _RunwaysSkeleton extends StatelessWidget {
+  const _RunwaysSkeleton();
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -502,87 +491,29 @@ class _WideRunwaysSkeleton extends StatelessWidget {
     padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
     children: <Widget>[
       // The chip row: All, Live Now, Upcoming and Replays.
-      const SizedBox(
-        height: 44,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Row(
-            spacing: AppSpaceTokens.s8,
+      const LiveChipsSkeleton(widths: <double>[38, 78, 86, 72]),
+      if (LiveLayout.wide(context))
+        RunwaySectionRows(
+          spans: const <int>[1, 1, 1],
+          section: (index, span) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              LiveBar(width: 38, height: 32, radius: 16),
-              LiveBar(width: 78, height: 32, radius: 16),
-              LiveBar(width: 86, height: 32, radius: 16),
-              LiveBar(width: 72, height: 32, radius: 16),
+              const LiveSectionHeadSkeleton(),
+              RunwayTilesSkeleton(across: span),
             ],
           ),
-        ),
-      ),
-      RunwaySectionRows(
-        spans: const <int>[1, 1, 1],
-        section: (index, span) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final grid = runwayTileGrid(context, box.maxWidth, across: span);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const SizedBox(
-                    height: 48,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: LiveBar(width: 96, height: 16),
-                    ),
-                  ),
-                  LiveBar(
-                    key: tileKey,
-                    width: grid.width,
-                    height: grid.height,
-                    radius: 16,
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-      const SizedBox(
-        height: 48,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: LiveBar(width: 120, height: 16),
-          ),
-        ),
-      ),
+        )
+      else ...const <Widget>[
+        LiveSectionHeadSkeleton(),
+        RunwayTilesSkeleton(),
+      ],
+      const LiveSectionHeadSkeleton(width: 120),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final columns = runwayWeekColumns(context);
-            final w = LiveLayout.cell(box.maxWidth, columns);
-            return LiveGrid(
-              columns: columns,
-              runGap: AppSpaceTokens.s24,
-              children: <Widget>[
-                for (var i = 0; i < 2; i++)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s8,
-                    children: <Widget>[
-                      LiveBar(
-                        width: w,
-                        height: w / FashionWeekCard.wideCoverAspect,
-                        radius: 16,
-                      ),
-                      const LiveBar(width: 220, height: 20),
-                      const LiveBar(width: 160, height: 14),
-                    ],
-                  ),
-              ],
-            );
-          },
+        child: RunwayWeekGrid(
+          children: <Widget>[
+            for (var i = 0; i < 2; i++) const FashionWeekCardSkeleton(),
+          ],
         ),
       ),
     ],

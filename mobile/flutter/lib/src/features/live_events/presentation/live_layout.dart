@@ -74,16 +74,6 @@ abstract final class LiveLayout {
   /// phone tile's 170 plus a little.
   static const double minTile = 180;
 
-  /// The phone tile: 170 by 260.
-  static const double phoneTileHeight = 260;
-
-  /// A Live Tile keeps the phone tile's portrait shape on the iPad, so a
-  /// standing figure shows whole (the Figma iPad Runways tiles).
-  static const double liveTileAspect = 170 / 260;
-
-  /// A stretched tile is never squarer than the photos it shows (4:5).
-  static const double widestTileAspect = 0.8;
-
   /// The narrowest a person row grows to in a grid.
   static const double minRow = 280;
 
@@ -93,6 +83,11 @@ abstract final class LiveLayout {
 
   /// The narrowest a fashion week card grows to in a grid.
   static const double minWeek = 300;
+
+  /// The widest a single card (the next event, a week's own card) grows on
+  /// the iPad pages: its phone width, so its one 3:4 portrait shape is
+  /// never stretched into a poster across the page.
+  static const double maxCardWidth = 400;
 
   /// The widest a detail page's body takes one column; wider bodies set
   /// the details beside the About and the host.
@@ -143,22 +138,23 @@ abstract final class LiveLayout {
   /// The width of one of [count] columns across [width].
   static double cell(double width, int count, {double gap = gridGap}) =>
       count <= 1 ? width : (width - gap * (count - 1)) / count;
+}
 
-  /// A Live Tile's height for its [width]: 260 on the phone; on the iPad
-  /// the portrait tile shape, at most [maxHeight] (more than half the
-  /// window never goes to one row of tiles), and never squarer than
-  /// [widestTileAspect].
-  static double tileHeight(
-    BuildContext context,
-    double width, {
-    double? maxHeight,
-  }) {
-    if (!wide(context)) return phoneTileHeight;
-    final cap = maxHeight ?? MediaQuery.sizeOf(context).height * 0.56;
-    final tall = width / liveTileAspect;
-    final least = width / widestTileAspect;
-    return math.max(math.min(tall, cap), least).roundToDouble();
-  }
+/// A single card at its designed width on the iPad pages: at most
+/// [LiveLayout.maxCardWidth] wide at the start of the room it has.
+class LiveCardBox extends StatelessWidget {
+  const LiveCardBox({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: LiveLayout.maxCardWidth),
+      child: child,
+    ),
+  );
 }
 
 /// A button at its designed size on the iPad pages: at most

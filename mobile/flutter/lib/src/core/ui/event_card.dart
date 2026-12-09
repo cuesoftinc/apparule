@@ -3,6 +3,9 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show portraitCardAspect;
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,7 +64,7 @@ class EventCard extends StatelessWidget {
           );
     // The iPad grids give a row two lines, so the title and the whole
     // "Venue, City · Day" line show; the phone row keeps one line each.
-    final lines = context.windowClass.isCompact ? 1 : 2;
+    final lines = _rowLines(context);
     if (layout == EventCardLayout.row) {
       return AppTapArea(
         onPressed: onPressed,
@@ -131,7 +134,7 @@ class EventCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: radius,
                   child: AspectRatio(
-                    aspectRatio: 353 / 190,
+                    aspectRatio: portraitCardAspect,
                     child: context.windowClass.isCompact
                         ? AppPhoto(image: cover)
                         : FocusPhoto(image: cover),
@@ -151,12 +154,7 @@ class EventCard extends StatelessWidget {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s4,
-                AppSpaceTokens.s12,
-                AppSpaceTokens.s4,
-                0,
-              ),
+              padding: cardTextPadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -215,7 +213,6 @@ class FashionWeekCard extends StatelessWidget {
     this.cover,
     this.eventsLabel,
     this.actionLabel,
-    this.coverHeight,
     this.selected = false,
     super.key,
   });
@@ -228,14 +225,6 @@ class FashionWeekCard extends StatelessWidget {
   final ImageProvider<Object>? cover;
   final VoidCallback? onPressed;
 
-  /// The cover's height on a week's own iPad page; null keeps the card's
-  /// shape: 353 by 140 on the phone, [wideCoverAspect] on the iPad.
-  final double? coverHeight;
-
-  /// The cover's width to height in the iPad grids: tall enough that the
-  /// model's face and the garment both show.
-  static const double wideCoverAspect = 2;
-
   /// The week open in the detail pane beside the list.
   final bool selected;
 
@@ -245,27 +234,19 @@ class FashionWeekCard extends StatelessWidget {
     final type = context.appType;
     final radius = BorderRadius.circular(context.appRadii.lg);
     final wide = !context.windowClass.isCompact;
-    final photo = wide ? FocusPhoto(image: cover) : AppPhoto(image: cover);
     final meta = place.isEmpty ? range : '$place · $range';
     Widget content(BuildContext context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         ClipRRect(
           borderRadius: radius,
-          child: coverHeight == null
-              ? AspectRatio(
-                  aspectRatio: wide ? wideCoverAspect : 353 / 140,
-                  child: photo,
-                )
-              : SizedBox(height: coverHeight, child: photo),
+          child: AspectRatio(
+            aspectRatio: portraitCardAspect,
+            child: wide ? FocusPhoto(image: cover) : AppPhoto(image: cover),
+          ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s4,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s4,
-            0,
-          ),
+          padding: cardTextPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -342,6 +323,203 @@ class FashionWeekCard extends StatelessWidget {
       selected: selected,
       builder: (context, state) =>
           AppSelectedPlate(selected: selected, child: content(context)),
+    );
+  }
+}
+
+/// How many lines a row's title and meta may take: one on the phone, two on
+/// the iPad grids. The row and its skeleton share it.
+int _rowLines(BuildContext context) => context.windowClass.isCompact ? 1 : 2;
+
+/// The text block under a card's cover: the cards and their skeletons.
+const EdgeInsets cardTextPadding = EdgeInsets.fromLTRB(
+  AppSpaceTokens.s4,
+  AppSpaceTokens.s12,
+  AppSpaceTokens.s4,
+  0,
+);
+
+/// EventCardSkeleton — the large [EventCard] before it loads: the same 3:4
+/// cover and text block, a bar for the title, the place and the going line
+/// each as tall as the text it stands for, and the RSVP control's height.
+class EventCardSkeleton extends StatelessWidget {
+  const EventCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return _CardSkeleton(
+      title: _SkeletonLine(style: type.heading, width: 200),
+      meta: _SkeletonLine(style: type.caption, width: 120),
+      footer: Row(
+        children: <Widget>[
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _SkeletonLine(style: type.caption, width: 90),
+            ),
+          ),
+          // The RSVP pills: 32 px high inside their 44 px touch target.
+          SizedBox(
+            height: 44,
+            child: Center(
+              child: Skeleton.block(
+                width: 150,
+                height: 32,
+                radius: context.appRadii.pill,
+              ),
+            ),
+          ),
+        ],
+      ),
+      footerGap: AppSpaceTokens.s8,
+    );
+  }
+}
+
+/// FashionWeekCardSkeleton — a [FashionWeekCard] before it loads: the same
+/// 3:4 cover and text block, a bar for the name, the dates and the footer
+/// line each as tall as the text it stands for.
+class FashionWeekCardSkeleton extends StatelessWidget {
+  const FashionWeekCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return _CardSkeleton(
+      title: _SkeletonLine(style: type.heading, width: 220),
+      meta: _SkeletonLine(style: type.caption, width: 160),
+      // The loaded footer's overflow bar: the two bars share a line where the
+      // card is wide enough and stack where it is not, as the texts do.
+      footer: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: AppSpaceTokens.s8,
+        overflowSpacing: AppSpaceTokens.s4,
+        children: <Widget>[
+          _SkeletonLine(style: type.caption, width: 240),
+          _SkeletonLine(style: type.label, width: 120),
+        ],
+      ),
+      footerGap: AppSpaceTokens.s12,
+    );
+  }
+}
+
+class _CardSkeleton extends StatelessWidget {
+  const _CardSkeleton({
+    required this.title,
+    required this.meta,
+    required this.footer,
+    required this.footerGap,
+  });
+
+  final Widget title;
+  final Widget meta;
+  final Widget footer;
+  final double footerGap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      AspectRatio(
+        aspectRatio: portraitCardAspect,
+        child: SkeletonFill(radius: context.appRadii.lg),
+      ),
+      Padding(
+        padding: cardTextPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            title,
+            const SizedBox(height: AppSpaceTokens.s4),
+            meta,
+            Padding(
+              padding: EdgeInsets.only(top: footerGap),
+              child: footer,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// A bar standing in for one line of text in [style]: as tall as that line
+/// at the current text size, [width] wide.
+class _SkeletonLine extends StatelessWidget {
+  const _SkeletonLine({required this.style, required this.width});
+
+  final TextStyle style;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: Stack(
+      children: <Widget>[
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Text('\u00A0', maxLines: 1, style: style),
+        ),
+        const Positioned.fill(
+          top: 2,
+          bottom: 2,
+          child: SkeletonFill(radius: 4),
+        ),
+      ],
+    ),
+  );
+}
+
+/// EventRowSkeleton — the [EventCardLayout.row] [EventCard] before it
+/// loads: the date block, three lines each as tall as its text and the 56 px
+/// cover, with the row's own padding.
+class EventRowSkeleton extends StatelessWidget {
+  const EventRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+      child: Row(
+        children: <Widget>[
+          Skeleton.block(
+            width: scale.scale(52),
+            height: scale.scale(56),
+            radius: context.appRadii.md,
+          ),
+          const SizedBox(width: AppSpaceTokens.s8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, cell) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _SkeletonLine(
+                    style: type.bodyStrong,
+                    width: cell.maxWidth * 0.8,
+                  ),
+                  _SkeletonLine(
+                    style: type.caption,
+                    width: cell.maxWidth * 0.6,
+                  ),
+                  _SkeletonLine(
+                    style: type.caption,
+                    width: cell.maxWidth * 0.4,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Skeleton.block(width: 56, height: 56, radius: context.appRadii.md),
+        ],
+      ),
     );
   }
 }

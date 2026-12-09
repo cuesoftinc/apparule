@@ -98,40 +98,9 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
             onToggle: (i) => setState(() => _filter = i),
           ),
         ),
-        if (LiveLayout.wide(context) && !LiveLayout.inListPane(context))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              0,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s24,
-            ),
-            child: LayoutBuilder(
-              builder: (context, box) => LiveGrid(
-                columns: LiveLayout.columns(
-                  box.maxWidth,
-                  min: LiveLayout.minWeek,
-                  least: 2,
-                  most: 3,
-                ),
-                runGap: AppSpaceTokens.s24,
-                children: <Widget>[
-                  for (final week in shown) FashionWeekListCard(week: week),
-                ],
-              ),
-            ),
-          )
-        else
-          for (final week in shown)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                0,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s24,
-              ),
-              child: FashionWeekListCard(week: week),
-            ),
+        ...weekCards(context, <Widget>[
+          for (final week in shown) FashionWeekListCard(week: week),
+        ]),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: Text(
@@ -146,99 +115,77 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
   }
 }
 
+/// The week cards of the Fashion Weeks page: a grid of 3:4 cards across an
+/// iPad page (as many columns as the width holds), one per line on the
+/// phone and in a list pane. The loaded page and its loading layout share
+/// it, so the cards arrive where their skeletons stood.
+List<Widget> weekCards(BuildContext context, List<Widget> cards) {
+  if (LiveLayout.wide(context) && !LiveLayout.inListPane(context)) {
+    return <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) => LiveGrid(
+            columns: LiveLayout.columns(
+              box.maxWidth,
+              min: LiveLayout.minWeek,
+              least: 2,
+              most: 3,
+            ),
+            runGap: AppSpaceTokens.s24,
+            children: cards,
+          ),
+        ),
+      ),
+    ];
+  }
+  return <Widget>[
+    for (final card in cards)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
+        ),
+        child: card,
+      ),
+  ];
+}
+
+/// The Fashion Weeks loading layout: the chips, then week card skeletons in
+/// [weekCards]' layout, with the open week on the selected plate beside a
+/// detail, as the loaded list marks it.
 class _WeeksSkeleton extends StatelessWidget {
   const _WeeksSkeleton();
 
   @override
-  Widget build(BuildContext context) =>
-      LiveLayout.wide(context) ? const _WideWeeksSkeleton() : _phone();
-
-  Widget _phone() => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          LiveBar(width: 44, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-        ],
+  Widget build(BuildContext context) {
+    final grid = LiveLayout.wide(context) && !LiveLayout.inListPane(context);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
       ),
-      const SizedBox(height: AppSpaceTokens.s16),
-      for (var i = 0; i < 2; i++) ...<Widget>[
-        LayoutBuilder(
-          builder: (context, box) =>
-              LiveBar(width: box.maxWidth, height: 140, radius: 16),
+      children: <Widget>[
+        const Padding(
+          padding: EdgeInsets.only(bottom: AppSpaceTokens.s12),
+          child: LiveChipsSkeleton(widths: <double>[38, 86, 78]),
         ),
-        const SizedBox(height: AppSpaceTokens.s12),
-        const LiveBar(width: 220, height: 20),
-        const SizedBox(height: AppSpaceTokens.s8),
-        const LiveBar(width: 160, height: 14),
-        const SizedBox(height: AppSpaceTokens.s24),
+        ...weekCards(context, <Widget>[
+          for (var i = 0; i < (grid ? 6 : 2); i++)
+            AppSelectedPlate(
+              selected: i == 0 && LiveLayout.inListPane(context),
+              child: const FashionWeekCardSkeleton(),
+            ),
+        ]),
       ],
-    ],
-  );
-}
-
-/// The iPad loading layout, drawn as the loaded list is: the chips, then
-/// the week cards with their iPad cover shape, one per line in a list pane
-/// and in the loaded grid's columns across a page.
-class _WideWeeksSkeleton extends StatelessWidget {
-  const _WideWeeksSkeleton();
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          LiveBar(width: 44, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-        ],
-      ),
-      const SizedBox(height: AppSpaceTokens.s16),
-      LayoutBuilder(
-        builder: (context, box) {
-          final columns = LiveLayout.inListPane(context)
-              ? 1
-              : LiveLayout.columns(
-                  box.maxWidth,
-                  min: LiveLayout.minWeek,
-                  least: 2,
-                  most: 3,
-                );
-          final w = LiveLayout.cell(box.maxWidth, columns);
-          return LiveGrid(
-            columns: columns,
-            runGap: AppSpaceTokens.s24,
-            children: <Widget>[
-              for (var i = 0; i < 2 * columns; i++)
-                // Beside a detail the first week is the open one: its card
-                // stands on the selected plate, as it will once loaded.
-                AppSelectedPlate(
-                  selected: i == 0 && LiveLayout.inListPane(context),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: AppSpaceTokens.s8,
-                    children: <Widget>[
-                      LiveBar(
-                        width: w,
-                        height: w / FashionWeekCard.wideCoverAspect,
-                        radius: 16,
-                      ),
-                      const LiveBar(width: 220, height: 20),
-                      const LiveBar(width: 160, height: 14),
-                    ],
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
+    );
+  }
 }
