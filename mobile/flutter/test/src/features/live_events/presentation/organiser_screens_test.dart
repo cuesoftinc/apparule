@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
+import '../../../adaptive/live_lock.dart' show expectButtonsAtDesignedSize;
 import 'live_stubs.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -522,6 +523,67 @@ void main() {
       expect(events.calls, contains('update up Night Market Two'));
       expect(events.created?['venue'], 'Landmark Centre');
     });
+  });
+
+  group('Tablet', () {
+    const sizes = <Size>[Size(744, 1133), Size(1024, 1366)];
+
+    for (final size in sizes) {
+      testWidgets('the event page carries tickets, line-up and host tools at '
+          '${size.width.toInt()}', (tester) async {
+        final guest = event('g').copyWith(
+          ticketing: const EventTicketing(fromMinor: 2500, currency: 'GBP'),
+          lineup: const <EventPerson>[
+            EventPerson(
+              id: 'acc-iyabo',
+              username: 'iyabo',
+              displayName: 'Iyabo Studio',
+              isDesigner: true,
+            ),
+          ],
+        );
+        final events = StubEvents()
+          ..list = <Event>[guest, _host('h', EventStatus.upcoming)];
+        await _pump(
+          tester,
+          const EventScreen(id: 'g'),
+          events,
+          viewer: _shopper,
+          size: size,
+        );
+        expect(find.text('From £25'), findsOneWidget);
+        expect(find.text('Iyabo Studio'), findsOneWidget);
+        expectButtonsAtDesignedSize(tester, reason: 'guest page');
+
+        await _pump(
+          tester,
+          const EventScreen(id: 'h'),
+          events,
+          size: size,
+        );
+        expect(find.text('Edit Event'), findsOneWidget);
+        expect(find.text('Invite Designers'), findsOneWidget);
+        expectButtonsAtDesignedSize(tester, reason: 'host page');
+      });
+
+      testWidgets('My Events, Tickets and the tier editor draw at '
+          '${size.width.toInt()}', (tester) async {
+        final events = StubEvents(inner: _hostFake())
+          ..mine = <Event>[_host('up', EventStatus.upcoming)];
+        await _pump(tester, const MyEventsScreen(), events, size: size);
+        expect(find.text('Night Market up'), findsOneWidget);
+        await _pump(
+          tester,
+          const TicketTiersScreen(eventId: 'evt-bridal-runway'),
+          events,
+          size: size,
+        );
+        expect(find.text('Ticket Tiers'), findsOneWidget);
+        expectButtonsAtDesignedSize(tester, reason: 'tiers page');
+        await _pump(tester, const MyTicketsScreen(), events, size: size);
+        expect(find.text('My Tickets'), findsOneWidget);
+      });
+    }
   });
 
   group('Loading layouts match the loaded rows', () {
