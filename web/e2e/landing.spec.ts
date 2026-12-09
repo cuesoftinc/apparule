@@ -219,7 +219,7 @@ test.describe("Landing — states", () => {
       ),
     );
     expect(scenes).toEqual(
-      Array(3).fill({
+      Array(2).fill({
         collapsed: true,
         stage: "static",
         canvases: 0,
@@ -243,7 +243,7 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub, the garment and body on a canvas and the runway on a scrubbed video", async ({
+  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub, the garment and body each on a canvas", async ({
     page,
   }) => {
     await open(page);
@@ -251,9 +251,6 @@ test.describe("Landing — states", () => {
       page.getByRole("heading", { name: "From Sketch to Runway Walk" }),
     ).toBeVisible();
     await expect(page.locator("[data-scene] canvas")).toHaveCount(2);
-    await expect(
-      page.locator("[data-scene='runway'] video[data-scene-video]"),
-    ).toHaveCount(1);
     const scenes = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (track) => {
@@ -266,18 +263,16 @@ test.describe("Landing — states", () => {
             ),
             stage: getComputedStyle(stage).position,
             canvases: track.querySelectorAll("canvas").length,
-            videos: track.querySelectorAll("video").length,
           };
         },
       ),
     );
     expect(scenes).toEqual(
-      ["garment", "body", "runway"].map((id) => ({
+      ["garment", "body"].map((id) => ({
         id,
         scrub: 70,
         stage: "sticky",
-        canvases: id === "runway" ? 0 : 1,
-        videos: id === "runway" ? 1 : 0,
+        canvases: 1,
       })),
     );
   });
@@ -309,7 +304,7 @@ test.describe("Landing — states", () => {
       // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
       const want = view.width >= 1180 ? 64 : view.width >= 744 ? 48 : 40;
       expect(Math.abs(gap - want)).toBeLessThanOrEqual(1);
-      for (const id of ["garment", "body", "runway"]) {
+      for (const id of ["garment", "body"]) {
         await page.evaluate((scene) => {
           const track = document.querySelector<HTMLElement>(
             `[data-scene="${scene}"]`,

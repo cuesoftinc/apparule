@@ -398,7 +398,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Reply'), findsNothing);
+        expect(find.text('Reply'), findsOneWidget);
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Delete for Everyone'), findsOneWidget);
         expect(find.text('Report'), findsNothing);

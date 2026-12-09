@@ -241,6 +241,128 @@ describe("ChatBubble", () => {
   });
 });
 
+describe("photos and quotes", () => {
+  const photos = [
+    { id: "a1", url: "/api/mock/v1/media/a1" },
+    { id: "a2", url: "/api/mock/v1/media/a2" },
+    { id: "a3", url: "/api/mock/v1/media/a3" },
+  ];
+
+  it("an image message shows its photos and the caption", () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            kind: "image",
+            body: "the fabric",
+            image_url: photos[0]!.url,
+            attachments: photos,
+          },
+        })}
+        {...noop}
+      />,
+    );
+    expect(screen.getByTestId("photo-grid")).toHaveAttribute("data-count", "3");
+    expect(screen.getAllByRole("button", { name: /Open photo/ })).toHaveLength(
+      3,
+    );
+    expect(screen.getByText("the fabric")).toBeInTheDocument();
+  });
+
+  it("a photo opens full screen, steps through and closes", async () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            kind: "image",
+            attachments: photos,
+            image_url: photos[0]!.url,
+          },
+        })}
+        {...noop}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open photo 2 of 3" }),
+    );
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      photos[1]!.url,
+    );
+    expect(screen.getByTestId("lightbox-count")).toHaveTextContent("2 of 3");
+    await userEvent.click(screen.getByRole("button", { name: "Next photo" }));
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      photos[2]!.url,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("lightbox-photo")).toBeNull();
+  });
+
+  it("a single legacy image still shows and opens", async () => {
+    render(
+      <ChatBubble
+        entry={entry({ message: { kind: "image", image_url: "/x.jpg" } })}
+        {...noop}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open photo 1 of 1" }),
+    );
+    expect(screen.getByTestId("lightbox-photo")).toHaveAttribute(
+      "src",
+      "/x.jpg",
+    );
+  });
+
+  it("the server's quote shows its author and words, and a tap jumps to the original", async () => {
+    const onJumpTo = vi.fn();
+    render(
+      <ChatBubble
+        entry={entry({
+          mine: true,
+          message: {
+            body: "Yes",
+            reply_to_id: "m0",
+            reply_to: {
+              id: "m0",
+              kind: "text",
+              preview: "Is it ivory?",
+              deleted: false,
+              sender: { ...base.sender!, display_name: "Nneka Obi" },
+            },
+          },
+        })}
+        {...noop}
+        onJumpTo={onJumpTo}
+      />,
+    );
+    const quote = screen.getByTestId("reply-quote");
+    expect(quote).toHaveTextContent("Nneka Obi");
+    expect(quote).toHaveTextContent("Is it ivory?");
+    await userEvent.click(quote);
+    expect(onJumpTo).toHaveBeenCalledWith("m0");
+  });
+
+  it("a quote of a deleted message shows no words", () => {
+    render(
+      <ChatBubble
+        entry={entry({
+          message: {
+            body: "Yes",
+            reply_to_id: "m0",
+            reply_to: { id: "m0", kind: "text", preview: "", deleted: true },
+          },
+        })}
+        {...noop}
+      />,
+    );
+    expect(screen.getByTestId("reply-quote")).toHaveTextContent(
+      "Message deleted",
+    );
+  });
+});
+
 describe("TypingBubble and DateDivider", () => {
   it("the typing bubble is a labelled status with three dots", () => {
     render(<TypingBubble name="Nneka Obi" />);

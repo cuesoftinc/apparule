@@ -67,7 +67,7 @@ void main() {
       expect(find.byType(MeasureTabScreen), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
       expect(find.text('Measure Again'), findsOneWidget);
-      expect(find.text('Copy for Swaves'), findsOneWidget);
+      expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget);
       expect(find.text('Shoulder'), findsOneWidget);
 
@@ -82,7 +82,7 @@ void main() {
       expect(find.textContaining('42.5'), findsWidgets);
     });
 
-    testWidgets('Copy for Swaves puts the Swaves text on the clipboard', (
+    testWidgets('Copy Measurements puts the paste text on the clipboard', (
       tester,
     ) async {
       String? copied;
@@ -103,7 +103,7 @@ void main() {
         ),
       );
       await boot(tester);
-      await tester.tap(find.text('Copy for Swaves'));
+      await tester.tap(find.text('Copy Measurements'));
       await tester.pumpAndSettle();
       expect(copied, contains('Template:'));
       expect(copied, contains('Shoulder:'));

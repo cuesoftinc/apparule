@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
-import { RUNWAY_SCENE_CLIP } from "./runway-clips";
 import {
   POSTER_BANDS,
   POSTER_FRAMES,
@@ -196,15 +195,11 @@ describe("LandingPage", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("renders three scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
+  it("renders two scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
     const { container } = render(<LandingPage />);
-    expect(SCENES.map((scene) => scene.id)).toEqual([
-      "garment",
-      "body",
-      "runway",
-    ]);
+    expect(SCENES.map((scene) => scene.id)).toEqual(["garment", "body"]);
     const tracks = container.querySelectorAll("section[data-scene]");
-    expect(tracks).toHaveLength(3);
+    expect(tracks).toHaveLength(2);
     SCENES.forEach((scene, index) => {
       const track = tracks[index] as HTMLElement;
       expect(track.dataset.track).toBe(`scene-${scene.id}`);
@@ -218,14 +213,11 @@ describe("LandingPage", () => {
         scene.description,
       );
       const posters = [...track.querySelectorAll("img")];
-      // the runway's one poster is its clip's first frame; the others have one per theme
-      expect(posters.map((img) => img.dataset.scenePoster)).toEqual(
-        scene.id === "runway" ? ["end"] : ["end", "end"],
-      );
-      if (scene.id === "runway")
-        expect(posters[0].getAttribute("src")).toBe(
-          "/landing/runway/runway-scrub-first.avif",
-        );
+      // one poster per theme
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
+        "end",
+        "end",
+      ]);
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");
         expect(img.getAttribute("alt")).toBe("");
@@ -234,7 +226,7 @@ describe("LandingPage", () => {
         [...track.querySelectorAll("picture")].map((p) =>
           p.getAttribute("data-ln-theme"),
         ),
-      ).toEqual(scene.id === "runway" ? [] : ["light", "dark"]);
+      ).toEqual(["light", "dark"]);
       expect(track.querySelector("canvas")).toBeNull();
       expect(track.querySelector("video")).toBeNull();
       expect(track).not.toHaveTextContent(/Loading|cannot draw/);
@@ -251,7 +243,7 @@ describe("LandingPage", () => {
     const tracks = container.querySelectorAll("section[data-scene]");
     tracks.forEach((track, index) => {
       expect(track.parentElement).toBe(block);
-      expect(track.className).toBe(sceneTrackClass(SCENES[index].id, index));
+      expect(track.className).toBe(sceneTrackClass(index));
       const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
       const card = stage.firstElementChild as HTMLElement;
@@ -293,33 +285,28 @@ describe("LandingPage", () => {
     expect(SCENE_TRACK_FIRST).toBe("mt-(--ln-header-gap)");
     expect(SCENE_TRACK_NEXT).toBe("mt-(--ln-block-gap)");
     // the track is a size container, so the stage reads the card's width as 100cqw
-    expect(sceneTrackClass("body", 1)).toContain(
-      "[container-type:inline-size]",
-    );
-    expect(sceneTrackClass("body", 1)).not.toContain("--sc-e");
+    expect(sceneTrackClass(1)).toContain("[container-type:inline-size]");
+    expect(sceneTrackClass(1)).not.toContain("--sc-e");
     // the slot keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
     expect(SCENE_ASPECT_POSTER).toContain("[--sc-aspect:0.800443]");
     expect(SCENE_ASPECT_POSTER).toContain("min-[744px]:[--sc-aspect:0.8]");
     expect(SCENE_ASPECT_POSTER).toContain(
       "min-[1180px]:[--sc-aspect:0.932432]",
     );
-    // the runway slot is the clip's own 9:16 at every width
+    // a runway show's slot is the clip's own 9:16 at every width
     expect(720 / 1280).toBeCloseTo(0.5625, 5);
     expect(SCENE_ASPECT_VIDEO.match(/\[--sc-aspect:0\.5625\]/g)).toHaveLength(
       3,
     );
-    expect(sceneTrackClass("runway", 2)).toContain(SCENE_ASPECT_VIDEO);
-    expect(sceneTrackClass("garment", 0)).toContain(SCENE_ASPECT_POSTER);
-    expect(sceneTrackClass("garment", 0)).toContain(SCENE_TRACK_FIRST);
-    expect(sceneTrackClass("body", 1)).toContain(SCENE_TRACK_NEXT);
+    expect(sceneTrackClass(0)).toContain(SCENE_ASPECT_POSTER);
+    expect(sceneTrackClass(0)).toContain(SCENE_TRACK_FIRST);
+    expect(sceneTrackClass(1)).toContain(SCENE_TRACK_NEXT);
     expect(722 / 902).toBeCloseTo(0.800443, 5);
     expect(928 / 1160).toBeCloseTo(0.8, 5);
     expect(1380 / 1480).toBeCloseTo(0.932432, 5);
     expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
     // the slot's share of the card: Figma's 668 of 1152 from 1180
-    expect(sceneTrackClass("garment", 0)).toContain(
-      "min-[1180px]:[--sc-frac:0.58]",
-    );
+    expect(sceneTrackClass(0)).toContain("min-[1180px]:[--sc-frac:0.58]");
     expect(668 / 1152).toBeCloseTo(0.58, 2);
     // framed like the site's other pictures: the card radius and hairline on the card, a rounded slot on the page ground
     expect(SCENE_GRID_CLASS).toContain("rounded-(--ln-radius-card)");
@@ -333,7 +320,7 @@ describe("LandingPage", () => {
     // nothing else on the stage is boxed
     for (const cls of [
       SCENES_BLOCK_CLASS,
-      sceneTrackClass("runway", 2),
+      sceneTrackClass(1),
       SCENE_STAGE_CLASS,
       SCENE_SPAN_CLASS,
       SCENE_TEXT_CLASS,
@@ -391,8 +378,7 @@ describe("LandingPage", () => {
 describe("See It First posters", () => {
   const SCENES_DIR = join(PUBLIC, "scenes");
   const bands = Object.keys(POSTER_BANDS) as PosterBand[];
-  // the runway scene plays a video: its one poster is the clip's first frame
-  const POSTERED = SCENES.filter((scene) => scene.id !== "runway");
+  const POSTERED = SCENES;
 
   it("every posted scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
     let read = 0;
@@ -423,17 +409,6 @@ describe("See It First posters", () => {
             read += 1;
           }
     expect(read).toBe(24);
-  });
-
-  it("the runway scene's poster is its clip's first frame, an AVIF on disk", () => {
-    const file = join(
-      PUBLIC,
-      RUNWAY_SCENE_CLIP.poster.replace(/^\/landing\//, ""),
-    );
-    expect(existsSync(file), file).toBe(true);
-    expect(readFileSync(file).subarray(4, 12).toString("latin1")).toBe(
-      "ftypavif",
-    );
   });
 
   it("the posters folder holds only the posters", () => {

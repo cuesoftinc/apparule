@@ -1,26 +1,24 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  RUNWAY_CLIPS,
-  RUNWAY_SCENE_CLIP,
-  scrubSrc,
-  SCRUB_SMALL_PX,
-} from "./runway-clips";
+import { RUNWAY_EVENTS } from "./runway-events";
+import { scrubSrc, SCRUB_SMALL_PX } from "./runway-clips";
+
+const RUNWAY_CLIPS = RUNWAY_EVENTS.map((event) => event.clip);
+const EMERALD = RUNWAY_EVENTS.find((event) => event.id === "emerald")!.clip;
 
 const PUBLIC = join(__dirname, "../../../public");
 
 describe("runway clips", () => {
-  it("names the clip the scene scrubs, one entry per walk", () => {
+  it("names one clip per show, each walk once", () => {
     expect(RUNWAY_CLIPS.length).toBeGreaterThan(0);
-    expect(RUNWAY_CLIPS).toContain(RUNWAY_SCENE_CLIP);
     expect(new Set(RUNWAY_CLIPS.map((c) => c.id)).size).toBe(
       RUNWAY_CLIPS.length,
     );
   });
 
   it("picks the file by width class and container", () => {
-    const clip = RUNWAY_SCENE_CLIP;
+    const clip = EMERALD;
     expect(scrubSrc(clip, false, true)).toBe(
       "/landing/runway/runway-scrub-720.webm",
     );
@@ -47,10 +45,10 @@ describe("runway clips", () => {
           read += 1;
         }
     expect(read).toBe(RUNWAY_CLIPS.length * 4);
-    expect(RUNWAY_SCENE_CLIP.poster).toBe(
-      `${RUNWAY_SCENE_CLIP.dir}/${RUNWAY_SCENE_CLIP.id}-first.avif`,
-    );
-    expect(existsSync(join(PUBLIC, RUNWAY_SCENE_CLIP.poster))).toBe(true);
+    for (const clip of RUNWAY_CLIPS) {
+      expect(clip.poster).toBe(`${clip.dir}/${clip.id}-first.avif`);
+      expect(existsSync(join(PUBLIC, clip.poster))).toBe(true);
+    }
   });
 
   it("lists the scrub files and poster in the licence table as the owner's paid clip", async () => {
