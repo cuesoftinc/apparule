@@ -135,7 +135,7 @@ const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id J
 // notBlocked hides posts by designers the viewer blocked or who blocked the
 // viewer (data-model.md §6.2), and posts by suspended accounts.
 const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
-	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))`
+	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))` + pressHeld
 
 // discoverableFor is D72's discovery rule for the account aliased acct as seen
 // by viewer (a placeholder): an account aged 13 to 17, or with no band, comes up

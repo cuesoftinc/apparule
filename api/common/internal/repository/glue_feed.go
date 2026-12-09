@@ -12,7 +12,7 @@ import (
 // visiblePost is the one rule every feed, tab and repost list applies to a post
 // (data-model.md §7.1, §7.9): not held, a Reel ready, its author live and not
 // blocked either way. p is the post, a its author's account, $1 the viewer.
-const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)`
+const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)` + pressHeld
 
 // FollowingIDs ranks the Following tab: posts and Reels by followed designers,
 // plus those followed accounts reposted, each once, newest first. A repost of a
