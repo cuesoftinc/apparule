@@ -39,7 +39,7 @@ const Map<String, int> _tables = <String, int>{
   'lib/src/features/orders/data/order_repository_fake.dart': 1,
   // The shop fake's sample items: prices that name their own currency (dev
   // flavor).
-  'lib/src/features/shop/data/shop_repository.dart': 2,
+  'lib/src/features/shop/data/shop_repository_fake.dart': 2,
 };
 
 /// A currency code as a whole quoted literal, for the shapes below.
