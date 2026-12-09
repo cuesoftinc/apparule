@@ -175,7 +175,9 @@ paths:
         "403": { description: "csrf_rejected | human_proof_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: validation_failed (not a number with its country code), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: a resend inside the gap, too many codes for the number or from the source this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "503": { description: "phone_unavailable (no text-message provider is wired, or the text could not be sent) | human_proof_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "phone_rejected (Brevo refused the number)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (the resend gap, the hourly limits, or Brevo throttling the send)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "phone_unavailable (no text-message provider is wired, Brevo has no credits or refused the key, or the text could not be sent) | human_proof_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/phone/verify:
     post:
       tags: [auth]

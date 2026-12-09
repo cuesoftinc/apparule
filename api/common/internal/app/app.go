@@ -15,6 +15,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
@@ -52,7 +53,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
 	var appleClient *auth.Apple
 	report := cfg.CapabilityReport()
-	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), Capabilities: &report}
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), SMS: smsSender(cfg), Capabilities: &report}
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}
@@ -107,6 +108,16 @@ func mailer(cfg *config.Config) mail.Sender {
 		return mail.Log{}
 	}
 	return nil
+}
+
+// smsSender is Brevo's transactional SMS when the Brevo key is set, and nothing
+// otherwise: phone sign-in then answers that it is unavailable and
+// /auth/providers does not report phone.
+func smsSender(cfg *config.Config) sms.Sender {
+	if cfg.Mail.BrevoAPIKey == "" {
+		return nil
+	}
+	return sms.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoSMSSender, cfg.Mail.BrevoSMSURL)
 }
 
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.

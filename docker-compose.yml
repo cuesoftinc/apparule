@@ -111,6 +111,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-}
       BREVO_FROM_NAME: ${BREVO_FROM_NAME:-Apparule}
+      BREVO_SMS_SENDER: ${BREVO_SMS_SENDER:-Apparule}
       # Off unless .env sets it: a stack that logs sign-in codes is local only.
       MAIL_LOG_ONLY: ${MAIL_LOG_ONLY:-}
       # The store review sign-in, off unless .env sets both (flows/auth.md).

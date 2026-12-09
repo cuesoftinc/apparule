@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
 // textbox is the fake SMS provider: it records every text.
@@ -118,5 +119,15 @@ func TestPhoneSignInRefusesBadInputAndFastResends(t *testing.T) {
 	e.clock.advance(time.Minute)
 	if err := e.s.RequestPhoneCode(ctx, "+2348012345678", phoneBinding, "src"); code(err) != "phone_unavailable" {
 		t.Fatalf("a provider failure: %v", err)
+	}
+	box.err = &sms.Error{Code: sms.CodeBadRequest, Status: 400}
+	e.clock.advance(time.Minute)
+	if err := e.s.RequestPhoneCode(ctx, "+2348012345678", phoneBinding, "src"); code(err) != "phone_rejected" {
+		t.Fatalf("a number the provider refuses: %v", err)
+	}
+	box.err = &sms.Error{Code: sms.CodeNoCredits, Status: 402}
+	e.clock.advance(time.Minute)
+	if err := e.s.RequestPhoneCode(ctx, "+2348012345678", phoneBinding, "src"); code(err) != "phone_unavailable" {
+		t.Fatalf("no credits left: %v", err)
 	}
 }

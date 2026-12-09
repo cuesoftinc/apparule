@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
 type Config struct {
@@ -156,6 +158,11 @@ type Mail struct {
 	BrevoFromName  string
 	// BrevoURL overrides Brevo's endpoint (tests).
 	BrevoURL string
+	// BrevoSMSSender is the name phone sign-in codes arrive from: up to 11
+	// letters and digits. Some countries only deliver from a registered name.
+	BrevoSMSSender string
+	// BrevoSMSURL overrides Brevo's SMS endpoint (tests).
+	BrevoSMSURL string
 	// LogOnly logs messages, sign-in codes included, instead of sending them.
 	LogOnly bool
 }
@@ -428,6 +435,8 @@ func Load() (*Config, error) {
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
 		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
 		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
+		BrevoSMSSender: or(strings.TrimSpace(os.Getenv("BREVO_SMS_SENDER")), "Apparule"),
+		BrevoSMSURL:    strings.TrimSpace(os.Getenv("BREVO_SMS_URL")),
 		LogOnly:        os.Getenv("MAIL_LOG_ONLY") == "true",
 	}
 
@@ -536,6 +545,9 @@ func (c *Config) RequireAuth() error {
 	}
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
+	}
+	if c.Mail.BrevoSMSSender != "" && !sms.ValidSender(c.Mail.BrevoSMSSender) {
+		missing = append(missing, "BREVO_SMS_SENDER (at most 11 letters and digits)")
 	}
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	missing = append(missing, c.Auth.validateReviewSignIn()...)
