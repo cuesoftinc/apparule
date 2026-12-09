@@ -39,6 +39,28 @@ export interface TryOnLook {
   render_url: string | null;
   choice: { fabric_id: string | null; colour_id: string | null } | null;
   garment_3d: Garment3d | null;
+  /** The shopper's previous picture of this look (R59); null before the first. */
+  render: TryOnRender | null;
+}
+
+/** Who the picture shows: the shopper's own photo, or a render of their 3D body. */
+export type PersonKind = "photo" | "body";
+
+/** A picture of the shopper wearing the look; the url is signed and private. */
+export interface TryOnRender {
+  status: "ready" | "rendering";
+  image_url: string | null;
+  person_kind: PersonKind | null;
+}
+
+/** POST /posts/{id}/try-on/render: 200 ready, 202 still rendering. */
+export type RenderAnswer =
+  | { status: "ready"; image_url: string; person_kind: PersonKind }
+  | { status: "rendering" };
+
+/** GET and PUT /me/try-on-consent. */
+export interface TryOnConsent {
+  try_on_photo_consent: boolean;
 }
 
 /** POST /posts/{id}/try-on/fit: 200 ready, 202 still fitting. */

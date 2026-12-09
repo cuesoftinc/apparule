@@ -4,9 +4,48 @@ import { apiFetch, type Page } from "@/lib/api";
 import type {
   FitAnswer,
   GarmentSketch,
+  PersonKind,
+  RenderAnswer,
   SketchInput,
+  TryOnConsent,
   TryOnLook,
+  TryOnRender,
 } from "../entities/try-on";
+
+const isPersonKind = (v: unknown): v is PersonKind =>
+  v === "photo" || v === "body";
+
+/** One tolerant read of a picture: a ready one without a url reads as none. */
+export function parseRender(raw: unknown): TryOnRender | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Partial<TryOnRender>;
+  const url =
+    typeof r.image_url === "string" && r.image_url ? r.image_url : null;
+  if (r.status === "ready") {
+    return url
+      ? {
+          status: "ready",
+          image_url: url,
+          person_kind: isPersonKind(r.person_kind) ? r.person_kind : null,
+        }
+      : null;
+  }
+  return r.status === "rendering"
+    ? { status: "rendering", image_url: null, person_kind: null }
+    : null;
+}
+
+/** One tolerant read of the render call: anything but a ready picture is still rendering. */
+export function parseRenderAnswer(raw: unknown): RenderAnswer {
+  const render = parseRender(raw);
+  return render?.status === "ready" && render.image_url
+    ? {
+        status: "ready",
+        image_url: render.image_url,
+        person_kind: render.person_kind ?? "body",
+      }
+    : { status: "rendering" };
+}
 
 /** One tolerant read of a look: lists default to empty, garment_3d to null. */
 export function parseLook(
@@ -26,6 +65,7 @@ export function parseLook(
     price: raw.price ?? null,
     render_url: raw.render_url ?? null,
     choice: raw.choice ?? null,
+    render: parseRender(raw.render),
     garment_3d: garment
       ? {
           status: garment.status,
@@ -55,6 +95,40 @@ export const tryOnRepo = {
    */
   fit: (postId: string) =>
     apiFetch<FitAnswer>(`/v1/posts/${postId}/try-on/fit`, { method: "POST" }),
+
+  /**
+   * POST /api/v1/posts/{id}/try-on/render — the photo-realistic picture (R59):
+   * 200 ready, 202 rendering (ask again); 409 no_person and consent_required,
+   * 429, 404 and 503 capability_unavailable arrive as ApiError.
+   */
+  render: async (
+    postId: string,
+    choice: { fabric_id: string | null; colour_id: string | null },
+    signal?: AbortSignal,
+  ): Promise<RenderAnswer> =>
+    parseRenderAnswer(
+      await apiFetch<unknown>(`/v1/posts/${postId}/try-on/render`, {
+        method: "POST",
+        json: {
+          ...(choice.fabric_id ? { fabric_id: choice.fabric_id } : {}),
+          ...(choice.colour_id ? { colour_id: choice.colour_id } : {}),
+        },
+        signal,
+      }),
+    ),
+
+  /** DELETE /api/v1/posts/{id}/try-on/render — removes the caller's pictures of the look. */
+  deleteRender: (postId: string) =>
+    apiFetch<void>(`/v1/posts/${postId}/try-on/render`, { method: "DELETE" }),
+
+  /** PUT /api/v1/me/try-on-consent — allow or refuse sending the caller's photo to the provider. */
+  setConsent: async (allowed: boolean): Promise<TryOnConsent> => {
+    const body = await apiFetch<Partial<TryOnConsent> | undefined>(
+      "/v1/me/try-on-consent",
+      { method: "PUT", json: { try_on_photo_consent: allowed } },
+    );
+    return { try_on_photo_consent: body?.try_on_photo_consent === true };
+  },
 
   /** PUT /api/v1/posts/{id}/try-on/choice */
   saveChoice: (

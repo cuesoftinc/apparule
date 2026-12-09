@@ -12,7 +12,12 @@ import {
   createSketch,
   fit,
   MOCK_GLB,
+  MOCK_RENDER,
+  deleteRender,
   listSketches,
+  renderPicture,
+  setTryOnConsent,
+  tryOnConsent,
   resetTryOnMock,
   saveChoice,
   tryOnLook,
@@ -140,5 +145,71 @@ describe("try-on mock", () => {
     const names = json.materials.map((m) => m.name);
     expect(names.filter((n) => n === "garment")).toHaveLength(1);
     expect(names).not.toContain("cloth");
+  });
+
+  describe("render (R59)", () => {
+    const ask = () =>
+      renderPicture("post-ankara-gown", SHOPPER, {
+        fabric_id: "satin",
+        colour_id: null,
+      });
+
+    it("409 no_person without a vault session", () => {
+      expect(
+        code(() => renderPicture("post-ankara-gown", "mod.sarah", {})),
+      ).toBe("no_person");
+    });
+
+    it("409 consent_required until the shopper answers, then photo or body", () => {
+      expect(code(ask)).toBe("consent_required");
+      setTryOnConsent(SHOPPER, true);
+      expect(ask()).toEqual({ status: "rendering" });
+      expect(ask()).toEqual({
+        status: "ready",
+        image_url: MOCK_RENDER,
+        person_kind: "photo",
+      });
+      resetTryOnMock();
+      setTryOnConsent(SHOPPER, false);
+      ask();
+      expect(ask()).toMatchObject({ person_kind: "body" });
+    });
+
+    it("a new choice renders again, and the look carries the last picture", () => {
+      setTryOnConsent(SHOPPER, true);
+      ask();
+      ask();
+      expect(tryOnLook("post-ankara-gown", SHOPPER).render).toEqual({
+        status: "ready",
+        image_url: MOCK_RENDER,
+        person_kind: "photo",
+      });
+      expect(
+        renderPicture("post-ankara-gown", SHOPPER, { fabric_id: "ankara" }),
+      ).toEqual({ status: "rendering" });
+    });
+
+    it("delete removes the pictures; consent reads false until answered", () => {
+      setTryOnConsent(SHOPPER, true);
+      ask();
+      ask();
+      deleteRender("post-ankara-gown", SHOPPER);
+      expect(tryOnLook("post-ankara-gown", SHOPPER).render).toBeNull();
+      expect(ask()).toEqual({ status: "rendering" });
+      resetTryOnMock();
+      expect(tryOnConsent(SHOPPER)).toEqual({ try_on_photo_consent: false });
+      expect(setTryOnConsent(SHOPPER, true)).toEqual({
+        try_on_photo_consent: true,
+      });
+    });
+
+    it("serves a labelled stand-in file, clearly not a real picture", () => {
+      const svg = readFileSync(
+        path.join(process.cwd(), "public", MOCK_RENDER),
+        "utf8",
+      );
+      expect(svg).toContain("STAND-IN PICTURE");
+      expect(svg).toContain("Not a real try-on");
+    });
   });
 });

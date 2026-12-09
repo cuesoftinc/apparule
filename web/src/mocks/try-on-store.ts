@@ -4,6 +4,8 @@
 // with its cloth material renamed `garment`, so the live retint finds it.
 import type {
   FitAnswer,
+  PersonKind,
+  RenderAnswer,
   Garment3d,
   GarmentSketch,
   SketchInput,
@@ -14,6 +16,8 @@ import { MockApiError } from "./http";
 import { getStore } from "./store";
 
 export const MOCK_GLB = "/dev-assets/amara-garment.glb";
+/** A labelled stand-in for the diffusion picture: public/dev-assets. */
+export const MOCK_RENDER = "/dev-assets/try-on-render-standin.svg";
 const BASE_COLOUR = "#C9A14A";
 
 /** Sketch status by age: in line for 3 s, making for 4 s, then ready. */
@@ -33,6 +37,11 @@ interface State {
   choices: Map<string, { fabric_id: string | null; colour_id: string | null }>;
   sketches: SketchRow[];
   attached: Map<string, string>;
+  /** Asks per viewer, post and choice, then the latest picture per viewer and post. */
+  renderCalls: Map<string, number>;
+  renders: Map<string, { image_url: string; person_kind: PersonKind }>;
+  /** Absent until the shopper answers the one-time question. */
+  consent: Map<string, boolean>;
 }
 
 const g = globalThis as { __apparuleTryOn?: State };
@@ -42,6 +51,9 @@ function state(): State {
     choices: new Map(),
     sketches: [],
     attached: new Map(),
+    renderCalls: new Map(),
+    renders: new Map(),
+    consent: new Map(),
   });
 }
 
@@ -81,6 +93,7 @@ export function tryOnLook(postId: string, viewer: string): TryOnLook {
   const post = getStore().post(postId, viewer);
   const designed = DESIGNED_LOOKS[postId];
   const garment = garmentOf(postId, post.try_on_ready === true);
+  const picture = state().renders.get(`${viewer}:${postId}`);
   return {
     post_id: post.id,
     title: post.caption.split(/[.\n]/)[0]!.slice(0, 60),
@@ -100,6 +113,7 @@ export function tryOnLook(postId: string, viewer: string): TryOnLook {
         : { amount_minor: post.base_price_cents, currency: post.currency },
     render_url: null,
     choice: state().choices.get(`${viewer}:${postId}`) ?? null,
+    render: picture ? { status: "ready", ...picture } : null,
     garment_3d: garment && {
       ...garment,
       preview_url: post.media[0]?.url ?? null,
@@ -128,6 +142,67 @@ export function fit(postId: string, viewer: string): FitAnswer {
   state().fitCalls.set(key, calls + 1);
   if (calls === 0) return { status: "processing" };
   return { status: "ready", glb_url: MOCK_GLB, body_included: true };
+}
+
+/**
+ * POST /posts/{id}/try-on/render: the first ask for a choice answers 202
+ * (rendering), the next 200 with the stand-in picture; 409 no_person without
+ * a complete vault session, 409 consent_required until the shopper answers,
+ * then their photo (allowed) or their 3D body (not now).
+ */
+export function renderPicture(
+  postId: string,
+  viewer: string,
+  choice: { fabric_id?: string | null; colour_id?: string | null },
+): RenderAnswer {
+  tryOnLook(postId, viewer);
+  const hasPerson = getStore()
+    .sessionsFor(viewer)
+    .some((s) => s.status === "complete");
+  if (!hasPerson) {
+    throw new MockApiError(
+      "no_person",
+      "Add your measurements to see yourself in this look",
+      409,
+    );
+  }
+  const consent = state().consent.get(viewer);
+  if (consent === undefined) {
+    throw new MockApiError(
+      "consent_required",
+      "Your OK is needed before your photo is sent",
+      409,
+    );
+  }
+  const key = `${viewer}:${postId}:${choice.fabric_id ?? ""}:${choice.colour_id ?? ""}`;
+  const calls = state().renderCalls.get(key) ?? 0;
+  state().renderCalls.set(key, calls + 1);
+  if (calls === 0) return { status: "rendering" };
+  const picture = {
+    image_url: MOCK_RENDER,
+    person_kind: consent ? ("photo" as const) : ("body" as const),
+  };
+  state().renders.set(`${viewer}:${postId}`, picture);
+  return { status: "ready", ...picture };
+}
+
+/** DELETE /posts/{id}/try-on/render: the viewer's pictures of the look are gone. */
+export function deleteRender(postId: string, viewer: string): void {
+  tryOnLook(postId, viewer);
+  state().renders.delete(`${viewer}:${postId}`);
+  for (const key of [...state().renderCalls.keys()]) {
+    if (key.startsWith(`${viewer}:${postId}:`)) state().renderCalls.delete(key);
+  }
+}
+
+export function setTryOnConsent(viewer: string, allowed: boolean) {
+  state().consent.set(viewer, allowed);
+  return { try_on_photo_consent: allowed };
+}
+
+/** GET /me/try-on-consent: an unanswered question reads as false. */
+export function tryOnConsent(viewer: string) {
+  return { try_on_photo_consent: state().consent.get(viewer) === true };
 }
 
 export function saveChoice(
