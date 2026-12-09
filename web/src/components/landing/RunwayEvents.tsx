@@ -28,7 +28,6 @@ import {
   SCENE_TEXT_CLASS,
   SCENE_TRACK_CLASS,
   SCENES_BLOCK_CLASS,
-  SCENE_VARS,
   VIDEO_FIRST_FRAME_MS,
 } from "./ScrollScenes";
 import { ty } from "./landing-type";
@@ -37,17 +36,32 @@ import { ty } from "./landing-type";
 // a sticky stage under the nav, the same card as See It First. The slot holds
 // the walk, scrubbed by the scroll (RunwayScrub), over its first frame; the
 // text beside it (under it on phones) is the show's name, date, city, designer
-// and look, and from 744 the four pictures of its venue (the runway, front row,
+// and look, and the four pictures of its venue (the runway, front row,
 // photographers' pit, backstage). The slot is the clip's own 9:16 at every
 // width, so no show changes the card's shape. Reduce Motion, a slow connection
 // or no first frame leave the still.
 
-/** Phones keep 380 px of the stage for the card's padding and the show's details. */
+/**
+ * Phones keep 350 px of the stage for the card's padding, the show's details and
+ * its four pictures. A portrait tablet stacks the slot over the text and gives
+ * the card the stage less 12 px above and below, so no empty band shows while it
+ * is pinned; the slot takes what the details and pictures (about 340 px) leave.
+ */
 const EVENT_VARS = [
-  SCENE_VARS,
-  "[--sc-hmax:min(451px,max(220px,calc(var(--sc-stage)_-_380px)))]",
-  "min-[744px]:[--sc-hmax:calc(var(--sc-stage)_-_74px)]",
+  "[--sc-pad:16px] [--sc-frac:1] [--sc-hmax:min(451px,max(220px,calc(var(--sc-stage)_-_350px)))]",
+  "[--sc-slotw:min(calc((100cqw_-_2_*_var(--sc-pad)_-_2px)_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))]",
+  "[--sc-h:calc(var(--sc-slotw)_/_var(--sc-aspect))]",
+  "[--sc-card:calc(var(--sc-h)_+_2_*_var(--sc-pad)_+_2px)]",
+  "min-[744px]:[--sc-pad:24px] min-[744px]:[--sc-frac:0.5] min-[744px]:[--sc-hmax:calc(var(--sc-stage)_-_74px)]",
+  "min-[1180px]:[--sc-frac:0.58]",
+  "min-[744px]:max-[1180px]:portrait:[--sc-frac:1]",
+  "min-[744px]:max-[1180px]:portrait:[--sc-hmax:calc(var(--sc-stage)_-_425px)]",
+  "min-[744px]:max-[1180px]:portrait:[--sc-card:calc(var(--sc-stage)_-_24px)]",
 ].join(" ");
+
+/** The card on a portrait tablet: stacked, and filling the stage. */
+const CARD_PORTRAIT =
+  "min-[744px]:max-[1180px]:portrait:flex-col! min-[744px]:max-[1180px]:portrait:items-stretch! min-[744px]:max-[1180px]:portrait:min-h-[calc(var(--sc-stage)_-_24px)]";
 
 const FILL = "absolute inset-0 block size-full object-cover";
 const FADE =
@@ -152,9 +166,16 @@ function EventStage({
           className={clsx(
             SCENE_GRID_CLASS,
             flip && "min-[744px]:flex-row-reverse",
+            CARD_PORTRAIT,
           )}
         >
-          <div data-centred="" className={SCENE_SPAN_CLASS}>
+          <div
+            data-centred=""
+            className={clsx(
+              SCENE_SPAN_CLASS,
+              "min-[744px]:max-[1180px]:portrait:mx-auto!",
+            )}
+          >
             <div
               role="img"
               aria-label={`${event.look} walking the runway at ${event.name}`}
@@ -200,17 +221,27 @@ function EventStage({
             </div>
           </div>
           <Reveal data-scene-text="" className={SCENE_TEXT_CLASS}>
-            <p className={ty("eyebrow")}>Sample show · {event.date}</p>
+            <p className={ty("eyebrow")}>
+              Sample show · {event.date}
+              <span className="min-[744px]:hidden"> · {event.city}</span>
+            </p>
             <h3 className={clsx(ty("chapter"), "mt-2 text-balance")}>
               {event.name}
             </h3>
             <dl className={clsx(ty("body"), "mt-3 grid gap-1")}>
-              <Detail term="City" detail={event.city} />
+              <Detail
+                term="City"
+                detail={event.city}
+                className="max-[744px]:hidden"
+              />
               <Detail term="Designer" detail={event.designer} />
               <Detail term="Look" detail={event.look} />
             </dl>
             <ul
-              className="mt-5 hidden grid-cols-2 gap-2 min-[744px]:grid min-[1180px]:grid-cols-4"
+              className={clsx(
+                "mt-4 grid grid-cols-4 gap-2 min-[744px]:mt-5 min-[744px]:grid-cols-2 min-[1180px]:grid-cols-4",
+                "min-[744px]:max-[1180px]:portrait:grid-cols-4",
+              )}
               aria-label={`${event.name}, around the venue`}
             >
               {EVENT_PICTURES.map((picture) => (
@@ -224,9 +255,14 @@ function EventStage({
                       loading="lazy"
                       decoding="async"
                       draggable={false}
-                      className="aspect-[3/2] w-full rounded-xl object-cover"
+                      className="aspect-[3/2] w-full rounded-lg object-cover min-[744px]:rounded-xl"
                     />
-                    <figcaption className={clsx(ty("label"), "mt-1.5")}>
+                    <figcaption
+                      className={clsx(
+                        ty("label"),
+                        "mt-1.5 max-[744px]:mt-1 max-[744px]:text-[10px]! max-[744px]:leading-3!",
+                      )}
+                    >
                       {picture.label}
                     </figcaption>
                   </figure>
@@ -241,9 +277,17 @@ function EventStage({
   );
 }
 
-function Detail({ term, detail }: { term: string; detail: string }) {
+function Detail({
+  term,
+  detail,
+  className,
+}: {
+  term: string;
+  detail: string;
+  className?: string;
+}) {
   return (
-    <div className="flex flex-wrap gap-x-2">
+    <div className={clsx("flex flex-wrap gap-x-2", className)}>
       <dt className="text-ln-text-2">{term}</dt>
       <dd className="m-0 font-semibold">{detail}</dd>
     </div>
