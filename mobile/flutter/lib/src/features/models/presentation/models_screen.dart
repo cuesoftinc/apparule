@@ -110,24 +110,23 @@ class _ModelGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return ModelGrid(
+    return ModelTiles(
       padding: appScrollPadding(
         context,
         EdgeInsets.fromLTRB(margin, 0, margin, AppSpaceTokens.s24),
       ),
-      itemCount: models.length,
-      itemBuilder: (context, index) {
-        final model = models[index];
-        return ModelTile(
-          title: model.person.displayName,
-          meta: model.city,
-          imageUrl: model.coverUrl ?? model.person.avatarUrl,
-          badge: model.bookable ? null : l10n.modelsNotBooking,
-          onPressed: () => unawaited(
-            ModelRoute(username: model.person.username).push<void>(context),
+      tiles: <ModelTileData>[
+        for (final model in models)
+          ModelTileData(
+            title: model.person.displayName,
+            meta: model.city,
+            imageUrl: model.coverUrl ?? model.person.avatarUrl,
+            badge: model.bookable ? null : l10n.modelsNotBooking,
+            onPressed: () => unawaited(
+              ModelRoute(username: model.person.username).push<void>(context),
+            ),
           ),
-        );
-      },
+      ],
     );
   }
 }

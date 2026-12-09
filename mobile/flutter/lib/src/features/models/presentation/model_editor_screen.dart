@@ -309,49 +309,20 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
               ),
             )
           else
-            ModelGrid(
+            ModelTiles(
               shrinkWrap: true,
-              itemCount: _portfolio.length,
-              itemBuilder: (context, index) {
-                final item = _portfolio[index];
-                return Stack(
-                  fit: StackFit.expand,
-                  children: <Widget>[
-                    ModelTile(
-                      title: item.title,
-                      meta: item.kind == PortfolioKind.walk
-                          ? l10n.modelPortfolioKindWalk
-                          : l10n.modelPortfolioKindShoot,
-                      imageUrl: item.mediaUrl,
-                      onPressed: null,
-                    ),
-                    Positioned(
-                      top: AppSpaceTokens.s8,
-                      right: AppSpaceTokens.s8,
-                      child: AppTapArea(
-                        onPressed: () => unawaited(_remove(item)),
-                        radius: BorderRadius.circular(context.appRadii.full),
-                        semanticLabel: l10n.modelPortfolioRemoveLabel(
-                          item.title,
-                        ),
-                        builder: (context, state) => Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: context.appColors.overlayScrim,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            AppIcons.close,
-                            size: 16,
-                            color: context.appColors.textOnMedia,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+              tiles: <ModelTileData>[
+                for (final item in _portfolio)
+                  ModelTileData(
+                    title: item.title,
+                    meta: item.kind == PortfolioKind.walk
+                        ? l10n.modelPortfolioKindWalk
+                        : l10n.modelPortfolioKindShoot,
+                    imageUrl: item.mediaUrl,
+                    onRemove: () => unawaited(_remove(item)),
+                    removeLabel: l10n.modelPortfolioRemoveLabel(item.title),
+                  ),
+              ],
             ),
         ],
       ),

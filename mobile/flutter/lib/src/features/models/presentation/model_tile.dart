@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
@@ -11,19 +12,43 @@ import 'package:material_ui/material_ui.dart';
 /// further 150 px; the tile shape never changes (R34).
 int modelColumns(double width) => (width / 150).floor().clamp(3, 8);
 
+/// What one model tile shows and does.
+class ModelTileData {
+  const ModelTileData({
+    required this.title,
+    this.meta,
+    this.imageUrl,
+    this.badge,
+    this.onPressed,
+    this.onRemove,
+    this.removeLabel,
+  });
+
+  final String title;
+  final String? meta;
+  final String? imageUrl;
+  final String? badge;
+  final VoidCallback? onPressed;
+
+  /// Draws a remove dot at the top-right (the editor's portfolio).
+  final VoidCallback? onRemove;
+  final String? removeLabel;
+}
+
 /// The model grids: tiles of the one picture-grid shape on its 2 px gap, as
-/// many columns as the width holds. Scrolls itself unless [shrinkWrap].
-class ModelGrid extends StatelessWidget {
-  const ModelGrid({
-    required this.itemCount,
-    required this.itemBuilder,
+/// many columns as the width holds. [tiles] null draws [skeletonCount]
+/// loading tiles in the same grid. Scrolls itself unless [shrinkWrap].
+class ModelTiles extends StatelessWidget {
+  const ModelTiles({
+    this.tiles,
+    this.skeletonCount = 6,
     this.shrinkWrap = false,
     this.padding = EdgeInsets.zero,
     super.key,
   });
 
-  final int itemCount;
-  final IndexedWidgetBuilder itemBuilder;
+  final List<ModelTileData>? tiles;
+  final int skeletonCount;
 
   /// Sized by its tiles inside a scrolling page, not scrolling itself.
   final bool shrinkWrap;
@@ -38,8 +63,20 @@ class ModelGrid extends StatelessWidget {
       gridDelegate: photoGridDelegate(
         columns: modelColumns(box.maxWidth - padding.horizontal),
       ),
-      itemCount: itemCount,
-      itemBuilder: itemBuilder,
+      itemCount: tiles?.length ?? skeletonCount,
+      itemBuilder: (context, index) {
+        final tile = tiles?[index];
+        if (tile == null) return const SkeletonFill();
+        return ModelTile(
+          title: tile.title,
+          meta: tile.meta,
+          imageUrl: tile.imageUrl,
+          badge: tile.badge,
+          onPressed: tile.onPressed,
+          onRemove: tile.onRemove,
+          removeLabel: tile.removeLabel,
+        );
+      },
     ),
   );
 }
@@ -53,6 +90,8 @@ class ModelTile extends StatelessWidget {
     this.imageUrl,
     this.meta,
     this.badge,
+    this.onRemove,
+    this.removeLabel,
     super.key,
   });
 
@@ -63,6 +102,8 @@ class ModelTile extends StatelessWidget {
   /// A small chip at the top-left (for example "Not booking").
   final String? badge;
   final VoidCallback? onPressed;
+  final VoidCallback? onRemove;
+  final String? removeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +145,29 @@ class ModelTile extends StatelessWidget {
                   ),
                 ),
               ),
+            if (onRemove != null)
+              Positioned(
+                top: AppSpaceTokens.s8,
+                right: AppSpaceTokens.s8,
+                child: AppTapArea(
+                  onPressed: onRemove,
+                  radius: BorderRadius.circular(context.appRadii.full),
+                  semanticLabel: removeLabel,
+                  builder: (context, state) => Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: colors.overlayScrim,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      AppIcons.close,
+                      size: 16,
+                      color: colors.textOnMedia,
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 10,
               right: 10,
@@ -135,14 +199,6 @@ class ModelTile extends StatelessWidget {
   }
 }
 
-/// One loading tile: the same 3:4 cell and corners as [ModelTile].
-class ModelTileSkeleton extends StatelessWidget {
-  const ModelTileSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => const SkeletonFill();
-}
-
 /// [count] loading tiles in the grid [ModelTile]s fill.
 class ModelGridSkeleton extends StatelessWidget {
   const ModelGridSkeleton({this.count = 6, this.shrinkWrap = true, super.key});
@@ -151,9 +207,6 @@ class ModelGridSkeleton extends StatelessWidget {
   final bool shrinkWrap;
 
   @override
-  Widget build(BuildContext context) => ModelGrid(
-    shrinkWrap: shrinkWrap,
-    itemCount: count,
-    itemBuilder: (context, index) => const ModelTileSkeleton(),
-  );
+  Widget build(BuildContext context) =>
+      ModelTiles(shrinkWrap: shrinkWrap, skeletonCount: count);
 }

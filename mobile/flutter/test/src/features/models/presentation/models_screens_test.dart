@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/ui/skeleton.dart' show SkeletonFill;
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
@@ -178,7 +179,13 @@ void main() {
           settle: false,
         );
         await tester.pump(const Duration(milliseconds: 100));
-        final loading = _rects(tester, find.byType(ModelTileSkeleton));
+        final loading = _rects(
+          tester,
+          find.descendant(
+            of: find.byType(ModelTiles),
+            matching: find.byType(SkeletonFill),
+          ),
+        );
         expect(loading, isNotEmpty);
         expect(find.byType(ModelTile), findsNothing);
 
@@ -267,7 +274,13 @@ void main() {
         settle: false,
       );
       await tester.pump(const Duration(milliseconds: 100));
-      final loading = _rects(tester, find.byType(ModelTileSkeleton));
+      final loading = _rects(
+        tester,
+        find.descendant(
+          of: find.byType(ModelTiles),
+          matching: find.byType(SkeletonFill),
+        ),
+      );
       expect(loading, isNotEmpty);
 
       gate.complete();

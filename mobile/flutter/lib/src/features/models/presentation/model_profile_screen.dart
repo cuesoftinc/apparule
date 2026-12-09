@@ -211,20 +211,18 @@ class _ProfileBody extends ConsumerWidget {
                   l10n.modelPortfolioEmpty,
                   style: type.body.copyWith(color: colors.textSecondary),
                 )
-              : ModelGrid(
+              : ModelTiles(
                   shrinkWrap: true,
-                  itemCount: profile.portfolio.length,
-                  itemBuilder: (context, index) {
-                    final item = profile.portfolio[index];
-                    return ModelTile(
-                      title: item.title,
-                      meta: item.kind == PortfolioKind.walk
-                          ? l10n.modelPortfolioKindWalk
-                          : l10n.modelPortfolioKindShoot,
-                      imageUrl: item.mediaUrl,
-                      onPressed: null,
-                    );
-                  },
+                  tiles: <ModelTileData>[
+                    for (final item in profile.portfolio)
+                      ModelTileData(
+                        title: item.title,
+                        meta: item.kind == PortfolioKind.walk
+                            ? l10n.modelPortfolioKindWalk
+                            : l10n.modelPortfolioKindShoot,
+                        imageUrl: item.mediaUrl,
+                      ),
+                  ],
                 ),
         ),
         AppSectionHead(l10n.modelTaggedLooks),
@@ -235,17 +233,19 @@ class _ProfileBody extends ConsumerWidget {
               l10n.modelTaggedEmpty,
               style: type.body.copyWith(color: colors.textSecondary),
             ),
-            AsyncValue(:final value?) => ModelGrid(
+            AsyncValue(:final value?) => ModelTiles(
               shrinkWrap: true,
-              itemCount: value.length,
-              itemBuilder: (context, index) => ModelTile(
-                title: value[index].caption,
-                meta: value[index].designer,
-                imageUrl: value[index].imageUrl,
-                onPressed: () => unawaited(
-                  PostDetailRoute(id: value[index].id).push<void>(context),
-                ),
-              ),
+              tiles: <ModelTileData>[
+                for (final look in value)
+                  ModelTileData(
+                    title: look.caption,
+                    meta: look.designer,
+                    imageUrl: look.imageUrl,
+                    onPressed: () => unawaited(
+                      PostDetailRoute(id: look.id).push<void>(context),
+                    ),
+                  ),
+              ],
             ),
             AsyncError() => Text(
               l10n.modelLoadFailedTitle,
