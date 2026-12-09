@@ -2,15 +2,23 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Counter } from "./Counter";
 import { LandingMotion } from "./LandingMotion";
+import { Parallax } from "./Parallax";
 import { Reveal } from "./Reveal";
+import { standardEase } from "./ease";
 import { motionMode, slowConnection } from "./env";
 import { REVEAL_ROOT_MARGIN, watchedCount } from "./reveal-observer";
+import { scrollSubscribers } from "./scroll-loop";
+import { COUNT_MS, formatCount, parseCount } from "./useCounter";
 import { FADE_MS, MOVE_MS, revealDelay } from "./useReveal";
 
 // The landing's one entrance (spec C85 §1.5): a fade and a rise, once, when
 // an element is reached; nothing on screen at load animates; Reduce Motion
-// and the off switch reveal nothing (everything is at rest).
+// and the off switch reveal nothing (everything is at rest). Two effects ride
+// on it: figures that count up once when reached, and a layer that drifts
+// against the scroll; neither runs under Reduce Motion, and nothing responds
+// to the pointer (no tilt, no pull, no shake).
 
 type Callback = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -269,5 +277,250 @@ describe("LandingMotion", () => {
     expect(root.children).toHaveLength(0);
     unmount();
     expect(root.dataset.motion).toBeUndefined();
+  });
+});
+
+// requestAnimationFrame as a queue the test flushes by hand.
+function stubFrames() {
+  let queue: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+    queue.push(cb);
+    return queue.length;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {
+    queue = [];
+  });
+  return (now = 0) => {
+    const run = queue;
+    queue = [];
+    for (const cb of run) cb(now);
+  };
+}
+
+function box(top: number, height: number) {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    top,
+    left: 0,
+    width: 200,
+    height,
+    bottom: top + height,
+    right: 200,
+    x: 0,
+    y: top,
+    toJSON: () => ({}),
+  });
+}
+
+describe("the one easing for script", () => {
+  it("is the stylesheet's curve: starts at 0, ends at 1, never overshoots, eases out", () => {
+    expect(standardEase(0)).toBe(0);
+    expect(standardEase(1)).toBe(1);
+    let last = 0;
+    for (let i = 1; i <= 100; i += 1) {
+      const value = standardEase(i / 100);
+      expect(value).toBeGreaterThanOrEqual(last);
+      expect(value).toBeLessThanOrEqual(1);
+      last = value;
+    }
+    expect(standardEase(0.5)).toBeGreaterThan(0.8);
+  });
+});
+
+describe("counting figures", () => {
+  it("reads a figure into prefix, number and suffix and writes it back the same way", () => {
+    expect(parseCount("₦142,000")).toEqual({
+      prefix: "₦",
+      suffix: "",
+      value: 142000,
+      decimals: 0,
+      grouped: true,
+    });
+    const followers = parseCount("12.4k followers")!;
+    expect(followers).toMatchObject({ value: 12.4, decimals: 1 });
+    expect(formatCount(followers, 7.123)).toBe("7.1k followers");
+    expect(formatCount(parseCount("₦142,000")!, 98000)).toBe("₦98,000");
+    expect(parseCount("Follow")).toBeNull();
+  });
+
+  it("a figure on screen at mount keeps its text and watches nothing", () => {
+    const { container, unmount } = render(<Counter text="₦142,000" />);
+    expect(container.firstElementChild).toHaveTextContent("₦142,000");
+    expect(FakeObserver.instances).toHaveLength(0);
+    unmount();
+  });
+
+  it("below the fold it reads as its final text until reached, then counts once on the one easing and ends as it began", () => {
+    belowTheFold();
+    const flush = stubFrames();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { container, unmount } = render(<Counter as="p" text="₦142,000" />);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.counter).toBe("");
+    expect(el).toHaveTextContent("₦142,000");
+    expect(watchedCount()).toBe(1);
+    act(() => observer().emit([el]));
+    expect(watchedCount()).toBe(0);
+    expect(el).toHaveTextContent("₦0");
+    expect(el.dataset.counting).toBe("");
+    expect(el.style.minWidth).toBe("200px");
+    act(() => flush(1000 + COUNT_MS / 2));
+    expect(el.textContent).not.toBe("₦0");
+    expect(el.textContent).not.toBe("₦142,000");
+    act(() => flush(1000 + COUNT_MS));
+    expect(el).toHaveTextContent("₦142,000");
+    expect(el.dataset.counting).toBeUndefined();
+    expect(el.style.minWidth).toBe("");
+    unmount();
+  });
+
+  it("leaving mid-count puts the final text back and stops", () => {
+    belowTheFold();
+    const flush = stubFrames();
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const { container, unmount } = render(<Counter text="12.4k followers" />);
+    const el = container.firstElementChild as HTMLElement;
+    act(() => observer().emit([el]));
+    act(() => flush(100));
+    unmount();
+    expect(el.textContent).toBe("12.4k followers");
+    expect(el.dataset.counting).toBeUndefined();
+  });
+
+  it("Reduce Motion and the off switch never count: the text is the text", () => {
+    belowTheFold();
+    setMedia({ reduced: true });
+    const view = render(<Counter text="₦98,000" />);
+    expect(view.container.firstElementChild).toHaveTextContent("₦98,000");
+    expect(FakeObserver.instances).toHaveLength(0);
+    view.unmount();
+    setMedia();
+    document.documentElement.dataset.lnMotion = "off";
+    const off = render(<Counter text="₦98,000" />);
+    expect(off.container.firstElementChild).toHaveTextContent("₦98,000");
+    expect(FakeObserver.instances).toHaveLength(0);
+    off.unmount();
+  });
+
+  it("counts only while counting: tabular figures and a held width, nothing at rest", () => {
+    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
+    expect(css).toContain("[data-counter][data-counting]");
+    expect(css).toContain("font-variant-numeric: tabular-nums");
+    expect(css).not.toMatch(/\[data-counter\]\s*\{/);
+  });
+});
+
+describe("Parallax", () => {
+  const frame = (el: HTMLElement) => el.style.transform;
+
+  function mount(origin?: "center" | "top") {
+    return render(
+      <section data-section="">
+        <Parallax amplitude={20} origin={origin} data-testid="layer">
+          text
+        </Parallax>
+      </section>,
+    );
+  }
+
+  it("renders its element with its children and sits at rest until its section is on screen", () => {
+    box(0, 1000);
+    const { getByTestId, unmount } = mount();
+    const el = getByTestId("layer");
+    expect(el.dataset.parallax).toBe("");
+    expect(el).toHaveTextContent("text");
+    expect(frame(el)).toBe("");
+    expect(scrollSubscribers()).toBe(0);
+    unmount();
+  });
+
+  it("drifts from the section's position, a translate and nothing else, and follows the scroll while on screen only", () => {
+    box(0, 1000);
+    const flush = stubFrames();
+    const { getByTestId, unmount } = mount();
+    const el = getByTestId("layer");
+    const host = el.closest("section") as HTMLElement;
+    act(() => observer().emit([host], true));
+    expect(scrollSubscribers()).toBe(1);
+    act(() => flush());
+    // section centre 500, viewport 768: (500 - 384) / (384 + 500) of 20 px, against the scroll
+    expect(frame(el)).toContain("translate3d(0, -2.6px, 0)");
+    expect(frame(el)).not.toMatch(/rotate|scale|perspective|skew/);
+    expect(el.style.willChange).toBe("");
+    act(() => observer().emit([host], false));
+    expect(scrollSubscribers()).toBe(0);
+    unmount();
+    expect(frame(el)).toBe("");
+  });
+
+  it("never moves further than its amplitude, whatever the scroll", () => {
+    const flush = stubFrames();
+    const { getByTestId, unmount } = mount();
+    const el = getByTestId("layer");
+    const host = el.closest("section") as HTMLElement;
+    for (const top of [-9000, -300, 0, 400, 9000]) {
+      box(top, 1000);
+      act(() => observer().emit([host], true));
+      act(() => flush());
+      const y = Number(/translate3d\(0, (-?[\d.]+)px/.exec(frame(el))![1]);
+      expect(Math.abs(y)).toBeLessThanOrEqual(20);
+      act(() => observer().emit([host], false));
+    }
+    unmount();
+  });
+
+  it("from the top, it is exactly in place at the top of the page and lags behind as the page scrolls", () => {
+    box(0, 1000);
+    const flush = stubFrames();
+    const { getByTestId, unmount } = mount("top");
+    const el = getByTestId("layer");
+    const host = el.closest("section") as HTMLElement;
+    act(() => observer().emit([host], true));
+    act(() => flush());
+    expect(frame(el)).toContain("translate3d(0, 0.0px, 0)");
+    vi.stubGlobal("scrollY", 500);
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    act(() => flush());
+    expect(frame(el)).toContain("translate3d(0, 10.0px, 0)");
+    unmount();
+  });
+
+  it("Reduce Motion and the off switch write nothing and watch nothing", () => {
+    box(0, 1000);
+    setMedia({ reduced: true });
+    const view = mount();
+    expect(FakeObserver.instances).toHaveLength(0);
+    expect(frame(view.getByTestId("layer"))).toBe("");
+    view.unmount();
+    setMedia();
+    document.documentElement.dataset.lnMotion = "off";
+    const off = mount();
+    expect(FakeObserver.instances).toHaveLength(0);
+    off.unmount();
+  });
+
+  it("the stylesheet holds a layer still under Reduce Motion as well", () => {
+    const css = readFileSync(join(__dirname, "motion.css"), "utf8");
+    expect(css).toMatch(
+      /prefers-reduced-motion: reduce\)\s*\{\s*\.landing \[data-parallax\]\s*\{\s*transform: none !important/,
+    );
+  });
+});
+
+describe("nothing responds to the pointer", () => {
+  it("no landing motion module listens for a pointer, mouse or hover (no tilt, pull or shake)", () => {
+    for (const file of [
+      "Parallax.tsx",
+      "useParallax.ts",
+      "Counter.tsx",
+      "useCounter.ts",
+      "Reveal.tsx",
+      "useReveal.ts",
+      "scroll-loop.ts",
+    ]) {
+      const text = readFileSync(join(__dirname, file), "utf8");
+      expect(text, file).not.toMatch(/pointer(move|enter|leave|down)|mouse/i);
+    }
   });
 });

@@ -49,12 +49,12 @@ const MAX_MS = 700;
 const MAX_STATE_MS = 200;
 const MAX_RISE_PX = 24;
 
-/** The modules §1.5 removes: none may be imported, none may exist. */
+/**
+ * The modules §1.5 removes: none may be imported, none may exist. The counter,
+ * the parallax layer and its scroll loop came back (owner, 9 Dec 2026: only the
+ * shaking was complained about); tilt, magnetic pull and wiggle stay out.
+ */
 export const REMOVED_MODULES = [
-  "motion/Counter",
-  "motion/useCounter",
-  "motion/Parallax",
-  "motion/useParallax",
   "motion/useExit",
   "motion/useTilt",
   "motion/useWiggle",
@@ -68,7 +68,6 @@ export const REMOVED_MODULES = [
   "motion/live-bg.json",
   "motion/live-rects.json",
   "motion/useLiveLoop",
-  "motion/scroll-loop",
   "motion/controls",
   "motion/no-wobble.test",
   "PhoneScreen",
@@ -354,7 +353,8 @@ describe("G1 calm motion, static", () => {
       ".a:focus-visible { filter: brightness(1.1); }",
       "--ln-rise: 32px;",
       '<video src="x" loop muted />',
-      'import { Counter } from "./motion/Counter";',
+      'import { useWiggle } from "./motion/useWiggle";',
+      'import { useTilt } from "./motion/useTilt";',
       '<div className="ln-progress" />',
     ];
     for (const sample of bad)
@@ -369,6 +369,9 @@ describe("G1 calm motion, static", () => {
       'const c = "group-hover:opacity-100 focus-visible:outline-2 -translate-x-1/2";',
       ".a:hover { background-image: linear-gradient(red, red); }",
       'const url = "https://example.com/a:hover";',
+      'import { Counter } from "./motion/Counter";',
+      'import { Parallax } from "./motion/Parallax";',
+      "el.style.transform = `translate3d(0, ${y}px, 0)`;",
     ];
     for (const sample of good)
       expect(findings("sample", sample), sample).toEqual([]);

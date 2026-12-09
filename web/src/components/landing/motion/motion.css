@@ -24,3 +24,18 @@
     transition-delay: var(--ln-delay, 0ms);
   }
 }
+
+/* Counters keep one width while their figures change. */
+.landing [data-counter][data-counting] {
+  font-variant-numeric: tabular-nums;
+}
+.landing span[data-counter][data-counting] {
+  display: inline-block;
+}
+
+/* A parallax layer follows the scroll with `transform` alone; Reduce Motion holds it still. */
+@media (prefers-reduced-motion: reduce) {
+  .landing [data-parallax] {
+    transform: none !important;
+  }
+}
