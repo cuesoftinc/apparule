@@ -2,6 +2,7 @@
 // context, the audit trail and what each action says it did.
 import { formatAgo, formatAgoPhrase, formatStampUtc } from "@/lib/format";
 import type { ModerationAction, Report, ReportReason } from "@/models";
+import { N_ } from "@/i18n/marker";
 
 const REASON: Record<ReportReason, string> = {
   spam: "Spam",
@@ -61,6 +62,7 @@ const ACTION_PAST: Record<ModerationAction, (r: Report) => string> = {
   hide_post: (r) => (isComment(r) ? "Comment hidden" : "Post hidden"),
   hide_story: () => "Story hidden",
   hide_event: () => "Event hidden",
+  hide_review: () => "Review hidden",
   cut_live: () => "Live stream ended",
   pause_ad: () => "Ad paused",
   restrict_messaging: (r) =>
@@ -80,6 +82,7 @@ const ACTION_SHORT: Record<ModerationAction, string> = {
   hide_post: "Hidden",
   hide_story: "Hidden",
   hide_event: "Hidden",
+  hide_review: "Hidden",
   cut_live: "Ended",
   pause_ad: "Paused",
   restrict_messaging: "Restricted",
@@ -177,6 +180,7 @@ const AFTERMATH: Record<ModerationAction, (r: Report) => string> = {
   hide_story: () =>
     "Story hidden. The designer was told why and can ask for a review.",
   hide_event: () => "Event hidden.",
+  hide_review: () => "Review hidden.",
   cut_live: () => "Live stream ended.",
   pause_ad: () => "Ad paused.",
   restrict_messaging: (r) =>
@@ -204,7 +208,7 @@ export interface AuditEntry {
 /** Report opened, then what moderation did and who did it. */
 export function auditTrail(report: Report): AuditEntry[] {
   const entries: AuditEntry[] = [
-    { title: "Report opened", stamp: formatStampUtc(report.created_at) },
+    { title: N_("Report opened"), stamp: formatStampUtc(report.created_at) },
   ];
   if (report.action && report.actioned_at) {
     entries.push({

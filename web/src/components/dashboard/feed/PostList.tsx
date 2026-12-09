@@ -16,6 +16,7 @@ import { PostCard } from "@/components/ui/PostCard";
 import { PageState } from "../page-scaffold";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type FeedController = ReturnType<typeof useFeed>;
 
@@ -75,7 +76,7 @@ export function PostList({
     feed.toggleLike(post).catch(() =>
       showToast({
         kind: "error",
-        message: "Couldn't like the post",
+        message: N_("Couldn't like the post"),
         onRetry: () => void feed.toggleLike(post),
       }),
     );
@@ -92,7 +93,7 @@ export function PostList({
       .catch(() =>
         showToast({
           kind: "error",
-          message: "Couldn't save the post",
+          message: N_("Couldn't save the post"),
           onRetry: () => void feed.toggleSave(post),
         }),
       );
@@ -103,9 +104,9 @@ export function PostList({
         if (!post.reposted) {
           showToast({
             kind: "neutral",
-            message: "Reposted",
+            message: N_("Reposted"),
             action: {
-              label: "Undo",
+              label: N_("Undo"),
               onClick: () =>
                 void feed.toggleRepost({ ...post, reposted: true }),
             },
@@ -115,7 +116,7 @@ export function PostList({
       () =>
         showToast({
           kind: "error",
-          message: "Couldn't repost",
+          message: N_("Couldn't repost"),
           onRetry: () => void feed.toggleRepost(post),
         }),
     );

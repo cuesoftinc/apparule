@@ -18,6 +18,7 @@ import type {
   HumanProof,
   SignInResult,
 } from "./types";
+import { N_ } from "@/i18n/marker";
 
 export class SsoAuthProvider implements AuthProviderAdapter {
   readonly name = "sso" as const;
@@ -34,11 +35,15 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "sso_unavailable",
-        message: "Google sign-in is unavailable in this browser.",
+        message: N_("Google sign-in is unavailable in this browser."),
       };
     }
     // The page navigates away; the callback route finishes sign-in on return.
-    return { ok: false, code: "redirecting", message: "Continuing to Google…" };
+    return {
+      ok: false,
+      code: "redirecting",
+      message: N_("Continuing to Google…"),
+    };
   }
 
   async signInWithApple(): Promise<SignInResult> {
@@ -48,10 +53,14 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "sso_unavailable",
-        message: "Apple sign-in is unavailable in this browser.",
+        message: N_("Apple sign-in is unavailable in this browser."),
       };
     }
-    return { ok: false, code: "redirecting", message: "Continuing to Apple…" };
+    return {
+      ok: false,
+      code: "redirecting",
+      message: N_("Continuing to Apple…"),
+    };
   }
 
   async requestEmailCode(
@@ -95,7 +104,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not send the code. Please try again.",
+        message: N_("Could not send the code. Please try again."),
       };
     }
   }
@@ -119,14 +128,16 @@ export class SsoAuthProvider implements AuthProviderAdapter {
           return {
             ok: false,
             code: "code_invalid",
-            message: "That code is wrong or has expired. Request a new one.",
+            message: N_(
+              "That code is wrong or has expired. Request a new one.",
+            ),
           };
         }
       }
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not reach Apparule.",
+        message: N_("Could not reach Apparule."),
       };
     }
   }
@@ -172,7 +183,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not send the code. Please try again.",
+        message: N_("Could not send the code. Please try again."),
       };
     }
   }
@@ -196,14 +207,16 @@ export class SsoAuthProvider implements AuthProviderAdapter {
           return {
             ok: false,
             code: "code_invalid",
-            message: "That code is wrong or has expired. Request a new one.",
+            message: N_(
+              "That code is wrong or has expired. Request a new one.",
+            ),
           };
         }
       }
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not reach Apparule.",
+        message: N_("Could not reach Apparule."),
       };
     }
   }
@@ -217,7 +230,7 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       return {
         ok: false,
         code: "network_failed",
-        message: "Could not reach Apparule.",
+        message: N_("Could not reach Apparule."),
       };
     }
   }

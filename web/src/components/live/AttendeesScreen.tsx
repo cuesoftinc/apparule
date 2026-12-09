@@ -18,13 +18,14 @@ import { LiveColumn } from "./live-parts";
 import { copyText } from "@/lib/copy-text";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type Role = "all" | "designers" | "shoppers";
 
 const ROLES: { key: Role; label: string }[] = [
-  { key: "all", label: "Everyone" },
-  { key: "designers", label: "Designers" },
-  { key: "shoppers", label: "Shoppers" },
+  { key: "all", label: N_("Everyone") },
+  { key: "designers", label: N_("Designers") },
+  { key: "shoppers", label: N_("Shoppers") },
 ];
 
 function Skeletons() {
@@ -108,9 +109,9 @@ export function AttendeesScreen({ id }: { id: string }) {
     const url = `${window.location.origin}${ev?.share_url ?? `/e/${id}`}`;
     try {
       await copyText(url);
-      showToast({ kind: "success", message: "Link copied" });
+      showToast({ kind: "success", message: N_("Link copied") });
     } catch {
-      showToast({ kind: "error", message: "Couldn't copy the link" });
+      showToast({ kind: "error", message: N_("Couldn't copy the link") });
     }
   };
 
@@ -121,7 +122,7 @@ export function AttendeesScreen({ id }: { id: string }) {
       <AdsHeader
         title={t("Attendees")}
         backHref={`/dashboard/events/${id}`}
-        backLabel="Back to the event"
+        backLabel={t("Back to the event")}
       />
       {state.status === "denied" ? (
         <AdsStateMessage

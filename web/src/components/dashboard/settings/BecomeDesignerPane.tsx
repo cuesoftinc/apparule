@@ -76,7 +76,7 @@ export function BecomeDesignerPane() {
       {application.phase === "submitted" ? (
         <Sent
           title={t("Application sent")}
-          line="We will email you in 2 business days with a decision."
+          line={t("We will email you in 2 business days with a decision.")}
           onBack={back}
         />
       ) : alreadyDesigner ? (
@@ -84,8 +84,12 @@ export function BecomeDesignerPane() {
           title={t("Designer profile active")}
           line={
             payoutsAvailable(account)
-              ? "Your designer profile is active. Add a payout account to accept requests."
-              : "Payouts aren't available on this account, so its looks don't take requests."
+              ? t(
+                  "Your designer profile is active. Add a payout account to accept requests.",
+                )
+              : t(
+                  "Payouts aren't available on this account, so its looks don't take requests.",
+                )
           }
           onBack={back}
         />
@@ -162,7 +166,7 @@ export function BecomeDesignerPane() {
               </LineField>
               <LineField
                 label={t("Instagram or Website")}
-                helper="Customers see this on your profile."
+                helper={t("Customers see this on your profile.")}
               >
                 {({ id, describedBy }) => (
                   <input

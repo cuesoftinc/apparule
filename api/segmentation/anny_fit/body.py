@@ -19,7 +19,7 @@ warp.config.cpu_compiler_flags = " ".join(f for f in (warp.config.cpu_compiler_f
 PHENOTYPES = ("gender", "age", "muscle", "weight", "height", "proportions", "cupsize", "firmness")
 RACES = ("african", "asian", "caucasian")
 RANGES = {"age": (0.0, 1.0), "muscle": (0.0, 1.0), "weight": (0.0, 3.0), "proportions": (0.0, 1.0), "cupsize": (0.0, 1.0), "firmness": (0.0, 1.0)}
-GENDER_SIDE = {"women": (0.5, 1.0), "men": (0.0, 0.5)}  # the template's sex bounds the predicted gender to its side
+GENDER_SIDE = {"women": (0.5, 1.0), "men": (0.0, 0.5), "neutral": (0.35, 0.65)}  # the template's sex bounds the predicted gender to its side
 # The four bones a photo pose moves: upper arm and forearm, left then right.
 ARM_BONES = ("upperarm01.L", "lowerarm01.L", "upperarm01.R", "lowerarm01.R")
 # The tape's posture (ANSUR II's standing position, handbook 6.4): both arms straight and hanging, this far out from the sides so an arm

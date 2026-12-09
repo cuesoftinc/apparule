@@ -30,6 +30,7 @@ import 'package:apparule/src/features/orders/presentation/order_detail_view_mode
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
+import 'package:apparule/src/features/reviews/presentation/order_review_section.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -251,6 +252,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               ],
               const SizedBox(height: 16),
               _Actions(order: order, viewModel: _viewModel),
+              OrderReviewSection(order: order),
               if (state.messages.isNotEmpty) const SizedBox(height: 8),
               for (final entry in state.messages)
                 _MessageBubble(

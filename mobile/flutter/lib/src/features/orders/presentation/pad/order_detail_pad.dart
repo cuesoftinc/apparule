@@ -27,6 +27,7 @@ import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
+import 'package:apparule/src/features/reviews/presentation/order_review_section.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -360,6 +361,7 @@ class _OrderPage extends ConsumerWidget {
               ),
             ),
           ),
+          OrderReviewSection(order: order),
         ],
       ),
     );

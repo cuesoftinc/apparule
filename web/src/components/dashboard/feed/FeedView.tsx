@@ -36,10 +36,11 @@ import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useVault } from "@/controllers/use-vault";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const TABS = [
-  { key: "following", label: "Following" },
-  { key: "for_you", label: "For You" },
+  { key: "following", label: N_("Following") },
+  { key: "for_you", label: N_("For You") },
 ] as const;
 
 export function FeedView() {
@@ -189,8 +190,10 @@ export function FeedView() {
                     context="feed"
                     title={t("Nothing to show yet")}
                     icon={Sparkles}
-                    line="Looks from designers across Apparule show up here."
-                    ctaLabel="Discover"
+                    line={t(
+                      "Looks from designers across Apparule show up here.",
+                    )}
+                    ctaLabel={t("Discover")}
                     tonal
                     onCta={() => router.push("/dashboard/explore")}
                   />
@@ -202,8 +205,10 @@ export function FeedView() {
                   <EmptyState
                     context="feed"
                     title={t("Follow designers to fill your feed")}
-                    line="Posts, Reels and looks from designers you follow show up here."
-                    ctaLabel="Find Designers"
+                    line={t(
+                      "Posts, Reels and looks from designers you follow show up here.",
+                    )}
+                    ctaLabel={t("Find Designers")}
                     icon={Users}
                     tonal
                     onCta={() => router.push("/dashboard/explore")}

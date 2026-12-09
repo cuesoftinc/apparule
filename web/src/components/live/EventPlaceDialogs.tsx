@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/Switch";
 import type { FashionWeek, Venue } from "@/models/entities/live";
 import { weekLine } from "./live-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface Place {
   online: boolean;
@@ -133,7 +134,7 @@ export function FashionWeekDialog({
 }) {
   const t = useT();
   const rows: { slug: string | null; title: string; line?: string }[] = [
-    { slug: null, title: "None" },
+    { slug: null, title: N_("None") },
     ...weeks.map((w) => ({ slug: w.slug, title: w.name, line: weekLine(w) })),
   ];
   return (

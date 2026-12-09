@@ -196,13 +196,26 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 14*day, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+		if err := run("shipped", "release_clock", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
 			return err
 		}
-		return run("shipped", "shipped_at", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") })
+		if err := run("shipped", "release_clock", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") }); err != nil {
+			return err
+		}
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := s.Services.RetryPayout(ctx, tx, id); err != nil {
+				return err
+			}
+			counts["payout_retried"]++
+		}
+		return nil
 	})
 	if err != nil {
 		return err

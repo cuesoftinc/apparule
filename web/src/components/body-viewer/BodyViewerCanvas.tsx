@@ -14,6 +14,7 @@ import {
 import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type Status = "loading" | "ready" | "error";
 interface Outcome {
@@ -43,9 +44,9 @@ export const STAGE_BACKDROP: Record<FigureTone, string> = {
 };
 
 const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [
-  { view: "front", label: "Front" },
-  { view: "side", label: "Side" },
-  { view: "back", label: "Back" },
+  { view: "front", label: N_("Front") },
+  { view: "side", label: N_("Side") },
+  { view: "back", label: N_("Back") },
 ];
 
 export default function BodyViewerCanvas({

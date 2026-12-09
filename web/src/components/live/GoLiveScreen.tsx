@@ -31,6 +31,7 @@ import {
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { CameraVideo } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const STILL = "/landing/look-ankara-suit.w960.webp";
 
@@ -252,18 +253,18 @@ export function GoLiveScreen() {
   const problem =
     failure === "already_active"
       ? {
-          title: "You already have a live stream",
-          body: "End it before you start a new one.",
+          title: N_("You already have a live stream"),
+          body: N_("End it before you start a new one."),
         }
       : failure === "denied"
         ? {
-            title: "Live is for designers and organisers aged 18 and over",
-            body: "Your account can't go live.",
+            title: N_("Live is for designers and organisers aged 18 and over"),
+            body: N_("Your account can't go live."),
           }
         : failure === "failed"
           ? {
-              title: "Couldn't start the stream",
-              body: "Check your connection and try again.",
+              title: N_("Couldn't start the stream"),
+              body: N_("Check your connection and try again."),
             }
           : null;
 

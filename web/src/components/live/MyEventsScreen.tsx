@@ -27,45 +27,51 @@ import {
   eventBadge,
 } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const HOME = "/dashboard/events";
 const TABS: { key: MyEventsTab; label: string }[] = [
-  { key: "published", label: "Published" },
-  { key: "drafts", label: "Drafts" },
-  { key: "past", label: "Past" },
+  { key: "published", label: N_("Published") },
+  { key: "drafts", label: N_("Drafts") },
+  { key: "past", label: N_("Past") },
 ];
 
 const EMPTY: Record<MyEventsTab, { title: string; body: string }> = {
   published: {
-    title: "Nothing published yet",
-    body: "Publish a draft, or host a new event.",
+    title: N_("Nothing published yet"),
+    body: N_("Publish a draft, or host a new event."),
   },
   drafts: {
-    title: "No drafts",
-    body: "Save an event as a draft and finish it later.",
+    title: N_("No drafts"),
+    body: N_("Save an event as a draft and finish it later."),
   },
   past: {
-    title: "No past events",
-    body: "Events that ended or were cancelled show here.",
+    title: N_("No past events"),
+    body: N_("Events that ended or were cancelled show here."),
   },
 };
 
-function actionsFor(
-  event: EventItem,
-  onPublish: (e: EventItem) => void,
-  busy: boolean,
-) {
+function EventActions({
+  event,
+  onPublish,
+  busy,
+}: {
+  event: EventItem;
+  onPublish: (e: EventItem) => void;
+  busy: boolean;
+}) {
+  const t = useT();
   const tab = myEventTab(event);
   if (tab === "drafts") {
     return (
       <>
-        <PillLink href={`${HOME}/${event.id}/edit`}>Edit</PillLink>
+        <PillLink href={`${HOME}/${event.id}/edit`}>{t("Edit")}</PillLink>
         <PillButton
           tone="accent"
           disabled={busy}
           onClick={() => onPublish(event)}
         >
-          Publish
+          {t("Publish")}
         </PillButton>
       </>
     );
@@ -73,12 +79,12 @@ function actionsFor(
   if (tab === "published") {
     return (
       <>
-        <PillLink href={`${HOME}/${event.id}/edit`}>Edit</PillLink>
-        <PillLink href={`${HOME}/${event.id}/tickets`}>Tickets</PillLink>
+        <PillLink href={`${HOME}/${event.id}/edit`}>{t("Edit")}</PillLink>
+        <PillLink href={`${HOME}/${event.id}/tickets`}>{t("Tickets")}</PillLink>
       </>
     );
   }
-  return <PillLink href={`${HOME}/${event.id}/tickets`}>Sales</PillLink>;
+  return <PillLink href={`${HOME}/${event.id}/tickets`}>{t("Sales")}</PillLink>;
 }
 
 export function MyEventsScreen() {
@@ -131,7 +137,7 @@ export function MyEventsScreen() {
         >
           <LivePageHeader
             title={t("My Events")}
-            back={{ label: "Back to events", href: HOME }}
+            back={{ label: N_("Back to events"), href: HOME }}
           />
           <LiveState>
             <AdsStateMessage
@@ -166,7 +172,7 @@ export function MyEventsScreen() {
       >
         <LivePageHeader
           title={t("My Events")}
-          back={{ label: "Back to events", href: HOME }}
+          back={{ label: N_("Back to events"), href: HOME }}
           action={host}
         />
         <PageToolbar className="max-md:px-4">
@@ -240,7 +246,13 @@ export function MyEventsScreen() {
                   <EventCardWithActions
                     event={event}
                     badge={eventBadge(event)}
-                    actions={actionsFor(event, (e) => void publish(e), busy)}
+                    actions={
+                      <EventActions
+                        event={event}
+                        onPublish={(e) => void publish(e)}
+                        busy={busy}
+                      />
+                    }
                   />
                 </div>
               ))}

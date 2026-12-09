@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LiveComment } from "@/models/entities/live";
 import { useNativeHls } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** Full-screen dialog on the immersive ground; Escape and `onClose` leave. */
 export function RoomDialog({
@@ -221,9 +222,9 @@ export function RoomComments({
 }
 
 export const REACTIONS = [
-  { kind: "heart", glyph: "\u{1F49C}", label: "Send a heart" },
-  { kind: "applause", glyph: "\u{1F44F}", label: "Send applause" },
-  { kind: "fire", glyph: "\u{1F525}", label: "Send fire" },
+  { kind: "heart", glyph: "\u{1F49C}", label: N_("Send a heart") },
+  { kind: "applause", glyph: "\u{1F44F}", label: N_("Send applause") },
+  { kind: "fire", glyph: "\u{1F525}", label: N_("Send fire") },
 ] as const;
 
 export function useHearts() {

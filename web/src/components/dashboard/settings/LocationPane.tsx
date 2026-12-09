@@ -24,6 +24,7 @@ import { useSettingsData } from "./settings-context";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** The select's first option: no country, so no location unless named. */
 const NO_COUNTRY = "none";
@@ -63,7 +64,7 @@ export function LocationPane() {
           : null,
       });
       setDraft(null);
-      showToast({ kind: "success", message: "Location saved" });
+      showToast({ kind: "success", message: N_("Location saved") });
     } catch {
       setSaveError(true);
     } finally {
@@ -133,7 +134,7 @@ export function LocationPane() {
                 variant="line"
                 aria-label={t("Country")}
                 options={[
-                  { value: NO_COUNTRY, label: "Not set" },
+                  { value: NO_COUNTRY, label: N_("Not set") },
                   ...countryOptions(countries, value.country),
                 ]}
                 value={value.country || undefined}

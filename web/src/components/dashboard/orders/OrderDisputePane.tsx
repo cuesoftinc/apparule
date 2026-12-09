@@ -37,7 +37,11 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.loading) {
     return (
-      <OrderPaneLoading onBack={toOrder} drillIn backLabel="Back to order" />
+      <OrderPaneLoading
+        onBack={toOrder}
+        drillIn
+        backLabel={t("Back to order")}
+      />
     );
   }
   if (detail.noAccess) {
@@ -54,7 +58,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
         onBack={toOrder}
         onRetry={() => void detail.reload()}
         drillIn
-        backLabel="Back to order"
+        backLabel={t("Back to order")}
       />
     );
   }
@@ -77,7 +81,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
     <OrderPane
       title={t("Open a Dispute")}
       onBack={toOrder}
-      backLabel="Back to order"
+      backLabel={t("Back to order")}
       drillIn
       testId="order-dispute"
       footer={
@@ -106,7 +110,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             tone="error"
             role="alert"
             title={t("Couldn't submit your dispute")}
-            line="Check your connection and try again."
+            line={t("Check your connection and try again.")}
             className="-mx-4 py-0 md:mx-0"
             flush
           />
@@ -125,7 +129,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
         </LineField>
         <LineField
           label={t("Details")}
-          helper="The designer and Apparule support will both see this."
+          helper={t("The designer and Apparule support will both see this.")}
         >
           {({ id, describedBy }) => (
             <input

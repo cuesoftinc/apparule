@@ -26,6 +26,7 @@ import { ClientFormDialog } from "./ClientFormDialog";
 import { ClientRow, ClientRowsSkeleton } from "./ClientRow";
 import { SORT_OPTIONS } from "./client-book-data";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function ClientBookView() {
   const t = useT();
@@ -48,7 +49,7 @@ export function ClientBookView() {
     return () => io.disconnect();
   }, [hasMore, loadingMore, loadMoreFailed, loadMore, list.items.length]);
   const back = {
-    label: "Back",
+    label: N_("Back"),
     onBack: () => router.push("/dashboard/studio"),
   };
   const addButton = (
@@ -82,9 +83,9 @@ export function ClientBookView() {
         <PageState>
           <EmptyState
             context="profile"
-            title={t("Designers Only")}
-            line="Become a designer to keep a client book."
-            ctaLabel="Become a Designer"
+            title={t("Designers only")}
+            line={t("Become a designer to keep a client book.")}
+            ctaLabel={t("Become a Designer")}
             onCta={() => router.push("/dashboard/settings/designer")}
           />
         </PageState>
@@ -133,18 +134,20 @@ export function ClientBookView() {
           {list.searching ? (
             <EmptyState
               context="explore"
-              title={t("No Clients Found")}
-              line="No client matches that search."
-              ctaLabel="Clear Search"
+              title={t("No clients found")}
+              line={t("No client matches that search.")}
+              ctaLabel={t("Clear Search")}
               onCta={() => list.setQuery("")}
             />
           ) : (
             <EmptyState
               context="profile"
               icon={UserRound}
-              title={t("No Clients Yet")}
-              line="Add the people you sew for, with their phone and measurements."
-              ctaLabel="Add Client"
+              title={t("No clients yet")}
+              line={t(
+                "Add the people you sew for, with their phone and measurements.",
+              )}
+              ctaLabel={t("Add Client")}
               onCta={() => setAdding(true)}
             />
           )}

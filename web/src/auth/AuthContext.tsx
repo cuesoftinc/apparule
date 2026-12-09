@@ -24,6 +24,7 @@ import type {
 } from "./types";
 import { TestModeAuthProvider } from "./test-mode-provider";
 import { SsoAuthProvider } from "./sso-provider";
+import { N_ } from "@/i18n/marker";
 
 export type AuthStatus = "loading" | "signed_out" | "signed_in";
 
@@ -165,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return {
           ok: false,
           code: "sso_unavailable",
-          message: "Sign-in cannot be completed here.",
+          message: N_("Sign-in cannot be completed here."),
         };
       }
       const result = await provider.completeSignIn(token);

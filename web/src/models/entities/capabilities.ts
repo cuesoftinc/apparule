@@ -1,3 +1,4 @@
+import { N_ } from "@/i18n/marker";
 // Which optional parts this deployment runs — GET /api/v1/capabilities
 // (api.md §2, deploy-runbook.md "Capabilities"). Derived by the server from
 // its own settings; the web only reads it and hides what is off.
@@ -41,23 +42,23 @@ export const CAPABILITY_COPY: Record<
   { title: string; body: string }
 > = {
   uploads_images: {
-    title: "Photo uploads aren’t available on this site yet",
-    body: "You can still browse, message and keep your measurements.",
+    title: N_("Photo uploads aren’t available on this site yet"),
+    body: N_("You can still browse, message and keep your measurements."),
   },
   uploads_video: {
-    title: "Video uploads aren’t available on this site yet",
-    body: "Photos work as usual.",
+    title: N_("Video uploads aren’t available on this site yet"),
+    body: N_("Photos work as usual."),
   },
   reels: {
-    title: "Reels aren’t available on this site yet",
-    body: "Looks, stories and messages work as usual.",
+    title: N_("Reels aren’t available on this site yet"),
+    body: N_("Looks, stories and messages work as usual."),
   },
   live: {
-    title: "Live isn’t available on this site yet",
-    body: "Events and fashion weeks work as usual.",
+    title: N_("Live isn’t available on this site yet"),
+    body: N_("Events and fashion weeks work as usual."),
   },
   ads_media: {
-    title: "Ads aren’t available on this site yet",
-    body: "Your existing campaigns and receipts stay as they are.",
+    title: N_("Ads aren’t available on this site yet"),
+    body: N_("Your existing campaigns and receipts stay as they are."),
   },
 };

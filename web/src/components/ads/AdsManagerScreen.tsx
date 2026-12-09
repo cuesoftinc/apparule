@@ -32,6 +32,7 @@ import {
   type AdStatusFilter,
 } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 const NEW_CAMPAIGN = `${ADS_HOME}/new`;
@@ -52,9 +53,14 @@ function NewCampaignButton() {
   );
 }
 
-const headerAction = (
-  <AdsHeaderAction href={`${ADS_HOME}/receipts`}>Receipts</AdsHeaderAction>
-);
+function ReceiptsAction() {
+  const t = useT();
+  return (
+    <AdsHeaderAction href={`${ADS_HOME}/receipts`}>
+      {t("Receipts")}
+    </AdsHeaderAction>
+  );
+}
 
 /** The list column from 880: 320, 360 from 1024, 400 from 1280. */
 const LIST_COLUMN =
@@ -72,8 +78,8 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
     <AdsPageHeader
       title={t("Your Campaigns")}
       backHref="/dashboard/profile"
-      backLabel="Back to your profile"
-      action={state.status === "denied" ? undefined : headerAction}
+      backLabel={t("Back to your profile")}
+      action={state.status === "denied" ? undefined : <ReceiptsAction />}
     />
   );
   const caption = (
@@ -192,9 +198,9 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 <AdStats
                   className="mt-14 md:mt-3 md:px-0"
                   items={[
-                    { label: "Reached", value: formatReach(stats.reached) },
-                    { label: "Clicks", value: formatCount(stats.clicks) },
-                    { label: "Active", value: String(stats.active) },
+                    { label: N_("Reached"), value: formatReach(stats.reached) },
+                    { label: N_("Clicks"), value: formatCount(stats.clicks) },
+                    { label: N_("Active"), value: String(stats.active) },
                   ]}
                 />
               ) : (
@@ -273,7 +279,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 <AdsPageHeader
                   title={t("Campaign Detail")}
                   backHref={ADS_HOME}
-                  backLabel="Back to campaigns"
+                  backLabel={t("Back to campaigns")}
                   headingLevel={2}
                   hideBackFrom="split"
                   className="px-2 md:px-0"

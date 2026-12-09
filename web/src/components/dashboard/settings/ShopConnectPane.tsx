@@ -20,6 +20,7 @@ import {
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function ShopConnectPane() {
   const t = useT();
@@ -45,7 +46,7 @@ export function ShopConnectPane() {
     setError(null);
     try {
       await shopRepo.connect(apiUrl.trim(), storefront.trim() || undefined);
-      showToast({ kind: "success", message: "Store connected" });
+      showToast({ kind: "success", message: N_("Store connected") });
       load();
     } catch (e) {
       setError(
@@ -61,7 +62,7 @@ export function ShopConnectPane() {
     try {
       await shopRepo.disconnect();
       setMine({ connected: false, items: [] });
-      showToast({ message: "Store disconnected" });
+      showToast({ message: N_("Store disconnected") });
     } catch {
       setError("Couldn’t disconnect the store. Try again.");
     } finally {
@@ -83,7 +84,7 @@ export function ShopConnectPane() {
       {!designer ? (
         <DesignerOnlyState
           icon={ShoppingBag}
-          line="Connect a Cueprise store from a designer profile."
+          line={t("Connect a Cueprise store from a designer profile.")}
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : mine?.connected ? (

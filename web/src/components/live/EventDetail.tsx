@@ -44,6 +44,7 @@ import {
 import { HostTools, InviteNotice, LineUp, TicketPanel } from "./EventExtras";
 import { DateBlock } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -404,7 +405,7 @@ function EventBody({
                 downloadEventIcs(event);
                 showToast({
                   kind: "success",
-                  message: "Added to your calendar",
+                  message: N_("Added to your calendar"),
                 });
               }}
               className={clsx(

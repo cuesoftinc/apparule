@@ -47,6 +47,7 @@ import {
 import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
@@ -54,6 +55,7 @@ import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function ProfileView({ username }: { username: string }) {
   const t = useT();
@@ -124,7 +126,7 @@ export function ProfileView({ username }: { username: string }) {
         return;
       }
       await copyText(url);
-      showToast({ message: "Link copied" });
+      showToast({ message: N_("Link copied") });
     } catch {
       // a dismissed share sheet is not an error
     }
@@ -173,52 +175,52 @@ export function ProfileView({ username }: { username: string }) {
   const menu: ProfileMenuEntry[] = self
     ? [
         {
-          label: "Measurement Vault",
+          label: N_("Measurement Vault"),
           icon: Ruler,
           onSelect: () => router.push("/dashboard/vault"),
         },
         {
-          label: "Notifications",
+          label: N_("Notifications"),
           icon: Bell,
           onSelect: () => router.push("/dashboard/notifications"),
         },
         {
-          label: "Orders",
+          label: N_("Orders"),
           icon: Package,
           onSelect: () => router.push("/dashboard/orders"),
         },
         ...(designer
           ? [
               {
-                label: "Earnings",
+                label: N_("Earnings"),
                 icon: Wallet,
                 onSelect: () => router.push("/dashboard/earnings"),
               },
             ]
           : []),
         {
-          label: "Settings",
+          label: N_("Settings"),
           icon: Settings,
           onSelect: () => router.push("/dashboard/settings"),
         },
       ]
     : [
         {
-          label: "Share Profile",
+          label: N_("Share Profile"),
           icon: Share2,
           onSelect: () => void shareProfile(),
         },
         ...(designer && posts.length > 0
           ? [
               {
-                label: "Request an Outfit",
+                label: N_("Request an Outfit"),
                 icon: Shirt,
                 onSelect: () => setRequestPost(posts[0]),
               },
             ]
           : []),
         {
-          label: "Report Profile",
+          label: N_("Report Profile"),
           icon: Flag,
           onSelect: () => setReporting(true),
         },
@@ -254,8 +256,8 @@ export function ProfileView({ username }: { username: string }) {
           context="profile"
           icon={Lock}
           title={t("This profile isn’t available")}
-          line="It may have been removed or made private."
-          ctaLabel="Back to Home"
+          line={t("It may have been removed or made private.")}
+          ctaLabel={t("Back to Home")}
           onCta={() => router.push("/dashboard")}
         />
       </PageState>,
@@ -284,14 +286,14 @@ export function ProfileView({ username }: { username: string }) {
           ring={self ? "own-add" : "seen"}
           onAvatar={self ? openCreate : undefined}
           stats={[
-            { label: "Looks", figure: looksAreSaved ? saved.length : 0 },
+            { label: N_("Looks"), figure: looksAreSaved ? saved.length : 0 },
             {
-              label: "Followers",
+              label: N_("Followers"),
               figure: a.followers_count ?? 0,
               onClick: () => setDialog("followers"),
             },
             {
-              label: "Following",
+              label: N_("Following"),
               figure: a.following_count ?? 0,
               onClick: () => setDialog("following"),
             },
@@ -300,16 +302,19 @@ export function ProfileView({ username }: { username: string }) {
           primary={
             self
               ? {
-                  label: "Edit Profile",
+                  label: N_("Edit Profile"),
                   onClick: () => router.push("/dashboard/settings/profile"),
                 }
               : undefined
           }
           secondary={
             self
-              ? { label: "Share Profile", onClick: () => void shareProfile() }
+              ? {
+                  label: N_("Share Profile"),
+                  onClick: () => void shareProfile(),
+                }
               : {
-                  label: "Message",
+                  label: N_("Message"),
                   onClick: () =>
                     router.push(`/dashboard/messages?with=${username}`),
                 }
@@ -335,14 +340,14 @@ export function ProfileView({ username }: { username: string }) {
         ring={self ? "own-add" : "unseen"}
         onAvatar={self ? openCreate : undefined}
         stats={[
-          { label: "Looks", figure: d.posts_count },
+          { label: N_("Looks"), figure: d.posts_count },
           {
-            label: "Followers",
+            label: N_("Followers"),
             figure: d.followers_count,
             onClick: () => setDialog("followers"),
           },
           {
-            label: "Following",
+            label: N_("Following"),
             figure: d.following_count,
             onClick: () => setDialog("following"),
           },
@@ -352,16 +357,16 @@ export function ProfileView({ username }: { username: string }) {
         primary={
           self
             ? {
-                label: "Edit Profile",
+                label: N_("Edit Profile"),
                 onClick: () => router.push("/dashboard/settings/profile"),
               }
             : followAction()
         }
         secondary={
           self
-            ? { label: "Share Profile", onClick: () => void shareProfile() }
+            ? { label: N_("Share Profile"), onClick: () => void shareProfile() }
             : {
-                label: "Message",
+                label: N_("Message"),
                 onClick: () =>
                   router.push(`/dashboard/messages?with=${username}`),
               }
@@ -375,6 +380,13 @@ export function ProfileView({ username }: { username: string }) {
       {shell(
         <>
           <div className="flex flex-col md:mt-6">{header}</div>
+          {profile?.kind === "designer" ? (
+            <ReviewsLink
+              scope={{ kind: "designer", username }}
+              designerName={profile.designer.username}
+              className="mx-4 mb-1 w-fit"
+            />
+          ) : null}
           {self ? (
             profile ? (
               <YouShortcuts

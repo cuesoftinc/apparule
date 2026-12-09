@@ -5,8 +5,9 @@
 import { useState } from "react";
 import { Select } from "./Select";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-const LANGUAGES = [{ value: "en", label: "English" }];
+const LANGUAGES = [{ value: "en", label: N_("English") }];
 
 export function LanguageSelect() {
   const t = useT();

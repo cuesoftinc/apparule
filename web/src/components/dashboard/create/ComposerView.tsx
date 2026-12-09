@@ -50,6 +50,7 @@ import {
 } from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /**
  * The page title, from 744 (the phone keeps its bar), and for a designer the
@@ -129,9 +130,9 @@ export function ComposerView() {
     designerName: account?.display_name ?? "designer",
     currency,
     onPublished: () =>
-      showToast({ kind: "success", message: "Outfit published" }),
+      showToast({ kind: "success", message: N_("Outfit published") }),
     onModelTagsFailed: () =>
-      showToast({ kind: "error", message: "Couldn't tag the models" }),
+      showToast({ kind: "error", message: N_("Couldn't tag the models") }),
   });
   const [tagging, setTagging] = useState(false);
   const { details, update } = composer;
@@ -240,7 +241,7 @@ export function ComposerView() {
               onChange={(event) => update({ caption: event.target.value })}
               helper={
                 details.caption === ""
-                  ? "Tell customers about the outfit."
+                  ? t("Tell customers about the outfit.")
                   : undefined
               }
               aria-required
@@ -296,9 +297,9 @@ export function ComposerView() {
               helper={
                 currency || (ownCountry && countries === null) ? (
                   paid ? (
-                    "Customers see this as the starting price."
+                    t("Customers see this as the starting price.")
                   ) : (
-                    "Customers see this price on the look."
+                    t("Customers see this price on the look.")
                   )
                 ) : (
                   <span data-testid="price-needs-country">
@@ -367,7 +368,9 @@ export function ComposerView() {
               label={t("Alt Text")}
               value={details.altText}
               onChange={(event) => update({ altText: event.target.value })}
-              helper="Describes the photos for people using screen readers."
+              helper={t(
+                "Describes the photos for people using screen readers.",
+              )}
             />
 
             <div className="flex gap-3 pb-6 pt-1">
@@ -377,11 +380,11 @@ export function ComposerView() {
                 className="h-11 flex-1"
                 onClick={() => {
                   if (composer.saveDraft()) {
-                    showToast({ kind: "success", message: "Draft saved" });
+                    showToast({ kind: "success", message: N_("Draft saved") });
                   } else {
                     showToast({
                       kind: "error",
-                      message: "Couldn’t save the draft",
+                      message: N_("Couldn’t save the draft"),
                     });
                   }
                 }}

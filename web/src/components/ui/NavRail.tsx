@@ -45,6 +45,7 @@ import { BrandLetters, BrandMark } from "@/components/ui/BrandWordmark";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { SUPPORT_PATH } from "@/lib/support";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface NavRailItemSpec {
   key: string;
@@ -64,44 +65,44 @@ export interface NavRailItemSpec {
 }
 
 export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
-  { key: "home", label: "Home", href: "/dashboard", icon: Home },
+  { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Discover",
+    label: N_("Discover"),
     href: "/dashboard/explore",
     icon: Compass,
   },
   {
     key: "measure",
-    label: "Measure",
+    label: N_("Measure"),
     href: "/dashboard/measure",
     icon: Ruler,
   },
   {
     key: "reels",
-    label: "Reels",
+    label: N_("Reels"),
     href: "/dashboard/reels",
     icon: SquarePlay,
   },
   {
     key: "messages",
-    label: "Messages",
+    label: N_("Messages"),
     href: "/dashboard/messages",
     icon: Send,
   },
   {
     key: "notifications",
-    label: "Notifications",
+    label: N_("Notifications"),
     href: "/dashboard/notifications",
     icon: Bell,
   },
-  { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  { key: "profile", label: "You", href: "/dashboard/profile", icon: User },
+  { key: "create", label: N_("Create"), href: "/dashboard/create", icon: Plus },
+  { key: "profile", label: N_("You"), href: "/dashboard/profile", icon: User },
 ];
 
 const SETTINGS_ITEM: NavRailItemSpec = {
   key: "settings",
-  label: "Settings",
+  label: N_("Settings"),
   href: "/dashboard/settings",
   icon: Settings,
 };
@@ -144,6 +145,7 @@ export function NavRail({
   ariaLabel = "Primary",
   className,
 }: NavRailProps) {
+  const t = useT();
   const { preference, setPreference } = useTheme();
   const [pointerInside, setPointerInside] = useState(false);
   const [focusInside, setFocusInside] = useState(false);
@@ -273,7 +275,9 @@ export function NavRail({
               <ThemeIcon size={24} />
             </span>
             {expanded ? (
-              <span className="flex-1 truncate text-start">Appearance</span>
+              <span className="flex-1 truncate text-start">
+                {t("Appearance")}
+              </span>
             ) : null}
           </button>
         </li>
@@ -282,14 +286,14 @@ export function NavRail({
             href={supportHref}
             target="_blank"
             rel="noreferrer"
-            aria-label="Help and Support"
+            aria-label={t("Help and Support")}
             className={itemClasses(false, expanded)}
           >
             <span data-rail-icon className="shrink-0">
               <CircleHelp size={24} />
             </span>
             {expanded ? (
-              <span className="flex-1 truncate">Help and Support</span>
+              <span className="flex-1 truncate">{t("Help and Support")}</span>
             ) : null}
           </a>
         </li>
@@ -328,6 +332,7 @@ export function NavRailItem({
   active: boolean;
   expanded: boolean;
 }) {
+  const t = useT();
   const Icon = item.icon;
   const label = useT()(item.label);
   const content = (
@@ -359,7 +364,7 @@ export function NavRailItem({
       {item.dot && expanded ? (
         <span
           data-testid="nav-dot"
-          aria-label="Unread"
+          aria-label={t("Unread")}
           className="size-2 shrink-0 rounded-pill bg-accent"
         />
       ) : null}

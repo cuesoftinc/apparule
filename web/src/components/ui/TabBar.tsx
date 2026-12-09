@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface TabBarItemSpec {
   key: string;
@@ -27,16 +28,26 @@ export interface TabBarItemSpec {
 // Figma master (49:384): explore uses the search glyph; create renders the
 // 40px gradient FAB.
 export const DEFAULT_TAB_ITEMS: TabBarItemSpec[] = [
-  { key: "home", label: "Home", href: "/dashboard", icon: Home },
+  { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Explore",
+    label: N_("Explore"),
     href: "/dashboard/explore",
     icon: Search,
   },
-  { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  { key: "orders", label: "Orders", href: "/dashboard/orders", icon: Package },
-  { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
+  { key: "create", label: N_("Create"), href: "/dashboard/create", icon: Plus },
+  {
+    key: "orders",
+    label: N_("Orders"),
+    href: "/dashboard/orders",
+    icon: Package,
+  },
+  {
+    key: "profile",
+    label: N_("Profile"),
+    href: "/dashboard/profile",
+    icon: User,
+  },
 ];
 
 export interface TabBarProps {

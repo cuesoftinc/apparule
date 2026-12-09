@@ -1,3 +1,5 @@
+"use client";
+
 // Branded 404 — before this the router fell through to Next's default
 // error shell (system QA finding: off-brand, no tokens, no way home).
 // Same anatomy as the EmptyState masters: icon · one-line · one CTA; the CTA
@@ -5,8 +7,10 @@
 import { Compass } from "lucide-react";
 import { AppHomeLink } from "@/components/auth/AppHomeLink";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { useT } from "@/i18n/I18nProvider";
 
 export default function NotFound() {
+  const t = useT();
   return (
     <main
       id="main"
@@ -18,13 +22,13 @@ export default function NotFound() {
         <Compass size={28} aria-hidden />
       </span>
       <h1 className="text-body-lg font-semibold text-text">
-        This page doesn&apos;t exist
+        {t("This page doesn't exist")}
       </h1>
       <p className="max-w-sm text-body text-text-2">
-        The link may be old, or the outfit may have been taken down.
+        {t("The link may be old, or the outfit may have been taken down.")}
       </p>
       <AppHomeLink className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card bg-accent px-4 text-[15px] font-bold text-on-accent transition-[background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:scale-[0.98] active:bg-accent-pressed motion-reduce:transition-none motion-reduce:active:scale-100">
-        Back to Apparule
+        {t("Back to Apparule")}
       </AppHomeLink>
     </main>
   );

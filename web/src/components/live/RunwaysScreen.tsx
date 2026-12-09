@@ -29,14 +29,15 @@ import {
 } from "./live-parts";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "live", label: "Live Now" },
-  { key: "upcoming", label: "Upcoming" },
-  { key: "replays", label: "Replays" },
+  { key: "all", label: N_("All") },
+  { key: "live", label: N_("Live Now") },
+  { key: "upcoming", label: N_("Upcoming") },
+  { key: "replays", label: N_("Replays") },
 ];
 
 // Live Now and Upcoming tiles open the live viewer, which needs the live
@@ -133,7 +134,7 @@ function Loaded({
   }[] = [
     {
       key: "live",
-      title: "Live Now",
+      title: N_("Live Now"),
       count: now.length,
       tiles: now.map((s) => (
         <div role="listitem" key={s.id}>
@@ -143,7 +144,7 @@ function Loaded({
     },
     {
       key: "upcoming",
-      title: "Upcoming",
+      title: N_("Upcoming"),
       count: upcoming.length,
       tiles: upcoming.map((s) => (
         <div role="listitem" key={s.id}>
@@ -153,7 +154,7 @@ function Loaded({
     },
     {
       key: "replays",
-      title: "Replays",
+      title: N_("Replays"),
       count: replays.length,
       tiles: replays.map((r) => (
         <div role="listitem" key={r.id}>
@@ -246,7 +247,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
       >
         <LivePageHeader
           title={t("Runways")}
-          back={{ label: "Back to Explore", href: "/dashboard/explore" }}
+          back={{ label: N_("Back to Explore"), href: "/dashboard/explore" }}
         />
         {state.status === "loading" ? (
           <>

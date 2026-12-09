@@ -19,6 +19,7 @@ import type { LiveStream, LiveSummary } from "@/models/entities/live";
 import { liveDuration } from "./live-format";
 import { LiveColumn } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const HOME = "/dashboard";
 
@@ -34,7 +35,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const REPLAY_LINE: Record<LiveSummary["replay"]["state"], string> = {
-  none: "No recording for this live",
+  none: N_("No recording for this live"),
   processing: "Processing the video",
   ready: "Ready to post",
   published: "Posted to your Reels",
@@ -192,7 +193,7 @@ export function LiveSummaryScreen({ id }: { id: string }) {
       <AdsHeader
         title={t("Live Ended")}
         backHref={HOME}
-        backLabel="Back to Home"
+        backLabel={t("Back to Home")}
       />
       {state.status === "loading" ? (
         <>
@@ -228,7 +229,10 @@ export function LiveSummaryScreen({ id }: { id: string }) {
             void post().then(
               (ok) =>
                 ok &&
-                showToast({ kind: "success", message: "Posting your replay" }),
+                showToast({
+                  kind: "success",
+                  message: N_("Posting your replay"),
+                }),
             )
           }
         />

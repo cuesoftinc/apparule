@@ -33,6 +33,7 @@ import {
   formatMoneyExact,
 } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const KIND_LABEL = { feed: "Feed Post", story: "Story" } as const;
 const AUDIENCE_LABEL = {
@@ -150,11 +151,11 @@ export function ReviewStep() {
           className="border-t border-border"
           rows={[
             {
-              label: "Audience",
+              label: N_("Audience"),
               value: `${AUDIENCE_LABEL[draft.audienceKind]} · ${place} · ${age ?? ""}`,
             },
             {
-              label: "Dates",
+              label: N_("Dates"),
               value: `${formatDateSpan(startsAtIso(draft), endsAtIso(draft))}, ${formatClock(startsAtIso(draft))}`,
             },
             ...amounts.rows,

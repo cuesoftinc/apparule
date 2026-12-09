@@ -20,6 +20,7 @@ import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { DialogAction } from "./DialogAction";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function CheckingDialog({
   open,
@@ -136,7 +137,9 @@ function problemCopy(
       body: `${who}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.`,
     },
     safety_unavailable: {
-      body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
+      body: N_(
+        "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
+      ),
     },
   };
   return { ...base, ...swaps[kind] };
@@ -145,43 +148,53 @@ function problemCopy(
 const PROBLEM_COPY: Record<CaptureProblem["kind"], ProblemCopy> = {
   network: {
     icon: CircleAlert,
-    title: "Couldn’t upload your photos",
-    body: "Check your connection and try again. Try Again sends the same two photos.",
+    title: N_("Couldn’t upload your photos"),
+    body: N_(
+      "Check your connection and try again. Try Again sends the same two photos.",
+    ),
     retry: true,
   },
   measuring: {
     icon: Ruler,
-    title: "Couldn’t measure your photos",
-    body: "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    title: N_("Couldn’t measure your photos"),
+    body: N_(
+      "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    ),
     retry: true,
   },
   results_unreachable: {
     icon: CloudOff,
-    title: "Couldn’t get your results",
-    body: "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    title: N_("Couldn’t get your results"),
+    body: N_(
+      "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    ),
     retry: true,
   },
   server: {
     icon: ServerCrash,
-    title: "Something went wrong",
-    body: "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+    title: N_("Something went wrong"),
+    body: N_(
+      "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+    ),
     retry: true,
   },
   safety_unavailable: {
     icon: ShieldAlert,
-    title: "The safety check isn’t answering",
-    body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    title: N_("The safety check isn’t answering"),
+    body: N_(
+      "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    ),
     retry: true,
   },
   paused: {
     icon: CirclePause,
-    title: "Photo uploads are paused",
+    title: N_("Photo uploads are paused"),
     body: "",
     retry: false,
   },
   limited: {
     icon: Clock,
-    title: "You’ve reached the photo limit",
+    title: N_("You’ve reached the photo limit"),
     body: "",
     retry: false,
   },

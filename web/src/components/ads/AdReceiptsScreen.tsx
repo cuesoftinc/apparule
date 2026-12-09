@@ -14,6 +14,7 @@ import { ChoiceChip } from "./ChoiceChip";
 import { ReceiptRow, ReceiptTableHead } from "./ReceiptRow";
 import { CURRENCY_NAMES } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 const ALL = "all";
@@ -23,9 +24,9 @@ export function AdReceiptsScreen() {
   const { state, reload } = useAdReceipts();
   const [currency, setCurrency] = useState<string>(ALL);
   const page = {
-    title: "Ad Receipts",
+    title: N_("Ad Receipts"),
     backHref: ADS_HOME,
-    backLabel: "Back to campaigns",
+    backLabel: N_("Back to campaigns"),
   };
 
   if (state.status === "loading") {

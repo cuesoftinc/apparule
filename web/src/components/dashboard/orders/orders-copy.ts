@@ -3,14 +3,15 @@
 // timeline labels.
 import type { CommissionRequest, OrderStatus } from "@/models";
 import { formatMoney } from "@/lib/format";
+import { N_ } from "@/i18n/marker";
 
 export type OrdersRole = "customer" | "designer";
 export type OrdersFilter = "all" | "in_progress" | "completed";
 
 export const FILTERS: { key: OrdersFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "in_progress", label: "In Progress" },
-  { key: "completed", label: "Completed" },
+  { key: "all", label: N_("All") },
+  { key: "in_progress", label: N_("In Progress") },
+  { key: "completed", label: N_("Completed") },
 ];
 
 const COMPLETED: readonly OrderStatus[] = [
@@ -64,62 +65,68 @@ export function bannerFor(
       case "requested":
         return {
           icon: "bell",
-          title: "Waiting for a quote",
+          title: N_("Waiting for a quote"),
           line: `${designer} usually replies within a day.`,
         };
       case "quoted":
         return {
           icon: "bell",
-          title: "Quote received",
-          line: "Pay in Apparule so your money stays protected.",
+          title: N_("Quote received"),
+          line: N_("Pay in Apparule so your money stays protected."),
         };
       case "paid":
         return {
           icon: "check",
-          title: "Payment received",
-          line: `${designer} will start your outfit soon.`,
+          title: N_("Payment received"),
+          line: `Your payment is held until you receive your order. ${designer} will start your outfit soon.`,
         };
       case "in_progress":
         return {
           icon: "bell",
-          title: "In progress",
-          line: `${designer} is making your outfit.`,
+          title: N_("In progress"),
+          line: `Your payment is held until you receive your order. ${designer} is making your outfit.`,
         };
       case "shipped":
         return {
           icon: "bell",
-          title: "On its way",
-          line: "Confirm delivery once it arrives.",
+          title: N_("On its way"),
+          line: N_(
+            "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
+          ),
         };
       case "delivered":
         return {
           icon: "check",
-          title: "Delivered",
-          line: "Something wrong with it? You can open a dispute.",
+          title: N_("Delivered"),
+          line: order.reviewed
+            ? "Thanks for your review."
+            : "Your payment went to the designer. How was your order?",
         };
       case "disputed":
         return {
           icon: "alert",
-          title: "Dispute open",
-          line: "Our team is reviewing it and will message you.",
+          title: N_("Dispute open"),
+          line: N_(
+            "Our team is reviewing it and will message you. Your payment stays held until they decide.",
+          ),
         };
       case "refunded":
         return {
           icon: "check",
-          title: "Refund issued",
-          line: "Your payment was returned to you.",
+          title: N_("Refund issued"),
+          line: N_("Your payment was returned to you."),
         };
       case "declined":
         return {
           icon: "alert",
-          title: "Request declined",
+          title: N_("Request declined"),
           line: `${designer} can't take this one.`,
         };
       case "cancelled":
         return {
           icon: "alert",
-          title: "Request cancelled",
-          line: "This request was cancelled.",
+          title: N_("Request cancelled"),
+          line: N_("This request was cancelled."),
         };
     }
   }
@@ -127,61 +134,67 @@ export function bannerFor(
     case "requested":
       return {
         icon: "bell",
-        title: "New request",
-        line: "Send a quote with a price and a due date, or decline with a reason.",
+        title: N_("New request"),
+        line: N_(
+          "Send a quote with a price and a due date, or decline with a reason.",
+        ),
       };
     case "quoted":
       return {
         icon: "bell",
-        title: "Quote sent",
+        title: N_("Quote sent"),
         line: `Waiting for ${customer} to pay.`,
       };
     case "paid":
       return {
         icon: "check",
-        title: "Payment received",
-        line: "Start the outfit when you are ready.",
+        title: N_("Payment received"),
+        line: N_(
+          "The payment is held until delivery. Start the outfit when you are ready.",
+        ),
       };
     case "in_progress":
       return {
         icon: "bell",
-        title: "In progress",
-        line: "Mark it shipped once it leaves you.",
+        title: N_("In progress"),
+        line: N_("Mark it shipped once it leaves you."),
       };
     case "shipped":
       return {
         icon: "bell",
-        title: "On its way",
-        line: `Waiting for ${customer} to confirm delivery.`,
+        title: N_("On its way"),
+        line: `Waiting for ${customer} to confirm delivery. The held payment releases when they do, or 14 days after shipping.`,
       };
     case "delivered":
       return {
         icon: "check",
-        title: "Delivered",
-        line: "The payout is on its way to you.",
+        title: N_("Delivered"),
+        line: N_("The payout is on its way to you."),
       };
     case "disputed":
       return {
         icon: "alert",
-        title: "Dispute open",
-        line: "Our team is reviewing it and will message you.",
+        title: N_("Dispute open"),
+        line: N_(
+          "Our team is reviewing it and will message you. The payment is frozen until they decide.",
+        ),
       };
     case "refunded":
       return {
         icon: "check",
-        title: "Refund issued",
+        title: N_("Refund issued"),
         line: `The payment was returned to ${customer}.`,
       };
     case "declined":
       return {
         icon: "alert",
-        title: "Request declined",
-        line: "You declined this request.",
+        title: N_("Request declined"),
+        line: N_("You declined this request."),
       };
     case "cancelled":
       return {
         icon: "alert",
-        title: "Request cancelled",
+        title: N_("Request cancelled"),
         line: `${customer} cancelled this request.`,
       };
   }
@@ -198,7 +211,8 @@ export type OrderActionKey =
   | "start"
   | "ship"
   | "message"
-  | "support";
+  | "support"
+  | "review";
 
 export interface OrderAction {
   key: OrderActionKey;
@@ -216,7 +230,7 @@ export function actionsFor(
   if (role === "customer") {
     switch (order.status) {
       case "requested":
-        return [{ key: "cancel", label: "Cancel Request" }];
+        return [{ key: "cancel", label: N_("Cancel Request") }];
       case "quoted": {
         const price =
           order.quote_cents !== null
@@ -224,7 +238,7 @@ export function actionsFor(
             : "";
         return [
           { key: "pay", label: `Pay${price}`, primary: true },
-          { key: "reject", label: "Decline Quote" },
+          { key: "reject", label: N_("Decline Quote") },
         ];
       }
       case "paid":
@@ -232,13 +246,15 @@ export function actionsFor(
         return [message];
       case "shipped":
         return [
-          { key: "confirm", label: "Confirm Delivery", primary: true },
+          { key: "confirm", label: N_("Confirm Delivery"), primary: true },
           message,
         ];
       case "delivered":
-        return [{ key: "dispute", label: "Open a Dispute" }];
+        return order.reviewed
+          ? []
+          : [{ key: "review", label: N_("Rate This Order"), primary: true }];
       case "disputed":
-        return [{ key: "support", label: "Message Support" }];
+        return [{ key: "support", label: N_("Message Support") }];
       default:
         return [];
     }
@@ -246,19 +262,19 @@ export function actionsFor(
   switch (order.status) {
     case "requested":
       return [
-        { key: "quote", label: "Send Quote", primary: true },
-        { key: "decline", label: "Decline" },
+        { key: "quote", label: N_("Send Quote"), primary: true },
+        { key: "decline", label: N_("Decline") },
       ];
     case "quoted":
-      return [{ key: "quote", label: "Edit Quote" }, message];
+      return [{ key: "quote", label: N_("Edit Quote") }, message];
     case "paid":
-      return [{ key: "start", label: "Mark In Progress" }, message];
+      return [{ key: "start", label: N_("Mark In Progress") }, message];
     case "in_progress":
-      return [{ key: "ship", label: "Mark Shipped" }, message];
+      return [{ key: "ship", label: N_("Mark Shipped") }, message];
     case "shipped":
       return [message];
     case "disputed":
-      return [{ key: "support", label: "Message Support" }];
+      return [{ key: "support", label: N_("Message Support") }];
     default:
       return [];
   }

@@ -17,6 +17,7 @@ import type {
   TicketTierWrite,
 } from "@/models/entities/ticketing";
 import { useLoad } from "./use-load";
+import { N_ } from "@/i18n/marker";
 
 export const MAX_PER_ORDER = 6;
 export const VERIFY_POLL_MS = 800;
@@ -215,7 +216,7 @@ export function useTicketCheckout(event: EventItem | null) {
           setState({
             status: "error",
             code: settled.order.status,
-            message: "Payment didn't go through",
+            message: N_("Payment didn't go through"),
           });
         }
       } catch (error) {

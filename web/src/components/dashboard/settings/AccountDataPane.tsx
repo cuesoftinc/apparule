@@ -11,6 +11,7 @@ import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const METHOD_LABEL = { google: "Google", apple: "Apple", email: "Email" };
 
@@ -29,9 +30,9 @@ export function AccountDataPane() {
       anchor.download = "apparule-export.json";
       anchor.click();
       URL.revokeObjectURL(url);
-      showToast({ kind: "success", message: "Export downloaded" });
+      showToast({ kind: "success", message: N_("Export downloaded") });
     } catch {
-      showToast({ kind: "error", message: "Export failed, try again" });
+      showToast({ kind: "error", message: N_("Export failed, try again") });
     }
   };
 

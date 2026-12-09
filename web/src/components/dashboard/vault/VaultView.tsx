@@ -49,6 +49,7 @@ import {
   weightMissing,
 } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
 
@@ -95,7 +96,7 @@ export function VaultView({
   const [savingPending, setSavingPending] = useState(false);
 
   const capture = useCapture(() => {
-    showToast({ kind: "success", message: "Saved to your vault" });
+    showToast({ kind: "success", message: N_("Saved to your vault") });
     void vault.refresh();
     if (backTo) router.push(backTo);
   });
@@ -149,7 +150,7 @@ export function VaultView({
       await refreshAccount();
       return true;
     } catch {
-      showToast({ kind: "error", message: "Couldn’t save your choice" });
+      showToast({ kind: "error", message: N_("Couldn’t save your choice") });
       return false;
     }
   };
@@ -173,7 +174,7 @@ export function VaultView({
       () =>
         showToast({
           kind: "error",
-          message: "Couldn’t export the session",
+          message: N_("Couldn’t export the session"),
           onRetry: () => void exportSession(session, format),
         }),
     );
@@ -219,7 +220,7 @@ export function VaultView({
             await vault.addManualSession(measurements);
             if (heightCm !== null) units.setHeightCm(heightCm);
             setViewId(null);
-            showToast({ kind: "success", message: "Saved to your vault" });
+            showToast({ kind: "success", message: N_("Saved to your vault") });
             if (backTo) router.push(backTo);
           }}
         />
@@ -247,12 +248,12 @@ export function VaultView({
           vault.deleteSession(session.id).then(
             () => {
               if (viewId === session.id) setViewId(null);
-              showToast({ kind: "neutral", message: "Session deleted" });
+              showToast({ kind: "neutral", message: N_("Session deleted") });
             },
             () =>
               showToast({
                 kind: "error",
-                message: "Couldn’t delete the session",
+                message: N_("Couldn’t delete the session"),
               }),
           )
         }
@@ -268,7 +269,7 @@ export function VaultView({
           onSave={(cm) => {
             units.setHeightCm(cm);
             setCard(null);
-            showToast({ kind: "success", message: "Height saved" });
+            showToast({ kind: "success", message: N_("Height saved") });
           }}
         />
       ) : null}
@@ -312,7 +313,7 @@ export function VaultView({
           ) : (
             <EmptyState
               context="vault"
-              ctaLabel="Get Measured"
+              ctaLabel={t("Get Measured")}
               onCta={() => setCard("options")}
               className={VAULT_EMPTY_LINE}
             />
@@ -353,6 +354,7 @@ export function VaultView({
                 ? (bodySlot ?? (
                     <Body3D
                       refreshKey={bodySession?.id}
+                      lookPicker
                       stageClassName="h-[440px]"
                       onMeasure={() => setCard("options")}
                     />
@@ -392,7 +394,7 @@ export function VaultView({
                       .catch(() => {});
                     showToast({
                       kind: "success",
-                      message: "Measurements copied.",
+                      message: N_("Measurements copied."),
                     });
                   }}
                 >
@@ -413,7 +415,7 @@ export function VaultView({
                       .catch(() => {});
                     showToast({
                       kind: "neutral",
-                      message: "Measurements copied",
+                      message: N_("Measurements copied"),
                     });
                   }}
                 >

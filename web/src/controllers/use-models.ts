@@ -16,6 +16,7 @@ import { MAX_MODEL_TAGS } from "@/models/entities/modelling";
 import type { Post } from "@/models/entities/post";
 import { modelsRepo } from "@/models/repositories/models-repo";
 import { useLoad } from "./use-load";
+import { N_ } from "@/i18n/marker";
 
 /** Discovery: the grid, narrowed by a search typed in the field. */
 export function useModels(q: string) {
@@ -91,7 +92,7 @@ export function useMyModelProfile() {
       } catch {
         setFailure({
           field: null,
-          message: "Couldn't add that to your portfolio",
+          message: N_("Couldn't add that to your portfolio"),
         });
         return false;
       }
@@ -109,7 +110,7 @@ export function useMyModelProfile() {
         await modelsRepo.removePortfolio(item.id);
       } catch {
         update((p) => ({ ...p, portfolio: [item, ...p.portfolio] }));
-        setFailure({ field: null, message: "Couldn't remove that item" });
+        setFailure({ field: null, message: N_("Couldn't remove that item") });
       }
     },
     [update],

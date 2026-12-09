@@ -53,7 +53,7 @@ export function BroadcastScreen({ id }: { id: string }) {
         <AdsHeader
           title={t("Go Live")}
           backHref="/dashboard/live"
-          backLabel="Back to runways"
+          backLabel={t("Back to runways")}
         />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"

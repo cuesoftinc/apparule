@@ -120,6 +120,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
 		"GET /api/v1/me/body":                            h.BodyModel,
+		"PUT /api/v1/me/body/look":                       h.SetBodyLook,
 		"GET /api/v1/me/sessions":                        h.Sessions,
 		"POST /api/v1/me/sessions":                       h.CreateSession,
 		"GET /api/v1/sessions/{id}":                      h.Session,
@@ -210,6 +211,13 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/messages":            h.AddMessage,
 		"POST /api/v1/requests/{id}/attachments/tickets": h.StartAttachment,
 
+		// Reviews (R48).
+		"POST /api/v1/requests/{id}/review":                h.CreateReview,
+		"POST /api/v1/requests/{id}/review-photos/tickets": h.StartReviewPhoto,
+		"POST /api/v1/reviews/{id}/reply":                  h.ReplyToReview,
+		"GET /api/v1/profiles/{username}/reviews":          h.DesignerReviews,
+		"GET /api/v1/posts/{id}/reviews":                   h.PostReviews,
+
 		// Designer.
 		"POST /api/v1/designer-profile":                h.EnableDesigner,
 		"GET /api/v1/designer/earnings":                h.Earnings,
@@ -230,6 +238,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in

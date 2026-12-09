@@ -7,6 +7,7 @@ import type {
   AdPlacement,
   AdStatus,
 } from "@/models/entities/ads";
+import { N_ } from "@/i18n/marker";
 
 /** ₦12,500.00: every minor digit shown, for the summary and receipt lines. */
 export function formatMoneyExact(minor: number, currency: string): string {
@@ -81,25 +82,25 @@ export interface AdStatusMeta {
 }
 
 export const STATUS_META: Record<AdStatus, AdStatusMeta> = {
-  draft: { label: "Draft", tone: "neutral" },
-  in_review: { label: "In Review", tone: "warn" },
-  approved: { label: "Approved", tone: "success" },
-  rejected: { label: "Rejected", tone: "error" },
-  scheduled: { label: "Scheduled", tone: "accent" },
-  active: { label: "Active", tone: "success" },
-  paused: { label: "Paused", tone: "neutral" },
-  budget_used: { label: "Budget Used", tone: "neutral" },
-  ended: { label: "Ended", tone: "neutral" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+  draft: { label: N_("Draft"), tone: "neutral" },
+  in_review: { label: N_("In Review"), tone: "warn" },
+  approved: { label: N_("Approved"), tone: "success" },
+  rejected: { label: N_("Rejected"), tone: "error" },
+  scheduled: { label: N_("Scheduled"), tone: "accent" },
+  active: { label: N_("Active"), tone: "success" },
+  paused: { label: N_("Paused"), tone: "neutral" },
+  budget_used: { label: N_("Budget Used"), tone: "neutral" },
+  ended: { label: N_("Ended"), tone: "neutral" },
+  cancelled: { label: N_("Cancelled"), tone: "neutral" },
 };
 
 export type AdStatusFilter = "all" | "active" | "scheduled" | "ended";
 
 export const STATUS_FILTERS: { key: AdStatusFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "scheduled", label: "Scheduled" },
-  { key: "ended", label: "Ended" },
+  { key: "all", label: N_("All") },
+  { key: "active", label: N_("Active") },
+  { key: "scheduled", label: N_("Scheduled") },
+  { key: "ended", label: N_("Ended") },
 ];
 
 /** Which filter chip a campaign belongs under. */

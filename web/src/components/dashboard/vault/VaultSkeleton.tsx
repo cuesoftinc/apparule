@@ -4,21 +4,23 @@
 // switches, rows on the loaded 47 px pitch with their rules and the Save
 // block; the page and phone headers draw above it, as when loaded.
 import { FIGURES, PREVIEW_ROW } from "./BodyPanel";
+import { useT } from "@/i18n/I18nProvider";
 
 const BLOCK = "rounded-card bg-border/50";
 
 export function VaultSkeleton() {
+  const t = useT();
   return (
     <div
       aria-busy="true"
       data-testid="vault-loading"
       className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]"
     >
-      <span className="sr-only">Loading your measurements</span>
+      <span className="sr-only">{t("Loading your measurements")}</span>
       <div aria-hidden className="hidden flex-col gap-2 md:flex">
         <div className="mb-2 flex min-h-10 items-center">
           <span className="font-display text-title font-semibold text-text">
-            Your 3D Body
+            {t("Your 3D Body")}
           </span>
         </div>
         <div
@@ -54,7 +56,7 @@ export function VaultSkeleton() {
       <div aria-hidden className="flex flex-col gap-4">
         <div className="flex min-h-10 items-center max-md:hidden">
           <span className="font-display text-title font-semibold text-text">
-            Your Measurements
+            {t("Your Measurements")}
           </span>
         </div>
         <div

@@ -35,12 +35,13 @@ import {
   SPLIT_LIST,
 } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const EVENTS_HOME = "/dashboard/events";
 
 const CHIPS: { label: string; filter: EventFilter }[] = [
-  { label: "All", filter: { kind: "all" } },
-  { label: "This Week", filter: { kind: "week" } },
+  { label: N_("All"), filter: { kind: "all" } },
+  { label: N_("This Week"), filter: { kind: "week" } },
   ...EVENT_CITIES.map((city) => ({
     label: city,
     filter: { kind: "city", city } as EventFilter,
@@ -70,7 +71,7 @@ function Chips({
     >
       {[
         ...(filter.kind === "fashionWeek"
-          ? [{ label: "This Fashion Week", filter }]
+          ? [{ label: N_("This Fashion Week"), filter }]
           : []),
         ...CHIPS,
       ].map((c) => (
@@ -108,9 +109,12 @@ function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
   );
 }
 
-const HOST = (
-  <AdsHeaderAction href={`${EVENTS_HOME}/new`}>Host</AdsHeaderAction>
-);
+function HostAction() {
+  const t = useT();
+  return (
+    <AdsHeaderAction href={`${EVENTS_HOME}/new`}>{t("Host")}</AdsHeaderAction>
+  );
+}
 
 function ListSkeleton() {
   // Mirrors the loaded list box for box: the next event's card (cover, the
@@ -213,8 +217,8 @@ export function EventsScreen({
         >
           <LivePageHeader
             title={t("Events")}
-            back={{ label: "Back to runways", href: "/dashboard/live" }}
-            action={HOST}
+            back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
+            action={<HostAction />}
           />
           <YourEvents
             host={canHost}
@@ -354,7 +358,7 @@ export function EventsScreen({
               {selectedId ? (
                 <ItemTitleRow
                   title={t("Event")}
-                  back={{ label: "Back to events", href: EVENTS_HOME }}
+                  back={{ label: N_("Back to events"), href: EVENTS_HOME }}
                   phone="hidden"
                 />
               ) : null}

@@ -34,6 +34,7 @@ import {
   SPLIT_LIST,
 } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -53,8 +54,8 @@ function filtersOf(
     ...new Set((weeks ?? []).map((w) => w.country).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b));
   return [
-    { key: "all", label: "All" },
-    { key: "upcoming", label: "Upcoming" },
+    { key: "all", label: N_("All") },
+    { key: "upcoming", label: N_("Upcoming") },
     ...countries.map((country) => ({ key: { country }, label: country })),
   ];
 }
@@ -166,7 +167,7 @@ function WeekPane({
       {own ? (
         <ItemTitleRow
           title={t("Fashion Week")}
-          back={{ label: "Back to fashion weeks", href: HOME }}
+          back={{ label: N_("Back to fashion weeks"), href: HOME }}
         />
       ) : null}
       {state.status === "loading" ? <PaneSkeleton /> : null}
@@ -337,7 +338,7 @@ export function FashionWeeksScreen({
         >
           <LivePageHeader
             title={t("Fashion Weeks")}
-            back={{ label: "Back to runways", href: "/dashboard/live" }}
+            back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
           />
           {chips ? (
             <PageToolbar className="max-md:px-4">

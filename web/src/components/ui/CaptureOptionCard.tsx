@@ -6,6 +6,7 @@
 // upload-only, mode renamed webcam-upload → photo-upload).
 import clsx from "clsx";
 import { Camera, ChevronRight, PencilRuler } from "lucide-react";
+import { N_ } from "@/i18n/marker";
 
 export type CaptureOptionMode = "photo-upload" | "manual-entry";
 
@@ -27,12 +28,12 @@ export interface CaptureOptionCardProps {
 const OPTION_COPY: Record<CaptureOptionMode, { title: string; body: string }> =
   {
     "photo-upload": {
-      title: "Upload photos",
-      body: "Two photos — we measure automatically",
+      title: N_("Upload photos"),
+      body: N_("Two photos — we measure automatically"),
     },
     "manual-entry": {
-      title: "Enter manually",
-      body: "Tape-measure your key metrics",
+      title: N_("Enter manually"),
+      body: N_("Tape-measure your key metrics"),
     },
   };
 

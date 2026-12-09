@@ -21,6 +21,7 @@ import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Avatar } from "@/components/ui/Avatar";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 interface PhoneTab {
   key: string;
@@ -30,16 +31,26 @@ interface PhoneTab {
 }
 
 const TABS: PhoneTab[] = [
-  { key: "home", label: "Home", href: "/dashboard", icon: Home },
+  { key: "home", label: N_("Home"), href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Discover",
+    label: N_("Discover"),
     href: "/dashboard/explore",
     icon: Compass,
   },
-  { key: "measure", label: "Measure", href: "/dashboard/measure", icon: Ruler },
-  { key: "reels", label: "Reels", href: "/dashboard/reels", icon: SquarePlay },
-  { key: "profile", label: "You", href: "/dashboard/profile", icon: null },
+  {
+    key: "measure",
+    label: N_("Measure"),
+    href: "/dashboard/measure",
+    icon: Ruler,
+  },
+  {
+    key: "reels",
+    label: N_("Reels"),
+    href: "/dashboard/reels",
+    icon: SquarePlay,
+  },
+  { key: "profile", label: N_("You"), href: "/dashboard/profile", icon: null },
 ];
 
 export function PhoneTabBar({

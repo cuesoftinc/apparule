@@ -16,17 +16,18 @@ import {
 import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const PROFILE_TABS: {
   key: ProfileTab;
   label: string;
   icon: LucideIcon;
 }[] = [
-  { key: "looks", label: "Looks", icon: Shirt },
-  { key: "reels", label: "Reels", icon: Play },
-  { key: "reposts", label: "Reposts", icon: Repeat2 },
-  { key: "tagged", label: "Tagged", icon: User },
-  { key: "shop", label: "Shop", icon: ShoppingBag },
+  { key: "looks", label: N_("Looks"), icon: Shirt },
+  { key: "reels", label: N_("Reels"), icon: Play },
+  { key: "reposts", label: N_("Reposts"), icon: Repeat2 },
+  { key: "tagged", label: N_("Tagged"), icon: User },
+  { key: "shop", label: N_("Shop"), icon: ShoppingBag },
 ];
 
 export interface ProfileTabsProps {

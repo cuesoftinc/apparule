@@ -43,9 +43,10 @@ import {
   useHearts,
 } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const RUNWAYS = "/dashboard/live";
-const BACK = { label: "Back to runways", href: RUNWAYS };
+const BACK = { label: N_("Back to runways"), href: RUNWAYS };
 
 function useLeave() {
   const router = useRouter();

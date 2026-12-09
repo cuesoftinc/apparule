@@ -111,7 +111,9 @@ export function BudgetStep() {
               update({ budgetText: e.target.value.replace(/[^\d.,]/g, "") });
             }}
             error={budgetError}
-            hint={`Minimum ${formatAmountPlain(minMinor, draft.currency)}`}
+            hint={t("Minimum {amountPlain}", {
+              amountPlain: formatAmountPlain(minMinor, draft.currency),
+            })}
           />
         ) : null}
         <div className="mt-2 grid grid-cols-2 gap-x-1 md:gap-x-6">

@@ -19,7 +19,6 @@ api/segmentation/benchmark/synth/*
 api/segmentation/tests_anny
 api/segmentation/requirements-benchmark.txt
 api/segmentation/tests_body3d
-api/segmentation/body3d
 api/segmentation/requirements-body3d.txt
 api/segmentation/**/__pycache__
 api/segmentation/.pytest_cache

@@ -181,6 +181,12 @@ func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.
 	if o.PostThumbKey != "" {
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
 	}
+	if o.Status == "shipped" {
+		if start := ReleaseClockStart(o.ShippedAt, o.CarrierDeliveredAt); start != nil {
+			at := start.Add(AutoReleaseAfter)
+			o.AutoReleaseAt = &at
+		}
+	}
 	return &o.Order
 }
 

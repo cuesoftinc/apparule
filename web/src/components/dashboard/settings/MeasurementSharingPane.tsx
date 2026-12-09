@@ -17,6 +17,7 @@ import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 function nameOf(share: MeasurementShare): string {
   return share.display_name.trim() || `@${share.username}`;
@@ -37,7 +38,10 @@ export function MeasurementSharingPane() {
       await work();
       showToast({ kind: "success", message: ok });
     } catch {
-      showToast({ kind: "error", message: "Couldn’t save that — try again" });
+      showToast({
+        kind: "error",
+        message: N_("Couldn’t save that — try again"),
+      });
     } finally {
       setBusy(null);
     }
@@ -51,7 +55,7 @@ export function MeasurementSharingPane() {
     try {
       await data.shareWith(name);
       setDesigner("");
-      showToast({ kind: "success", message: "Shared with the designer" });
+      showToast({ kind: "success", message: N_("Shared with the designer") });
     } catch (e) {
       setFormError(
         e instanceof ApiError && e.code === "minor_cannot_share"

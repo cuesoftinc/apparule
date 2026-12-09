@@ -17,6 +17,7 @@ import { useEvents } from "@/controllers/use-events";
 import { inputToMinor } from "@/lib/format";
 import type { ModelBooking } from "@/models/entities/modelling";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const NO_EVENT = "none";
 const FIELD =
@@ -149,7 +150,7 @@ export function BookingDialog({
                 value={eventId}
                 onValueChange={setEventId}
                 options={[
-                  { value: NO_EVENT, label: "No event" },
+                  { value: NO_EVENT, label: N_("No event") },
                   ...mine.map((e) => ({ value: e.id, label: e.title })),
                 ]}
               />

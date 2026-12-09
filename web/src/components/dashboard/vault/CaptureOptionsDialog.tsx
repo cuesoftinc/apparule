@@ -13,6 +13,7 @@ import { useCapability } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type CaptureMode = "photo-upload" | "manual-entry";
 
@@ -25,14 +26,14 @@ const OPTIONS: {
 }[] = [
   {
     mode: "photo-upload",
-    title: "Upload Two Photos",
-    detail: "A front and a side photo, checked before we measure",
+    title: N_("Upload Two Photos"),
+    detail: N_("A front and a side photo, checked before we measure"),
     icon: ImageUp,
   },
   {
     mode: "manual-entry",
-    title: "Enter Manually",
-    detail: "Type your measurements with a tape measure",
+    title: N_("Enter Manually"),
+    detail: N_("Type your measurements with a tape measure"),
     icon: Ruler,
   },
 ];

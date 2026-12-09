@@ -12,6 +12,7 @@ import { formatMoney, moneyOptionsFor } from "@/lib/format";
 import { Bone, DesignerOnlyState, PaneError, PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
 
@@ -27,7 +28,11 @@ function EntrySubline(entry: EarningsEntry): string {
   if (entry.kind === "payout" && entry.provider_ref) {
     return `${date} · Paystack ${entry.provider_ref.replace(/^PSTK-TRF-/, "PSK-")}`;
   }
-  return `${date} · Order ${entry.order_number.replace(/^#/, "")}`;
+  const order = `Order ${entry.order_number.replace(/^#/, "")}`;
+  if (entry.kind === "escrow_held" && entry.release_at) {
+    return `Releases ${DAY.format(new Date(entry.release_at))} · ${order}`;
+  }
+  return `${date} · ${order}`;
 }
 
 function TransactionLine({
@@ -43,8 +48,12 @@ function TransactionLine({
     (entry.kind === "fee_line"
       ? "Apparule fee 10%"
       : entry.kind === "escrow_held"
-        ? "Held in escrow"
-        : "Payout");
+        ? "Held until delivery"
+        : entry.kind === "escrow_frozen"
+          ? "Frozen during a dispute"
+          : entry.kind === "refund"
+            ? "Refund to the shopper"
+            : "Payout");
   const body = (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-text/5 text-text-2">
@@ -178,10 +187,10 @@ export function EarningsPane() {
     >
       {
         {
-          none: "Stripe Payouts Not Set Up",
-          pending: "Stripe Payouts Pending",
-          needs_info: "Stripe Needs More Information",
-          active: "Stripe Payouts Active",
+          none: N_("Stripe Payouts Not Set Up"),
+          pending: N_("Stripe Payouts Pending"),
+          needs_info: N_("Stripe Needs More Information"),
+          active: N_("Stripe Payouts Active"),
         }[connectState]
       }
     </span>
@@ -216,7 +225,9 @@ export function EarningsPane() {
       ) : errorCode === "designer_profile_required" ? (
         <DesignerOnlyState
           icon={BarChart3}
-          line="Earnings are for designer profiles. Become a designer to start earning."
+          line={t(
+            "Earnings are for designer profiles. Become a designer to start earning.",
+          )}
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : error || !earnings ? (
@@ -248,7 +259,7 @@ export function EarningsPane() {
               data-testid="balance-card"
               className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
             >
-              <span className="text-caption text-text-2">{t("Released")}</span>
+              <span className="text-caption text-text-2">{t("Available")}</span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.balance_cents, earnings.currency, money)}
               </span>
@@ -257,14 +268,28 @@ export function EarningsPane() {
               data-testid="pending-card"
               className="flex flex-col md:rounded-card md:border md:border-border md:p-5"
             >
-              <span className="text-caption text-text-2">
-                {t("Held in Escrow")}
-              </span>
+              <span className="text-caption text-text-2">{t("Pending")}</span>
               <span className="tnum font-display text-title font-bold text-text">
                 {formatMoney(earnings.pending_cents, earnings.currency, money)}
               </span>
+              <span className="text-micro text-text-2">
+                {t("Held until the shopper receives the order")}
+              </span>
             </div>
           </div>
+          {(earnings.frozen_cents ?? 0) > 0 ? (
+            <p
+              data-testid="frozen-note"
+              className="px-3 text-body text-text-2 md:px-0"
+            >
+              {formatMoney(
+                earnings.frozen_cents ?? 0,
+                earnings.currency,
+                money,
+              )}{" "}
+              {t("is frozen while support settles a dispute.")}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             {chip}
             {viaStripe ? (

@@ -27,6 +27,7 @@ import { SpendBar } from "./SpendBar";
 import { weekChart } from "./ad-report";
 import { formatReach, placementSummary } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -95,9 +96,9 @@ function audienceSummary(c: AdCampaign): string {
 function statsFor(report: AdReport | null) {
   const totals = report?.totals;
   return [
-    { label: "Reached", value: formatReach(totals?.reach ?? 0) },
-    { label: "Clicks", value: formatCount(totals?.clicks ?? 0) },
-    { label: "Saves", value: formatCount(totals?.saves ?? 0) },
+    { label: N_("Reached"), value: formatReach(totals?.reach ?? 0) },
+    { label: N_("Clicks"), value: formatCount(totals?.clicks ?? 0) },
+    { label: N_("Saves"), value: formatCount(totals?.saves ?? 0) },
   ];
 }
 
@@ -120,7 +121,7 @@ export function CampaignDetailPane({
     <AdsPageHeader
       title={t("Campaign Detail")}
       backHref={ADS_HOME}
-      backLabel="Back to campaigns"
+      backLabel={t("Back to campaigns")}
       action={action}
       headingLevel={2}
       hideBackFrom="split"

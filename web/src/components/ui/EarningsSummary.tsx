@@ -8,6 +8,7 @@ import { CreditCard, Info, ShieldCheck } from "lucide-react";
 import type { Earnings, EarningsEntry } from "@/models";
 import { formatAgo, formatMoney, type MoneyOptions } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface EarningsSummaryProps extends MoneyOptions {
   earnings: Earnings;
@@ -52,9 +53,11 @@ export function EarningsSummary({
 // Figma masters (97:1281): card glyph for payouts, shield for escrow,
 // info for the fee line.
 const KIND_META = {
-  payout: { icon: CreditCard, label: "Payout" },
-  escrow_held: { icon: ShieldCheck, label: "Escrow held" },
-  fee_line: { icon: Info, label: "Platform fee (10%)" },
+  payout: { icon: CreditCard, label: N_("Payout") },
+  escrow_held: { icon: ShieldCheck, label: N_("Escrow held") },
+  fee_line: { icon: Info, label: N_("Platform fee (10%)") },
+  escrow_frozen: { icon: ShieldCheck, label: N_("Frozen during a dispute") },
+  refund: { icon: Info, label: N_("Refund to the shopper") },
 } as const;
 
 export interface TransactionRowProps extends MoneyOptions {

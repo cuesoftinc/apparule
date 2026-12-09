@@ -5,14 +5,17 @@
 // way a screen asks for a string; without a provider it answers in English.
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { setActiveLocale } from "./active";
+import { setRenderTranslator } from "./marker";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
@@ -108,6 +111,10 @@ export function I18nProvider({
   const [picked, setPicked] = useState<Locale | null>(initialPicked);
   const [locale, setLocaleState] = useState<Locale>(initial);
   const [messages, setMessages] = useState<Messages>(ENGLISH);
+  // A screen that shows a marked constant (N_) without asking for `t` would
+  // keep its old text when the language changes, so the tree starts afresh.
+  const [epoch, setEpoch] = useState(0);
+  const shown = useRef<Messages>(ENGLISH);
 
   // A pick kept on this device wins over the server's guess; with none, the
   // browser's own language list decides.
@@ -123,7 +130,12 @@ export function I18nProvider({
     setActiveLocale(locale);
     document.documentElement.lang = locale;
     document.documentElement.dir = dirOf(locale);
-    void loadMessages(locale).then((loaded) => alive && setMessages(loaded));
+    void loadMessages(locale).then((loaded) => {
+      if (!alive || loaded === shown.current) return;
+      shown.current = loaded;
+      setMessages(loaded);
+      setEpoch((n) => n + 1);
+    });
     return () => {
       alive = false;
     };
@@ -145,5 +157,10 @@ export function I18nProvider({
     }),
     [locale, messages, picked, setLocale],
   );
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  setRenderTranslator(value.t);
+  return (
+    <Context.Provider value={value}>
+      <Fragment key={epoch}>{children}</Fragment>
+    </Context.Provider>
+  );
 }

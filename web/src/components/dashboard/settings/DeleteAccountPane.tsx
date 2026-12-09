@@ -202,7 +202,7 @@ export function DeleteAccountView({
           <LineField
             label={t("Confirmation")}
             helper={
-              failed ? undefined : "You have 30 days to change your mind."
+              failed ? undefined : t("You have 30 days to change your mind.")
             }
             error={
               failed ? "Couldn't delete your account. Try again." : undefined

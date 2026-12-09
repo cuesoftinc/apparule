@@ -29,12 +29,12 @@ type BodyMesher interface {
 }
 
 const (
-	bodyModelVersion = 1
+	bodyModelVersion = 2
 	bodyModelTTL     = time.Hour
 	bodyMeshTimeout  = 150 * time.Second
 	bodyScan         = 20
 	// bodyFitsDay caps the fits one account starts a day; bodyCallsMin the reads of the body a minute; bodyFitsAtOnce the fits that run at once.
-	bodyFitsDay    = 10
+	bodyFitsDay    = 40
 	bodyCallsMin   = 30
 	bodyFitsAtOnce = 2
 )
@@ -77,30 +77,40 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "body_mesh", Max: bodyCallsMin, Window: time.Minute}); err != nil {
 		return nil, err
 	}
-	var sessions []*repository.SessionRow
+	var (
+		sessions []*repository.SessionRow
+		template *string
+		row      repository.BodyLookRow
+	)
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
+		if template, row, err = repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID); err != nil {
+			return err
+		}
 		sessions, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	for _, row := range sessions {
-		girths, ok := bodyGirthsOf(row)
+	for _, sess := range sessions {
+		girths, ok := bodyGirthsOf(sess)
 		if !ok {
 			continue
 		}
-		height := math.Round(*row.InputHeightCM*10) / 10
-		key := bodyKey(height, girths)
-		url, err := s.bodyURL(ctx, p, key, height, girths)
+		sex := bodySexOf(template, sess.Template)
+		look := bodyLookOf(sex, row)
+		height := math.Round(*sess.InputHeightCM*10) / 10
+		key := bodyKey(height, girths) + "-" + lookKey(sex, look)
+		url, err := s.bodyURL(ctx, p, key, height, girths, sex, look)
 		if err != nil {
 			return nil, err
 		}
-		at := row.CreatedAt
-		return &model.BodyModel{Status: "ready", ModelURL: url, Key: key, SessionID: row.ID, MeasuredAt: &at}, nil
+		at := sess.CreatedAt
+		return &model.BodyModel{Status: "ready", ModelURL: url, Key: key, SessionID: sess.ID, MeasuredAt: &at, Sex: sex, Look: look}, nil
 	}
-	return &model.BodyModel{Status: "no_measurements"}, nil
+	sex := bodySexOf(template, nil)
+	return &model.BodyModel{Status: "no_measurements", Sex: sex, Look: bodyLookOf(sex, row)}, nil
 }
 
 func bodyGirthsOf(row *repository.SessionRow) (map[string]float64, bool) {
@@ -132,8 +142,33 @@ func bodyKey(height float64, girths map[string]float64) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// bodyURL signs the measurement set's glb, fitting and storing it first when this set has none.
-func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height float64, girths map[string]float64) (string, error) {
+// lookKey names the sex and look a body is built with; a body's key is its measurement set's key, a dash and this.
+func lookKey(sex string, look model.BodyLook) string {
+	sum := sha256.Sum256([]byte(strings.Join([]string{sex, look.Hair, look.HairColour, look.SkinTone}, "|")))
+	return hex.EncodeToString(sum[:6])
+}
+
+// dropOtherLooks deletes the meshes of the same measurement set built with another sex or look; the one just stored stays.
+func (s *Services) dropOtherLooks(ctx context.Context, p *Principal, key string) {
+	set, _, _ := strings.Cut(key, "-")
+	list, err := s.Store.List(ctx, BodyPrefix(s.Store, p.SelfCustomerID)+set+"-")
+	if err != nil {
+		slog.Warn("body mesh list failed", "error", err)
+		return
+	}
+	keep := bodyObject(s.Store, p.SelfCustomerID, key)
+	for _, o := range list {
+		if o.Key == keep {
+			continue
+		}
+		if err := s.Store.Delete(ctx, o.Key); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.Warn("body mesh delete failed", "error", err)
+		}
+	}
+}
+
+// bodyURL signs the build's glb, fitting and storing it first when it has none.
+func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height float64, girths map[string]float64, sex string, look model.BodyLook) (string, error) {
 	object := bodyObject(s.Store, p.SelfCustomerID, key)
 	have, err := s.bodyExists(ctx, object)
 	if err != nil {
@@ -155,12 +190,16 @@ func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height
 			}
 			fit, cancel := context.WithTimeout(context.WithoutCancel(ctx), bodyMeshTimeout)
 			defer cancel()
-			request, _ := json.Marshal(map[string]any{"height_cm": height, "measurements": girths})
+			request, _ := json.Marshal(map[string]any{"height_cm": height, "measurements": girths, "sex": sex, "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone})
 			glb, err := s.Mesher.BodyMesh(fit, request)
 			if err != nil {
 				return nil, err
 			}
-			return nil, s.Store.Put(fit, object, glb, "model/gltf-binary")
+			if err := s.Store.Put(fit, object, glb, "model/gltf-binary"); err != nil {
+				return nil, err
+			}
+			s.dropOtherLooks(fit, p, key)
+			return nil, nil
 		})
 		var apiErr *Error
 		if errors.As(err, &apiErr) {
@@ -173,19 +212,26 @@ func (s *Services) bodyURL(ctx context.Context, p *Principal, key string, height
 	return s.Store.SignedURL(ctx, object, bodyModelTTL)
 }
 
-// dropBodyMesh deletes the mesh of a deleted session's measurement set unless a session left to the customer still builds the same body.
+// dropBodyMesh deletes the meshes of a deleted session's measurement set unless a session left to the customer still builds the same body.
 func (s *Services) dropBodyMesh(ctx context.Context, p *Principal, gone *repository.SessionRow, left []*repository.SessionRow) {
 	girths, ok := bodyGirthsOf(gone)
 	if !ok {
 		return
 	}
-	key := bodyKey(math.Round(*gone.InputHeightCM*10)/10, girths)
+	set := bodyKey(math.Round(*gone.InputHeightCM*10)/10, girths)
 	for _, r := range left {
-		if g, ok := bodyGirthsOf(r); ok && bodyKey(math.Round(*r.InputHeightCM*10)/10, g) == key {
+		if g, ok := bodyGirthsOf(r); ok && bodyKey(math.Round(*r.InputHeightCM*10)/10, g) == set {
 			return
 		}
 	}
-	if err := s.Store.Delete(ctx, bodyObject(s.Store, p.SelfCustomerID, key)); err != nil && !errors.Is(err, storage.ErrMissing) {
-		slog.Warn("body mesh delete failed", "error", err)
+	list, err := s.Store.List(ctx, BodyPrefix(s.Store, p.SelfCustomerID)+set+"-")
+	if err != nil {
+		slog.Warn("body mesh list failed", "error", err)
+		return
+	}
+	for _, o := range list {
+		if err := s.Store.Delete(ctx, o.Key); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.Warn("body mesh delete failed", "error", err)
+		}
 	}
 }

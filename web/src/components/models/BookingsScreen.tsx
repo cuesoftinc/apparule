@@ -28,6 +28,7 @@ import { formatMoney } from "@/lib/format";
 import type { BookingSide, ModelBooking } from "@/models/entities/modelling";
 import { BookingStatePill, modelHref } from "./model-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export function bookingDates(b: Pick<ModelBooking, "starts_on" | "ends_on">) {
   return b.starts_on === b.ends_on
@@ -163,7 +164,7 @@ export function BookingsScreen() {
       <PageHeader
         title={t("Bookings")}
         back={{
-          label: "Back to Models",
+          label: N_("Back to Models"),
           onBack: () => router.push("/dashboard/models"),
         }}
       />
@@ -222,10 +223,10 @@ export function BookingsScreen() {
                 title={t("No bookings yet")}
                 line={
                   side === "model"
-                    ? "Requests from designers and organisers show up here."
-                    : "Book a model from their portfolio."
+                    ? t("Requests from designers and organisers show up here.")
+                    : t("Book a model from their portfolio.")
                 }
-                ctaLabel={side === "model" ? undefined : "Find Models"}
+                ctaLabel={side === "model" ? undefined : t("Find Models")}
                 onCta={
                   side === "model"
                     ? undefined

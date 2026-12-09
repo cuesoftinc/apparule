@@ -19,6 +19,7 @@ import { BrandWordmark } from "./BrandWordmark";
 import { Button } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface MarketingNavLink {
   label: string;
@@ -45,9 +46,9 @@ export interface MarketingNavProps {
 }
 
 const DEFAULT_LINKS: MarketingNavLink[] = [
-  { label: "Features", href: "#product" },
-  { label: "For designers", href: "#designers" },
-  { label: "Docs", href: "https://cuesoft.gitbook.io/apparule" },
+  { label: N_("Features"), href: "#product" },
+  { label: N_("For designers"), href: "#designers" },
+  { label: N_("Docs"), href: "https://cuesoft.gitbook.io/apparule" },
 ];
 
 // Shared badge contents (icon + star glyph + live count) — desktop wraps

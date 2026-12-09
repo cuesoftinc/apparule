@@ -21,30 +21,33 @@ import { SectionHead, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const GROUPS: {
   title: string;
   rows: { key: keyof NotificationPrefs; title: string; icon: LucideIcon }[];
 }[] = [
   {
-    title: "Activity",
+    title: N_("Activity"),
     rows: [
-      { key: "likes", title: "Likes", icon: Heart },
-      { key: "comments", title: "Comments", icon: MessageSquare },
-      { key: "new_followers", title: "New Followers", icon: Users },
-      { key: "messages", title: "Messages", icon: Send },
+      { key: "likes", title: N_("Likes"), icon: Heart },
+      { key: "comments", title: N_("Comments"), icon: MessageSquare },
+      { key: "new_followers", title: N_("New Followers"), icon: Users },
+      { key: "messages", title: N_("Messages"), icon: Send },
     ],
   },
   {
-    title: "Live and Events",
+    title: N_("Live and Events"),
     rows: [
-      { key: "live_started", title: "Live Started", icon: Radio },
-      { key: "event_reminders", title: "Event Reminders", icon: Calendar },
+      { key: "live_started", title: N_("Live Started"), icon: Radio },
+      { key: "event_reminders", title: N_("Event Reminders"), icon: Calendar },
     ],
   },
   {
-    title: "Offers",
-    rows: [{ key: "ads_and_offers", title: "Ads and Offers", icon: Megaphone }],
+    title: N_("Offers"),
+    rows: [
+      { key: "ads_and_offers", title: N_("Ads and Offers"), icon: Megaphone },
+    ],
   },
 ];
 
@@ -90,7 +93,7 @@ export function NotificationsPane() {
                         setPref(key, checked).catch(() =>
                           showToast({
                             kind: "error",
-                            message: "Couldn't save the preference",
+                            message: N_("Couldn't save the preference"),
                           }),
                         )
                       }

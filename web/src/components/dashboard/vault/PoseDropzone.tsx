@@ -9,14 +9,15 @@ import { CircleAlert, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const IMAGE_RULE = "Use a JPEG, PNG or WebP under 10 MB";
 
 const LABEL: Record<CapturePose, string> = {
-  front: "Front Photo",
-  side: "Side Photo",
+  front: N_("Front Photo"),
+  side: N_("Side Photo"),
 };
 
 /** A file the tile accepts: JPEG, PNG or WebP, at most 10 MB. */

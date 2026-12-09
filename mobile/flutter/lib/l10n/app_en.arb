@@ -1474,7 +1474,7 @@
   "settingsThemeSystem": "System",
   "settingsThemeLight": "Light",
   "settingsThemeDark": "Dark",
-  "settingsLanguageDevice": "Device Language",
+  "settingsLanguageEnglish": "English",
   "settingsNotificationsRow": "Notifications",
   "settingsNotificationsRowMeta": "Push and email alerts",
   "settingsPrivacyRow": "Privacy and Consent",
@@ -1671,7 +1671,16 @@
     "description": "The C13 KYC-lapse banner (canvas 205:6614 verbatim): posts stop accepting requests, payouts queue until re-verification."
   },
   "kycLapsedReverify": "Re-Verify",
-  "earningsExplainer": "Balance is released payouts. Pending is escrow held on open orders — it releases when delivery is confirmed.",
+  "earningsExplainer": "Available is released payouts. Pending is held until the shopper receives the order — it releases when they confirm, or 14 days after shipping.",
+  "earningsFrozenNote": "{amount} is frozen while support settles a dispute.",
+  "@earningsFrozenNote": {
+    "description": "Under the earnings cards while money is held on a disputed order.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "@earningsExplainer": {
     "description": "Web EarningsView explainer, verbatim."
   },
@@ -2895,11 +2904,11 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
-  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you. The payment stays held until they decide.",
   "padNoticeRefundedTitle": "Refund issued",
   "padNoticeRefundedBody": "Your payment was returned to you.",
   "padNoticeCancelledTitle": "Request cancelled",
@@ -2910,10 +2919,10 @@
   "padNoticeDQuotedTitle": "Quote sent",
   "padNoticeDQuotedBody": "Waiting for the customer to pay.",
   "padNoticeDPaidTitle": "Payment held",
-  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -2962,7 +2971,7 @@
       }
     }
   },
-  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "padNoticePaidBody": "Your payment is held until you receive your order. {name} will start your outfit soon.",
   "@padNoticePaidBody": {
     "placeholders": {
       "name": {
@@ -2970,7 +2979,7 @@
       }
     }
   },
-  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "padNoticeInProgressBody": "Your payment is held until you receive your order. {name} is making your outfit.",
   "@padNoticeInProgressBody": {
     "placeholders": {
       "name": {
@@ -3391,6 +3400,79 @@
   "reportNounConversation": "conversation",
   "reportSheetTitleAd": "Report Ad",
   "reportNounAd": "ad",
+  "reportSheetTitleReview": "Report Review",
+  "reportNounReview": "review",
+  "reviewsTitle": "Reviews",
+  "reviewsCount": "{count, plural, =0{No Reviews Yet} =1{1 Review} other{{count} Reviews}}",
+  "@reviewsCount": {
+    "description": "The reviews row on a profile or a look, and the summary under the average.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsEmpty": "No reviews yet. They appear after an order is delivered.",
+  "reviewsLoadFailed": "Couldn’t load reviews",
+  "reviewsRetry": "Try Again",
+  "reviewByYou": "You",
+  "reviewReplyFrom": "Reply from {name}",
+  "@reviewReplyFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewReply": "Reply",
+  "reviewReport": "Report",
+  "reviewPhotoLabel": "Photo from the review",
+  "reviewStarsLabel": "{rating} out of 5 stars",
+  "@reviewStarsLabel": {
+    "placeholders": {
+      "rating": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewRateOrder": "Rate This Order",
+  "reviewYourReview": "Your Review",
+  "reviewFormIntro": "How was your order from {name}? You can review it once.",
+  "@reviewFormIntro": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewStarPrompt": "Tap a star to rate",
+  "reviewStarWord1": "Poor",
+  "reviewStarWord2": "Fair",
+  "reviewStarWord3": "Good",
+  "reviewStarWord4": "Very Good",
+  "reviewStarWord5": "Excellent",
+  "reviewTextLabel": "Your review",
+  "reviewTextHint": "Tell others about the fit, the fabric and the finish",
+  "reviewPhotos": "Photos (optional, up to {count})",
+  "@reviewPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewAddPhoto": "Add a photo",
+  "reviewRemovePhoto": "Remove photo",
+  "reviewSend": "Send Review",
+  "reviewSendFailed": "Couldn’t send your review — try again.",
+  "reviewThanks": "Thanks for your review.",
+  "reviewReplyTitle": "Reply to Review",
+  "reviewReplyIntro": "You can reply once, and it shows under the review.",
+  "reviewReplyLabel": "Your reply",
+  "reviewReplyHint": "Thank them or answer what they said",
+  "reviewReplySend": "Send Reply",
+  "reviewReplyFailed": "Couldn’t send the reply — try again.",
+  "reviewRating": "Rating",
   "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
   "@reportSheetIntro": {
     "description": "Report Sheet lead line (Figma 530:16120).",
@@ -4392,187 +4474,6 @@
       }
     }
   },
-  "rolesPressTitle": "Press",
-  "rolesPressMeta": "Accreditation, press kits and early replays",
-  "rolesPressOn": "Press account on",
-  "rolesBuyerTitle": "Buyer",
-  "rolesBuyerMeta": "Wholesale inquiries and line sheets",
-  "rolesBuyerOn": "Buyer account on",
-  "rolesAdultOnly": "For accounts aged 18 and over",
-  "verificationSection": "Verification",
-  "verificationUnverified": "Not verified",
-  "verificationPending": "Waiting for staff",
-  "verificationVerified": "Verified",
-  "verificationRejected": "Not approved",
-  "verificationEvidenceUrl": "Link to Your Work",
-  "verificationNote": "Note for Staff",
-  "verificationRequest": "Request Verification",
-  "verificationSentToast": "Verification requested",
-  "verificationRequestFailed": "Couldn’t send the request — try again.",
-  "pressTitle": "Press Account",
-  "pressIntro": "Tell us about your outlet. Staff check it, and a badge shows once you are verified.",
-  "pressOutlet": "Outlet",
-  "pressOutletUrl": "Outlet Website",
-  "pressJobTitle": "Your Role",
-  "pressCountry": "Country",
-  "pressBio": "About You",
-  "pressSave": "Save",
-  "pressSavedToast": "Press details saved",
-  "pressSaveFailed": "Couldn’t save your press details — try again.",
-  "pressOutletRequired": "Enter your outlet",
-  "pressPassesSection": "Press Passes",
-  "pressPassesEmpty": "You have not asked for a pass yet",
-  "pressPassCode": "Pass {code}",
-  "@pressPassCode": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "pressLoadFailedTitle": "Couldn’t load this page",
-  "pressEarlyAccess": "Early Access Replays",
-  "pressEarlyAccessMeta": "Watch replays before they open to everyone",
-  "pressLeave": "Turn Off Press Account",
-  "accreditationRequested": "Requested",
-  "accreditationApproved": "Approved",
-  "accreditationDeclined": "Declined",
-  "accreditationWithdrawn": "Withdrawn",
-  "pressReplaysTitle": "Early Access Replays",
-  "pressReplaysEmpty": "No replays are held for press right now",
-  "pressReplaysLocked": "Early access opens once staff verify your press account",
-  "pressKitTitle": "Press Kit",
-  "pressKitSettingsMeta": "Biography, images and contacts for journalists",
-  "pressKitEmpty": "There is no press kit yet",
-  "pressKitBio": "Biography",
-  "pressKitContactName": "Contact Name",
-  "pressKitContactEmail": "Contact Email",
-  "pressKitContactPhone": "Contact Phone",
-  "pressKitPublished": "Show Press Kit",
-  "pressKitPublishedMeta": "Visitors see the biography and images; contacts show to verified press only",
-  "pressKitContactHeld": "Contacts show to verified press",
-  "pressKitImages": "Approved Images",
-  "pressKitImagesEmpty": "No approved images",
-  "pressKitImage": "Image",
-  "pressKitRemoveImage": "Tap to remove",
-  "pressKitSavedToast": "Press kit saved",
-  "pressKitSaveFailed": "Couldn’t save the press kit — try again.",
-  "pressEventTools": "Press",
-  "pressRequestPass": "Request Press Pass",
-  "pressRequestNote": "Note for the Organiser",
-  "pressRequestSend": "Send Request",
-  "pressRequestSent": "Request sent",
-  "pressRequestFailed": "Couldn’t send the request — try again.",
-  "pressAccreditationsTitle": "Press Accreditation",
-  "pressAccreditationsEmpty": "No requests yet",
-  "pressApprove": "Approve",
-  "pressDecline": "Decline",
-  "buyerTitle": "Buyer Account",
-  "buyerIntro": "Tell designers about your store. Staff check it, and prices show once you are verified.",
-  "buyerStoreName": "Store Name",
-  "buyerStoreNameRequired": "Enter your store name",
-  "buyerStoreType": "Store Type",
-  "buyerTypeRetail": "Retail Buyer",
-  "buyerTypeBoutique": "Boutique",
-  "buyerCity": "City",
-  "buyerCountry": "Country",
-  "buyerWebsite": "Website",
-  "buyerAbout": "About the Store",
-  "buyerSavedToast": "Store details saved",
-  "buyerSaveFailed": "Couldn’t save your store details — try again.",
-  "buyerLoadFailedTitle": "Couldn’t load this page",
-  "buyerInquiriesMeta": "Your line sheet requests",
-  "buyerLeave": "Turn Off Buyer Account",
-  "wholesaleTitle": "Wholesale",
-  "wholesaleNeedsBuyer": "Turn on a buyer account to see wholesale collections",
-  "wholesaleClosed": "This designer does not offer wholesale",
-  "wholesaleMinOrder": "Minimum order: {units} pieces",
-  "@wholesaleMinOrder": {
-    "placeholders": {
-      "units": {
-        "type": "int"
-      }
-    }
-  },
-  "wholesaleLead": "Lead time: {days} days",
-  "@wholesaleLead": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "wholesaleMinValue": "Minimum order value: {amount}",
-  "@wholesaleMinValue": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "wholesaleAsk": "Ask for Line Sheet",
-  "wholesaleLooks": "Collection",
-  "wholesaleLooksEmpty": "No looks are offered wholesale yet",
-  "wholesalePricesLocked": "Prices show once your buyer account is verified",
-  "wholesaleFromUnits": "From {units} pieces",
-  "@wholesaleFromUnits": {
-    "placeholders": {
-      "units": {
-        "type": "int"
-      }
-    }
-  },
-  "inquirySubject": "Subject",
-  "inquiryMessage": "Your Message",
-  "inquiryMessageHint": "Ask for minimums, pricing and lead time",
-  "inquirySend": "Send",
-  "inquirySentToast": "Inquiry sent",
-  "inquirySendFailed": "Couldn’t send this — try again.",
-  "inquiriesTitle": "Wholesale Inquiries",
-  "inquiriesEmpty": "No inquiries yet",
-  "inquiriesLoadFailedTitle": "Couldn’t load your inquiries",
-  "inquiryClosed": "Closed",
-  "inquiryClose": "Close",
-  "inquiryReplyHint": "Write a reply",
-  "inquiryQuote": "Add Quote",
-  "inquiryQuoteOff": "Remove Quote",
-  "inquiryQuoteUnits": "Minimum Pieces",
-  "inquiryQuotePrice": "Price per Piece",
-  "inquiryQuoteLead": "Lead Time (Days)",
-  "inquiryQuoteLine": "{units} pieces from {price} each, ready in {days} days",
-  "@inquiryQuoteLine": {
-    "placeholders": {
-      "units": {
-        "type": "int"
-      },
-      "price": {
-        "type": "String"
-      },
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "inquiryUnverifiedBuyer": "{store} is not verified yet",
-  "@inquiryUnverifiedBuyer": {
-    "placeholders": {
-      "store": {
-        "type": "String"
-      }
-    }
-  },
-  "wholesaleSettingsTitle": "Wholesale Settings",
-  "wholesaleSettingsMeta": "What buyers see of your collection",
-  "wholesaleSettingsIntro": "Choose what buyers see. Prices show only to verified buyers.",
-  "wholesaleSettingsLoadFailed": "Couldn’t load your wholesale settings",
-  "wholesaleSettingsInvalid": "Enter a whole number above zero",
-  "wholesaleSettingsSaveFailed": "Couldn’t save your wholesale settings — try again.",
-  "wholesaleEnabled": "Offer Wholesale",
-  "wholesaleEnabledMeta": "Buyers can see your terms and ask for a line sheet",
-  "wholesaleMinOrderField": "Minimum Pieces",
-  "wholesaleLeadField": "Lead Time (Days)",
-  "wholesaleTermsField": "Terms",
-  "wholesaleSavedToast": "Wholesale settings saved",
   "clientGuideStep1Body1": "How to take {name}’s body measurement accurately — two photos (front and side) plus their height is all it takes.",
   "@clientGuideStep1Body1": {
     "placeholders": {
@@ -4784,6 +4685,244 @@
     }
   },
   "clientGuideStep3Title": "Set the Phone Up",
+  "bodyLookHairstyle": "Hairstyle",
+  "bodyLookHairColour": "Hair Colour",
+  "bodyLookFabric": "Fabric",
+  "bodyLookSkinTone": "Skin Tone",
+  "bodyLookAskTone": "Pick the tone closest to yours, so your body looks like you.",
+  "bodyLookBuilding": "Building your body…",
+  "bodyLookSaveFailed": "Your look could not be saved. Try again.",
+  "bodyHairAfro": "Afro",
+  "bodyHairTwists": "Twists",
+  "bodyHairLocs": "Locs",
+  "bodyHairBraids": "Braids",
+  "bodyHairLowCut": "Low Cut",
+  "bodyHairFade": "Fade",
+  "bodyHairBald": "Bald",
+  "bodyHairStraight": "Straight",
+  "bodyHairWavy": "Wavy",
+  "bodyHairBob": "Bob",
+  "bodyHairSidePart": "Side Part",
+  "bodyHairCrop": "Crop",
+  "bodyHairHijab": "Hijab",
+  "bodyHairHeadWrap": "Head Wrap",
+  "bodyColourBlack": "Black",
+  "bodyColourDarkBrown": "Dark Brown",
+  "bodyColourBrown": "Brown",
+  "bodyColourAuburn": "Auburn",
+  "bodyColourBurgundy": "Burgundy",
+  "bodyColourBlonde": "Blonde",
+  "bodyColourGrey": "Grey",
+  "bodyColourWhite": "White",
+  "bodyColourIvory": "Ivory",
+  "bodyColourNavy": "Navy",
+  "bodyColourSage": "Sage",
+  "bodyColourTerracotta": "Terracotta",
+  "bodyColourDustyRose": "Dusty Rose",
+  "bodyToneVeryLight": "Very Light",
+  "bodyToneLight": "Light",
+  "bodyToneLightMedium": "Light Medium",
+  "bodyToneMedium": "Medium",
+  "bodyToneMediumDeep": "Medium Deep",
+  "bodyToneDeep": "Deep",
+  "bodyToneVeryDeep": "Very Deep",
+  "bodyToneEbony": "Ebony",
+  "bodyLookRowTitle": "Hair and Skin",
+  "bodyLookRowDetail": "{hair}, {tone}",
+  "@bodyLookRowDetail": {
+    "placeholders": {
+      "hair": {
+        "type": "String"
+      },
+      "tone": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyLookRowAsk": "Choose your skin tone",
+  "bodyLookSheetTitle": "Your Look",
+  "settingsLanguageDevice": "Device Language",
+  "rolesPressTitle": "Press",
+  "rolesPressMeta": "Accreditation, press kits and early replays",
+  "rolesPressOn": "Press account on",
+  "rolesBuyerTitle": "Buyer",
+  "rolesBuyerMeta": "Wholesale inquiries and line sheets",
+  "rolesBuyerOn": "Buyer account on",
+  "rolesAdultOnly": "For accounts aged 18 and over",
+  "verificationSection": "Verification",
+  "verificationUnverified": "Not verified",
+  "verificationPending": "Waiting for staff",
+  "verificationVerified": "Verified",
+  "verificationRejected": "Not approved",
+  "verificationEvidenceUrl": "Link to Your Work",
+  "verificationNote": "Note for Staff",
+  "verificationRequest": "Request Verification",
+  "verificationSentToast": "Verification requested",
+  "verificationRequestFailed": "Couldn’t send the request — try again.",
+  "pressTitle": "Press Account",
+  "pressIntro": "Tell us about your outlet. Staff check it, and a badge shows once you are verified.",
+  "pressOutlet": "Outlet",
+  "pressOutletUrl": "Outlet Website",
+  "pressJobTitle": "Your Role",
+  "pressCountry": "Country",
+  "pressBio": "About You",
+  "pressSave": "Save",
+  "pressSavedToast": "Press details saved",
+  "pressSaveFailed": "Couldn’t save your press details — try again.",
+  "pressOutletRequired": "Enter your outlet",
+  "pressPassesSection": "Press Passes",
+  "pressPassesEmpty": "You have not asked for a pass yet",
+  "pressPassCode": "Pass {code}",
+  "@pressPassCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pressLoadFailedTitle": "Couldn’t load this page",
+  "pressEarlyAccess": "Early Access Replays",
+  "pressEarlyAccessMeta": "Watch replays before they open to everyone",
+  "pressLeave": "Turn Off Press Account",
+  "accreditationRequested": "Requested",
+  "accreditationApproved": "Approved",
+  "accreditationDeclined": "Declined",
+  "accreditationWithdrawn": "Withdrawn",
+  "pressReplaysTitle": "Early Access Replays",
+  "pressReplaysEmpty": "No replays are held for press right now",
+  "pressReplaysLocked": "Early access opens once staff verify your press account",
+  "pressKitTitle": "Press Kit",
+  "pressKitSettingsMeta": "Biography, images and contacts for journalists",
+  "pressKitEmpty": "There is no press kit yet",
+  "pressKitBio": "Biography",
+  "pressKitContactName": "Contact Name",
+  "pressKitContactEmail": "Contact Email",
+  "pressKitContactPhone": "Contact Phone",
+  "pressKitPublished": "Show Press Kit",
+  "pressKitPublishedMeta": "Visitors see the biography and images; contacts show to verified press only",
+  "pressKitContactHeld": "Contacts show to verified press",
+  "pressKitImages": "Approved Images",
+  "pressKitImagesEmpty": "No approved images",
+  "pressKitImage": "Image",
+  "pressKitRemoveImage": "Tap to remove",
+  "pressKitSavedToast": "Press kit saved",
+  "pressKitSaveFailed": "Couldn’t save the press kit — try again.",
+  "pressEventTools": "Press",
+  "pressRequestPass": "Request Press Pass",
+  "pressRequestNote": "Note for the Organiser",
+  "pressRequestSend": "Send Request",
+  "pressRequestSent": "Request sent",
+  "pressRequestFailed": "Couldn’t send the request — try again.",
+  "pressAccreditationsTitle": "Press Accreditation",
+  "pressAccreditationsEmpty": "No requests yet",
+  "pressApprove": "Approve",
+  "pressDecline": "Decline",
+  "buyerTitle": "Buyer Account",
+  "buyerIntro": "Tell designers about your store. Staff check it, and prices show once you are verified.",
+  "buyerStoreName": "Store Name",
+  "buyerStoreNameRequired": "Enter your store name",
+  "buyerStoreType": "Store Type",
+  "buyerTypeRetail": "Retail Buyer",
+  "buyerTypeBoutique": "Boutique",
+  "buyerCity": "City",
+  "buyerCountry": "Country",
+  "buyerWebsite": "Website",
+  "buyerAbout": "About the Store",
+  "buyerSavedToast": "Store details saved",
+  "buyerSaveFailed": "Couldn’t save your store details — try again.",
+  "buyerLoadFailedTitle": "Couldn’t load this page",
+  "buyerInquiriesMeta": "Your line sheet requests",
+  "buyerLeave": "Turn Off Buyer Account",
+  "wholesaleTitle": "Wholesale",
+  "wholesaleNeedsBuyer": "Turn on a buyer account to see wholesale collections",
+  "wholesaleClosed": "This designer does not offer wholesale",
+  "wholesaleMinOrder": "Minimum order: {units} pieces",
+  "@wholesaleMinOrder": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleLead": "Lead time: {days} days",
+  "@wholesaleLead": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "wholesaleMinValue": "Minimum order value: {amount}",
+  "@wholesaleMinValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleAsk": "Ask for Line Sheet",
+  "wholesaleLooks": "Collection",
+  "wholesaleLooksEmpty": "No looks are offered wholesale yet",
+  "wholesalePricesLocked": "Prices show once your buyer account is verified",
+  "wholesaleFromUnits": "From {units} pieces",
+  "@wholesaleFromUnits": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      }
+    }
+  },
+  "inquirySubject": "Subject",
+  "inquiryMessage": "Your Message",
+  "inquiryMessageHint": "Ask for minimums, pricing and lead time",
+  "inquirySend": "Send",
+  "inquirySentToast": "Inquiry sent",
+  "inquirySendFailed": "Couldn’t send this — try again.",
+  "inquiriesTitle": "Wholesale Inquiries",
+  "inquiriesEmpty": "No inquiries yet",
+  "inquiriesLoadFailedTitle": "Couldn’t load your inquiries",
+  "inquiryClosed": "Closed",
+  "inquiryClose": "Close",
+  "inquiryReplyHint": "Write a reply",
+  "inquiryQuote": "Add Quote",
+  "inquiryQuoteOff": "Remove Quote",
+  "inquiryQuoteUnits": "Minimum Pieces",
+  "inquiryQuotePrice": "Price per Piece",
+  "inquiryQuoteLead": "Lead Time (Days)",
+  "inquiryQuoteLine": "{units} pieces from {price} each, ready in {days} days",
+  "@inquiryQuoteLine": {
+    "placeholders": {
+      "units": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inquiryUnverifiedBuyer": "{store} is not verified yet",
+  "@inquiryUnverifiedBuyer": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "wholesaleSettingsTitle": "Wholesale Settings",
+  "wholesaleSettingsMeta": "What buyers see of your collection",
+  "wholesaleSettingsIntro": "Choose what buyers see. Prices show only to verified buyers.",
+  "wholesaleSettingsLoadFailed": "Couldn’t load your wholesale settings",
+  "wholesaleSettingsInvalid": "Enter a whole number above zero",
+  "wholesaleSettingsSaveFailed": "Couldn’t save your wholesale settings — try again.",
+  "wholesaleEnabled": "Offer Wholesale",
+  "wholesaleEnabledMeta": "Buyers can see your terms and ask for a line sheet",
+  "wholesaleMinOrderField": "Minimum Pieces",
+  "wholesaleLeadField": "Lead Time (Days)",
+  "wholesaleTermsField": "Terms",
+  "wholesaleSavedToast": "Wholesale settings saved",
   "copy001": "Try on",
   "copy005": "Measurement Rings",
   "copy007": "Responding",

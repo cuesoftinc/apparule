@@ -16,6 +16,7 @@ import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const HOME = "/dashboard/events";
 
@@ -48,7 +49,7 @@ export function MyTicketsScreen() {
       >
         <LivePageHeader
           title={t("My Tickets")}
-          back={{ label: "Back to events", href: HOME }}
+          back={{ label: N_("Back to events"), href: HOME }}
         />
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (
@@ -114,7 +115,7 @@ export function MyTicketsScreen() {
                           void copyText(ticket.code);
                           showToast({
                             kind: "success",
-                            message: "Code copied",
+                            message: N_("Code copied"),
                           });
                         }}
                       >

@@ -21,6 +21,7 @@ import {
   formatMoneyExact,
 } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -48,9 +49,9 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
   }, [paid, id]);
 
   const page = {
-    title: "Campaign Payment",
+    title: N_("Campaign Payment"),
     backHref: `${ADS_HOME}/${id}/review`,
-    backLabel: "Back to the review",
+    backLabel: N_("Back to the review"),
   };
 
   if (state.status === "loading") {

@@ -17,6 +17,7 @@ import {
 } from "@/components/dashboard/settings/PaneParts";
 import { inputToMinor, minorToInput } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 interface DialogProps<T> {
   open: boolean;
@@ -25,18 +26,18 @@ interface DialogProps<T> {
 }
 
 export const DECLINE_REASONS: { value: DeclineReason; label: string }[] = [
-  { value: "workload", label: "Fully booked right now" },
-  { value: "out_of_specialty", label: "Outside my specialty" },
-  { value: "budget_too_low", label: "Budget too low" },
-  { value: "timeline_too_tight", label: "Timeline too tight" },
-  { value: "other", label: "Other" },
+  { value: "workload", label: N_("Fully booked right now") },
+  { value: "out_of_specialty", label: N_("Outside my specialty") },
+  { value: "budget_too_low", label: N_("Budget too low") },
+  { value: "timeline_too_tight", label: N_("Timeline too tight") },
+  { value: "other", label: N_("Other") },
 ];
 
 export const DISPUTE_REASONS: { value: DisputeReason; label: string }[] = [
-  { value: "not_received", label: "Order not received" },
-  { value: "not_as_described", label: "Not as described" },
-  { value: "size_wrong", label: "Outfit does not match my measurements" },
-  { value: "other", label: "Other" },
+  { value: "not_received", label: N_("Order not received") },
+  { value: "not_as_described", label: N_("Not as described") },
+  { value: "size_wrong", label: N_("Outfit does not match my measurements") },
+  { value: "other", label: N_("Other") },
 ];
 
 export function QuoteDialog({
@@ -91,7 +92,7 @@ export function QuoteDialog({
             />
           )}
         </LineField>
-        <LineField label={t("Due date")} helper="At least tomorrow">
+        <LineField label={t("Due date")} helper={t("At least tomorrow")}>
           {() => (
             <DateInput
               aria-label={t("Due date")}
@@ -165,7 +166,7 @@ export function DeclineDialog({
         </LineField>
         <LineField
           label={t("Note (optional)")}
-          helper="The customer sees this with the reason."
+          helper={t("The customer sees this with the reason.")}
         >
           {({ id, describedBy }) => (
             <input

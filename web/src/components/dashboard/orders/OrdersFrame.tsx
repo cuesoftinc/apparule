@@ -43,6 +43,7 @@ import {
   type OrdersRole,
 } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -69,8 +70,8 @@ export function useOptionalOrdersFrame(): OrdersFrameValue | null {
 }
 
 const ROLE_TABS = [
-  { key: "customer", label: "As Customer" },
-  { key: "designer", label: "As Designer" },
+  { key: "customer", label: N_("As Customer") },
+  { key: "designer", label: N_("As Designer") },
 ] as const;
 
 /** The list column: one card per order (under the scaffold's toolbar). */
@@ -197,7 +198,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         >
           <PageHeader
             title={t("Orders")}
-            phoneBack={{ label: "Back to profile", onBack: toProfile }}
+            phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
           />
           {listless ? toolbar : null}
         </div>
@@ -218,11 +219,15 @@ function FrameBody({ children }: { children: ReactNode }) {
                 }
                 line={
                   role === "designer"
-                    ? "Publish outfits and customers can request them."
-                    : "Request an outfit from a designer to start your first order."
+                    ? t("Publish outfits and customers can request them.")
+                    : t(
+                        "Request an outfit from a designer to start your first order.",
+                      )
                 }
                 ctaLabel={
-                  role === "designer" ? "Create a Post" : "Browse Designers"
+                  role === "designer"
+                    ? t("Create a Post")
+                    : t("Browse Designers")
                 }
                 onCta={() =>
                   router.push(

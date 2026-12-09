@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { useCapture } from "@/controllers/use-capture";
 import { useClient } from "@/controllers/use-client-book";
+import { copyText } from "@/lib/copy-text";
 import { useUnits } from "@/controllers/use-units";
 import type {
   ClientDetail,
@@ -51,6 +52,7 @@ import {
   sourceLabel,
 } from "./client-book-data";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** "in_progress" reads "In progress". */
 const orderStatus = (status: string) =>
@@ -251,7 +253,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   const [dismissedId, setDismissedId] = useState<string | null>(null);
 
   const capture = useCapture(() => {
-    showToast({ kind: "success", message: "Saved to the client’s book" });
+    showToast({ kind: "success", message: N_("Saved to the client’s book") });
     client.reload();
   }, clientId);
   const pending = capture.pending;
@@ -265,7 +267,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   );
   const swavesText = swavesPasteText([...values.values()], unit, template);
   const back = {
-    label: "Back",
+    label: N_("Back"),
     onBack: () => router.push("/dashboard/studio/clients"),
   };
 
@@ -294,16 +296,16 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
   }
 
   const copyForSwaves = () => {
-    void navigator.clipboard.writeText(swavesText).catch(() => {});
-    showToast({ kind: "success", message: "Measurements copied." });
+    void copyText(swavesText).catch(() => {});
+    showToast({ kind: "success", message: N_("Measurements copied.") });
   };
   const share = () => {
     if (typeof navigator.share === "function") {
       void navigator.share({ text: swavesText }).catch(() => {});
       return;
     }
-    void navigator.clipboard.writeText(swavesText).catch(() => {});
-    showToast({ kind: "neutral", message: "Measurements copied" });
+    void copyText(swavesText).catch(() => {});
+    showToast({ kind: "neutral", message: N_("Measurements copied") });
   };
   const lastHeight =
     detail.sessions.find((s) => s.input_height_cm !== null)?.input_height_cm ??
@@ -339,7 +341,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             await client.addManual(measurements);
             showToast({
               kind: "success",
-              message: "Saved to the client’s book",
+              message: N_("Saved to the client’s book"),
             });
           }}
         />
@@ -424,7 +426,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           clientName={detail.name}
           onAsk={async (username) => {
             await client.requestShare(username);
-            showToast({ kind: "success", message: "Request sent" });
+            showToast({ kind: "success", message: N_("Request sent") });
           }}
         />
       ) : null}
@@ -661,7 +663,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                           client.reload();
                           showToast({
                             kind: "neutral",
-                            message: "Session deleted",
+                            message: N_("Session deleted"),
                           });
                         }, fail("Couldn’t delete the session"))
                       }

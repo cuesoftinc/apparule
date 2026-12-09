@@ -16,6 +16,7 @@ import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** A tagged person as the picker lists them (the post carries no headline or city). */
 export function summaryOfTag(
@@ -71,9 +72,9 @@ export function PostOptionsSheet({
         picked.map((m) => m.person.username),
       );
       announceModelTags({ postId: target.id, modelTags: saved.model_tags });
-      showToast({ kind: "success", message: "Tags updated" });
+      showToast({ kind: "success", message: N_("Tags updated") });
     } catch {
-      showToast({ kind: "error", message: "Couldn't update the tags" });
+      showToast({ kind: "error", message: N_("Couldn't update the tags") });
     }
   };
 
@@ -85,7 +86,7 @@ export function PostOptionsSheet({
     } catch {
       // clipboard unavailable — still surface the link via toast
     }
-    showToast({ kind: "neutral", message: "Link copied" });
+    showToast({ kind: "neutral", message: N_("Link copied") });
     onCopied?.(post.id);
     onOpenChange(false);
   };

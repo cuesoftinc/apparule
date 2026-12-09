@@ -7,31 +7,32 @@ import clsx from "clsx";
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const AD_STEPS = [
   {
     key: "creative",
-    title: "Creative",
-    sub: "Look and placement",
-    caption: "Creative",
+    title: N_("Creative"),
+    sub: N_("Look and placement"),
+    caption: N_("Creative"),
   },
   {
     key: "audience",
-    title: "Audience",
-    sub: "Who sees it",
-    caption: "Audience",
+    title: N_("Audience"),
+    sub: N_("Who sees it"),
+    caption: N_("Audience"),
   },
   {
     key: "budget",
-    title: "Budget and Dates",
-    sub: "Spend, currency and schedule",
-    caption: "Budget and Dates",
+    title: N_("Budget and Dates"),
+    sub: N_("Spend, currency and schedule"),
+    caption: N_("Budget and Dates"),
   },
   {
     key: "review",
-    title: "Review and Pay",
-    sub: "Summary, VAT and payment",
-    caption: "Review and Pay",
+    title: N_("Review and Pay"),
+    sub: N_("Summary, VAT and payment"),
+    caption: N_("Review and Pay"),
   },
 ] as const;
 

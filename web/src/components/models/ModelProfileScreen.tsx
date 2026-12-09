@@ -37,13 +37,14 @@ import {
   PortfolioTile,
 } from "./model-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const SIZE_ROWS: { key: keyof ModelSizes; label: string; unit?: string }[] = [
-  { key: "bust_cm", label: "Bust", unit: "cm" },
-  { key: "waist_cm", label: "Waist", unit: "cm" },
-  { key: "hip_cm", label: "Hip", unit: "cm" },
-  { key: "shoe_eu", label: "Shoe (EU)" },
-  { key: "dress", label: "Dress" },
+  { key: "bust_cm", label: N_("Bust"), unit: "cm" },
+  { key: "waist_cm", label: N_("Waist"), unit: "cm" },
+  { key: "hip_cm", label: N_("Hip"), unit: "cm" },
+  { key: "shoe_eu", label: N_("Shoe (EU)") },
+  { key: "dress", label: N_("Dress") },
 ];
 
 /** The size rows a model filled in. */
@@ -61,7 +62,7 @@ export function sizeRows(
 function Details({ profile }: { profile: ModelProfile }) {
   const rows = [
     ...(profile.height_cm
-      ? [{ label: "Height", value: `${profile.height_cm} cm` }]
+      ? [{ label: N_("Height"), value: `${profile.height_cm} cm` }]
       : []),
     ...sizeRows(profile.sizes),
   ];
@@ -121,7 +122,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
   const currency = useViewerCurrency();
   const own = account?.username === username;
   const back = {
-    label: "Back to Models",
+    label: N_("Back to Models"),
     onBack: () => router.push("/dashboard/models"),
   };
 
@@ -147,7 +148,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
                 context="profile"
                 icon={Camera}
                 title={t("This model isn't available")}
-                line="The profile may have moved or been turned off."
+                line={t("The profile may have moved or been turned off.")}
               />
             ) : (
               <ErrorState
@@ -167,17 +168,21 @@ export function ModelProfileScreen({ username }: { username: string }) {
   const meta = [profile.city, profile.headline].filter(Boolean).join(" · ");
   const action = own
     ? {
-        label: "Edit Portfolio",
+        label: N_("Edit Portfolio"),
         onClick: () => router.push("/dashboard/models/edit"),
       }
     : profile.my_booking_open
       ? {
-          label: "Book",
+          label: N_("Book"),
           tone: "accent" as const,
           onClick: () => setBooking(true),
         }
       : !profile.bookable
-        ? { label: "Not Taking Bookings", onClick: () => {}, disabled: true }
+        ? {
+            label: N_("Not Taking Bookings"),
+            onClick: () => {},
+            disabled: true,
+          }
         : undefined;
 
   return (
@@ -190,9 +195,9 @@ export function ModelProfileScreen({ username }: { username: string }) {
             avatarSrc={person.avatar_url}
             ring="seen"
             stats={[
-              { label: "Walks", figure: profile.walks_count },
-              { label: "Shoots", figure: profile.shoots_count },
-              { label: "Tagged", figure: profile.tagged_posts_count },
+              { label: N_("Walks"), figure: profile.walks_count },
+              { label: N_("Shoots"), figure: profile.shoots_count },
+              { label: N_("Tagged"), figure: profile.tagged_posts_count },
             ]}
             bio={profile.headline || undefined}
             meta={meta || undefined}
@@ -213,7 +218,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
                 context="profile"
                 icon={Camera}
                 title={t("No portfolio yet")}
-                line="Walks and shoots show up here."
+                line={t("Walks and shoots show up here.")}
               />
             ) : (
               <ul className={MODEL_GRID} aria-label={t("Portfolio")}>
@@ -235,7 +240,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
                 context="profile"
                 icon={Shirt}
                 title={t("No tagged looks yet")}
-                line="Looks a designer tags them in show up here."
+                line={t("Looks a designer tags them in show up here.")}
               />
             ) : (
               <ul className={MODEL_GRID} aria-label={t("Tagged looks")}>
@@ -272,7 +277,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
         displayName={person.display_name}
         currency={currency}
         onBooked={() => {
-          showToast({ kind: "success", message: "Booking request sent" });
+          showToast({ kind: "success", message: N_("Booking request sent") });
           router.push("/dashboard/bookings");
         }}
       />

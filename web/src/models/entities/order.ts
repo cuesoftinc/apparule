@@ -1,6 +1,8 @@
 // REQUEST (commission order) + satellites — data-model.md §5/§6.3/§6.5 and
 // docs/order-lifecycle.md §1 (the state machine below is that contract).
 
+import type { Review } from "./review";
+
 export type OrderStatus =
   | "requested"
   | "quoted"
@@ -101,6 +103,8 @@ export interface Payment {
   amount_cents: number;
   /** 10% of quote (A-1, ratified). */
   platform_fee_cents: number;
+  /** What a dispute settled in part gave back to the shopper. */
+  refunded_cents?: number;
 }
 
 export type DeclineReason =
@@ -141,5 +145,12 @@ export interface CommissionRequest {
   snapshot: MeasurementSnapshot;
   events: OrderEvent[];
   payment: Payment | null;
+  /** The part of the payment a dispute settlement gave back to the shopper. */
+  refund_cents?: number;
+  /** When a shipped order confirms itself and the held payment releases. */
+  auto_release_at?: string | null;
+  /** The shopper has reviewed the order; `review` is it, on the one-order read. */
+  reviewed?: boolean;
+  review?: Review | null;
   created_at: string;
 }

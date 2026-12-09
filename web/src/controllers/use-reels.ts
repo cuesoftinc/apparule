@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import { reelsRepo } from "@/models/repositories/reels-repo";
 import { useOnBlockChange } from "./block-events";
+import { N_ } from "@/i18n/marker";
 
 export type ReelActionKind = "like" | "save" | "repost" | "follow" | "share";
 
@@ -243,7 +244,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
         if (on) {
           noticeRef.current?.({
             kind: "success",
-            message: "Reposted to your profile",
+            message: N_("Reposted to your profile"),
             undo: () => setReposted(id, false),
           });
         }

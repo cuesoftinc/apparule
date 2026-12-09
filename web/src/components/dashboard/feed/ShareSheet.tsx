@@ -27,6 +27,7 @@ import { Chip } from "../messages/PeopleDialog";
 import { useToasts } from "../toast-context";
 import { measurementsShareText } from "../vault/measurements-share";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type SendStatus = "idle" | "sending" | "failed";
 
@@ -122,7 +123,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
       }
     }
     if (failed.length === 0) {
-      showToast({ kind: "neutral", message: "Sent" });
+      showToast({ kind: "neutral", message: N_("Sent") });
       close(false);
       return;
     }

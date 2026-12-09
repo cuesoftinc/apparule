@@ -19,6 +19,7 @@ import type {
 } from "@/models/entities/live";
 import { useLoad } from "./use-load";
 import { useOnBlockChange } from "./block-events";
+import { N_ } from "@/i18n/marker";
 
 export type EventFilter =
   | { kind: "all" }
@@ -203,7 +204,7 @@ export function useCreateEvent() {
         } else if (error instanceof ApiError && error.status === 403) {
           setFailure({
             field: null,
-            message: "Events are for organiser and designer accounts",
+            message: N_("Events are for organiser and designer accounts"),
           });
         } else {
           setFailure({

@@ -33,6 +33,7 @@ import {
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type BanksState =
   | { phase: "loading" }
@@ -171,7 +172,7 @@ export function PayoutAccountPane() {
     const attached = await payout.attach();
     if (!attached) return;
     await refreshAccount();
-    showToast({ kind: "success", message: "Payout account saved" });
+    showToast({ kind: "success", message: N_("Payout account saved") });
     router.push("/dashboard/earnings");
   };
 
@@ -198,7 +199,9 @@ export function PayoutAccountPane() {
       {!designer ? (
         <DesignerOnlyState
           icon={CreditCard}
-          line="Payouts are for designer profiles. Become a designer to add a bank account."
+          line={t(
+            "Payouts are for designer profiles. Become a designer to add a bank account.",
+          )}
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : neverPaid ? (
@@ -229,7 +232,7 @@ export function PayoutAccountPane() {
           title={t("Add your country to set up payouts")}
           body="Payouts go to a bank in the country on your profile."
           action={{
-            label: "Edit Location",
+            label: N_("Edit Location"),
             onClick: () => router.push("/dashboard/settings/location"),
           }}
         />
@@ -281,7 +284,7 @@ export function PayoutAccountPane() {
               </LineField>
               <LineField
                 label={t("Account Number")}
-                helper={digits.length === 0 ? "10 digits" : undefined}
+                helper={digits.length === 0 ? t("10 digits") : undefined}
               >
                 {({ id, describedBy }) => (
                   <input

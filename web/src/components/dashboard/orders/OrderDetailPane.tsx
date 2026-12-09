@@ -37,8 +37,13 @@ import {
   type OrderActionKey,
 } from "./orders-copy";
 import { uuid } from "@/lib/uuid";
+import { ReviewCard } from "../reviews/ReviewCard";
+import { ReviewFormDialog } from "../reviews/ReviewFormDialog";
+import { ReplyDialog } from "../reviews/ReplyDialog";
+import { reviewsRepo } from "@/models/repositories/reviews-repo";
 import { WITHDRAW_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const TERMINAL: OrderStatus[] = [
   "delivered",
@@ -47,7 +52,15 @@ const TERMINAL: OrderStatus[] = [
   "cancelled",
 ];
 
-type Dialog = null | "quote" | "decline" | "ship" | "cancel" | "confirm";
+type Dialog =
+  | null
+  | "quote"
+  | "decline"
+  | "ship"
+  | "cancel"
+  | "confirm"
+  | "review"
+  | "reply";
 
 /** Done rows, the latest as current, then the steps still ahead as pending. */
 export function buildTimeline(order: CommissionRequest) {
@@ -123,7 +136,7 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
     try {
       await detail.pay(uuid());
     } catch {
-      showToast({ kind: "error", message: "Payment failed — try again." });
+      showToast({ kind: "error", message: N_("Payment failed — try again.") });
     } finally {
       setPaying(false);
     }
@@ -151,6 +164,8 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         return setDialog("cancel");
       case "confirm":
         return setDialog("confirm");
+      case "review":
+        return setDialog("review");
     }
   };
 
@@ -212,6 +227,49 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ))}
       </ol>
 
+      {order.review ? (
+        <>
+          <PaneSection>{t("Your Review")}</PaneSection>
+          <div className="px-4 md:px-0" data-testid="order-review">
+            <ReviewCard
+              review={order.review}
+              designerName={order.designer.username}
+              onReply={() => setDialog("reply")}
+            />
+          </div>
+        </>
+      ) : null}
+
+      <ReviewFormDialog
+        orderId={order.id}
+        designerName={order.designer.username}
+        open={dialog === "review"}
+        onOpenChange={(open) => setDialog(open ? "review" : null)}
+        onSent={() => {
+          setDialog(null);
+          showToast({
+            kind: "success",
+            message: N_("Thanks for your review."),
+          });
+          void detail.reload();
+        }}
+      />
+      <ReplyDialog
+        review={dialog === "reply" ? (order.review ?? null) : null}
+        onOpenChange={(open) => setDialog(open ? "reply" : null)}
+        onSubmit={async (review, body) => {
+          try {
+            await reviewsRepo.reply(review.id, body);
+            setDialog(null);
+            void detail.reload();
+          } catch {
+            showToast({
+              kind: "error",
+              message: N_("Couldn't send the reply — try again."),
+            });
+          }
+        }}
+      />
       <QuoteDialog
         open={dialog === "quote"}
         onOpenChange={(open) => setDialog(open ? "quote" : null)}

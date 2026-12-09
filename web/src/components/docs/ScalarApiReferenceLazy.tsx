@@ -27,15 +27,20 @@ import { useT } from "@/i18n/I18nProvider";
 const RESERVED_BOX =
   "flex min-h-[calc(100dvh-var(--scalar-custom-header-height,0px))] flex-col items-center justify-center gap-3 text-caption text-text-2";
 
+function ReferenceLoading() {
+  const t = useT();
+  return (
+    <div role="status" className={RESERVED_BOX}>
+      {t("Loading API reference…")}
+    </div>
+  );
+}
+
 const ScalarApiReference = dynamic(
   () => import("./ScalarApiReference").then((m) => m.ScalarApiReference),
   {
     ssr: false,
-    loading: () => (
-      <div role="status" className={RESERVED_BOX}>
-        Loading API reference…
-      </div>
-    ),
+    loading: () => <ReferenceLoading />,
   },
 );
 

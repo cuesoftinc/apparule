@@ -53,7 +53,7 @@ function Empty({
         context="profile"
         icon={Bookmark}
         title={t("No saved looks yet")}
-        line="Save outfits you love and they’ll collect here."
+        line={t("Save outfits you love and they’ll collect here.")}
       />
     );
   }
@@ -63,7 +63,7 @@ function Empty({
         context="profile"
         icon={Play}
         title={t("No Reels yet")}
-        line="Reels this designer posts show up here."
+        line={t("Reels this designer posts show up here.")}
       />
     );
   }
@@ -75,8 +75,8 @@ function Empty({
         title={t("No reposts yet")}
         line={
           own
-            ? "Looks and Reels you repost show up here."
-            : "Looks and Reels they repost show up here."
+            ? t("Looks and Reels you repost show up here.")
+            : t("Looks and Reels they repost show up here.")
         }
       />
     );
@@ -87,7 +87,7 @@ function Empty({
         context="profile"
         icon={ShoppingBag}
         title={t("No items yet")}
-        line="Ready-made items from their store show up here."
+        line={t("Ready-made items from their store show up here.")}
       />
     );
   }
@@ -99,8 +99,8 @@ function Empty({
         title={t("No tagged looks yet")}
         line={
           own
-            ? "Looks designers tag you in show up here."
-            : "Looks that tag them show up here."
+            ? t("Looks designers tag you in show up here.")
+            : t("Looks that tag them show up here.")
         }
       />
     );
@@ -110,7 +110,7 @@ function Empty({
       context="profile"
       icon={Play}
       title={t("No looks yet")}
-      line="Looks will appear here."
+      line={t("Looks will appear here.")}
     />
   );
 }
@@ -149,7 +149,7 @@ export function ProfileGrid({
             context="profile"
             icon={Lock}
             title={t("This account is private")}
-            line="Follow this designer to see their looks."
+            line={t("Follow this designer to see their looks.")}
           />
         </div>
       ) : state.status === "error" ? (

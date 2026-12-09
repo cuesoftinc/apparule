@@ -23,6 +23,7 @@ import { Bone } from "../settings/PaneParts";
 import { BannerRow } from "./BannerRow";
 import { StatePanel } from "./StatePanel";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
@@ -30,10 +31,10 @@ export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
 const NEXT: { icon: LucideIcon; text: string }[] = [
   {
     icon: Eye,
-    text: "A person checks your post against the Community Guidelines.",
+    text: N_("A person checks your post against the Community Guidelines."),
   },
-  { icon: Bell, text: "You get a notification as soon as we decide." },
-  { icon: Flag, text: "If we remove it, you can appeal once." },
+  { icon: Bell, text: N_("You get a notification as soon as we decide.") },
+  { icon: Flag, text: N_("If we remove it, you can appeal once.") },
 ];
 
 const postedLabel = (iso: string) => {
@@ -264,7 +265,7 @@ export function UnderReviewView({ postId }: { postId: string }) {
         <div className="flex shrink-0 flex-col max-md:-mx-3">
           <PageHeader
             title={t("Under Review")}
-            back={{ label: "Back to profile", onBack: toProfile }}
+            back={{ label: N_("Back to profile"), onBack: toProfile }}
           />
         </div>
         {loading ? (

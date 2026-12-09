@@ -36,6 +36,7 @@ import { PostDialog } from "../post/PostDialog";
 import { useToasts } from "../toast-context";
 import { postOf, routeOf } from "./notification-routes";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const SPLIT = "(min-width: 880px)";
 
@@ -134,7 +135,7 @@ export function NotificationsView() {
         next.delete(username);
         return next;
       });
-      showToast({ kind: "error", message: "Couldn’t follow. Try again." });
+      showToast({ kind: "error", message: N_("Couldn’t follow. Try again.") });
     });
   };
 
@@ -162,7 +163,7 @@ export function NotificationsView() {
       <PageHeader
         title={t("Notifications")}
         phoneBack={{
-          label: "Back to home",
+          label: N_("Back to home"),
           onBack: () => router.push("/dashboard"),
         }}
       />
@@ -177,7 +178,7 @@ export function NotificationsView() {
             <EmptyState
               context="notifications"
               title={t("No notifications yet")}
-              line="Likes, comments and order updates will show up here."
+              line={t("Likes, comments and order updates will show up here.")}
               ctaLabel=""
             />
           )}

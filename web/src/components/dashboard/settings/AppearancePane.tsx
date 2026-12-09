@@ -10,11 +10,12 @@ import { ENDONYMS, LOCALES, type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/I18nProvider";
 import { PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { N_ } from "@/i18n/marker";
 
 const OPTIONS: { value: ThemePreference; title: string; detail?: string }[] = [
-  { value: "system", title: "System", detail: "webMatchDevice" },
-  { value: "light", title: "Light" },
-  { value: "dark", title: "Dark" },
+  { value: "system", title: N_("System"), detail: "webMatchDevice" },
+  { value: "light", title: N_("Light") },
+  { value: "dark", title: N_("Dark") },
 ];
 
 /** A radio row: a ring, a title and an optional line under it. */

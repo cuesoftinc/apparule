@@ -44,6 +44,7 @@ import { Bone } from "./OrdersSkeletons";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: "Quote sent",
@@ -52,9 +53,9 @@ const EVENT_NOTE: Record<string, string> = {
   shipped: "Order shipped",
   delivered: "Delivery confirmed",
   disputed: "Dispute opened",
-  refunded: "Refund issued",
-  declined: "Request declined",
-  cancelled: "Request cancelled",
+  refunded: N_("Refund issued"),
+  declined: N_("Request declined"),
+  cancelled: N_("Request cancelled"),
 };
 
 type Item =
@@ -242,7 +243,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             context="profile"
             icon={MessageSquare}
             title={t("No messages yet")}
-            line={`Say hello to ${counterparty}. Messages about this order stay here.`}
+            line={t(
+              "Say hello to {counterparty}. Messages about this order stay here.",
+              { counterparty: counterparty },
+            )}
             className="flex-1 justify-center"
           />
         ) : (

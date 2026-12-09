@@ -2,6 +2,7 @@ import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -438,6 +439,15 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             state: PaymentState.fromWireName(payment['state'] as String),
             amountCents: (payment['amount_cents'] as num).toInt(),
             platformFeeCents: (payment['platform_fee_cents'] as num).toInt(),
+            refundedCents: (payment['refunded_cents'] as num?)?.toInt() ?? 0,
           ),
+    autoReleaseAt: switch (json['auto_release_at']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
+    reviewed: json['reviewed'] as bool? ?? false,
+    review: json['review'] is Map<String, dynamic>
+        ? Review.fromJson(json['review'] as Map<String, dynamic>)
+        : null,
   );
 }

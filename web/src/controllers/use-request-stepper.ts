@@ -20,6 +20,7 @@ import {
 } from "@/models/repositories/orders-repo";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { uuid } from "@/lib/uuid";
+import { N_ } from "@/i18n/marker";
 
 export type StepperStep = 0 | 1 | 2;
 
@@ -245,7 +246,7 @@ export function useRequestStepper(
       } else {
         setFailure({
           code: "network_failed",
-          message: "Something went wrong — try again.",
+          message: N_("Something went wrong — try again."),
         });
       }
     } finally {

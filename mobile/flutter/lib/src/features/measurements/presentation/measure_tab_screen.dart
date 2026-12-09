@@ -59,6 +59,7 @@ class MeasureBody3D extends ConsumerWidget {
           height: measureBodyHeight(box.maxWidth),
           onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
           surfaceBuilder: ref.watch(measureBodySurfaceProvider),
+          lookPicker: true,
         ),
       ),
     );

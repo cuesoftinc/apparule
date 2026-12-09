@@ -14,6 +14,7 @@ import { ReviewSkeleton } from "./AdsSkeleton";
 import { CampaignRow } from "./CampaignRow";
 import { remainderMinor } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -22,9 +23,9 @@ export function EndCampaignScreen({ id }: { id: string }) {
   const router = useRouter();
   const { state, reload, act, acting, actionError } = useAdCampaign(id);
   const page = {
-    title: "End Campaign",
+    title: N_("End Campaign"),
     backHref: `${ADS_HOME}/${id}`,
-    backLabel: "Back to the campaign",
+    backLabel: N_("Back to the campaign"),
   };
 
   if (state.status === "loading") {
@@ -95,7 +96,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
               items={[
                 {
                   icon: <Eye size={20} aria-hidden />,
-                  text: "Your ad stops showing right away",
+                  text: N_("Your ad stops showing right away"),
                 },
                 {
                   icon: <CreditCard size={20} aria-hidden />,
@@ -106,7 +107,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
                 },
                 {
                   icon: <ChartNoAxesColumn size={20} aria-hidden />,
-                  text: "Results stay in your ads manager",
+                  text: N_("Results stay in your ads manager"),
                 },
               ]}
             />

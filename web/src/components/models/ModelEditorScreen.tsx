@@ -41,6 +41,7 @@ import {
   PortfolioTile,
 } from "./model-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 interface Draft {
   headline: string;
@@ -200,8 +201,8 @@ function AddItemDialog({
               value={kind}
               onValueChange={(v) => setKind(v as PortfolioKind)}
               options={[
-                { value: "walk", label: "Walk" },
-                { value: "shoot", label: "Shoot" },
+                { value: "walk", label: N_("Walk") },
+                { value: "shoot", label: N_("Shoot") },
               ]}
             />
           </div>
@@ -272,7 +273,7 @@ export function ModelEditorScreen() {
   }, [state]);
 
   const back = {
-    label: "Back to Models",
+    label: N_("Back to Models"),
     onBack: () => router.push("/dashboard/models"),
   };
   const set = (patch: Partial<Draft>) =>
@@ -293,8 +294,8 @@ export function ModelEditorScreen() {
                 context="profile"
                 icon={Camera}
                 title={t("Turn on the model role")}
-                line="Switch it on in Settings to build a portfolio."
-                ctaLabel="Open Roles"
+                line={t("Switch it on in Settings to build a portfolio.")}
+                ctaLabel={t("Open Roles")}
                 onCta={() => router.push("/dashboard/settings/roles")}
               />
             ) : (
@@ -336,7 +337,7 @@ export function ModelEditorScreen() {
             onSubmit={async (event) => {
               event.preventDefault();
               if (await editor.save(writeOf(draft))) {
-                showToast({ kind: "success", message: "Portfolio saved" });
+                showToast({ kind: "success", message: N_("Portfolio saved") });
               }
             }}
           >
@@ -408,7 +409,9 @@ export function ModelEditorScreen() {
               label={t("Rate Note")}
               value={draft.rate_note}
               maxLength={120}
-              helper="Shown on your profile. Offers go through a booking request."
+              helper={t(
+                "Shown on your profile. Offers go through a booking request.",
+              )}
               onChange={(event) => set({ rate_note: event.target.value })}
             />
             <div className="flex h-14 items-center gap-3.5">
@@ -456,7 +459,7 @@ export function ModelEditorScreen() {
                 context="profile"
                 icon={Camera}
                 title={t("No portfolio yet")}
-                line="Add your walks and shoots."
+                line={t("Add your walks and shoots.")}
               />
             ) : (
               <ul className={MODEL_GRID}>

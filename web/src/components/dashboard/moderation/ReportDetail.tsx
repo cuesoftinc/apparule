@@ -26,6 +26,7 @@ import {
   reporterLine,
 } from "./labels";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -133,19 +134,21 @@ function actionsFor(report: Report): {
   switch (report.subject_kind) {
     case "post":
     case "reel":
-      return { hide: "Hide Post", hideAction: "hide_post" };
+      return { hide: N_("Hide Post"), hideAction: "hide_post" };
     case "comment":
-      return { hide: "Hide Comment", hideAction: "hide_post" };
+      return { hide: N_("Hide Comment"), hideAction: "hide_post" };
     case "story":
-      return { hide: "Hide Story", hideAction: "hide_story" };
+      return { hide: N_("Hide Story"), hideAction: "hide_story" };
     case "event":
-      return { hide: "Hide Event", hideAction: "hide_event" };
+      return { hide: N_("Hide Event"), hideAction: "hide_event" };
+    case "review":
+      return { hide: N_("Hide Review"), hideAction: "hide_review" };
     case "live":
       return isLiveComment(report)
-        ? { hide: "Hide Comment", hideAction: "hide_post" }
-        : { hide: "End Live Stream", hideAction: "cut_live" };
+        ? { hide: N_("Hide Comment"), hideAction: "hide_post" }
+        : { hide: N_("End Live Stream"), hideAction: "cut_live" };
     case "ad":
-      return { hide: "Pause Ad", hideAction: "pause_ad" };
+      return { hide: N_("Pause Ad"), hideAction: "pause_ad" };
     default:
       return { hide: null, hideAction: null };
   }
@@ -170,14 +173,14 @@ function chatActionsFor(
     return [
       {
         key: "remove",
-        label: "Remove Message",
+        label: N_("Remove Message"),
         action: "remove_message",
         kind: "danger",
         disabled: false,
       },
       {
         key: "restrict-7",
-        label: "Restrict for 7 Days",
+        label: N_("Restrict for 7 Days"),
         action: "restrict_messaging",
         input: { days: 7 },
         kind: "secondary",
@@ -185,7 +188,7 @@ function chatActionsFor(
       },
       {
         key: "restrict-30",
-        label: "Restrict for 30 Days",
+        label: N_("Restrict for 30 Days"),
         action: "restrict_messaging",
         input: { days: 30 },
         kind: "secondary",
@@ -193,7 +196,7 @@ function chatActionsFor(
       },
       {
         key: "suspend",
-        label: "Suspend Account",
+        label: N_("Suspend Account"),
         action: "suspend_account",
         kind: "secondary",
         disabled: false,
@@ -205,7 +208,7 @@ function chatActionsFor(
   const actions: ChatAction[] = [
     {
       key: "remove",
-      label: "Remove Messages",
+      label: N_("Remove Messages"),
       action: "remove_message",
       input: { message_ids: [...picked] },
       kind: "danger",
@@ -213,7 +216,7 @@ function chatActionsFor(
     },
     {
       key: "restrict-7",
-      label: "Restrict for 7 Days",
+      label: N_("Restrict for 7 Days"),
       action: "restrict_messaging",
       input: { days: 7, account },
       kind: "secondary",
@@ -221,7 +224,7 @@ function chatActionsFor(
     },
     {
       key: "restrict-30",
-      label: "Restrict for 30 Days",
+      label: N_("Restrict for 30 Days"),
       action: "restrict_messaging",
       input: { days: 30, account },
       kind: "secondary",
@@ -229,7 +232,7 @@ function chatActionsFor(
     },
     {
       key: "suspend",
-      label: "Suspend Account",
+      label: N_("Suspend Account"),
       action: "suspend_account",
       input: { account },
       kind: "secondary",
@@ -239,7 +242,7 @@ function chatActionsFor(
   if (report.preview?.conversation_kind === "group") {
     actions.push({
       key: "remove-member",
-      label: "Remove from Group",
+      label: N_("Remove from Group"),
       action: "remove_member",
       input: { account },
       kind: "secondary",

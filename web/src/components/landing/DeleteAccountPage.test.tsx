@@ -85,7 +85,7 @@ describe("Delete Your Apparule Account", () => {
   it("gives the web's own path, read from the web's screens", () => {
     const settings = source(
       "web/src/components/ui/NavRail.tsx",
-      /label: "(Settings)"/,
+      /label: N_\("(Settings)"\)/,
     );
     const accountData = ACCOUNT_SECTION.items.find(
       (item) => item.pane === "account",

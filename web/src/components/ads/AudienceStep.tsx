@@ -23,6 +23,7 @@ import { ChoiceChip } from "./ChoiceChip";
 import { formatReach } from "./ads-format";
 import { stepHref } from "./StepRail";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** The Location option that names no country: the ad runs everywhere. */
 const EVERYWHERE = "everywhere";
@@ -30,18 +31,18 @@ const EVERYWHERE = "everywhere";
 const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
   {
     kind: "everyone",
-    title: "Everyone",
-    body: "Anyone who uses Apparule in your area.",
+    title: N_("Everyone"),
+    body: N_("Anyone who uses Apparule in your area."),
   },
   {
     kind: "followers",
-    title: "Followers",
-    body: "People who already follow you.",
+    title: N_("Followers"),
+    body: N_("People who already follow you."),
   },
   {
     kind: "interests",
-    title: "Interests",
-    body: "People who like what you make, like Ankara or Aso Oke.",
+    title: N_("Interests"),
+    body: N_("People who like what you make, like Ankara or Aso Oke."),
   },
 ];
 
@@ -137,7 +138,7 @@ export function AudienceStep() {
               variant="line"
               aria-label={t("Location")}
               options={[
-                { value: EVERYWHERE, label: "Everywhere" },
+                { value: EVERYWHERE, label: N_("Everywhere") },
                 ...countryOptions(countries, draft.country),
               ]}
               value={draft.country || EVERYWHERE}

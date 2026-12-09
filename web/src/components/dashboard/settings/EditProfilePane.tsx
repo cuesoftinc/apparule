@@ -21,6 +21,7 @@ import {
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const BIO_MAX = 300;
 
@@ -61,7 +62,7 @@ export function EditProfilePane() {
       setName(null);
       setUsername(null);
       setBio(null);
-      showToast({ kind: "success", message: "Profile saved" });
+      showToast({ kind: "success", message: N_("Profile saved") });
     } catch (e) {
       setProblem(
         e instanceof ApiError && e.code === "name_taken"

@@ -8,6 +8,8 @@ import type {
   ReportReason,
   ReportSubjectKind,
   ReviewStatus,
+  DisputeOutcome,
+  StaffDispute,
 } from "../entities/moderation";
 
 export const moderationRepo = {
@@ -51,6 +53,30 @@ export const moderationRepo = {
     apiFetch<Page<Report>>(
       `/v1/moderation/queue${cursor ? `?cursor=${cursor}` : ""}`,
     ),
+
+  /** GET /api/v1/moderation/disputes — staff only; the longest waiting first. */
+  disputes: (cursor?: string) =>
+    apiFetch<Page<StaffDispute>>(
+      `/v1/moderation/disputes${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /**
+   * POST /api/v1/moderation/requests/{id}/resolve — release the payout to the
+   * designer, refund the shopper in full, or refund [refundCents] and release
+   * the rest.
+   */
+  resolveDispute: (
+    orderId: string,
+    outcome: DisputeOutcome,
+    refundCents?: number,
+  ) =>
+    apiFetch<unknown>(`/v1/moderation/requests/${orderId}/resolve`, {
+      method: "POST",
+      json:
+        outcome === "partial_refund"
+          ? { outcome, refund_cents: refundCents }
+          : { outcome },
+    }),
 
   /** POST /api/v1/moderation/reports/{id}/action */
   act: (

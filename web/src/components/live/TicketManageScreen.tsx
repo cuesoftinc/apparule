@@ -32,6 +32,7 @@ import type { TicketTier } from "@/models/entities/ticketing";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const CURRENCIES = Object.keys(CURRENCY_NAMES);
 
@@ -140,7 +141,7 @@ function TierForm({
         value={currencyFieldLabel(draft.currency)}
         onOpen={() => (draft.locked ? undefined : setPicking(true))}
         hint={
-          draft.locked ? "The price is fixed once a ticket sold." : undefined
+          draft.locked ? t("The price is fixed once a ticket sold.") : undefined
         }
       />
       <LineInput
@@ -233,7 +234,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const viewerCurrency = useViewerCurrency();
   const back = {
-    label: "Back to event",
+    label: N_("Back to event"),
     href: `/dashboard/events/${eventId}`,
   };
 

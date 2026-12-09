@@ -15,6 +15,7 @@ import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const HOME = "/dashboard/events";
 
@@ -52,7 +53,7 @@ export function InviteInboxScreen() {
         >
           <LivePageHeader
             title={t("Event Invites")}
-            back={{ label: "Back to events", href: HOME }}
+            back={{ label: N_("Back to events"), href: HOME }}
           />
           <LiveState>
             <AdsStateMessage
@@ -79,7 +80,7 @@ export function InviteInboxScreen() {
       >
         <LivePageHeader
           title={t("Event Invites")}
-          back={{ label: "Back to events", href: HOME }}
+          back={{ label: N_("Back to events"), href: HOME }}
         />
         <div className="px-4 pb-10 md:mt-2 md:px-0 md:pb-0">
           {status === "loading" ? (

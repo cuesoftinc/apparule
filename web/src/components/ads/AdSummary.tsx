@@ -4,6 +4,7 @@
 // between rows. The Budget and the VAT line are one pair (C67).
 import { formatMoneyExact } from "./ads-format";
 import { adVat } from "@/lib/ads-vat";
+import { N_ } from "@/i18n/marker";
 
 export function SummaryRows({
   rows,
@@ -37,7 +38,7 @@ export function amountRows(
   return {
     totalMinor: vat.total_minor,
     rows: [
-      { label: "Budget", value: formatMoneyExact(budgetMinor, currency) },
+      { label: N_("Budget"), value: formatMoneyExact(budgetMinor, currency) },
       { label: vat.label, value: formatMoneyExact(vat.vat_minor, currency) },
     ],
   };

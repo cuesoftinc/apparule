@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 enum TransactionKind {
   payout(LucideIcons.creditCard, 'Payout'),
   escrowHeld(LucideIcons.shieldCheck, 'Escrow Held'),
+  escrowFrozen(LucideIcons.shieldAlert, 'Frozen During a Dispute'),
+  refund(LucideIcons.undo2, 'Refund to the Shopper'),
   feeLine(LucideIcons.info, 'Platform Fee (10%)');
 
   const TransactionKind(this.icon, this.label);

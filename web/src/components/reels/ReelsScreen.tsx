@@ -29,6 +29,7 @@ import { useMediaQuery } from "./use-media-query";
 import styles from "./reels.module.css";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -165,7 +166,7 @@ export function ReelsScreen() {
         else await copyText(url);
         reels.share(id);
         if (!navigator.share) {
-          setNotice({ kind: "success", message: "Link copied" });
+          setNotice({ kind: "success", message: N_("Link copied") });
         }
       } catch {
         // A dismissed share sheet is not an error.

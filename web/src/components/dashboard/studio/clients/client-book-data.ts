@@ -9,12 +9,13 @@ import type {
   MeasurementShare,
 } from "@/models/entities/client-book";
 import { measuredPhrase } from "@/components/dashboard/vault/vault-data";
+import { N_ } from "@/i18n/marker";
 
 export const SORT_OPTIONS: { value: ClientSort; label: string }[] = [
-  { value: "name", label: "Name" },
-  { value: "measured", label: "Last Measured" },
-  { value: "orders", label: "Most Orders" },
-  { value: "added", label: "Recently Added" },
+  { value: "name", label: N_("Name") },
+  { value: "measured", label: N_("Last Measured") },
+  { value: "orders", label: N_("Most Orders") },
+  { value: "added", label: N_("Recently Added") },
 ];
 
 export function clientInitials(name: string): string {

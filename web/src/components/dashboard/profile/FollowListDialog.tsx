@@ -18,12 +18,13 @@ import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 import type { UnfollowTarget } from "../UnfollowConfirmSheet";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type FollowListKind = "followers" | "following";
 
 const TABS: { key: FollowListKind; label: string }[] = [
-  { key: "followers", label: "Followers" },
-  { key: "following", label: "Following" },
+  { key: "followers", label: N_("Followers") },
+  { key: "following", label: N_("Following") },
 ];
 
 function rowMeta(row: UserSummary): string | undefined {
@@ -179,11 +180,11 @@ export function FollowListDialog({
             line={
               active === "followers"
                 ? own
-                  ? "People who follow you show up here."
-                  : "People who follow this account show up here."
+                  ? t("People who follow you show up here.")
+                  : t("People who follow this account show up here.")
                 : own
-                  ? "Accounts you follow show up here."
-                  : "Accounts this person follows show up here."
+                  ? t("Accounts you follow show up here.")
+                  : t("Accounts this person follows show up here.")
             }
           />
         ) : (

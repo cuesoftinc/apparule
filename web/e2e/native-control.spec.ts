@@ -10,13 +10,15 @@
 // select, datalist, date, time or date-time control.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { RUNWAY_EVENTS } from "../src/components/landing/runway-events";
 import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
 // Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
 const VIEWS = WIDTHS.filter((view) =>
   [390, 744, 834, 1440].includes(view.width),
 );
-const SHOWS = ["blue", "emerald", "agbada", "edo"] as const;
+const SHOWS = RUNWAY_EVENTS.map((e) => e.id);
+const FIRST = SHOWS[0];
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
 
 /** Every video tag of an HTML string, with its attributes. */
@@ -85,20 +87,28 @@ function findings(rows: Awaited<ReturnType<typeof audit>>) {
   ]);
 }
 
-/** Scrolls to a show and waits until its walk is drawn. */
+/** Scrolls the stage to a show and waits until its walk is drawn. */
 async function drawShow(page: Page, id: string) {
   await page.evaluate((show) => {
-    const el = document.querySelector(`[data-event="${show}"]`)!;
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 60);
+    const track = document.querySelector<HTMLElement>(
+      '[data-track="fashion-weeks"]',
+    )!;
+    const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+    const events = [...track.querySelectorAll("[data-event]")];
+    const i = events.findIndex((e) => e.getAttribute("data-event") === show);
+    const pin = parseFloat(getComputedStyle(stage).top);
+    const travel = track.offsetHeight - stage.offsetHeight;
+    window.scrollTo(
+      0,
+      track.getBoundingClientRect().top +
+        window.scrollY -
+        pin +
+        ((i + 0.5) / events.length) * travel,
+    );
   }, id);
-  await page.waitForFunction(
-    (show) =>
-      document
-        .querySelector(`[data-stage="event-${show}"]`)
-        ?.getAttribute("data-phase") === "drawn",
-    id,
-    { timeout: 30_000 },
-  );
+  await page.waitForSelector(`[data-event="${id}"] video[data-drawn]`, {
+    timeout: 30_000,
+  });
 }
 
 async function openLive(
@@ -190,13 +200,16 @@ for (const view of VIEWS) {
       baseURL,
     }) => {
       const { context, page } = await openLive(browser, baseURL, view);
-      for (const id of SHOWS) await drawShow(page, id);
-      const rows = await audit(page);
-      // the hero film and every show's walk
-      expect(rows.length, "videos read").toBeGreaterThanOrEqual(
-        SHOWS.length + 1,
-      );
-      expect(findings(rows)).toEqual([]);
+      // the active show and its neighbours hold a walk: each show is scrolled to and read in turn
+      const all: string[] = [];
+      for (const id of SHOWS) {
+        await drawShow(page, id);
+        const rows = await audit(page);
+        // the hero film and the open show's walk
+        expect(rows.length, `videos read at ${id}`).toBeGreaterThanOrEqual(2);
+        all.push(...findings(rows));
+      }
+      expect(all).toEqual([]);
       await context.close();
     });
 
@@ -205,14 +218,14 @@ for (const view of VIEWS) {
       baseURL,
     }) => {
       const { context, page } = await openLive(browser, baseURL, view);
-      await drawShow(page, "blue");
-      await page.evaluate(() => {
+      await drawShow(page, FIRST);
+      await page.evaluate((first) => {
         const v = document.querySelector<HTMLVideoElement>(
-          '[data-event="blue"] video',
+          `[data-event="${first}"] video`,
         )!;
         v.controls = true;
         v.classList.remove("no-native-controls");
-      });
+      }, FIRST);
       const rows = findings(await audit(page));
       expect(rows.some((r) => r.includes("has the controls attribute"))).toBe(
         true,
@@ -221,9 +234,9 @@ for (const view of VIEWS) {
         true,
       );
       // and where the engine draws a bar for a video that asks for one, the pixels differ
-      const clip = await page.evaluate(() => {
+      const clip = await page.evaluate((first) => {
         const r = document
-          .querySelector('[data-event="blue"] video')!
+          .querySelector(`[data-event="${first}"] video`)!
           .getBoundingClientRect();
         return {
           x: Math.max(0, Math.floor(r.x)),
@@ -233,24 +246,24 @@ for (const view of VIEWS) {
             Math.min(r.height, innerHeight - Math.max(0, r.y)),
           ),
         };
-      });
+      }, FIRST);
       const shot = async () =>
         sharp(await page.screenshot({ type: "png", clip }))
           .removeAlpha()
           .raw()
           .toBuffer();
-      await page.evaluate(() => {
+      await page.evaluate((first) => {
         document.querySelector<HTMLVideoElement>(
-          '[data-event="blue"] video',
+          `[data-event="${first}"] video`,
         )!.controls = false;
-      });
+      }, FIRST);
       await page.waitForTimeout(300);
       const without = await shot();
-      await page.evaluate(() => {
+      await page.evaluate((first) => {
         document.querySelector<HTMLVideoElement>(
-          '[data-event="blue"] video',
+          `[data-event="${first}"] video`,
         )!.controls = true;
-      });
+      }, FIRST);
       await page.waitForTimeout(600);
       const withBar = await shot();
       let differing = 0;

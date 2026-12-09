@@ -17,6 +17,7 @@ import type {
   PortfolioItem,
 } from "@/models/entities/modelling";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const MODEL_GRID = `${PICTURE_GRID} grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
@@ -206,10 +207,10 @@ const STATE_STYLE: Record<BookingState, string> = {
 };
 
 const STATE_LABEL: Record<BookingState, string> = {
-  pending: "Pending",
+  pending: N_("Pending"),
   accepted: "Accepted",
-  declined: "Declined",
-  cancelled: "Cancelled",
+  declined: N_("Declined"),
+  cancelled: N_("Cancelled"),
 };
 
 export function BookingStatePill({ state }: { state: BookingState }) {

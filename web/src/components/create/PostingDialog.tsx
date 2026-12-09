@@ -10,15 +10,16 @@ import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
 import { NotAcceptedBody, PostingRow } from "./PostingParts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const SUBJECT = {
   story: {
     noun: "story",
-    title: "Your story",
+    title: N_("Your story"),
     media: "photo",
     gone: "Stories",
   },
-  reel: { noun: "Reel", title: "Your Reel", media: "video", gone: "Reels" },
+  reel: { noun: "Reel", title: N_("Your Reel"), media: "video", gone: "Reels" },
 } as const;
 
 export function PostingDialog({

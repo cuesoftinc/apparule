@@ -10,14 +10,15 @@ import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type CreateChoice = "story" | "look" | "reel" | "live";
 
 const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
-  { key: "story", label: "Story", icon: Camera },
-  { key: "look", label: "Look", icon: Shirt },
-  { key: "reel", label: "Reel", icon: Video },
-  { key: "live", label: "Go Live", icon: Radio },
+  { key: "story", label: N_("Story"), icon: Camera },
+  { key: "look", label: N_("Look"), icon: Shirt },
+  { key: "reel", label: N_("Reel"), icon: Video },
+  { key: "live", label: N_("Go Live"), icon: Radio },
 ];
 
 export function CreateMenu({

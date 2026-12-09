@@ -15,6 +15,7 @@ import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -37,10 +38,10 @@ export function historyRows(
   const capture = latest(["capture"]);
   return [
     ...(terms
-      ? [{ title: "Terms and Privacy Policy", accepted_at: terms }]
+      ? [{ title: N_("Terms and Privacy Policy"), accepted_at: terms }]
       : []),
     ...(capture
-      ? [{ title: "Measurement Capture", accepted_at: capture }]
+      ? [{ title: N_("Measurement Capture"), accepted_at: capture }]
       : []),
   ];
 }
@@ -53,7 +54,7 @@ export function PrivacyPane() {
   const { showToast } = useToasts();
   const toggle = (key: "model_training" | "share_links", value: boolean) =>
     setPrivacyPref(key, value).catch(() =>
-      showToast({ kind: "error", message: "Couldn't save the preference" }),
+      showToast({ kind: "error", message: N_("Couldn't save the preference") }),
     );
   const history = historyRows(consent);
 

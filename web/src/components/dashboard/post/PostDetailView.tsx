@@ -41,8 +41,10 @@ import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
 import { CommentComposer } from "./CommentComposer";
 import { CommentList, CommentsSkeleton } from "./CommentList";
+import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -386,7 +388,7 @@ export function PostDetailView({
     } catch {
       // clipboard unavailable
     }
-    showToast({ kind: "neutral", message: "Link copied" });
+    showToast({ kind: "neutral", message: N_("Link copied") });
     if (!signedOut) void detail.share().catch(() => undefined);
   };
 
@@ -397,7 +399,7 @@ export function PostDetailView({
       shared_ref: { type: "post", id: post.id },
     });
     if (conversation) router.push(`/dashboard/messages/${conversation.id}`);
-    else showToast({ kind: "error", message: "Couldn't open the chat" });
+    else showToast({ kind: "error", message: N_("Couldn't open the chat") });
   };
 
   const composer = (
@@ -585,6 +587,14 @@ export function PostDetailView({
             </button>
           ) : null}
         </div>
+
+        {signedOut ? null : (
+          <ReviewsLink
+            scope={{ kind: "post", id: post.id }}
+            designerName={post.designer.username}
+            className="mx-1 w-fit"
+          />
+        )}
 
         {signedOut || post.designer.username === account?.username ? null : (
           <button

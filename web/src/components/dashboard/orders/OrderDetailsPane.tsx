@@ -44,7 +44,11 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.loading) {
     return (
-      <OrderPaneLoading onBack={toOrder} drillIn backLabel="Back to order" />
+      <OrderPaneLoading
+        onBack={toOrder}
+        drillIn
+        backLabel={t("Back to order")}
+      />
     );
   }
   if (detail.noAccess) {
@@ -61,7 +65,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         onBack={toOrder}
         onRetry={() => void detail.reload()}
         drillIn
-        backLabel="Back to order"
+        backLabel={t("Back to order")}
       />
     );
   }
@@ -95,7 +99,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     <OrderPane
       title={t("Order {orderNumber}", { orderNumber: order.order_number })}
       onBack={toOrder}
-      backLabel="Back to order"
+      backLabel={t("Back to order")}
       drillIn
       testId="order-details"
     >

@@ -30,6 +30,7 @@ import {
   type SettingsNavItem,
   type SettingsPane,
 } from "./settings-nav";
+import { N_ } from "@/i18n/marker";
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
@@ -37,7 +38,7 @@ function HeightUnitSwitch() {
   const t = useT();
   const { system: unit, setSystem: setUnit } = useUnits();
   const options: { value: UnitSystem; label: string }[] = [
-    { value: "imperial", label: "ft in" },
+    { value: "imperial", label: N_("ft in") },
     { value: "metric", label: "cm" },
   ];
   return (
@@ -105,7 +106,7 @@ export function SettingsList({
         <PaneHeader
           title={t("Settings")}
           onBack={showBack ? goBack : undefined}
-          backLabel="Back to profile"
+          backLabel={t("Back to profile")}
         />
       ) : null}
       <div className="flex flex-col pb-6">
@@ -161,8 +162,8 @@ export function SettingsList({
                 item.pane === "designer" && auth.account?.designer.enabled
                   ? row({
                       ...item,
-                      title: "Designer profile active",
-                      subtitle: "Payouts aren't available on this account",
+                      title: N_("Designer profile active"),
+                      subtitle: N_("Payouts aren't available on this account"),
                     })
                   : row(item),
               )}

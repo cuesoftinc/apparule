@@ -21,6 +21,7 @@ import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
+import { N_ } from "@/i18n/marker";
 
 /** The Settings list's sections: Account 6 rows, App 3, Designers 4. */
 const LIST_SECTIONS = [6, 3, 4];
@@ -65,7 +66,7 @@ function FrameBody({ children }: { children: ReactNode }) {
       >
         <PageHeader
           title={t("Settings")}
-          phoneBack={{ label: "Back to profile", onBack: toProfile }}
+          phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
         />
       </div>
       {placeholder && !settings.loading ? (

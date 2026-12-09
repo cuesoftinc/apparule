@@ -190,7 +190,7 @@ export function ReelDetailsDialog({
             placeholder="—"
             readOnly
             disabled={look === null}
-            helper="Buyers also see it in their own currency."
+            helper={t("Buyers also see it in their own currency.")}
             fieldClassName="h-11"
           />
           <div className="flex flex-col gap-3 pt-1">

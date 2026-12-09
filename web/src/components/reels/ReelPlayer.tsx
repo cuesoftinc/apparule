@@ -37,10 +37,11 @@ import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const TABS: { key: ReelsTab; label: string }[] = [
-  { key: "reels", label: "Reels" },
-  { key: "following", label: "Following" },
+  { key: "reels", label: N_("Reels") },
+  { key: "following", label: N_("Following") },
 ];
 
 const CAPTION_LIMIT = 52;

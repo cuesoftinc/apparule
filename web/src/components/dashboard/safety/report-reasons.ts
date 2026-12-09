@@ -3,6 +3,7 @@
 // fashion" has no wire reason, so it goes as "other" with a note that names
 // it; Child Safety sends minor_safety, which tops the staff queue.
 import type { ReportReason, ReportSubjectKind } from "@/models";
+import { N_ } from "@/i18n/marker";
 
 export interface ReasonChoice {
   key: string;
@@ -14,29 +15,29 @@ export interface ReasonChoice {
 export const REPORT_CHOICES: ReasonChoice[] = [
   {
     key: "not-fashion",
-    label: "Not fashion",
+    label: N_("Not fashion"),
     reason: "other",
-    detail: "Not fashion",
+    detail: N_("Not fashion"),
   },
-  { key: "spam", label: "Spam or scam", reason: "spam" },
+  { key: "spam", label: N_("Spam or scam"), reason: "spam" },
   {
     key: "nudity",
-    label: "Nudity or sexual content",
+    label: N_("Nudity or sexual content"),
     reason: "inappropriate",
   },
-  { key: "hate", label: "Hate or harassment", reason: "harassment" },
+  { key: "hate", label: N_("Hate or harassment"), reason: "harassment" },
   {
     key: "copied",
-    label: "Copied or stolen design",
+    label: N_("Copied or stolen design"),
     reason: "intellectual_property",
   },
-  { key: "child-safety", label: "Child Safety", reason: "minor_safety" },
-  { key: "else", label: "Something else", reason: "other" },
+  { key: "child-safety", label: N_("Child Safety"), reason: "minor_safety" },
+  { key: "else", label: N_("Something else"), reason: "other" },
 ];
 
 const MISLEADING_AD: ReasonChoice = {
   key: "misleading-ad",
-  label: "Misleading ad",
+  label: N_("Misleading ad"),
   reason: "misleading_ad",
 };
 
@@ -45,16 +46,17 @@ export function choicesFor(kind: ReportSubjectKind): ReasonChoice[] {
 }
 
 const SUBJECT: Record<ReportSubjectKind, { title: string; noun: string }> = {
-  post: { title: "Report Post", noun: "post" },
-  comment: { title: "Report Comment", noun: "comment" },
-  reel: { title: "Report Reel", noun: "Reel" },
-  story: { title: "Report Story", noun: "story" },
-  account: { title: "Report Profile", noun: "profile" },
-  message: { title: "Report Message", noun: "message" },
-  live: { title: "Report Live Stream", noun: "live stream" },
-  event: { title: "Report Event", noun: "event" },
-  conversation: { title: "Report Conversation", noun: "conversation" },
-  ad: { title: "Report Ad", noun: "ad" },
+  post: { title: N_("Report Post"), noun: "post" },
+  comment: { title: N_("Report Comment"), noun: "comment" },
+  reel: { title: N_("Report Reel"), noun: "Reel" },
+  story: { title: N_("Report Story"), noun: "story" },
+  account: { title: N_("Report Profile"), noun: "profile" },
+  message: { title: N_("Report Message"), noun: "message" },
+  live: { title: N_("Report Live Stream"), noun: "live stream" },
+  event: { title: N_("Report Event"), noun: "event" },
+  conversation: { title: N_("Report Conversation"), noun: "conversation" },
+  ad: { title: N_("Report Ad"), noun: "ad" },
+  review: { title: N_("Report Review"), noun: "review" },
 };
 
 export const subjectCopy = (kind: ReportSubjectKind) => SUBJECT[kind];

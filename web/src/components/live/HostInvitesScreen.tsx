@@ -24,11 +24,12 @@ import type { InviteState } from "@/models/entities/ticketing";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const STATE_LABEL: Record<InviteState, string> = {
-  pending: "Waiting",
+  pending: N_("Waiting"),
   accepted: "Accepted",
-  declined: "Declined",
+  declined: N_("Declined"),
   withdrawn: "Withdrawn",
 };
 
@@ -60,7 +61,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
   const [message, setMessage] = useState("");
   const search = useDesignerSearch(query, access === "allowed");
   const back = {
-    label: "Back to event",
+    label: N_("Back to event"),
     href: `/dashboard/events/${eventId}`,
   };
 

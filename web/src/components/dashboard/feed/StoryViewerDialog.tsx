@@ -32,6 +32,7 @@ import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const PHOTO_MS = 5000;
 const TICK_MS = 50;
@@ -252,10 +253,10 @@ function ViewerBody({
       if (input.reaction) setHearted(true);
       if (input.body) {
         setReplyText("");
-        showToast({ kind: "success", message: "Reply sent" });
+        showToast({ kind: "success", message: N_("Reply sent") });
       }
     } catch {
-      showToast({ kind: "error", message: "Couldn't send your reply" });
+      showToast({ kind: "error", message: N_("Couldn't send your reply") });
     }
   };
 
@@ -598,13 +599,13 @@ function ViewerBody({
               const left = await remove(story.id);
               setViewersOpen(false);
               onDeleted();
-              showToast({ kind: "neutral", message: "Story deleted" });
+              showToast({ kind: "neutral", message: N_("Story deleted") });
               if (left === 0) onClose();
               else setProgress(0);
             } catch {
               showToast({
                 kind: "error",
-                message: "Couldn't delete the story",
+                message: N_("Couldn't delete the story"),
               });
             }
           }}

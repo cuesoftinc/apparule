@@ -10,6 +10,7 @@ import { pageMetadata } from "@/data/seo";
 import { safeReturnPath } from "@/lib/return-path";
 import { signInProviders } from "@/lib/sign-in-providers";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
+import { getT } from "@/i18n/server";
 
 // Single auth screen per flows/auth.md §5 — Google, Apple and an emailed code,
 // plus legal links (X-1: no username/password anywhere, product-wide). SignInGate is the
@@ -36,6 +37,7 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const t = await getT();
   const query = await searchParams;
   const params = new URLSearchParams();
   for (const key of ["error", "error_description", "message"]) {
@@ -56,7 +58,7 @@ export default async function SignInPage({
               <BrandWordmark className="block h-10 w-auto" />
             </h1>
             <p className="text-body text-text-2">
-              Precision measurement meets social fashion
+              {t("Precision measurement meets social fashion")}
             </p>
           </header>
 
@@ -74,7 +76,8 @@ export default async function SignInPage({
             className="flex items-center gap-3 text-micro text-text-2"
           >
             <span className="h-px flex-1 bg-border" />
-            or
+
+            {t("or")}
             <span className="h-px flex-1 bg-border" />
           </div>
 
@@ -87,23 +90,23 @@ export default async function SignInPage({
             color alone can't distinguish them (WCAG 1.4.1; axe
             link-in-text-block, 2026-07-21 audit). */}
           <footer className="text-center text-micro text-text-2">
-            By continuing you agree to our{" "}
+            {t("By continuing you agree to our")}{" "}
             <a
               href={TERMS_URL}
               target="_blank"
               rel="noreferrer"
               className={LEGAL_LINK}
             >
-              Terms
+              {t("Terms")}
             </a>{" "}
-            and{" "}
+            {t("and")}{" "}
             <a
               href={PRIVACY_NOTICE_URL}
               target="_blank"
               rel="noreferrer"
               className={LEGAL_LINK}
             >
-              Privacy Policy
+              {t("Privacy Policy")}
             </a>
             .
           </footer>

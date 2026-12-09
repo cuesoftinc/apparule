@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { FormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type State =
   | { phase: "loading" }
@@ -24,19 +25,23 @@ const COPY: Record<
   { line: string; action: string | null }
 > = {
   none: {
-    line: "Payouts in your country go through Stripe. You finish a short form on Stripe, then come back here.",
-    action: "Set Up Payouts",
+    line: N_(
+      "Payouts in your country go through Stripe. You finish a short form on Stripe, then come back here.",
+    ),
+    action: N_("Set Up Payouts"),
   },
   pending: {
-    line: "Stripe hasn't finished setting up your payouts. Finish the form, or check back once Stripe has reviewed it.",
-    action: "Continue Setup",
+    line: N_(
+      "Stripe hasn't finished setting up your payouts. Finish the form, or check back once Stripe has reviewed it.",
+    ),
+    action: N_("Continue Setup"),
   },
   needs_info: {
-    line: "Stripe needs more information before it can pay you.",
-    action: "Update Details",
+    line: N_("Stripe needs more information before it can pay you."),
+    action: N_("Update Details"),
   },
   active: {
-    line: "Payouts are on. Settled earnings go to your Stripe account.",
+    line: N_("Payouts are on. Settled earnings go to your Stripe account."),
     action: null,
   },
 };
@@ -129,10 +134,10 @@ export function ConnectPayouts({ country }: { country: string }) {
         )}
         {
           {
-            none: "Not set up",
-            pending: "Pending",
-            needs_info: "Needs more information",
-            active: "Active",
+            none: N_("Not set up"),
+            pending: N_("Pending"),
+            needs_info: N_("Needs more information"),
+            active: N_("Active"),
           }[connect.state]
         }
         {country ? ` · ${country}` : null}

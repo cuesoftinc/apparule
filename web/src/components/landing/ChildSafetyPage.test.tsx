@@ -382,11 +382,11 @@ describe("Apparule Child Safety Standards", () => {
       "web/src/components/dashboard/moderation/ReportDetail.tsx",
     );
     for (const label of [
-      'hide: "Hide Post", hideAction: "hide_post"',
-      'hide: "Hide Comment", hideAction: "hide_post"',
-      'hide: "Hide Story", hideAction: "hide_story"',
-      'hide: "Hide Event", hideAction: "hide_event"',
-      'hide: "End Live Stream", hideAction: "cut_live"',
+      'hide: N_("Hide Post"), hideAction: "hide_post"',
+      'hide: N_("Hide Comment"), hideAction: "hide_post"',
+      'hide: N_("Hide Story"), hideAction: "hide_story"',
+      'hide: N_("Hide Event"), hideAction: "hide_event"',
+      'hide: N_("End Live Stream"), hideAction: "cut_live"',
       'action: "restrict_messaging",',
       'onClick={() => void run("suspend_account", "suspend_account")}',
     ])

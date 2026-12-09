@@ -194,6 +194,27 @@ class _EarningsBody extends ConsumerWidget {
                   currency: earnings.currency,
                   disambiguate: disambiguate,
                 ),
+                if (earnings.frozenCents > 0) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s8),
+                  Text(
+                    l10n.earningsFrozenNote(
+                      formatMoney(
+                        earnings.frozenCents,
+                        currency: earnings.currency,
+                        disambiguate: disambiguate,
+                      ),
+                    ),
+                    key: const ValueKey<String>('earnings-frozen-note'),
+                    style: Theme.of(context)
+                        .extension<AppTypography>()!
+                        .caption
+                        .copyWith(
+                          color: Theme.of(
+                            context,
+                          ).extension<AppColors>()!.textSecondary,
+                        ),
+                  ),
+                ],
                 const SizedBox(height: AppSpaceTokens.s16),
                 if (viaStripe)
                   _ConnectSurface(status: connect)
@@ -295,6 +316,10 @@ class _EarningsBody extends ConsumerWidget {
                                 TransactionKind.payout,
                               EarningsEntryKind.escrowHeld =>
                                 TransactionKind.escrowHeld,
+                              EarningsEntryKind.escrowFrozen =>
+                                TransactionKind.escrowFrozen,
+                              EarningsEntryKind.refund =>
+                                TransactionKind.refund,
                               EarningsEntryKind.feeLine =>
                                 TransactionKind.feeLine,
                             },

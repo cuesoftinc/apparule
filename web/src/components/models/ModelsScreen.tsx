@@ -21,6 +21,7 @@ import { useModels } from "@/controllers/use-models";
 import { useRoles } from "@/controllers/use-roles";
 import { ModelTile, MODEL_GRID, ModelGridSkeleton } from "./model-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ACTION =
   "inline-flex h-10 cursor-pointer items-center rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
@@ -38,11 +39,11 @@ export function ModelsScreen() {
       <PageHeader
         title={t("Models")}
         phoneBack={{
-          label: "Back to Explore",
+          label: N_("Back to Explore"),
           onBack: () => router.push("/dashboard/explore"),
         }}
         back={{
-          label: "Back to Explore",
+          label: N_("Back to Explore"),
           onBack: () => router.push("/dashboard/explore"),
         }}
         actions={
@@ -105,8 +106,8 @@ export function ModelsScreen() {
               }
               line={
                 searching
-                  ? "Try a name, a city or a different word."
-                  : "Models who turn on their portfolio show up here."
+                  ? t("Try a name, a city or a different word.")
+                  : t("Models who turn on their portfolio show up here.")
               }
             />
           </div>

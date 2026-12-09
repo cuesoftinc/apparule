@@ -104,7 +104,9 @@ export function AdsStepFrame({
       <AdsPageHeader
         title={t("New Campaign")}
         backHref={back}
-        backLabel={index === 0 ? "Back to campaigns" : "Back to the last step"}
+        backLabel={
+          index === 0 ? t("Back to campaigns") : t("Back to the last step")
+        }
         className="lg:col-span-2 lg:row-start-1"
       />
       <div className="flex min-w-0 flex-col md:mt-6 md:flex-1 lg:col-start-2 lg:row-start-2">

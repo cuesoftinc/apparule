@@ -47,6 +47,7 @@ import {
 } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
@@ -57,9 +58,9 @@ const STEP_TITLES = [
 
 /** Delivery fields a person fills; the rest come from their last order. */
 const EXTRA_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
-  { key: "phone", label: "Phone" },
-  { key: "state", label: "State" },
-  { key: "country", label: "Country" },
+  { key: "phone", label: N_("Phone") },
+  { key: "state", label: N_("State") },
+  { key: "country", label: N_("Country") },
 ];
 
 export interface RequestStepperSheetProps {
@@ -173,7 +174,7 @@ export function RequestStepperSheet({
       stepper={
         createdOrder
           ? undefined
-          : { steps: STEPS, current: step, label: "New Request" }
+          : { steps: STEPS, current: step, label: N_("New Request") }
       }
     >
       {createdOrder ? (
@@ -217,10 +218,10 @@ export function RequestStepperSheet({
               }
               line={
                 duplicate
-                  ? "Open it from your orders to follow up."
+                  ? t("Open it from your orders to follow up.")
                   : failure.code === "network_failed" ||
                       failure.code === "unknown_error"
-                    ? "Check your connection and try again."
+                    ? t("Check your connection and try again.")
                     : failure.message
               }
               className="-mx-4 py-0"
@@ -244,7 +245,9 @@ export function RequestStepperSheet({
                 <NoticeRow
                   icon="alert"
                   title={t("This snapshot is over 90 days old")}
-                  line="Your fit may have changed. A new scan gives the best result."
+                  line={t(
+                    "Your fit may have changed. A new scan gives the best result.",
+                  )}
                   className="-mx-4"
                 />
               ) : null}
@@ -277,8 +280,10 @@ export function RequestStepperSheet({
               ) : sessions.length === 0 ? (
                 <EmptyState
                   context="vault"
-                  line="You need measurements first — capture or enter them on the Measure tab."
-                  ctaLabel="Measure Now"
+                  line={t(
+                    "You need measurements first — capture or enter them on the Measure tab.",
+                  )}
+                  ctaLabel={t("Measure Now")}
                   onCta={() => router.push("/dashboard/measure?capture=1")}
                 />
               ) : (
@@ -561,7 +566,9 @@ function DeliveryStep({
         label={t("Budget")}
         helper={
           post.base_price_cents !== null
-            ? `Designer's base price is ${formatMoney(post.base_price_cents, post.currency)}`
+            ? t("Designer's base price is {money}", {
+                money: formatMoney(post.base_price_cents, post.currency),
+              })
             : undefined
         }
       >
@@ -591,7 +598,7 @@ function DeliveryStep({
         <NoticeRow
           icon="alert"
           title={t("Your budget is below the base price")}
-          line="The designer may decline or quote higher."
+          line={t("The designer may decline or quote higher.")}
           className="-mx-4 py-0"
         />
       ) : null}
@@ -614,7 +621,10 @@ function DeliveryStep({
         <NoticeRow
           icon="alert"
           title={t("That date may be tight")}
-          line={`The designer's typical turnaround is ${post.turnaround_days} days.`}
+          line={t(
+            "The designer's typical turnaround is {turnaroundDays} days.",
+            { turnaroundDays: post.turnaround_days },
+          )}
           className="-mx-4 py-0"
         />
       ) : null}

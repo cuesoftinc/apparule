@@ -6,6 +6,7 @@ import {
   type QcFailCode,
 } from "@/components/ui/QCHintChip";
 import type { CapturePose } from "@/controllers/use-capture";
+import { N_ } from "@/i18n/marker";
 
 const QC_TITLE: Record<QcFailCode, string> = {
   no_body: "We can't see you",
@@ -83,8 +84,8 @@ export interface QcRow {
 }
 
 const POSE_TRAILING: Record<CapturePose, string> = {
-  front: "Front photo",
-  side: "Side photo",
+  front: N_("Front photo"),
+  side: N_("Side photo"),
 };
 
 export function isQcCode(code: string): code is QcFailCode {
@@ -110,7 +111,7 @@ export function qcRows(
     rows.push({
       key: "front-pass",
       status: "pass",
-      title: "Whole body in frame",
+      title: N_("Whole body in frame"),
       trailing: POSE_TRAILING.front,
     });
   }

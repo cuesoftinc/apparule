@@ -83,16 +83,19 @@ function LooksSkeleton({
   );
 }
 
-const MODELS_LINK = (
-  <Link
-    href="/dashboard/models"
-    data-testid="models-link"
-    className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
-  >
-    Models
-    <ChevronRight size={16} aria-hidden />
-  </Link>
-);
+function ModelsLink() {
+  const t = useT();
+  return (
+    <Link
+      href="/dashboard/models"
+      data-testid="models-link"
+      className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+    >
+      {t("Models")}
+      <ChevronRight size={16} aria-hidden />
+    </Link>
+  );
+}
 
 function SectionHead({
   title,
@@ -222,7 +225,7 @@ export function ExploreView() {
   return (
     <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
       {/* A phone keeps the search at the top; from 744 the page has its title. */}
-      <PageHeader title={t("Discover")} hideOnPhone actions={MODELS_LINK} />
+      <PageHeader title={t("Discover")} hideOnPhone actions={<ModelsLink />} />
       <h1 className="sr-only md:hidden">{t("Discover")}</h1>
       <PageToolbar>
         {/* the search takes the whole row; the chips wrap under it */}
@@ -421,8 +424,8 @@ export function ExploreView() {
                   title={t("No looks match “{submitted}”", {
                     submitted: explore.submitted ?? "",
                   })}
-                  line="Try a style, a fabric or a city."
-                  ctaLabel="Clear Search"
+                  line={t("Try a style, a fabric or a city.")}
+                  ctaLabel={t("Clear Search")}
                   onCta={explore.clearSearch}
                 />
               </PageState>
@@ -430,8 +433,8 @@ export function ExploreView() {
               <PageState className={PHONE_EMPTY}>
                 <EmptyState
                   context="explore"
-                  line="No looks match these filters"
-                  ctaLabel="Reset Filters"
+                  line={t("No looks match these filters")}
+                  ctaLabel={t("Reset Filters")}
                   onCta={() => explore.setFilters(DEFAULT_FILTERS)}
                 />
               </PageState>

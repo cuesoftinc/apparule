@@ -100,8 +100,8 @@ export default function RootLayout({
         ))}
         {/* first focusable on every route; targets the
             route's single <main id="main">. */}
-        <SkipLink />
         <I18nProvider>
+          <SkipLink />
           <ThemeProvider>
             <AuthProvider>
               {/* One toast host for every route: a toast survives a route change. */}

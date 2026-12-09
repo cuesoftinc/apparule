@@ -29,6 +29,7 @@ import {
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -60,15 +61,15 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             items={[
               {
                 icon: <Shirt size={20} aria-hidden />,
-                text: "The post shows fashion work",
+                text: N_("The post shows fashion work"),
               },
               {
                 icon: <Eye size={20} aria-hidden />,
-                text: "The picture and words are clear and honest",
+                text: N_("The picture and words are clear and honest"),
               },
               {
                 icon: <Users size={20} aria-hidden />,
-                text: "The audience follows our ad rules",
+                text: N_("The audience follows our ad rules"),
               },
             ]}
           />
@@ -103,15 +104,15 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             items={[
               {
                 icon: <Pencil size={20} aria-hidden />,
-                text: "Use a picture of your own work",
+                text: N_("Use a picture of your own work"),
               },
               {
                 icon: <Eye size={20} aria-hidden />,
-                text: "Remove logos you do not own",
+                text: N_("Remove logos you do not own"),
               },
               {
                 icon: <Send size={20} aria-hidden />,
-                text: "Send the ad again for review",
+                text: N_("Send the ad again for review"),
               },
             ]}
           />
@@ -159,15 +160,15 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             items={[
               {
                 icon: <Calendar size={20} aria-hidden />,
-                text: "Pay the budget once to start your ad",
+                text: N_("Pay the budget once to start your ad"),
               },
               {
                 icon: <Megaphone size={20} aria-hidden />,
-                text: "People see it labelled Sponsored",
+                text: N_("People see it labelled Sponsored"),
               },
               {
                 icon: <ChartNoAxesColumn size={20} aria-hidden />,
-                text: "Results appear here every day",
+                text: N_("Results appear here every day"),
               },
             ]}
           />
@@ -204,11 +205,11 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
             },
             {
               icon: <Megaphone size={20} aria-hidden />,
-              text: "People see it labelled Sponsored",
+              text: N_("People see it labelled Sponsored"),
             },
             {
               icon: <ChartNoAxesColumn size={20} aria-hidden />,
-              text: "Results appear here every day",
+              text: N_("Results appear here every day"),
             },
           ]}
         />
@@ -237,9 +238,9 @@ export function CampaignReviewScreen({ id }: { id: string }) {
   const t = useT();
   const { state, campaign, reload } = useAdReview(id);
   const page = {
-    title: "Campaign Review",
+    title: N_("Campaign Review"),
     backHref: ADS_HOME,
-    backLabel: "Back to campaigns",
+    backLabel: N_("Back to campaigns"),
   };
 
   if (state.status === "loading") {

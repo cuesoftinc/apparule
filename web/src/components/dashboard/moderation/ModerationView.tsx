@@ -30,6 +30,7 @@ import {
 import { ReportDetail, ReportSkeleton } from "./ReportDetail";
 import { actionPast } from "./labels";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** Under 744 the panel keeps the phone's 48 px under the tabs. */
 const PHONE_PANEL = "max-md:pt-12";
@@ -90,7 +91,7 @@ export function ModerationView() {
       setAnsweredId(done.id);
       showToast({ kind: "success", message: actionPast(action, done) });
     } catch {
-      showToast({ kind: "error", message: "Action failed — try again" });
+      showToast({ kind: "error", message: N_("Action failed — try again") });
     }
   };
 
@@ -140,13 +141,19 @@ export function ModerationView() {
         <PageHeader
           title={t("Moderation")}
           back={{
-            label: "Back",
+            label: N_("Back"),
             onBack: () => router.push("/dashboard/settings"),
           }}
         />
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           {t("Open reports first, then the audit trail.")}
         </p>
+        <Link
+          href="/dashboard/admin/disputes"
+          className="mx-4 w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline md:mx-0 md:mt-1"
+        >
+          {t("Disputes")}
+        </Link>
         {ready ? (
           <PageToolbar label={t("Report lists")}>
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />

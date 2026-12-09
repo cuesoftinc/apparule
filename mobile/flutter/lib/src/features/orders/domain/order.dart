@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'order.freezed.dart';
@@ -191,6 +192,9 @@ abstract class OrderPayment with _$OrderPayment {
     required PaymentState state,
     required int amountCents,
     required int platformFeeCents,
+
+    /// What a dispute settled in part gave back to the shopper.
+    @Default(0) int refundedCents,
   }) = _OrderPayment;
 }
 
@@ -230,6 +234,15 @@ abstract class Order with _$Order {
     OrderDispute? dispute,
     DeliveryAddress? delivery,
     OrderPayment? payment,
+
+    /// When a shipped order confirms itself and the held payment releases.
+    DateTime? autoReleaseAt,
+
+    /// The shopper has reviewed this order (R48).
+    @Default(false) bool reviewed,
+
+    /// The review itself, on the one-order read.
+    Review? review,
   }) = _Order;
 
   const Order._();

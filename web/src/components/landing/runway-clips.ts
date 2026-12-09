@@ -1,8 +1,8 @@
 // The shape of a runway walk clip and its files. Each walk is a silent, AI
 // human model walking one fashion week's runway, scrubbed by the scroll. To add
-// a walk, run `make runway-scrub RUNWAY_SRC=<clip>
-// RUNWAY_OUT=public/landing/events/<id>-walk` (it writes the four scrub files
-// and `<id>-walk-first.avif`, the poster) and add its show in runway-events.ts.
+// a walk, see runway-events.ts: `make runway-scrub` builds the wide files
+// (RUNWAY_MODE=wide) and the portrait files (RUNWAY_MODE=crop), which are
+// uploaded to the media buckets and named here by their folder and id.
 
 export interface RunwayClip {
   /** The files' prefix: `<id>-<720|480>.<mp4|webm>` under `dir`. */
@@ -28,4 +28,12 @@ export function scrubSrc(
   webm: boolean,
 ): string {
   return `${clip.dir}/${clip.id}-${small ? 480 : 720}.${webm ? "webm" : "mp4"}`;
+}
+
+/** A wide walk at or under this many device pixels across takes the 720p files, a larger one the 1080p files. */
+export const WIDE_SMALL_PX = 1400;
+
+/** The wide clip's file for a size class and a container: `<id>-<720|1080>.<mp4|webm>` under `dir`. */
+export function wideSrc(clip: RunwayClip, big: boolean, webm: boolean): string {
+  return `${clip.dir}/${clip.id}-${big ? 1080 : 720}.${webm ? "webm" : "mp4"}`;
 }

@@ -15,12 +15,13 @@ import type { Freshness } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { valueText } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type View = "front" | "side" | "back";
 const VIEWS: View[] = ["front", "side", "back"];
 const VIEW_LABEL: Record<View, string> = {
-  front: "Front",
-  side: "Side",
+  front: N_("Front"),
+  side: N_("Side"),
   back: "Back",
 };
 
@@ -82,8 +83,8 @@ export function BodyPanel({
       cm: values[bustName],
       top: 54,
     },
-    { label: "Waist", cm: values.waist, top: 151 },
-    { label: "Hips", cm: values.hip, top: 195 },
+    { label: N_("Waist"), cm: values.waist, top: 151 },
+    { label: N_("Hips"), cm: values.hip, top: 195 },
   ];
 
   return (

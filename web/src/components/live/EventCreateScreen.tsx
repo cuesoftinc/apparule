@@ -46,13 +46,14 @@ import {
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ZONE = "Africa/Lagos";
 const ZONE_OFFSET = "+01:00";
 const LENGTH_MS = 3 * 60 * 60 * 1000;
 
 /** New Event opens from the Events page's Host: a drill-in with a back. */
-const EVENTS_LIST = { href: "/dashboard/events", label: "Back to events" };
+const EVENTS_LIST = { href: "/dashboard/events", label: N_("Back to events") };
 
 function timeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
@@ -315,7 +316,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       : failure && !failure.field
         ? {
             title: failure.message,
-            body: "Check your connection and try again.",
+            body: N_("Check your connection and try again."),
           }
         : null;
 

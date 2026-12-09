@@ -18,7 +18,9 @@ import { SnapRow } from "./SnapRow";
 import { DeviceRow } from "./device/DeviceRow";
 import { RunwayVideo } from "./RunwayVideo";
 import { ReelsRow } from "./ReelsRow";
+import { EventPictures } from "./EventPictures";
 import { RunwayEvents } from "./RunwayEvents";
+import { RUNWAY_EVENTS } from "./runway-events";
 import { ScrollScenes } from "./ScrollScenes";
 import { StoreBadge, StoreBadges } from "./StoreBadge";
 import { Trust } from "./Trust";
@@ -331,6 +333,7 @@ const PARTS: Record<string, ReactElement> = {
   Marketplace: <Marketplace />,
   HowItWorks: <HowItWorks />,
   ReelsRow: <ReelsRow />,
+  EventPictures: <EventPictures event={RUNWAY_EVENTS[0]} />,
   RunwayEvents: <RunwayEvents />,
   ScrollScenes: <ScrollScenes />,
   ForDesigners: <ForDesigners />,

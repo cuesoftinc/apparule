@@ -239,10 +239,14 @@ class PaymentBox extends StatelessWidget {
         return _PaymentShape(
           icon: LucideIcons.shieldCheck,
           iconTone: _IconTone.success,
-          headline: '$price held in escrow',
+          headline: customer
+              ? 'Your payment is held until you receive your order'
+              : '$net is pending until delivery',
           body: customer
-              ? 'Funds release to the designer when you confirm delivery'
-              : '$net releases to you on delivery confirmation',
+              ? '$price is with Apparule. It goes to the designer when you '
+                    'confirm delivery, or 14 days after shipping'
+              : 'It releases to you when the customer confirms delivery, or '
+                    '14 days after shipping',
         );
       case PaymentBoxState.released:
         return customer
@@ -278,7 +282,9 @@ class PaymentBox extends StatelessWidget {
           icon: LucideIcons.triangleAlert,
           iconTone: _IconTone.error,
           headline: 'Funds frozen',
-          body: 'Escrow is on hold while the dispute is reviewed',
+          body: customer
+              ? 'Your payment stays held while support reviews the dispute'
+              : 'The payment stays frozen while support reviews the dispute',
           cta: _PaymentCta(
             customer ? 'View dispute' : 'Respond to dispute',
             ButtonKind.secondary,

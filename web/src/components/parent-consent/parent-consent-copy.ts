@@ -1,6 +1,7 @@
 // The words a 13 to 17 account's parent approval shows on the web, shared by
 // Settings and the age step so both say the same thing.
 import type { ParentConsent } from "@/models";
+import { N_ } from "@/i18n/marker";
 
 export const PARENT_APPROVAL = "Parent Approval";
 
@@ -38,33 +39,37 @@ export function parentConsentBanner(consent: ParentConsent): {
   if (consent.state === "approved") {
     return {
       tone: "success",
-      message: "Your parent or guardian approved your account.",
+      message: N_("Your parent or guardian approved your account."),
     };
   }
   if (consent.state === "declined") {
     return {
       tone: "warn",
-      message:
+      message: N_(
         "Your parent or guardian declined your account. You can ask them again.",
+      ),
     };
   }
   if (consent.expired) {
     return {
       tone: "warn",
-      message:
+      message: N_(
         "The link we emailed your parent or guardian expired. Send them a new one.",
+      ),
     };
   }
   if (!consent.sent_at) {
     return {
       tone: "warn",
-      message:
+      message: N_(
         "We have not emailed your parent or guardian yet. Send them a link to approve your account.",
+      ),
     };
   }
   return {
     tone: "info",
-    message:
+    message: N_(
       "Your parent or guardian has not approved your account yet. You can use Apparule once they do.",
+    ),
   };
 }

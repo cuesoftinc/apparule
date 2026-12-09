@@ -20,6 +20,7 @@ import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { AppPage, PageBody, PageHeader } from "../page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 function Section({ title }: { title: string }) {
   return (
@@ -38,7 +39,7 @@ export function StudioView() {
   const reels = useCapability("reels");
   const live = useCapability("live");
   const back = {
-    label: "Back",
+    label: N_("Back"),
     onBack: () =>
       router.push(account ? `/dashboard/${account.username}` : "/dashboard"),
   };

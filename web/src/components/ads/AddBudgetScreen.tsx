@@ -21,6 +21,7 @@ import { EstimateCard } from "./EstimateCard";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { placementsFor } from "./placements";
 import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -113,9 +114,9 @@ export function AddBudgetScreen({ id }: { id: string }) {
   }, [estimateKey, campaign?.id]);
 
   const page = {
-    title: "Add Budget",
+    title: N_("Add Budget"),
     backHref: `${ADS_HOME}/${id}`,
-    backLabel: "Back to the campaign",
+    backLabel: N_("Back to the campaign"),
   };
 
   if (state.status === "loading") {
