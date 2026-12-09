@@ -10,6 +10,7 @@
 // its edges, its vertical rhythm and its centring.
 // The photograph covers its box and is framed on the model's head at every
 // box shape: the head is centred where the box crops, and never cut.
+// The age step, the parent hold and the parent's approval page use it too.
 // Lock: e2e/auth-frame.spec.ts.
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
@@ -43,9 +44,14 @@ const heroFit = {
 export function AuthFrame({
   children,
   busy = false,
+  wide = false,
+  testId,
   className,
 }: {
   children: ReactNode;
+  /** A 512 px form column (the parent's approval card), not the 400 px one. */
+  wide?: boolean;
+  testId?: string;
   /** The main region is waiting (restore or a callback in flight). */
   busy?: boolean;
   className?: string;
@@ -56,6 +62,7 @@ export function AuthFrame({
       tabIndex={-1}
       aria-busy={busy || undefined}
       data-auth-frame=""
+      data-testid={testId}
       className="flex min-h-dvh flex-1 flex-col lg:grid lg:grid-cols-2"
     >
       <figure
@@ -85,7 +92,13 @@ export function AuthFrame({
           className,
         )}
       >
-        <div data-auth-column="" className="flex w-full max-w-[400px] flex-col">
+        <div
+          data-auth-column=""
+          className={clsx(
+            "flex w-full flex-col",
+            wide ? "max-w-[512px]" : "max-w-[400px]",
+          )}
+        >
           {children}
         </div>
       </div>

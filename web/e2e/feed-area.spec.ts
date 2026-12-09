@@ -36,7 +36,7 @@ test.describe("desktop 1440", () => {
     await rail.hover();
     for (const name of [
       "Home",
-      "Explore",
+      "Discover",
       "Reels",
       "Messages",
       "Notifications",

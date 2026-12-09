@@ -15,6 +15,7 @@ import { useEffect, useMemo, type ComponentType, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
 import { Spinner } from "@/components/ui/Spinner";
@@ -39,6 +40,9 @@ function anchorOf(pressed: unknown): HTMLElement | null {
   const target = (pressed as { currentTarget?: unknown } | null)?.currentTarget;
   return target instanceof HTMLElement ? target : null;
 }
+
+/** Create takeovers: full-screen from 744, no rail (the iPad app's rule). */
+const TAKEOVER_ROUTES = /^\/dashboard\/(create|live\/go|events\/new)(\/|$)/;
 
 function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname === "/dashboard") return "home";
@@ -272,19 +276,31 @@ function ShellFrame({ children }: { children: ReactNode }) {
   // An open chat owns the whole phone screen: no floating tab bar over the
   // composer (pages.md D-7, Chat frames at 390).
   const phoneChat = /^\/dashboard\/messages\/[^/]+/.test(pathname);
+  // Reels on a tablet is immersive: its dark ground and a dark rail beside it,
+  // in both themes (the iPad app's Reels frame).
+  const tablet = useMediaQuery("(min-width: 744px) and (max-width: 1023px)");
+  const immersiveRail = tablet && pathname.startsWith("/dashboard/reels");
+  // Create takeovers (Post an Outfit, Go Live setup, New Event) carry no rail
+  // from 744, as on the iPad app; each has its own close control.
+  const takeover = TAKEOVER_ROUTES.test(pathname);
 
   return (
     <div className="flex min-h-screen bg-bg">
       {/* One rail for tablet and desktop: a 72px slot in flow, the 244px
             panel overlays the content while hovered or focused. */}
-      <div className="sticky top-0 z-40 hidden h-screen shrink-0 md:block">
-        <NavRail
-          activeKey={activeKey}
-          items={items}
-          hoverExpand
-          hold={creators.menuOpen}
-        />
-      </div>
+      {takeover ? null : (
+        <div
+          data-theme={immersiveRail ? "dark" : undefined}
+          className="sticky top-0 z-40 hidden h-screen shrink-0 md:block"
+        >
+          <NavRail
+            activeKey={activeKey}
+            items={items}
+            hoverExpand
+            hold={creators.menuOpen}
+          />
+        </div>
+      )}
       {/* id + tabIndex: the SkipLink (root layout) targets #main and
             focus must land programmatically. */}
       <ShellChromeProvider

@@ -20,6 +20,7 @@ import {
   REACTIONS,
   RoomBanner,
   RoomCard,
+  RoomStage,
   RoomComments,
   RoomDialog,
   RoomMedia,
@@ -71,137 +72,153 @@ export function BroadcastScreen({ id }: { id: string }) {
 
   return (
     <RoomDialog label="Your live" onClose={() => setConfirming(true)}>
-      <RoomCard loading={state.phase === "loading" || !stream}>
-        {state.phase === "loading" || !stream ? (
-          <div data-testid="broadcast-connecting" aria-busy="true">
-            <div
-              className="absolute inset-x-4 top-4 flex items-center gap-2"
-              aria-hidden
-            >
-              <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
-              <SkeletonBlock onMedia className="h-6 w-[52px] rounded-pill" />
-            </div>
-            {state.phase === "error" ? (
-              <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
-                <RoomBanner>Couldn&rsquo;t reach your live</RoomBanner>
-                <Button
-                  kind="tonal"
-                  size="sm"
-                  onClick={retry}
-                  className="self-start"
+      <RoomStage
+        card={
+          <RoomCard loading={state.phase === "loading" || !stream}>
+            {state.phase === "loading" || !stream ? (
+              <div data-testid="broadcast-connecting" aria-busy="true">
+                <div
+                  className="absolute inset-x-4 top-4 flex items-center gap-2"
+                  aria-hidden
                 >
-                  Try Again
-                </Button>
+                  <SkeletonBlock
+                    onMedia
+                    className="h-6 w-[52px] rounded-pill"
+                  />
+                  <SkeletonBlock
+                    onMedia
+                    className="h-6 w-[52px] rounded-pill"
+                  />
+                </div>
+                {state.phase === "error" ? (
+                  <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
+                    <RoomBanner>Couldn&rsquo;t reach your live</RoomBanner>
+                    <Button
+                      kind="tonal"
+                      size="sm"
+                      onClick={retry}
+                      className="self-start"
+                    >
+                      Try Again
+                    </Button>
+                  </div>
+                ) : (
+                  <RoomBanner>Connecting to the live…</RoomBanner>
+                )}
               </div>
             ) : (
-              <RoomBanner>Connecting to the live…</RoomBanner>
-            )}
-          </div>
-        ) : (
-          <>
-            <RoomMedia poster={stream.cover_url}>
-              <CameraVideo
-                stream={camera.media}
-                className={clsx(
-                  "absolute inset-0 size-full object-cover",
-                  (camera.status !== "on" || camera.cameraOff) && "hidden",
-                  camera.facing === "user" && "-scale-x-100",
-                )}
-              />
-            </RoomMedia>
-            <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3 md:top-[27px]">
-              <LiveBadge />
-              <ViewerCount count={stream.viewers} plain className="px-0" />
-            </div>
-            {state.reconnecting ? (
-              <RoomBanner>Reconnecting… your connection is weak</RoomBanner>
-            ) : null}
-            <ul
-              aria-label="Reactions"
-              className="absolute right-4 top-[168px] z-20 flex flex-col gap-2"
-            >
-              {REACTIONS.map((r) => (
-                <li
-                  key={r.kind}
-                  className="grid size-9 place-items-center text-[18px]"
+              <>
+                <RoomMedia poster={stream.cover_url}>
+                  <CameraVideo
+                    stream={camera.media}
+                    className={clsx(
+                      "absolute inset-0 size-full object-cover",
+                      (camera.status !== "on" || camera.cameraOff) && "hidden",
+                      camera.facing === "user" && "-scale-x-100",
+                    )}
+                  />
+                </RoomMedia>
+                <div className="absolute inset-x-4 top-4 z-20 flex items-center gap-3 md:top-[27px]">
+                  <LiveBadge />
+                  <ViewerCount count={stream.viewers} plain className="px-0" />
+                </div>
+                {state.reconnecting ? (
+                  <RoomBanner>Reconnecting… your connection is weak</RoomBanner>
+                ) : null}
+                <ul
+                  aria-label="Reactions"
+                  className="absolute right-4 top-[168px] z-20 flex flex-col gap-2"
                 >
-                  <span aria-hidden>{r.glyph}</span>
-                  <span className="sr-only">
-                    {r.kind} {stream.reactions?.[r.kind] ?? 0}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {state.comments.length === 0 ? (
-              <p
-                data-testid="broadcast-empty"
-                className="absolute inset-x-4 bottom-[100px] z-10 text-caption text-on-media"
-              >
-                Comments from viewers appear here. Share your live to get people
-                watching.
-              </p>
-            ) : (
-              <RoomComments
-                comments={state.comments}
-                hostUsername={stream.host.username}
-                className="bottom-[96px]"
-              />
+                  {REACTIONS.map((r) => (
+                    <li
+                      key={r.kind}
+                      className="grid size-9 place-items-center text-[18px]"
+                    >
+                      <span aria-hidden>{r.glyph}</span>
+                      <span className="sr-only">
+                        {r.kind} {stream.reactions?.[r.kind] ?? 0}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div
+                  role="toolbar"
+                  aria-label="Broadcast controls"
+                  className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
+                >
+                  <button
+                    type="button"
+                    aria-label="Flip camera"
+                    onClick={camera.flip}
+                    className={CONTROL}
+                  >
+                    <RefreshCw size={22} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={
+                      camera.muted ? "Unmute microphone" : "Mute microphone"
+                    }
+                    aria-pressed={camera.muted}
+                    onClick={camera.toggleMute}
+                    className={CONTROL}
+                  >
+                    {camera.muted ? (
+                      <MicOff size={22} aria-hidden />
+                    ) : (
+                      <Mic size={22} aria-hidden />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={
+                      camera.cameraOff ? "Turn camera on" : "Turn camera off"
+                    }
+                    aria-pressed={camera.cameraOff}
+                    onClick={camera.toggleCamera}
+                    className={CONTROL}
+                  >
+                    {camera.cameraOff ? (
+                      <VideoOff size={22} aria-hidden />
+                    ) : (
+                      <Video size={22} aria-hidden />
+                    )}
+                  </button>
+                  <span className="flex-1" />
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(true)}
+                    className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+                  >
+                    End
+                  </button>
+                </div>
+              </>
             )}
-            <div
-              role="toolbar"
-              aria-label="Broadcast controls"
-              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
-            >
-              <button
-                type="button"
-                aria-label="Flip camera"
-                onClick={camera.flip}
-                className={CONTROL}
-              >
-                <RefreshCw size={22} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={
-                  camera.muted ? "Unmute microphone" : "Mute microphone"
-                }
-                aria-pressed={camera.muted}
-                onClick={camera.toggleMute}
-                className={CONTROL}
-              >
-                {camera.muted ? (
-                  <MicOff size={22} aria-hidden />
-                ) : (
-                  <Mic size={22} aria-hidden />
-                )}
-              </button>
-              <button
-                type="button"
-                aria-label={
-                  camera.cameraOff ? "Turn camera on" : "Turn camera off"
-                }
-                aria-pressed={camera.cameraOff}
-                onClick={camera.toggleCamera}
-                className={CONTROL}
-              >
-                {camera.cameraOff ? (
-                  <VideoOff size={22} aria-hidden />
-                ) : (
-                  <Video size={22} aria-hidden />
-                )}
-              </button>
-              <span className="flex-1" />
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
-              >
-                End
-              </button>
-            </div>
-          </>
-        )}
-      </RoomCard>
+          </RoomCard>
+        }
+        chat={
+          stream && state.phase !== "loading" ? (
+            <>
+              {state.comments.length === 0 ? (
+                <p
+                  data-testid="broadcast-empty"
+                  className="text-caption text-on-media max-md:pointer-events-auto max-md:absolute max-md:inset-x-4 max-md:bottom-[100px] max-md:z-10"
+                >
+                  Comments from viewers appear here. Share your live to get
+                  people watching.
+                </p>
+              ) : (
+                <RoomComments
+                  comments={state.comments}
+                  hostUsername={stream.host.username}
+                  className="max-md:bottom-[96px]"
+                />
+              )}
+            </>
+          ) : null
+        }
+      />
       <Sheet
         open={confirming}
         onOpenChange={setConfirming}

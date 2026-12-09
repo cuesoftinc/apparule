@@ -36,6 +36,8 @@ export interface ReelCommentsPanelProps {
   onClose: () => void;
   onCountChange?: (reelId: string, delta: number) => void;
   variant?: "panel" | "sheet";
+  /** A sheet that floats clear of the window's edge: all four corners round. */
+  floating?: boolean;
   className?: string;
 }
 
@@ -178,6 +180,7 @@ export function ReelCommentsPanel({
   onClose,
   onCountChange,
   variant = "panel",
+  floating = false,
   className,
 }: ReelCommentsPanelProps) {
   const titleId = useId();
@@ -232,6 +235,7 @@ export function ReelCommentsPanel({
       className={clsx(
         "flex min-h-0 flex-col overflow-hidden bg-bg text-text",
         variant === "panel" ? "rounded-[16px]" : "rounded-t-[24px]",
+        variant === "sheet" && floating && "rounded-[24px]",
         className,
       )}
     >

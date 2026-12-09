@@ -4,9 +4,9 @@
 // under 744 the phone header (back, centred title) stands; from 744 the
 // title sits left. A page opened from a list carries the list as its
 // `drillIn` and keeps the back arrow from 744 (New Event, from the Events
-// page's Host); a page the Create menu opens is a destination, so from 744
-// it has no back arrow and the phone's arrow goes back to where it came
-// from (Go Live). The form lays out with CREATOR_FORM_GRID: the picture
+// page's Host); a page the Create menu opens is a takeover with no rail
+// from 744 (the iPad app's rule), so the arrow there is a Close that goes
+// back to where it came from (Go Live). The form lays out with CREATOR_FORM_GRID: the picture
 // (camera preview, cover) beside the fields from 900, the fields at a
 // readable width.
 import clsx from "clsx";
@@ -87,7 +87,8 @@ export function CreatorPage({
                   label: drillIn.label,
                   onBack: () => router.push(drillIn.href),
                 }
-              : undefined
+              : // no rail on a Create takeover: a close control leads out
+                { label: "Close", onBack: () => router.back() }
           }
         />
         {children}

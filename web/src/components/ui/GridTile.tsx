@@ -38,6 +38,15 @@ export interface GridTileProps {
 /** The one picture grid: 2 px between columns and rows; add the column count. */
 export const PICTURE_GRID = "grid gap-0.5";
 
+/**
+ * The one column rule: 3 columns on a phone; from 744 as many columns as
+ * fit tiles of at least 150 px, so the tile size and not the column count
+ * stays near 150 at every tablet and desktop width (C86; the iPad app uses
+ * the same minimum).
+ */
+export const PICTURE_COLUMNS =
+  "grid-cols-3 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]";
+
 /** The one tile shape: 129.667 wide to 172 tall. */
 export const PICTURE_TILE_RATIO = 129.667 / 172;
 

@@ -31,6 +31,7 @@ import {
   AppPage,
   PageHeader,
   PageState,
+  STREAM_BLEED,
 } from "@/components/dashboard/page-scaffold";
 import { PostDialog } from "../post/PostDialog";
 import { useToasts } from "../toast-context";
@@ -192,10 +193,11 @@ export function NotificationsView() {
             aria-label="Notifications"
             data-testid="notifications-list"
             className={clsx(
-              "w-full shrink-0 md:-mx-4 md:w-[calc(100%+2rem)] min-[880px]:mx-0 min-[880px]:-ml-4 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
-              paneless
-                ? "min-[880px]:w-[calc(100%+2rem)]"
-                : "min-[880px]:w-[calc(100%+1rem)]",
+              "w-full shrink-0 min-[880px]:min-h-0 min-[880px]:overflow-y-auto",
+              // one card column (C121), centred; beside a pane the list
+              // keeps its 16 px bleed at the left of the split
+              STREAM_BLEED,
+              !paneless && "min-[880px]:-ml-4 min-[880px]:w-[calc(100%+1rem)]",
             )}
           >
             {loading ? (

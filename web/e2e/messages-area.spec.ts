@@ -413,11 +413,16 @@ test.describe("desktop 1440", () => {
     );
   });
 
-  test("an order row opens the order", async ({ page }) => {
+  test("an order row opens its thread inside Messages", async ({ page }) => {
     await openMessages(page);
     await inboxRow(page, /Amara Designs/)
       .first()
       .click();
+    await page.waitForURL(/\/dashboard\/messages\/req-apr-/);
+    await expect(page.getByTestId("order-thread-pane")).toBeVisible();
+    // the inbox stays beside it from 880 and View Order leads to the order
+    await page.getByRole("button", { name: "Order options" }).click();
+    await page.getByRole("menuitem", { name: "View Order" }).click();
     await page.waitForURL(/\/dashboard\/orders\/req-apr-/);
   });
 

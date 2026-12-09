@@ -4,11 +4,12 @@
 // rests at 72 and opens to 244 (icons and labels) as an overlay while the
 // pointer is on it or keyboard focus is inside it — the 72 px slot never
 // changes, so the content does not shift. As on Instagram, the logo sits at
-// the top, the nav group is centred between the logo and the footer group,
-// and the footer sits at the bottom; opening the rail moves no icon and not
+// the top, the nav group is centred on the window (not between the logo and
+// the footer), and the footer sits at the bottom; opening the rail moves no icon and not
 // the mark (the lettering fades in beside it). Escape closes the panel and
 // it stays closed until the pointer leaves the rail or keyboard focus moves.
-// Items: Home · Explore · Reels · Messages · Notifications · Create · Orders
+// Touch never hovers: a tap on the mark pins the labelled panel open until a
+// tap outside it or Escape. Items: Home · Discover · Reels · Messages · Notifications · Create · Orders
 // · Vault · Profile; footer: Settings · Appearance (theme cycle) · Help and
 // Support. State default / active / hover / pressed / focus.
 "use client";
@@ -20,6 +21,7 @@ import {
   useState,
   type FocusEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import {
@@ -67,7 +69,7 @@ export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
   { key: "home", label: "Home", href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Explore",
+    label: "Discover",
     href: "/dashboard/explore",
     icon: Compass,
   },
@@ -152,12 +154,16 @@ export function NavRail({
   // was: closing slides the panel out from under a pointer on a label, and
   // the next move back to the icons would otherwise re-open it.
   const [dismissed, setDismissed] = useState(false);
+  // A tap on the mark pins the panel open (touch cannot hover): it closes on
+  // a press outside the rail or on Escape.
+  const [tapOpen, setTapOpen] = useState(false);
   const panelBox = useRef<DOMRect | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const expanded =
-    pinned || (hoverExpand && (pointerInside || focusInside || hold));
+    pinned ||
+    (hoverExpand && (pointerInside || focusInside || hold || tapOpen));
   // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
-  const open = hoverExpand && (pointerInside || focusInside);
+  const open = hoverExpand && (pointerInside || focusInside || tapOpen);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -165,11 +171,20 @@ export function NavRail({
       panelBox.current = navRef.current?.getBoundingClientRect() ?? null;
       setPointerInside(false);
       setFocusInside(false);
+      setTapOpen(false);
       setDismissed(true);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
+  useEffect(() => {
+    if (!tapOpen) return;
+    const onPress = (event: globalThis.PointerEvent) => {
+      if (!navRef.current?.contains(event.target as Node)) setTapOpen(false);
+    };
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
+  }, [tapOpen]);
   // A dismissed rail reopens only once the pointer leaves the open panel's box.
   useEffect(() => {
     if (!dismissed) return;
@@ -217,7 +232,9 @@ export function NavRail({
       onFocus={hoverExpand ? onFocus : undefined}
       onBlur={hoverExpand ? onBlur : undefined}
       className={clsx(
-        "flex flex-col gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
+        // three rows: the nav group sits in the middle one, so it is centred
+        // on the window whatever the head and the footer weigh
+        "grid grid-rows-[minmax(auto,1fr)_auto_minmax(auto,1fr)] gap-1 border-r border-border bg-bg px-3 pb-4 pt-5",
         expanded ? "w-[244px]" : "w-[72px]",
         hoverExpand
           ? clsx(
@@ -230,8 +247,15 @@ export function NavRail({
     >
       {/* The mark keeps one box in both states; the lettering beside it
           fades in, so opening the rail never moves the logo. */}
-      <div className="flex h-16 shrink-0 items-center pb-6 pt-2 pl-2">
-        <span data-testid="rail-mark" className="relative block size-8">
+      <div className="flex h-16 shrink-0 items-center self-start pb-6 pt-2 pl-2">
+        <MarkTag
+          interactive={hoverExpand}
+          expanded={expanded}
+          onToggle={() => {
+            setDismissed(false);
+            setTapOpen((value) => !value);
+          }}
+        >
           <BrandMark className="block size-8" />
           {hoverExpand || expanded ? (
             <BrandLetters
@@ -242,9 +266,9 @@ export function NavRail({
               )}
             />
           ) : null}
-        </span>
+        </MarkTag>
       </div>
-      <ul data-testid="rail-group" className="my-auto flex flex-col gap-1">
+      <ul data-testid="rail-group" className="flex flex-col gap-1">
         {items.map((item) => (
           <li key={item.key}>
             <NavRailItem
@@ -255,7 +279,10 @@ export function NavRail({
           </li>
         ))}
       </ul>
-      <ul data-testid="rail-footer" className="flex shrink-0 flex-col gap-1">
+      <ul
+        data-testid="rail-footer"
+        className="flex shrink-0 flex-col gap-1 self-end"
+      >
         <li>
           <NavRailItem
             item={SETTINGS_ITEM}
@@ -307,12 +334,51 @@ export function NavRail({
   );
 }
 
-// Figma "Web Rail Item" (1063:77610): 48px, radius md, gap 16, label 14px;
+/** The mark: a button on a hover rail (a tap opens the labels), else a span. */
+function MarkTag({
+  interactive,
+  expanded,
+  onToggle,
+  children,
+}: {
+  interactive: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  if (!interactive) {
+    return (
+      <span data-testid="rail-mark" className="relative block size-8">
+        {children}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      data-testid="rail-mark"
+      aria-label="Show labels"
+      aria-expanded={expanded}
+      onClick={(event) => {
+        // a mouse already opens the panel by hover; touch, pen and keys tap
+        if (
+          (event.nativeEvent as globalThis.PointerEvent).pointerType !== "mouse"
+        )
+          onToggle();
+      }}
+      className="relative block size-8 cursor-pointer rounded-pill outline-offset-4 motion-reduce:transition-none"
+    >
+      {children}
+    </button>
+  );
+}
+
+// Figma "Web Rail Item" (1063:77610): 48px, fully rounded (C91: a circle at rest, a capsule open), gap 16, label 14px;
 // active = accent tint + semibold ink; hover and pressed use the overlay
 // tokens; focus ring 2px focus/ring.
 function itemClasses(active: boolean, expanded: boolean): string {
   return clsx(
-    "relative flex h-12 w-full items-center gap-4 rounded-card px-3 text-body text-text",
+    "relative flex h-12 w-full items-center gap-4 rounded-pill px-3 text-body text-text",
     "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
     "hover:bg-hover active:bg-pressed",
     active ? "bg-accent-tint font-semibold" : "font-normal",

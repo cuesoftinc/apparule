@@ -86,8 +86,8 @@ for (const width of WIDTHS) {
         expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(2);
         expect(box.x).toBeGreaterThanOrEqual(RAIL + 24);
         if (dialog.name === "Post" && width < 1024) {
-          // one column the content column's width, the picture its width
-          expect(Math.round(box.width)).toBe(width - RAIL - 64);
+          // one column, the feed card width (630 at most), the picture its width
+          expect(Math.round(box.width)).toBe(Math.min(630, width - RAIL - 64));
           const media = (await el
             .getByTestId("post-detail-media")
             .boundingBox())!;
