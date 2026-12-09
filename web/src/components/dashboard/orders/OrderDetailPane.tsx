@@ -198,7 +198,12 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       <NoticeRow {...banner} testId="order-banner" flush />
       {(order.quote_cents ?? order.budget_cents) !== null ? (
         <OrderCurrencyNote
-          cents={(order.quote_cents ?? order.budget_cents)!}
+          cents={
+            (order.quote_cents ?? order.budget_cents)! +
+            (role === "customer" && order.status === "quoted"
+              ? (order.shipping?.selected?.amount_cents ?? 0)
+              : 0)
+          }
           currency={order.currency}
           showCharge={role === "customer" && order.status === "quoted"}
         />

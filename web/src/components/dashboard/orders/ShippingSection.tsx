@@ -85,7 +85,13 @@ export function ShippingSection({
         if (err.code === "ship_from_missing")
           return setProblem({ kind: "pickup" });
         if (err.code === "address_invalid") {
-          return setProblem({ kind: "address", message: err.message });
+          const fields = (err.details?.fields ?? []) as { message: string }[];
+          return setProblem({
+            kind: "address",
+            message: fields.length
+              ? fields.map((f) => f.message).join(" · ")
+              : err.message,
+          });
         }
         setProblem({
           kind: "again",
@@ -128,7 +134,7 @@ export function ShippingSection({
         />
       ) : null}
       {!asking && problem?.kind === "address" ? (
-        <div className="flex flex-col gap-3 px-4 md:px-0">
+        <div className="flex flex-col gap-3">
           <NoticeRow
             icon="alert"
             title="Check your delivery address"
@@ -136,15 +142,16 @@ export function ShippingSection({
             role="alert"
             testId="shipping-address-problem"
             flush
-            className="px-0"
           />
-          <Button
-            kind="tonal"
-            className="h-11 self-start px-5"
-            onClick={() => setEditing(true)}
-          >
-            Edit Address
-          </Button>
+          <div className="px-4 md:px-0">
+            <Button
+              kind="tonal"
+              className="h-11 self-start px-5"
+              onClick={() => setEditing(true)}
+            >
+              Edit Address
+            </Button>
+          </div>
         </div>
       ) : null}
       {!asking && problem?.kind === "again" ? (

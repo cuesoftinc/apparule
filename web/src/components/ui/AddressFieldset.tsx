@@ -100,7 +100,6 @@ export function AddressFieldset({
             label={recipientLabel}
             htmlFor={fieldId("recipient")}
             required
-            error={errors.recipient_name}
           >
             <Input
               id={fieldId("recipient")}
@@ -110,12 +109,7 @@ export function AddressFieldset({
               error={errors.recipient_name}
             />
           </FormRow>
-          <FormRow
-            label="Address line 1"
-            htmlFor={fieldId("line1")}
-            required
-            error={errors.line1}
-          >
+          <FormRow label="Address line 1" htmlFor={fieldId("line1")} required>
             <Input
               id={fieldId("line1")}
               value={value.line1 ?? ""}
@@ -138,7 +132,6 @@ export function AddressFieldset({
         label="City"
         htmlFor={fieldId("city")}
         required={context === "delivery"}
-        error={errors.city}
       >
         <Input
           id={fieldId("city")}
@@ -148,11 +141,7 @@ export function AddressFieldset({
           error={errors.city}
         />
       </FormRow>
-      <FormRow
-        label="State"
-        required={context === "delivery"}
-        error={errors.state}
-      >
+      <FormRow label="State" required={context === "delivery"}>
         {/* The state list is Nigeria's; anywhere else the state is typed. */}
         {value.country === "NG" ? (
           <Select
@@ -173,11 +162,7 @@ export function AddressFieldset({
           />
         )}
       </FormRow>
-      <FormRow
-        label="Country"
-        required={context === "delivery"}
-        error={errors.country}
-      >
+      <FormRow label="Country" required={context === "delivery"}>
         <Select
           aria-label="Country"
           options={countryOptions(countries, value.country)}
@@ -189,11 +174,7 @@ export function AddressFieldset({
         />
       </FormRow>
       {context === "delivery" ? (
-        <FormRow
-          label="Postal code"
-          htmlFor={fieldId("postal")}
-          error={errors.postal_code}
-        >
+        <FormRow label="Postal code" htmlFor={fieldId("postal")}>
           <Input
             id={fieldId("postal")}
             value={value.postal_code ?? ""}
@@ -206,12 +187,7 @@ export function AddressFieldset({
       ) : null}
       {context === "delivery" ? (
         <>
-          <FormRow
-            label="Phone"
-            htmlFor={fieldId("phone")}
-            required
-            error={errors.phone}
-          >
+          <FormRow label="Phone" htmlFor={fieldId("phone")} required>
             <Input
               id={fieldId("phone")}
               value={value.phone ?? ""}

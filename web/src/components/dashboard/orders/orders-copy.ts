@@ -220,7 +220,7 @@ export function actionsFor(
       case "quoted": {
         const price =
           order.quote_cents !== null
-            ? ` ${formatMoney(order.quote_cents, order.currency)}`
+            ? ` ${formatMoney(order.quote_cents + (order.shipping?.selected?.amount_cents ?? 0), order.currency)}`
             : "";
         return [
           { key: "pay", label: `Pay${price}`, primary: true },
