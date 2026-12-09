@@ -29,6 +29,8 @@ import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
     show sharePostLink, toggleSaveWithFirstSaveToast;
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -166,7 +168,32 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
             to: ref.watch(viewerCurrencyProvider),
             rates: ref.watch(fxRatesProvider).value,
           );
+    final graph = ref.watch(followGraphControllerProvider);
+    final followedSet = ref.watch(viewerFollowingSetProvider).value;
+    final username = post.designer.username;
+    // Unknown until the viewer's follows load, and never on an own post.
+    final following =
+        viewer?.owns(username) ?? false
+        ? true
+        : graph[username] ?? followedSet?.contains(username) ?? true;
+    final onRequest =
+        widget.onRequest ??
+        (ad == null
+            ? () => unawaited(RequestRoute(postId: post.id).push<void>(context))
+            : null);
     final card = FeedPost(
+      following: following,
+      onFollow: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(followGraphControllerProvider.notifier)
+              .setFollow(username, follow: true),
+        ),
+      ),
+      // Home's card carries the pill; a post's own page has its request bar.
+      requestLabel: widget.onRequest == null ? l10n.postRequestCta : null,
+      onRequest: onRequest,
       kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
       ctaLabel: ad == null ? null : adCtaLabel(ad.cta),
       onCta: ad == null
@@ -227,7 +254,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 postId: post.id,
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
-                onRequest: widget.onRequest,
+                onRequest: onRequest,
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,

@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
@@ -57,6 +58,8 @@ class FeedPost extends StatefulWidget {
     this.moreLabel = 'more',
     this.onAuthor,
     this.onFollow,
+    this.requestLabel,
+    this.onRequest,
     this.onMenu,
     this.onLike,
     this.onComment,
@@ -111,6 +114,10 @@ class FeedPost extends StatefulWidget {
   final String moreLabel;
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
+
+  /// The Request This Outfit pill in the price row (the web card's).
+  final String? requestLabel;
+  final VoidCallback? onRequest;
   final VoidCallback? onMenu;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
@@ -465,6 +472,13 @@ class _FeedPostState extends State<FeedPost> {
             ),
           if (widget.fitsYouLabel != null)
             AppBadge(label: widget.fitsYouLabel!, kind: AppBadgeKind.fitsYou),
+          if (widget.requestLabel != null && widget.onRequest != null)
+            Button(
+              label: widget.requestLabel!,
+              kind: ButtonKind.quiet,
+              size: ButtonSize.sm,
+              onPressed: widget.onRequest,
+            ),
         ],
       ),
     );
