@@ -1,21 +1,48 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
-    show portraitCardAspect;
+    show photoGridDelegate;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The model grids' one tile shape: 3 wide to 4 high at every width (R34); a
-/// wider window takes more columns.
-const SliverGridDelegateWithMaxCrossAxisExtent modelGridDelegate =
-    SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 200,
-      mainAxisSpacing: AppSpaceTokens.s12,
-      crossAxisSpacing: AppSpaceTokens.s12,
-      childAspectRatio: portraitCardAspect,
-    );
+/// How many columns of tiles fit [width]: at least three, one more for each
+/// further 150 px; the tile shape never changes (R34).
+int modelColumns(double width) => (width / 150).floor().clamp(3, 8);
+
+/// The model grids: tiles of the one picture-grid shape on its 2 px gap, as
+/// many columns as the width holds. Scrolls itself unless [shrinkWrap].
+class ModelGrid extends StatelessWidget {
+  const ModelGrid({
+    required this.itemCount,
+    required this.itemBuilder,
+    this.shrinkWrap = false,
+    this.padding = EdgeInsets.zero,
+    super.key,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  /// Sized by its tiles inside a scrolling page, not scrolling itself.
+  final bool shrinkWrap;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => GridView.builder(
+      shrinkWrap: shrinkWrap,
+      padding: padding,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      gridDelegate: photoGridDelegate(
+        columns: modelColumns(box.maxWidth - padding.horizontal),
+      ),
+      itemCount: itemCount,
+      itemBuilder: itemBuilder,
+    ),
+  );
+}
 
 /// A 3:4 portrait tile: a model's cover, a portfolio walk or shoot, or a
 /// tagged look, with a [title] and [meta] over the bottom of the picture.
@@ -41,13 +68,12 @@ class ModelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final radius = BorderRadius.circular(context.appRadii.lg);
+    const radius = BorderRadius.zero;
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
       semanticLabel: meta == null ? title : '$title, $meta',
-      builder: (context, state) => ClipRRect(
-        borderRadius: radius,
+      builder: (context, state) => ClipRect(
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
@@ -114,13 +140,10 @@ class ModelTileSkeleton extends StatelessWidget {
   const ModelTileSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => SkeletonFill(
-    radius: context.appRadii.lg,
-  );
+  Widget build(BuildContext context) => const SkeletonFill();
 }
 
-/// [count] loading tiles in the grid [ModelTile]s fill, for a screen that
-/// scrolls them under other content.
+/// [count] loading tiles in the grid [ModelTile]s fill.
 class ModelGridSkeleton extends StatelessWidget {
   const ModelGridSkeleton({this.count = 6, this.shrinkWrap = true, super.key});
 
@@ -128,11 +151,8 @@ class ModelGridSkeleton extends StatelessWidget {
   final bool shrinkWrap;
 
   @override
-  Widget build(BuildContext context) => GridView.builder(
+  Widget build(BuildContext context) => ModelGrid(
     shrinkWrap: shrinkWrap,
-    padding: EdgeInsets.zero,
-    physics: const NeverScrollableScrollPhysics(),
-    gridDelegate: modelGridDelegate,
     itemCount: count,
     itemBuilder: (context, index) => const ModelTileSkeleton(),
   );

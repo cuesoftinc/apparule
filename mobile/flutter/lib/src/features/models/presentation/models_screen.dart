@@ -110,12 +110,11 @@ class _ModelGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return GridView.builder(
+    return ModelGrid(
       padding: appScrollPadding(
         context,
         EdgeInsets.fromLTRB(margin, 0, margin, AppSpaceTokens.s24),
       ),
-      gridDelegate: modelGridDelegate,
       itemCount: models.length,
       itemBuilder: (context, index) {
         final model = models[index];

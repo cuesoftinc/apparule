@@ -469,7 +469,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               ],
             ),
         ],
-        secondary: <Widget>[modelTags, if (snapshotOffered) snapshot],
+        secondary: <Widget>[if (snapshotOffered) snapshot, modelTags],
         actions: postButton,
       );
     }
@@ -505,12 +505,12 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
           captionLabel,
           const SizedBox(height: AppSpaceTokens.s8),
           captionField(),
-          const SizedBox(height: AppSpaceTokens.s24),
-          modelTags,
           if (snapshotOffered) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s24),
             snapshot,
           ],
+          const SizedBox(height: AppSpaceTokens.s24),
+          modelTags,
         ],
       ),
       bottomNavigationBar: SafeArea(

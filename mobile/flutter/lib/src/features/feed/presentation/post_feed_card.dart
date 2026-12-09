@@ -277,7 +277,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     if (ad != null) {
       return AdImpressionTracker(serveId: ad.serveId, child: card);
     }
-    return widget.part == FeedPostPart.media
+    return widget.part == FeedPostPart.media || modelTagsOf(ref, post).isEmpty
         ? card
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

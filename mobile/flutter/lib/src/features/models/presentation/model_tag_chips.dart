@@ -17,6 +17,12 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The models tagged in [post]: the viewer's own change if there is one, else
+/// the tags the post arrived with.
+List<ModelRef> modelTagsOf(WidgetRef ref, Post post) =>
+    ref.watch(modelTagOverridesProvider.select((all) => all[post.id])) ??
+    post.modelTags;
+
 /// The models tagged in [post] as chips that open /models/:username, with
 /// Remove My Tag for a tagged model. Draws nothing when none are tagged.
 class ModelTagChips extends ConsumerWidget {
@@ -26,11 +32,7 @@ class ModelTagChips extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tags =
-        ref.watch(
-          modelTagOverridesProvider.select((all) => all[post.id]),
-        ) ??
-        post.modelTags;
+    final tags = modelTagsOf(ref, post);
     if (tags.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
     final colors = context.appColors;

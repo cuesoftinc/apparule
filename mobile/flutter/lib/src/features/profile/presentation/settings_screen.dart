@@ -228,13 +228,6 @@ class _SettingsBody extends ConsumerWidget {
             const NotificationSettingsRoute(),
           ),
         ),
-        AppFlatRow(
-          icon: AppIcons.users,
-          title: l10n.rolesTitle,
-          detail: l10n.rolesSettingsRowMeta,
-          onPressed: () =>
-              unawaited(const RolesSettingsRoute().push<void>(context)),
-        ),
         AppSectionHead(l10n.settingsAppSection),
         AppFlatRow(
           icon: AppIcons.eye,
@@ -309,6 +302,13 @@ class _SettingsBody extends ConsumerWidget {
                 : 'Your campaigns and their results',
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
+        AppFlatRow(
+          icon: AppIcons.users,
+          title: l10n.rolesTitle,
+          detail: l10n.rolesSettingsRowMeta,
+          onPressed: () =>
+              unawaited(const RolesSettingsRoute().push<void>(context)),
+        ),
         AppFlatRow(
           icon: AppIcons.arrowBack,
           title: l10n.accountDataLogOut,

@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -63,11 +63,8 @@ class ModelTagStep extends ConsumerWidget {
         if (tagged.length < maxModelTags)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Button(
+            child: AppChip(
               label: l10n.modelTagsAdd,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              icon: AppIcons.plus,
               onPressed: enabled ? () => unawaited(_open(context, ref)) : null,
             ),
           )

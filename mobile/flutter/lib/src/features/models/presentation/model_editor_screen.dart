@@ -309,11 +309,8 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
               ),
             )
           else
-            GridView.builder(
+            ModelGrid(
               shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: modelGridDelegate,
               itemCount: _portfolio.length,
               itemBuilder: (context, index) {
                 final item = _portfolio[index];

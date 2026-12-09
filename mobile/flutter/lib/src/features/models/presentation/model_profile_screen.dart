@@ -211,11 +211,8 @@ class _ProfileBody extends ConsumerWidget {
                   l10n.modelPortfolioEmpty,
                   style: type.body.copyWith(color: colors.textSecondary),
                 )
-              : GridView.builder(
+              : ModelGrid(
                   shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: modelGridDelegate,
                   itemCount: profile.portfolio.length,
                   itemBuilder: (context, index) {
                     final item = profile.portfolio[index];
@@ -238,11 +235,8 @@ class _ProfileBody extends ConsumerWidget {
               l10n.modelTaggedEmpty,
               style: type.body.copyWith(color: colors.textSecondary),
             ),
-            AsyncValue(:final value?) => GridView.builder(
+            AsyncValue(:final value?) => ModelGrid(
               shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: modelGridDelegate,
               itemCount: value.length,
               itemBuilder: (context, index) => ModelTile(
                 title: value[index].caption,
