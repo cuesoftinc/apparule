@@ -239,6 +239,14 @@ class _PendingRestoreAuthRepository implements AuthRepository {
       AuthRepositoryFake.seedSession;
 
   @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) =>
+      requestEmailCode(phone);
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) =>
+      verifyEmailCode(phone, code);
+
+  @override
   Future<void> signOut() async {}
 
   @override

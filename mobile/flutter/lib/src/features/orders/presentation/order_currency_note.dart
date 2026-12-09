@@ -40,7 +40,9 @@ class OrderCurrencyNote extends ConsumerWidget {
       if (showConverted && converted != null)
         l10n.orderConvertedLine(converted),
       if (showCharge)
-        l10n.orderChargeLine(formatMoney(cents, currency: currency), currency),
+        l10n.orderChargeLine(
+          formatMoney(cents, currency: currency, disambiguate: true),
+        ),
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
     return Padding(

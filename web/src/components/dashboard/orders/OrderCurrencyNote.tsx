@@ -31,7 +31,7 @@ export function orderCurrencyLine({
   return [
     converted ? `About ${converted} at today’s rates` : "",
     showCharge
-      ? `You’ll be charged ${formatMoney(cents, currency)} (${currency})`
+      ? `You’ll be charged ${formatMoney(cents, currency, { disambiguate: true })}`
       : "",
   ]
     .filter(Boolean)

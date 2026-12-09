@@ -27,6 +27,13 @@ class ThrowingAuthRepository implements AuthRepository {
       throw exception;
 
   @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) async => throw exception;
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) async =>
+      throw exception;
+
+  @override
   Future<void> signOut() async {}
 
   @override

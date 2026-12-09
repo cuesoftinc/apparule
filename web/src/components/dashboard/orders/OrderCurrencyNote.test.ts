@@ -14,7 +14,7 @@ describe("orderCurrencyLine", () => {
       showCharge: true,
     });
     expect(line).toBe(
-      "About £424 at today’s rates · You’ll be charged ₦700,000 (NGN)",
+      "About £424 at today’s rates · You’ll be charged ₦700,000",
     );
   });
 
@@ -36,6 +36,6 @@ describe("orderCurrencyLine", () => {
         rates: null,
         showCharge: true,
       }),
-    ).toBe("You’ll be charged ₦1 (NGN)");
+    ).toBe("You’ll be charged ₦1");
   });
 });
