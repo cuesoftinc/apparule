@@ -236,4 +236,43 @@ describe("EarningsPane", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/settings/designer");
     expect(useEarningsMock).toHaveBeenCalledWith(null);
   });
+
+  it("shows the Stripe route's status and its action instead of a bank", () => {
+    for (const [state, chip, link] of [
+      ["none", "Stripe Payouts Not Set Up", "Set Up Payouts"],
+      ["pending", "Stripe Payouts Pending", "Continue Setup"],
+      ["needs_info", "Stripe Needs More Information", "Update Details"],
+    ] as const) {
+      useEarningsMock.mockReturnValue(
+        result({
+          payoutAccount: {
+            ...verified,
+            provider_ref: null,
+            kyc_state: "pending",
+          },
+          payoutRoute: "stripe",
+          connect: { state, due: [] },
+        }),
+      );
+      const { unmount } = render(<EarningsPane />);
+      expect(screen.getByTestId("payout-status-chip")).toHaveTextContent(chip);
+      expect(screen.getByRole("link", { name: link })).toHaveAttribute(
+        "href",
+        "/dashboard/settings/payout",
+      );
+      expect(screen.queryByText("Add Payout Account")).not.toBeInTheDocument();
+      unmount();
+    }
+    useEarningsMock.mockReturnValue(
+      result({
+        payoutRoute: "stripe",
+        connect: { state: "active", due: [] },
+      }),
+    );
+    render(<EarningsPane />);
+    expect(screen.getByTestId("payout-status-chip")).toHaveTextContent(
+      "Stripe Payouts Active",
+    );
+    expect(screen.queryByRole("link", { name: /Setup|Details/ })).toBeNull();
+  });
 });

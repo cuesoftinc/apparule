@@ -30,6 +30,7 @@ import {
   PaneError,
   PaneHeader,
 } from "./PaneParts";
+import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 
 type BanksState =
@@ -214,6 +215,8 @@ export function PayoutAccountPane() {
         <FormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
         <PaneError title="Your banks couldn’t be loaded" onRetry={retryBanks} />
+      ) : where.banks.route === "stripe" ? (
+        <ConnectPayouts country={countryName(where.banks.country)} />
       ) : !where.banks.available && !where.banks.country ? (
         <Unavailable
           title="Add your country to set up payouts"

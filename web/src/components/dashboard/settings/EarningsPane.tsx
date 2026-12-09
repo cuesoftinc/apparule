@@ -146,8 +146,16 @@ function EarningsSkeleton() {
 export function EarningsPane() {
   const { account } = useAuth();
   const router = useRouter();
-  const { earnings, loading, error, errorCode, payoutAccount, reload } =
-    useEarnings(account?.designer.enabled ? account.username : null);
+  const {
+    earnings,
+    loading,
+    error,
+    errorCode,
+    payoutAccount,
+    payoutRoute,
+    connect,
+    reload,
+  } = useEarnings(account?.designer.enabled ? account.username : null);
   const money = moneyOptionsFor(
     earnings
       ? [earnings.currency, ...earnings.transactions.map((t) => t.currency)]
@@ -157,7 +165,24 @@ export function EarningsPane() {
   const hasAccount = Boolean(payoutAccount?.provider_ref);
   const paid = payoutsAvailable(account);
 
-  const chip = hasAccount ? (
+  const viaStripe = payoutRoute === "stripe";
+  const connectState = connect?.state ?? "none";
+
+  const chip = viaStripe ? (
+    <span
+      data-testid="payout-status-chip"
+      className="inline-flex h-8 items-center rounded-pill bg-text/5 px-3 text-caption font-medium text-text"
+    >
+      {
+        {
+          none: "Stripe Payouts Not Set Up",
+          pending: "Stripe Payouts Pending",
+          needs_info: "Stripe Needs More Information",
+          active: "Stripe Payouts Active",
+        }[connectState]
+      }
+    </span>
+  ) : hasAccount ? (
     <span
       data-testid="payout-status-chip"
       className="inline-flex h-8 items-center rounded-pill bg-text/5 px-3 text-caption font-medium text-text"
@@ -235,7 +260,20 @@ export function EarningsPane() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             {chip}
-            {lapsed ? (
+            {viaStripe ? (
+              connectState === "active" ? null : (
+                <Link
+                  href={PAYOUT_HREF}
+                  className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
+                >
+                  {connectState === "none"
+                    ? "Set Up Payouts"
+                    : connectState === "needs_info"
+                      ? "Update Details"
+                      : "Continue Setup"}
+                </Link>
+              )
+            ) : lapsed ? (
               <Link
                 href={PAYOUT_HREF}
                 className="cursor-pointer text-body-lg font-semibold text-link hover:underline"
