@@ -8,9 +8,9 @@ import { Parallax } from "./motion/Parallax";
 import { LandingButton, Section } from "./parts";
 
 /** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
-const RUNWAY_POSTER = "/landing/runway/runway-first.avif";
+const RUNWAY_POSTER = "/landing/runway/hero-walk-first.avif";
 /** The film's description: its accessible name. */
-const FILM_ALT = "A model in a long red gown walking down a red carpet";
+const FILM_ALT = "A model in a blue wax-print mermaid gown walking down a runway";
 
 // The hero (D13 restored, with C106): the headline beside the Runway Tile, the
 // Feed Post and the Designer Card, and the whole first screen: it starts at
