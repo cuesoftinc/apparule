@@ -10,6 +10,7 @@ import signal
 
 from . import health, logs, processor
 from .blobs import open_blobs
+from .caller import oidc_authorizer
 from .cloudrun import RunJobs
 from .config import Config, ConfigError
 from .contract import Contract
@@ -65,7 +66,8 @@ async def run(config: Config) -> None:
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     consumer = Consumer(config, dispatcher)
     fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
-    server = health.serve(config.port, lambda: consumer.running, fit)
+    authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
+    server = health.serve(config.port, lambda: consumer.running, fit, authorize)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

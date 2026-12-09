@@ -95,7 +95,7 @@ def test_fit_over_a_bucket_reads_beside_the_glb_and_answers_the_fit_key(tmp_path
     store = GcsFitStore(blobs, tmp_path / "scratch")
     req = {"post_id": "p1", "garment_glb_key": glb, "measures_hash": "abc", "measures": M, "wearer": "male"}
     r = service.fit(store, req, body_for)
-    assert r == {"status": "ready", "glb_key": "apparule/stg/media/garment3d/fit/p1-abc.glb"}
+    assert r == {"status": "ready", "glb_key": "apparule/stg/media/garment3d/fit/p1/job1-abc.glb"}
     assert blobs.get(r["glb_key"])[:4] == b"glTF"
     assert service.fit(store, req, body_for) == r and calls == ["male"]
 
@@ -120,7 +120,7 @@ def test_a_fit_job_writes_the_fit_or_the_reason_it_could_not(tmp_path, monkeypat
     base = "apparule/stg/compute/tryon-jobs/fit/p1-abc"
     blobs.put(f"{base}.request.json", json.dumps({"post_id": "p1", "garment_glb_key": glb, "measures_hash": "abc", "measures": M}).encode(), "application/json")
     assert gpu_job.run_fit(config, blobs, f"{base}.request.json") == 0
-    assert blobs.exists("apparule/stg/media/garment3d/fit/p1-abc.glb") and not blobs.exists(f"{base}.failed-0.json")
+    assert blobs.exists("apparule/stg/media/garment3d/fit/p1/job1-abc.glb") and not blobs.exists(f"{base}.failed-0.json")
     blobs.put(f"{base}x.request.json", json.dumps({"post_id": "p1", "garment_glb_key": glb, "measures_hash": "abcx", "measures": {"height": 1}}).encode(), "application/json")
     assert gpu_job.run_fit(config, blobs, f"{base}x.request.json") == 0
     assert "measures" in json.loads(blobs.get(f"{base}x.failed-0.json"))["reason"]

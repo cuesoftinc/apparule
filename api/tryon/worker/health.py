@@ -7,9 +7,16 @@ import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+MAX_BODY = 1 << 16
+SOCKET_TIMEOUT = 10.0
 
-def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None):
+
+def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None, authorize: Callable[[str], bool] | None = None):
+    """`authorize` takes the Authorization header and says whether the caller may use /v1/fit; with `fit` and no `authorize` nobody may."""
+
     class Health(BaseHTTPRequestHandler):
+        timeout = SOCKET_TIMEOUT  # a client that stops sending frees its thread
+
         def do_GET(self):  # noqa: N802
             if self.path == "/health":
                 self._send(200, {"status": "healthy"})
@@ -22,11 +29,16 @@ def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dic
         def do_POST(self):  # noqa: N802
             if self.path != "/v1/fit" or fit is None:
                 return self._send(404, {})
+            if authorize is None or not authorize(self.headers.get("authorization", "")):
+                return self._send(401, {"status": "failed", "reason": "unauthorized"})
+            raw = self.headers.get("content-length", "")
+            if not (raw.isascii() and raw.isdigit()) or int(raw) > MAX_BODY:
+                return self._send(400, {"status": "failed", "reason": "bad length"})
             try:
-                req = json.loads(self.rfile.read(min(int(self.headers.get("content-length", 0)), 1 << 16)))
+                req = json.loads(self.rfile.read(int(raw)))
                 if not isinstance(req, dict):
                     raise ValueError
-            except ValueError:
+            except (ValueError, OSError):
                 return self._send(400, {"status": "failed", "reason": "bad json"})
             try:
                 code, body = fit(req)
@@ -48,8 +60,8 @@ def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dic
     return Health
 
 
-def serve(port: int, ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None) -> ThreadingHTTPServer:
+def serve(port: int, ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None, authorize: Callable[[str], bool] | None = None) -> ThreadingHTTPServer:
     """Starts the server on a daemon thread; `port` 0 picks a free one (read it from `server_address`)."""
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit))  # noqa: S104
+    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit, authorize))  # noqa: S104
     threading.Thread(target=server.serve_forever, name="health", daemon=True).start()
     return server

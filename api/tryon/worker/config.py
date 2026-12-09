@@ -51,6 +51,8 @@ class JobsConfig:
     body_timeout: float = 280.0  # TRYON_BODY_JOB_TIMEOUT: one body portrait execution, cold start included
     fit_timeout: float = 900.0  # TRYON_FIT_JOB_TIMEOUT: one fit execution
     fit_per_minute: int = 30  # TRYON_FIT_PER_MINUTE: executions POST /v1/fit may start in a minute
+    fit_audience: str = ""  # TRYON_FIT_AUDIENCE: this service's URL, the audience of the caller's ID token
+    fit_callers: str = ""  # TRYON_FIT_CALLERS: comma list of service account emails that may call POST /v1/fit; empty = nobody
 
 
 @dataclass(frozen=True)
@@ -162,6 +164,8 @@ class Config:
             body_timeout=number("TRYON_BODY_JOB_TIMEOUT", 280.0),
             fit_timeout=number("TRYON_FIT_JOB_TIMEOUT", 900.0),
             fit_per_minute=number("TRYON_FIT_PER_MINUTE", 30, int),
+            fit_audience=get("TRYON_FIT_AUDIENCE"),
+            fit_callers=get("TRYON_FIT_CALLERS"),
         )
         if (jobs.drape or jobs.body) and not (jobs.project and jobs.region):
             raise ConfigError("TRYON_JOBS_PROJECT and TRYON_JOBS_REGION are required with TRYON_DRAPE_JOB or TRYON_BODY_JOB")

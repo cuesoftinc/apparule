@@ -10,6 +10,7 @@ The runtime accounts only create objects, so every key is written once and an an
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -105,6 +106,12 @@ class RemoteBody:
         return self._blobs.get(f"{base}/body.jpg")
 
 
+def fit_hash(measures: dict, wearer: str) -> str:
+    """Names a body: the four measures to a tenth of a centimetre and the wearer."""
+    text = json.dumps([wearer, *(round(float(measures[k]), 1) for k in MEASURE_KEYS)])
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
 class FitFront:
     """POST /v1/fit without the body model: answers ready when the fit is in the bucket, otherwise starts the fit job once and answers processing.
 
@@ -121,19 +128,22 @@ class FitFront:
     def fit(self, req: dict) -> tuple[int, dict]:
         from tryon.fitstore import GcsFitStore
 
-        post, digest, key = str(req.get("post_id", "")), str(req.get("measures_hash", "")), str(req.get("garment_glb_key") or "")
-        if not (SAFE.match(post) and SAFE.match(digest) and key.startswith(f"{self._prefix}/media/") and key.endswith(".glb") and ".." not in key):
+        post, key = str(req.get("post_id", "")), str(req.get("garment_glb_key") or "")
+        own = f"{self._prefix}/media/garment3d/{post}/"
+        if not (SAFE.match(post) and key.startswith(own) and key.endswith(".glb") and ".." not in key and "/" not in key[len(own) :]):
             return 422, {"status": "failed", "reason": "bad ids"}
         measures = req.get("measures") or {}
-        if any(not isinstance(measures.get(k), (int, float)) or isinstance(measures.get(k), bool) or measures[k] <= 0 for k in MEASURE_KEYS):
+        if any(not isinstance(measures.get(k), (int, float)) or isinstance(measures.get(k), bool) or not 0 < measures[k] < 1000 for k in MEASURE_KEYS):
             return 422, {"status": "failed", "reason": "measures need height, bust, waist and hips in cm"}
+        wearer = "male" if req.get("wearer") == "male" else "female"
+        digest = fit_hash(measures, wearer)  # never the caller's: a hash it picks could name another body's fit
         done = GcsFitStore.fit_key(post, digest, key)
         if self._blobs.exists(done):
             return 200, {"status": "ready", "glb_key": done}
         if not self._blobs.exists(f"{key[: -len('.glb')]}.cloth.npz"):
             return 422, {"status": "failed", "reason": "no draped garment for this post"}
         window = int(self._now() // FIT_WINDOW)
-        base = f"{jobs_root(self._prefix)}/fit/{post}-{digest}"
+        base = f"{jobs_root(self._prefix)}/fit/{post}/{key.rsplit('/', 1)[-1].removesuffix('.glb')}-{digest}"
         failed = _json(self._blobs, f"{base}.failed-{window}.json")
         if failed is not None:
             return 422, {"status": "failed", "reason": str(failed.get("reason") or "The fit could not be made")}
@@ -141,7 +151,12 @@ class FitFront:
             return 202, {"status": "processing"}
         if not self._allow():
             return 503, {"status": "failed", "reason": "busy"}
-        put_new(self._blobs, f"{base}.request.json", json.dumps({**req, "post_id": post, "measures_hash": digest, "garment_glb_key": key}).encode(), "application/json")
+        put_new(
+            self._blobs,
+            f"{base}.request.json",
+            json.dumps({"post_id": post, "garment_glb_key": key, "wearer": wearer, "measures": {k: float(measures[k]) for k in MEASURE_KEYS}, "measures_hash": digest}).encode(),
+            "application/json",
+        )
         put_new(self._blobs, f"{base}.pending-{window}", b"", "text/plain")
         self._jobs.start(self._job, {"TRYON_JOB_KIND": "fit", "TRYON_JOB_REQUEST": f"{base}.request.json", "TRYON_FIT_WINDOW": str(window)}, self._limit)
         return 202, {"status": "processing"}

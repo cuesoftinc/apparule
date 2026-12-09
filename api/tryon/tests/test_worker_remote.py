@@ -18,10 +18,11 @@ pytest.importorskip("jsonschema")
 
 from worker import gpu_job, health  # noqa: E402
 from worker.blobs import LocalBlobs  # noqa: E402
+from worker.caller import oidc_authorizer
 from worker.cloudrun import Execution, RunJobs  # noqa: E402
 from worker.config import Config, ConfigError  # noqa: E402
 from worker.handler import OUTPUTS  # noqa: E402
-from worker.remote import FIT_WINDOW, FitFront, RemoteBody, RemoteGarments, jobs_root  # noqa: E402
+from worker.remote import FIT_WINDOW, FitFront, RemoteBody, RemoteGarments, fit_hash, jobs_root  # noqa: E402
 from worker.runner import StageError  # noqa: E402
 
 PREFIX = "apparule/stg"
@@ -243,20 +244,24 @@ def fit_request(**over) -> dict:
     return {"post_id": "post1", "garment_glb_key": GLB, "wearer": "female", "measures": M, "measures_hash": "h1"} | over
 
 
+DIGEST = fit_hash(M, "female")
+FIT_KEY = f"{PREFIX}/media/garment3d/fit/post1/{JOB_ID}-{DIGEST}.glb"
+FIT_BASE = f"{jobs_root(PREFIX)}/fit/post1/{JOB_ID}-{DIGEST}"
+
+
 def test_a_fit_starts_the_job_once_and_answers_processing(tmp_path):
     blobs, jobs, clock, front = fit_front(tmp_path)
     assert front.fit(fit_request()) == (202, {"status": "processing"})
     assert front.fit(fit_request()) == (202, {"status": "processing"})
     [(name, env, _)] = jobs.started
     assert name == "tryon-body" and env["TRYON_JOB_KIND"] == "fit" and env["TRYON_FIT_WINDOW"] == str(int(clock.t // FIT_WINDOW))
-    assert json.loads(blobs.get(env["TRYON_JOB_REQUEST"]))["measures_hash"] == "h1"
+    assert json.loads(blobs.get(env["TRYON_JOB_REQUEST"]))["measures_hash"] == DIGEST
 
 
 def test_a_finished_fit_is_answered_ready_with_the_key_the_api_signs(tmp_path):
     blobs, jobs, _, front = fit_front(tmp_path)
-    key = f"{PREFIX}/media/garment3d/fit/post1-h1.glb"
-    blobs.put(key, b"glb", "model/gltf-binary")
-    assert front.fit(fit_request()) == (200, {"status": "ready", "glb_key": key}) and jobs.started == []
+    blobs.put(FIT_KEY, b"glb", "model/gltf-binary")
+    assert front.fit(fit_request()) == (200, {"status": "ready", "glb_key": FIT_KEY}) and jobs.started == []
 
 
 def test_a_fit_that_cannot_be_made_is_refused_or_answered_failed(tmp_path):
@@ -267,7 +272,7 @@ def test_a_fit_that_cannot_be_made_is_refused_or_answered_failed(tmp_path):
     assert front.fit(fit_request(garment_glb_key=f"{PREFIX}/media/garment3d/post1/nope.glb")) == (422, {"status": "failed", "reason": "no draped garment for this post"})
     front.fit(fit_request())
     window = int(clock.t // FIT_WINDOW)
-    blobs.put(f"{jobs_root(PREFIX)}/fit/post1-h1.failed-{window}.json", json.dumps({"reason": "bad measures"}).encode(), "application/json")
+    blobs.put(f"{FIT_BASE}.failed-{window}.json", json.dumps({"reason": "bad measures"}).encode(), "application/json")
     assert front.fit(fit_request()) == (422, {"status": "failed", "reason": "bad measures"})
     assert len(jobs.started) == 1
 
@@ -282,7 +287,7 @@ def test_a_window_with_no_answer_starts_the_fit_again(tmp_path):
 
 def test_fits_are_limited_per_minute(tmp_path):
     _, jobs, _, front = fit_front(tmp_path, per_minute=2)
-    assert [front.fit(fit_request(measures_hash=f"h{i}"))[0] for i in range(3)] == [202, 202, 503]
+    assert [front.fit(fit_request(measures={**M, "height": 150 + i}))[0] for i in range(3)] == [202, 202, 503]
     assert len(jobs.started) == 2
 
 
@@ -295,7 +300,7 @@ def test_the_health_server_serves_fit_only_when_given_one(tmp_path):
         except urllib.error.HTTPError as err:
             return err.code, json.load(err)
 
-    served = health.serve(0, lambda: True, lambda req: (202, {"status": "processing", "post": req["post_id"]}))
+    served = health.serve(0, lambda: True, lambda req: (202, {"status": "processing", "post": req["post_id"]}), lambda header: True)
     plain = health.serve(0, lambda: True)
     try:
         assert post(served, b'{"post_id": "p"}') == (202, {"status": "processing", "post": "p"})
@@ -386,3 +391,93 @@ def test_the_job_root_holds_the_reference_bodies_and_this_machines_paths(tmp_pat
     system = json.loads((tmp_path / "g3d" / "root" / "system.json").read_text())
     assert system["bodies_default_path"] == str(tmp_path / "g3d" / "bodies") and system["sim_configs_path"] == "/opt/gc/assets/Sim_props"
     assert sorted(p.name for p in (tmp_path / "g3d" / "bodies").iterdir()) == sorted(gpu_job.BODY_FILES)
+
+
+def test_a_fit_never_trusts_the_callers_hash(tmp_path):
+    blobs, jobs, _, front = fit_front(tmp_path)
+    blobs.put(f"{PREFIX}/media/garment3d/fit/post1/{JOB_ID}-someone-elses.glb", b"glb", "model/gltf-binary")
+    assert front.fit(fit_request(measures_hash="someone-elses")) == (202, {"status": "processing"})
+    [(_, env, _)] = jobs.started
+    assert json.loads(blobs.get(env["TRYON_JOB_REQUEST"]))["measures_hash"] == DIGEST
+    assert front.fit(fit_request(measures_hash="other")) == (202, {"status": "processing"}) and len(jobs.started) == 1
+    assert fit_hash(M, "female") != fit_hash({**M, "waist": 71}, "female") != fit_hash(M, "male")
+
+
+def test_a_fit_only_reads_a_garment_of_the_post_it_names(tmp_path):
+    blobs, jobs, _, front = fit_front(tmp_path)
+    other = f"{PREFIX}/media/garment3d/post2/{JOB_ID}.glb"
+    blobs.put(f"{PREFIX}/media/garment3d/post2/{JOB_ID}.cloth.npz", b"npz", "application/octet-stream")
+    for key in (other, f"{PREFIX}/media/garment3d/post1/sub/{JOB_ID}.glb", f"{PREFIX}/media/garment3d/post1x/{JOB_ID}.glb", f"{PREFIX}/media/tryon-render/{JOB_ID}.glb"):
+        assert front.fit(fit_request(garment_glb_key=key)) == (422, {"status": "failed", "reason": "bad ids"})
+    assert jobs.started == []
+
+
+def test_the_fit_key_names_the_garment_as_well(tmp_path):
+    blobs, jobs, _, front = fit_front(tmp_path)
+    second = "22222222-2222-4222-8222-222222222222"
+    blobs.put(f"{PREFIX}/media/garment3d/post1/{second}.cloth.npz", b"npz", "application/octet-stream")
+    blobs.put(FIT_KEY, b"glb", "model/gltf-binary")
+    assert front.fit(fit_request(garment_glb_key=f"{PREFIX}/media/garment3d/post1/{second}.glb")) == (202, {"status": "processing"})
+
+
+# -- the health server's input and who may call
+
+
+def raw_post(server, headers: list[str], body: bytes = b"") -> int:
+    import socket
+
+    with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=5) as sock:
+        sock.sendall(("POST /v1/fit HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ok\r\n" + "".join(h + "\r\n" for h in headers) + "\r\n").encode() + body)
+        return int(sock.recv(64).split()[1])
+
+
+def test_a_bad_content_length_is_refused_before_anything_is_read():
+    server = health.serve(0, lambda: True, lambda req: (200, {}), lambda header: True)
+    try:
+        assert raw_post(server, []) == 400
+        assert raw_post(server, ["Content-Length: abc"]) == 400
+        assert raw_post(server, ["Content-Length: -5"]) == 400
+        assert raw_post(server, ["Content-Length: 65537"]) == 400
+        assert raw_post(server, ["Content-Length: 2"], b"{}") == 200
+    finally:
+        server.shutdown()
+
+
+def test_a_client_that_stops_sending_is_dropped():
+    import socket
+    import time
+
+    health.SOCKET_TIMEOUT = 0.3
+    server = health.serve(0, lambda: True, lambda req: (200, {}), lambda header: True)
+    try:
+        with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=5) as sock:
+            sock.sendall(b"POST /v1/fit HTTP/1.1\r\nContent-Length: 100\r\nAuthorization: Bearer ok\r\n\r\n{")
+            started = time.monotonic()
+            sock.recv(256)
+            assert time.monotonic() - started < 3
+    finally:
+        health.SOCKET_TIMEOUT = 10.0
+        server.shutdown()
+
+
+def test_fit_needs_a_verified_caller():
+    ok = {"email": "common@p.iam.gserviceaccount.com", "email_verified": True}
+
+    def verify(token, audience):
+        if token != "good" or audience != "https://tryon.example":
+            raise ValueError("bad token")
+        return ok
+
+    auth = oidc_authorizer("https://tryon.example", ["common@p.iam.gserviceaccount.com"], verify)
+    assert auth("Bearer good")
+    assert not auth("") and not auth("Bearer bad") and not auth("Basic good") and not auth("Bearer ")
+    assert not oidc_authorizer("https://tryon.example", ["other@p.iam.gserviceaccount.com"], verify)("Bearer good")
+    assert not oidc_authorizer("", ["common@p.iam.gserviceaccount.com"], verify)("Bearer good")
+    assert not oidc_authorizer("https://tryon.example", [], verify)("Bearer good")
+    unverified = lambda t, a: {**ok, "email_verified": False}  # noqa: E731
+    assert not oidc_authorizer("https://tryon.example", ["common@p.iam.gserviceaccount.com"], unverified)("Bearer good")
+    server = health.serve(0, lambda: True, lambda req: (200, {}))
+    try:
+        assert raw_post(server, ["Content-Length: 2"], b"{}") == 401
+    finally:
+        server.shutdown()

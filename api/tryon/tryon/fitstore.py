@@ -1,7 +1,7 @@
 """Where `service.fit` finds a draped garment and puts the fitted body: a directory (dev, tests) or Cloud Storage (`gs://<bucket>`).
 
 In a bucket the garment sits beside its glb, `<env>/media/garment3d/<id>/<job>.cloth.npz` and `.design.json` (the garment worker uploads them with the glb), and the fit is
-written to `<env>/media/garment3d/fit/<post>-<hash>.glb`, which is the key the API signs. The bucket is only ever written to create: a fit is never overwritten.
+written to `<env>/media/garment3d/fit/<post>/<garment job>-<hash>.glb`, which is the key the API signs. The bucket is only ever written to create: a fit is never overwritten.
 """
 
 from __future__ import annotations
@@ -62,7 +62,9 @@ class GcsFitStore:
 
     @staticmethod
     def fit_key(post: str, digest: str, glb_key: str) -> str:
-        return f"{glb_key.partition('/media/')[0]}/media/garment3d/fit/{post}-{digest}.glb"
+        """Per post and per garment, so one garment's fit is never another's."""
+        stem = glb_key.rsplit("/", 1)[-1].removesuffix(".glb")
+        return f"{glb_key.partition('/media/')[0]}/media/garment3d/fit/{post}/{stem}-{digest}.glb"
 
     def get(self, glb_key: str, stem: str, suffix: str) -> Path | None:
         if not glb_key:
