@@ -3,21 +3,8 @@ import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A menu of medium and expanded windows (Figma Create Menu): a 320 wide
-/// card, every corner 20, centred on the window over a clear scrim, a tap
-/// outside closing it. Rows are `MenuItem`s in [child].
-Future<T?> showMenuCard<T>(
-  BuildContext context, {
-  required Widget child,
-  double width = 320,
-}) => Sheet.showCard<T>(
-  context,
-  barrierColor: const Color(0x00000000),
-  (context) => MenuCard(width: width, child: child),
-);
-
 /// A menu of medium and expanded windows opened from [anchor] (the rail's
-/// Create item): the card of [showMenuCard] standing beside the item, at its
+/// Create item): a 320 wide card (Figma Create Menu), every corner 20, standing beside the item, at its
 /// right, centred on it and kept inside the window, as the web draws the same
 /// Figma Create Menu. The page stays undimmed and a tap outside closes it.
 Future<T?> showMenuBeside<T>(
@@ -55,7 +42,7 @@ Future<T?> showMenuBeside<T>(
           anchor: rect,
           padding: MediaQuery.paddingOf(context),
         ),
-        child: MenuCard(width: width, centred: false, child: child),
+        child: MenuCard(width: width, child: child),
       ),
     ),
   );
@@ -98,20 +85,12 @@ class _BesideLayout extends SingleChildLayoutDelegate {
       anchor != old.anchor || padding != old.padding;
 }
 
-/// The card of [showMenuCard].
+/// The card of [showMenuBeside].
 class MenuCard extends StatelessWidget {
-  const MenuCard({
-    required this.child,
-    this.width = 320,
-    this.centred = true,
-    super.key,
-  });
+  const MenuCard({required this.child, this.width = 320, super.key});
 
   final Widget child;
   final double width;
-
-  /// Centred on the window; false leaves the placing to the parent.
-  final bool centred;
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +121,6 @@ class MenuCard extends StatelessWidget {
         ),
       ),
     );
-    return centred ? Center(child: card) : card;
+    return card;
   }
 }

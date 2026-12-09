@@ -91,11 +91,12 @@ Future<void> showCreateMenu(BuildContext context, {BuildContext? anchor}) {
     );
   }
 
-  if (card) {
-    final menu = Consumer(builder: (sheet, ref, _) => rows(sheet, ref));
-    return anchor == null
-        ? showMenuCard<void>(context, child: menu)
-        : showMenuBeside<void>(context, anchor: anchor, child: menu);
+  if (card && anchor != null) {
+    return showMenuBeside<void>(
+      context,
+      anchor: anchor,
+      child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
+    );
   }
   return Sheet.show<void>(
     context,
