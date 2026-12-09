@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 /// Two panes on one surface beside the rail, the iPad frames' list-detail:
 /// they start [AdaptiveMetrics.splitStart] from the window's left edge, end
 /// [AdaptiveMetrics.splitEndGap] from the right, with a hairline between.
+/// The ground runs under the insets too, so the page fills the region with
+/// no strip of another ground at either side (C84).
 /// [primaryWidth] gets the width of the pair and returns the primary pane's.
 class SplitPanes extends StatelessWidget {
   const SplitPanes({
@@ -38,13 +40,13 @@ class SplitPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: leftInset(context, platform: platform),
-        right: AdaptiveMetrics.splitEndGap,
-      ),
-      child: ColoredBox(
-        color: ground ?? colors.bgSurface,
+    return ColoredBox(
+      color: ground ?? colors.bgSurface,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: leftInset(context, platform: platform),
+          right: AdaptiveMetrics.splitEndGap,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = primaryWidth(constraints.maxWidth);
