@@ -222,7 +222,8 @@ function DisputeRow({
         <span className="tnum text-caption text-text-2">
           Held {formatMoney(dispute.amount_cents, dispute.currency)} · fee{" "}
           {formatMoney(dispute.fee_cents, dispute.currency)}
-          {dispute.chargeback === "open" && dispute.order_status === "disputed"
+          {dispute.chargeback === "open" &&
+          (dispute.order_status ?? "disputed") === "disputed"
             ? " · the card issuer also disputes this payment"
             : ""}
         </span>
