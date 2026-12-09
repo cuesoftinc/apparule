@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { event, stream, week } from "./fixtures";
 
 const list = vi.fn();
@@ -206,5 +207,44 @@ describe("FashionWeeksScreen", () => {
     expect(screen.getAllByTestId("fashion-week-card").length).toBeGreaterThan(
       0,
     );
+  });
+});
+
+describe("FashionWeeksScreen skeleton matches the loaded page (R35)", () => {
+  it("the list, the cover shape and the pane's tile grid are the loaded ones", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
+    const loading = render(<FashionWeeksScreen />);
+    const skeletonList = screen.getByTestId("fashion-weeks-skeleton");
+    const skeletonCover = aspectOf(
+      skeletonList.querySelector('[data-testid="fashion-week-card-skeleton"]')!
+        .firstElementChild,
+    );
+    const skeletonTiles = screen
+      .getByTestId("fashion-week-skeleton")
+      .querySelector('[data-testid="tile-grid-skeleton"] [role="list"]');
+    const skeletonItems = skeletonList.querySelectorAll("li").length;
+    const skeletonColumns = columnsOf(skeletonList);
+    const skeletonTileColumns = columnsOf(skeletonTiles);
+    const skeletonTileAspect = aspectOf(
+      skeletonTiles!.querySelector('[role="listitem"]')!.firstElementChild,
+    );
+    loading.unmount();
+
+    list.mockReset().mockResolvedValue({ items: weeks() });
+    render(<FashionWeeksScreen />);
+    const cards = await screen.findAllByTestId("fashion-week-card");
+    const loadedList = cards[0]!.closest("ul");
+    const pane = await screen.findByTestId("fashion-week");
+    const tile = await within(pane).findByTestId("live-tile");
+
+    expect(skeletonColumns.length).toBeGreaterThan(0);
+    expect(skeletonColumns).toEqual(columnsOf(loadedList));
+    expect(skeletonCover).toBe("aspect-[129.667/172]");
+    expect(aspectOf(cards[0]!.querySelector("span"))).toBe(skeletonCover);
+    expect(skeletonItems).toBeGreaterThanOrEqual(2);
+    expect(skeletonTileColumns).toEqual(
+      columnsOf(tile.closest('[role="list"]')),
+    );
+    expect(skeletonTileAspect).toBe(aspectOf(tile));
   });
 });

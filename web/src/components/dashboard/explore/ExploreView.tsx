@@ -57,6 +57,31 @@ const PAD = "px-4 md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
 
+/** Whole rows of the looks grid at 3 and at 4 columns: the grid's own list and tile shape. */
+const SKELETON_TILES = 12;
+
+function LooksSkeleton({
+  testId,
+  className,
+}: {
+  testId?: string;
+  className?: string;
+}) {
+  return (
+    <ul
+      aria-busy="true"
+      className={`${GRID} ${className ?? ""}`.trim()}
+      data-testid={testId}
+    >
+      {Array.from({ length: SKELETON_TILES }, (_, i) => (
+        <li key={i}>
+          <GridTile skeleton />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SectionHead({
   title,
   seeAll,
@@ -359,11 +384,7 @@ export function ExploreView() {
           )}
 
           {loading ? (
-            <div aria-busy="true" className={GRID} data-testid="looks-loading">
-              {[0, 1, 2, 3].map((i) => (
-                <GridTile key={i} skeleton />
-              ))}
-            </div>
+            <LooksSkeleton testId="looks-loading" />
           ) : explore.posts.length === 0 ? (
             searching ? (
               <PageState className={PHONE_EMPTY}>
@@ -390,11 +411,7 @@ export function ExploreView() {
               {grid}
               <div ref={sentinel} aria-hidden className="h-px" />
               {explore.loadingMore ? (
-                <div aria-busy="true" className={`${GRID} pt-0.5`}>
-                  {[0, 1, 2, 3].map((i) => (
-                    <GridTile key={i} skeleton />
-                  ))}
-                </div>
+                <LooksSkeleton className="pt-0.5" />
               ) : null}
             </>
           )}

@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
@@ -119,13 +119,13 @@ export function ReelCard({
         className={clsx("w-full bg-bg-elev", className)}
       >
         <div className="flex items-center gap-3 px-4 py-3">
-          <Skeleton kind="avatar" className="size-[54px]" />
+          <Skeleton kind="avatar" className="size-14" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-3 w-40" />
             <Skeleton className="h-3 w-28" />
           </div>
         </div>
-        <Skeleton kind="media" className="aspect-[4/5]" />
+        <SkeletonBlock className="aspect-[4/5] w-full" />
         <div className="flex gap-4 px-4 py-3">
           <Skeleton kind="avatar" className="size-9" />
           <Skeleton kind="avatar" className="size-9" />

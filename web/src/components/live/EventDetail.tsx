@@ -25,7 +25,8 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
@@ -46,6 +47,9 @@ const EVENTS_HOME = "/dashboard/events";
 /** The pane fills the screen on a phone, the room under the title row from 744 and the split pane's height from 880. */
 const PANE =
   "flex min-h-screen flex-col md:min-h-0 md:flex-1 min-[880px]:shrink-0 min-[880px]:grow";
+
+/** The event's cover: the tile shape at every width, a sheet top on a phone, capped at 420 px wide from 744. */
+const COVER = `${TILE_ASPECT} rounded-t-[32px] md:max-w-[420px] md:rounded-2xl`;
 
 const FOOT =
   "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
@@ -131,10 +135,7 @@ function PaneHeader({ title }: { title: string }) {
 export function EventDetailSkeleton() {
   return (
     <div data-testid="event-skeleton" className={PANE}>
-      <Skeleton
-        kind="media"
-        className="h-[220px] rounded-t-[32px] md:h-[280px] md:rounded-2xl"
-      />
+      <SkeletonBlock className={clsx(COVER, "w-full")} />
       <div className="flex flex-1 flex-col px-4 pt-5 md:px-0 md:pt-6">
         <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
@@ -189,7 +190,12 @@ function EventBody({
   const city = event.venue?.city ?? "Online";
   return (
     <article data-testid="event-detail" data-phase={phase} className={PANE}>
-      <div className="relative h-[220px] shrink-0 overflow-hidden rounded-t-[32px] bg-raised md:h-[280px] md:rounded-2xl">
+      <div
+        className={clsx(
+          COVER,
+          "relative w-full shrink-0 overflow-hidden bg-raised",
+        )}
+      >
         {event.cover_url ? (
           <Image
             src={event.cover_url}

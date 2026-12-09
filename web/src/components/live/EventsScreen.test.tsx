@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import { ToastProvider } from "@/components/dashboard/toast-context";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { event, eventList } from "./fixtures";
 
 const list = vi.fn();
@@ -220,5 +221,30 @@ describe("EventsScreen", () => {
       await screen.findByText("Couldn't load this event"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("event-card")).toBeInTheDocument();
+  });
+});
+
+describe("EventsScreen skeleton matches the loaded page (R35)", () => {
+  it("the next event's cover is the loaded cover shape and the rows are as many across", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
+    const loading = renderScreen();
+    const skeleton = screen.getByTestId("events-skeleton");
+    const skeletonCover = aspectOf(
+      skeleton.querySelector('[data-testid="event-card-skeleton"]')!
+        .firstElementChild,
+    );
+    const skeletonRows = columnsOf(
+      skeleton.querySelector('[data-testid="event-row-skeleton"]')!
+        .parentElement,
+    );
+    loading.unmount();
+
+    list.mockReset().mockResolvedValue(page());
+    renderScreen();
+    const card = await screen.findByTestId("event-card");
+    const rows = (await screen.findAllByTestId("event-row"))[0]!;
+    expect(skeletonCover).toBe("aspect-[129.667/172]");
+    expect(aspectOf(card.querySelector("a"))).toBe(skeletonCover);
+    expect(skeletonRows).toEqual(columnsOf(rows.closest("ul")));
   });
 });
