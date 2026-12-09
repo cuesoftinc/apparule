@@ -16,6 +16,7 @@ import {
   redactLinks,
   removeMember,
   sendMessage,
+  setReaction,
   unreadCounts,
 } from "./messages-store";
 import { resetStore } from "./store";
@@ -157,6 +158,22 @@ describe("messages", () => {
     }).items.find((m) => m.sender?.username === "nnekaobi")!;
     expect(
       fail(() => deleteMessage(store, "conv-nneka", theirs.id, VIEWER)).code,
+    ).toBe("not_found");
+  });
+
+  it("a reaction is kept as my_reaction until it is taken back", () => {
+    const first = listMessages(store, "conv-nneka", VIEWER, { limit: 50 })
+      .items[0]!;
+    setReaction(store, "conv-nneka", first.id, VIEWER, "🔥");
+    const read = () =>
+      listMessages(store, "conv-nneka", VIEWER, { limit: 50 }).items.find(
+        (m) => m.id === first.id,
+      )!;
+    expect(read().my_reaction).toBe("🔥");
+    setReaction(store, "conv-nneka", first.id, VIEWER, null);
+    expect(read().my_reaction).toBeUndefined();
+    expect(
+      fail(() => setReaction(store, "conv-nneka", "nope", VIEWER, "🔥")).code,
     ).toBe("not_found");
   });
 

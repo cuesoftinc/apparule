@@ -253,7 +253,7 @@ describe("useProfileTiles", () => {
 
   it("Tagged lists the looks the account is tagged in, posts only", async () => {
     profileTagged.mockResolvedValue({
-      items: [post("p-tagged"), { ...reel("r1"), kind: "reel" }],
+      items: [post("p-tagged"), reel("r1")],
       next_cursor: null,
     });
     const { result } = renderHook(() =>
