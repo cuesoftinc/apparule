@@ -12,6 +12,7 @@ class AuthProviders {
     required this.google,
     required this.apple,
     required this.email,
+    this.phone = false,
   });
 
   /// Every method on: the fakes, which can finish any of them.
@@ -33,8 +34,11 @@ class AuthProviders {
   final bool apple;
   final bool email;
 
+  /// Texted code; on only where the server has an SMS provider.
+  final bool phone;
+
   /// False when the server has no method at all.
-  bool get any => google || apple || email;
+  bool get any => google || apple || email || phone;
 }
 
 /// The providers the Welcome screen offers; the default is every method (the
@@ -62,6 +66,7 @@ Future<AuthProviders> fetchAuthProviders(Dio dio, {String hidden = ''}) async {
       google: data['google'] == true && !off.contains('google'),
       apple: data['apple'] == true && !off.contains('apple'),
       email: data['email'] == true && !off.contains('email'),
+      phone: data['phone'] == true && !off.contains('phone'),
     );
   } on DioException {
     return AuthProviders.emailOnly;

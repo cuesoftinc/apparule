@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
@@ -294,6 +295,13 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	}
 	for _, post := range reels {
 		ladders = append(ladders, reelLadder(s.Store, post))
+	}
+	customers, err := idList(ctx, tx, `SELECT id::text FROM customer WHERE account_id = $1::uuid`, id)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("customers: %w", err)
+	}
+	for _, c := range customers {
+		ladders = append(ladders, service.BodyPrefix(s.Store, c))
 	}
 	steps := []struct {
 		name, sql string

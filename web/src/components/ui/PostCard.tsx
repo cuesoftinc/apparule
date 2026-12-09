@@ -55,6 +55,8 @@ export interface PostCardProps {
   onComment?: () => void;
   onShare?: () => void;
   onOverflow?: () => void;
+  /** A single tap or click on the picture (opens the post). */
+  onOpen?: () => void;
   className?: string;
 }
 
@@ -72,12 +74,14 @@ export function PostCard({
   onComment,
   onShare,
   onOverflow,
+  onOpen,
   className,
 }: PostCardProps) {
   const [slide, setSlide] = useState(0);
   const [bigHeart, setBigHeart] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
   const lastTap = useRef(0);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewerCurrency = useViewerCurrency();
   const rates = useFxRates();
 
@@ -102,11 +106,15 @@ export function PostCard({
   // MI-1 double-tap to like (double-click on desktop): heart burst + fill.
   const handleMediaTap = () => {
     const now = Date.now();
+    if (openTimer.current) {
+      clearTimeout(openTimer.current);
+      openTimer.current = null;
+    }
     if (now - lastTap.current < 300) {
       if (!post.liked) onToggleLike?.();
       setBigHeart(true);
       setTimeout(() => setBigHeart(false), 700);
-    }
+    } else if (onOpen) openTimer.current = setTimeout(onOpen, 300);
     lastTap.current = now;
   };
 

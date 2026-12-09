@@ -5,7 +5,14 @@
 // hover, pressed and focus states; the selected one carries a 2px accent
 // underline, 40px wide and centred. Roving tabindex with the arrow keys.
 import clsx from "clsx";
-import { Play, Repeat2, Shirt, User, type LucideIcon } from "lucide-react";
+import {
+  Play,
+  Repeat2,
+  Shirt,
+  ShoppingBag,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
 
@@ -18,28 +25,33 @@ export const PROFILE_TABS: {
   { key: "reels", label: "Reels", icon: Play },
   { key: "reposts", label: "Reposts", icon: Repeat2 },
   { key: "tagged", label: "Tagged", icon: User },
+  { key: "shop", label: "Shop", icon: ShoppingBag },
 ];
 
 export interface ProfileTabsProps {
   selected: ProfileTab;
   onSelect: (tab: ProfileTab) => void;
+  /** The Shop tab shows once the designer has a Cueprise store connected. */
+  showShop?: boolean;
   className?: string;
 }
 
 export function ProfileTabs({
   selected,
   onSelect,
+  showShop = false,
   className,
 }: ProfileTabsProps) {
+  const tabs = PROFILE_TABS.filter((t) => t.key !== "shop" || showShop);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = PROFILE_TABS.length - 1;
+    const last = tabs.length - 1;
     const next =
       event.key === "ArrowRight"
-        ? (index + 1) % PROFILE_TABS.length
+        ? (index + 1) % tabs.length
         : event.key === "ArrowLeft"
-          ? (index + last) % PROFILE_TABS.length
+          ? (index + last) % tabs.length
           : event.key === "Home"
             ? 0
             : event.key === "End"
@@ -47,7 +59,7 @@ export function ProfileTabs({
               : null;
     if (next === null) return;
     event.preventDefault();
-    const tab = PROFILE_TABS[next];
+    const tab = tabs[next];
     onSelect(tab.key);
     refs.current[tab.key]?.focus();
   }
@@ -59,7 +71,7 @@ export function ProfileTabs({
       data-testid="profile-tabs"
       className={clsx("flex h-12 items-stretch", className)}
     >
-      {PROFILE_TABS.map((tab, index) => {
+      {tabs.map((tab, index) => {
         const active = tab.key === selected;
         const Icon = tab.icon;
         return (

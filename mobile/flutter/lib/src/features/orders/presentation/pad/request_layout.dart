@@ -83,9 +83,7 @@ class RequestPadLayout extends StatelessWidget {
           Expanded(
             child: _media(
               context,
-              fit: window.height > window.width
-                  ? BoxFit.contain
-                  : BoxFit.cover,
+              fit: window.height > window.width ? BoxFit.contain : BoxFit.cover,
             ),
           ),
           SizedBox(

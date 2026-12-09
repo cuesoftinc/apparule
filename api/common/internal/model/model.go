@@ -174,10 +174,14 @@ type QCFailure struct {
 }
 
 type Session struct {
-	ID            string          `json:"id"`
-	CustomerID    string          `json:"customer_id"`
-	Method        string          `json:"method"`
-	InputHeightCM *float64        `json:"input_height_cm"`
+	ID            string   `json:"id"`
+	CustomerID    string   `json:"customer_id"`
+	Method        string   `json:"method"`
+	InputHeightCM *float64 `json:"input_height_cm"`
+	// R38: the optional weight typed beside the height; null without one.
+	InputWeightKG *float64 `json:"input_weight_kg"`
+	// WeightMissing is true for a scan measured without a weight: its girths are less accurate.
+	WeightMissing bool            `json:"weight_missing"`
 	Status        string          `json:"status"`
 	Measurements  []Measurement   `json:"measurements"`
 	PipelineMeta  json.RawMessage `json:"pipeline_meta"`
@@ -203,6 +207,16 @@ type UploadTicket struct {
 	MaxFiles  int       `json:"max_files"`
 	MaxBytes  int64     `json:"max_bytes"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// BodyModel is the caller's 3D body: status is ready (model_url is a signed
+// .glb, key names its measurement set) or no_measurements.
+type BodyModel struct {
+	Status     string     `json:"status"`
+	ModelURL   string     `json:"model_url,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	SessionID  string     `json:"session_id,omitempty"`
+	MeasuredAt *time.Time `json:"measured_at,omitempty"`
 }
 
 type Export struct {
@@ -443,6 +457,8 @@ type Order struct {
 	Designer      Party        `json:"designer"`
 	Status        string       `json:"status"`
 	Notes         string       `json:"notes"`
+	Fabric        string       `json:"fabric"`
+	Colour        string       `json:"colour"`
 	BudgetCents   *int64       `json:"budget_cents"`
 	QuoteCents    *int64       `json:"quote_cents"`
 	Currency      string       `json:"currency"`

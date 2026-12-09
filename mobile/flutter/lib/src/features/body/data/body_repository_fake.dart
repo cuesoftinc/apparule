@@ -9,6 +9,12 @@ const BodyRenders kSampleBodyRenders = BodyRenders(
   back: '/demo/body-render-back.jpg',
 );
 
+/// The dev bundle's own sample body, in place of one fitted by the server.
+const Body3DModel kSampleBody3D = Body3DModel(
+  url: 'assets/seed/dev/demo/body-sample.glb',
+  key: 'sample',
+);
+
 /// Reads the vault through [MeasurementRepository], the same source the
 /// vault screen uses, on the dev set (no `API_URL`): the sample vault drawn
 /// with the dev bundle's stand-in views.
@@ -16,6 +22,12 @@ class BodyRepositoryVault implements BodyRepository {
   const BodyRepositoryVault(this._measurements);
 
   final MeasurementRepository _measurements;
+
+  @override
+  Future<Body3DModel?> body3d() async {
+    final body = await currentBody();
+    return body == null ? null : kSampleBody3D;
+  }
 
   @override
   Future<BodyProfile?> currentBody() async {
@@ -38,7 +50,12 @@ class BodyRepositoryVault implements BodyRepository {
 
 /// Fixed body for tests and previews: Figma file A's Your Body numbers.
 class BodyRepositoryFake implements BodyRepository {
-  const BodyRepositoryFake({this.body = figmaBody});
+  const BodyRepositoryFake({
+    this.body = figmaBody,
+    this.model = const Body3DModel(url: 'sample.glb', key: 'figma'),
+  });
+
+  final Body3DModel? model;
 
   /// The Your Body frame: bust 36.5, waist 29.0, hips 41.0, height 5 ft 8 in,
   /// shoulder 15.0 and trouser length 40.0 inches, within 0.6 in.
@@ -57,4 +74,7 @@ class BodyRepositoryFake implements BodyRepository {
 
   @override
   Future<BodyProfile?> currentBody() async => body;
+
+  @override
+  Future<Body3DModel?> body3d() async => body == null ? null : model;
 }

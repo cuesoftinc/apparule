@@ -48,6 +48,18 @@ export function measuredPhrase(iso: string, now: Date = new Date()): string {
   return days === 1 ? "Measured 1 day ago" : `Measured ${days} days ago`;
 }
 
+/**
+ * R38: a scan measured without a weight reads its girths less accurately.
+ * The result's own flag wins; without one, a missing weight says it. A tape
+ * entry is never asked for a weight.
+ */
+export function weightMissing(session: MeasurementSession): boolean {
+  if (session.method === "manual") return false;
+  const flag = session.pipeline_meta?.weight_missing;
+  if (typeof flag === "boolean") return flag;
+  return (session.input_weight_kg ?? null) === null;
+}
+
 /** "Within 0.6 in" accuracy the confidence banner quotes. */
 export function accuracyText(system: UnitSystem): string {
   return system === "metric" ? "1.5 cm" : "0.6 in";

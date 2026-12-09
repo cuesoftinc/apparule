@@ -66,6 +66,7 @@ import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository_api.dart';
@@ -326,6 +327,11 @@ List<Override> fakeRepositoryOverrides({
                 viewerName: ref.watch(viewerPersonaProvider).person.displayName,
                 canBook: () => ref.read(viewerPersonaProvider).isDesigner,
               )),
+  ),
+  shopRepositoryProvider.overrideWith(
+    (ref) => apiPosts
+        ? ShopRepositoryApi(dio: ref.watch(apiClientProvider))
+        : ShopRepositoryFake(),
   ),
   earningsRepositoryProvider.overrideWith(
     (ref) =>

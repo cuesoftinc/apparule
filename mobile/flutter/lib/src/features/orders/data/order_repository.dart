@@ -34,6 +34,8 @@ abstract class OrderRepository {
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
     String? sessionId,
+    String fabric,
+    String colour,
     String notes,
     int? budgetCents,
     DateTime? targetDate,

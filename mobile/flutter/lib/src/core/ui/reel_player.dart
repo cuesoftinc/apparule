@@ -53,6 +53,8 @@ class ReelPlayer extends StatelessWidget {
     this.onAuthor,
     this.onFollow,
     this.onLook,
+    this.tryOnLabel,
+    this.onTryOn,
     this.onLike,
     this.onComment,
     this.onRepost,
@@ -100,6 +102,10 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onLook;
+
+  /// The Try On pill beside the look tag, shown when [onTryOn] is set.
+  final String? tryOnLabel;
+  final VoidCallback? onTryOn;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
@@ -306,7 +312,15 @@ class ReelPlayer extends StatelessWidget {
                 if (lookLabel != null)
                   Padding(
                     padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
-                    child: LookTagChip(label: lookLabel!, onPressed: onLook),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        LookTagChip(label: lookLabel!, onPressed: onLook),
+                        if (onTryOn != null && tryOnLabel != null)
+                          LookTagChip(label: tryOnLabel!, onPressed: onTryOn),
+                      ],
+                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.only(left: AppSpaceTokens.s12),

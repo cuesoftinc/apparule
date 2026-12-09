@@ -140,16 +140,38 @@ describe("BodyViewerCanvas", () => {
       );
       expect(stage).toHaveAttribute("data-tone", tone);
       expect(stage.style.backgroundImage).not.toBe("");
-      expect(STAGE_BACKDROP[tone]).toContain("light-dark(transparent,");
+      expect(STAGE_BACKDROP[tone]).toContain(
+        "light-dark(color-mix(in srgb, var(--ap-border)",
+      );
     },
   );
 
-  it("gives deep and light skin different backdrops, both plain in Light", () => {
+  it("gives deep and light skin different backdrops, both soft in Light and Dark", () => {
     expect(STAGE_BACKDROP.deep).not.toBe(STAGE_BACKDROP.light);
     for (const css of Object.values(STAGE_BACKDROP)) {
       expect(css).toMatch(/^radial-gradient\(/);
       expect(css).not.toMatch(/#[0-9a-f]{3}|rgba?\(/i); // tokens only, never a literal colour
       expect(css).toContain("var(--ap-text)");
+      expect(css).toContain("var(--ap-border)");
     }
+  });
+
+  it("Reset View turns the body back to the front", async () => {
+    render(<BodyViewerCanvas {...props} initialView="side" />);
+    await screen.findByRole("button", { name: "Reset View" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Reset View" })).toBeEnabled(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Reset View" }));
+    expect(scene.setView).toHaveBeenLastCalledWith("front");
+  });
+
+  it("a driven view turns the body, and without controls one Reset button stays", async () => {
+    const { rerender } = render(
+      <BodyViewerCanvas {...props} view="front" controls={false} />,
+    );
+    await screen.findByRole("button", { name: "Reset view" });
+    rerender(<BodyViewerCanvas {...props} view="back" controls={false} />);
+    expect(scene.setView).toHaveBeenCalledWith("back");
   });
 });

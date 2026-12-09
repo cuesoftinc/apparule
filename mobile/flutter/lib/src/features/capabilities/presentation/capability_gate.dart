@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -83,9 +84,23 @@ final Provider<List<ProfileTab>> profileTabsProvider =
       final reels = ref.watch(capabilityShownProvider(Capability.reels));
       return <ProfileTab>[
         for (final tab in ProfileTab.values)
-          if (tab != ProfileTab.reels || reels) tab,
+          if (tab != ProfileTab.shop && (tab != ProfileTab.reels || reels)) tab,
       ];
     });
+
+/// A profile's tabs for the username: the deployment's tabs, and Shop when the
+/// designer has a Cueprise store connected.
+// ignore: specify_nonobvious_property_types
+final profileTabsForProvider = Provider.family<List<ProfileTab>, String>((
+  ref,
+  username,
+) {
+  final tabs = ref.watch(profileTabsProvider);
+  final shop = username.isEmpty
+      ? null
+      : ref.watch(shopProvider(username)).value;
+  return <ProfileTab>[...tabs, if (shop?.connected ?? false) ProfileTab.shop];
+});
 
 /// Where a gate draws its quiet state.
 enum CapabilitySurface {

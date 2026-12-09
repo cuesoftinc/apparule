@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
@@ -10,7 +8,6 @@ import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
-import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
@@ -28,9 +25,9 @@ import 'package:apparule/src/features/live_events/presentation/runways_screen.da
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
-import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
@@ -46,7 +43,8 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
@@ -71,30 +69,34 @@ void main() {
       expect(find.byType(AppShell), findsNothing);
     });
 
-    testWidgets('a FIRST sign-in on C1 meets the age step, then C1b', (
-      tester,
-    ) async {
-      await pumpBootedApp(
+    testWidgets(
+      'a FIRST sign-in on C1 meets the age step, then the feed (R3)',
+      (
         tester,
-        preferences: <String, Object>{_temiAnswered: false},
-      );
+      ) async {
+        await pumpBootedApp(
+          tester,
+          reducedMotion: true,
+          preferences: <String, Object>{_temiAnswered: false},
+        );
 
-      await tester.tap(find.text('Continue with Google'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Continue with Google'));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(AgeConsentScreen), findsOneWidget);
-      expect(find.byType(SignInScreen), findsNothing);
+        expect(find.byType(AgeConsentScreen), findsOneWidget);
+        expect(find.byType(SignInScreen), findsNothing);
 
-      await tester.tap(find.text('I am 18 or older'));
-      await tester.pump();
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('I am 18 or older'));
+        await tester.pump();
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(FirstActionScreen), findsOneWidget);
-      expect(find.byType(AgeConsentScreen), findsNothing);
-    });
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.byType(AgeConsentScreen), findsNothing);
+      },
+    );
 
-    testWidgets('a first sign-in past the age step goes straight to C1b', (
+    testWidgets('a first sign-in past the age step lands on the feed (R3)', (
       tester,
     ) async {
       await pumpBootedApp(
@@ -106,7 +108,7 @@ void main() {
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(FirstActionScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(AgeConsentScreen), findsNothing);
     });
 
@@ -128,7 +130,7 @@ void main() {
       await pumpBootedApp(
         tester,
         reducedMotion: true,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
 
       await tester.tap(find.text('Continue with Google'));
@@ -145,7 +147,6 @@ void main() {
         reducedMotion: true,
         authRepository: _signedIn(),
         preferences: <String, Object>{
-          'first_action_seen': true,
           _temiAnswered: false,
         },
       );
@@ -173,7 +174,7 @@ void main() {
         tester,
         reducedMotion: true,
         authRepository: _signedIn(),
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
 
       routerOf(tester).go(const SignInRoute().location);
@@ -209,6 +210,11 @@ void main() {
       reducedMotion: true,
       authRepository: _signedIn(),
       preferences: <String, Object>{'capture_guide_seen': true},
+      overrides: <Override>[
+        measureBodySurfaceProvider.overrideWithValue(
+          (context, spec) => const SizedBox.expand(),
+        ),
+      ],
     );
 
     // Home is the initial branch.
@@ -221,18 +227,18 @@ void main() {
       matching: find.bySemanticsLabel(label),
     );
 
+    await tester.tap(tab('Discover'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreScreen), findsOneWidget);
+
+    await tester.tap(tab('Measure'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MeasureTabScreen), findsOneWidget);
+
     await tester.tap(tab('Reels'));
     // The Reels track repeats while the tab shows, so it never settles.
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ReelsScreen), findsOneWidget);
-
-    await tester.tap(tab('Messages'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MessagesScreen), findsOneWidget);
-
-    await tester.tap(tab('Discover'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ExploreScreen), findsOneWidget);
 
     await tester.tap(tab('You'));
     await tester.pumpAndSettle();

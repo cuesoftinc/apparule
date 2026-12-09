@@ -45,6 +45,9 @@ vi.mock("@/models/repositories/account-repo", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ back, push: vi.fn(), replace: vi.fn() }),
 }));
+vi.mock("@/components/body-viewer/Body3D", () => ({
+  Body3D: () => <div data-testid="body3d-stub" />,
+}));
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
 import { VaultView } from "./VaultView";

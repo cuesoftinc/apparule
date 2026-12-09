@@ -15,10 +15,14 @@ def write_obj(path: Path, vertices: np.ndarray, faces: np.ndarray) -> None:
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def write_glb(path: Path, vertices: np.ndarray, faces: np.ndarray) -> None:
+def glb_bytes(vertices: np.ndarray, faces: np.ndarray) -> bytes:
     """A binary glTF, y up as glTF requires (the body's z up is rotated, the front then faces +z)."""
     import trimesh
 
     v = np.stack([vertices[:, 0], vertices[:, 2], -vertices[:, 1]], axis=1)
     mesh = trimesh.Trimesh(vertices=v, faces=faces, process=False)
-    Path(path).write_bytes(trimesh.exchange.gltf.export_glb(trimesh.Scene(mesh)))
+    return trimesh.exchange.gltf.export_glb(trimesh.Scene(mesh))
+
+
+def write_glb(path: Path, vertices: np.ndarray, faces: np.ndarray) -> None:
+    Path(path).write_bytes(glb_bytes(vertices, faces))

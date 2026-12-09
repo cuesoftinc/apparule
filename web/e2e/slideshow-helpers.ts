@@ -1,11 +1,9 @@
-// Shared by the slideshow's rendered specs: the five widths, a page opened on the pinned stage, scrolling to a point of the slideshow, and raw pixels of a clip.
+// Shared by the landing's rendered specs: the five widths, the iPhone and iPad user agents, and the motion and WebGL switches.
 import type {
-  Browser,
   BrowserContext,
   BrowserContextOptions,
   Page,
 } from "@playwright/test";
-import sharp from "sharp";
 
 // The landing's motion layer hides and moves things until they scroll in; geometry specs measure the page at rest.
 export async function motionOff(target: Page | BrowserContext) {
@@ -117,108 +115,3 @@ export function viewOptions(
 
 /** Hides the dev badge; extra rules ride along. */
 export const HIDE_BADGE = "nextjs-portal{visibility:hidden !important}";
-
-export interface RawImage {
-  data: Uint8Array;
-  width: number;
-  height: number;
-  channels: number;
-}
-
-export async function open(
-  browser: Browser,
-  baseURL: string | undefined,
-  view: View,
-  scheme: "light" | "dark",
-  extraCss = HIDE_BADGE,
-) {
-  const context = await browser.newContext(
-    viewOptions(baseURL, view, { colorScheme: scheme }),
-  );
-  // the stage is read at rest: the scrolled nav's soft shadow would fall on its top rows
-  await motionOff(context);
-  await context.addInitScript((theme) => {
-    try {
-      localStorage.setItem("apparule.theme", theme);
-    } catch {
-      // storage blocked: the colour scheme still applies
-    }
-  }, scheme);
-  const page = await context.newPage();
-  await page.goto("/");
-  await page.getByTestId("fashion-track").waitFor();
-  await page.locator("video source").first().waitFor({ state: "attached" });
-  await page.addStyleTag({ content: extraCss });
-  return { context, page };
-}
-
-/** Two animation frames: whatever a scroll or a style change started has painted. */
-export const frames = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => done())),
-      ),
-  );
-
-/** Scrolls the page so the pinned stage is `t` slides in (0 is the first slide, 25 the last). */
-export async function scrollToStep(page: Page, t: number) {
-  await page.evaluate(async (at) => {
-    const track = document.querySelector<HTMLElement>(
-      '[data-testid="fashion-track"]',
-    )!;
-    const stage = track.querySelector<HTMLElement>(
-      '[data-testid="fashion-stage"]',
-    )!;
-    // the track's travel spans the slides evenly (C85 P7: 30svh per event + 60svh)
-    const slides = track.querySelectorAll('[data-testid="fashion-slide"]');
-    const travel = track.offsetHeight - stage.offsetHeight;
-    const step = slides.length > 1 ? travel / (slides.length - 1) : 0;
-    // the stage pins under the landing nav: its sticky top is the nav height
-    const pinTop = parseFloat(getComputedStyle(stage).top);
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const wanted = at * step;
-      const now = pinTop - track.getBoundingClientRect().top;
-      if (attempt > 0 && Math.abs(now - wanted) < 0.5) break;
-      window.scrollTo(0, window.scrollY + wanted - now);
-      await new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      );
-    }
-  }, t);
-}
-
-export async function raw(
-  page: Page,
-  clip: { x: number; y: number; width: number; height: number },
-): Promise<RawImage> {
-  const { data, info } = await sharp(
-    await page.screenshot({ type: "png", clip }),
-  )
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height, channels: 3 };
-}
-
-/** Waits until the walker canvas shows her and the clip has settled on the frame the scroll asked for. */
-export async function waitForWalker(page: Page) {
-  await page.waitForFunction(
-    () => {
-      const canvas = document.querySelector<HTMLCanvasElement>(
-        '[data-testid="fashion-walker-canvas"]',
-      );
-      const video = document.querySelector<HTMLVideoElement>(
-        '[data-testid="fashion-walker"] video',
-      );
-      return (
-        canvas?.style.opacity === "1" &&
-        !!video &&
-        video.readyState >= 2 &&
-        !video.seeking
-      );
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
-}

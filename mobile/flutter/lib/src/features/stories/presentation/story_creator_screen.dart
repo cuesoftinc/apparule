@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -43,7 +44,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 enum _Stage { capture, edit, posting }
 
@@ -383,13 +383,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   bool _limitHit = false;
 
-  Future<void> _openSettings() async {
-    try {
-      await launchUrl(Uri.parse('app-settings:'));
-    } on Object {
-      return;
-    }
-  }
+  Future<void> _openSettings() => openAppSettings();
 
   @override
   Widget build(BuildContext context) => switch (_stage) {
@@ -656,15 +650,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           semanticLabel: l10n.storyShutterLabel,
         ),
       ),
-      tools: const <CreatorToolSpec>[
-        CreatorToolSpec(icon: AppIcons.flash, label: 'Flash', onPressed: null),
-        CreatorToolSpec(icon: AppIcons.timer, label: 'Timer', onPressed: null),
-        CreatorToolSpec(
-          icon: AppIcons.sparkles,
-          label: 'Effects',
-          onPressed: null,
-        ),
-      ],
+      tools: const <CreatorToolSpec>[],
       // The Reel mode only where the deployment takes Reels, which are
       // clips.
       modes: <String>[
@@ -966,20 +952,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     label: l10n.storyLookTagLabel,
                     active: _lookPostId != null,
                     onPressed: () => unawaited(_pickLook()),
-                  ),
-                ),
-                const CreatorTool(
-                  spec: CreatorToolSpec(
-                    icon: AppIcons.sparkles,
-                    label: 'Effects',
-                    onPressed: null,
-                  ),
-                ),
-                CreatorTool(
-                  spec: CreatorToolSpec(
-                    icon: AppIcons.more,
-                    label: l10n.storyMenuLabel,
-                    onPressed: null,
                   ),
                 ),
               ],

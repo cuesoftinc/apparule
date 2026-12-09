@@ -25,6 +25,8 @@ export interface MeasurementSession {
    * tape values.
    */
   input_height_cm: number | null;
+  /** R38: the optional weight typed beside the height; absent or null without one. */
+  input_weight_kg?: number | null;
   status: SessionStatus;
   measurements: Measurement[];
   pipeline_meta: Record<string, unknown>;

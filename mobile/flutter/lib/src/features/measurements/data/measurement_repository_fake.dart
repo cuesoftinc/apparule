@@ -132,6 +132,7 @@ class MeasurementRepositoryFake
       method: json['method'] as String,
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
+      inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
       createdAt: _now().subtract(Duration(days: daysAgo)),
       measurements: <Measurement>[
         for (final row in json['measurements'] as List<dynamic>)
@@ -185,6 +186,7 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -227,6 +229,7 @@ class MeasurementRepositoryFake
       method: 'mediapipe_2d_v2',
       status: SessionStatus.pendingSave,
       inputHeightCm: userHeightCm,
+      inputWeightKg: userWeightKg,
       createdAt: _now(),
       measurements: <Measurement>[
         for (final (:name, :cm, :confidence) in kScanResultsCm[template]!)

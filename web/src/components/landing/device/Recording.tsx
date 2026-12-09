@@ -409,7 +409,7 @@ export function Recording({
                 controlsList="nodownload nofullscreen noremoteplayback"
                 className={clsx(
                   FILL,
-                  "pointer-events-none",
+                  "no-native-controls pointer-events-none",
                   shown ? "opacity-100" : "opacity-0",
                 )}
               />

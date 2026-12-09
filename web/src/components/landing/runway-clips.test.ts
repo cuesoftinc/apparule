@@ -47,10 +47,13 @@ describe("runway clips", () => {
           read += 1;
         }
     expect(read).toBe(RUNWAY_CLIPS.length * 4);
+    expect(RUNWAY_SCENE_CLIP.poster).toBe(
+      `${RUNWAY_SCENE_CLIP.dir}/${RUNWAY_SCENE_CLIP.id}-first.avif`,
+    );
     expect(existsSync(join(PUBLIC, RUNWAY_SCENE_CLIP.poster))).toBe(true);
   });
 
-  it("lists the scrub files in the licence table as the owner's clip", async () => {
+  it("lists the scrub files and poster in the licence table as the owner's paid clip", async () => {
     const { readFileSync } = await import("node:fs");
     const licence = readFileSync(
       join(PUBLIC, "landing/runway/ASSET-LICENSES.md"),
@@ -63,6 +66,8 @@ describe("runway clips", () => {
       "runway-scrub-480.webm",
     ])
       expect(licence).toContain(name);
-    expect(licence).toContain("same owner-generated Higgsfield clip");
+    expect(licence).toContain("runway-scrub-first.avif");
+    expect(licence).toContain("Seedance 2.5");
+    expect(licence).toContain("2026-12-09, owner-paid");
   });
 });

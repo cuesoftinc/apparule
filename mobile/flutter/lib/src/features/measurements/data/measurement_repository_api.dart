@@ -147,6 +147,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     }
   }
 
+  static bool? _weightMissing(Map<String, dynamic> json) {
+    final meta = json['pipeline_meta'] ?? json['meta'];
+    return meta is Map<String, dynamic> && meta['weight_missing'] is bool
+        ? meta['weight_missing'] as bool
+        : null;
+  }
+
   MeasurementSession _session(Map<String, dynamic> json) {
     final rows = <String, Measurement>{};
     for (final raw in json['measurements'] as List<dynamic>? ?? <dynamic>[]) {
@@ -175,6 +182,8 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       method: json['method'] as String,
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
+      inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
+      weightMissingFlag: _weightMissing(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       measurements: rows.values.toList(),
     );
@@ -241,6 +250,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -248,7 +258,10 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     for (var attempt = 0; ; attempt++) {
       try {
         final started = await _create(
-          <String, Object?>{'input_height_cm': userHeightCm},
+          <String, Object?>{
+            'input_height_cm': userHeightCm,
+            'input_weight_kg': ?userWeightKg,
+          },
           template: template,
           idempotencyKey: key,
         );

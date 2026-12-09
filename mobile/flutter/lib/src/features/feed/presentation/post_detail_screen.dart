@@ -26,6 +26,7 @@ import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,10 +172,15 @@ class _PostDetailBody extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: <Widget>[
           PostFeedCard(
+            opensDetail: false,
             post: post,
             ring: storyRingOf(post.designer.username, tray),
-            onRequest: () =>
-                unawaited(RequestRoute(postId: post.id).push<void>(context)),
+            onRequest: () => whenMeasured(
+              context,
+              ref,
+              () =>
+                  unawaited(RequestRoute(postId: post.id).push<void>(context)),
+            ),
             onAuthorBlocked: () => leaveScreen(context),
           ),
         ],
@@ -308,18 +314,28 @@ class _PostPanes extends ConsumerWidget {
               height: width * 1.25,
               radius: context.appRadii.lg,
             )
-          : PostFeedCard(post: post, ring: ring, part: FeedPostPart.media),
+          : PostFeedCard(
+              opensDetail: false,
+              post: post,
+              ring: ring,
+              part: FeedPostPart.media,
+            ),
     );
 
     final details = post == null
         ? const ExcludeSemantics(child: _DetailsLoading())
         : SingleChildScrollView(
             child: PostFeedCard(
+              opensDetail: false,
               post: post,
               ring: ring,
               part: FeedPostPart.details,
-              onRequest: () => unawaited(
-                RequestRoute(postId: post.id).push<void>(context),
+              onRequest: () => whenMeasured(
+                context,
+                ref,
+                () => unawaited(
+                  RequestRoute(postId: post.id).push<void>(context),
+                ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
             ),
@@ -414,6 +430,7 @@ class _PostPanes extends ConsumerWidget {
               image: seedMediaImage(post.media.first.url),
               aspect: 0.8,
               child: PostFeedCard(
+                opensDetail: false,
                 post: post,
                 ring: ring,
                 part: FeedPostPart.media,
@@ -422,11 +439,16 @@ class _PostPanes extends ConsumerWidget {
       details: post == null
           ? const ExcludeSemantics(child: _DetailsLoading())
           : PostFeedCard(
+              opensDetail: false,
               post: post,
               ring: ring,
               part: FeedPostPart.details,
-              onRequest: () => unawaited(
-                RequestRoute(postId: post.id).push<void>(context),
+              onRequest: () => whenMeasured(
+                context,
+                ref,
+                () => unawaited(
+                  RequestRoute(postId: post.id).push<void>(context),
+                ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
             ),

@@ -25,6 +25,7 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
@@ -32,6 +33,7 @@ import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -201,6 +203,15 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               _Timeline(order: order),
               if (paymentState case final paymentState?) ...<Widget>[
                 const SizedBox(height: 16),
+                if (paymentState == PaymentBoxState.quoted &&
+                    order.viewerRole == OrderRole.customer &&
+                    order.quoteCents != null)
+                  OrderCurrencyNote(
+                    cents: order.quoteCents!,
+                    currency: order.currency,
+                    showConverted: false,
+                    showCharge: true,
+                  ),
                 PaymentBox(
                   state: paymentState,
                   role: order.viewerRole == OrderRole.designer
@@ -410,6 +421,26 @@ class _SummaryCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (order.fabric.isNotEmpty ||
+                    order.colour.isNotEmpty ||
+                    order.targetDate != null) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s2),
+                  Text(
+                    <String>[
+                      if (order.fabric.isNotEmpty) order.fabric,
+                      if (order.colour.isNotEmpty) order.colour,
+                      if (order.targetDate case final date?)
+                        l10n.orderNeededBy(
+                          DateFormat.yMMMd(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(date),
+                        ),
+                    ].join(' · '),
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
                 if (order.displayAmountCents case final amount?) ...<Widget>[
                   const SizedBox(height: AppSpaceTokens.s4),
                   Text(
@@ -421,6 +452,7 @@ class _SummaryCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  OrderCurrencyNote(cents: amount, currency: order.currency),
                 ],
               ],
             ),

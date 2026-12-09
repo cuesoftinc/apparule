@@ -10,6 +10,7 @@ import {
   type HeightText,
   type UnitSystem,
 } from "@/lib/height";
+import { weightRangeText } from "@/lib/weight";
 
 const UNDERLINE =
   "peer h-12 w-full bg-transparent pr-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
@@ -181,6 +182,49 @@ export function HeightField({
         className={clsx("text-caption", invalid ? "text-error" : "text-text-2")}
       >
         {heightRangeText(system)}
+      </p>
+    </div>
+  );
+}
+
+/** R38: the optional weight beside the height; blank is valid. */
+export function WeightField({
+  system,
+  text,
+  onTextChange,
+  invalid,
+  testId = "weight-field",
+}: {
+  system: UnitSystem;
+  text: string;
+  onTextChange: (next: string) => void;
+  /** Typed but outside the range: the line turns to the error tone. */
+  invalid: boolean;
+  testId?: string;
+}) {
+  const hintId = useId();
+  return (
+    <div className="flex flex-col gap-1" data-testid={testId}>
+      <span className="text-caption font-semibold text-text">
+        Weight (Optional)
+      </span>
+      <UnderlineField
+        label="Weight"
+        hideLabel
+        unit={system === "metric" ? "kg" : "lb"}
+        value={text}
+        invalid={invalid}
+        onChange={onTextChange}
+        testId={`${testId}-input`}
+      />
+      <p
+        id={hintId}
+        role={invalid ? "alert" : undefined}
+        className={clsx("text-caption", invalid ? "text-error" : "text-text-2")}
+      >
+        {invalid
+          ? `Enter a weight from ${weightRangeText(system)}.`
+          : "Optional. Adds accuracy to your girth measures."}
       </p>
     </div>
   );

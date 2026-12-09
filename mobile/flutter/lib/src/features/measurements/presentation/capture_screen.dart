@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -32,6 +33,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
@@ -43,9 +45,11 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/weight_accuracy_note.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
@@ -53,7 +57,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
 /// M-10 two-pose), in the Figma `Capture · Front` / `Capture · Checking` /
@@ -75,7 +78,7 @@ class CaptureScreen extends ConsumerWidget {
     ref.listen(captureViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
         // Save landed → the vault lists it (C7).
-        const VaultRoute().go(context);
+        goAfterSave(context, ref);
       }
       if (next.step == CaptureStep.qcFail &&
           previous?.step != CaptureStep.qcFail) {
@@ -332,12 +335,7 @@ class CaptureScreen extends ConsumerWidget {
   }
 
   /// Settings deep-link (flows/vault.md §1 camera-permission edge case).
-  /// iOS resolves `app-settings:`; platforms that can't are a silent
-  /// no-op until a settings plugin is ratified into the pin ledger.
-  static Future<void> _openSystemSettings() async {
-    final uri = Uri.parse('app-settings:');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
+  static Future<void> _openSystemSettings() => openAppSettings();
 }
 
 /// Tape entry instead of the photos: the capture's draft goes with it, then
@@ -790,6 +788,13 @@ class _HeightEntry extends ConsumerWidget {
           valueCm: state.heightCm,
           onChanged: viewModel.setHeight,
           invalid: state.heightInvalid,
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        WeightField(
+          label: l10n.weightFieldLabel,
+          unit: unit,
+          valueKg: state.weightKg,
+          onChanged: viewModel.setWeight,
         ),
       ],
     );
@@ -1270,6 +1275,7 @@ class _ResultsStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
+          WeightAccuracyNote(session: session),
           Text(
             l10n.captureResultsPrivacyNote,
             style: typography.caption.copyWith(color: colors.textSecondary),

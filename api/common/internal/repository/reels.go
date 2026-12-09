@@ -16,10 +16,15 @@ const reelCols = `p.id, p.kind, ` + accountRefCols + `, p.caption, p.style_tags,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save sv WHERE sv.post_id = p.id AND sv.account_id = $1),
 	EXISTS (SELECT 1 FROM repost r WHERE r.post_id = p.id AND r.account_id = $1),
-	p.created_at, pm.poster_object_key, pm.hls_prefix`
+	p.created_at, pm.poster_object_key, pm.hls_prefix,
+	` + tryOnReadyCol + ``
 
 const reelFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
 	LEFT JOIN LATERAL (SELECT poster_object_key, hls_prefix FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1) pm ON true`
+
+// tryOnReadyCol is true when the Reel's look has a garment to try on; the one
+// place the Try On pill's rule lives.
+const tryOnReadyCol = `EXISTS (SELECT 1 FROM post_garment g WHERE g.post_id = p.id)`
 
 // reelVisible is the rule every read of a Reel shares: a Reel or replay, not
 // hidden, ready (its author sees it in any state), the author active and not
@@ -36,7 +41,7 @@ func scanReels(rows pgx.Rows) ([]model.Reel, error) {
 		d := &v.Designer
 		err := r.Scan(&v.ID, &v.Kind, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.IsDesigner, &d.Verified, &v.Caption, &v.StyleTags,
 			&price, &currency, &duration, &state, &errCode, &v.LikeCount, &v.CommentCount, &v.RepostCount, &v.SaveCount, &v.ShareCount, &v.ViewCount,
-			&v.Liked, &v.Saved, &v.Reposted, &v.CreatedAt, &poster, &hls)
+			&v.Liked, &v.Saved, &v.Reposted, &v.CreatedAt, &poster, &hls, &v.TryOnReady)
 		if err != nil {
 			return nil, err
 		}

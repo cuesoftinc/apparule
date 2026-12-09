@@ -45,14 +45,14 @@ func TestPhotoProcessingOffRefusesTheCamera(t *testing.T) {
 		}
 	}
 	set(false)
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); code(err) != "ai_processing_off" {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "ai_processing_off" {
 		t.Fatalf("a capture with photo processing off: %v", err)
 	}
 	if _, err := e.s.CreateManualSession(ctx, kiki, []service.ManualInput{{Name: "bust", ValueCM: 90}}, ""); err != nil {
 		t.Fatalf("manual entry with photo processing off: %v", err)
 	}
 	set(true)
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); err != nil {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); err != nil {
 		t.Fatalf("a capture with photo processing on: %v", err)
 	}
 }

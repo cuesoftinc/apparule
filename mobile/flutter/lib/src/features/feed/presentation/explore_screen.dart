@@ -30,11 +30,15 @@ import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dar
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
+    show suggestedDesignersProvider;
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -535,6 +539,13 @@ class _Results extends ConsumerWidget {
 
     if (!searching) {
       if (posts.isEmpty) return empty();
+      final near = ref.watch(suggestedDesignersProvider).value;
+      final nearYou = near == null || near.isEmpty
+          ? const <Widget>[]
+          : <Widget>[
+              head(l10n.discoverNearYouTitle),
+              _designerList(context, near.take(4).toList()),
+            ];
       return scroll(<Widget>[
         // The rail closes up when nothing is on (no live on this
         // deployment and no event ahead).
@@ -543,32 +554,31 @@ class _Results extends ConsumerWidget {
           SliverToBoxAdapter(child: _Rail(cards: rail)),
         ],
         SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: _EventsEntry(
-                    title: l10n.organiserEventsTitle,
-                    meta: l10n.organiserEventsEntryMeta,
-                    onPressed: () =>
-                        unawaited(const EventsRoute().push<void>(context)),
-                  ),
-                ),
-                Expanded(
-                  child: _EventsEntry(
-                    icon: LucideIcons.users,
-                    title: l10n.modelsTitle,
-                    meta: l10n.modelsRowMeta,
-                    onPressed: () =>
-                        unawaited(const ModelsRoute().push<void>(context)),
-                  ),
-                ),
-              ],
-            ),
+          child: AppFlatRow(
+            icon: LucideIcons.calendar,
+            title: l10n.discoverEventsRow,
+            detail: l10n.discoverEventsMeta,
+            onPressed: () => unawaited(const EventsRoute().push<void>(context)),
           ),
         ),
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendarDays,
+            title: l10n.discoverFashionWeeksRow,
+            detail: l10n.discoverFashionWeeksMeta,
+            onPressed: () =>
+                unawaited(const FashionWeeksRoute().push<void>(context)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.users,
+            title: l10n.modelsTitle,
+            detail: l10n.modelsRowMeta,
+            onPressed: () => unawaited(const ModelsRoute().push<void>(context)),
+          ),
+        ),
+        ...nearYou,
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
@@ -618,8 +628,9 @@ class _Results extends ConsumerWidget {
                     image: seedMediaImage(value[index].posterAsset),
                     semanticLabel: value[index].caption,
                     views: formatCount(value[index].views),
-                    onPressed: () =>
-                        unawaited(const ReelsRoute().push<void>(context)),
+                    onPressed: () => unawaited(
+                      context.push<void>(reelLocation(value[index].id)),
+                    ),
                   ),
                 ),
               ),
@@ -740,65 +751,6 @@ class _Rail extends StatelessWidget {
         itemCount: cards.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
         itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
-      ),
-    );
-  }
-}
-
-/// The Events entry under the Runways and Events rail: the way to the full
-/// Events list.
-class _EventsEntry extends StatelessWidget {
-  const _EventsEntry({
-    required this.title,
-    required this.meta,
-    required this.onPressed,
-    this.icon = LucideIcons.calendar,
-  });
-
-  final IconData icon;
-  final String title;
-  final String meta;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return AppTapArea(
-      onPressed: onPressed,
-      radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: '$title. $meta',
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
-        ),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Icon(icon, size: 24, color: colors.textPrimary),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    meta,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              LucideIcons.chevronRight,
-              size: 20,
-              color: colors.textSecondary,
-            ),
-          ],
-        ),
       ),
     );
   }

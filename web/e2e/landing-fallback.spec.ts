@@ -109,43 +109,35 @@ for (const width of [1440, 393] as const)
       const sceneStages = stages.filter((s) => s.id.startsWith("scene")).length;
       if (sceneStages === 0 && !pending("g4.stage.scenes"))
         out.push("no scene stage found");
-      const fwStage = stages.some((s) => s.id === "fashion-weeks");
-      if (!fwStage && !pending("g4.stage.fashion-weeks"))
-        out.push("no Fashion Weeks stage found");
+      const shows = stages.filter((s) => s.id.startsWith("event-")).length;
+      if (shows === 0) out.push("no Fashion Weeks show stage found");
 
-      // Fashion Weeks: its still, then one gallery card per event
+      // Fashion Weeks: every show keeps its still (Reduce Motion) or first frame, and its four pictures
       const fw = await page.evaluate(() => {
-        const section = document.querySelector("#fashion-weeks");
         const cards = [
-          ...(section?.querySelectorAll("[data-testid='fashion-slide']") ?? []),
-        ].filter(
-          (c) =>
-            c.getClientRects().length > 0 &&
-            c.closest("[data-testid='fashion-gallery']"),
-        );
-        const total = Number(
-          (
-            section?.querySelector("[data-testid='fashion-meta']")
-              ?.textContent ?? ""
-          ).match(/\/\s*(\d+)/)?.[1] ?? 0,
-        );
-        const still = [
-          ...(section?.querySelectorAll<HTMLImageElement>(
-            "[data-fw-still] img, img[data-fw-still]",
-          ) ?? []),
-        ].some((i) => i.getClientRects().length > 0);
-        return { cards: cards.length, total, still };
+          ...document.querySelectorAll("#fashion-weeks [data-event]"),
+        ];
+        return {
+          cards: cards.length,
+          bare: cards.filter(
+            (c) =>
+              c.querySelectorAll("figure img").length !== 4 ||
+              ![
+                ...c.querySelectorAll<HTMLImageElement>(
+                  "[data-scene-canvas] img",
+                ),
+              ].some(
+                (i) => i.getClientRects().length > 0 && i.naturalWidth > 0,
+              ),
+          ).length,
+        };
       });
       read.events = fw.cards;
-      const galleryDue =
-        mode === "Reduce Motion" ||
-        !pending("g4.fashion-weeks.gallery-without-motion");
-      if (galleryDue && (fw.total === 0 || fw.cards !== fw.total))
+      if (fw.cards === 0) out.push("Fashion Weeks shows no event");
+      if (fw.bare > 0)
         out.push(
-          `Fashion Weeks shows ${fw.cards} gallery cards for ${fw.total} events`,
+          `${fw.bare} Fashion Weeks shows lack a picture or their four venue pictures`,
         );
-      if (!fw.still && !pending("g4.fashion-weeks.still"))
-        out.push("Fashion Weeks has no still");
 
       // no status text stands in for a scene
       await page.evaluate(() => window.scrollTo(0, 0));

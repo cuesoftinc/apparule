@@ -25,6 +25,7 @@ import 'package:apparule/src/features/messaging/presentation/messaging_providers
 import 'package:apparule/src/features/messaging/presentation/new_message_card.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,6 +95,18 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             children: <Widget>[
               AppHeader(
                 title: l10n.messagesTitle,
+                // On a phone Messages opens from Home's header: Back returns
+                // there. The iPad rail holds it as an item.
+                onBack: widget.inPanes || !context.windowClass.isCompact
+                    ? null
+                    : () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          const HomeRoute().go(context);
+                        }
+                      },
+                backLabel: l10n.settingsBack,
                 trailing: AppIconButton(
                   icon: AppIcons.edit,
                   size: AppIconButtonSize.l,

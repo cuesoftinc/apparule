@@ -139,7 +139,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Sheet), findsOneWidget);
       expect(find.text('What Happened?'), findsOneWidget);
-      expect(find.text('Drag photos here or browse'), findsOneWidget);
 
       // Born disarmed: placeholder up, CTA dead (D11).
       expect(find.text('What went wrong?'), findsOneWidget);

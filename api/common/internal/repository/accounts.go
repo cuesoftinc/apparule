@@ -174,6 +174,7 @@ type NewAccount struct {
 	GoogleSub   string
 	AppleSub    string
 	Email       string
+	Phone       string
 	Username    string
 	DisplayName string
 	AvatarURL   *string
@@ -184,9 +185,9 @@ type NewAccount struct {
 // google_sub, apple_sub or email constraint and returns ErrConflict (flows/auth.md §6).
 func CreateAccount(ctx context.Context, tx pgx.Tx, a NewAccount) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, username, display_name, avatar_url)
-		VALUES (nullif($1, ''), nullif($2, ''), nullif($3, ''), $4, $5, $6) RETURNING id`,
-		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO account (google_sub, apple_sub, email, phone, username, display_name, avatar_url)
+		VALUES (nullif($1, ''), nullif($2, ''), nullif($3, ''), nullif($7, ''), $4, $5, $6) RETURNING id`,
+		a.GoogleSub, a.AppleSub, a.Email, a.Username, a.DisplayName, a.AvatarURL, a.Phone).Scan(&id)
 	if err != nil {
 		return "", translate(err)
 	}

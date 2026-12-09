@@ -31,14 +31,14 @@ const HOVER_CHIP = {
   selected: "enabled:hover:bg-text/85 enabled:active:bg-text/70",
 };
 
-// Dark: deep skin or hair on near-black loses its outline, so the figure stands in a lit studio backdrop (the text token fading
-// into the card); lighter skin keeps the dark card and gets only a lit patch of floor for the shadow to fall on. Light stays the
-// plain card. light-dark() follows the colour scheme the tokens set.
-const lit = (share: number) =>
-  `light-dark(transparent, color-mix(in srgb, var(--ap-text) ${share}%, var(--ap-bg-elev)))`;
+// Both themes stand the figure in a soft studio surface that fades into the card. Dark: the text token fading into the card, so deep skin
+// or hair on near-black keeps its outline. Light: the border token, a gentle tint from the card. Lighter skin gets only a patch of floor
+// for the shadow to fall on. light-dark() follows the colour scheme the tokens set.
+const lit = (dark: number, light: number) =>
+  `light-dark(color-mix(in srgb, var(--ap-border) ${light}%, var(--ap-bg-elev)), color-mix(in srgb, var(--ap-text) ${dark}%, var(--ap-bg-elev)))`;
 export const STAGE_BACKDROP: Record<FigureTone, string> = {
-  deep: `radial-gradient(ellipse 80% 84% at 50% 52%, ${lit(78)} 0%, ${lit(78)} 50%, ${lit(60)} 66%, ${lit(30)} 84%, ${lit(0)} 100%)`,
-  light: `radial-gradient(ellipse 44% 14% at 50% 91%, ${lit(30)} 0%, ${lit(16)} 55%, ${lit(0)} 100%)`,
+  deep: `radial-gradient(ellipse 80% 84% at 50% 52%, ${lit(78, 55)} 0%, ${lit(78, 55)} 50%, ${lit(60, 40)} 66%, ${lit(30, 18)} 84%, ${lit(0, 0)} 100%)`,
+  light: `radial-gradient(ellipse 44% 14% at 50% 91%, ${lit(30, 45)} 0%, ${lit(16, 25)} 55%, ${lit(0, 0)} 100%)`,
 };
 
 const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [
@@ -52,6 +52,9 @@ export default function BodyViewerCanvas({
   hdriUrl,
   fallbackSrc,
   initialView = "front",
+  view: drivenView,
+  stageClassName = "h-[520px]",
+  controls = true,
   showRings = false,
   className,
 }: BodyViewerProps) {
@@ -145,6 +148,20 @@ export default function BodyViewerCanvas({
     };
   }, [modelUrl, hdriUrl, supported, loadKey]);
 
+  const driven = useRef(drivenView);
+  useEffect(() => {
+    if (!drivenView || drivenView === driven.current) return;
+    driven.current = drivenView;
+    latest.current.view = drivenView;
+    sceneRef.current?.setView(drivenView);
+  }, [drivenView]);
+
+  const reset = () => {
+    latest.current.view = "front";
+    setView("front");
+    sceneRef.current?.setView("front");
+  };
+
   if (!supported || status === "error") {
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
@@ -172,7 +189,10 @@ export default function BodyViewerCanvas({
       <div
         data-testid="body-viewer-stage"
         data-status={status}
-        className="relative h-[520px] w-full overflow-hidden rounded-card border border-border bg-bg-elev"
+        className={clsx(
+          "relative w-full overflow-hidden rounded-card border border-border bg-bg-elev",
+          stageClassName,
+        )}
         data-tone={tone}
         style={{ backgroundImage: STAGE_BACKDROP[tone] }}
       >
@@ -183,8 +203,23 @@ export default function BodyViewerCanvas({
         {status === "loading" ? (
           <Skeleton kind="media" className="absolute inset-0 h-full" />
         ) : null}
+        {!controls && status === "ready" ? (
+          <button
+            type="button"
+            aria-label="Reset view"
+            onClick={reset}
+            className="absolute right-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div
+        className={clsx(
+          "flex flex-wrap items-center gap-2",
+          !controls && "hidden",
+        )}
+      >
         {PRESETS.map((p) => (
           <Chip
             key={p.view}
@@ -202,6 +237,13 @@ export default function BodyViewerCanvas({
             }}
           />
         ))}
+        <Chip
+          label="Reset View"
+          kind="default"
+          className={clsx(TOUCH_CHIP, HOVER_CHIP.default)}
+          disabled={status !== "ready"}
+          onClick={reset}
+        />
         {hasRings ? (
           <Chip
             label="Measurement Rings"

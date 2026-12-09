@@ -24,6 +24,7 @@ import type { Post, ProfileTab, ProfileTileData } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import {
   postTile,
+  useHasShop,
   useProfileTiles,
   usePublicProfile,
 } from "@/controllers/use-public-profile";
@@ -46,6 +47,7 @@ import {
 import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
+import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
@@ -86,6 +88,7 @@ export function ProfileView({ username }: { username: string }) {
   // A shopper's own Looks tab lists what they saved.
   const looksAreSaved = profile?.kind === "user" && self;
   const looks: Post[] = looksAreSaved ? saved : posts;
+  const hasShop = useHasShop(username);
   const tiles = useProfileTiles(username, tab, profile !== null && !isPrivate);
 
   const gridState: ProfileGridState = useMemo(() => {
@@ -100,6 +103,10 @@ export function ProfileView({ username }: { username: string }) {
   }, [isPrivate, loading, tab, looks, looksFailed, tiles.state]);
 
   function openTile(tile: ProfileTileData) {
+    if (tile.href) {
+      window.open(tile.href, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (tile.kind === "reel") {
       router.push("/dashboard/reels");
       return;
@@ -362,9 +369,20 @@ export function ProfileView({ username }: { username: string }) {
       {shell(
         <>
           <div className="flex flex-col md:mt-6">{header}</div>
+          {self ? (
+            profile ? (
+              <YouShortcuts
+                designer={Boolean(designer)}
+                onSaved={() => setTab("looks")}
+              />
+            ) : (
+              <YouShortcutsSkeleton />
+            )
+          ) : null}
           <ProfileTabs
             selected={tab}
             onSelect={setTab}
+            showShop={hasShop}
             className="md:border-t md:border-border"
           />
           <ProfileGrid

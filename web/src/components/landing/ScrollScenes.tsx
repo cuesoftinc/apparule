@@ -44,21 +44,22 @@ import type { SceneId } from "./scenes/scene-math";
  * --sc-hmax the tallest the slot may be: clamp(240, stage - 312, 451) on
  * phones, the stage less 12 px above and below and the card's padding and
  * border from 744;
- * --sc-slotw and --sc-h the slot's width and height; --sc-e the empty ground
- * above the card in a stage (centred from 744; on phones the stage is laid
- * from the top, assuming at most 200 px of text under the slot).
- * The tracks overlap by that empty ground, so the section lead sits one
- * header gap above the first card and the cards one block gap apart.
+ * --sc-slotw and --sc-h the slot's width and height (the track is a size
+ * container, so 100cqw is the card's width wherever the stage reads it);
+ * --sc-card the card's height from 744.
+ * The stage is the card's own height: no ground above or below it in the page,
+ * so the section lead sits one header gap above the first card and the cards
+ * one block gap apart. Pinned, it sits centred under the nav from 744 (12 px
+ * under it on phones) while the track's 70svh of scrub passes.
  */
 export const SCENES_BLOCK_CLASS =
   "flex flex-col [--sc-stage:calc(100svh_-_var(--landing-nav-h))]";
 const SCENE_VARS = [
   "[--sc-pad:16px] [--sc-frac:1] [--sc-hmax:min(451px,max(240px,calc(var(--sc-stage)_-_312px)))]",
-  "[--sc-slotw:min(calc((100%_-_2_*_var(--sc-pad)_-_2px)_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))]",
+  "[--sc-slotw:min(calc((100cqw_-_2_*_var(--sc-pad)_-_2px)_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))]",
   "[--sc-h:calc(var(--sc-slotw)_/_var(--sc-aspect))]",
-  "[--sc-e:max(16px,calc((var(--sc-stage)_-_var(--sc-h)_-_256px)_/_2))]",
+  "[--sc-card:calc(var(--sc-h)_+_2_*_var(--sc-pad)_+_2px)]",
   "min-[744px]:[--sc-pad:24px] min-[744px]:[--sc-frac:0.5] min-[744px]:[--sc-hmax:calc(var(--sc-stage)_-_74px)]",
-  "min-[744px]:[--sc-e:calc((var(--sc-stage)_-_var(--sc-h)_-_2_*_var(--sc-pad)_-_2px)_/_2)]",
   "min-[1180px]:[--sc-frac:0.58]",
 ].join(" ");
 /** The poster scenes keep their band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480. */
@@ -67,26 +68,26 @@ export const SCENE_ASPECT_POSTER =
 /** The runway video is the clip's own 9:16 at every width. */
 export const SCENE_ASPECT_VIDEO =
   "[--sc-aspect:0.5625] min-[744px]:[--sc-aspect:0.5625] min-[1180px]:[--sc-aspect:0.5625]";
-/** Each track reads its own geometry; the first starts one header gap under the section lead, the others one block gap under the card before (the block is a flex column, so margins add). */
-export const SCENE_TRACK_FIRST =
-  "mt-[calc(var(--ln-header-gap)_-_var(--sc-e))] mb-[calc(0px_-_var(--sc-e))]";
-export const SCENE_TRACK_NEXT =
-  "mt-[calc(var(--ln-block-gap)_-_var(--sc-e))] mb-[calc(0px_-_var(--sc-e))]";
+/** The first track starts one header gap under the section lead, the others one block gap under the card before. */
+export const SCENE_TRACK_FIRST = "mt-(--ln-header-gap)";
+export const SCENE_TRACK_NEXT = "mt-(--ln-block-gap)";
 /** The track's whole class: its height, its geometry, its margins. */
 export function sceneTrackClass(id: SceneId, index: number): string {
   return clsx(
     SCENE_TRACK_CLASS,
     SCENE_VARS,
+    "[container-type:inline-size]",
     id === "runway" ? SCENE_ASPECT_VIDEO : SCENE_ASPECT_POSTER,
     index === 0 ? SCENE_TRACK_FIRST : SCENE_TRACK_NEXT,
   );
 }
-/** The track: the stage plus 70svh of scrub, so a scene scrolls through at the page's own pace; under Reduce Motion it is the stage's own height. */
-export const SCENE_TRACK_CLASS =
-  "relative motion-safe:h-[calc(170svh_-_var(--landing-nav-h))]";
-/** The stage: sticky under the nav, one screen minus the nav tall; static under Reduce Motion. */
+/** The track: the stage, then 70svh of scrub (a spacer after it), so a scene scrolls through at the page's own pace; under Reduce Motion the spacer is gone and the track is the stage. */
+export const SCENE_TRACK_CLASS = "relative";
+/** The scrub's length: the stage's travel while it is pinned. */
+export const SCENE_SCRUB_CLASS = "motion-safe:h-[70svh]";
+/** The stage: the card's own height, sticky under the nav (centred in the screen from 744, 12 px under the nav on phones); static under Reduce Motion. */
 export const SCENE_STAGE_CLASS =
-  "sticky top-(--landing-nav-h) flex h-[calc(100svh-var(--landing-nav-h))] flex-col pt-(--sc-e) min-[744px]:justify-center min-[744px]:pt-0 motion-reduce:static";
+  "sticky top-[calc(var(--landing-nav-h)_+_12px)] min-[744px]:top-[calc(var(--landing-nav-h)_+_max(12px,(var(--sc-stage)_-_var(--sc-card))_/_2))] motion-reduce:static";
 /** The card, as Figma's Stage frame: raised fill, hairline border, card radius; the slot and the text in a row from 744, in a column on phones. */
 export const SCENE_GRID_CLASS =
   "flex min-w-0 flex-col gap-5 overflow-hidden rounded-(--ln-radius-card) border border-ln-line bg-ln-raised p-(--sc-pad) min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-8 min-[1180px]:gap-12";
@@ -171,7 +172,7 @@ function Poster({
 
 /** No first frame this long after the stage is reached: the finished poster stays. */
 export const FIRST_FRAME_MS = 2500;
-/** The runway video is fetched whole first: it gets longer. */
+/** The runway video is fetched whole first: it gets longer; a late frame still shows over the poster. */
 export const VIDEO_FIRST_FRAME_MS = 8000;
 
 let canDraw: boolean | null = null;
@@ -206,6 +207,8 @@ function SceneStage({
   const video = useRef<{ onFrame(): void; onFail(): void } | null>(null);
   const [live, setLive] = useState(false);
   const [phase, setPhase] = useState<Phase>("still");
+  // the runway file could not be fetched or played: the poster stays for good
+  const [broken, setBroken] = useState(false);
   // the server's finished poster stays until the stage is a viewport away
   const [poster, setPoster] = useState<PosterFrame>("end");
 
@@ -268,7 +271,14 @@ function SceneStage({
     });
     seen.observe(stageEl);
     if (isVideo) {
-      video.current = { onFrame: frame, onFail: fail };
+      // a late first frame still shows: the poster stands in only while it is missing
+      video.current = {
+        onFrame: frame,
+        onFail: () => {
+          fail();
+          setBroken(true);
+        },
+      };
       return () => {
         video.current = null;
         window.clearTimeout(timer);
@@ -335,7 +345,7 @@ function SceneStage({
                     data-scene-poster="end"
                     className={FILL}
                   />
-                  {live && phase !== "fallback" ? (
+                  {live && !broken ? (
                     <RunwayScrub
                       track={track}
                       stage={stage}
@@ -387,6 +397,7 @@ function SceneStage({
           </Reveal>
         </div>
       </div>
+      <div aria-hidden="true" className={SCENE_SCRUB_CLASS} />
     </section>
   );
 }

@@ -77,7 +77,7 @@ func TestSecurity3CaptureUploadedTrustsOnlyTmpKeys(t *testing.T) {
 	ready(e, t, kiki)
 	victim := "apparule/test/captures/someone/front.jpg"
 	e.store.objects[victim] = []byte("private")
-	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-forged")
+	started, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-forged")
 	if err != nil {
 		t.Fatal(err)
 	}

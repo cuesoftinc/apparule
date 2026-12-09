@@ -4,7 +4,12 @@
 // memory and restores a reload from the HttpOnly session cookie via /me.
 import { ApiError, setTokenSource } from "@/lib/api";
 import { accountRepo } from "@/models/repositories/account-repo";
-import { postEmailCode, postEmailVerify } from "./email-code";
+import {
+  postEmailCode,
+  postEmailVerify,
+  postPhoneCode,
+  postPhoneVerify,
+} from "./email-code";
 import { startAppleSso, startGoogleSso } from "./sso";
 import type {
   AuthProviderAdapter,
@@ -98,6 +103,83 @@ export class SsoAuthProvider implements AuthProviderAdapter {
   async verifyEmailCode(email: string, code: string): Promise<SignInResult> {
     try {
       return this.completeSignIn(await postEmailVerify(email, code));
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "account_disabled") {
+          return {
+            ok: false,
+            code: "account_disabled",
+            message: error.message,
+          };
+        }
+        if (error.status === 429) {
+          return { ok: false, code: "rate_limited", message: error.message };
+        }
+        if ([400, 401, 422].includes(error.status)) {
+          return {
+            ok: false,
+            code: "code_invalid",
+            message: "That code is wrong or has expired. Request a new one.",
+          };
+        }
+      }
+      return {
+        ok: false,
+        code: "network_failed",
+        message: "Could not reach Apparule.",
+      };
+    }
+  }
+
+  async requestPhoneCode(
+    phone: string,
+    proof?: HumanProof,
+  ): Promise<EmailCodeRequestResult> {
+    try {
+      const sent = await postPhoneCode(phone, proof);
+      return {
+        ok: true,
+        expiresIn: sent.expires_in,
+        resendAfter: sent.resend_after,
+      };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        return { ok: false, code: "rate_limited", message: error.message };
+      }
+      if (error instanceof ApiError && error.code === "human_proof_required") {
+        return {
+          ok: false,
+          code: "human_proof_required",
+          message: error.message,
+        };
+      }
+      if (
+        error instanceof ApiError &&
+        error.code === "human_proof_unavailable"
+      ) {
+        return {
+          ok: false,
+          code: "human_proof_unavailable",
+          message: error.message,
+        };
+      }
+      if (
+        error instanceof ApiError &&
+        (error.status === 400 || error.status === 422)
+      ) {
+        return { ok: false, code: "invalid_email", message: error.message };
+      }
+      return {
+        ok: false,
+        code: "network_failed",
+        message: "Could not send the code. Please try again.",
+      };
+    }
+  }
+
+  async verifyPhoneCode(phone: string, code: string): Promise<SignInResult> {
+    try {
+      return this.completeSignIn(await postPhoneVerify(phone, code));
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.code === "account_disabled") {

@@ -10,8 +10,11 @@ import { format } from "date-fns";
 import {
   AlertCircle,
   Ban,
+  CalendarDays,
   MapPin,
+  Palette,
   Ruler,
+  Shirt,
   StickyNote,
   Truck,
 } from "lucide-react";
@@ -131,6 +134,32 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             </ul>
           </>
         )}
+        {order.fabric || order.colour || order.target_date ? (
+          <>
+            <PaneSection bled>Request</PaneSection>
+            {order.fabric ? (
+              <SettingsRow
+                icon={Shirt}
+                title="Fabric"
+                subtitle={order.fabric}
+              />
+            ) : null}
+            {order.colour ? (
+              <SettingsRow
+                icon={Palette}
+                title="Colour"
+                subtitle={order.colour}
+              />
+            ) : null}
+            {order.target_date ? (
+              <SettingsRow
+                icon={CalendarDays}
+                title="Needed by"
+                subtitle={format(new Date(order.target_date), "MMM d, yyyy")}
+              />
+            ) : null}
+          </>
+        ) : null}
         <PaneSection bled>Delivery</PaneSection>
         <SettingsRow
           icon={MapPin}

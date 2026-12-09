@@ -75,6 +75,24 @@ void main() {
       expect(surface.specs.last.modelSource, 'plain.glb');
     });
 
+    testWidgets('Reset View frames the front again and re-aims the camera', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+      await tester.tap(find.text('Back'));
+      await tester.pump();
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(surface.specs.last.angle, BodyViewAngle.front);
+      expect(surface.specs.last.resetCount, 1);
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(surface.specs.last.resetCount, 2);
+    });
+
     testWidgets('no rings toggle without a rings model', (tester) async {
       await tester.pumpApp(
         BodyViewer3D(
@@ -196,10 +214,11 @@ void main() {
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
-      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isFalse);
+      final rings = find.widgetWithText(AppChip, 'Measurement Rings');
+      expect(tester.widget<AppChip>(rings).selected, isFalse);
       await tester.tap(find.text('Measurement Rings'));
       await tester.pump();
-      expect(tester.widget<AppChip>(find.byType(AppChip)).selected, isTrue);
+      expect(tester.widget<AppChip>(rings).selected, isTrue);
     });
   });
 }

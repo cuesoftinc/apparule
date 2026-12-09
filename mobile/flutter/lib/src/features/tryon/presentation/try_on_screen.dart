@@ -25,6 +25,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.dart';
@@ -164,9 +165,28 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     }
   }
 
-  void _order() {
+  Future<void> _order() async {
     if (widget.onOrder != null) return widget.onOrder!();
-    unawaited(RequestRoute(postId: widget.postId).push<void>(context));
+    final look = ref.read(tryOnViewModelProvider(widget.postId)).value?.look;
+    if (look != null && look.hasOptions) {
+      try {
+        await ref
+            .read(tryOnRepositoryProvider)
+            .saveLook(
+              postId: widget.postId,
+              fabricId: _fabricId ?? look.initialFabricId,
+              colourId: _colourId ?? look.initialColourId,
+            );
+      } on Object {
+        // The order still opens with the look's own first choice.
+      }
+    }
+    if (!mounted) return;
+    whenMeasured(
+      context,
+      ref,
+      () => unawaited(RequestRoute(postId: widget.postId).push<void>(context)),
+    );
   }
 
   void _takeMeasurements() {

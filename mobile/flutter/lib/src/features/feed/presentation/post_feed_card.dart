@@ -70,8 +70,12 @@ class PostFeedCard extends ConsumerStatefulWidget {
     this.onAuthorBlocked,
     this.part = FeedPostPart.full,
     this.ad,
+    this.opensDetail = true,
     super.key,
   });
+
+  /// A tap on the picture opens Post Detail (off on Post Detail itself).
+  final bool opensDetail;
 
   /// Set on a sponsored card: what the engine served with it. The card draws
   /// the Sponsored chip and the call to action, its menu is the Ad Menu, and
@@ -228,7 +232,11 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 postId: post.id,
                 authorUsername: post.designer.username,
                 authorName: post.designer.displayName,
-                onRequest: widget.onRequest,
+                onRequest:
+                    widget.onRequest ??
+                    () => unawaited(
+                      RequestRoute(postId: post.id).push<void>(context),
+                    ),
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
@@ -260,6 +268,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onRepost: () => unawaited(_repost(post)),
       onComment: () => showPostComments(context, post.id),
       onOpenComments: () => showPostComments(context, post.id),
+      onOpen: widget.opensDetail
+          ? () => unawaited(PostDetailRoute(id: post.id).push<void>(context))
+          : null,
       onShare: () => unawaited(
         sharePostLink(
           context,

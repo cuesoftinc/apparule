@@ -14,6 +14,7 @@ import 'package:apparule/src/features/profile/presentation/settings_screen.dart'
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/presentation/blocked_accounts_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Settings pages that open in the detail pane of an expanded window.
@@ -114,6 +115,23 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
         ),
       ),
     );
+  }
+}
+
+/// Opens [page] from a row of a Settings page: in the panes of an expanded
+/// window it takes the detail pane, as the list's own rows do; elsewhere it
+/// is [route], pushed. A pushed route there would stack a second split over
+/// the first, both showing the one page.
+void openSettingsPage(
+  BuildContext context,
+  WidgetRef ref,
+  SettingsPage page,
+  GoRouteData route,
+) {
+  if (context.windowClass.isExpanded) {
+    ref.read(selectedSettingsPageProvider.notifier).select(page);
+  } else {
+    unawaited(route.push<void>(context));
   }
 }
 

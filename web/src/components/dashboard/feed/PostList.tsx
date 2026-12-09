@@ -4,6 +4,7 @@
 // error, empty, cards (with the Sponsored serve and Reposted-by lines) and
 // the MI-6 prefetch at 3 cards from the end. Modals stay with FeedView; this
 // hands them the post.
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Post } from "@/models";
 import { maybeFirstSaveToast } from "../first-save";
@@ -47,6 +48,7 @@ export function PostList({
   /** Test id prefix: `${testId}-list`, `-loading-more`, `-load-more-retry`. */
   testId?: string;
 }) {
+  const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -159,6 +161,7 @@ export function PostList({
                 onShare={() => handlers.onShare(post)}
                 onOverflow={() => handlers.onOverflow(post)}
                 onRequest={() => handlers.onRequest(post)}
+                onOpen={() => router.push(`/p/${post.id}`)}
               />
             </div>
           </li>

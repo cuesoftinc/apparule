@@ -48,7 +48,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     // A tab the deployment does not run falls back to Looks.
-    final tab = ref.watch(profileTabsProvider).contains(_tab)
+    final tab =
+        ref
+            .watch(
+              profileTabsForProvider(
+                ref.watch(profileViewModelProvider).value?.profile.username ??
+                    '',
+              ),
+            )
+            .contains(_tab)
         ? _tab
         : ProfileTab.looks;
     final l10n = context.l10n;
@@ -81,8 +89,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(AppIcons.chevronDown, size: 16, color: colors.textPrimary),
               ],
             ),
       trailing: ProfileMoreButton(
@@ -174,7 +180,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(profileViewModelProvider),
                   ),
-                  _ => const ProfileHeaderSkeleton(),
+                  _ => const ProfileHeaderSkeleton(shortcuts: true),
                 },
               ),
             ],
@@ -217,10 +223,16 @@ class _OwnBody extends ConsumerWidget {
           ),
         SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
         SliverToBoxAdapter(
+          child: YouShortcuts(
+            designer: state.designerEnabled,
+            onSaved: () => onTab(ProfileTab.looks),
+          ),
+        ),
+        SliverToBoxAdapter(
           child: ProfileTabs(
             selected: tab,
             onSelect: onTab,
-            tabs: ref.watch(profileTabsProvider),
+            tabs: ref.watch(profileTabsForProvider(profile.username)),
           ),
         ),
         ProfileTabSliver(
@@ -256,12 +268,26 @@ class _OwnPanes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final own = state;
     return ProfilePanes(
+      shortcuts: true,
       header: header,
-      block: own == null ? null : _ownHeader(context, ref, own),
+      block: own == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _ownHeader(context, ref, own),
+                YouShortcuts(
+                  designer: own.designerEnabled,
+                  onSaved: () => onTab(ProfileTab.looks),
+                ),
+              ],
+            ),
       tabs: ProfileTabs(
         selected: tab,
         onSelect: onTab,
-        tabs: ref.watch(profileTabsProvider),
+        tabs: ref.watch(
+          profileTabsForProvider(own?.profile.username ?? ''),
+        ),
       ),
       grid: own == null
           ? null

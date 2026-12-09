@@ -51,7 +51,7 @@ func TestACaptureReplayMeetsTheUploadPause(t *testing.T) {
 	base := time.Now()
 	e.s.Now = func() time.Time { return base }
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "key-paused")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-paused")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestACaptureReplayMeetsTheUploadPause(t *testing.T) {
 			captureDecision(p, jti, started.ID, "refused_unsafe", uuid.NewString(), base.Add(-time.Duration(30-i)*time.Minute)), e.s.OnModerationDecided)
 	}
 	before := tickets(t, e, started.ID)
-	_, err = e.s.CreateCapture(ctx, p, 168, "key-paused")
+	_, err = e.s.CreateCapture(ctx, p, 168, nil, "key-paused")
 	wantStatus(t, err, http.StatusTooManyRequests, "uploads_paused")
 	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
@@ -73,13 +73,13 @@ func TestACaptureReplayMeetsTheDailyQuota(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "key-quota")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-quota")
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := tickets(t, e, started.ID)
 	e.s.Config.Limits.UploadBytesDay = 0
-	_, err = e.s.CreateCapture(ctx, p, 168, "key-quota")
+	_, err = e.s.CreateCapture(ctx, p, 168, nil, "key-quota")
 	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
 	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
@@ -94,15 +94,15 @@ func TestACaptureReplaySpendsTheRateLimit(t *testing.T) {
 	e.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
 	e.s.Config.Limits.CapturesPerMin = 2
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "key-limit")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-limit")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.CreateCapture(ctx, p, 168, "key-limit"); err != nil {
+	if _, err := e.s.CreateCapture(ctx, p, 168, nil, "key-limit"); err != nil {
 		t.Fatalf("the first replay is within the limit: %v", err)
 	}
 	before := tickets(t, e, started.ID)
-	_, err = e.s.CreateCapture(ctx, p, 168, "key-limit")
+	_, err = e.s.CreateCapture(ctx, p, 168, nil, "key-limit")
 	wantStatus(t, err, http.StatusTooManyRequests, "rate_limited")
 	wantWaitNamed(t, err)
 	if n := tickets(t, e, started.ID); n != before {
@@ -114,7 +114,7 @@ func TestACaptureReplayPastAwaitingUploadGetsNoTicket(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "key-moved-on")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "key-moved-on")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestACaptureReplayPastAwaitingUploadGetsNoTicket(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := tickets(t, e, started.ID)
-		again, err := e.s.CreateCapture(ctx, p, 168, "key-moved-on")
+		again, err := e.s.CreateCapture(ctx, p, 168, nil, "key-moved-on")
 		if err != nil {
 			t.Fatalf("%s: replay = %v", status, err)
 		}
@@ -144,7 +144,7 @@ func TestACaptureReplayPastAwaitingUploadGetsNoTicket(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	again, err := e.s.CreateCapture(ctx, p, 168, "key-moved-on")
+	again, err := e.s.CreateCapture(ctx, p, 168, nil, "key-moved-on")
 	if err != nil || again.Upload == nil || claimsOf(t, again.Upload.Ticket).Target.ID != started.ID {
 		t.Fatalf("awaiting_upload replay = %v %+v, want a fresh ticket", err, again)
 	}
@@ -156,7 +156,7 @@ func TestARetakeTicketMeetsTheUploadPause(t *testing.T) {
 	base := time.Now()
 	e.s.Now = func() time.Time { return base }
 	p := measuringCustomer(t, e)
-	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

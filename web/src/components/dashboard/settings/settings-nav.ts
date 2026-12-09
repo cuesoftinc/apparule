@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageSquare,
   Ruler,
+  ShoppingBag,
   Sparkles,
   User,
   Users,
@@ -27,6 +28,7 @@ export type SettingsPane =
   | "appearance"
   | "designer"
   | "payout"
+  | "shop"
   | "earnings";
 
 export interface SettingsNavItem {
@@ -122,6 +124,13 @@ export const DESIGNER_SECTION: SettingsNavSection = {
       icon: CreditCard,
     },
     {
+      pane: "shop",
+      title: "Cueprise Store",
+      subtitle: "Show your ready-made items",
+      href: "/dashboard/settings/shop",
+      icon: ShoppingBag,
+    },
+    {
       pane: "earnings",
       title: "Earnings",
       subtitle: "Balance, escrow and payouts",
@@ -153,6 +162,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "appearance",
     "designer",
     "payout",
+    "shop",
   ];
   return (known as string[]).includes(rest)
     ? (rest as SettingsPane)
