@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Photos, videos and files in chat messages.
 - Press accreditation and wholesale buyer accounts with quotes.
 - French, Portuguese, Swahili and Arabic, with right-to-left layout.
-- Landing page shows real Nigerian fashion weeks in a wide scroll show.
+- Landing page shows real fashion weeks in a wide scroll show.
 
 ### Changed
 
