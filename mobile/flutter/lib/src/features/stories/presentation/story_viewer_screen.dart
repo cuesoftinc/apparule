@@ -268,14 +268,25 @@ class _Neighbour extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final group =
-        (username == StoryViewerScreen.ownKey
-                ? ref.watch(ownStoryGroupProvider)
-                : ref.watch(storyGroupProvider(username)))
-            .value;
+    // An ad has no story group: its own picture is the peek.
+    final isAd = username.startsWith('ad:');
+    final adUrl = isAd
+        ? (ref.watch(homeStoryTrayProvider).value ?? const [])
+              .where((e) => e.username == username)
+              .firstOrNull
+              ?.ad
+              ?.mediaUrl
+        : null;
+    final group = isAd
+        ? null
+        : (username == StoryViewerScreen.ownKey
+                  ? ref.watch(ownStoryGroupProvider)
+                  : ref.watch(storyGroupProvider(username)))
+              .value;
     final first = group != null && group.items.isNotEmpty
         ? group.items.first
         : null;
+    final peek = first?.mediaAsset ?? adUrl;
     return Align(
       alignment: Alignment.topCenter,
       child: GestureDetector(
@@ -289,9 +300,9 @@ class _Neighbour extends ConsumerWidget {
               fit: StackFit.expand,
               children: <Widget>[
                 ColoredBox(color: context.appColors.bgSurface),
-                if (first != null)
+                if (peek != null)
                   Image(
-                    image: seedMediaImage(first.mediaAsset),
+                    image: seedMediaImage(peek),
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
