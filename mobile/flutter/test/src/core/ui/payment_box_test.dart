@@ -154,9 +154,46 @@ void main() {
         ),
       );
 
-      expect(find.text('₦45,000 held in escrow'), findsOneWidget);
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('Your money stays with Apparule'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('escrow-held tells each side when the money moves', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.escrowHeld, role: PaymentRole.customer),
+      );
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('14 days after shipping'),
+        findsOneWidget,
+      );
+
+      await tester.pumpApp(
+        box(state: PaymentBoxState.escrowHeld, role: PaymentRole.designer),
+      );
+      expect(find.text('₦40,500 is pending until delivery'), findsOneWidget);
+    });
+
+    testWidgets('a disputed payment stays held until support decides', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.disputeFrozen, role: PaymentRole.customer),
+      );
+      expect(find.text('Funds frozen'), findsOneWidget);
+      expect(
+        find.text('Your payment stays held while support reviews the dispute'),
         findsOneWidget,
       );
     });

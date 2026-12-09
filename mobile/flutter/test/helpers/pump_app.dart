@@ -21,6 +21,7 @@ import 'package:apparule/src/features/profile/data/notification_repository.dart'
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/reviews/data/review_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
@@ -55,6 +56,7 @@ extension PumpApp on WidgetTester {
     MeasurementRepository? measurementRepository,
     PostRepository? postRepository,
     OrderRepository? orderRepository,
+    ReviewRepository? reviewRepository,
     NotificationRepository? notificationRepository,
     ProfileRepository? profileRepository,
     EarningsRepository? earningsRepository,
@@ -91,6 +93,7 @@ extension PumpApp on WidgetTester {
             measurementRepository: measurementRepository,
             postRepository: postRepository,
             orderRepository: orderRepository,
+            reviewRepository: reviewRepository,
             notificationRepository: notificationRepository,
             profileRepository: profileRepository,
             earningsRepository: earningsRepository,

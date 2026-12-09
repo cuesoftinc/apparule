@@ -60,6 +60,9 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reviews/data/review_repository.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_api.dart';
+import 'package:apparule/src/features/reviews/data/review_repository_fake.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_api.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
@@ -191,6 +194,7 @@ List<Override> fakeRepositoryOverrides({
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
   OrderRepository? orderRepository,
+  ReviewRepository? reviewRepository,
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   EarningsRepository? earningsRepository,
@@ -284,6 +288,13 @@ List<Override> fakeRepositoryOverrides({
         (apiMeasurements
             ? ClientBookRepositoryApi(ref.watch(apiClientProvider))
             : ClientBookRepositoryFake()),
+  ),
+  reviewRepositoryProvider.overrideWith(
+    (ref) =>
+        reviewRepository ??
+        (apiOrders
+            ? ReviewRepositoryApi(dio: ref.watch(apiClientProvider))
+            : ReviewRepositoryFake()),
   ),
   orderRepositoryProvider.overrideWith(
     (ref) =>
