@@ -545,23 +545,27 @@ class _Results extends ConsumerWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
-            child: _EventsEntry(
-              title: l10n.organiserEventsTitle,
-              meta: l10n.organiserEventsEntryMeta,
-              onPressed: () =>
-                  unawaited(const EventsRoute().push<void>(context)),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
-            child: _EventsEntry(
-              icon: LucideIcons.users,
-              title: l10n.modelsTitle,
-              meta: l10n.modelsRowMeta,
-              onPressed: () =>
-                  unawaited(const ModelsRoute().push<void>(context)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: _EventsEntry(
+                    title: l10n.organiserEventsTitle,
+                    meta: l10n.organiserEventsEntryMeta,
+                    onPressed: () =>
+                        unawaited(const EventsRoute().push<void>(context)),
+                  ),
+                ),
+                Expanded(
+                  child: _EventsEntry(
+                    icon: LucideIcons.users,
+                    title: l10n.modelsTitle,
+                    meta: l10n.modelsRowMeta,
+                    onPressed: () =>
+                        unawaited(const ModelsRoute().push<void>(context)),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

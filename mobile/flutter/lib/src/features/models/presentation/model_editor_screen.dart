@@ -23,6 +23,7 @@ import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/models/presentation/model_tile.dart';
 import 'package:apparule/src/features/models/presentation/models_providers.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -243,6 +244,16 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
           AppSpaceTokens.s24,
         ),
         children: <Widget>[
+          if (!(ref.watch(signedInViewerProvider).value?.isAdult ?? true))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+              child: Text(
+                l10n.modelMinorNote,
+                style: context.appType.caption.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
           AppTextField(
             label: l10n.modelHeadline,
             controller: _headline,
