@@ -25,12 +25,11 @@ Future<AppFitReadout> _status(
       supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
         builder: (context) {
-          readout = measurementsStatus(
+          return readout = measurementsStatus(
             context,
             measurements: measurements,
             settled: (fit: AppFit.fits, title: 'Up to Date', detail: 'Fresh'),
           );
-          return readout;
         },
       ),
     ),
