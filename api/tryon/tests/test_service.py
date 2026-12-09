@@ -57,3 +57,10 @@ def test_http_fit_and_health(tmp_path):
             assert e.code == 400
     finally:
         srv.shutdown()
+
+
+def test_fit_finds_the_cloth_by_the_glb_name(tmp_path):
+    f = _store(tmp_path)
+    (tmp_path / "p1.cloth.npz").rename(tmp_path / "job9.cloth.npz")
+    r = service.fit(tmp_path, {"post_id": "p2", "garment_glb_key": "garments/ab/job9.glb", "measures_hash": "h", "measures": M}, lambda m, w: (tube(19)[0], f))
+    assert r["status"] == "ready"

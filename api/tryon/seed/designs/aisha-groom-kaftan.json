@@ -3,11 +3,11 @@
  "wearer": "male",
  "colour": "#2e303b",
  "summary": "Charcoal short-sleeve kaftan tunic over trousers",
- "floor_param": null,
+ "floor_param": "shirt.length",
  "settings": {
   "meta.upper": "Shirt",
   "meta.wb": null,
-  "meta.bottom": "Pants",
+  "meta.bottom": null,
   "collar.f_collar": "CircleNeckHalf",
   "collar.b_collar": "CircleNeckHalf",
   "collar.width": 0.2,
@@ -15,13 +15,13 @@
   "sleeve.sleeve_angle": 25,
   "shirt.width": 1.2,
   "shirt.flare": 1.2,
-  "shirt.length": 2.1,
+  "shirt.length": 2.0,
   "collar.fc_depth": 0.7,
   "sleeve.length": 0.4,
   "sleeve.end_width": 1.2,
-  "sleeve.connecting_width": 0.6,
-  "pants.length": 0.9,
-  "pants.width": 1.0,
-  "pants.flare": 1.0
- }
+  "sleeve.connecting_width": 0.6
+ },
+ "floor_lo": 1.0,
+ "floor_hi": 3.5,
+ "hem_gap": 55.0
 }

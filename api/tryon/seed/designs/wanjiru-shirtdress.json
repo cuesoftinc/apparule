@@ -6,7 +6,7 @@
  "floor_param": "shirt.length",
  "floor_lo": 1.0,
  "floor_hi": 3.5,
- "hem_gap": 60.0,
+ "hem_gap": 38.0,
  "settings": {
   "meta.upper": "Shirt",
   "meta.wb": null,
@@ -19,8 +19,8 @@
   "shirt.width": 1.15,
   "shirt.flare": 1.15,
   "collar.fc_depth": 0.9,
-  "sleeve.length": 0.4,
-  "sleeve.end_width": 1.1,
+  "sleeve.length": 0.65,
+  "sleeve.end_width": 1.0,
   "sleeve.connecting_width": 0.5
  }
 }
