@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -163,6 +164,21 @@ class LiveBar extends StatelessWidget {
     height: height,
     radius: radius,
     round: round,
+  );
+}
+
+/// A list screen before it loads: four loading rows.
+class LiveRowsSkeleton extends StatelessWidget {
+  const LiveRowsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: <Widget>[
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+      SkeletonRow(kind: SkeletonRowKind.person),
+    ],
   );
 }
 

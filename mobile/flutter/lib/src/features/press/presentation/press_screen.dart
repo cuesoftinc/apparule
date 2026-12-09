@@ -37,7 +37,7 @@ class PressScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(myPressProvider),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }

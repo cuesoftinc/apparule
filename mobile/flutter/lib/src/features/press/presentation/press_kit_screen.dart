@@ -49,7 +49,7 @@ class PressKitScreen extends ConsumerWidget {
           icon: AppIcons.image,
           title: l10n.pressKitEmpty,
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }
@@ -78,12 +78,16 @@ class _KitReader extends StatelessWidget {
             ),
           )
         else
-          Wrap(
-            spacing: AppSpaceTokens.s8,
-            runSpacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              for (final image in kit.images)
-                SizedBox(
+          SizedBox(
+            height: 104,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: kit.images.length,
+              separatorBuilder: (context, index) =>
+                  const SizedBox(width: AppSpaceTokens.s8),
+              itemBuilder: (context, index) {
+                final image = kit.images[index];
+                return SizedBox(
                   width: 104,
                   height: 104,
                   child: ClipRRect(
@@ -96,8 +100,9 @@ class _KitReader extends StatelessWidget {
                             semanticLabel: image.caption,
                           ),
                   ),
-                ),
-            ],
+                );
+              },
+            ),
           ),
         const SizedBox(height: AppSpaceTokens.s16),
         if (contact != null) ...<Widget>[

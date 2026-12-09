@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
 import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
@@ -53,7 +54,7 @@ class InquiriesScreen extends ConsumerWidget {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiriesProvider),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }
@@ -93,11 +94,18 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       final units = int.tryParse(_units.text.trim());
       final price = double.tryParse(_price.text.trim());
       final lead = int.tryParse(_lead.text.trim());
-      if (units == null || price == null || lead == null || price <= 0) return;
+      final currency = ref.read(viewerCurrencyProvider);
+      if (units == null ||
+          price == null ||
+          lead == null ||
+          price <= 0 ||
+          currency == null) {
+        return;
+      }
       quote = WholesaleQuote(
         minUnits: units,
         unitPriceMinor: (price * 100).round(),
-        currency: 'NGN',
+        currency: currency,
         leadTimeDays: lead,
       );
     }
@@ -142,7 +150,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiryProvider(widget.id)),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }

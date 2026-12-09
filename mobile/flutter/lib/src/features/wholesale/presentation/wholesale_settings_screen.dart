@@ -37,7 +37,7 @@ class WholesaleSettingsScreen extends ConsumerWidget {
           title: l10n.wholesaleSettingsLoadFailed,
           onRetry: () => ref.invalidate(myWholesaleTermsProvider),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }
