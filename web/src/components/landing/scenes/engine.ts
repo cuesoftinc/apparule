@@ -35,7 +35,7 @@ export interface EngineAssets {
 
 export interface EngineOptions {
   assets: EngineAssets;
-  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio. */
+  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio; edges stay antialiased. */
   lite: boolean;
   /** A scene has new content (a video frame) and needs drawing. */
   onDirty(): void;
@@ -66,7 +66,7 @@ function yieldToMain(): Promise<void> {
 export async function createEngine(options: EngineOptions): Promise<Engine> {
   const { assets, lite } = options;
   const renderer = new WebGLRenderer({
-    antialias: !lite,
+    antialias: true,
     alpha: true,
     powerPreference: "high-performance",
   });

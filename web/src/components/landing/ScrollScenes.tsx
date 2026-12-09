@@ -16,75 +16,69 @@ import { Section, SectionHeader } from "./parts";
 import { registerSurface } from "./scenes/sceneManager";
 import type { SceneId } from "./scenes/scene-math";
 
-// See It First (spec C85 P5, §1.8): three scenes, each a scroll track with a
-// sticky stage under the nav. The stage has no box: the canvas stands on the
-// page ground beside big type (C88), and under it a poster always holds the
-// picture. The canvas box keeps its band's poster shape at every viewport, so
-// a poster and the live canvas frame the figure the same way, and its edges
-// fade into the ground, so no scene ever shows a hard box edge. The server
-// HTML shows the finished poster; when the scene can run, the client swaps in
-// the start poster only while the stage is more than one viewport away, and
-// the canvas fades in over the poster after its first frame. Reduce Motion,
-// no WebGL, a slow connection or no first frame 2.5 s after the stage is
-// reached leave the finished poster, with no canvas and no text.
+// See It First (Figma "Stage · …" frames, C85 P5, C88): three scenes, each a
+// scroll track with a sticky stage under the nav. The stage is the site's own
+// card (raised fill, hairline border, the card radius, 24 px inside on
+// tablets and up) holding a framed picture slot (16 px radius, the page
+// ground inside) and the text beside it (C88), or under it on phones. Under
+// the live canvas a poster always holds the picture. The server HTML shows
+// the finished poster; when the scene can run, the client swaps in the start
+// poster only while the stage is more than one viewport away, and the canvas
+// fades in over the poster after its first frame. Reduce Motion, no WebGL, a
+// slow connection or no first frame 2.5 s after the stage is reached leave
+// the finished poster, with no canvas.
 
 /**
  * The stage geometry, as custom properties on the scenes block (% is the
- * block's width wherever a track's margin reads it):
+ * block's width wherever a track's margin reads it, which is the card's width):
  * --sc-stage the stage, one screen under the nav;
- * --sc-span the canvas's columns: 4 of 4, 4 of 8 to 833, 5 of 8 to 1179, 7 of 12;
+ * --sc-pad the card's padding, --sc-frac the slot's share of the card's inside
+ * (1 on phones, a half to 1179, 58% from 1180, as Figma's 668 of 1152);
  * --sc-aspect the band's poster shape (361 × 451, 464 × 580, 690 × 740);
- * --sc-hmax the tallest the canvas may be: clamp(240, stage − 280, 451) on
- * phones, stage − 96 from 744;
- * --sc-h the canvas height; --sc-e the empty ground above the canvas in a
- * stage (centred from 744; on phones the stage is laid from the top, assuming
- * at most 200 px of text under the canvas).
+ * --sc-hmax the tallest the slot may be: clamp(240, stage - 312, 451) on
+ * phones, the stage less 12 px above and below and the card's padding and
+ * border from 744;
+ * --sc-slotw and --sc-h the slot's width and height; --sc-e the empty ground
+ * above the card in a stage (centred from 744; on phones the stage is laid
+ * from the top, assuming at most 200 px of text under the slot).
  * The tracks overlap by that empty ground, so the section lead sits one
- * header gap above the first canvas and the canvases one block gap apart.
+ * header gap above the first card and the cards one block gap apart.
  */
 export const SCENES_BLOCK_CLASS = [
   "[--sc-stage:calc(100svh_-_var(--landing-nav-h))]",
-  "[--sc-span:100%] [--sc-aspect:0.800443] [--sc-hmax:min(451px,max(240px,calc(var(--sc-stage)_-_280px)))]",
-  "[--sc-h:min(calc(var(--sc-span)_/_var(--sc-aspect)),var(--sc-hmax))]",
-  "[--sc-e:max(16px,calc((var(--sc-stage)_-_var(--sc-h)_-_220px)_/_2))]",
-  "min-[744px]:[--sc-span:calc((100%_-_140px)_/_2_+_60px)] min-[744px]:[--sc-aspect:0.8] min-[744px]:[--sc-hmax:calc(var(--sc-stage)_-_96px)]",
-  "min-[744px]:[--sc-e:calc((var(--sc-stage)_-_var(--sc-h))_/_2)]",
-  "min-[834px]:[--sc-span:calc((100%_-_140px)_*_5_/_8_+_80px)]",
-  "min-[1180px]:[--sc-span:calc((100%_-_264px)_*_7_/_12_+_144px)] min-[1180px]:[--sc-aspect:0.932432]",
+  "[--sc-pad:16px] [--sc-frac:1] [--sc-aspect:0.800443] [--sc-hmax:min(451px,max(240px,calc(var(--sc-stage)_-_312px)))]",
+  "[--sc-slotw:min(calc((100%_-_2_*_var(--sc-pad)_-_2px)_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))]",
+  "[--sc-h:calc(var(--sc-slotw)_/_var(--sc-aspect))]",
+  "[--sc-e:max(16px,calc((var(--sc-stage)_-_var(--sc-h)_-_256px)_/_2))]",
+  "min-[744px]:[--sc-pad:24px] min-[744px]:[--sc-frac:0.5] min-[744px]:[--sc-aspect:0.8] min-[744px]:[--sc-hmax:calc(var(--sc-stage)_-_74px)]",
+  "min-[744px]:[--sc-e:calc((var(--sc-stage)_-_var(--sc-h)_-_2_*_var(--sc-pad)_-_2px)_/_2)]",
+  "min-[1180px]:[--sc-frac:0.58] min-[1180px]:[--sc-aspect:0.932432]",
   "mt-[calc(var(--ln-header-gap)_-_var(--sc-e))] mb-[calc(0px_-_var(--sc-e))]",
 ].join(" ");
-/** The track: 120svh under 744, 130svh from 744; under Reduce Motion it is the stage's own height. */
+/** The track: the stage plus 70svh of scrub, so a scene scrolls through at the page's own pace; under Reduce Motion it is the stage's own height. */
 export const SCENE_TRACK_CLASS =
-  "relative motion-safe:h-[120svh] motion-safe:min-[744px]:h-[130svh]";
-/** Every track after the first starts so its canvas sits one block gap under the scene before. */
+  "relative motion-safe:h-[calc(170svh_-_var(--landing-nav-h))]";
+/** Every track after the first starts so its card sits one block gap under the scene before. */
 export const SCENE_NEXT_CLASS =
   "mt-[calc(var(--ln-block-gap)_-_2_*_var(--sc-e))]";
 /** The stage: sticky under the nav, one screen minus the nav tall; static under Reduce Motion. */
 export const SCENE_STAGE_CLASS =
-  "sticky top-(--landing-nav-h) h-[calc(100svh-var(--landing-nav-h))] motion-reduce:static";
-/** The stage's grid: on phones laid from the top with the text under the canvas; from 744 the canvas and the text in one row, centred. */
+  "sticky top-(--landing-nav-h) flex h-[calc(100svh-var(--landing-nav-h))] flex-col pt-(--sc-e) min-[744px]:justify-center min-[744px]:pt-0 motion-reduce:static";
+/** The card, as Figma's Stage frame: raised fill, hairline border, card radius; the slot and the text in a row from 744, in a column on phones. */
 export const SCENE_GRID_CLASS =
-  "ln-grid h-full content-start gap-y-5 pt-(--sc-e) min-[744px]:content-center min-[744px]:items-center min-[744px]:pt-0";
-/** The canvas's span: its columns, with the canvas box centred in it. */
-export const SCENE_SPAN_CLASS = "col-[1/5] row-start-1 min-w-0";
-/** Span columns: 1 to 4 of 8 to 833, 1 to 5 of 8 to 1179, 1 to 7 of 12; Scene 2 flips to 5 to 8, 4 to 8 and 6 to 12. */
-export const SCENE_CANVAS_COLS = {
-  start: "min-[744px]:col-[1/5] min-[834px]:col-[1/6] min-[1180px]:col-[1/8]",
-  flip: "min-[744px]:col-[5/9] min-[834px]:col-[4/9] min-[1180px]:col-[6/13]",
-} as const;
-/** The canvas box: the band's poster shape, as wide as its span allows under --sc-hmax, its edges fading into the ground. */
+  "flex min-w-0 flex-col gap-5 overflow-hidden rounded-(--ln-radius-card) border border-ln-line bg-ln-raised p-(--sc-pad) min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-8 min-[1180px]:gap-12";
+/** Scene 2 puts the slot on the right from 744. */
+export const SCENE_GRID_FLIP = "min-[744px]:flex-row-reverse";
+/** The slot's holder: its share of the card, no taller than --sc-hmax, centred on phones. */
+export const SCENE_SPAN_CLASS =
+  "mx-auto w-[min(calc(100%_*_var(--sc-frac)),calc(var(--sc-hmax)_*_var(--sc-aspect)))] min-w-0 shrink-0 min-[744px]:mx-0";
+/** The picture slot: the band's poster shape, its corners rounded as the site's pictures, the page ground inside. */
 export const SCENE_CANVAS_CLASS =
-  "relative mx-auto aspect-(--sc-aspect) w-[min(100%,calc(var(--sc-hmax)_*_var(--sc-aspect)))] [mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent),linear-gradient(to_bottom,transparent,#000_5%,#000_95%,transparent)] [mask-composite:intersect]";
-/** The text: under the canvas below 744; beside it from 744, centred on it. */
-export const SCENE_TEXT_CLASS =
-  "col-[1/5] row-start-2 flex min-w-0 flex-col min-[744px]:row-start-1";
-/** Text columns: 5 to 8 of 8 to 833, 6 to 8 to 1179, 9 to 12 of 12; Scene 2 takes 1 to 4, 1 to 3 and 1 to 4. */
-export const SCENE_TEXT_COLS = {
-  start: "min-[744px]:col-[5/9] min-[834px]:col-[6/9] min-[1180px]:col-[9/13]",
-  flip: "min-[744px]:col-[1/5] min-[834px]:col-[1/4] min-[1180px]:col-[1/5]",
-} as const;
-/** The chapter title: balanced lines; across the desktop band it keeps the measure it has at 1440 (384 px at 56 px), so it wraps the same way at every desktop width. */
-export const SCENE_TITLE_CLASS = "text-balance min-[1180px]:max-w-[6.86em]";
+  "relative aspect-(--sc-aspect) w-full overflow-hidden rounded-2xl bg-ln-ground";
+/** The text: under the slot below 744; beside it from 744, centred on it, taking the rest of the card. */
+export const SCENE_TEXT_CLASS = "flex min-w-0 flex-col min-[744px]:flex-1";
+/** The chapter title: balanced lines. */
+export const SCENE_TITLE_CLASS = "text-balance";
 /** The sentence: no word left alone on its last line. */
 export const SCENE_LEAD_CLASS = "mt-(--ln-title-gap) text-pretty";
 
@@ -279,14 +273,11 @@ function SceneStage({
         data-phase={phase}
         className={SCENE_STAGE_CLASS}
       >
-        <div data-grid={`scene-${scene.id}`} className={SCENE_GRID_CLASS}>
-          <div
-            data-centred=""
-            className={clsx(
-              SCENE_SPAN_CLASS,
-              flip ? SCENE_CANVAS_COLS.flip : SCENE_CANVAS_COLS.start,
-            )}
-          >
+        <div
+          data-grid={`scene-${scene.id}`}
+          className={clsx(SCENE_GRID_CLASS, flip && SCENE_GRID_FLIP)}
+        >
+          <div data-centred="" className={SCENE_SPAN_CLASS}>
             <div
               role="img"
               aria-label={scene.description}
@@ -318,13 +309,7 @@ function SceneStage({
               ) : null}
             </div>
           </div>
-          <Reveal
-            data-scene-text=""
-            className={clsx(
-              SCENE_TEXT_CLASS,
-              flip ? SCENE_TEXT_COLS.flip : SCENE_TEXT_COLS.start,
-            )}
-          >
+          <Reveal data-scene-text="" className={SCENE_TEXT_CLASS}>
             <h3 className={clsx(ty("chapter"), SCENE_TITLE_CLASS)}>
               {scene.title}
             </h3>
