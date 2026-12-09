@@ -371,8 +371,9 @@ const PARTS: Record<string, ReactElement> = {
   SupportPage: <SupportPage />,
 };
 
-// Drawn inside Device, never on their own.
-const DRAWN_BY_STORIES = ["Recording", "RecordingControl"];
+// Drawn inside Device or the scene stage, never on their own (RunwayScrub is
+// one text-free video the scene's stage holds, covered by both editions below).
+const DRAWN_BY_STORIES = ["Recording", "RecordingControl", "RunwayScrub"];
 
 function landingSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
