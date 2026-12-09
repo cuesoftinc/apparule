@@ -4,6 +4,7 @@ import { StoreBadges } from "./StoreBadge";
 import { DesignerCard, FeedPost } from "./cards";
 import { HERO, HERO_DESIGNER, HERO_POST } from "./landing-content";
 import { MEASURE, ty } from "./landing-type";
+import { Parallax } from "./motion/Parallax";
 import { LandingButton, Section } from "./parts";
 
 /** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
@@ -24,7 +25,9 @@ const FILM_ALT = "A model in a long red gown walking down a red carpet";
 //   column: the content's width, at most 480 and at most as wide as a film that
 //   fits the screen under the nav (never under 240).
 // The cards keep the whole head in view (D16, D42). It is on screen at load:
-// painted in place, nothing animates.
+// painted in place, nothing animates; once the page scrolls, the three cards
+// drift down to 24 px behind it (a transform alone, none at the top, none
+// under Reduce Motion).
 export function Hero() {
   // one preload of the poster, at high priority
   preload(RUNWAY_POSTER, { as: "image", fetchPriority: "high" });
@@ -67,7 +70,9 @@ export function Hero() {
             </LandingButton>
           </div>
         </div>
-        <div
+        <Parallax
+          amplitude={24}
+          origin="top"
           data-testid="hero-art"
           className="col-span-4 mx-auto grid w-full max-w-(--ln-hero-phone) grid-cols-1 gap-4 min-[744px]:col-[1/9] min-[744px]:mx-0 min-[744px]:max-w-none min-[744px]:grid-cols-2 min-[1180px]:col-[7/13]"
         >
@@ -91,7 +96,7 @@ export function Hero() {
               sizes="(min-width: 1180px) 288px, (min-width: 744px) 332px, 361px"
             />
           </div>
-        </div>
+        </Parallax>
       </div>
     </Section>
   );

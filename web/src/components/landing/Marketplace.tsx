@@ -55,6 +55,7 @@ export function Marketplace() {
               post={MARKET_POST}
               sizes={POST_SIZES}
               stretch
+              count
               className="min-[744px]:max-[834px]:w-full"
               data-end=""
               data-fit=""
@@ -72,19 +73,35 @@ export function Marketplace() {
             className={`${STACK} grid grid-cols-2 grid-rows-2 gap-(--ln-card-gap)`}
           >
             <Reveal media step={1} className={FILL}>
-              <LookCard look={LOOKS.ankara} sizes={TILE_SIZES} photo="beside" />
+              <LookCard
+                look={LOOKS.ankara}
+                sizes={TILE_SIZES}
+                photo="beside"
+                count
+              />
             </Reveal>
             <Reveal media step={2} className={FILL}>
-              <LookCard look={LOOKS.iro} sizes={TILE_SIZES} photo="beside" />
+              <LookCard
+                look={LOOKS.iro}
+                sizes={TILE_SIZES}
+                photo="beside"
+                count
+              />
             </Reveal>
             <Reveal media step={3} className={FILL}>
-              <LookCard look={LOOKS.kaftan} sizes={TILE_SIZES} photo="beside" />
+              <LookCard
+                look={LOOKS.kaftan}
+                sizes={TILE_SIZES}
+                photo="beside"
+                count
+              />
             </Reveal>
             <Reveal media step={3} className={FILL}>
               <DesignerCard
                 designer={MARKET_DESIGNER}
                 sizes={TILE_SIZES}
                 photo="beside"
+                count
               />
             </Reveal>
           </div>
