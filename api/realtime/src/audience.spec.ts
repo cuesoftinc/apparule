@@ -49,6 +49,50 @@ describe("CommonAudience", () => {
     expect(await down.others("c", "a")).toEqual([]);
   });
 
+  it("asks common whether an account may join a live room and caches the answer", async () => {
+    let n = 0;
+    const fetcher = (async (url: string, init: RequestInit) => {
+      n++;
+      expect(url).toBe("https://common/internal/realtime/live-access");
+      expect(JSON.parse(init.body as string)).toEqual({
+        live_id: "l",
+        account_id: "a",
+      });
+      return reply({ allowed: true });
+    }) as unknown as typeof fetch;
+    const a = new CommonAudience(
+      "https://common",
+      async () => "tok",
+      silentLogger,
+      fetcher,
+    );
+    expect(await a.canJoin("l", "a")).toBe(true);
+    expect(await a.canJoin("l", "a")).toBe(true);
+    expect(n).toBe(1);
+  });
+
+  it("refuses a room when common says no, errors or cannot be reached", async () => {
+    const mk = (f: unknown) =>
+      new CommonAudience(
+        "https://c",
+        async () => "t",
+        silentLogger,
+        f as typeof fetch,
+      );
+    expect(
+      await mk(async () => reply({ allowed: false })).canJoin("l", "a"),
+    ).toBe(false);
+    expect(await mk(async () => reply({}, 500)).canJoin("l", "a")).toBe(false);
+    expect(
+      await mk(async () => reply({ allowed: "yes" })).canJoin("l", "a"),
+    ).toBe(false);
+    expect(
+      await mk(async () => {
+        throw new Error("down");
+      }).canJoin("l", "a"),
+    ).toBe(false);
+  });
+
   it("asks again after the cache window", async () => {
     let now = 0;
     let n = 0;

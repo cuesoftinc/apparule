@@ -1,9 +1,12 @@
 import type { Config } from "./config";
 import type { Logger } from "./log";
 
-/** Who else may see `account` typing in a conversation (api/common decides; this service holds no database). */
+/** What api/realtime asks api/common: it holds no database and decides nothing itself. */
 export interface Audience {
+  /** Who else may see `account` typing in a conversation. */
   others(conversation: string, account: string): Promise<string[]>;
+  /** Whether `account` may join a live room (the room's own gate: blocks, a suspended host, preparing, tickets). False when common says no or cannot be reached. */
+  canJoin(live: string, account: string): Promise<boolean>;
 }
 
 export type TokenSource = (audience: string) => Promise<string>;
@@ -46,12 +49,9 @@ const POSITIVE_TTL_MS = 30_000;
 const NEGATIVE_TTL_MS = 5_000;
 const MAX_INFLIGHT = 20;
 
-/** POST /internal/realtime/audience on api/common, with a short cache so a typist costs one call every 30 seconds. */
+/** common's internal routes for api/realtime, with a short cache so a typist or a joiner costs one call every 30 seconds. */
 export class CommonAudience implements Audience {
-  private readonly cache = new Map<
-    string,
-    { accounts: string[]; until: number }
-  >();
+  private readonly cache = new Map<string, { value: unknown; until: number }>();
   private inflight = 0;
 
   constructor(
@@ -62,55 +62,81 @@ export class CommonAudience implements Audience {
     private readonly now: () => number = Date.now,
   ) {}
 
-  async others(conversation: string, account: string): Promise<string[]> {
-    const key = `${conversation}|${account}`;
-    const hit = this.cache.get(key);
-    if (hit && hit.until > this.now()) return hit.accounts;
-    if (this.inflight >= MAX_INFLIGHT) return [];
+  /** POSTs one internal route; undefined when common refuses, fails or is too busy. */
+  private async ask(
+    route: string,
+    body: Record<string, string>,
+  ): Promise<Record<string, unknown> | undefined> {
+    if (this.inflight >= MAX_INFLIGHT) return undefined;
     this.inflight++;
     try {
       const bearer = await this.token(this.baseUrl);
-      const res = await this.fetcher(
-        `${this.baseUrl}/internal/realtime/audience`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-          },
-          body: JSON.stringify({
-            conversation_id: conversation,
-            account_id: account,
-          }),
-          signal: AbortSignal.timeout(3_000),
+      const res = await this.fetcher(`${this.baseUrl}${route}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         },
-      );
-      if (!res.ok) {
-        this.log.warn("audience lookup refused", { status: res.status });
-        return [];
-      }
-      const body = (await res.json()) as { accounts?: unknown };
-      const accounts = Array.isArray(body.accounts)
-        ? body.accounts.filter((a): a is string => typeof a === "string")
-        : [];
-      if (this.cache.size > 5_000) this.cache.clear();
-      this.cache.set(key, {
-        accounts,
-        until:
-          this.now() +
-          (accounts.length > 0 ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(3_000),
       });
-      return accounts;
+      if (!res.ok) {
+        this.log.warn("common refused a lookup", { route, status: res.status });
+        return undefined;
+      }
+      return (await res.json()) as Record<string, unknown>;
     } catch (err) {
-      this.log.warn("audience lookup failed", { error: String(err) });
-      return [];
+      this.log.warn("common lookup failed", { route, error: String(err) });
+      return undefined;
     } finally {
       this.inflight--;
     }
   }
+
+  private remember(key: string, value: unknown, good: boolean) {
+    if (this.cache.size > 5_000) this.cache.clear();
+    this.cache.set(key, {
+      value,
+      until: this.now() + (good ? POSITIVE_TTL_MS : NEGATIVE_TTL_MS),
+    });
+  }
+
+  async others(conversation: string, account: string): Promise<string[]> {
+    const key = `typing|${conversation}|${account}`;
+    const hit = this.cache.get(key);
+    if (hit && hit.until > this.now()) return hit.value as string[];
+    const body = await this.ask("/internal/realtime/audience", {
+      conversation_id: conversation,
+      account_id: account,
+    });
+    if (!body) return [];
+    const accounts = Array.isArray(body.accounts)
+      ? body.accounts.filter((a): a is string => typeof a === "string")
+      : [];
+    this.remember(key, accounts, accounts.length > 0);
+    return accounts;
+  }
+
+  async canJoin(live: string, account: string): Promise<boolean> {
+    const key = `live|${live}|${account}`;
+    const hit = this.cache.get(key);
+    if (hit && hit.until > this.now()) return hit.value as boolean;
+    const body = await this.ask("/internal/realtime/live-access", {
+      live_id: live,
+      account_id: account,
+    });
+    if (!body) return false;
+    const allowed = body.allowed === true;
+    this.remember(key, allowed, allowed);
+    return allowed;
+  }
 }
 
-export const noAudience: Audience = { others: async () => [] };
+/** Without COMMON_URL nothing can be checked, so typing is off and no live room opens (the apps poll). */
+export const noAudience: Audience = {
+  others: async () => [],
+  canJoin: async () => false,
+};
 
 export const audienceFor = (
   cfg: Pick<Config, "commonUrl" | "commonBearer" | "onCloudRun">,

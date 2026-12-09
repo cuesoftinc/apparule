@@ -29,7 +29,10 @@ interface Pending {
 export class Session {
   readonly startedAt: number;
   private readonly unsubscribers = new Map<string, () => void>();
+  /** Rooms asked for (a marker held while the access check and the subscription are in flight). */
   private readonly rooms = new Set<string>();
+  /** Rooms common let this account into; hearts are taken only for these. */
+  private readonly granted = new Set<string>();
   private readonly lastSent = new Map<string, number>();
   private readonly pending = new Map<string, Pending>();
   private readonly typedAt = new Map<string, number>();
@@ -79,11 +82,17 @@ export class Session {
         ? accountChannel(this.d.cfg.redis.keyPrefix, id)
         : liveChannel(this.d.cfg.redis.keyPrefix, id);
     const stop = await this.d.bus.subscribe(channel, handler);
-    if (this.closed) {
+    const key = `${kind}:${id}`;
+    // Closed, left again while this was in flight, or already listening: drop the listener just made.
+    if (
+      this.closed ||
+      (kind === "live" && !this.rooms.has(id)) ||
+      this.unsubscribers.has(key)
+    ) {
       stop();
       return;
     }
-    this.unsubscribers.set(`${kind}:${id}`, stop);
+    this.unsubscribers.set(key, stop);
   }
 
   private deliver(kind: Kind, id: string, payload: string) {
@@ -192,20 +201,31 @@ export class Session {
         if (this.rooms.size >= this.d.cfg.maxRoomsPerSocket) {
           return this.refuse("rooms");
         }
-        this.rooms.add(frame.live_id);
-        await this.listen("live", frame.live_id, (payload) =>
-          this.deliver("live", frame.live_id, payload),
+        const live = frame.live_id;
+        this.rooms.add(live);
+        const allowed = await this.d.audience.canJoin(live, this.account);
+        if (!this.rooms.has(live)) return; // left while the check ran
+        if (!allowed) {
+          this.rooms.delete(live);
+          return this.refuse("room_refused");
+        }
+        this.granted.add(live);
+        await this.listen("live", live, (payload) =>
+          this.deliver("live", live, payload),
         );
         return;
       }
       case "unsubscribe": {
         this.rooms.delete(frame.live_id);
+        this.granted.delete(frame.live_id);
         this.unsubscribers.get(`live:${frame.live_id}`)?.();
         this.unsubscribers.delete(`live:${frame.live_id}`);
         return;
       }
       case "hearts": {
-        if (!this.rooms.has(frame.live_id)) return this.refuse("not_in_room");
+        if (!this.granted.has(frame.live_id) || !this.rooms.has(frame.live_id)) {
+          return this.refuse("not_in_room");
+        }
         await this.d.bus.publish(
           liveChannel(this.d.cfg.redis.keyPrefix, frame.live_id),
           JSON.stringify({

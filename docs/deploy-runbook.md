@@ -491,12 +491,12 @@ Declared in the stack behind the `realtime` flag; the release workflows deploy i
 | `ALLOWED_ORIGINS` | realtime | the web origins that may open a socket (a request with no Origin, the app, passes on its ticket alone) |
 | `COMMON_URL` | realtime | common's `run.app` URL; empty turns typing off |
 | `REALTIME_URL` | common | the public `wss://<realtime run.app>/v1/socket`; empty means no sockets |
-| `REALTIME_INVOKER` | common | `apparule-realtime@<project-id>.iam.gserviceaccount.com`, the only caller of `POST /internal/realtime/audience` (never in `SETTLE_INVOKERS`) |
+| `REALTIME_INVOKER` | common | `apparule-realtime@<project-id>.iam.gserviceaccount.com`, the only caller of `POST /internal/realtime/audience` and `/live-access` (never in `SETTLE_INVOKERS`) |
 
 Checks: `GET /health` is liveness, `GET /ready` is 200 only while Redis answers. A socket is refused with 401 (ticket missing, forged, expired or already used),
 403 (origin), 503 (Redis cannot mark the ticket used, the instance is full or stopping). Limits: frames of at most 1024 bytes, 4 frames a second, 5 sockets
 per account (the oldest gets `goodbye: replaced`), 5 live rooms per socket. If Redis or realtime is down messages and live comments still save and the apps poll.
-Local: `docker compose up realtime`; typing is off there because common's internal route needs a Google ID token.
+A socket joins a live room only after common's `live-access` check (the room's own gate); without `COMMON_URL` no room opens and typing is off, so the apps poll. Local: `docker compose up realtime` runs in that mode.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 

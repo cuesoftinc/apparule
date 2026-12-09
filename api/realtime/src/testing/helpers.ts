@@ -14,8 +14,12 @@ export class MemoryBus implements Bus {
   published: { channel: string; payload: string }[] = [];
   up = true;
   failClaims = false;
+  /** Holds each ticket claim and each subscribe for this long, to open a window for races. */
+  claimDelayMs = 0;
+  subscribeGate: Promise<void> | null = null;
 
   async subscribe(channel: string, listener: Listener) {
+    if (this.subscribeGate) await this.subscribeGate;
     const set = this.channels.get(channel) ?? new Set<Listener>();
     this.channels.set(channel, set);
     set.add(listener);
@@ -31,6 +35,9 @@ export class MemoryBus implements Bus {
   }
 
   async claimTicket(jti: string) {
+    if (this.claimDelayMs) {
+      await new Promise((r) => setTimeout(r, this.claimDelayMs));
+    }
     if (this.failClaims) throw new Error("redis down");
     if (this.seen.has(jti)) return false;
     this.seen.add(jti);

@@ -15,6 +15,8 @@ let port: number;
 interface Stub extends Audience {
   asked: string[][];
   members: string[];
+  joinAsked: string[][];
+  allowJoin: boolean;
 }
 let audience: Stub;
 
@@ -23,6 +25,12 @@ const start = async (over: Partial<Config> = {}) => {
   audience = {
     asked: [],
     members: [],
+    joinAsked: [],
+    allowJoin: true,
+    async canJoin(live, account) {
+      audience.joinAsked.push([live, account]);
+      return audience.allowJoin;
+    },
     async others(conv, account) {
       audience.asked.push([conv, account]);
       return audience.members;
@@ -113,6 +121,33 @@ describe("gateway", () => {
     const app = await open(mintTicket(privateKey).ticket);
     expect(app.status).toBeUndefined();
     app.ws.close();
+  });
+
+  it("holds the cap against upgrades that arrive together", async () => {
+    await start({ maxConnections: 1 });
+    bus.claimDelayMs = 40;
+    const tries = await Promise.all(
+      [1, 2, 3].map(() => open(mintTicket(privateKey).ticket)),
+    );
+    const connected = tries.filter((t) => t.status === undefined);
+    expect(connected).toHaveLength(1);
+    expect(tries.filter((t) => t.status === 503)).toHaveLength(2);
+    expect(gateway.connections()).toBe(1);
+    connected[0].ws.close();
+    await settle();
+    expect(gateway.connections()).toBe(0);
+  });
+
+  it("gives the slot back when a ticket is refused", async () => {
+    await start({ maxConnections: 1 });
+    expect((await open(mintTicket(keyPair().privateKey).ticket)).status).toBe(
+      401,
+    );
+    await settle();
+    expect(gateway.connections()).toBe(0);
+    const ok = await open(mintTicket(privateKey).ticket);
+    expect(ok.status).toBeUndefined();
+    ok.ws.close();
   });
 
   it("refuses past the connection cap", async () => {
@@ -220,6 +255,39 @@ describe("gateway", () => {
     await new Promise((r) => setTimeout(r, 1100));
     expect(received).toHaveLength(2);
     expect(received[1].viewers).toBe(5);
+    ws.close();
+  });
+
+  it("refuses a room common says no to, and the hearts sent into it", async () => {
+    await start();
+    audience.allowJoin = false;
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    ws.send(JSON.stringify({ t: "hearts", live_id: live, count: 2 }));
+    await settle();
+    expect(audience.joinAsked).toHaveLength(1);
+    expect(bus.channels.size).toBe(1); // the account channel only
+    expect(bus.published).toHaveLength(0);
+    ws.close();
+  });
+
+  it("keeps a listener out of a room left while the subscription was in flight", async () => {
+    await start();
+    const live = randomUUID();
+    let release!: () => void;
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    await settle();
+    bus.subscribeGate = new Promise<void>((r) => (release = r));
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    ws.send(JSON.stringify({ t: "unsubscribe", live_id: live }));
+    await settle();
+    bus.subscribeGate = null;
+    release();
+    await settle();
+    expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
     ws.close();
   });
 

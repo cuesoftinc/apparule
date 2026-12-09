@@ -70,6 +70,18 @@ export const createGateway = (deps: Deps): Gateway => {
       if (draining || total >= cfg.maxConnections) {
         return refuse(socket, 503, "Service Unavailable");
       }
+      // The slot is taken here, before any await, so concurrent upgrades cannot all pass the cap.
+      total++;
+      let handedOff = false;
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        total--;
+      };
+      socket.once("close", () => {
+        if (!handedOff) release();
+      });
       const origin = req.headers.origin;
       if (origin !== undefined && !cfg.allowedOrigins.includes(origin)) {
         log.warn("socket refused", { why: "origin" });
@@ -95,10 +107,12 @@ export const createGateway = (deps: Deps): Gateway => {
         log.error("ticket claim failed", { error: String(err) });
         return refuse(socket, 503, "Service Unavailable");
       }
+      // A drain that began during the awaits above must not take a new socket.
+      if (draining) return refuse(socket, 503, "Service Unavailable");
+      handedOff = true;
       wss.handleUpgrade(req, socket, head, (ws) => {
-        total++;
         const session = new Session(claims.account_id, ws, deps, (s) => {
-          total--;
+          release();
           const set = sockets.get(s.account);
           set?.delete(s);
           if (set?.size === 0) sockets.delete(s.account);
