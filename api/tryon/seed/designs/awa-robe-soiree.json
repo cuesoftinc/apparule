@@ -1,0 +1,22 @@
+{
+ "id": "awa-robe-soiree",
+ "wearer": "female",
+ "colour": "#c8a24a",
+ "summary": "Gold lame sleeveless sheath gown, high neck, open back",
+ "floor_param": "pencil-skirt.length",
+ "hem_gap": 6.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 0.5,
+  "collar.bc_depth": 1.2,
+  "shirt.length": 0.9,
+  "collar.f_collar": "CircleNeckHalf",
+  "collar.b_collar": "CurvyNeckHalf",
+  "collar.width": 0.2,
+  "sleeve.sleeveless": true,
+  "meta.bottom": "PencilSkirt",
+  "pencil-skirt.flare": 1.05
+ }
+}

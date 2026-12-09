@@ -1,0 +1,23 @@
+{
+ "id": "adaora-satin-slip",
+ "wearer": "female",
+ "colour": "#2c3b6b",
+ "summary": "Navy satin slip dress, long and bias cut",
+ "floor_param": "pencil-skirt.length",
+ "hem_gap": 9.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 0.5,
+  "collar.bc_depth": 0.3,
+  "shirt.strapless": true,
+  "shirt.length": 0.8,
+  "collar.f_collar": "CurvyNeckHalf",
+  "collar.b_collar": "CurvyNeckHalf",
+  "collar.width": 0.6,
+  "sleeve.sleeveless": true,
+  "meta.bottom": "PencilSkirt",
+  "pencil-skirt.flare": 1.2
+ }
+}

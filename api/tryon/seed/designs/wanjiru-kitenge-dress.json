@@ -1,0 +1,29 @@
+{
+ "id": "wanjiru-kitenge-dress",
+ "wearer": "female",
+ "colour": "#b2312b",
+ "summary": "Red kitenge peasant dress, scoop neck, puff sleeves, tiered skirt",
+ "floor_param": "skirt.length",
+ "floor_lo": 0.2,
+ "floor_hi": 0.95,
+ "hem_gap": 18.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 0.8,
+  "collar.bc_depth": 0.3,
+  "shirt.length": 0.9,
+  "collar.f_collar": "CurvyNeckHalf",
+  "collar.b_collar": "CurvyNeckHalf",
+  "collar.width": 0.7,
+  "sleeve.sleeveless": false,
+  "sleeve.length": 0.2,
+  "sleeve.end_width": 1.2,
+  "sleeve.connecting_width": 0.5,
+  "meta.bottom": "Skirt2",
+  "skirt.rise": 1.0,
+  "skirt.ruffle": 1.7,
+  "skirt.flare": 8
+ }
+}
