@@ -211,7 +211,7 @@ jobs:
       # The live provider is the common image's second binary: the same digest as common.
       LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
       # Kept warm by design (Kafka consumers with no request open), so the minimum-instances rule does not apply to them.
-      WARM_SERVICES: apparule-api-live-provider apparule-api-tryon
+      WARM_SERVICES: apparule-api-live-provider apparule-api-tryon apparule-api-media
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
