@@ -14,7 +14,7 @@ import type {
 } from "@/models/entities/modelling";
 import { MAX_MODEL_TAGS } from "@/models/entities/modelling";
 import type { Post } from "@/models/entities/post";
-import { modelsRepo, modelTagsRepo } from "@/models/repositories/models-repo";
+import { modelsRepo } from "@/models/repositories/models-repo";
 import { useLoad } from "./use-load";
 
 /** Discovery: the grid, narrowed by a search typed in the field. */
@@ -127,75 +127,52 @@ export function useMyModelProfile() {
   };
 }
 
-/** The Tag Models step: search, pick up to five, save with PUT /posts/{id}/model-tags. */
-export function useModelTagPicker(initial: string[] = []) {
+/** The Tag Models step: search, pick up to five (from `initial`), then `picked` goes to the caller. */
+export function useModelTagPicker(initial: ModelSummary[] = []) {
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<ModelSummary[]>([]);
+  const [picked, setPicked] = useState<ModelSummary[]>(initial);
   const [results, setResults] = useState<ModelSummary[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState(true);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSearching(true);
-    const timer = setTimeout(() => {
-      modelsRepo.list({ q: query.trim() }).then(
-        (page) => {
-          if (!alive) return;
-          setResults(page.items);
-          setFailed(false);
-          setSearching(false);
-        },
-        () => {
-          if (!alive) return;
-          setFailed(true);
-          setSearching(false);
-        },
-      );
-    }, 150);
+    const timer = setTimeout(
+      () => {
+        setSearching(true);
+        modelsRepo.list({ q: query.trim() }).then(
+          (page) => {
+            if (!alive) return;
+            setResults(page.items);
+            setFailed(false);
+            setSearching(false);
+          },
+          () => {
+            if (!alive) return;
+            setFailed(true);
+            setSearching(false);
+          },
+        );
+      },
+      query === "" ? 0 : 150,
+    );
     return () => {
       alive = false;
       clearTimeout(timer);
     };
   }, [query]);
 
-  // Starting names, resolved once the first results arrive.
-  useEffect(() => {
-    if (initial.length === 0) return;
-    let alive = true;
-    void Promise.all(
-      initial.map((name) => modelsRepo.list({ q: name }).then((p) => p.items)),
-    ).then((lists) => {
-      if (!alive) return;
-      const found = lists
-        .flat()
-        .filter((m) => initial.includes(m.person.username));
-      setPicked((current) =>
-        current.length > 0
-          ? current
-          : [...new Map(found.map((m) => [m.person.username, m])).values()],
-      );
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const isPicked = (username: string) =>
     picked.some((m) => m.person.username === username);
-  const full = picked.length >= MAX_MODEL_TAGS;
 
   const toggle = useCallback((model: ModelSummary) => {
-    setPicked((current) => {
-      if (current.some((m) => m.person.username === model.person.username)) {
-        return current.filter(
-          (m) => m.person.username !== model.person.username,
-        );
-      }
-      return current.length >= MAX_MODEL_TAGS ? current : [...current, model];
-    });
+    setPicked((current) =>
+      current.some((m) => m.person.username === model.person.username)
+        ? current.filter((m) => m.person.username !== model.person.username)
+        : current.length >= MAX_MODEL_TAGS
+          ? current
+          : [...current, model],
+    );
   }, []);
 
   const remove = useCallback(
@@ -206,15 +183,6 @@ export function useModelTagPicker(initial: string[] = []) {
     [],
   );
 
-  const save = useCallback(
-    (postId: string) =>
-      modelTagsRepo.set(
-        postId,
-        picked.map((m) => m.person.username),
-      ),
-    [picked],
-  );
-
   return {
     query,
     setQuery,
@@ -223,9 +191,8 @@ export function useModelTagPicker(initial: string[] = []) {
     searching,
     failed,
     isPicked,
-    full,
+    full: picked.length >= MAX_MODEL_TAGS,
     toggle,
     remove,
-    save,
   };
 }

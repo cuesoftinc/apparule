@@ -11,6 +11,7 @@ import {
   Ruler,
   Sparkles,
   User,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -22,6 +23,7 @@ export type SettingsPane =
   | "notifications"
   | "privacy"
   | "location"
+  | "roles"
   | "appearance"
   | "designer"
   | "payout"
@@ -82,6 +84,13 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/location",
       icon: MapPin,
     },
+    {
+      pane: "roles",
+      title: "Account Roles",
+      subtitle: "Organiser and model",
+      href: "/dashboard/settings/roles",
+      icon: Users,
+    },
   ],
 };
 
@@ -140,6 +149,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "notifications",
     "privacy",
     "location",
+    "roles",
     "appearance",
     "designer",
     "payout",

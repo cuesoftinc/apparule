@@ -54,7 +54,7 @@ export interface Post {
     username: string;
     display_name: string;
     avatar_url: string | null;
-    is_designer: boolean;
+    is_designer?: boolean;
   }[];
   /** Viewer state (optimistic toggles, MI-18). */
   liked: boolean;
