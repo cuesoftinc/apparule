@@ -71,6 +71,7 @@ class MeasurementsView extends StatefulWidget {
     this.onUnitChanged,
     this.footer,
     this.actions,
+    this.actionsBuilder,
     this.top,
     this.animate = false,
     super.key,
@@ -112,6 +113,10 @@ class MeasurementsView extends StatefulWidget {
 
   /// Pinned under the list.
   final Widget? actions;
+
+  /// Pinned under the list, drawn for the unit the rows show now; wins over
+  /// [actions].
+  final Widget Function(MeasureUnit unit)? actionsBuilder;
 
   /// Rows rise in one after another (the capture result).
   final bool animate;
@@ -197,7 +202,8 @@ class _MeasurementsViewState extends State<MeasurementsView> {
           _Row(entry: entries[i], unit: _unit),
     ];
 
-    final inline = widget.actions != null && isYouWide(context);
+    final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
+    final inline = actions != null && isYouWide(context);
     return Column(
       children: <Widget>[
         AppHeader(
@@ -245,7 +251,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
             ],
           ),
         ),
-        if (widget.actions != null)
+        if (actions != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s20,
@@ -253,7 +259,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
               AppSpaceTokens.s20,
               AppSpaceTokens.s4,
             ),
-            child: widget.actions,
+            child: actions,
           ),
       ],
     );
