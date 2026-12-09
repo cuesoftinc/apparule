@@ -270,22 +270,24 @@ List<Widget> youActions(
 /// them directly under the content rather than pinned at the window's foot
 /// (Delete Account, 1005:15781): one line from the page's start in the
 /// order given (the master's first button first), each at most [maxWidth].
-Widget youInlineActions(List<Widget> buttons, {double maxWidth = 280}) =>
-    Padding(
-      padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          for (final button in buttons)
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: button,
-              ),
-            ),
-        ],
-      ),
-    );
+Widget youInlineActions(
+  List<Widget> buttons, {
+  double maxWidth = 280,
+}) => Padding(
+  padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+  child: Row(
+    spacing: AppSpaceTokens.s12,
+    children: <Widget>[
+      for (final button in buttons)
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: button,
+          ),
+        ),
+    ],
+  ),
+);
 
 /// A page's [list] on an iPad window with its [buttons] directly under the
 /// rows, as the Figma iPad masters put them (Delete Account, Ads Manager,

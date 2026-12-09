@@ -50,9 +50,15 @@ class ProfileTabsSkeleton extends StatelessWidget {
       height: 48,
       child: Row(
         children: <Widget>[
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
-          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
+          Expanded(
+            child: Center(child: Skeleton.block(width: 64, height: 14)),
+          ),
         ],
       ),
     ),
