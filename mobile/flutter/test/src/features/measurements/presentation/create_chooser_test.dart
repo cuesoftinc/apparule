@@ -51,7 +51,7 @@ void main() {
     await bootAndOpenChooser(tester);
 
     expect(find.text('Create'), findsWidgets);
-    expect(find.byType(ChoiceCard), findsNWidgets(3));
+    expect(find.byType(ChoiceCard), findsNWidgets(4));
     expect(find.text('Go Live'), findsOneWidget);
     expect(
       find.text('Live is for designers and organisers'),
