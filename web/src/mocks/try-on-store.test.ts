@@ -1,6 +1,8 @@
 // @vitest-environment node
 // The Try On mock keeps the contract's shapes: garment_3d, the 202 then 200
 // fit, 409 no_measurements, and the sketch lifecycle.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MockApiError } from "./http";
 import {
@@ -9,6 +11,7 @@ import {
   attachSketch,
   createSketch,
   fit,
+  MOCK_GLB,
   listSketches,
   resetTryOnMock,
   saveChoice,
@@ -120,5 +123,22 @@ describe("try-on mock", () => {
     expect(listSketches(DESIGNER, t0 + SKETCH_MAKING_MS)[0]!.status).toBe(
       "failed",
     );
+  });
+
+  it("serves a body glb whose cloth material is named garment", () => {
+    expect(MOCK_GLB).toBe("/dev-assets/amara-garment.glb");
+    expect(tryOnLook("post-ankara-gown", SHOPPER).garment_3d?.glb_url).toBe(
+      MOCK_GLB,
+    );
+    const buf = readFileSync(path.join(process.cwd(), "public", MOCK_GLB));
+    expect(buf.toString("ascii", 0, 4)).toBe("glTF");
+    const jsonLength = buf.readUInt32LE(12);
+    expect(buf.toString("ascii", 16, 20)).toBe("JSON");
+    const json = JSON.parse(buf.toString("utf8", 20, 20 + jsonLength)) as {
+      materials: { name?: string }[];
+    };
+    const names = json.materials.map((m) => m.name);
+    expect(names.filter((n) => n === "garment")).toHaveLength(1);
+    expect(names).not.toContain("cloth");
   });
 });

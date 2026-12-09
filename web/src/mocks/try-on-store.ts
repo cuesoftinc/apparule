@@ -1,6 +1,7 @@
 // TEST_MODE Try On: the 3D garment of a post, the fit to the shopper's body
 // and the designer's garment sketches, in the shapes the API contract gives.
-// A module singleton like the main store; the sample glb is the landing's.
+// A module singleton like the main store; the sample glb is the landing's body
+// with its cloth material renamed `garment`, so the live retint finds it.
 import type {
   FitAnswer,
   Garment3d,
@@ -12,7 +13,7 @@ import { uuid } from "@/lib/uuid";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
 
-export const MOCK_GLB = "/landing/models/amara.glb";
+export const MOCK_GLB = "/dev-assets/amara-garment.glb";
 const BASE_COLOUR = "#C9A14A";
 
 /** Sketch status by age: in line for 3 s, making for 4 s, then ready. */
