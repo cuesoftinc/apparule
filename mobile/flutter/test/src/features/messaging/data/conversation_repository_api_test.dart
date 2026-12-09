@@ -237,6 +237,26 @@ ResponseBody _handle(RequestOptions o, String body) {
           'body': 'Here is the quote',
           'created_at': '2026-12-05T09:00:00Z',
         },
+        {
+          'id': 'om3',
+          'request_id': 'req-1',
+          'author_id': 'id-viewer',
+          'body': '',
+          'image_url': 'https://cdn.example.com/a.jpg',
+          'attachments': [
+            {'id': 'a1', 'url': 'https://cdn.example.com/a.jpg'},
+            {'id': 'a2', 'url': 'https://cdn.example.com/b.jpg'},
+          ],
+          'reply_to_id': 'om1',
+          'reply_to': {
+            'id': 'om1',
+            'kind': 'text',
+            'preview': 'Here is the quote',
+            'deleted': false,
+            'sender': _account('maison'),
+          },
+          'created_at': '2026-12-05T09:30:00Z',
+        },
       ],
       'next_cursor': null,
     });
@@ -445,10 +465,32 @@ void main() {
     await repo.inbox();
     final thread = await repo.thread('req-1');
     expect(thread.summary.kind, ConversationKind.order);
-    expect(thread.messages.single.text, 'Here is the quote');
-    expect(thread.messages.single.mine, isFalse);
+    expect(thread.messages.first.text, 'Here is the quote');
+    expect(thread.messages.first.mine, isFalse);
     final sent = await repo.send('req-1', 'Thanks');
     expect(sent.mine, isTrue);
     expect(rig.requests.last.options.path, '/api/v1/requests/req-1/messages');
+  });
+
+  test('an order thread reads photos and the quote of a reply', () async {
+    await repo.inbox();
+    final thread = await repo.thread('req-1');
+    final photos = thread.messages.last;
+    expect(photos.kind, MessageKind.photo);
+    expect(photos.photos, <String>[
+      'https://cdn.example.com/a.jpg',
+      'https://cdn.example.com/b.jpg',
+    ]);
+    expect(photos.text, isNull);
+    expect(photos.quote?.preview, 'Here is the quote');
+    expect(photos.quote?.author, 'Maison Person');
+  });
+
+  test('a reply in an order thread names the message it answers', () async {
+    await repo.inbox();
+    await repo.thread('req-1');
+    await repo.send('req-1', 'Thanks', replyToId: 'om1');
+    expect(rig.requests.last.options.path, '/api/v1/requests/req-1/messages');
+    expect(rig.requests.last.body, contains('"reply_to_id":"om1"'));
   });
 }

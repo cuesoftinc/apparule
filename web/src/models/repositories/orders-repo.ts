@@ -225,14 +225,28 @@ export const ordersRepo = {
       json: { reason, detail },
     }),
 
-  /** GET/POST /api/v1/requests/{id}/messages (≤1000 chars, optional image). */
+  /** GET/POST /api/v1/requests/{id}/messages (≤1000 chars, up to ten photos, optional reply). */
   messages: (id: string, cursor?: string) =>
     apiFetch<Page<ThreadMessage>>(
       `/v1/requests/${id}/messages${cursor ? `?cursor=${cursor}` : ""}`,
     ),
-  sendMessage: (id: string, body: string, imageUrl?: string) =>
+  sendMessage: (
+    id: string,
+    input: {
+      body: string;
+      imageUrl?: string;
+      /** Up to ten uploaded photos, in order. */
+      mediaIds?: string[];
+      replyToId?: string;
+    },
+  ) =>
     apiFetch<ThreadMessage>(`/v1/requests/${id}/messages`, {
       method: "POST",
-      json: { body, image_url: imageUrl ?? null },
+      json: {
+        body: input.body,
+        image_url: input.imageUrl ?? null,
+        ...(input.mediaIds?.length ? { media_ids: input.mediaIds } : {}),
+        ...(input.replyToId ? { reply_to_id: input.replyToId } : {}),
+      },
     }),
 };

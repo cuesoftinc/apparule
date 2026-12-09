@@ -285,6 +285,7 @@ export function ChatPane({ id }: { id: string }) {
                     onJumpTo={jumpTo}
                     reaction={chat.reactions[entry.message.id]}
                     onActions={(e, anchor) => setActions({ entry: e, anchor })}
+                    onReply={locked ? undefined : (e) => setReplyTarget(e)}
                     onRetry={(key) => afterSend(chat.retry(key))}
                   />
                 </div>

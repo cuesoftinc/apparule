@@ -92,6 +92,8 @@ export const messagesRepo = {
     id: string,
     files: File[],
     onSafetyCheckStarting?: () => void,
+    /** An order thread takes its photos through the order's own ticket. */
+    scope: "conversations" | "requests" = "conversations",
   ): Promise<string[]> => {
     if (env.testMode) {
       const ids: string[] = [];
@@ -108,7 +110,7 @@ export const messagesRepo = {
       return ids;
     }
     const batch = await apiFetch<AttachmentBatch>(
-      `/v1/conversations/${enc(id)}/attachments/tickets`,
+      `/v1/${scope}/${enc(id)}/attachments/tickets`,
       { method: "POST", json: { count: files.length } },
     );
     const upload = batch.upload!;

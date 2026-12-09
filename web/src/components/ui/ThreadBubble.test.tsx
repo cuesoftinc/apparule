@@ -82,4 +82,53 @@ describe("ThreadBubble (§8.2b as built)", () => {
     await userEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
+
+  it("draws photos in order with a quote, and opens one full screen", async () => {
+    render(
+      <ThreadBubble
+        side="received"
+        text="Look at these"
+        photos={[
+          { id: "a", url: "/demo/outfit-w14.jpg" },
+          { id: "b", url: "/demo/outfit-w14.jpg" },
+        ]}
+        quote={{
+          id: "m1",
+          author: "Kiki",
+          text: "Which fabric?",
+          deleted: false,
+        }}
+      />,
+    );
+    expect(screen.getByTestId("photo-grid")).toHaveAttribute("data-count", "2");
+    expect(screen.getByText("Look at these")).toBeInTheDocument();
+    expect(screen.getByTestId("reply-quote")).toHaveTextContent(
+      "Which fabric?",
+    );
+  });
+
+  it("a sent bubble swiped toward the start, or the Reply control, replies", async () => {
+    const onReply = vi.fn();
+    render(<ThreadBubble side="sent" text="hi" onReply={onReply} />);
+    await userEvent.pointer([
+      {
+        keys: "[MouseLeft>]",
+        target: screen.getByText("hi"),
+        coords: { clientX: 200, clientY: 100 },
+      },
+      { coords: { clientX: 150, clientY: 100 } },
+      { coords: { clientX: 100, clientY: 100 } },
+      { keys: "[/MouseLeft]" },
+    ]);
+    expect(onReply).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(onReply).toHaveBeenCalledTimes(2);
+  });
+
+  it("a sending or failed bubble offers no reply", () => {
+    render(
+      <ThreadBubble side="sent" text="hi" state="sending" onReply={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
 });

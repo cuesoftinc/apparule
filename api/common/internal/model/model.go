@@ -566,12 +566,17 @@ type Checkout struct {
 }
 
 type ThreadMessage struct {
-	ID        string    `json:"id"`
-	RequestID string    `json:"request_id"`
-	AuthorID  string    `json:"author_id"`
-	Body      string    `json:"body"`
-	ImageURL  *string   `json:"image_url"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        string  `json:"id"`
+	RequestID string  `json:"request_id"`
+	AuthorID  string  `json:"author_id"`
+	Body      string  `json:"body"`
+	ImageURL  *string `json:"image_url"`
+	// Attachments are the message's photos in order (at most ten), each with a signed URL; ImageURL is the first.
+	Attachments []MessageAttachment `json:"attachments"`
+	ReplyToID   *string             `json:"reply_to_id"`
+	// ReplyTo is the quoted message of the same thread.
+	ReplyTo   *ReplyQuote `json:"reply_to,omitempty"`
+	CreatedAt time.Time   `json:"created_at"`
 }
 
 // ── Notifications, earnings, moderation ─────────────────────────────────

@@ -8,10 +8,11 @@
 // the context menu.
 import clsx from "clsx";
 import Image from "next/image";
-import { Ban, CircleAlert, Ellipsis } from "lucide-react";
+import { Ban, CircleAlert, Ellipsis, Reply } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ChatMessage } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
+import { useSwipeToReply } from "@/components/ui/use-swipe-to-reply";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { Face } from "./parts";
 import { SharedLookCard } from "./SharedLookCard";
@@ -29,12 +30,14 @@ export interface ChatBubbleProps {
   replyTo?: ChatMessage;
   reaction?: string;
   onActions: (entry: ChatEntry, anchor: DOMRect) => void;
+  /** Reply by swiping the bubble sideways, or with the Reply control. */
+  onReply?: (entry: ChatEntry) => void;
   onRetry: (key: string) => void;
   /** A tap on the quote scrolls the thread to the original. */
   onJumpTo?: (messageId: string) => void;
 }
 
-interface Quote {
+export interface Quote {
   id: string;
   author: string | null;
   text: string;
@@ -61,7 +64,7 @@ function quoteOf(message: ChatMessage, replyTo?: ChatMessage): Quote | null {
   };
 }
 
-function QuoteChip({
+export function QuoteChip({
   quote,
   mine,
   onJumpTo,
@@ -106,7 +109,7 @@ function Body({ entry }: { entry: ChatEntry }) {
 }
 
 /** The photos of an image message: one wide, two side by side, a grid of up to four. */
-function PhotoGrid({
+export function PhotoGrid({
   photos,
   mine,
   failed,
@@ -172,6 +175,7 @@ export function ChatBubble({
   replyTo,
   reaction,
   onActions,
+  onReply,
   onRetry,
   onJumpTo,
 }: ChatBubbleProps) {
@@ -189,6 +193,12 @@ export function ChatBubble({
         : [];
   const quote = message.deleted ? null : quoteOf(message, replyTo);
   const actionable = state !== "failed" && state !== "sending";
+  const replyable = Boolean(onReply) && actionable && !message.deleted;
+  const swipe = useSwipeToReply({
+    enabled: replyable,
+    mine,
+    onReply: () => onReply?.(entry),
+  });
 
   const open = () => {
     const rect = holder.current?.getBoundingClientRect();
@@ -284,12 +294,26 @@ export function ChatBubble({
       data-kind={message.kind}
       data-state={state}
       className={clsx(
-        "group flex flex-col gap-1 px-4 py-0.5",
+        "group relative flex flex-col gap-1 px-4 py-0.5",
         mine ? "items-end" : "items-start",
       )}
     >
+      {replyable ? (
+        <span
+          aria-hidden
+          data-testid="swipe-cue"
+          style={{ opacity: swipe.progress }}
+          className={clsx(
+            "pointer-events-none absolute top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-accent-tint text-accent-pressed",
+            mine ? "end-4" : "start-4",
+          )}
+        >
+          <Reply size={16} aria-hidden />
+        </span>
+      ) : null}
       <div
         ref={holder}
+        {...swipe.bind}
         onContextMenu={(e) => {
           if (!actionable) return;
           e.preventDefault();
@@ -301,7 +325,12 @@ export function ChatBubble({
         }}
         onTouchEnd={() => press.current && clearTimeout(press.current)}
         onTouchMove={() => press.current && clearTimeout(press.current)}
-        className={clsx("flex items-end gap-2", mine && "flex-row-reverse")}
+        className={clsx(
+          "flex items-end gap-2",
+          mine && "flex-row-reverse",
+          !swipe.dragging &&
+            "transition-transform duration-120 ease-standard motion-reduce:transition-none",
+        )}
       >
         {!mine ? (
           <Face
@@ -338,6 +367,16 @@ export function ChatBubble({
           ) : null}
           {content}
         </div>
+        {replyable ? (
+          <button
+            type="button"
+            aria-label={t("Reply")}
+            onClick={() => onReply?.(entry)}
+            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
+          >
+            <Reply size={16} aria-hidden />
+          </button>
+        ) : null}
         {actionable ? (
           <button
             type="button"
