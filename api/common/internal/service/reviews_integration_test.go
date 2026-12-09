@@ -210,7 +210,7 @@ func TestAReviewTakesPhotosThroughTheUploadPathAndErasingTheShopperRemovesIt(t *
 	ctx := context.Background()
 	var ids []string
 	for i := 0; i < 2; i++ {
-		batch, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id)
+		batch, err := r.e.s.StartReviewPhoto(ctx, r.customer, r.id, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
