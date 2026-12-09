@@ -167,77 +167,6 @@ class _ReasonSelect<T> extends StatelessWidget {
   }
 }
 
-/// The dashed evidence dropzone (canvas C8-dispute): a visual affordance;
-/// photo evidence upload rides the media wave.
-class _EvidenceDropzone extends StatelessWidget {
-  const _EvidenceDropzone();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return CustomPaint(
-      painter: _DashedRectPainter(color: colors.lineStrong, radius: radii.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpaceTokens.s24,
-          horizontal: AppSpaceTokens.s16,
-        ),
-        child: Column(
-          spacing: AppSpaceTokens.s4,
-          children: <Widget>[
-            Icon(LucideIcons.upload, size: 24, color: colors.textSecondary),
-            Text(
-              l10n.disputeEvidenceDrop,
-              style: typography.bodyStrong.copyWith(color: colors.textPrimary),
-            ),
-            Text(
-              l10n.disputeEvidenceMeta,
-              textAlign: TextAlign.center,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedRectPainter extends CustomPainter {
-  const _DashedRectPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRectPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
-}
-
 class _DisputeForm extends StatefulWidget {
   const _DisputeForm();
 
@@ -281,7 +210,6 @@ class _DisputeFormState extends State<_DisputeForm> {
           maxLength: 500,
           hintText: l10n.disputeDetailHint,
         ),
-        const _EvidenceDropzone(),
         Button(
           label: l10n.disputeSubmit,
           kind: ButtonKind.destructive,

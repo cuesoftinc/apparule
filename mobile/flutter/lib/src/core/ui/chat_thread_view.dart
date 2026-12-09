@@ -54,6 +54,7 @@ class ChatThreadView extends StatelessWidget {
     required this.controller,
     required this.onSend,
     required this.onCamera,
+    this.showCamera = true,
     this.onRetry,
     this.typing = false,
     this.composerState = ChatComposerState.empty,
@@ -81,6 +82,7 @@ class ChatThreadView extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback? onCamera;
+  final bool showCamera;
   final ValueChanged<String>? onRetry;
   final bool typing;
   final ChatComposerState composerState;
@@ -205,6 +207,7 @@ class ChatThreadView extends StatelessWidget {
             controller: controller,
             onSend: onSend,
             onCamera: onCamera,
+            showCamera: showCamera,
             state: composerState,
             focusNode: composerFocus,
             hint: composerHint,

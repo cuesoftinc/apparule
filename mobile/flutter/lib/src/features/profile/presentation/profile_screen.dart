@@ -84,8 +84,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(AppIcons.chevronDown, size: 16, color: colors.textPrimary),
               ],
             ),
       trailing: ProfileMoreButton(

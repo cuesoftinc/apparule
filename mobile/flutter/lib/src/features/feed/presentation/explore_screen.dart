@@ -555,6 +555,14 @@ class _Results extends ConsumerWidget {
         ],
         SliverToBoxAdapter(
           child: AppFlatRow(
+            icon: LucideIcons.calendar,
+            title: l10n.discoverEventsRow,
+            detail: l10n.discoverEventsMeta,
+            onPressed: () => unawaited(const EventsRoute().push<void>(context)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AppFlatRow(
             icon: LucideIcons.calendarDays,
             title: l10n.discoverFashionWeeksRow,
             detail: l10n.discoverFashionWeeksMeta,

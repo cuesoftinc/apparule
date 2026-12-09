@@ -157,7 +157,11 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       EventStatus.ended => (
         l10n.eventWatchReplay,
         ButtonKind.primary,
-        () => unawaited(const RunwaysRoute().push<void>(context)),
+        () => unawaited(
+          event.liveId == null
+              ? const RunwaysRoute().push<void>(context)
+              : LiveViewerRoute(id: event.liveId!).push<void>(context),
+        ),
       ),
       EventStatus.cancelled => (
         l10n.eventFindOthers,

@@ -19,6 +19,7 @@ class ChatComposer extends StatelessWidget {
     this.state = ChatComposerState.empty,
     this.hint = 'Message',
     this.disabledHint = 'You can’t message this account',
+    this.showCamera = true,
     this.focusNode,
     this.platform,
     this.ground,
@@ -31,6 +32,9 @@ class ChatComposer extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback? onCamera;
+
+  /// The photo button; off where chats carry no photos.
+  final bool showCamera;
   final ChatComposerState state;
   final String hint;
   final String disabledHint;
@@ -81,29 +85,30 @@ class ChatComposer extends StatelessWidget {
                     : null,
                 child: Row(
                   children: <Widget>[
-                    AppTapArea(
-                      onPressed: disabled ? null : onCamera,
-                      radius: radius,
-                      semanticLabel: 'Camera',
-                      builder: (context, s) => Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.accentTint,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            AppIcons.camera,
-                            size: 20,
-                            color: colors.accentPressed,
+                    if (showCamera)
+                      AppTapArea(
+                        onPressed: disabled ? null : onCamera,
+                        radius: radius,
+                        semanticLabel: 'Camera',
+                        builder: (context, s) => Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colors.accentTint,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              AppIcons.camera,
+                              size: 20,
+                              color: colors.accentPressed,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     Expanded(
                       child: TextField(
                         controller: controller,

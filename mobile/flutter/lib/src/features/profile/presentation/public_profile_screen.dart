@@ -16,6 +16,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -26,6 +27,7 @@ import 'package:apparule/src/features/profile/presentation/unfollow_confirm_shee
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -268,6 +270,10 @@ class _PublicBody extends ConsumerWidget {
           ].whereType<String>().join(' · ')
         : profile.locality;
 
+    // The ring and its tap only where this person has a story up.
+    final hasStory =
+        (ref.watch(homeStoryTrayProvider).value ?? const <StoryTrayEntry>[])
+            .any((e) => e.username == profile.username);
     final profileHeader = ProfileHeader(
       kind: ProfileHeaderKind.designer,
       name: profile.displayName,
@@ -275,7 +281,12 @@ class _PublicBody extends ConsumerWidget {
       bio: profile.bio,
       meta: meta,
       metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
-      hasStory: profile.isDesigner,
+      hasStory: hasStory,
+      onAvatar: hasStory
+          ? () => unawaited(
+              StoryViewerRoute(username: profile.username).push<void>(context),
+            )
+          : null,
       following: viewerFollows,
       loading:
           tab != ProfileTab.looks &&
