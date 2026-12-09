@@ -285,7 +285,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
           ],
           paneExtra: <Widget>[
             if (drawsRender && data.readouts.isNotEmpty)
-              _FitTable(readouts: data.readouts, fill: true),
+              _FitTable(readouts: data.readouts),
           ],
           bottom: _OrderBar(
             look: look,
@@ -417,18 +417,16 @@ class _WideTryOnFrame extends StatelessWidget {
   static double _paneWidth(double windowWidth) =>
       (windowWidth * 0.36).clamp(460.0, 500.0).roundToDouble();
 
-  /// A group of the landscape pane on the surface card; a [grow] card takes
-  /// the height it is given and shares it among its [children].
-  static Widget _card(List<Widget> children, {bool grow = false}) => Padding(
+  /// A group of the landscape pane on the surface card, its height its
+  /// content's.
+  static Widget _card(List<Widget> children) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
     child: AppSurface(
       padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
       child: Column(
-        mainAxisSize: grow ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          for (final child in children) grow ? Expanded(child: child) : child,
-        ],
+        children: children,
       ),
     ),
   );
@@ -509,33 +507,32 @@ class _WideTryOnFrame extends StatelessWidget {
         double.infinity,
       );
       if (landscape) {
-        // Landscape: the stage fills the height at the left; the pane
-        // beside it reads from the top: the header, the options and the fit
-        // read on their cards, and the order bar at the pane's end. The fit
-        // read takes the rows between the options and the order bar, its
-        // read-outs spread down it, so no part of the pane is left as one
-        // empty block (C84).
-        body = Padding(
-          padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    top: AppSpaceTokens.s24,
-                    bottom: bottomRoom,
-                  ),
-                  child: stageBox,
-                ),
-              ),
-              const SizedBox(width: AppSpaceTokens.s20),
-              SizedBox(
-                width: _paneWidth(window.width),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Landscape: the header across the page as on the other split
+        // pages; under it the stage fills the height at the left, and the
+        // pane beside it reads from the top: the options and the fit read on
+        // their cards at their own height, then the room left, then the
+        // order bar at the pane's end.
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            top,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
+                child: Row(
                   children: <Widget>[
-                    header,
                     Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: AppSpaceTokens.s8,
+                          bottom: bottomRoom,
+                        ),
+                        child: stageBox,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpaceTokens.s20),
+                    SizedBox(
+                      width: _paneWidth(window.width),
                       child: LayoutBuilder(
                         builder: (context, box) => SingleChildScrollView(
                           padding: EdgeInsets.only(
@@ -556,16 +553,13 @@ class _WideTryOnFrame extends StatelessWidget {
                                 children: <Widget>[
                                   _card(details),
                                   if (paneExtra.isNotEmpty)
-                                    Expanded(
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: AppSpaceTokens.s24,
-                                        ),
-                                        child: _card(paneExtra, grow: true),
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: AppSpaceTokens.s24,
                                       ),
-                                    )
-                                  else
-                                    const Spacer(),
+                                      child: _card(paneExtra),
+                                    ),
+                                  const Spacer(),
                                   if (order != null)
                                     Padding(
                                       padding: const EdgeInsets.only(
@@ -583,8 +577,8 @@ class _WideTryOnFrame extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       } else {
         // Portrait: the stage across the page, as large as the room left by
@@ -769,12 +763,9 @@ class _NoFitRead extends StatelessWidget {
 /// its card: each region with the customer's measurement (the measurement
 /// figure style) and whether the look fits it.
 class _FitTable extends StatelessWidget {
-  const _FitTable({required this.readouts, this.fill = false});
+  const _FitTable({required this.readouts});
 
   final List<TryOnReadout> readouts;
-
-  /// The rows share the height the table is given (the landscape pane).
-  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -805,51 +796,49 @@ class _FitTable extends StatelessWidget {
                 color: colors.lineHairline,
                 child: const SizedBox(height: 1),
               ),
-            _grown(
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: _rowHeight),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpaceTokens.s12,
-                  ),
-                  child: Row(
-                    spacing: AppSpaceTokens.s12,
-                    children: <Widget>[
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: <Widget>[
-                            Text(
-                              _regionLabel(context, readout.region),
-                              style: type.body.copyWith(
-                                color: colors.textSecondary,
-                              ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _rowHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s12,
+                ),
+                child: Row(
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: <Widget>[
+                          Text(
+                            _regionLabel(context, readout.region),
+                            style: type.body.copyWith(
+                              color: colors.textSecondary,
                             ),
-                            Text(
-                              formatCm(readout.bodyCm),
-                              style: type.measureFigure.copyWith(
-                                color: colors.textPrimary,
-                              ),
+                          ),
+                          Text(
+                            formatCm(readout.bodyCm),
+                            style: type.measureFigure.copyWith(
+                              color: colors.textPrimary,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      Flexible(
-                        child: AppBadge(
-                          label: readout.fit == FitVerdict.tight
-                              ? l10n.tryOnTightAt(
-                                  _regionLabel(context, readout.region),
-                                )
-                              : l10n.tryOnFitsYou,
-                          kind: readout.fit == FitVerdict.tight
-                              ? AppBadgeKind.tight
-                              : AppBadgeKind.fitsYou,
-                        ),
+                    ),
+                    Flexible(
+                      child: AppBadge(
+                        label: readout.fit == FitVerdict.tight
+                            ? l10n.tryOnTightAt(
+                                _regionLabel(context, readout.region),
+                              )
+                            : l10n.tryOnFitsYou,
+                        kind: readout.fit == FitVerdict.tight
+                            ? AppBadgeKind.tight
+                            : AppBadgeKind.fitsYou,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -858,9 +847,6 @@ class _FitTable extends StatelessWidget {
       ),
     );
   }
-
-  /// [row] taking its share of a [fill] table's height.
-  Widget _grown(Widget row) => fill ? Expanded(child: row) : row;
 
   /// One region's row: its name over the measurement figure.
   static const double _rowHeight = 72;
