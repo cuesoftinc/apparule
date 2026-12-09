@@ -5,6 +5,7 @@
 // its own so a failed tab shows its own error under a header that already
 // drew), the follow morph (MI-7, optimistic) and the followers/following
 // lists of the dialog.
+import { shopRepo } from "@/models/repositories/shop-repo";
 import { useCallback, useEffect, useState } from "react";
 import type {
   Post,
@@ -225,7 +226,17 @@ export function useProfileTiles(
                   isReel(item) ? reelTile(item, true) : postTile(item, true),
                 ),
               )
-          : Promise.resolve([]);
+          : tab === "shop"
+            ? shopRepo.get(username).then((shop) =>
+                shop.items.map((item): ProfileTileData => ({
+                  id: item.id,
+                  kind: "post",
+                  src: item.image_url,
+                  alt: item.name,
+                  href: item.url,
+                })),
+              )
+            : Promise.resolve([]);
     load.then(
       (tiles) => {
         if (!cancelled) setSettled({ key, tiles });
@@ -314,4 +325,24 @@ export function useFollowList(
   }, []);
 
   return { rows, loading, failed, retry, toggleFollow };
+}
+
+/** Whether a designer has a Cueprise store connected (the Shop tab shows). */
+export function useHasShop(username: string): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    shopRepo.get(username).then(
+      (shop) => {
+        if (!cancelled) setHas(shop.connected);
+      },
+      () => {
+        if (!cancelled) setHas(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
+  return has;
 }

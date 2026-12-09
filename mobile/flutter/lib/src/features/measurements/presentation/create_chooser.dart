@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -80,6 +81,16 @@ class _CreateChooserBody extends ConsumerWidget {
               },
             ),
           ],
+          const SizedBox(height: AppSpaceTokens.s12),
+          ChoiceCard(
+            icon: LucideIcons.radio,
+            title: l10n.createChooserMoreTitle,
+            subtitle: l10n.createChooserMoreMeta,
+            onTap: () {
+              Navigator.of(context).pop();
+              unawaited(showCreateMenu(context));
+            },
+          ),
         ],
       ),
     );

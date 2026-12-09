@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -56,7 +57,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
 /// M-10 two-pose), in the Figma `Capture · Front` / `Capture · Checking` /
@@ -335,12 +335,7 @@ class CaptureScreen extends ConsumerWidget {
   }
 
   /// Settings deep-link (flows/vault.md §1 camera-permission edge case).
-  /// iOS resolves `app-settings:`; platforms that can't are a silent
-  /// no-op until a settings plugin is ratified into the pin ledger.
-  static Future<void> _openSystemSettings() async {
-    final uri = Uri.parse('app-settings:');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
+  static Future<void> _openSystemSettings() => openAppSettings();
 }
 
 /// Tape entry instead of the photos: the capture's draft goes with it, then

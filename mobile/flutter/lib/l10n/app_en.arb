@@ -224,6 +224,8 @@
   "createChooserMeasureMeta": "Two photos — about a minute",
   "createChooserPostTitle": "Post an Outfit",
   "createChooserPostMetaNonDesigner": "Become a designer to post",
+  "createChooserMoreTitle": "Story, Reel or Go Live",
+  "createChooserMoreMeta": "Share a moment, a clip or a live show",
   "createChooserPostMetaDesigner": "Share a look with its fit data",
   "@createChooserPostMetaDesigner": {
     "description": "M-11 create chooser (canvas 548:2725): the ➕ tab's two-option sheet. Non-designers route Post-an-outfit to C13 become-a-designer; designers see the fit-data subtitle and route to the C15 composer."
@@ -791,6 +793,11 @@
   "discoverLooksForYou": "Looks for You",
   "discoverLooksTitle": "Looks",
   "discoverDesignersTitle": "Designers",
+  "discoverNearYouTitle": "Designers Near You",
+  "discoverEventsRow": "Events",
+  "discoverEventsMeta": "Shows, launches and pop-ups, or host your own",
+  "discoverFashionWeeksRow": "Fashion Weeks",
+  "discoverFashionWeeksMeta": "Weeks, shows and events by city",
   "discoverReelsTitle": "Reels",
   "discoverLiveTitle": "Runways and Events",
   "discoverEmptyTitle": "No results found",
@@ -1178,9 +1185,6 @@
       }
     }
   },
-  "disputeEvidenceLabel": "Evidence (Photos)",
-  "disputeEvidenceDrop": "Drag photos here or browse",
-  "disputeEvidenceMeta": "Up to 10 photos · JPEG/PNG/WebP · 10 MB each",
   "disputeSubmit": "Open Dispute",
   "disputeFooter": "Payout is frozen while we review. For size disputes, the measurement snapshot from this order is attached automatically.",
   "disputeReasonNotReceived": "Never arrived",
@@ -2290,10 +2294,6 @@
   "@chatActionsTitle": {
     "description": "Message actions sheet title."
   },
-  "chatActionReply": "Reply",
-  "@chatActionReply": {
-    "description": "Message action."
-  },
   "chatActionCopy": "Copy",
   "@chatActionCopy": {
     "description": "Message action."
@@ -2431,10 +2431,6 @@
   "chatMuteAction": "Delete Conversation",
   "@chatMuteAction": {
     "description": "Chat more menu: delete the conversation."
-  },
-  "chatPhotosLater": "Photos in chats are coming in a later update.",
-  "@chatPhotosLater": {
-    "description": "Shown when the composer camera is tapped; image messages are not built yet."
   },
   "reelsCommentsTitle": "Comments",
   "@reelsCommentsTitle": {

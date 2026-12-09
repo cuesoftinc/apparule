@@ -100,6 +100,9 @@ type Services struct {
 	// every part is on (tests, fakes), and app.New always sets it.
 	Capabilities *capability.Report
 
+	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
+	Cueprise CuepriseClient
+
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).
 	pace sendPace

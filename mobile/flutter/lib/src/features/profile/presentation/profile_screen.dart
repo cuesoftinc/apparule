@@ -45,7 +45,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     // A tab the deployment does not run falls back to Looks.
-    final tab = ref.watch(profileTabsProvider).contains(_tab)
+    final tab =
+        ref
+            .watch(
+              profileTabsForProvider(
+                ref.watch(profileViewModelProvider).value?.profile.username ??
+                    '',
+              ),
+            )
+            .contains(_tab)
         ? _tab
         : ProfileTab.looks;
     final l10n = context.l10n;
@@ -76,8 +84,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(AppIcons.chevronDown, size: 16, color: colors.textPrimary),
               ],
             ),
       trailing: ProfileMoreButton(
@@ -197,7 +203,7 @@ class _OwnBody extends ConsumerWidget {
           child: ProfileTabs(
             selected: tab,
             onSelect: onTab,
-            tabs: ref.watch(profileTabsProvider),
+            tabs: ref.watch(profileTabsForProvider(profile.username)),
           ),
         ),
         ProfileTabSliver(
@@ -250,7 +256,9 @@ class _OwnPanes extends ConsumerWidget {
       tabs: ProfileTabs(
         selected: tab,
         onSelect: onTab,
-        tabs: ref.watch(profileTabsProvider),
+        tabs: ref.watch(
+          profileTabsForProvider(own?.profile.username ?? ''),
+        ),
       ),
       grid: own == null
           ? null
