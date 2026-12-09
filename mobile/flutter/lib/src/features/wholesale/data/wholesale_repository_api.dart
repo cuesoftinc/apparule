@@ -67,6 +67,38 @@ class WholesaleRepositoryApi implements WholesaleRepository {
   });
 
   @override
+  Future<List<WholesaleLook>> myLooks() => mapApiErrors(() async {
+    final body = await _body(_dio.get<Object?>('/api/v1/me/wholesale'));
+    return <WholesaleLook>[
+      for (final json in body['looks'] as List<dynamic>? ?? const <Object?>[])
+        if (json is Map<String, dynamic>) WholesaleLook.fromJson(json),
+    ];
+  });
+
+  @override
+  Future<void> saveLook(
+    String postId, {
+    required int priceMinor,
+    required String currency,
+    required int minUnits,
+  }) => mapApiErrors(
+    () async => _dio.put<Object?>(
+      '/api/v1/me/wholesale/looks/$postId',
+      data: <String, Object?>{
+        'price_minor': priceMinor,
+        'currency': currency,
+        'min_units': minUnits,
+        'visible': true,
+      },
+    ),
+  );
+
+  @override
+  Future<void> removeLook(String postId) => mapApiErrors(
+    () async => _dio.delete<Object?>('/api/v1/me/wholesale/looks/$postId'),
+  );
+
+  @override
   Future<WholesaleTerms> saveTerms(WholesaleTerms terms) =>
       mapApiErrors(() async {
         return WholesaleTerms.fromJson(

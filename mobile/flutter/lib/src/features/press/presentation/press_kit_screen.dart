@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
@@ -211,6 +212,24 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
     }
   }
 
+  Future<void> _addImage() async {
+    final kitId = widget.kit.id;
+    if (kitId == null) return;
+    final picked = await ref
+        .read(mediaPickerServiceProvider)
+        .pickImages(limit: 1);
+    if (picked.isEmpty || !mounted) return;
+    PressKitImage? added;
+    final ok = await runAction(context, () async {
+      added = await ref
+          .read(pressRepositoryProvider)
+          .addKitImage(kitId, picked.first.url);
+    }, failureText: context.l10n.pressKitImageFailed);
+    if (ok && added != null && mounted) {
+      setState(() => _images = <PressKitImage>[..._images, added!]);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -269,6 +288,13 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
               onPressed: () => unawaited(_remove(image)),
               detail: l10n.pressKitRemoveImage,
             ),
+        AppFlatRow(
+          icon: AppIcons.image,
+          title: l10n.pressKitAddImage,
+          onPressed: widget.kit.id == null || _saving
+              ? null
+              : () => unawaited(_addImage()),
+        ),
         const SizedBox(height: AppSpaceTokens.s16),
         Button(
           label: l10n.pressSave,

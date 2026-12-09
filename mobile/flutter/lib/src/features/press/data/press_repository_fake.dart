@@ -170,6 +170,7 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
         email: draft.contactEmail,
         phone: draft.contactPhone,
       ),
+      images: _kits[key]?.images ?? const <PressKitImage>[],
       canEdit: true,
     );
     return _kits[key] = kit;
@@ -190,6 +191,46 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
   @override
   Future<void> removeKitImage(String kitId, String imageId) async {
     maybeFailNext();
+    for (final entry in _kits.entries.toList()) {
+      if (entry.value.id != kitId) continue;
+      _kits[entry.key] = PressKit(
+        id: entry.value.id,
+        published: entry.value.published,
+        bio: entry.value.bio,
+        contact: entry.value.contact,
+        canEdit: entry.value.canEdit,
+        images: <PressKitImage>[
+          for (final i in entry.value.images)
+            if (i.id != imageId) i,
+        ],
+      );
+    }
+  }
+
+  @override
+  Future<PressKitImage> addKitImage(
+    String kitId,
+    String path, {
+    String caption = '',
+  }) async {
+    maybeFailNext();
+    final image = PressKitImage(
+      id: 'img-${_kits.length}-${path.hashCode}',
+      caption: caption,
+      url: path,
+    );
+    for (final entry in _kits.entries.toList()) {
+      if (entry.value.id != kitId) continue;
+      _kits[entry.key] = PressKit(
+        id: entry.value.id,
+        published: entry.value.published,
+        bio: entry.value.bio,
+        contact: entry.value.contact,
+        canEdit: entry.value.canEdit,
+        images: <PressKitImage>[...entry.value.images, image],
+      );
+    }
+    return image;
   }
 
   @override

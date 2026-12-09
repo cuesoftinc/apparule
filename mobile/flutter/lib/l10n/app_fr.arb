@@ -2021,5 +2021,14 @@
   "copy070": "Votre profil",
   "copy071": "Impossible de charger la boutique",
   "copy072": "Tenue",
-  "copy073": "Nous n’avons pas pu charger les commentaires"
+  "copy073": "Nous n’avons pas pu charger les commentaires",
+  "pressKitAddImage": "Ajouter une image",
+  "pressKitImageFailed": "Impossible d’ajouter l’image — réessayez.",
+  "wholesaleMyLooks": "Vos looks",
+  "wholesaleLookPrice": "Prix par pièce",
+  "wholesaleLookCurrency": "Code de la devise",
+  "wholesaleLookMinUnits": "Quantité minimale",
+  "wholesaleLookRemove": "Retirer le prix",
+  "wholesaleLookInvalid": "Saisissez un prix, un code de devise à trois lettres et au moins une pièce",
+  "wholesaleLookSaveFailed": "Impossible de mettre à jour le prix — réessayez."
 }

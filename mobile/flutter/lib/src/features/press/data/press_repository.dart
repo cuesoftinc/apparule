@@ -42,6 +42,13 @@ abstract class PressRepository {
 
   Future<void> removeKitImage(String kitId, String imageId);
 
+  /// Uploads the picture at [path] and approves it for press use.
+  Future<PressKitImage> addKitImage(
+    String kitId,
+    String path, {
+    String caption = '',
+  });
+
   /// Replays still held for verified press.
   Future<List<PressReplay>> replays();
 }

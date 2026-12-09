@@ -2021,5 +2021,14 @@
   "copy070": "ملفك الشخصي",
   "copy071": "تعذّر تحميل المتجر",
   "copy072": "إطلالة",
-  "copy073": "لم نتمكن من تحميل التعليقات"
+  "copy073": "لم نتمكن من تحميل التعليقات",
+  "pressKitAddImage": "إضافة صورة",
+  "pressKitImageFailed": "تعذّرت إضافة الصورة — حاول مرة أخرى.",
+  "wholesaleMyLooks": "إطلالاتك",
+  "wholesaleLookPrice": "السعر للقطعة",
+  "wholesaleLookCurrency": "رمز العملة",
+  "wholesaleLookMinUnits": "الحد الأدنى للقطع",
+  "wholesaleLookRemove": "إزالة السعر",
+  "wholesaleLookInvalid": "أدخل سعرًا ورمز عملة من ثلاثة أحرف وقطعة واحدة على الأقل",
+  "wholesaleLookSaveFailed": "تعذّر تحديث السعر — حاول مرة أخرى."
 }

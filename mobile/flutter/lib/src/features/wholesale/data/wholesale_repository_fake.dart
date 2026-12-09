@@ -95,6 +95,51 @@ class WholesaleRepositoryFake with FailNextSeam implements WholesaleRepository {
     return _terms = terms;
   }
 
+  final Map<String, WholesaleLook> _myLooks = <String, WholesaleLook>{
+    'look-1': const WholesaleLook(
+      postId: 'look-1',
+      caption: 'Ivory mermaid gown',
+      currency: 'NGN',
+      minUnits: 3,
+    ),
+  };
+
+  @override
+  Future<List<WholesaleLook>> myLooks() async => <WholesaleLook>[
+    ..._myLooks.values,
+  ];
+
+  @override
+  Future<void> saveLook(
+    String postId, {
+    required int priceMinor,
+    required String currency,
+    required int minUnits,
+  }) async {
+    maybeFailNext();
+    final old = _myLooks[postId];
+    _myLooks[postId] = WholesaleLook(
+      postId: postId,
+      caption: old?.caption ?? '',
+      currency: currency,
+      minUnits: minUnits,
+      priceMinor: priceMinor,
+    );
+  }
+
+  @override
+  Future<void> removeLook(String postId) async {
+    maybeFailNext();
+    final old = _myLooks[postId];
+    if (old == null) return;
+    _myLooks[postId] = WholesaleLook(
+      postId: postId,
+      caption: old.caption,
+      currency: old.currency,
+      minUnits: old.minUnits,
+    );
+  }
+
   @override
   Future<WholesaleCollection> collection(String username) async {
     if (_profile == null) {

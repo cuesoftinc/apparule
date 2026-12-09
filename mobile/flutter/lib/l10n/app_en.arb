@@ -4847,5 +4847,14 @@
   "copy070": "Your Profile",
   "copy071": "Couldn’t load the Shop",
   "copy072": "Look",
-  "copy073": "We could not load the comments"
+  "copy073": "We could not load the comments",
+  "pressKitAddImage": "Add Image",
+  "pressKitImageFailed": "Couldn’t add the image — try again.",
+  "wholesaleMyLooks": "Your Looks",
+  "wholesaleLookPrice": "Price per Piece",
+  "wholesaleLookCurrency": "Currency Code",
+  "wholesaleLookMinUnits": "Minimum Pieces",
+  "wholesaleLookRemove": "Remove Price",
+  "wholesaleLookInvalid": "Enter a price, a three-letter currency code and at least one piece",
+  "wholesaleLookSaveFailed": "Couldn’t update the price — try again."
 }

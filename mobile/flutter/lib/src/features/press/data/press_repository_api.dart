@@ -2,13 +2,16 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real press calls over `/api/v1`.
 class PressRepositoryApi implements PressRepository {
-  PressRepositoryApi({required this._dio});
+  PressRepositoryApi({required this._dio, MediaUploader? uploader})
+    : _uploader = uploader ?? MediaUploader(_dio);
 
   final Dio _dio;
+  final MediaUploader _uploader;
 
   Future<Map<String, dynamic>> _body(Future<Response<Object?>> call) async {
     final response = await call;
@@ -162,6 +165,29 @@ class PressRepositoryApi implements PressRepository {
     () async =>
         _dio.delete<Object?>('/api/v1/press-kits/$kitId/images/$imageId'),
   );
+
+  @override
+  Future<PressKitImage> addKitImage(
+    String kitId,
+    String path, {
+    String caption = '',
+  }) => mapApiErrors(() async {
+    final mediaId = await _uploader.upload(
+      UploadSource(path),
+      kind: 'event_cover',
+    );
+    final json = await _body(
+      _dio.post<Object?>(
+        '/api/v1/press-kits/$kitId/images',
+        data: <String, Object?>{'media_id': mediaId, 'caption': caption},
+      ),
+    );
+    return PressKitImage(
+      id: json['id'] as String,
+      caption: json['caption'] as String? ?? '',
+      url: json['url'] as String?,
+    );
+  });
 
   @override
   Future<List<PressReplay>> replays() => mapApiErrors(

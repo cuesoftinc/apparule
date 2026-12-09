@@ -2021,5 +2021,14 @@
   "copy070": "Wasifu wako",
   "copy071": "Imeshindwa kupakia Duka",
   "copy072": "Vazi",
-  "copy073": "Hatukuweza kupakia maoni"
+  "copy073": "Hatukuweza kupakia maoni",
+  "pressKitAddImage": "Ongeza picha",
+  "pressKitImageFailed": "Imeshindwa kuongeza picha — jaribu tena.",
+  "wholesaleMyLooks": "Mavazi yako",
+  "wholesaleLookPrice": "Bei kwa kipande",
+  "wholesaleLookCurrency": "Msimbo wa sarafu",
+  "wholesaleLookMinUnits": "Vipande vya chini",
+  "wholesaleLookRemove": "Ondoa bei",
+  "wholesaleLookInvalid": "Weka bei, msimbo wa sarafu wa herufi tatu na angalau kipande kimoja",
+  "wholesaleLookSaveFailed": "Imeshindwa kusasisha bei — jaribu tena."
 }

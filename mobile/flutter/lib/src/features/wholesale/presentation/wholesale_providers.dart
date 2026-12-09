@@ -31,3 +31,8 @@ final FutureProviderFamily<Inquiry, String> inquiryProvider = FutureProvider
     .family<Inquiry, String>(
       (ref, id) => ref.watch(wholesaleRepositoryProvider).inquiry(id),
     );
+
+final FutureProvider<List<WholesaleLook>> myWholesaleLooksProvider =
+    FutureProvider.autoDispose<List<WholesaleLook>>(
+      (ref) => ref.watch(wholesaleRepositoryProvider).myLooks(),
+    );

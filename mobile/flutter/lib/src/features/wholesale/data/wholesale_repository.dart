@@ -24,6 +24,20 @@ abstract class WholesaleRepository {
 
   Future<WholesaleTerms> saveTerms(WholesaleTerms terms);
 
+  /// The designer's own looks with the wholesale price on each, if any.
+  Future<List<WholesaleLook>> myLooks();
+
+  /// Prices one look for buyers.
+  Future<void> saveLook(
+    String postId, {
+    required int priceMinor,
+    required String currency,
+    required int minUnits,
+  });
+
+  /// Takes a look out of the wholesale collection.
+  Future<void> removeLook(String postId);
+
   /// A designer's collection as a buyer sees it; prices are held back until
   /// the buyer is verified.
   Future<WholesaleCollection> collection(String username);

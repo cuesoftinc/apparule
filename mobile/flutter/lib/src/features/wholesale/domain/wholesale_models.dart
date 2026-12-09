@@ -102,6 +102,7 @@ class WholesaleLook {
     required this.minUnits,
     this.priceMinor,
     this.imageUrl,
+    this.visible = true,
   });
 
   factory WholesaleLook.fromJson(Map<String, dynamic> json) => WholesaleLook(
@@ -111,6 +112,7 @@ class WholesaleLook {
     minUnits: (json['min_units'] as num?)?.toInt() ?? 1,
     priceMinor: (json['price_minor'] as num?)?.toInt(),
     imageUrl: json['image_url'] as String?,
+    visible: json['visible'] as bool? ?? true,
   );
 
   final String postId;
@@ -119,6 +121,7 @@ class WholesaleLook {
   final int minUnits;
   final int? priceMinor;
   final String? imageUrl;
+  final bool visible;
 }
 
 /// The buyer's view of a designer's collection.
