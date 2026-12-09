@@ -1,4 +1,4 @@
-"""/health (the process is up) and /ready (the consumer is running), on a thread: the work arrives over Kafka, nothing else is served."""
+"""/health (the process is up) and /ready (the consumer is running), on a thread: the work arrives over Kafka. With a `fit` callable it also serves POST /v1/fit."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def make_handler(ready: Callable[[], bool]):
+def make_handler(ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None):
     class Health(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802
             if self.path == "/health":
@@ -18,6 +18,21 @@ def make_handler(ready: Callable[[], bool]):
                 self._send(200 if ok else 503, {"status": "ready" if ok else "not_ready"})
             else:
                 self._send(404, {})
+
+        def do_POST(self):  # noqa: N802
+            if self.path != "/v1/fit" or fit is None:
+                return self._send(404, {})
+            try:
+                req = json.loads(self.rfile.read(min(int(self.headers.get("content-length", 0)), 1 << 16)))
+                if not isinstance(req, dict):
+                    raise ValueError
+            except ValueError:
+                return self._send(400, {"status": "failed", "reason": "bad json"})
+            try:
+                code, body = fit(req)
+            except Exception:  # noqa: BLE001  the caller treats any non-answer as unavailable and asks again
+                return self._send(503, {"status": "failed", "reason": "unavailable"})
+            self._send(code, body)
 
         def _send(self, code: int, body: dict) -> None:
             payload = json.dumps(body).encode()
@@ -33,8 +48,8 @@ def make_handler(ready: Callable[[], bool]):
     return Health
 
 
-def serve(port: int, ready: Callable[[], bool]) -> ThreadingHTTPServer:
+def serve(port: int, ready: Callable[[], bool], fit: Callable[[dict], tuple[int, dict]] | None = None) -> ThreadingHTTPServer:
     """Starts the server on a daemon thread; `port` 0 picks a free one (read it from `server_address`)."""
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready))  # noqa: S104
+    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit))  # noqa: S104
     threading.Thread(target=server.serve_forever, name="health", daemon=True).start()
     return server

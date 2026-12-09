@@ -15,7 +15,7 @@ import pytest
 
 from worker import health
 from worker.config import Config, ConfigError, DrapeConfig
-from worker.drape import BODIES, SSH, TOOLS, DrapeStage
+from worker.drape import BODIES, SSH, TOOLS, DrapeStage, LocalDrapeStage
 from worker.results import UNKNOWN_REASON, failed_result, looks_transient, plain_reason
 from worker.runner import Runner, StageError
 from worker.store import LocalStore
@@ -101,6 +101,28 @@ def test_the_fetch_brings_the_npz_back_to_the_given_path():
 def test_the_drape_stage_needs_a_host():
     with pytest.raises(ConfigError, match="DRAPE_HOST"):
         DrapeStage(DrapeConfig(), Runner())
+
+
+def test_the_local_stage_drapes_on_this_machine_without_ssh_or_a_host_to_clean(tmp_path):
+    class Spy(Runner):
+        def __init__(self):
+            super().__init__()
+            self.commands = []
+
+        def run(self, argv, what, limit, env=None):
+            self.commands.append((what, argv))
+            return ""
+
+    spy = Spy()
+    local = LocalDrapeStage(DrapeConfig(steps=300, drape_timeout=900, box_python="py", timeout_bin="timeout"), spy, tmp_path)
+    result = tmp_path / "sim" / "n.npz"
+    local.simulate("n", "f_avg", result)
+    assert spy.commands == [
+        ("The cloth drape", ["timeout", "900", "py", str(TOOLS / "drape_warp.py"), str(tmp_path / "box"), "n", str(tmp_path / "root"), "anny_f_avg", str(result), "--steps", "300"])
+    ]
+    local._tidy("n", tmp_path / "d.json", result)
+    assert len(spy.commands) == 1
+    assert not any(a in ("ssh", "rsync") for _, argv in spy.commands for a in argv)
 
 
 def test_read_drape_takes_the_last_frame_and_the_sim_body(tmp_path):

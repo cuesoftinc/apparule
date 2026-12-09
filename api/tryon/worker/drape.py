@@ -11,6 +11,7 @@ import os
 import shlex
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from .config import ConfigError, DrapeConfig
@@ -97,25 +98,53 @@ class DrapeStage:
             run(self.box_command(name, body, design), "The pattern and box mesh", self.cfg.box_timeout, self.box_env())
             if not (self._root / "box" / name).is_dir():
                 raise StageError("The pattern and box mesh produced nothing")
-            for command in self.upload_commands(name):
-                run(command, "Sending the garment to the drape host", self.cfg.ssh_timeout)
-            run(self.drape_command(name, body), "The cloth drape", self.cfg.drape_timeout)
-            run(self.fetch_command(name, result), "Fetching the drape", self.cfg.ssh_timeout)
+            self.simulate(name, body, result)
             cloth_v, cloth_f, body_v, body_f = read_drape(result)
         finally:
             self._tidy(name, design, result)
         self.last_body = (body_v, body_f)
         return cloth_v, cloth_f, body_v
 
+    def simulate(self, name: str, body: str, result: Path) -> None:
+        """The cloth drape on the GPU host: the box mesh and the script go over, the sim comes back."""
+        run = self._runner.run
+        for command in self.upload_commands(name):
+            run(command, "Sending the garment to the drape host", self.cfg.ssh_timeout)
+        run(self.drape_command(name, body), "The cloth drape", self.cfg.drape_timeout)
+        run(self.fetch_command(name, result), "Fetching the drape", self.cfg.ssh_timeout)
+
     def _tidy(self, name: str, design: Path, result: Path) -> None:
         design.unlink(missing_ok=True)
         result.unlink(missing_ok=True)
         for sub in ("box", "patterns"):
             shutil.rmtree(self._root / sub / name, ignore_errors=True)
+        self._tidy_host(name)
+
+    def _tidy_host(self, name: str) -> None:
         try:  # the host's copies are only scratch; a failure here costs disk, never the job
             self._runner.run(self.cleanup_command(name), "Cleaning the drape host", self.cfg.ssh_timeout)
         except StageError:
             pass
+
+
+class LocalDrapeStage(DrapeStage):
+    """The same stage on the machine it runs on, which has the GPU (the Cloud Run drape job): no ssh, no copies, nothing to clean on a host."""
+
+    def __init__(self, cfg: DrapeConfig, runner: Runner, work: Path | None = None):
+        super().__init__(replace(cfg, host="local"), runner, work)
+
+    def local_drape_command(self, name: str, body: str, result: Path) -> list[str]:
+        cfg = self.cfg
+        python = cfg.box_python or sys.executable
+        body_root = cfg.remote_body_root or str(self._root / "root")
+        script = str(TOOLS / "drape_warp.py")
+        return [cfg.timeout_bin, str(int(cfg.drape_timeout)), python, script, str(self._root / "box"), name, body_root, f"anny_{body}", str(result), "--steps", str(cfg.steps)]
+
+    def simulate(self, name: str, body: str, result: Path) -> None:
+        self._runner.run(self.local_drape_command(name, body, result), "The cloth drape", self.cfg.drape_timeout, self.box_env())
+
+    def _tidy_host(self, name: str) -> None:
+        return None
 
 
 def read_drape(path: Path):

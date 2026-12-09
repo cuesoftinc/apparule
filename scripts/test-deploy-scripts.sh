@@ -63,10 +63,11 @@ cat >"$work/bin/sleep" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STATE/sleep.calls"
 STUB
-# gcloud: run services describe exits and prints "<status>|<message>" from $STATE/describe.
+# gcloud: run services describe (or run jobs describe) exits and prints "<status>|<message>" from $STATE/describe.
 cat >"$work/bin/gcloud" <<'STUB'
 #!/usr/bin/env bash
-[ "$1 $2 $3" = "run services describe" ] || exit 2
+[ "$1 $2 $3" = "run services describe" ] || [ "$1 $2 $3" = "run jobs describe" ] || exit 2
+echo "$*" >>"$STATE/describe.calls"
 line=$(cat "$STATE/describe")
 echo "${line#*|}" >&2
 exit "${line%%|*}"
@@ -151,6 +152,17 @@ expect "exists: no tested digest skips the service" 0 $s 0 "$(count cmd.calls)" 
 fresh; echo '0|' >"$STATE/describe"; printf '1|ERROR: PERMISSION_DENIED\n' >"$STATE/script"; run_exists "$AR/apparule-api-media@$D1"; s=$?
 expect "exists: a failed deploy fails the release and is not listed" 1 $s 1 "$(count cmd.calls)" "PERMISSION_DENIED"
 [ ! -s "$STATE/deployed" ] || { failed=$((failed + 1)); echo "FAIL exists: a failed deploy is listed"; }
+
+run_job() { env PATH="$work/bin:$PATH" REGION=us-central1 DEPLOY_KIND=jobs "$exists" apparule-tryon-drape "$1" fakecmd run jobs update >"$STATE/out" 2>&1; }
+fresh; echo '0|' >"$STATE/describe"; printf '0|Done.\n' >"$STATE/script"; run_job "$AR/apparule-api-tryon@$D1"; s=$?
+expect "exists: a declared job is deployed and needs no list" 0 $s 1 "$(count cmd.calls)" "Done."
+grep -qx "run jobs describe apparule-tryon-drape --region us-central1 --format value(metadata.name)" "$STATE/describe.calls" || { failed=$((failed + 1)); echo "FAIL exists: a job is looked up as a job"; }
+
+fresh; echo '1|ERROR: (gcloud.run.jobs.describe) Cannot find job [apparule-tryon-drape]' >"$STATE/describe"; run_job "$AR/apparule-api-tryon@$D1"; s=$?
+expect "exists: a job the stack has not created is skipped" 0 $s 0 "$(count cmd.calls)" "not declared in this project yet"
+
+fresh; echo '0|' >"$STATE/describe"; env PATH="$work/bin:$PATH" REGION=us-central1 DEPLOY_KIND=pods "$exists" j "$AR/apparule-api-tryon@$D1" fakecmd >"$STATE/out" 2>&1; s=$?
+expect "exists: an unknown kind is refused" 2 $s 0 "$(count cmd.calls)" "DEPLOY_KIND must be"
 
 total=$((passed + failed))
 echo "ran $total deploy-script cases, $failed failed"

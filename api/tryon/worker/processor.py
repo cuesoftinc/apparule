@@ -57,9 +57,17 @@ class GarmentProcessor:
         return result
 
 
-def build(config: Config) -> GarmentProcessor:
+def build(config: Config):
+    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); otherwise the GPU host over ssh."""
     if not config.drape.garmentcode_dir:
         raise ConfigError("GARMENTCODE_DIR is required")
-    runner = Runner()
     reader = DesignReader(anthropic_vision(config.vision), load_schema(config.drape.garmentcode_dir))
+    if config.jobs.drape:
+        from .blobs import open_blobs
+        from .cloudrun import RunJobs
+        from .remote import RemoteGarments
+
+        blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
+        return RemoteGarments(blobs, RunJobs(config.jobs.project, config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout)
+    runner = Runner()
     return GarmentProcessor(reader, DrapeStage(config.drape, runner), runner)

@@ -1,4 +1,6 @@
-"""`python -m worker`: consumes apparule.tryon.garment_requested and answers apparule.tryon.garment_result. Config is the environment (see worker/config.py)."""
+"""`python -m worker`: consumes apparule.tryon.render_requested (always) and garment_requested (with a drape job or a GPU host) and answers their results.
+
+The heavy steps run in Cloud Run jobs (TRYON_DRAPE_JOB, TRYON_BODY_JOB, worker/remote.py); the picture is rendered here and only here. Config: worker/config.py."""
 
 from __future__ import annotations
 
@@ -7,12 +9,15 @@ import logging
 import signal
 
 from . import health, logs, processor
+from .blobs import open_blobs
+from .cloudrun import RunJobs
 from .config import Config, ConfigError
 from .contract import Contract
 from .dispatcher import Dispatcher
 from .envelope import EnvelopeProducer
 from .handler import GarmentHandler
 from .kafka_io import Consumer, KafkaSender
+from .remote import FitFront, RemoteBody
 from .render_handler import RenderHandler, make_provider
 from .store import from_config
 from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
@@ -24,10 +29,10 @@ def _base(config: Config) -> dict:
     return {"base_clothing_dir": config.base_clothing_dir} if config.base_clothing_dir else {}
 
 
-def handlers_for(config: Config, store, producer, renders) -> tuple[dict, processor.GarmentProcessor | None]:
-    """Renders always; garments only when GARMENTCODE_DIR is set (the GPU host); without it garment_requested is skipped."""
+def handlers_for(config: Config, store, producer, renders) -> tuple[dict, object | None]:
+    """Renders always; garments only with a drape (TRYON_DRAPE_JOB, or GARMENTCODE_DIR for the GPU host); without one garment_requested is skipped."""
     handlers = {RENDER_REQUESTED: renders}
-    if not config.drape.garmentcode_dir:
+    if not (config.drape.garmentcode_dir or config.jobs.drape):
         return handlers, None
     garments = processor.build(config)
     handlers[GARMENT_REQUESTED] = GarmentHandler(
@@ -48,11 +53,19 @@ async def run(config: Config) -> None:
     store = from_config(config)
     sender = KafkaSender(config)
     producer = EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic)
-    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **_base(config))
+    blobs, jobs = (None, None)
+    if config.jobs.drape or config.jobs.body:
+        blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
+        jobs = RunJobs(config.jobs.project, config.jobs.region)
+    person = {"person_body": RemoteBody(blobs, jobs, config.storage_prefix, config.jobs.body, config.jobs.body_timeout)} if config.jobs.body else {}
+    renders = RenderHandler(
+        store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **person, **_base(config)
+    )
     handlers, garments = handlers_for(config, store, producer, renders)
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     consumer = Consumer(config, dispatcher)
-    server = health.serve(config.port, lambda: consumer.running)
+    fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
+    server = health.serve(config.port, lambda: consumer.running, fit)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):

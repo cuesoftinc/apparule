@@ -216,6 +216,15 @@ jobs:
       - name: Deploy api-tryon
         run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
+      # The tryon image is also the image of the two Cloud Run jobs the worker starts; each is rolled to the same digest once the stack declares it.
+      - name: Deploy api-tryon jobs
+        env:
+          DEPLOY_KIND: jobs
+        run: |
+          for job in apparule-tryon-drape apparule-tryon-body; do
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+          done
+
       # The common image's /app/liveprovider; the command is set here because the stack's first revision is Google's hello image.
       - name: Deploy api-live-provider
         run: .github/scripts/deploy-if-exists.sh apparule-api-live-provider "$LIVE_PROVIDER" gcloud run services update apparule-api-live-provider --project "$PROJECT" --region "$REGION" --image "$LIVE_PROVIDER" --command /app/liveprovider --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
