@@ -20,6 +20,7 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
@@ -76,9 +77,14 @@ class _LookSheetState extends ConsumerState<LookSheet> {
 
   /// Request This Look needs only the post's id, so it opens the request
   /// flow whether or not the post itself has loaded.
-  void _request() => _go(
-    () =>
-        unawaited(RequestRoute(postId: widget.postId).push<void>(widget.outer)),
+  void _request() => whenMeasured(
+    widget.outer,
+    ref,
+    () => _go(
+      () => unawaited(
+        RequestRoute(postId: widget.postId).push<void>(widget.outer),
+      ),
+    ),
   );
 
   /// Message Designer (C80): the card closes and the chat with the look's
@@ -262,11 +268,15 @@ class _LookSheetState extends ConsumerState<LookSheet> {
             if (tryable)
               action(
                 l10n.tryOnTitle,
-                () => _go(
-                  () => unawaited(
-                    Navigator.of(widget.outer).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TryOnScreen(postId: post.id),
+                () => whenMeasured(
+                  widget.outer,
+                  ref,
+                  () => _go(
+                    () => unawaited(
+                      Navigator.of(widget.outer).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TryOnScreen(postId: post.id),
+                        ),
                       ),
                     ),
                   ),

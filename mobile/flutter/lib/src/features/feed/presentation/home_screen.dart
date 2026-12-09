@@ -36,6 +36,7 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -153,11 +154,17 @@ class _HomeList extends ConsumerWidget {
         )
         .toList();
 
-    Widget trayWidget(StoryTrayState state) => StoryTray(
-      items: items,
-      state: state,
-      emptyHint: l10n.homeStoriesEmptyHint,
-      onOpen: (item) => _openStory(context, tray, item),
+    Widget trayWidget(StoryTrayState state) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        StoryTray(
+          items: items,
+          state: state,
+          emptyHint: l10n.homeStoriesEmptyHint,
+          onOpen: (item) => _openStory(context, tray, item),
+        ),
+        const MeasureNudge(),
+      ],
     );
 
     if (!context.windowClass.isCompact) {

@@ -19,6 +19,7 @@ List<RouteBase> get $appRoutes => [
   $captureGuideRoute,
   $manualEntryRoute,
   $vaultRoute,
+  $measureRoute,
   $earningsRoute,
   $postDetailRoute,
   $composerRoute,
@@ -576,6 +577,32 @@ mixin $VaultRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/vault');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $measureRoute => GoRouteData.$route(
+  path: '/measure',
+  hasOverriddenOnExit: false,
+  factory: $MeasureRoute._fromState,
+);
+
+mixin $MeasureRoute on GoRouteData {
+  static MeasureRoute _fromState(GoRouterState state) => const MeasureRoute();
+
+  @override
+  String get location => GoRouteData.$location('/measure');
 
   @override
   void go(BuildContext context) => context.go(location);

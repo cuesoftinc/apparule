@@ -633,28 +633,14 @@
   "@measureLessAccurate": {
     "description": "R38: shown on a scan result that was measured without a weight."
   },
-  "measureAddWeightHint": "Add your weight next time you measure for closer girths.",
   "measureTabTitle": "Measure",
   "@measureTabTitle": {
     "description": "R13: the Measure tab's header title and its bar label."
   },
   "measureTabMeasureAgain": "Measure Again",
   "measureTabHistoryTitle": "History",
-  "measureTabBodyTitle": "Your 3D Body",
-  "measureTabEmptyTitle": "Measure Yourself",
-  "measureTabEmptyBody": "Two photos and your height give you a set of measurements that fit every look you try on or order.",
-  "measureTabMeasureNow": "Measure Now",
-  "measureTabSessionTitle": "{date}",
-  "@measureTabSessionTitle": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "measureNudgeMessage": "Measure once and every look can be made to fit you.",
   "measureNudgeAction": "Measure Now",
-  "measureNudgeDismiss": "Dismiss",
   "vaultHeading": "Your Measurements",
   "vaultHistory": "History",
   "vaultEyebrowToday": "Measured Today",

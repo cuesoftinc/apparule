@@ -26,6 +26,7 @@ import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,8 +174,12 @@ class _PostDetailBody extends ConsumerWidget {
           PostFeedCard(
             post: post,
             ring: storyRingOf(post.designer.username, tray),
-            onRequest: () =>
-                unawaited(RequestRoute(postId: post.id).push<void>(context)),
+            onRequest: () => whenMeasured(
+              context,
+              ref,
+              () =>
+                  unawaited(RequestRoute(postId: post.id).push<void>(context)),
+            ),
             onAuthorBlocked: () => leaveScreen(context),
           ),
         ],
@@ -318,8 +323,12 @@ class _PostPanes extends ConsumerWidget {
               post: post,
               ring: ring,
               part: FeedPostPart.details,
-              onRequest: () => unawaited(
-                RequestRoute(postId: post.id).push<void>(context),
+              onRequest: () => whenMeasured(
+                context,
+                ref,
+                () => unawaited(
+                  RequestRoute(postId: post.id).push<void>(context),
+                ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
             ),
@@ -425,8 +434,12 @@ class _PostPanes extends ConsumerWidget {
               post: post,
               ring: ring,
               part: FeedPostPart.details,
-              onRequest: () => unawaited(
-                RequestRoute(postId: post.id).push<void>(context),
+              onRequest: () => whenMeasured(
+                context,
+                ref,
+                () => unawaited(
+                  RequestRoute(postId: post.id).push<void>(context),
+                ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
             ),

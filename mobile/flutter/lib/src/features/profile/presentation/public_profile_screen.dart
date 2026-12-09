@@ -16,6 +16,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -112,9 +113,15 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   ProfileMenuEntry(
                     AppIcons.tryOn,
                     l10n.profileRequestOutfit,
-                    () => RequestRoute(
-                      postId: state.value!.posts.first.id,
-                    ).push<void>(context),
+                    () => whenMeasured(
+                      context,
+                      ref,
+                      () => unawaited(
+                        RequestRoute(
+                          postId: state.value!.posts.first.id,
+                        ).push<void>(context),
+                      ),
+                    ),
                   ),
                 if (!profile.viewerIsSelf) ...<ProfileMenuEntry>[
                   ProfileMenuEntry(

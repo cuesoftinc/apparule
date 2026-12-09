@@ -44,6 +44,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
@@ -77,7 +78,7 @@ class CaptureScreen extends ConsumerWidget {
     ref.listen(captureViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
         // Save landed → the vault lists it (C7).
-        const VaultRoute().go(context);
+        goAfterSave(context, ref);
       }
       if (next.step == CaptureStep.qcFail &&
           previous?.step != CaptureStep.qcFail) {

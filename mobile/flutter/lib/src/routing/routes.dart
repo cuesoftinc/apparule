@@ -40,6 +40,7 @@ import 'package:apparule/src/features/measurements/presentation/capture_screen.d
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
@@ -360,6 +361,17 @@ class VaultRoute extends GoRouteData with $VaultRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const VaultScreen();
+}
+
+/// R6 and R13 — the Measure tab. A top-level route so the tab bar can mount
+/// it as the centre branch; the bar and shell are another lane's.
+@TypedGoRoute<MeasureRoute>(path: '/measure')
+class MeasureRoute extends GoRouteData with $MeasureRoute {
+  const MeasureRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MeasureTabScreen();
 }
 
 /// C14 — payout push notifications deep-link here (pages.md Part C).
