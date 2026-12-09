@@ -61,7 +61,8 @@ function dayLabel(day: string): string {
 }
 
 /** The cover picker: the tile shape at every width, 280 px at most. */
-const COVER_PICKER = `${TILE_ASPECT} relative w-full max-w-[280px] overflow-hidden rounded-2xl bg-raised`;
+const COVER_SHAPE = `${TILE_ASPECT} relative w-full max-w-[280px] overflow-hidden rounded-2xl`;
+const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
 function FormSkeleton() {
@@ -74,7 +75,7 @@ function FormSkeleton() {
       <span className="sr-only">Publishing your event</span>
       <div data-form-row="picture" className="mt-6 md:mt-0">
         <SkeletonBlock
-          className={clsx(COVER_PICKER, "border border-transparent")}
+          className={clsx(COVER_SHAPE, "border border-transparent")}
         />
       </div>
       <div className="flex min-w-0 flex-col">

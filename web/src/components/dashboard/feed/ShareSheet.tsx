@@ -7,6 +7,7 @@
 // With nobody picked, Share Link and Share Link + My Measurements stand under
 // a divider for outside apps; with picks, a Note field and a full-width Send
 // take their place and the look goes to each person as a card in the chat.
+import { uuid } from "@/lib/uuid";
 import clsx from "clsx";
 import { Check, Link2, Ruler, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -111,7 +112,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
           await messagesRepo.send(
             conversation.id,
             { kind: "text", body: note.trim() },
-            crypto.randomUUID(),
+            uuid(),
           );
         }
       } catch {
