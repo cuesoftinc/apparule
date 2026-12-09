@@ -78,14 +78,21 @@ class ModelTagStep extends ConsumerWidget {
   }
 
   Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final picked = await Sheet.show<List<ModelRef>>(
-      context,
-      title: context.l10n.modelTagsTitle,
-      child: _ModelPicker(initial: tagged),
-    );
+    final picked = await showModelTagPicker(context, initial: tagged);
     if (picked != null) onChanged(picked);
   }
 }
+
+/// Opens the model search sheet with [initial] chosen; resolves to the chosen
+/// models on Done, or null when dismissed.
+Future<List<ModelRef>?> showModelTagPicker(
+  BuildContext context, {
+  required List<ModelRef> initial,
+}) => Sheet.show<List<ModelRef>>(
+  context,
+  title: context.l10n.modelTagsTitle,
+  child: _ModelPicker(initial: initial),
+);
 
 class _ModelPicker extends ConsumerStatefulWidget {
   const _ModelPicker({required this.initial});

@@ -237,6 +237,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                     () => unawaited(
                       RequestRoute(postId: post.id).push<void>(context),
                     ),
+                onEditTags:
+                    viewer != null && viewer.owns(post.designer.username)
+                    ? () => unawaited(editPostModelTags(context, ref, post))
+                    : null,
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,

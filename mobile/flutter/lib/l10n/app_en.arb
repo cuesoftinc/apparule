@@ -3576,8 +3576,6 @@
   "ticketFewer": "Fewer tickets",
   "ticketMore": "More tickets",
   "ticketTotal": "Total",
-  "ticketTestMode": "Test mode",
-  "ticketTestModeBody": "No real money is taken. Payments here are test payments.",
   "ticketPay": "Pay {total}",
   "@ticketPay": {
     "placeholders": {"total": {"type": "String"}}
@@ -3810,5 +3808,8 @@
   "modelPortfolioPicture": "Add a Picture",
   "modelPortfolioPictureChange": "Change Picture",
   "modelTagsAdded": "Tagged",
-  "modelViewerClose": "Close"
+  "modelViewerClose": "Close",
+  "modelTagsEdit": "Edit Tags",
+  "modelTagsSavedToast": "Tags saved",
+  "modelTagsEditFailed": "Couldn’t save the tags. Try again."
 }

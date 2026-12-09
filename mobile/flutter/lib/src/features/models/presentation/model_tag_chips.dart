@@ -11,6 +11,8 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
+import 'package:apparule/src/features/models/presentation/model_tag_step.dart'
+    show showModelTagPicker;
 import 'package:apparule/src/features/models/presentation/models_providers.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -22,6 +24,35 @@ import 'package:material_ui/material_ui.dart';
 List<ModelRef> modelTagsOf(WidgetRef ref, Post post) =>
     ref.watch(modelTagOverridesProvider.select((all) => all[post.id])) ??
     post.modelTags;
+
+/// Edit Tags on a published look the viewer authored: the Tag Models sheet
+/// opens with the current tags, Done saves the set (replacing it) and the
+/// post's chips follow.
+Future<void> editPostModelTags(
+  BuildContext context,
+  WidgetRef ref,
+  Post post,
+) async {
+  final l10n = context.l10n;
+  final picked = await showModelTagPicker(
+    context,
+    initial: modelTagsOf(ref, post),
+  );
+  if (picked == null || !context.mounted) return;
+  var saved = picked;
+  final ok = await runAction(context, () async {
+    final result = await ref.read(modelsRepositoryProvider).setPostModelTags(
+      post.id,
+      <String>[for (final model in picked) model.username],
+    );
+    if (result.isNotEmpty || picked.isEmpty) saved = result;
+  }, failureText: l10n.modelTagsEditFailed);
+  if (!ok) return;
+  ref.read(modelTagOverridesProvider.notifier).set(post.id, saved);
+  if (context.mounted) {
+    showAppToast(context, l10n.modelTagsSavedToast, kind: ToastKind.success);
+  }
+}
 
 /// The models tagged in [post] as chips that open /models/:username, with
 /// Remove My Tag for a tagged model. Draws nothing when none are tagged.
