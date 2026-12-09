@@ -387,10 +387,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       context,
       anchor: anchor,
       title: 'Currency',
-      child: CurrencyPicker(
-        selected: _currency,
-        options: options,
-        onChanged: (c) => Navigator.of(context).pop(c),
+      child: Builder(
+        builder: (sheet) => CurrencyPicker(
+          selected: _currency,
+          options: options,
+          onChanged: (c) => Navigator.of(sheet).pop(c),
+        ),
       ),
     );
     if (picked == null || picked == _currency || !mounted) return;
@@ -474,36 +476,39 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     });
   }
 
-  Future<void> _pickCta() async {
-    final picked = await Sheet.show<String>(
+  Future<void> _pickCta(BuildContext anchor) async {
+    final picked = await Sheet.showAnchored<String>(
       context,
+      anchor: anchor,
       title: 'Button',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final (key, label) in _ctas)
-            MenuItem(
-              icon: AppIcons.check,
-              label: label,
-              onPressed: () => Navigator.of(context).pop(key),
-            ),
-        ],
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final (key, label) in _ctas)
+              MenuItem(
+                icon: AppIcons.check,
+                label: label,
+                onPressed: () => Navigator.of(sheet).pop(key),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) setState(() => _cta = picked);
   }
 
-  Future<void> _pickCountry() async {
+  Future<void> _pickCountry(BuildContext anchor) async {
     if (_pickingCountry) return;
     _pickingCountry = true;
     try {
-      await _pickCountryOnce();
+      await _pickCountryOnce(anchor);
     } finally {
       _pickingCountry = false;
     }
   }
 
-  Future<void> _pickCountryOnce() async {
+  Future<void> _pickCountryOnce(BuildContext anchor) async {
     final countries = await readReference(ref, countriesProvider);
     if (!mounted) return;
     if (countries == null || countries.isEmpty) {
@@ -512,19 +517,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       showAppToast(context, AdsText.countriesFailed, kind: ToastKind.error);
       return;
     }
-    final picked = await Sheet.show<String>(
+    if (!anchor.mounted) return;
+    final picked = await Sheet.showAnchored<String>(
       context,
+      anchor: anchor,
       title: 'Location',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final country in countries)
-            MenuItem(
-              icon: AppIcons.mapPin,
-              label: country.name,
-              onPressed: () => Navigator.of(context).pop(country.code),
-            ),
-        ],
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final country in countries)
+              MenuItem(
+                icon: AppIcons.mapPin,
+                label: country.name,
+                onPressed: () => Navigator.of(sheet).pop(country.code),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) {
@@ -832,10 +841,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),
-      UnderlineSelect(
-        label: 'Button',
-        value: _ctas.firstWhere((c) => c.$1 == _cta).$2,
-        onPressed: _pickCta,
+      Builder(
+        builder: (field) => UnderlineSelect(
+          label: 'Button',
+          value: _ctas.firstWhere((c) => c.$1 == _cta).$2,
+          onPressed: () => _pickCta(field),
+        ),
       ),
       if (_error != null)
         Padding(
@@ -970,10 +981,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       Row(
         children: <Widget>[
           Expanded(
-            child: UnderlineSelect(
-              label: 'Location',
-              value: country,
-              onPressed: _pickCountry,
+            child: Builder(
+              builder: (field) => UnderlineSelect(
+                label: 'Location',
+                value: country,
+                onPressed: () => _pickCountry(field),
+              ),
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s16),
