@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -22,6 +27,7 @@ void main() {
     WidgetTester tester, {
     bool empty = false,
     String route = '/measure',
+    bool settle = true,
     List<Override> overrides = const <Override>[],
   }) async {
     tester.view.physicalSize = const Size(400, 1900);
@@ -30,16 +36,26 @@ void main() {
     await pumpBootedApp(
       tester,
       reducedMotion: true,
+      settle: settle,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
       measurementRepository: empty
           ? MeasurementRepositoryFake(bundle: _EmptyAssetBundle())
           : null,
-      overrides: overrides,
+      overrides: <Override>[
+        measureBodySurfaceProvider.overrideWithValue(
+          (context, spec) => const SizedBox.expand(key: Key('surface')),
+        ),
+        ...overrides,
+      ],
     );
     routerOf(tester).go(route);
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
   group('the Measure tab', () {
@@ -114,21 +130,50 @@ void main() {
       expect(find.byKey(const Key('body-slot')), findsOneWidget);
     });
 
-    testWidgets('on a phone an empty body slot leaves no gap and the layout '
-        'does not move when the body arrives', (tester) async {
-      await boot(tester);
-      final before = tester.getTopLeft(find.text('Shoulder')).dy;
-      expect(find.byType(YourBodyBand), findsNothing);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(MeasureTabScreen)),
+    testWidgets('mounts your own 3D body, phone-width on a phone', (
+      tester,
+    ) async {
+      await boot(
+        tester,
       );
+      expect(find.byType(Body3D), findsOneWidget);
+      expect(find.byKey(const Key('surface')), findsOneWidget);
+      // the column is 360 wide: 1.15 of it, inside 320 to 440.
+      final column = tester.getSize(find.byType(Body3D)).width;
       expect(
-        container.read(measureBodySlotProvider)(
-          tester.element(find.byType(MeasureTabScreen)),
-        ),
-        isNull,
+        tester.getSize(find.byType(BodyViewer3D)).height,
+        measureBodyHeight(column),
       );
-      expect(before, greaterThan(0));
+    });
+
+    test('the stage height follows the width inside 320 to 440', () {
+      expect(measureBodyHeight(200), 320);
+      expect(measureBodyHeight(300), closeTo(345, 0.01));
+      expect(measureBodyHeight(900), 440);
+    });
+
+    testWidgets('its skeleton is the stage the body lands on, same height', (
+      tester,
+    ) async {
+      final done = Completer<Body3DModel?>();
+      await boot(
+        tester,
+        settle: false,
+        overrides: <Override>[
+          body3dProvider.overrideWith((ref) => done.future),
+        ],
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final skeleton = tester.getSize(find.byKey(const Key('body3d-loading')));
+      expect(skeleton.height, measureBodyHeight(skeleton.width));
+      final rowTop = tester.getTopLeft(find.text('Shoulder')).dy;
+
+      done.complete(const Body3DModel(key: 'k', url: 'a.glb'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final loaded = tester.getSize(find.byType(BodyViewer3D));
+      expect(loaded.height, skeleton.height);
+      expect(tester.getTopLeft(find.text('Shoulder')).dy, rowTop);
     });
 
     testWidgets('with no measurements it is the empty state with a CTA', (

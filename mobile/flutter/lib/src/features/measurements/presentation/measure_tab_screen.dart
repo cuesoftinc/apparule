@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
@@ -10,7 +11,8 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
-import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -21,17 +23,50 @@ import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// R13: the slot for the person's own 3D body. Another lane wires the body;
-/// it overrides this provider with its widget. The default is the body band
-/// the vault already draws on a window wide enough for it, and null on a
-/// phone: nothing is drawn and no space is kept, so the layout does not jump
-/// when the body widget arrives.
+/// R13: the slot for the person's own 3D body. The default mounts [Body3D]
+/// on every width; an override can draw another widget, or null to draw
+/// nothing and keep no space.
 final Provider<Widget? Function(BuildContext)> measureBodySlotProvider =
     Provider<Widget? Function(BuildContext)>(
       (ref) =>
-          (context) =>
-              context.windowClass.isCompact ? null : const YourBodyBand(),
+          (context) => const MeasureBody3D(),
     );
+
+/// The surface [Body3D] draws on in the Measure tab; tests swap it.
+final Provider<BodyViewerSurfaceBuilder> measureBodySurfaceProvider =
+    Provider<BodyViewerSurfaceBuilder>((ref) => modelViewerSurface);
+
+/// The person's 3D body at the width it has: 440 high where Figma draws it, a
+/// phone-width stage (1.15 of the width, 320 to 440) on a phone. Its loading
+/// view is [Body3D]'s own skeleton at the same height, so nothing moves when
+/// the body arrives. It reads the body again after the vault changes.
+class MeasureBody3D extends ConsumerWidget {
+  const MeasureBody3D({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      vaultViewModelProvider,
+      (_, _) => ref.invalidate(body3dProvider),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpaceTokens.s12,
+        bottom: AppSpaceTokens.s8,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) => Body3D(
+          height: measureBodyHeight(box.maxWidth),
+          onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
+          surfaceBuilder: ref.watch(measureBodySurfaceProvider),
+        ),
+      ),
+    );
+  }
+}
+
+/// The stage's height for a column [width]: 1.15 of it, from 320 to 440.
+double measureBodyHeight(double width) => (width * 1.15).clamp(320.0, 440.0);
 
 /// R6 and R13: the Measure tab, the home of the measurement vault. Once
 /// someone has measured it shows their measurements in cm or inches, Copy
@@ -111,15 +146,7 @@ class _MeasureBody extends ConsumerWidget {
       onBack: null,
       // Always a top, so the list is the same structure with or without the
       // body: an empty slot is zero high.
-      top: body == null
-          ? const SizedBox.shrink()
-          : Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpaceTokens.s12,
-                bottom: AppSpaceTokens.s8,
-              ),
-              child: body,
-            ),
+      top: body ?? const SizedBox.shrink(),
       readout: measurementsStatus(
         context,
         measurements: latest,
