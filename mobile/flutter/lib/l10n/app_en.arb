@@ -3673,7 +3673,6 @@
   "rolesLoadFailedTitle": "Couldn’t load your roles",
   "rolesToggleFailed": "Couldn’t change that role. Try again.",
   "modelsTitle": "Models",
-  "modelsRowMeta": "Portfolios you can book",
   "modelsSearchHint": "Search by name or city",
   "modelsEmptyTitle": "No models yet",
   "modelsEmptyBody": "Models who open their profile for bookings show up here.",

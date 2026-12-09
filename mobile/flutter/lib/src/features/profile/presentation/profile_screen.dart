@@ -134,6 +134,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
           ProfileMenuEntry(
+            LucideIcons.users,
+            l10n.modelsTitle,
+            () => unawaited(const ModelsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
+            AppIcons.calendar,
+            l10n.bookingInboxTitle,
+            () => unawaited(const BookingsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
             AppIcons.settings,
             l10n.settingsTitle,
             () => const SettingsRoute().push<void>(context),

@@ -570,14 +570,6 @@ class _Results extends ConsumerWidget {
                 unawaited(const FashionWeeksRoute().push<void>(context)),
           ),
         ),
-        SliverToBoxAdapter(
-          child: AppFlatRow(
-            icon: LucideIcons.users,
-            title: l10n.modelsTitle,
-            detail: l10n.modelsRowMeta,
-            onPressed: () => unawaited(const ModelsRoute().push<void>(context)),
-          ),
-        ),
         ...nearYou,
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
