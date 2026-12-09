@@ -5,8 +5,9 @@
 // a tablet (744 to 1023) one column the content column's width, scrolling
 // inside; a full-height page on a phone. Escape and Close dismiss it; focus returns to the opener.
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { Post } from "@/models";
+import { PostOptionsSheet } from "../feed/PostOptionsSheet";
 import { PostDetailView } from "./PostDetailView";
 
 export interface PostDialogProps {
@@ -23,6 +24,9 @@ export function PostDialog({
   onOverflow,
 }: PostDialogProps) {
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  // A screen without its own options sheet gets the dialog's: the header's
+  // More options reaches Edit Tags, Copy Link and Report from every grid.
+  const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   return (
     <RadixDialog.Root open={postId !== null} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -55,9 +59,21 @@ export function PostDialog({
               variant="dialog"
               onClose={() => onOpenChange(false)}
               onRequest={onRequest}
-              onOverflow={onOverflow}
+              onOverflow={onOverflow ?? setOptionsPost}
             />
           ) : null}
+          {onOverflow ? null : (
+            <PostOptionsSheet
+              post={optionsPost}
+              onOpenChange={(open) => {
+                if (!open) setOptionsPost(null);
+              }}
+              onBlocked={() => {
+                setOptionsPost(null);
+                onOpenChange(false);
+              }}
+            />
+          )}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
