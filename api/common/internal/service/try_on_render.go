@@ -138,10 +138,27 @@ func latestFront(ctx context.Context, tx pgx.Tx, p *Principal) (*repository.Sess
 }
 
 // currentRender is r when it still shows the caller as they are now: a picture
-// made from a photo is dropped once the latest front photo is another one (or
+// made from a body is dropped once the look or measures changed, and one made from a photo once the latest front photo is another one (or
 // gone), or the garment, fabric or colour moved on; nil otherwise.
 func (s *Services) currentRender(ctx context.Context, tx pgx.Tx, p *Principal, postID string, r *repository.TryOnRenderRow, garment *repository.Garment3DRow) (*repository.TryOnRenderRow, error) {
-	if r == nil || r.PersonKind != "photo" {
+	if r == nil {
+		return nil, nil
+	}
+	if r.PersonKind == "body" {
+		// A picture of the body is dropped when the shopper's look, sex or measures moved on, or a photo became the person to use.
+		if garment == nil || garment.GLBKey == nil {
+			return nil, nil
+		}
+		person, err := s.choosePerson(ctx, tx, p, garment)
+		if err != nil || person == nil || person.Kind != "body" {
+			return nil, err
+		}
+		if renderVariantHash(person, postID, *garment.GLBKey, r.FabricID, r.ColourID) != r.VariantHash {
+			return nil, nil
+		}
+		return r, nil
+	}
+	if r.PersonKind != "photo" {
 		return r, nil
 	}
 	_, front, err := latestFront(ctx, tx, p)

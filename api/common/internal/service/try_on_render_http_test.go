@@ -824,3 +824,42 @@ func TestABodyRenderNeedsTheLookTheShopperChoseAndNeverDrawsADefaultPerson(t *te
 		t.Fatalf("pictures: %d, want 5, one per look (ebony female, ebony male, light, locs, brown)", hashes)
 	}
 }
+
+func TestALookPictureMadeFromTheBodyIsNotShownOnceTheLookChanged(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	e.vaultSession(t, v, "apparule/test/captures/body-front.jpg")
+	e.chooseLook(t, v, "deep", "afro")
+	if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "body" {
+		t.Fatalf("body render: %d %s", r.Status, r.Raw)
+	}
+	key := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	if rr, _ := e.renderOf(t, v).(map[string]any); rr["status"] != "ready" || rr["person_kind"] != "body" || rr["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("current look: %v", rr)
+	}
+	for _, change := range []string{`body_skin_tone = 'light'`, `body_hair = 'locs'`, `body_hair_colour = 'brown'`} {
+		e.exec(t, `UPDATE customer SET `+change+` WHERE id = $1`, v.SelfCustomerID)
+		if got := e.renderOf(t, v); got != nil {
+			t.Fatalf("%s: the old look's picture is still shown: %v", change, got)
+		}
+		e.exec(t, `UPDATE customer SET body_skin_tone = 'deep', body_hair = 'afro', body_hair_colour = 'black' WHERE id = $1`, v.SelfCustomerID)
+		if rr, _ := e.renderOf(t, v).(map[string]any); rr == nil || rr["status"] != "ready" {
+			t.Fatalf("back to the look it was made for the picture is current again: %v", rr)
+		}
+	}
+	// The sex of the profile is part of the look.
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+	if got := e.renderOf(t, v); got != nil {
+		t.Fatalf("a picture of the other sex: %v", got)
+	}
+	e.exec(t, `UPDATE customer SET measurement_template = 'women' WHERE id = $1`, v.SelfCustomerID)
+	// A photo that becomes usable supersedes the body picture: the person to show is now the photo.
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	if got := e.renderOf(t, v); got != nil {
+		t.Fatalf("a body picture once a photo is the person: %v", got)
+	}
+	// Asking makes the new one, and it shows when it lands.
+	if r := e.render(t, v, nil); r.Status != 202 || r.json(t)["person_kind"] != "photo" {
+		t.Fatalf("photo now: %d %s", r.Status, r.Raw)
+	}
+}
