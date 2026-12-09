@@ -295,6 +295,18 @@ func mediaIDFromURL(u string) string {
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
 	var hls string
+	// Every shopper's Try On pictures of the post go with it; row-level security
+	// hides them from the author, so their files are read as the system first.
+	var renders []string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		if _, perr := uuid.Parse(id); perr != nil {
+			return nil
+		}
+		renders, err = repository.TryOnRenderObjects(ctx, tx, id)
+		return err
+	}); err != nil {
+		return err
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -320,6 +332,7 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 		for _, k := range keys {
 			_ = s.Store.Delete(ctx, k)
 		}
+		s.dropRenderFiles(ctx, renders)
 		s.deleteLadder(ctx, hls)
 	}
 	return err

@@ -69,6 +69,28 @@ type TryOnLook struct {
 	// Garment3D is the 3D garment made from the post (or a sketch): null
 	// until the post has a row, then its status; the URLs read only when ready.
 	Garment3D *Garment3D `json:"garment_3d"`
+	// Render is the caller's own latest picture of themselves in the look:
+	// null before they asked for one, never anyone else's.
+	Render *TryOnRender `json:"render"`
+}
+
+// TryOnRender is a picture of the caller wearing a look (R59). Status is
+// rendering, ready or failed; ImageURL is signed for an hour, set only when
+// ready and only ever in the owner's own responses; PersonKind is photo (the
+// caller's own photo) or body (a render of their 3D body); Reason names why a
+// render failed.
+type TryOnRender struct {
+	Status     string  `json:"status"`
+	ImageURL   *string `json:"image_url"`
+	PersonKind string  `json:"person_kind"`
+	Reason     *string `json:"reason,omitempty"`
+}
+
+// TryOnConsent is GET and PUT /me/try-on-consent: whether the caller allows
+// their own photo to be sent to a try-on provider, and when that last changed.
+type TryOnConsent struct {
+	TryOnPhotoConsent bool       `json:"try_on_photo_consent"`
+	UpdatedAt         *time.Time `json:"updated_at"`
 }
 
 // Garment3D is a post's 3D garment. Kind is post (made from the post's

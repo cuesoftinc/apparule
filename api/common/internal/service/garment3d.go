@@ -225,6 +225,11 @@ func wearerFor(g *repository.Garment3DRow, template *string) string {
 	if g.Wearer != nil && garmentWearers[*g.Wearer] {
 		return *g.Wearer
 	}
+	return wearerFromTemplate(template)
+}
+
+// wearerFromTemplate is the wearer a measurement template implies.
+func wearerFromTemplate(template *string) string {
 	if template != nil && *template == "men" {
 		return "male"
 	}

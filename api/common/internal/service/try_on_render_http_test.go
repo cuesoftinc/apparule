@@ -1,0 +1,675 @@
+package service_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+)
+
+// renderEnv is a designer's post with a ready 3D garment and two shoppers.
+type renderEnv struct {
+	*srEnv
+	ada, viewer, other *service.Principal
+	post               string
+}
+
+func renderSetup(t *testing.T) *renderEnv {
+	t.Helper()
+	e := srSetup(t)
+	ada, viewer, other := e.designer(t, "ada"), e.user(t, "viewer"), e.user(t, "other")
+	e.adults(t, ada, viewer, other)
+	post := e.garmentPost(t, ada, "Ankara mermaid dress")
+	job := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(post, job), e.s.OnGarmentResult)
+	describe := map[string]any{"fabrics": []map[string]any{{"id": "ankara", "name": "Ankara"}, {"id": "lace", "name": "Lace"}},
+		"colours": []map[string]any{{"id": "indigo", "name": "Indigo Mist", "tone": "indigo"}, {"id": "rose", "name": "Rose", "tone": "rose"}}}
+	if r := e.call(t, ada, "PUT", "/api/v1/posts/"+post+"/try-on", describe); r.Status != 200 {
+		t.Fatalf("describe: %d %s", r.Status, r.Raw)
+	}
+	return &renderEnv{srEnv: e, ada: ada, viewer: viewer, other: other, post: post}
+}
+
+// vaultSession saves a complete scan for who: height 168, bust 92, waist 74,
+// hip 100, and a confirmed front photo when frontKey is set.
+func (e *srEnv) vaultSession(t *testing.T, who *service.Principal, frontKey string) {
+	t.Helper()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var id string
+		if err := tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, input_height_cm, status, template)
+			VALUES ($1, $2, 'mediapipe_2d_v2', 168, 'complete', 'women') RETURNING id`, who.WorkspaceID, who.SelfCustomerID).Scan(&id); err != nil {
+			return err
+		}
+		for i, m := range []struct {
+			name string
+			cm   float64
+		}{{"bust", 92}, {"waist", 74}, {"hip", 100}} {
+			if _, err := tx.Exec(ctx, `INSERT INTO measurement (session_id, workspace_id, position, name, value_cm, source) VALUES ($1, $2, $3, $4, $5, 'pipeline')`,
+				id, who.WorkspaceID, i, m.name, m.cm); err != nil {
+				return err
+			}
+		}
+		if frontKey == "" {
+			return nil
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO capture_asset (session_id, workspace_id, pose, object_key, width, height, stage) VALUES ($1, $2, 'front', $3, 10, 10, 'confirmed')`,
+			id, who.WorkspaceID, frontKey)
+		return err
+	})
+	if frontKey != "" {
+		e.store.objects[frontKey] = []byte("front photo")
+	}
+}
+
+func (e *renderEnv) render(t *testing.T, who *service.Principal, body map[string]any) srReply {
+	t.Helper()
+	return e.call(t, who, "POST", "/api/v1/posts/"+e.post+"/try-on/render", body)
+}
+
+func (e *renderEnv) renderOf(t *testing.T, who *service.Principal) any {
+	t.Helper()
+	return e.call(t, who, "GET", "/api/v1/posts/"+e.post+"/try-on", nil).json(t)["render"]
+}
+
+// finish delivers the worker's ready result for a render request and returns the file's key.
+func (e *srEnv) finish(t *testing.T, ev map[string]any) string {
+	t.Helper()
+	job, account := ev["job_id"].(string), ev["account_id"].(string)
+	key := "apparule/test/media/tryon-render/" + account + "/" + job + ".jpg"
+	e.store.objects[key] = []byte("render")
+	e.deliverAs(t, kafka.EventTryOnRenderResult, job, map[string]any{"job_id": job, "post_id": ev["post_id"], "account_id": account, "status": "ready", "image_key": key, "reason": nil}, e.s.OnTryOnRenderResult)
+	return key
+}
+
+func TestARenderChoosesTheShoppersPersonAndAnswersFromItsCache(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+
+	if r := e.call(t, nil, "POST", "/api/v1/posts/"+e.post+"/try-on/render", nil); r.Status != 401 {
+		t.Fatalf("signed out: %d", r.Status)
+	}
+	// No measurements at all, then tape values with no height: the app hands off to Measure.
+	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
+		t.Fatalf("nobody: %d %s", r.Status, r.Raw)
+	}
+	ready(e.env, t, v)
+	e.tape(t, v, 74)
+	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
+		t.Fatalf("tape only: %d %s", r.Status, r.Raw)
+	}
+
+	// A scan with a photo but no consent: the body is rendered, the photo stays home.
+	front := "apparule/test/captures/viewer-front.jpg"
+	e.vaultSession(t, v, front)
+	r := e.render(t, v, nil)
+	if r.Status != 202 || r.json(t)["status"] != "rendering" || r.json(t)["person_kind"] != "body" || r.json(t)["image_url"] != nil {
+		t.Fatalf("body render: %d %s", r.Status, r.Raw)
+	}
+	events := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(events) != 1 {
+		t.Fatalf("requests: %d", len(events))
+	}
+	ev := events[0]
+	person, _ := ev["person"].(map[string]any)
+	measures, _ := ev["measures"].(map[string]any)
+	if ev["purpose"] != "try_on" || ev["post_id"] != e.post || ev["account_id"] != v.AccountID || person["kind"] != "body" || measures["height"] != float64(168) ||
+		measures["bust"] != float64(92) || measures["waist"] != float64(74) || measures["hips"] != float64(100) || ev["wearer"] != "female" ||
+		ev["garment_glb_key"] != "apparule/test/tryon/garments/"+e.post+"/garment.glb" || !strings.HasPrefix(ev["garment_image_key"].(string), "apparule/test/media/"+e.post+"/0") ||
+		ev["fabric_id"] != nil || ev["colour_hex"] != nil {
+		t.Fatalf("event: %v", ev)
+	}
+	if strings.Contains(string(r.Raw), front) || strings.Contains(person["key"].(string), "/") {
+		t.Fatalf("a body person is an id, never a key: %s", r.Raw)
+	}
+	// Asking again while it renders answers 202 and sends nothing.
+	if r := e.render(t, v, nil); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatalf("second ask: %d", r.Status)
+	}
+	if rr, _ := e.renderOf(t, v).(map[string]any); rr["status"] != "rendering" || rr["person_kind"] != "body" || rr["image_url"] != nil {
+		t.Fatalf("look while rendering: %v", rr)
+	}
+
+	// The result turns the look ready; asking again is a cache hit.
+	key := e.finish(t, ev)
+	r = e.render(t, v, nil)
+	if r.Status != 200 || r.json(t)["status"] != "ready" || r.json(t)["person_kind"] != "body" || r.json(t)["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("ready: %d %s", r.Status, r.Raw)
+	}
+	if len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatal("a cache hit sent a request")
+	}
+	if rr, _ := e.renderOf(t, v).(map[string]any); rr["status"] != "ready" || rr["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("look when ready: %v", rr)
+	}
+
+	// Consent to the photo: a new person source, so a new picture, made from the photo.
+	if r := e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true}); r.Status != 200 || r.json(t)["try_on_photo_consent"] != true || r.json(t)["updated_at"] == nil {
+		t.Fatalf("consent: %d %s", r.Status, r.Raw)
+	}
+	r = e.render(t, v, nil)
+	if r.Status != 202 || r.json(t)["person_kind"] != "photo" || strings.Contains(string(r.Raw), front) {
+		t.Fatalf("photo render: %d %s", r.Status, r.Raw)
+	}
+	ev = e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	if p, _ := ev["person"].(map[string]any); p["kind"] != "photo" || p["key"] != front || ev["measures"] != nil {
+		t.Fatalf("photo event: %v", ev)
+	}
+	// The photo never reaches the client, in any response.
+	if body := e.call(t, v, "GET", "/api/v1/posts/"+e.post+"/try-on", nil); strings.Contains(string(body.Raw), "front") {
+		t.Fatalf("the look names the photo: %s", body.Raw)
+	}
+
+	// Turning photo processing off puts the body back: that picture is the cached one.
+	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'false') WHERE id = $1`, v.AccountID)
+	if r := e.render(t, v, nil); r.Status != 200 || r.json(t)["person_kind"] != "body" {
+		t.Fatalf("photo processing off: %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestRenderChoicesAreTheLooksOwnAndEachIsItsOwnPicture(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "silk"}); r.Status != 422 {
+		t.Fatalf("a fabric the look does not offer: %d %s", r.Status, r.Raw)
+	}
+	if r := e.render(t, e.viewer, map[string]any{"colour_id": "teal"}); r.Status != 422 {
+		t.Fatalf("a colour the look does not offer: %d %s", r.Status, r.Raw)
+	}
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "ankara", "colour_id": "rose"}); r.Status != 202 {
+		t.Fatalf("a choice: %d %s", r.Status, r.Raw)
+	}
+	ev := e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	if ev["fabric_id"] != "ankara" || ev["colour_id"] != "rose" || ev["colour_hex"] != "#D9A7A8" {
+		t.Fatalf("event: %v", ev)
+	}
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "ankara", "colour_id": "rose"}); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatalf("same choice asks again: %d", r.Status)
+	}
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "lace", "colour_id": "rose"}); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 1 {
+		t.Fatalf("another fabric is another picture: %d", r.Status)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE account_id = $1`, e.viewer.AccountID); n != 2 {
+		t.Fatalf("rows: %d", n)
+	}
+}
+
+func TestARenderNeedsAVisiblePostWithAReadyGarment(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	bare := e.garmentPost(t, e.ada, "Linen set")
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/"+bare+"/try-on/render", nil); r.Status != 404 || r.errCode(t) != "garment_not_ready" {
+		t.Fatalf("garment not ready: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/00000000-0000-4000-8000-0000000000aa/try-on/render", nil); r.Status != 404 {
+		t.Fatalf("no such post: %d", r.Status)
+	}
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/not-an-id/try-on/render", nil); r.Status != 404 {
+		t.Fatalf("a bad id: %d", r.Status)
+	}
+	e.exec(t, `UPDATE post SET hidden_at = now() WHERE id = $1`, e.post)
+	if r := e.render(t, e.viewer, nil); r.Status != 404 {
+		t.Fatalf("hidden post: %d", r.Status)
+	}
+	e.exec(t, `UPDATE post SET hidden_at = NULL WHERE id = $1`, e.post)
+	e.block(t, e.viewer, e.ada)
+	if r := e.render(t, e.viewer, nil); r.Status != 404 {
+		t.Fatalf("blocked designer: %d", r.Status)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 {
+		t.Fatalf("rows: %d", n)
+	}
+}
+
+func TestRenderLimitsAnswer429WithRetryAfter(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.s.Config.TryOn.RendersPerPostHour = 2
+	e.s.Config.TryOn.RendersPerDay = 3
+	for _, fabric := range []string{"ankara", "lace"} {
+		if r := e.render(t, e.viewer, map[string]any{"fabric_id": fabric}); r.Status != 202 {
+			t.Fatalf("render %s: %d %s", fabric, r.Status, r.Raw)
+		}
+	}
+	r := e.render(t, e.viewer, map[string]any{"colour_id": "rose"})
+	if r.Status != 429 || r.Header.Get("Retry-After") == "" || r.errCode(t) != "rate_limited" {
+		t.Fatalf("third for one post in an hour: %d %v %s", r.Status, r.Header, r.Raw)
+	}
+	// A cache hit costs nothing; another post has its own hour.
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "ankara"}); r.Status != 202 {
+		t.Fatalf("a cache hit over the limit: %d", r.Status)
+	}
+	second := e.garmentPost(t, e.ada, "Wrap dress")
+	job := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(second, job), e.s.OnGarmentResult)
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/"+second+"/try-on/render", nil); r.Status != 202 {
+		t.Fatalf("another post: %d %s", r.Status, r.Raw)
+	}
+	third := e.garmentPost(t, e.ada, "Kaftan")
+	job = e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(third, job), e.s.OnGarmentResult)
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/"+third+"/try-on/render", nil); r.Status != 429 || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("fourth in 24 hours: %d %s", r.Status, r.Raw)
+	}
+	// Deleting pictures does not give the budget back.
+	e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil)
+	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/"+third+"/try-on/render", nil); r.Status != 429 {
+		t.Fatalf("after deleting: %d", r.Status)
+	}
+	// Another shopper is not held to this one's count.
+	e.vaultSession(t, e.other, "")
+	if r := e.render(t, e.other, nil); r.Status != 202 {
+		t.Fatalf("another shopper: %d %s", r.Status, r.Raw)
+	}
+}
+
+func TestRendersAreThePrivatePropertyOfTheirOwner(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.vaultSession(t, e.other, "")
+	e.render(t, e.viewer, nil)
+	key := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+
+	// Nobody else sees it: not another shopper, not the designer, not anyone signed out.
+	for name, who := range map[string]*service.Principal{"another shopper": e.other, "the designer": e.ada} {
+		if got := e.renderOf(t, who); got != nil {
+			t.Errorf("%s reads %v", name, got)
+		}
+	}
+	for _, path := range []string{"/api/v1/posts/" + e.post, "/api/v1/explore", "/api/v1/profiles/" + e.ada.Username + "/posts", "/api/v1/posts/" + e.post + "/try-on"} {
+		for _, who := range []*service.Principal{e.other, e.ada, nil} {
+			if r := e.call(t, who, "GET", path, nil); strings.Contains(string(r.Raw), key) || strings.Contains(string(r.Raw), "tryon-render") {
+				t.Errorf("%s leaks the picture to %v: %s", path, who != nil, r.Raw)
+			}
+		}
+	}
+	// Row-level security keeps the rows to their owner, whatever the query asks.
+	count := func(who *service.Principal) (n int) {
+		if err := e.db.AsAccount(context.Background(), who.AccountID, func(tx pgx.Tx) error {
+			return tx.QueryRow(context.Background(), `SELECT count(*) FROM try_on_render`).Scan(&n)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count(e.viewer) != 1 || count(e.other) != 0 || count(e.ada) != 0 {
+		t.Fatalf("rows seen: owner %d, other %d, designer %d", count(e.viewer), count(e.other), count(e.ada))
+	}
+	if err := e.db.AsAccount(context.Background(), e.other.AccountID, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `INSERT INTO try_on_render (account_id, post_id, variant_hash, job_id, person_kind)
+			VALUES ($1, $2, 'aaaaaaaaaaaaaaaaaaaa', 'j', 'body')`, e.viewer.AccountID, e.post)
+		return err
+	}); err == nil {
+		t.Fatal("an account wrote a row for another account")
+	}
+	// Another account's delete leaves the picture and its file.
+	if r := e.call(t, e.other, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil); r.Status != 204 {
+		t.Fatalf("another account's delete: %d", r.Status)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE account_id = $1 AND status = 'ready'`, e.viewer.AccountID); n != 1 || e.store.objects[key] == nil {
+		t.Fatalf("another account deleted the picture: %d rows, file %v", n, e.store.objects[key] != nil)
+	}
+	// The owner's delete removes the rows and the files; nothing is left to read.
+	if r := e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil); r.Status != 204 {
+		t.Fatalf("delete: %d", r.Status)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || e.store.objects[key] != nil || e.renderOf(t, e.viewer) != nil {
+		t.Fatalf("after delete: %d rows, file %v", n, e.store.objects[key] != nil)
+	}
+	// A late result for a deleted picture deletes its file and changes nothing.
+	e.render(t, e.viewer, map[string]any{"fabric_id": "ankara"})
+	ev := e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil)
+	late := e.finish(t, ev)
+	if e.store.objects[late] != nil || e.scalar(t, `SELECT count(*) FROM try_on_render`) != 0 {
+		t.Fatal("a late result for a deleted picture was kept")
+	}
+}
+
+func TestRenderResultsAreHeldToTheirJobAndTheEnvironment(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.render(t, e.viewer, nil)
+	ev := e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	job := ev["job_id"].(string)
+	res := func(job, account, key string) map[string]any {
+		return map[string]any{"job_id": job, "post_id": e.post, "account_id": account, "status": "ready", "image_key": key, "reason": nil}
+	}
+	good := "apparule/test/media/tryon-render/" + e.viewer.AccountID + "/" + job + ".jpg"
+	state := func() string {
+		var s string
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT status || ':' || coalesce(reason, '') || ':' || (image_key IS NOT NULL)::text FROM try_on_render WHERE account_id = $1`, e.viewer.AccountID).Scan(&s)
+		})
+		return s
+	}
+
+	// A stale job id, another account's id and a repeated request change nothing.
+	e.store.objects[good] = []byte("render")
+	e.deliverAs(t, kafka.EventTryOnRenderResult, "stale-1", res("00000000-0000-4000-8000-00000000dead", e.viewer.AccountID, good), e.s.OnTryOnRenderResult)
+	e.deliverAs(t, kafka.EventTryOnRenderResult, "other-1", res(job, e.other.AccountID, good), e.s.OnTryOnRenderResult)
+	if got := state(); got != "queued::false" {
+		t.Fatalf("a stale or foreign result changed the row: %s", got)
+	}
+	// A picture outside this environment fails the render and is never stored.
+	e.deliverAs(t, kafka.EventTryOnRenderResult, job, res(job, e.viewer.AccountID, "someone-else/render.jpg"), e.s.OnTryOnRenderResult)
+	if got := state(); got != "failed:result_rejected:false" {
+		t.Fatalf("a foreign key: %s", got)
+	}
+	// The first result per request wins: a later good one for the same request is dropped.
+	e.deliverAs(t, kafka.EventTryOnRenderResult, job, res(job, e.viewer.AccountID, good), e.s.OnTryOnRenderResult)
+	if got := state(); got != "failed:result_rejected:false" {
+		t.Fatalf("a second result for the request: %s", got)
+	}
+	if r := e.render(t, e.viewer, nil); r.Status != 202 || r.json(t)["status"] != "rendering" {
+		t.Fatalf("failed render asked again: %d %s", r.Status, r.Raw)
+	}
+	again := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(again) != 1 || again[0]["job_id"] == job {
+		t.Fatalf("a failed render is queued again under a new job: %v", again)
+	}
+	// The old job's late result is ignored; the new job's own failure carries its reason.
+	e.deliverAs(t, kafka.EventTryOnRenderResult, "old-2", res(job, e.viewer.AccountID, good), e.s.OnTryOnRenderResult)
+	if got := state(); got != "queued::false" {
+		t.Fatalf("the old job's result applied: %s", got)
+	}
+	next := again[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnRenderResult, next, map[string]any{"job_id": next, "post_id": e.post, "account_id": e.viewer.AccountID, "status": "failed", "image_key": nil, "reason": "no_person_found"}, e.s.OnTryOnRenderResult)
+	if rr, _ := e.renderOf(t, e.viewer).(map[string]any); rr["status"] != "failed" || rr["reason"] != "no_person_found" || rr["image_url"] != nil {
+		t.Fatalf("failed look: %v", rr)
+	}
+	// A result that cannot be applied fails its open job.
+	e.render(t, e.viewer, nil)
+	last := e.outbox(t, kafka.EventTryOnRenderRequested)[0]["job_id"].(string)
+	if err := e.s.OnTryOnRenderResultFailed(context.Background(), []byte(`{"job_id":"`+last+`"}`), context.Canceled); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(); got != "failed:result_not_applied:false" {
+		t.Fatalf("an unapplied result: %s", got)
+	}
+}
+
+func TestARenderOpenForTooLongReadsAsFailedAndMayBeAskedAgain(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.render(t, e.viewer, nil)
+	old := e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	e.exec(t, `UPDATE try_on_render SET requested_at = now() - interval '20 minutes'`)
+	if rr, _ := e.renderOf(t, e.viewer).(map[string]any); rr["status"] != "failed" || rr["reason"] != "timed_out" {
+		t.Fatalf("stuck render: %v", rr)
+	}
+	if r := e.render(t, e.viewer, nil); r.Status != 202 {
+		t.Fatalf("asked again: %d", r.Status)
+	}
+	fresh := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(fresh) != 1 || fresh[0]["job_id"] == old["job_id"] {
+		t.Fatalf("a stuck render is sent again under a new job: %v", fresh)
+	}
+	// The stuck job's late picture is ignored and removed.
+	late := e.finish(t, old)
+	if e.store.objects[late] != nil || e.scalar(t, `SELECT count(*) FROM try_on_render WHERE status = 'queued'`) != 1 {
+		t.Fatal("a late result from the stuck job was applied or kept")
+	}
+}
+
+func TestRenderNeedsItsCapabilityButNeverBlocksDeletingOne(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.render(t, e.viewer, nil)
+	key := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	off := capability.All()
+	off.TryOnRender = false
+	e.s.Capabilities = &off
+	for _, r := range []srReply{e.render(t, e.viewer, nil), e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil)} {
+		if r.Status != 503 || r.errCode(t) != "capability_unavailable" || !strings.Contains(string(r.Raw), "try_on_render") {
+			t.Fatalf("capability off: %d %s", r.Status, r.Raw)
+		}
+	}
+	if rr, _ := e.renderOf(t, e.viewer).(map[string]any); rr["status"] != "ready" {
+		t.Fatalf("existing picture while off: %v", rr)
+	}
+	if r := e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil); r.Status != 204 || e.store.objects[key] != nil {
+		t.Fatalf("delete while off: %d", r.Status)
+	}
+	if got := e.call(t, e.viewer, "GET", "/api/v1/capabilities", nil).json(t); got["try_on_render"] != false {
+		t.Fatalf("capabilities: %v", got)
+	}
+}
+
+func TestWithdrawingConsentDeletesThePicturesMadeFromThePhoto(t *testing.T) {
+	e := renderSetup(t)
+	front := "apparule/test/captures/v.jpg"
+	e.vaultSession(t, e.viewer, front)
+	consent := func(on bool) srReply {
+		return e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": on})
+	}
+	if r := e.call(t, e.viewer, "GET", "/api/v1/me/try-on-consent", nil); r.Status != 200 || r.json(t)["try_on_photo_consent"] != false || r.json(t)["updated_at"] != nil {
+		t.Fatalf("default: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{}); r.Status != 422 {
+		t.Fatalf("no value: %d", r.Status)
+	}
+	if r := e.call(t, nil, "GET", "/api/v1/me/try-on-consent", nil); r.Status != 401 {
+		t.Fatalf("signed out: %d", r.Status)
+	}
+	// One picture from the body, one from the photo, one portrait.
+	e.render(t, e.viewer, nil)
+	body := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	consent(true)
+	e.render(t, e.viewer, nil)
+	photo := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil)
+	portrait := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	if r := consent(false); r.Status != 200 || r.json(t)["try_on_photo_consent"] != false {
+		t.Fatalf("withdraw: %d %s", r.Status, r.Raw)
+	}
+	if e.store.objects[photo] != nil || e.store.objects[portrait] != nil || e.store.objects[body] == nil {
+		t.Fatalf("files after withdrawing: photo %v, portrait %v, body %v", e.store.objects[photo] != nil, e.store.objects[portrait] != nil, e.store.objects[body] != nil)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE person_kind = 'photo'`); n != 0 {
+		t.Fatalf("photo rows left: %d", n)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE person_kind = 'body'`); n != 1 {
+		t.Fatalf("body rows: %d", n)
+	}
+}
+
+func TestErasingAnAccountDeletesItsPicturesAndAPostDeletesEveryonesOfIt(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "apparule/test/captures/v.jpg")
+	e.vaultSession(t, e.other, "")
+	e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.render(t, e.viewer, nil)
+	viewerPic := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil)
+	viewerPortrait := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.render(t, e.other, nil)
+	otherPic := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+
+	e.deleteAndAge(t, e.viewer)
+	if err := e.sweeper().Retention(context.Background()); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if e.store.objects[viewerPic] != nil || e.store.objects[viewerPortrait] != nil || e.store.objects[otherPic] == nil {
+		t.Fatalf("files after the purge: %v %v, the other's %v", e.store.objects[viewerPic] != nil, e.store.objects[viewerPortrait] != nil, e.store.objects[otherPic] != nil)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE account_id = $1`, e.viewer.AccountID); n != 0 {
+		t.Fatalf("rows left for the erased account: %d", n)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render_request WHERE account_id = $1`, e.viewer.AccountID); n != 0 {
+		t.Fatalf("request log left for the erased account: %d", n)
+	}
+
+	// The designer deleting the post takes every shopper's picture of it, rows and files.
+	if r := e.call(t, e.ada, "DELETE", "/api/v1/posts/"+e.post, nil); r.Status != 204 {
+		t.Fatalf("delete post: %d %s", r.Status, r.Raw)
+	}
+	if e.store.objects[otherPic] != nil || e.scalar(t, `SELECT count(*) FROM try_on_render WHERE post_id IS NOT NULL`) != 0 {
+		t.Fatal("a shopper's picture of a deleted post was kept")
+	}
+}
+
+func TestErasingADesignerDeletesEveryShoppersPicturesOfTheirPosts(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.other, "")
+	e.render(t, e.other, nil)
+	pic := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.deleteAndAge(t, e.ada)
+	if err := e.sweeper().Retention(context.Background()); err != nil {
+		t.Fatalf("retention: %v", err)
+	}
+	if e.store.objects[pic] != nil || e.scalar(t, `SELECT count(*) FROM try_on_render`) != 0 {
+		t.Fatalf("a picture of an erased designer's post was kept: file %v", e.store.objects[pic] != nil)
+	}
+}
+
+func TestLogsNameNoKeysOrURLs(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "apparule/test/captures/secret-front.jpg")
+	var logs strings.Builder
+	restore := captureLogs(&logs)
+	defer restore()
+	e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.render(t, e.viewer, nil)
+	ev := e.outbox(t, kafka.EventTryOnRenderRequested)[0]
+	job := ev["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnRenderResult, job, map[string]any{"job_id": job, "post_id": e.post, "account_id": e.viewer.AccountID, "status": "ready", "image_key": "elsewhere/secret-render.jpg", "reason": nil}, e.s.OnTryOnRenderResult)
+	if out := logs.String(); strings.Contains(out, "secret-") || strings.Contains(out, "https://") || strings.Contains(out, "captures/") {
+		t.Fatalf("logs carry a key or url: %s", out)
+	}
+}
+
+// captureLogs sends the default logger to w until the returned function runs.
+func captureLogs(w io.Writer) func() {
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	return func() { slog.SetDefault(prev) }
+}
+
+func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	portrait := func(method string) srReply { return e.call(t, v, method, "/api/v1/me/measure/portrait", nil) }
+
+	if r := e.call(t, nil, "POST", "/api/v1/me/measure/portrait", nil); r.Status != 401 {
+		t.Fatalf("signed out: %d", r.Status)
+	}
+	if r := portrait("GET"); r.Status != 200 || strings.TrimSpace(string(r.Raw)) != "null" {
+		t.Fatalf("before any: %d %s", r.Status, r.Raw)
+	}
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "no_person" {
+		t.Fatalf("nobody: %d %s", r.Status, r.Raw)
+	}
+	// A body with measurements but no photo is not enough: portraits never use the body.
+	e.vaultSession(t, v, "")
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "no_person" {
+		t.Fatalf("no photo: %d %s", r.Status, r.Raw)
+	}
+	front := "apparule/test/captures/portrait-front.jpg"
+	e.vaultSession(t, v, front)
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "consent_required" || !strings.Contains(string(r.Raw), "try_on_photo") {
+		t.Fatalf("no consent: %d %s", r.Status, r.Raw)
+	}
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'false') WHERE id = $1`, v.AccountID)
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "consent_required" {
+		t.Fatalf("photo processing off: %d %s", r.Status, r.Raw)
+	}
+	e.exec(t, `UPDATE account SET privacy_prefs = jsonb_set(privacy_prefs, '{ai_processing}', 'true') WHERE id = $1`, v.AccountID)
+	if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatalf("a refused portrait left a row or a request: %d", n)
+	}
+
+	r := portrait("POST")
+	if r.Status != 202 || r.json(t)["status"] != "rendering" || r.json(t)["image_url"] != nil || strings.Contains(string(r.Raw), front) {
+		t.Fatalf("portrait: %d %s", r.Status, r.Raw)
+	}
+	events := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(events) != 1 {
+		t.Fatalf("requests: %d", len(events))
+	}
+	ev := events[0]
+	person, _ := ev["person"].(map[string]any)
+	if ev["purpose"] != "portrait" || ev["post_id"] != nil || ev["account_id"] != v.AccountID || person["kind"] != "photo" || person["key"] != front ||
+		ev["garment_image_key"] != nil || ev["garment_glb_key"] != nil || ev["measures"] != nil || ev["wearer"] != "female" {
+		t.Fatalf("event: %v", ev)
+	}
+	if r := portrait("POST"); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
+		t.Fatalf("asked again while rendering: %d", r.Status)
+	}
+	// The vault profile's sex picks the wearer, and a new wearer is a new portrait.
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+	if r := portrait("POST"); r.Status != 202 {
+		t.Fatalf("men's profile: %d", r.Status)
+	}
+	men := e.outbox(t, kafka.EventTryOnRenderRequested)
+	if len(men) != 1 || men[0]["wearer"] != "male" {
+		t.Fatalf("wearer: %v", men)
+	}
+
+	key := e.finish(t, ev)
+	if got := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE purpose = 'portrait' AND status = 'ready' AND post_id IS NULL`); got != 1 {
+		t.Fatalf("the portrait is not ready: %d", got)
+	}
+	e.exec(t, `UPDATE customer SET measurement_template = 'women' WHERE id = $1`, v.SelfCustomerID)
+	r = portrait("POST")
+	if r.Status != 200 || r.json(t)["status"] != "ready" || r.json(t)["image_url"] != "https://signed.test/"+key {
+		t.Fatalf("ready: %d %s", r.Status, r.Raw)
+	}
+	// GET reads the latest asked for, which is the men's portrait still rendering.
+	if g := portrait("GET").json(t); g["status"] != "rendering" || g["person_kind"] != "photo" || g["image_url"] != nil {
+		t.Fatalf("latest: %v", g)
+	}
+	e.finish(t, men[0])
+	if g := portrait("GET").json(t); g["status"] != "ready" || !strings.Contains(g["image_url"].(string), "tryon-render") {
+		t.Fatalf("latest when ready: %v", g)
+	}
+	// A portrait is never another account's, never on a look, and nobody else reads it.
+	if got := e.call(t, e.other, "GET", "/api/v1/me/measure/portrait", nil); strings.TrimSpace(string(got.Raw)) != "null" {
+		t.Fatalf("another account reads %s", got.Raw)
+	}
+	if rr := e.renderOf(t, v); rr != nil {
+		t.Fatalf("a portrait on a look: %v", rr)
+	}
+	if r := e.call(t, e.other, "DELETE", "/api/v1/me/measure/portrait", nil); r.Status != 204 || e.store.objects[key] == nil {
+		t.Fatalf("another account's delete: %d", r.Status)
+	}
+	if r := portrait("DELETE"); r.Status != 204 || e.store.objects[key] != nil || strings.TrimSpace(string(portrait("GET").Raw)) != "null" {
+		t.Fatalf("delete: %d", r.Status)
+	}
+}
+
+func TestPortraitsShareTheDayLimitAndHaveAnHourLimitOfTheirOwn(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "apparule/test/captures/limit-front.jpg")
+	e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	portrait := func() srReply { return e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil) }
+	// Each change of wearer is a new portrait to ask for.
+	for i, template := range []string{"women", "men", "women"} {
+		e.exec(t, `UPDATE customer SET measurement_template = $2 WHERE id = $1`, e.viewer.SelfCustomerID, template)
+		e.exec(t, `UPDATE try_on_render SET status = 'failed' WHERE purpose = 'portrait'`)
+		if r := portrait(); r.Status != 202 {
+			t.Fatalf("portrait %d: %d %s", i, r.Status, r.Raw)
+		}
+	}
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, e.viewer.SelfCustomerID)
+	e.exec(t, `UPDATE try_on_render SET status = 'failed' WHERE purpose = 'portrait'`)
+	if r := portrait(); r.Status != 429 || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("fourth portrait in an hour: %d %s", r.Status, r.Raw)
+	}
+	// Portraits count in the account's day limit with the pictures of looks.
+	e.s.Config.TryOn.RendersPerDay = 4
+	e.vaultSession(t, e.viewer, "apparule/test/captures/limit-front.jpg")
+	if r := e.render(t, e.viewer, nil); r.Status != 202 {
+		t.Fatalf("a look after three portraits: %d %s", r.Status, r.Raw)
+	}
+	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "lace"}); r.Status != 429 {
+		t.Fatalf("the fifth in 24 hours: %d %s", r.Status, r.Raw)
+	}
+}

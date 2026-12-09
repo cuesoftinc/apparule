@@ -250,9 +250,19 @@ type Capabilities struct {
 }
 
 // TryOn is the tryon worker: URL is TRYON_URL (empty means the worker is not
-// deployed and Try On in 3D is off).
+// deployed and Try On in 3D is off). Render is TRYON_RENDER (on turns the
+// try_on_render capability on: the photo-realistic picture of the shopper in
+// a look); RendersPerDay (TRYON_RENDERS_PER_DAY, 20) caps the pictures one
+// account asks for in 24 hours and RendersPerPostHour (TRYON_RENDERS_PER_POST_HOUR,
+// 5) the pictures it asks for of one post in an hour; portraits count in the
+// day limit too, with RendersPerPortraitHour (TRYON_RENDERS_PER_PORTRAIT_HOUR, 3)
+// of their own.
 type TryOn struct {
-	URL string
+	URL                    string
+	Render                 string
+	RendersPerDay          int
+	RendersPerPostHour     int
+	RendersPerPortraitHour int
 }
 
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
@@ -381,7 +391,13 @@ func Load() (*Config, error) {
 			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
 		},
-		TryOn: TryOn{URL: strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/")},
+		TryOn: TryOn{
+			URL:                    strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/"),
+			Render:                 strings.TrimSpace(os.Getenv("TRYON_RENDER")),
+			RendersPerDay:          atoi(os.Getenv("TRYON_RENDERS_PER_DAY"), 20),
+			RendersPerPostHour:     atoi(os.Getenv("TRYON_RENDERS_PER_POST_HOUR"), 5),
+			RendersPerPortraitHour: atoi(os.Getenv("TRYON_RENDERS_PER_PORTRAIT_HOUR"), 3),
+		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
 			UploadBytesDay:               int64(atoi(os.Getenv("UPLOAD_BYTES_PER_DAY"), 100<<20)),

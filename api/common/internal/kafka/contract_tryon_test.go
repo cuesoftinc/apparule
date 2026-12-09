@@ -1,6 +1,9 @@
 package kafka
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const (
 	jobID    = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
@@ -70,5 +73,84 @@ func TestGarmentResultShapes(t *testing.T) {
 func TestGarmentEventsRideTheSharedLanes(t *testing.T) {
 	if TopicFor[EventTryOnGarmentRequested] != TopicRequests || TopicFor[EventTryOnGarmentResult] != TopicResults {
 		t.Fatalf("lanes: %q, %q", TopicFor[EventTryOnGarmentRequested], TopicFor[EventTryOnGarmentResult])
+	}
+}
+
+func TestRenderRequestedShapes(t *testing.T) {
+	c, err := LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	account := `"account_id":"` + sketchID + `"`
+	head := `"job_id":"` + jobID + `",` + account + `,"wearer":"female",`
+	garment := `"post_id":"` + postID + `","garment_image_key":"a/0.jpg","garment_glb_key":"a/g.glb","fabric_id":"ankara","colour_id":"indigo","colour_hex":"#8E9AB5",`
+	bare := `"post_id":"` + postID + `","garment_image_key":"a/0.jpg","garment_glb_key":null,"fabric_id":null,"colour_id":null,"colour_hex":null,`
+	photo := `"person":{"kind":"photo","key":"a/front.jpg"},`
+	body := `"person":{"kind":"body","key":"abc123"},`
+	measures := `"measures":{"height":168,"bust":92,"waist":74,"hips":100}`
+	portrait := `"purpose":"portrait","post_id":null,"garment_image_key":null,"garment_glb_key":null,"fabric_id":null,"colour_id":null,"colour_hex":null,"measures":null,`
+	cases := map[string]struct {
+		body string
+		ok   bool
+	}{
+		"a photo try-on":              {head + `"purpose":"try_on",` + garment + photo + `"measures":null`, true},
+		"a photo try-on, nothing set": {head + `"purpose":"try_on",` + bare + photo + `"measures":null`, true},
+		"a body try-on":               {head + `"purpose":"try_on",` + garment + body + measures, true},
+		"a body with no measures":     {head + `"purpose":"try_on",` + garment + body + `"measures":null`, false},
+		"a photo with measures":       {head + `"purpose":"try_on",` + garment + photo + measures, false},
+		"a body with a missing hip":   {head + `"purpose":"try_on",` + garment + body + `"measures":{"height":168,"bust":92,"waist":74}`, false},
+		"a try-on with no post":       {head + `"purpose":"try_on","post_id":null,"garment_image_key":"a/0.jpg","garment_glb_key":null,"fabric_id":null,"colour_id":null,"colour_hex":null,` + photo + `"measures":null`, false},
+		"a try-on with no picture":    {head + `"purpose":"try_on","post_id":"` + postID + `","garment_image_key":null,"garment_glb_key":null,"fabric_id":null,"colour_id":null,"colour_hex":null,` + photo + `"measures":null`, false},
+		"a bad colour":                {head + `"purpose":"try_on",` + strings.Replace(garment, "#8E9AB5", "blue", 1) + photo + `"measures":null`, false},
+		"a bad wearer":                {`"job_id":"` + jobID + `",` + account + `,"wearer":"child","purpose":"try_on",` + garment + photo + `"measures":null`, false},
+		"a portrait":                  {head + portrait + photo[:len(photo)-1], true},
+		"a portrait of the body":      {head + portrait + body[:len(body)-1], false},
+		"a portrait naming a post":    {head + strings.Replace(portrait, `"post_id":null`, `"post_id":"`+postID+`"`, 1) + photo[:len(photo)-1], false},
+		"a portrait with a garment":   {head + strings.Replace(portrait, `"garment_image_key":null`, `"garment_image_key":"a/0.jpg"`, 1) + photo[:len(photo)-1], false},
+		"no purpose":                  {head + garment + photo + `"measures":null`, false},
+		"an unknown purpose":          {head + `"purpose":"selfie",` + garment + photo + `"measures":null`, false},
+		"an unknown field":            {head + `"purpose":"try_on",` + garment + photo + `"measures":null,"extra":1`, false},
+	}
+	for name, tc := range cases {
+		err := c.Validate(EventTryOnRenderRequested, []byte("{"+tc.body+"}"))
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: valid = %v, want %v (%v)", name, err == nil, tc.ok, err)
+		}
+	}
+}
+
+func TestRenderResultShapes(t *testing.T) {
+	c, err := LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := `"job_id":"` + jobID + `","post_id":"` + postID + `","account_id":"` + sketchID + `",`
+	cases := map[string]struct {
+		body string
+		ok   bool
+	}{
+		"ready":                {ids + `"status":"ready","image_key":"a/r.jpg","reason":null`, true},
+		"ready for a portrait": {`"job_id":"` + jobID + `","post_id":null,"account_id":"` + sketchID + `","status":"ready","image_key":"a/r.jpg"`, true},
+		"ready, no post key":   {`"job_id":"` + jobID + `","account_id":"` + sketchID + `","status":"ready","image_key":"a/r.jpg"`, true},
+		"failed with a reason": {ids + `"status":"failed","image_key":null,"reason":"no_person_found"`, true},
+		"failed, nothing else": {ids + `"status":"failed"`, true},
+		"ready, no picture":    {ids + `"status":"ready"`, false},
+		"ready, null picture":  {ids + `"status":"ready","image_key":null`, false},
+		"no account":           {`"job_id":"` + jobID + `","post_id":"` + postID + `","status":"failed"`, false},
+		"a bad status":         {ids + `"status":"done"`, false},
+		"an unknown field":     {ids + `"status":"failed","extra":1`, false},
+		"a reason too long":    {ids + `"status":"failed","reason":"` + strings.Repeat("x", 201) + `"`, false},
+	}
+	for name, tc := range cases {
+		err := c.Validate(EventTryOnRenderResult, []byte("{"+tc.body+"}"))
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: valid = %v, want %v (%v)", name, err == nil, tc.ok, err)
+		}
+	}
+}
+
+func TestRenderEventsRideTheSharedLanes(t *testing.T) {
+	if TopicFor[EventTryOnRenderRequested] != TopicRequests || TopicFor[EventTryOnRenderResult] != TopicResults {
+		t.Fatalf("lanes: %q, %q", TopicFor[EventTryOnRenderRequested], TopicFor[EventTryOnRenderResult])
 	}
 }

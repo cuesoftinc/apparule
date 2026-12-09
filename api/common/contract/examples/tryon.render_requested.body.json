@@ -1,0 +1,29 @@
+{
+  "type": "apparule.tryon.render_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0202",
+  "request_id": "8b9cadeb-f014-4293-a4b5-c6d7e8f90112",
+  "produced_at": "2026-12-09T10:11:00Z",
+  "data": {
+    "job_id": "8b9cadeb-f014-4293-a4b5-c6d7e8f90112",
+    "purpose": "try_on",
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "account_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "person": {
+      "kind": "body",
+      "key": "9f2c4d6e8a0b1c3d5e7f9a1b3c4d5e6f"
+    },
+    "garment_image_key": "apparule/local/media/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/0.jpg",
+    "garment_glb_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/garment.glb",
+    "fabric_id": null,
+    "colour_id": null,
+    "colour_hex": null,
+    "measures": {
+      "height": 168.0,
+      "bust": 92.0,
+      "waist": 74.0,
+      "hips": 100.0
+    },
+    "wearer": "female"
+  }
+}

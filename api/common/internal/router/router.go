@@ -178,10 +178,17 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"PUT /api/v1/posts/{id}/try-on/choice": h.SaveTryOnChoice,
 
 		// Post to 3D and Try On (docs/api.md §2.12).
-		"POST /api/v1/posts/{id}/try-on/fit":     h.FitTryOn,
-		"POST /api/v1/posts/{id}/garment-3d":     h.AttachGarment3D,
-		"POST /api/v1/designer/garment-sketches": h.CreateGarmentSketch,
-		"GET /api/v1/designer/garment-sketches":  h.GarmentSketches,
+		"POST /api/v1/posts/{id}/try-on/fit":      h.FitTryOn,
+		"POST /api/v1/posts/{id}/try-on/render":   h.RenderTryOn,
+		"DELETE /api/v1/posts/{id}/try-on/render": h.DeleteTryOnRender,
+		"POST /api/v1/me/measure/portrait":        h.RenderPortrait,
+		"GET /api/v1/me/measure/portrait":         h.Portrait,
+		"DELETE /api/v1/me/measure/portrait":      h.DeletePortrait,
+		"GET /api/v1/me/try-on-consent":           h.TryOnConsent,
+		"PUT /api/v1/me/try-on-consent":           h.SetTryOnConsent,
+		"POST /api/v1/posts/{id}/garment-3d":      h.AttachGarment3D,
+		"POST /api/v1/designer/garment-sketches":  h.CreateGarmentSketch,
+		"GET /api/v1/designer/garment-sketches":   h.GarmentSketches,
 
 		// Reference data (docs/api.md §2.12).
 		"GET /api/v1/countries": h.Countries,

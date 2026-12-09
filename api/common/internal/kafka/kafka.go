@@ -52,6 +52,10 @@ const (
 	// Post to 3D and Try On: a 3D garment made from a post or a sketch.
 	EventTryOnGarmentRequested = "apparule.tryon.garment_requested"
 	EventTryOnGarmentResult    = "apparule.tryon.garment_result"
+
+	// Try On pictures (R59): one photo-realistic render of a shopper in a look.
+	EventTryOnRenderRequested = "apparule.tryon.render_requested"
+	EventTryOnRenderResult    = "apparule.tryon.render_result"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -90,6 +94,9 @@ var TopicFor = map[string]string{
 
 	EventTryOnGarmentRequested: TopicRequests,
 	EventTryOnGarmentResult:    TopicResults,
+
+	EventTryOnRenderRequested: TopicRequests,
+	EventTryOnRenderResult:    TopicResults,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

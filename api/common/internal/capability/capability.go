@@ -18,9 +18,10 @@ const (
 	AdsMedia      Name = "ads_media"
 	Realtime      Name = "realtime"
 	BuyPromotion  Name = "buy_promotion"
-	// TryOnRender is a look's draped render (GET /posts/{id}/try-on
-	// render_url) and BodyViews the rendered views of a person's own body;
-	// no service stores either yet, so both are off on every deployment.
+	// TryOnRender is the photo-realistic picture of the shopper wearing a
+	// look (POST /posts/{id}/try-on/render); on when TRYON_RENDER is on.
+	// BodyViews is the rendered views of a person's own body; no service
+	// stores them yet, so it is off on every deployment.
 	TryOnRender Name = "try_on_render"
 	BodyViews   Name = "body_views"
 	// TryOn3D is fitting a shopper's own 3D body to a look's 3D garment
@@ -125,6 +126,9 @@ type Settings struct {
 	RealtimeURL string
 	// TryOnURL is the tryon worker (api/tryon) the fit call goes to.
 	TryOnURL string
+	// TryOnRender is TRYON_RENDER: the hosted try-on behind the worker's seam
+	// is configured, so a look can be rendered on the shopper.
+	TryOnRender string
 }
 
 // From derives the report.
@@ -139,6 +143,7 @@ func From(s Settings) Report {
 		AdsMedia:      images,
 		Realtime:      strings.TrimSpace(s.RealtimeURL) != "",
 		TryOn3D:       strings.TrimSpace(s.TryOnURL) != "",
+		TryOnRender:   Switched(s.TryOnRender),
 		// A boost is an ad, so it is bought only where ads are checked.
 		BuyPromotion: images,
 	}

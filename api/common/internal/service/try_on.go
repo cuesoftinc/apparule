@@ -28,6 +28,7 @@ var (
 func (s *Services) TryOn(ctx context.Context, p *Principal, postID string) (*model.TryOnLook, error) {
 	var out *model.TryOnLook
 	var garment *repository.Garment3DRow
+	var render *repository.TryOnRenderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		post, err := repository.GetPost(ctx, tx, p.AccountID, postID, nil)
 		if err != nil {
@@ -37,12 +38,13 @@ func (s *Services) TryOn(ctx context.Context, p *Principal, postID string) (*mod
 		if err != nil {
 			return err
 		}
-		garment = facts.Garment3D
+		garment, render = facts.Garment3D, facts.Render
 		out, err = tryOnLook(ctx, tx, p, post, facts)
 		return err
 	})
 	if out != nil {
 		out.Garment3D = s.garment3DView(ctx, garment) // signed once the transaction has closed
+		out.Render = s.renderView(ctx, render)
 	}
 	return out, err
 }
@@ -122,6 +124,7 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 	}
 	var out *model.TryOnLook
 	var garment *repository.Garment3DRow
+	var render *repository.TryOnRenderRow
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		author, err := repository.GetPostAuthor(ctx, tx, postID)
 		if err != nil {
@@ -141,12 +144,13 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 		if err != nil {
 			return err
 		}
-		garment = facts.Garment3D
+		garment, render = facts.Garment3D, facts.Render
 		out, err = tryOnLook(ctx, tx, p, post, facts)
 		return err
 	})
 	if out != nil {
 		out.Garment3D = s.garment3DView(ctx, garment)
+		out.Render = s.renderView(ctx, render)
 	}
 	return out, err
 }

@@ -25,9 +25,11 @@ func TestFromDerivesEveryCapabilityFromSettings(t *testing.T) {
 		{"live provider none", Settings{LiveProvider: "none"}, Report{}},
 		{"realtime", Settings{RealtimeURL: " wss://rt.example/v1 "}, Report{Realtime: true}},
 		{"blank moderation url", Settings{ModerationURL: "  ", VideoUploads: true}, Report{}},
-		{"every switch on leaves the renders off",
-			Settings{ModerationURL: "http://moderation", VideoUploads: true, Transcoder: "gcp", LiveProvider: "gcp", RealtimeURL: "wss://rt"},
-			Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, BuyPromotion: true}},
+		{"every switch on leaves body views off",
+			Settings{ModerationURL: "http://moderation", VideoUploads: true, Transcoder: "gcp", LiveProvider: "gcp", RealtimeURL: "wss://rt", TryOnURL: "http://tryon", TryOnRender: "on"},
+			Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, BuyPromotion: true, TryOn3D: true, TryOnRender: true}},
+		{"try-on render on", Settings{TryOnRender: "on"}, Report{TryOnRender: true}},
+		{"try-on render off", Settings{TryOnRender: "off", TryOnURL: "http://tryon"}, Report{TryOn3D: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
