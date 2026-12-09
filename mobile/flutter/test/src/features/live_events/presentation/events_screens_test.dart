@@ -448,7 +448,10 @@ void main() {
   group('Event Create', () {
     testWidgets('a shopper is told events are for designers', (tester) async {
       await _pump(tester, const EventCreateScreen(), StubLive(), StubEvents());
-      expect(find.text('Events are for designers'), findsOneWidget);
+      expect(
+        find.text('Events are for organisers and designers'),
+        findsOneWidget,
+      );
       expect(find.text('Publish Event'), findsNothing);
     });
 
@@ -479,7 +482,10 @@ void main() {
         StubEvents(),
         viewer: _viewer(designer: false, staff: true),
       );
-      expect(find.text('Events are for designers'), findsNothing);
+      expect(
+        find.text('Events are for organisers and designers'),
+        findsNothing,
+      );
       expect(find.text('Publish Event'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
     });
