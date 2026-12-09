@@ -14,11 +14,9 @@ import { useAuth } from "@/auth/AuthContext";
 import { useFeed } from "@/controllers/use-feed";
 import { useStoryTray } from "@/controllers/use-story-tray";
 import type { FeedTab } from "@/models/repositories/feed-repo";
-import { Button } from "@/components/ui/Button";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FeedTabs } from "@/components/ui/FeedTabs";
-import { Sheet } from "@/components/ui/Sheet";
 import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
@@ -32,15 +30,9 @@ import { PostList } from "./PostList";
 import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
-import { measurementsShareText } from "../vault/measurements-share";
-import {
-  latestMeasurements,
-  vaultRepo,
-} from "@/models/repositories/vault-repo";
 import { PostOptionsSheet } from "./PostOptionsSheet";
+import { ShareSheet } from "./ShareSheet";
 import { RequestStepperSheet } from "./RequestStepperSheet";
-import { useToasts } from "../toast-context";
-import { copyText } from "@/lib/copy-text";
 
 const TABS = [
   { key: "following", label: "Following" },
@@ -63,7 +55,6 @@ export function FeedView() {
   const router = useRouter();
   const chrome = useShellChrome();
   const creators = useCreators();
-  const { showToast } = useToasts();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
@@ -107,31 +98,6 @@ export function FeedView() {
   // never rides a share by default; the second option is a deliberate
   // per-share choice.
   const [sharePost, setSharePost] = useState<Post | null>(null);
-
-  const copyShareLink = async (post: Post, withMeasurements = false) => {
-    let text = `${window.location.origin}/p/${post.id}`;
-    if (withMeasurements) {
-      try {
-        const page = await vaultRepo.sessions();
-        const latest = latestMeasurements(page.items);
-        if (latest.length > 0)
-          text = `${text}\n\n${measurementsShareText(latest)}`;
-      } catch {
-        // vault unavailable — share the link alone
-      }
-    }
-    try {
-      await copyText(text);
-    } catch {
-      // clipboard unavailable
-    }
-    showToast({
-      kind: "neutral",
-      message: withMeasurements ? "Link + measurements copied" : "Link copied",
-    });
-    setSharePost(null);
-    flash(post.id);
-  };
 
   /** MI-9: post flashes a 1px accent border 400ms on copy. */
   const flash = (postId: string) => {
@@ -299,37 +265,14 @@ export function FeedView() {
           if (!open) setUnfollowTarget(null);
         }}
       />
-      {/* A-11 share sheet: link only, or link + measurements (opt-in). */}
-      <Sheet
-        open={sharePost !== null}
+      {/* C80 share sheet: send in the app first, then the link. */}
+      <ShareSheet
+        post={sharePost}
         onOpenChange={(open) => {
           if (!open) setSharePost(null);
         }}
-        title="Share This Outfit"
-      >
-        {sharePost ? (
-          <div className="flex flex-col gap-3">
-            <Button
-              kind="quiet"
-              data-testid="share-link-only"
-              onClick={() => void copyShareLink(sharePost)}
-            >
-              Copy Link
-            </Button>
-            <Button
-              kind="quiet"
-              data-testid="share-link-with-measurements"
-              onClick={() => void copyShareLink(sharePost, true)}
-            >
-              Copy Link + My Measurements
-            </Button>
-            <p className="text-caption text-text-2">
-              Adding measurements shares your latest tape values as text — handy
-              when asking a tailor to make you this style.
-            </p>
-          </div>
-        ) : null}
-      </Sheet>
+        onCopied={flash}
+      />
     </AppPage>
   );
 }
