@@ -696,6 +696,9 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 		if id == p.AccountID {
 			return invalid("You can't block yourself")
 		}
+		if ok, wait := s.Limiter.Take(ctx, "block|"+p.AccountID+"|"+id, 1, ratelimit.Rule{Name: "block_toggle", Max: blockTogglesPerMinute, Window: time.Minute}); !ok {
+			return rateLimited(wait, "Too many changes; try again shortly")
+		}
 		var name, detail string
 		if on {
 			if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1`, id).Scan(&name); err != nil {
@@ -721,9 +724,12 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 		return s.blockSignal(ctx, tx, p, id, name, detail)
 	})
 	if err == nil && created != "" {
-		// A socket in a live room of either side reconnects; the room's access check then refuses the pair.
-		if g, ok := s.Pings.(Goodbyer); ok {
-			g.Goodbye(ctx, []string{p.AccountID, created})
+		// Both sides' sockets ask again about their live rooms; nothing is closed and nothing is shown to either person.
+		// One signal per target every few seconds: the rooms are also rechecked on api/realtime's own timer.
+		if g, ok := s.Pings.(Rechecker); ok {
+			if ok, _ := s.Limiter.Take(ctx, "recheck|"+created, 1, ratelimit.Rule{Name: "block_recheck", Max: 1, Window: blockRecheckGap}); ok {
+				g.Recheck(ctx, []string{p.AccountID, created})
+			}
 		}
 	}
 	return err
@@ -732,6 +738,13 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as
 // reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
 const blockSignalsPerHour = reportsPerHour
+
+// blockTogglesPerMinute bounds how often one person can flip a block on one
+// account, and blockRecheckGap how often a block signals api/realtime for it.
+const (
+	blockTogglesPerMinute = 10
+	blockRecheckGap       = 5 * time.Second
+)
 
 // blockSignal files the staff row for a new block, once while one is open.
 func (s *Services) blockSignal(ctx context.Context, tx pgx.Tx, p *Principal, blockedID, blockedName, detail string) error {

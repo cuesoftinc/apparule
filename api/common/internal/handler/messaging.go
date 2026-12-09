@@ -184,8 +184,8 @@ func (h *Handlers) RealtimeLiveAccess(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	ok, err := h.S.RealtimeLiveAccess(r.Context(), in.AccountID, in.LiveID)
-	h.respond(w, r, http.StatusOK, map[string]any{"allowed": ok}, err)
+	out, err := h.S.RealtimeLiveAccess(r.Context(), in.AccountID, in.LiveID)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // RealtimeAudience serves POST /internal/realtime/audience for api/realtime;

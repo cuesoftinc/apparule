@@ -38,9 +38,10 @@ func New(cfg config.Redis) *Redis {
 	return &Redis{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
 }
 
-// GoodbyeFrame tells a socket to reconnect with a new ticket; its room
-// subscriptions are then asked for again, and the access check runs anew.
-func GoodbyeFrame() []byte { return []byte(`{"t":"goodbye","reason":"ticket_expired"}`) }
+// RecheckFrame asks api/realtime to ask common again whether the account's
+// sockets may stay in their live rooms. It closes nothing and no client sees
+// it; a room that is no longer allowed is dropped quietly.
+func RecheckFrame() []byte { return []byte(`{"t":"rooms.recheck"}`) }
 
 // Channel is where api/realtime listens for one account.
 func Channel(prefix, account string) string {
@@ -71,20 +72,32 @@ func (r *Redis) Ping(ctx context.Context, accounts []string, conversationID, mes
 	}
 }
 
-// Goodbye closes each account's sockets so they reconnect; a block made while
-// someone watches a live room uses it, and the room's access check refuses the
-// join again. Best effort, like a ping.
-func (r *Redis) Goodbye(ctx context.Context, accounts []string) {
+// Recheck publishes the recheck frame to every account. One failed publish never
+// stops the others, and each failure is retried twice before it is logged;
+// api/realtime also rechecks its rooms on a timer, so a lost frame only delays.
+func (r *Redis) Recheck(ctx context.Context, accounts []string) {
 	if r == nil || len(accounts) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-	defer cancel()
-	for _, a := range accounts {
-		if err := r.client.Publish(ctx, Channel(r.prefix, a), GoodbyeFrame()).Err(); err != nil {
-			slog.WarnContext(ctx, "realtime goodbye dropped", "error", err)
-			return
+	ctx = context.WithoutCancel(ctx)
+	failed := accounts
+	for attempt := 0; attempt < 3 && len(failed) > 0; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
 		}
+		var next []string
+		for _, a := range failed {
+			c, cancel := context.WithTimeout(ctx, 2*time.Second)
+			err := r.client.Publish(c, Channel(r.prefix, a), RecheckFrame()).Err()
+			cancel()
+			if err != nil {
+				next = append(next, a)
+			}
+		}
+		failed = next
+	}
+	if len(failed) > 0 {
+		slog.WarnContext(ctx, "realtime recheck dropped", "accounts", len(failed))
 	}
 }
 

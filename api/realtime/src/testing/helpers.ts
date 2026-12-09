@@ -106,6 +106,7 @@ export const testConfig = (
   maxRoomsPerSocket: 2,
   socketMaxSeconds: 3300,
   maxFrameBytes: 1024,
+  roomRecheckSeconds: 45,
   framesPerSecond: 4,
   ...over,
 });

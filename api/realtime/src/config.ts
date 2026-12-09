@@ -24,6 +24,8 @@ export interface Config {
   /** A socket lives at most this long; the client reconnects with a new ticket. */
   socketMaxSeconds: number;
   maxFrameBytes: number;
+  /** Granted live rooms are checked with common again this often. */
+  roomRecheckSeconds: number;
   framesPerSecond: number;
 }
 
@@ -99,6 +101,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     maxRoomsPerSocket: positive(env, "MAX_ROOMS_PER_SOCKET", 5),
     socketMaxSeconds: Math.min(maxSeconds, 55 * 60),
     maxFrameBytes: positive(env, "MAX_FRAME_BYTES", 1024),
+    roomRecheckSeconds: positive(env, "ROOM_RECHECK_SECONDS", 45),
     framesPerSecond: positive(env, "FRAMES_PER_SECOND", 4),
   };
 };

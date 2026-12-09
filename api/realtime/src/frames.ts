@@ -51,6 +51,8 @@ export const outbound = (
           };
         }
         return undefined;
+      case "rooms.recheck":
+        return { t: "rooms.recheck" };
       case "goodbye": {
         const reason = str(f.reason);
         if (

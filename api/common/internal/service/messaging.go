@@ -26,9 +26,10 @@ type Pinger interface {
 	Ping(ctx context.Context, accounts []string, conversationID, messageID string)
 }
 
-// Goodbyer closes accounts' sockets so they reconnect; a Pinger may also be one.
-type Goodbyer interface {
-	Goodbye(ctx context.Context, accounts []string)
+// Rechecker tells api/realtime to ask again whether accounts' sockets may stay
+// in their live rooms; a Pinger may also be one.
+type Rechecker interface {
+	Recheck(ctx context.Context, accounts []string)
 }
 
 const (

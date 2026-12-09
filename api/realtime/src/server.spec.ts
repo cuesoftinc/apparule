@@ -17,6 +17,8 @@ interface Stub extends Audience {
   members: string[];
   joinAsked: string[][];
   allowJoin: boolean;
+  allowHearts: boolean;
+  invalidated: string[];
 }
 let audience: Stub;
 
@@ -27,9 +29,17 @@ const start = async (over: Partial<Config> = {}) => {
     members: [],
     joinAsked: [],
     allowJoin: true,
-    async canJoin(live, account) {
+    allowHearts: true,
+    invalidated: [],
+    async access(live, account) {
       audience.joinAsked.push([live, account]);
-      return audience.allowJoin;
+      return {
+        allowed: audience.allowJoin,
+        hearts: audience.allowJoin && audience.allowHearts,
+      };
+    },
+    invalidate(account) {
+      audience.invalidated.push(account);
     },
     async others(conv, account) {
       audience.asked.push([conv, account]);
@@ -270,6 +280,57 @@ describe("gateway", () => {
     expect(audience.joinAsked).toHaveLength(1);
     expect(bus.channels.size).toBe(1); // the account channel only
     expect(bus.published).toHaveLength(0);
+    ws.close();
+  });
+
+  it("takes no hearts where common allows the room but not hearts", async () => {
+    await start();
+    audience.allowHearts = false;
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    ws.send(JSON.stringify({ t: "hearts", live_id: live, count: 2 }));
+    await settle();
+    expect(bus.channels.get(liveChannel("apparule", live))?.size).toBe(1);
+    expect(bus.published).toHaveLength(0);
+    ws.close();
+  });
+
+  it("drops a room quietly on a recheck ping, forgets the cache and keeps the socket", async () => {
+    await start();
+    const account = randomUUID();
+    const live = randomUUID();
+    const { ws } = await open(
+      mintTicket(privateKey, { account_id: account }).ticket,
+    );
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    expect(bus.channels.get(liveChannel("apparule", live))?.size).toBe(1);
+    const received: unknown[] = [];
+    ws.on("message", (d) => received.push(JSON.parse(String(d))));
+    audience.allowJoin = false;
+    await bus.publish(
+      accountChannel("apparule", account),
+      JSON.stringify({ t: "rooms.recheck" }),
+    );
+    await settle();
+    expect(audience.invalidated).toContain(account);
+    expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
+    expect(received).toEqual([]);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
+  });
+
+  it("rechecks granted rooms on a timer, so a lost ping does not keep someone in", async () => {
+    await start({ roomRecheckSeconds: 1 });
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    audience.allowJoin = false;
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
     ws.close();
   });
 

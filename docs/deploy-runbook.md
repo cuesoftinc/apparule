@@ -496,7 +496,7 @@ Declared in the stack behind the `realtime` flag; the release workflows deploy i
 Checks: `GET /health` is liveness, `GET /ready` is 200 only while Redis answers. A socket is refused with 401 (ticket missing, forged, expired or already used),
 403 (origin), 503 (Redis cannot mark the ticket used, the instance is full or stopping). Limits: frames of at most 1024 bytes, 4 frames a second, 5 sockets
 per account (the oldest gets `goodbye: replaced`), 5 live rooms per socket. If Redis or realtime is down messages and live comments still save and the apps poll.
-A socket joins a live room only after common's `live-access` check (the room's own gate); without `COMMON_URL` no room opens and typing is off, so the apps poll. Local: `docker compose up realtime` runs in that mode.
+A socket joins a live room only after common's `live-access` check (the room's own gate, answered for the account: allowed and whether hearts are allowed), trusts a yes for 5 seconds, and asks again every `ROOM_RECHECK_SECONDS` (45) and whenever common publishes a `rooms.recheck` ping (a block); a room no longer allowed is dropped without closing the socket; without `COMMON_URL` no room opens and typing is off, so the apps poll. Local: `docker compose up realtime` runs in that mode.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 

@@ -31,8 +31,9 @@ export class Session {
   private readonly unsubscribers = new Map<string, () => void>();
   /** Rooms asked for (a marker held while the access check and the subscription are in flight). */
   private readonly rooms = new Set<string>();
-  /** Rooms common let this account into; hearts are taken only for these. */
-  private readonly granted = new Set<string>();
+  /** Rooms common let this account into, and whether it may send hearts there. */
+  private readonly granted = new Map<string, { hearts: boolean }>();
+  private readonly recheckTimer: NodeJS.Timeout;
   private readonly lastSent = new Map<string, number>();
   private readonly pending = new Map<string, Pending>();
   private readonly typedAt = new Map<string, number>();
@@ -56,6 +57,12 @@ export class Session {
       () => this.goodbye("ticket_expired"),
       d.cfg.socketMaxSeconds * 1000,
     );
+    // A block never depends on one best-effort message: granted rooms are asked about again on a timer.
+    this.recheckTimer = setInterval(
+      () => void this.recheck(),
+      d.cfg.roomRecheckSeconds * 1000,
+    );
+    this.recheckTimer.unref();
     ws.on("message", (data, isBinary) => this.onMessage(data, isBinary));
     ws.on("close", () => this.dispose());
     ws.on("error", () => this.dispose());
@@ -99,7 +106,14 @@ export class Session {
     const frame = outbound(kind, id, payload);
     if (!frame) return;
     if (frame.t === "goodbye") {
+      this.d.audience.invalidate(this.account);
       this.goodbye(frame.reason as "ticket_expired" | "replaced" | "blocked");
+      return;
+    }
+    if (frame.t === "rooms.recheck") {
+      // Internal: common says something changed; nothing is sent to the client.
+      this.d.audience.invalidate(this.account);
+      void this.recheck();
       return;
     }
     if (frame.t === "live.state" || frame.t === "live.comments") {
@@ -203,27 +217,27 @@ export class Session {
         }
         const live = frame.live_id;
         this.rooms.add(live);
-        const allowed = await this.d.audience.canJoin(live, this.account);
+        const access = await this.d.audience.access(live, this.account);
         if (!this.rooms.has(live)) return; // left while the check ran
-        if (!allowed) {
+        if (!access.allowed) {
           this.rooms.delete(live);
           return this.refuse("room_refused");
         }
-        this.granted.add(live);
+        this.granted.set(live, { hearts: access.hearts });
         await this.listen("live", live, (payload) =>
           this.deliver("live", live, payload),
         );
         return;
       }
       case "unsubscribe": {
-        this.rooms.delete(frame.live_id);
-        this.granted.delete(frame.live_id);
-        this.unsubscribers.get(`live:${frame.live_id}`)?.();
-        this.unsubscribers.delete(`live:${frame.live_id}`);
+        this.leave(frame.live_id);
         return;
       }
       case "hearts": {
-        if (!this.granted.has(frame.live_id) || !this.rooms.has(frame.live_id)) {
+        if (
+          !this.granted.get(frame.live_id)?.hearts ||
+          !this.rooms.has(frame.live_id)
+        ) {
           return this.refuse("not_in_room");
         }
         await this.d.bus.publish(
@@ -262,6 +276,28 @@ export class Session {
     }
   }
 
+  /** Asks common again about every granted room: one no longer allowed is left quietly, hearts are kept or taken back. */
+  private async recheck() {
+    for (const live of [...this.granted.keys()]) {
+      let access;
+      try {
+        access = await this.d.audience.access(live, this.account);
+      } catch {
+        continue;
+      }
+      if (this.closed || !this.granted.has(live)) continue;
+      if (!access.allowed) this.leave(live);
+      else this.granted.set(live, { hearts: access.hearts });
+    }
+  }
+
+  private leave(live: string) {
+    this.rooms.delete(live);
+    this.granted.delete(live);
+    this.unsubscribers.get(`live:${live}`)?.();
+    this.unsubscribers.delete(`live:${live}`);
+  }
+
   /** Closes the socket with a goodbye (a deploy or a shutdown). */
   close(reason: "ticket_expired" | "replaced" = "ticket_expired") {
     this.goodbye(reason);
@@ -271,6 +307,7 @@ export class Session {
     if (this.closed) return;
     this.closed = true;
     clearTimeout(this.lifetime);
+    clearInterval(this.recheckTimer);
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
     for (const stop of this.unsubscribers.values()) stop();

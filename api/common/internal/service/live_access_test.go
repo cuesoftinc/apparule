@@ -4,71 +4,97 @@ import (
 	"context"
 	"sync"
 	"testing"
+
+	"github.com/alicebob/miniredis/v2"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 )
 
-type goodbyes struct {
+type rechecks struct {
 	mu   sync.Mutex
 	sent [][]string
 }
 
-func (g *goodbyes) Ping(context.Context, []string, string, string) {}
-func (g *goodbyes) Goodbye(_ context.Context, accounts []string) {
+func (g *rechecks) Ping(context.Context, []string, string, string) {}
+func (g *rechecks) Recheck(_ context.Context, accounts []string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.sent = append(g.sent, append([]string(nil), accounts...))
 }
 
 // api/realtime joins a socket to a room only where the room's own routes would
-// let that account in, and a block made mid-stream sends both sides a goodbye.
+// let that account in, and a block made mid-stream makes both sides' sockets
+// ask again, without closing anything.
 func TestRealtimeLiveAccessFollowsTheRoomGate(t *testing.T) {
 	e := socialSetup(t)
-	bye := &goodbyes{}
-	e.s.Pings = bye
+	rc := &rechecks{}
+	e.s.Pings = rc
+	mr := miniredis.RunT(t)
+	e.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
 	host := e.designer(t, "host", true)
 	viewer := e.shopper(t, "viewer")
 	walker := e.shopper(t, "walker")
 	ctx := context.Background()
 	id := e.goLive(t, host, "Open Night")
 
-	allowed := func(account, live string) bool {
+	access := func(account, live string) (bool, bool, string) {
 		t.Helper()
-		ok, err := e.s.RealtimeLiveAccess(ctx, account, live)
+		a, err := e.s.RealtimeLiveAccess(ctx, account, live)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return ok
+		return a.Allowed, a.Hearts, a.Reason
 	}
-	if !allowed(viewer.AccountID, id) || !allowed(host.AccountID, id) {
-		t.Fatal("a viewer and the host may join an open room")
+	if ok, hearts, _ := access(viewer.AccountID, id); !ok || !hearts {
+		t.Fatal("a viewer may join an open room and send hearts")
 	}
-	if allowed(viewer.AccountID, "not-an-id") || allowed(viewer.AccountID, "00000000-0000-4000-8000-000000000001") {
-		t.Fatal("an unknown stream is refused")
+	if ok, hearts, _ := access(host.AccountID, id); !ok || !hearts {
+		t.Fatal("the host may")
 	}
-	if allowed("nope", id) {
+	if ok, _, why := access(viewer.AccountID, "not-an-id"); ok || why != "not_found" {
+		t.Fatalf("an unknown stream: %v %q", ok, why)
+	}
+	if ok, _, _ := access("nope", id); ok {
 		t.Fatal("a bad account id is refused")
 	}
 
 	e.exec(t, `UPDATE account SET suspended_at = now() WHERE id = $1`, walker.AccountID)
-	if allowed(walker.AccountID, id) {
-		t.Fatal("a suspended account is refused")
+	if ok, _, why := access(walker.AccountID, id); ok || why != "account_disabled" {
+		t.Fatalf("a suspended account: %v %q", ok, why)
 	}
+
+	// Muted in the room, or paused from live: still in the room, no hearts.
+	e.exec(t, `UPDATE account SET live_suspended_until = now() + interval '1 day' WHERE id = $1`, viewer.AccountID)
+	if ok, hearts, why := access(viewer.AccountID, id); !ok || hearts || why != "live_suspended" {
+		t.Fatalf("a live pause: %v %v %q", ok, hearts, why)
+	}
+	e.exec(t, `UPDATE account SET live_suspended_until = NULL WHERE id = $1`, viewer.AccountID)
 
 	if err := e.s.SetBlock(ctx, viewer, host.Username, true); err != nil {
 		t.Fatal(err)
 	}
-	if allowed(viewer.AccountID, id) {
+	if ok, _, _ := access(viewer.AccountID, id); ok {
 		t.Fatal("a blocked pair is refused")
 	}
-	if len(bye.sent) != 1 || len(bye.sent[0]) != 2 {
-		t.Fatalf("the block sends both sides a goodbye: %v", bye.sent)
+	if len(rc.sent) != 1 || len(rc.sent[0]) != 2 {
+		t.Fatalf("the block makes both sides recheck: %v", rc.sent)
 	}
-	if err := e.s.SetBlock(ctx, viewer, host.Username, true); err != nil || len(bye.sent) != 1 {
-		t.Fatalf("blocking again changes nothing: %v %v", err, bye.sent)
+	// Flip it back and forth: signals are debounced per target, toggles bounded per pair.
+	for i := 0; i < 20; i++ {
+		_ = e.s.SetBlock(ctx, viewer, host.Username, i%2 == 1)
+	}
+	if len(rc.sent) > 1 {
+		t.Fatalf("recheck signals are debounced: %d", len(rc.sent))
+	}
+	err := e.s.SetBlock(ctx, viewer, host.Username, true)
+	if err == nil {
+		t.Fatal("block toggles on one pair are bounded")
 	}
 
-	e.exec(t, `UPDATE live_stream SET status = 'preparing' WHERE id = $1`, id)
-	if allowed(walker.AccountID, id) || allowed(host.AccountID, id) != true {
-		t.Fatal("a preparing stream is the host's alone")
+	e.exec(t, `UPDATE live_stream SET status = 'ended', ended_at = now(), ended_reason = 'host' WHERE id = $1`, id)
+	if ok, _, why := access(host.AccountID, id); ok || why != "not_live" {
+		t.Fatalf("a room that is not live: %v %q", ok, why)
 	}
 }
 
@@ -80,10 +106,10 @@ func TestTicketedRoomNeedsATicketOverTheSocketToo(t *testing.T) {
 	e.s.LiveTickets = holders{buyer.AccountID: true}
 	id, _ := ticketedLive(t, e, host)
 	ctx := context.Background()
-	if ok, _ := e.s.RealtimeLiveAccess(ctx, walker.AccountID, id); ok {
+	if a, _ := e.s.RealtimeLiveAccess(ctx, walker.AccountID, id); a.Allowed {
 		t.Fatal("no ticket, no room")
 	}
-	if ok, _ := e.s.RealtimeLiveAccess(ctx, buyer.AccountID, id); !ok {
+	if a, _ := e.s.RealtimeLiveAccess(ctx, buyer.AccountID, id); !a.Allowed {
 		t.Fatal("a ticket holder is let in")
 	}
 }

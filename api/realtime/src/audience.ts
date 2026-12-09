@@ -5,9 +5,21 @@ import type { Logger } from "./log";
 export interface Audience {
   /** Who else may see `account` typing in a conversation. */
   others(conversation: string, account: string): Promise<string[]>;
-  /** Whether `account` may join a live room (the room's own gate: blocks, a suspended host, preparing, tickets). False when common says no or cannot be reached. */
-  canJoin(live: string, account: string): Promise<boolean>;
+  /** What `account` may do in a live room (the room's own gate: blocks, a suspended host, live status, tickets, mute). Nothing when common says no or cannot be reached. */
+  access(live: string, account: string): Promise<RoomAccess>;
+  /** Forgets every cached answer about the account (a recheck or a goodbye reached it). */
+  invalidate(account: string): void;
 }
+
+export interface RoomAccess {
+  /** May join the room and read its frames. */
+  allowed: boolean;
+  /** May also send hearts. */
+  hearts: boolean;
+  reason?: string;
+}
+
+export const NO_ACCESS: RoomAccess = { allowed: false, hearts: false };
 
 export type TokenSource = (audience: string) => Promise<string>;
 
@@ -46,6 +58,8 @@ export const metadataTokens = (fetcher: typeof fetch = fetch): TokenSource => {
 };
 
 const POSITIVE_TTL_MS = 30_000;
+/** A room answer that lets someone in is trusted only this long, so a block or a mute shows up quickly. */
+const ACCESS_ALLOW_TTL_MS = 5_000;
 const NEGATIVE_TTL_MS = 5_000;
 const MAX_INFLIGHT = 20;
 
@@ -117,25 +131,40 @@ export class CommonAudience implements Audience {
     return accounts;
   }
 
-  async canJoin(live: string, account: string): Promise<boolean> {
+  async access(live: string, account: string): Promise<RoomAccess> {
     const key = `live|${live}|${account}`;
     const hit = this.cache.get(key);
-    if (hit && hit.until > this.now()) return hit.value as boolean;
+    if (hit && hit.until > this.now()) return hit.value as RoomAccess;
     const body = await this.ask("/internal/realtime/live-access", {
       live_id: live,
       account_id: account,
     });
-    if (!body) return false;
+    if (!body) return NO_ACCESS;
     const allowed = body.allowed === true;
-    this.remember(key, allowed, allowed);
-    return allowed;
+    const result: RoomAccess = {
+      allowed,
+      hearts: allowed && body.hearts === true,
+      ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
+    };
+    this.cache.set(key, {
+      value: result,
+      until: this.now() + (allowed ? ACCESS_ALLOW_TTL_MS : NEGATIVE_TTL_MS),
+    });
+    return result;
+  }
+
+  invalidate(account: string) {
+    for (const key of [...this.cache.keys()]) {
+      if (key.endsWith(`|${account}`)) this.cache.delete(key);
+    }
   }
 }
 
 /** Without COMMON_URL nothing can be checked, so typing is off and no live room opens (the apps poll). */
 export const noAudience: Audience = {
   others: async () => [],
-  canJoin: async () => false,
+  access: async () => NO_ACCESS,
+  invalidate: () => undefined,
 };
 
 export const audienceFor = (

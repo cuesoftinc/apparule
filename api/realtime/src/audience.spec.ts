@@ -49,7 +49,7 @@ describe("CommonAudience", () => {
     expect(await down.others("c", "a")).toEqual([]);
   });
 
-  it("asks common whether an account may join a live room and caches the answer", async () => {
+  it("asks common what an account may do in a live room and caches the answer", async () => {
     let n = 0;
     const fetcher = (async (url: string, init: RequestInit) => {
       n++;
@@ -66,9 +66,55 @@ describe("CommonAudience", () => {
       silentLogger,
       fetcher,
     );
-    expect(await a.canJoin("l", "a")).toBe(true);
-    expect(await a.canJoin("l", "a")).toBe(true);
+    expect(await a.access("l", "a")).toMatchObject({ allowed: true });
+    expect(await a.access("l", "a")).toMatchObject({ allowed: true });
     expect(n).toBe(1);
+  });
+
+  it("trusts a yes for a few seconds only, and forgets an account on invalidate", async () => {
+    let now = 0;
+    let n = 0;
+    const fetcher = (async () => {
+      n++;
+      return reply({ allowed: true, hearts: true });
+    }) as unknown as typeof fetch;
+    const a = new CommonAudience(
+      "https://c",
+      async () => "t",
+      silentLogger,
+      fetcher,
+      () => now,
+    );
+    expect(await a.access("l", "a")).toEqual({ allowed: true, hearts: true });
+    now = 6_000;
+    await a.access("l", "a");
+    expect(n).toBe(2);
+    a.invalidate("a");
+    await a.access("l", "a");
+    expect(n).toBe(3);
+    await a.access("l", "other");
+    a.invalidate("a");
+    await a.access("l", "other");
+    expect(n).toBe(4);
+  });
+
+  it("takes hearts away when common says the room is open but hearts are not", async () => {
+    const a = new CommonAudience(
+      "https://c",
+      async () => "t",
+      silentLogger,
+      (async () =>
+        reply({
+          allowed: true,
+          hearts: false,
+          reason: "muted",
+        })) as unknown as typeof fetch,
+    );
+    expect(await a.access("l", "a")).toEqual({
+      allowed: true,
+      hearts: false,
+      reason: "muted",
+    });
   });
 
   it("refuses a room when common says no, errors or cannot be reached", async () => {
@@ -80,17 +126,19 @@ describe("CommonAudience", () => {
         f as typeof fetch,
       );
     expect(
-      await mk(async () => reply({ allowed: false })).canJoin("l", "a"),
-    ).toBe(false);
-    expect(await mk(async () => reply({}, 500)).canJoin("l", "a")).toBe(false);
+      await mk(async () => reply({ allowed: false })).access("l", "a"),
+    ).toMatchObject({ allowed: false });
+    expect(await mk(async () => reply({}, 500)).access("l", "a")).toMatchObject(
+      { allowed: false },
+    );
     expect(
-      await mk(async () => reply({ allowed: "yes" })).canJoin("l", "a"),
-    ).toBe(false);
+      await mk(async () => reply({ allowed: "yes" })).access("l", "a"),
+    ).toMatchObject({ allowed: false });
     expect(
       await mk(async () => {
         throw new Error("down");
-      }).canJoin("l", "a"),
-    ).toBe(false);
+      }).access("l", "a"),
+    ).toMatchObject({ allowed: false });
   });
 
   it("asks again after the cache window", async () => {
