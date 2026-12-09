@@ -11,8 +11,9 @@ import {
   type HeightText,
   type UnitSystem,
 } from "@/lib/height";
+import { weightKgFromText, WEIGHT_MAX_KG, WEIGHT_MIN_KG } from "@/lib/weight";
 import { DialogAction } from "./DialogAction";
-import { HeightField, UnitSwitch } from "./fields";
+import { HeightField, UnderlineField, UnitSwitch } from "./fields";
 import { VaultDialog } from "./VaultDialog";
 
 interface HeightFormProps {
@@ -20,8 +21,10 @@ interface HeightFormProps {
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
   actionLabel: string;
-  onSubmit: (cm: number) => void;
+  onSubmit: (cm: number, weightKg?: number | null) => void;
   intro?: string;
+  /** R38: an optional weight beside the height, for a capture on a client's behalf. */
+  withWeight?: boolean;
 }
 
 function HeightForm({
@@ -31,11 +34,15 @@ function HeightForm({
   actionLabel,
   onSubmit,
   intro,
+  withWeight = false,
 }: HeightFormProps) {
   const [text, setText] = useState<HeightText>(() =>
     heightTextFromCm(initialCm),
   );
+  const [weight, setWeight] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const weightKg = weightKgFromText(weight, system);
+  const weightInvalid = withWeight && weight.trim() !== "" && weightKg === null;
   const cm = heightCmFromText(text, system);
   const invalid = cm === null && (attempted || heightTextTouched(text, system));
 
@@ -50,11 +57,12 @@ function HeightForm({
       className="flex flex-col gap-4 px-4 pb-2 pt-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (cm === null) {
+        if (cm === null || weightInvalid) {
           setAttempted(true);
           return;
         }
-        onSubmit(cm);
+        if (withWeight) onSubmit(cm, weightKg);
+        else onSubmit(cm);
       }}
     >
       {intro ? <p className="text-body text-text-2">{intro}</p> : null}
@@ -65,6 +73,30 @@ function HeightForm({
         onTextChange={setText}
         invalid={invalid}
       />
+      {withWeight ? (
+        <div className="flex flex-col gap-1">
+          <UnderlineField
+            label="Weight (optional)"
+            unit={system === "metric" ? "kg" : "lb"}
+            value={weight}
+            onChange={setWeight}
+            invalid={weightInvalid && attempted}
+            inputMode="numeric"
+            testId="weight-field"
+          />
+          <p
+            className={
+              weightInvalid
+                ? "text-caption text-error"
+                : "text-caption text-text-2"
+            }
+          >
+            {weightInvalid
+              ? `Weight is ${WEIGHT_MIN_KG} to ${WEIGHT_MAX_KG} kg.`
+              : "Without weight the result is a little less accurate."}
+          </p>
+        </div>
+      ) : null}
       <DialogAction kind="primary" type="submit" size="lg" className="w-full">
         {actionLabel}
       </DialogAction>
@@ -80,6 +112,8 @@ export function HeightStepDialog({
   onSystemChange,
   initialCm,
   onContinue,
+  withWeight = false,
+  who,
 }: {
   open: boolean;
   onBack: () => void;
@@ -87,14 +121,17 @@ export function HeightStepDialog({
   system: UnitSystem;
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
-  onContinue: (cm: number) => void;
+  onContinue: (cm: number, weightKg?: number | null) => void;
+  withWeight?: boolean;
+  /** Whose height it is when a designer takes it for a client. */
+  who?: string;
 }) {
   return (
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
       onBack={onBack}
-      title="Your Height"
+      title={who ? `${who}’s Height` : "Your Height"}
       size="sm"
       testId="height-step-dialog"
     >
@@ -105,6 +142,7 @@ export function HeightStepDialog({
         initialCm={initialCm}
         actionLabel="Continue"
         onSubmit={onContinue}
+        withWeight={withWeight}
         intro="Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
       />
     </VaultDialog>
@@ -139,7 +177,7 @@ export function EditHeightDialog({
         onSystemChange={onSystemChange}
         initialCm={initialCm}
         actionLabel="Save Height"
-        onSubmit={onSave}
+        onSubmit={(cm) => onSave(cm)}
       />
     </VaultDialog>
   );

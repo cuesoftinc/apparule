@@ -26,6 +26,7 @@ export function CaptureFlow({
   initialHeightCm,
   onHeightChosen,
   onEnterManually,
+  clientName,
 }: {
   stage: CaptureStage;
   onStageChange: (stage: CaptureStage) => void;
@@ -36,13 +37,15 @@ export function CaptureFlow({
   onHeightChosen: (cm: number) => void;
   /** Leaves the photos for tape entry, the way past a state that cannot be retried. */
   onEnterManually: () => void;
+  /** A designer capturing for a client: the height card names them and asks for weight (R38). */
+  clientName?: string;
 }) {
   const [photos, setPhotos] = useState<Photos>(NONE);
   const [rejected, setRejected] = useState<Record<CapturePose, boolean>>({
     front: false,
     side: false,
   });
-  const lastHeight = useRef<number | null>(null);
+  const lastHeight = useRef<{ cm: number; kg: number | null } | null>(null);
 
   const clearPhotos = useCallback(() => {
     setPhotos((prev) => {
@@ -85,21 +88,23 @@ export function CaptureFlow({
     setRejected((prev) => ({ ...prev, [pose]: false }));
   };
 
-  const measure = (heightCm: number) => {
+  const measure = (heightCm: number, weightKg: number | null) => {
     const { front, side } = photos;
     if (!front || !side) return;
-    lastHeight.current = heightCm;
+    lastHeight.current = { cm: heightCm, kg: weightKg };
     onStageChange("checking");
-    void capture.upload(front.file, side.file, heightCm).then((outcome) => {
-      if (outcome === "results") {
-        clearPhotos();
-        onStageChange(null);
-      } else if (outcome === "qc") {
-        onStageChange("photos");
-      } else {
-        onStageChange("error");
-      }
-    });
+    void capture
+      .upload(front.file, side.file, heightCm, weightKg)
+      .then((outcome) => {
+        if (outcome === "results") {
+          clearPhotos();
+          onStageChange(null);
+        } else if (outcome === "qc") {
+          onStageChange("photos");
+        } else {
+          onStageChange("error");
+        }
+      });
   };
 
   const failedPoses = capture.qcFailure?.poses ?? [];
@@ -127,9 +132,11 @@ export function CaptureFlow({
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialHeightCm}
-        onContinue={(cm) => {
+        withWeight={clientName !== undefined}
+        who={clientName}
+        onContinue={(cm, kg) => {
           onHeightChosen(cm);
-          measure(cm);
+          measure(cm, kg ?? null);
         }}
       />
       <CheckingDialog
@@ -147,7 +154,8 @@ export function CaptureFlow({
           onEnterManually();
         }}
         onRetry={() => {
-          if (lastHeight.current !== null) measure(lastHeight.current);
+          if (lastHeight.current !== null)
+            measure(lastHeight.current.cm, lastHeight.current.kg);
           else onStageChange("photos");
         }}
       />

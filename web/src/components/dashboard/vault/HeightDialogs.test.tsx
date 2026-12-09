@@ -8,6 +8,7 @@ function Step({
   onContinue = vi.fn(),
   initial = 172.7 as number | null,
   start = "imperial" as UnitSystem,
+  withWeight = false,
 }) {
   const [system, setSystem] = useState<UnitSystem>(start);
   return (
@@ -19,9 +20,56 @@ function Step({
       onSystemChange={setSystem}
       initialCm={initial}
       onContinue={onContinue}
+      withWeight={withWeight}
+      who={withWeight ? "Zainab" : undefined}
     />
   );
 }
+
+describe("HeightStepDialog weight (R38)", () => {
+  it("asks for no weight on a person's own capture", () => {
+    render(<Step />);
+    expect(screen.queryByTestId("weight-field")).toBeNull();
+    expect(screen.getByText("Your Height")).toBeInTheDocument();
+  });
+
+  it("asks for an optional weight on a client's, and hands it back in kg", () => {
+    const onContinue = vi.fn();
+    render(<Step withWeight start="metric" onContinue={onContinue} />);
+    expect(screen.getByText("Zainab’s Height")).toBeInTheDocument();
+    expect(
+      screen.getByText("Without weight the result is a little less accurate."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenLastCalledWith(173, null);
+    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
+      target: { value: "68.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenLastCalledWith(173, 68.5);
+  });
+
+  it("refuses a weight out of range and says the range", () => {
+    const onContinue = vi.fn();
+    render(<Step withWeight start="metric" onContinue={onContinue} />);
+    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
+      target: { value: "12" },
+    });
+    expect(screen.getByText("Weight is 25 to 300 kg.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).not.toHaveBeenCalled();
+  });
+
+  it("reads pounds in the imperial system", () => {
+    const onContinue = vi.fn();
+    render(<Step withWeight onContinue={onContinue} />);
+    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
+      target: { value: "150" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).toHaveBeenLastCalledWith(172.7, 68);
+  });
+});
 
 describe("HeightStepDialog", () => {
   it("opens on step 1 of 2 with the stored height in feet and inches", () => {

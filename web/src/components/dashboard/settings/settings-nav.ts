@@ -21,6 +21,7 @@ export type SettingsPane =
   | "parent"
   | "notifications"
   | "privacy"
+  | "sharing"
   | "location"
   | "appearance"
   | "designer"
@@ -74,6 +75,13 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       subtitle: "Model training and consent history",
       href: "/dashboard/settings/privacy",
       icon: Lock,
+    },
+    {
+      pane: "sharing",
+      title: "Measurement Sharing",
+      subtitle: "Designers who can see your measurements",
+      href: "/dashboard/settings/measurement-sharing",
+      icon: Ruler,
     },
     {
       pane: "location",
@@ -134,6 +142,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
   }
   const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
   if (rest === "parent-approval") return "parent";
+  if (rest === "measurement-sharing") return "sharing";
   const known: SettingsPane[] = [
     "profile",
     "account",

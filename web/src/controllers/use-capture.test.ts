@@ -74,6 +74,32 @@ describe("useCapture", () => {
     }
   });
 
+  it("takes a capture on a client's behalf, with the weight (R21, R38)", async () => {
+    vi.useFakeTimers();
+    try {
+      createCaptureSession.mockResolvedValue(pendingSession);
+      const { result } = renderHook(() => useCapture(vi.fn(), "client-1"));
+      let uploadPromise: Promise<CaptureOutcome>;
+      act(() => {
+        uploadPromise = result.current.upload(front, side, 170, 68.5);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1900);
+        await uploadPromise!;
+      });
+      expect(createCaptureSession).toHaveBeenCalledWith(
+        front,
+        side,
+        170,
+        expect.any(String),
+        expect.any(Function),
+        { clientId: "client-1", weightKg: 68.5 },
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("maps QC failures to code + guidance + failing pose (per-pose QC)", async () => {
     vi.useFakeTimers();
     try {

@@ -38,6 +38,7 @@ import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
+import { ClientBook } from "./client-book";
 import { MockApiError } from "./http";
 import {
   parentConsentAs,
@@ -475,6 +476,8 @@ export class MockStore {
   orders: CommissionRequest[] = deepClone(seedOrders);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
+  /** The tailor client book and its measurement shares (R21, R5). */
+  clientBook = new ClientBook(this);
   /** Report id → every account whose report joined that open row. */
   private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
@@ -1694,6 +1697,14 @@ export class MockStore {
 
   // -- vault ----------------------------------------------------------------
 
+  /** A session is its owner's, or belongs to a client of the designer's book. */
+  sessionVisible(session: MeasurementSession, account: Account): boolean {
+    return (
+      session.customer_id === account.id ||
+      this.clientBook.ownsCustomer(account.username, session.customer_id)
+    );
+  }
+
   sessionsFor(username: string): MeasurementSession[] {
     const account = this.accountByUsername(username);
     return deepClone(
@@ -1711,6 +1722,7 @@ export class MockStore {
     input: {
       measurements: { name: string; value_cm: number }[];
     },
+    customerId?: string,
   ): MeasurementSession {
     const account = this.accountByUsername(username);
     if (!input.measurements || input.measurements.length === 0) {
@@ -1724,7 +1736,7 @@ export class MockStore {
     const sessionId = id("sess");
     const session: MeasurementSession = {
       id: sessionId,
-      customer_id: account.id,
+      customer_id: customerId ?? account.id,
       method: "manual",
       // Manual sessions carry no height (flows/vault.md §2; data-model.md
       // §2: input_height_cm nullable — null for method: manual).
@@ -1762,6 +1774,8 @@ export class MockStore {
       filenameFront: string;
       filenameSide: string;
     },
+    /** A designer measuring a client of their book: whose it is and which set. */
+    client?: { id: string; template: MeasurementTemplate | null },
   ): MeasurementSession {
     const account = this.accountByUsername(username);
     if (
@@ -1795,7 +1809,7 @@ export class MockStore {
     // template — the mock speaks the recalibrated-pipeline contract ahead
     // of the backend (the notification_prefs mock-ahead pattern). The
     // template gate mirrors manual entry: no template, no measuring.
-    const template = account.measurement_template;
+    const template = client ? client.template : account.measurement_template;
     if (template === null) {
       throw new MockApiError(
         "template_required",
@@ -1808,7 +1822,7 @@ export class MockStore {
     const seededResults = SCAN_RESULTS_CM[template];
     const session: MeasurementSession = {
       id: sessionId,
-      customer_id: account.id,
+      customer_id: client?.id ?? account.id,
       method: "mediapipe_2d_v2",
       input_height_cm: input.input_height_cm,
       status: "pending_save",
@@ -1831,7 +1845,7 @@ export class MockStore {
   saveSession(sessionId: string, username: string): MeasurementSession {
     const account = this.accountByUsername(username);
     const session = this.sessions.find(
-      (s) => s.id === sessionId && s.customer_id === account.id,
+      (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
     if (session.status !== "pending_save") {
@@ -1887,7 +1901,7 @@ export class MockStore {
   session(sessionId: string, username: string): MeasurementSession {
     const account = this.accountByUsername(username);
     const session = this.sessions.find(
-      (s) => s.id === sessionId && s.customer_id === account.id,
+      (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     // cross-tenant access reads as not_found, never 403 (openapi.yaml)
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
@@ -1901,7 +1915,7 @@ export class MockStore {
   ): MeasurementSession {
     const account = this.accountByUsername(username);
     const session = this.sessions.find(
-      (s) => s.id === sessionId && s.customer_id === account.id,
+      (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
     for (const c of corrections) {
@@ -1920,7 +1934,7 @@ export class MockStore {
   deleteSession(sessionId: string, username: string): void {
     const account = this.accountByUsername(username);
     const exists = this.sessions.some(
-      (s) => s.id === sessionId && s.customer_id === account.id,
+      (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!exists) throw new MockApiError("not_found", "Session not found", 404);
     this.sessions = this.sessions.filter((s) => s.id !== sessionId);

@@ -59,12 +59,19 @@ function discardQuietly(id: string): void {
   );
 }
 
+/** A capture a designer takes on a client's behalf (R21, R38). */
+export interface CaptureTarget {
+  clientId: string;
+  weightKg: number | null;
+}
+
 async function captureOnBackend(
   imageFront: File,
   imageSide: File,
   inputHeightCm: number,
   idempotencyKey: string,
   onSafetyCheckStarting?: () => void,
+  target?: CaptureTarget,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -84,11 +91,22 @@ async function captureOnBackend(
   retake = null;
   if (!started) {
     started = await afterConsent(() =>
-      apiFetch<CaptureStarted>("/v1/me/sessions", {
-        method: "POST",
-        json: { method: "capture", input_height_cm: inputHeightCm },
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
+      apiFetch<CaptureStarted>(
+        target
+          ? `/v1/designer/clients/${target.clientId}/sessions`
+          : "/v1/me/sessions",
+        {
+          method: "POST",
+          json: {
+            method: "capture",
+            input_height_cm: inputHeightCm,
+            ...(target?.weightKg != null
+              ? { input_weight_kg: target.weightKg }
+              : {}),
+          },
+          headers: { "Idempotency-Key": idempotencyKey },
+        },
+      ),
     );
   }
   // A retried create of a session already past its upload has no ticket:
@@ -222,6 +240,7 @@ export const vaultRepo = {
     inputHeightCm: number,
     idempotencyKey: string,
     onSafetyCheckStarting?: () => void,
+    target?: CaptureTarget,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -230,20 +249,28 @@ export const vaultRepo = {
         inputHeightCm,
         idempotencyKey,
         onSafetyCheckStarting,
+        target,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
+    if (target?.weightKg != null)
+      form.set("input_weight_kg", String(target.weightKg));
     return throughColdStart(
       () =>
         afterConsent(() =>
-          apiFetch<MeasurementSession>("/v1/me/sessions", {
-            method: "POST",
-            body: form,
-            headers: { "Idempotency-Key": idempotencyKey },
-          }),
+          apiFetch<MeasurementSession>(
+            target
+              ? `/v1/designer/clients/${target.clientId}/sessions`
+              : "/v1/me/sessions",
+            {
+              method: "POST",
+              body: form,
+              headers: { "Idempotency-Key": idempotencyKey },
+            },
+          ),
         ),
       onSafetyCheckStarting,
     );

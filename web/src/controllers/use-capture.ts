@@ -107,7 +107,14 @@ async function withNetworkRetries<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
-export function useCapture(onSaved: (session: MeasurementSession) => void) {
+/**
+ * `clientId` takes the capture on a client's behalf (R21): the session joins
+ * that client's book and the weight (R38) rides with the height.
+ */
+export function useCapture(
+  onSaved: (session: MeasurementSession) => void,
+  clientId?: string,
+) {
   const [phase, setPhase] = useState<CapturePhase>("idle");
   const [pending, setPending] = useState<MeasurementSession | null>(null);
   const [qcFailure, setQcFailure] = useState<QcFailure | null>(null);
@@ -118,15 +125,19 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
   // The last attempt that was not measured: Try Again with the same photos
   // and height keeps its key, so the API answers the same session, unless
   // the measuring itself failed.
-  const lastRef = useRef<{ front: File; side: File; heightCm: number } | null>(
-    null,
-  );
+  const lastRef = useRef<{
+    front: File;
+    side: File;
+    heightCm: number;
+    weightKg: number | null;
+  } | null>(null);
 
   const upload = useCallback(
     async (
       imageFront: File,
       imageSide: File,
       heightCm: number,
+      weightKg: number | null = null,
     ): Promise<CaptureOutcome> => {
       // One idempotency key per capture attempt (flows/vault.md upload row:
       // both images ride one request with one key); sending the same photos
@@ -136,9 +147,15 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
         last !== null &&
         last.front === imageFront &&
         last.side === imageSide &&
-        last.heightCm === heightCm;
+        last.heightCm === heightCm &&
+        last.weightKg === weightKg;
       if (!same || keyRef.current === "") keyRef.current = uuid();
-      lastRef.current = { front: imageFront, side: imageSide, heightCm };
+      lastRef.current = {
+        front: imageFront,
+        side: imageSide,
+        heightCm,
+        weightKg,
+      };
       setQcFailure(null);
       setProblem(null);
       setSafetyStarting(false);
@@ -152,6 +169,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
             heightCm,
             keyRef.current,
             () => setSafetyStarting(true),
+            ...(clientId ? [{ clientId, weightKg }] : []),
           ),
         ),
         delay(PROCESSING_MS),
@@ -196,7 +214,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       setPreviewUrl(null);
       return "qc";
     },
-    [],
+    [clientId],
   );
 
   const save = useCallback(async () => {
