@@ -282,6 +282,8 @@ type Post struct {
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`
 	CreatedAt      time.Time    `json:"created_at"`
+	// ModelTags are the models the designer tagged as wearing the look.
+	ModelTags []PersonRef `json:"model_tags"`
 }
 
 type CommentAuthor struct {

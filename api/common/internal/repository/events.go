@@ -12,14 +12,14 @@ import (
 )
 
 const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts_at, e.ends_at, e.timezone, e.venue, e.online,
-	ha.id, ha.username, ha.display_name, ha.avatar_url, d.verified,
+	ha.id, ha.username, ha.display_name, ha.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
 	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE)`
 
 const eventHostJoin = `
 	LEFT JOIN designer_profile d ON d.id = e.host_id
-	LEFT JOIN account ha ON ha.id = d.account_id`
+	LEFT JOIN account ha ON ha.id = coalesce(d.account_id, e.organiser_id)`
 
 const eventFrom = ` FROM event e` + eventHostJoin + `
 	LEFT JOIN fashion_week fw ON fw.id = e.fashion_week_id
@@ -41,9 +41,10 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 	var venue []byte
 	var hostID, hostUser, hostName, fwID, fwSlug, fwName, rsvpState, liveID, liveStatus *string
 	var hostAvatar *string
-	var hostVerified, remind *bool
+	var hostDesigner, hostVerified bool
+	var remind *bool
 	err := r.Scan(&e.ID, &e.Kind, &e.Title, &e.Description, &e.CoverKey, &e.StartsAt, &e.EndsAt, &e.Timezone, &venue, &e.Online,
-		&hostID, &hostUser, &hostName, &hostAvatar, &hostVerified,
+		&hostID, &hostUser, &hostName, &hostAvatar, &hostDesigner, &hostVerified,
 		&fwID, &fwSlug, &fwName,
 		&e.Status, &e.GoingCount, &e.InterestedCount, &rsvpState, &remind,
 		&liveID, &liveStatus, &e.CreatedBy, &e.Hidden, &e.HostSuspended)
@@ -58,7 +59,7 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 	}
 	if hostID != nil {
 		e.HostAccountID = hostID
-		e.Host = &model.PersonRef{ID: *hostID, Username: *hostUser, DisplayName: *hostName, AvatarURL: hostAvatar, IsDesigner: true, Verified: hostVerified != nil && *hostVerified}
+		e.Host = &model.PersonRef{ID: *hostID, Username: *hostUser, DisplayName: *hostName, AvatarURL: hostAvatar, IsDesigner: hostDesigner, Verified: hostVerified}
 	}
 	if fwID != nil {
 		e.FashionWeek = &model.FashionWeekRef{ID: *fwID, Slug: *fwSlug, Name: *fwName}
@@ -134,7 +135,8 @@ func EventsOfWeek(ctx context.Context, tx pgx.Tx, viewerID, weekID string) ([]mo
 }
 
 type EventWrite struct {
-	HostDesignerID *string
+	HostDesignerID  *string
+	HostOrganiserID *string
 	CreatedBy      string
 	Kind           string
 	Title          string
@@ -151,9 +153,9 @@ type EventWrite struct {
 
 func InsertEvent(ctx context.Context, tx pgx.Tx, w EventWrite) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO event (host_id, created_by, kind, title, description, cover_media_id, starts_at, ends_at, timezone, venue, online, fashion_week_id, status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-		w.HostDesignerID, w.CreatedBy, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO event (host_id, organiser_id, created_by, kind, title, description, cover_media_id, starts_at, ends_at, timezone, venue, online, fashion_week_id, status)
+		VALUES ($1, $14, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+		w.HostDesignerID, w.CreatedBy, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status, w.HostOrganiserID).Scan(&id)
 	return id, translate(err)
 }
 
@@ -188,10 +190,10 @@ func EventSetLive(ctx context.Context, tx pgx.Tx, eventID, streamID string) erro
 	return err
 }
 
-// EventHostAccount is the account behind a designer-hosted event, or "" for a staff event.
+// EventHostAccount is the account behind a designer or organiser hosted event, or "" for a staff event.
 func EventHostAccount(ctx context.Context, tx pgx.Tx, eventID string) (string, error) {
 	var id *string
-	err := tx.QueryRow(ctx, `SELECT d.account_id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id WHERE e.id = $1`, eventID).Scan(&id)
+	err := tx.QueryRow(ctx, `SELECT coalesce(d.account_id, e.organiser_id)::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id WHERE e.id = $1`, eventID).Scan(&id)
 	if err != nil || id == nil {
 		return "", translate(err)
 	}
@@ -293,7 +295,8 @@ func EventRsvpAccounts(ctx context.Context, tx pgx.Tx, eventID string, remindOnl
 
 func eventRsvpAccounts(ctx context.Context, tx pgx.Tx, eventID string, remindOnly bool) ([]string, error) {
 	return ids(ctx, tx, `SELECT r.account_id::text FROM event_rsvp r JOIN account a ON a.id = r.account_id
-		LEFT JOIN designer_profile d ON d.id = (SELECT host_id FROM event WHERE id = $1)
+		LEFT JOIN LATERAL (SELECT coalesce(hd.account_id, he.organiser_id) AS account_id FROM event he
+			LEFT JOIN designer_profile hd ON hd.id = he.host_id WHERE he.id = $1) d ON true
 		WHERE r.event_id = $1 AND (r.remind OR NOT $2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (d.account_id IS NULL OR NOT app_blocked(a.id, d.account_id))
 		ORDER BY r.created_at, r.account_id`, eventID, remindOnly)
 }
