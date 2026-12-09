@@ -725,9 +725,9 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 	})
 	if err == nil && created != "" {
 		// Both sides' sockets ask again about their live rooms; nothing is closed and nothing is shown to either person.
-		// One signal per target every few seconds: the rooms are also rechecked on api/realtime's own timer.
+		// One signal per blocker and target pair every few seconds (a new pair always signals); the rooms are also rechecked on api/realtime's own timer.
 		if g, ok := s.Pings.(Rechecker); ok {
-			if ok, _ := s.Limiter.Take(ctx, "recheck|"+created, 1, ratelimit.Rule{Name: "block_recheck", Max: 1, Window: blockRecheckGap}); ok {
+			if ok, _ := s.Limiter.Take(ctx, "recheck|"+p.AccountID+"|"+created, 1, ratelimit.Rule{Name: "block_recheck", Max: 1, Window: blockRecheckGap}); ok {
 				g.Recheck(ctx, []string{p.AccountID, created})
 			}
 		}

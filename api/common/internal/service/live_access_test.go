@@ -92,6 +92,16 @@ func TestRealtimeLiveAccessFollowsTheRoomGate(t *testing.T) {
 		t.Fatal("block toggles on one pair are bounded")
 	}
 
+	// Another person blocking the same host is a new pair: it always signals both sides.
+	before := len(rc.sent)
+	third := e.shopper(t, "third")
+	if err := e.s.SetBlock(ctx, third, host.Username, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(rc.sent) != before+1 {
+		t.Fatalf("a new pair must signal even inside another pair's debounce: %d then %d", before, len(rc.sent))
+	}
+
 	e.exec(t, `UPDATE live_stream SET status = 'ended', ended_at = now(), ended_reason = 'host' WHERE id = $1`, id)
 	if ok, _, why := access(host.AccountID, id); ok || why != "not_live" {
 		t.Fatalf("a room that is not live: %v %q", ok, why)

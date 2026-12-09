@@ -72,33 +72,28 @@ func (r *Redis) Ping(ctx context.Context, accounts []string, conversationID, mes
 	}
 }
 
-// Recheck publishes the recheck frame to every account. One failed publish never
-// stops the others, and each failure is retried twice before it is logged;
-// api/realtime also rechecks its rooms on a timer, so a lost frame only delays.
+// Recheck publishes the recheck frame to every account without holding the
+// caller: it runs in the background under one 2 second deadline, tries each
+// account once and never stops at a failure. A lost frame only delays a
+// block, because api/realtime also rechecks its rooms on a timer.
 func (r *Redis) Recheck(ctx context.Context, accounts []string) {
 	if r == nil || len(accounts) == 0 {
 		return
 	}
-	ctx = context.WithoutCancel(ctx)
-	failed := accounts
-	for attempt := 0; attempt < 3 && len(failed) > 0; attempt++ {
-		if attempt > 0 {
-			time.Sleep(time.Duration(attempt) * 100 * time.Millisecond)
-		}
-		var next []string
-		for _, a := range failed {
-			c, cancel := context.WithTimeout(ctx, 2*time.Second)
-			err := r.client.Publish(c, Channel(r.prefix, a), RecheckFrame()).Err()
-			cancel()
-			if err != nil {
-				next = append(next, a)
+	accounts = append([]string(nil), accounts...)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		failed := 0
+		for _, a := range accounts {
+			if err := r.client.Publish(ctx, Channel(r.prefix, a), RecheckFrame()).Err(); err != nil {
+				failed++
 			}
 		}
-		failed = next
-	}
-	if len(failed) > 0 {
-		slog.WarnContext(ctx, "realtime recheck dropped", "accounts", len(failed))
-	}
+		if failed > 0 {
+			slog.WarnContext(ctx, "realtime recheck dropped", "accounts", failed)
+		}
+	}()
 }
 
 func (r *Redis) Close() error {

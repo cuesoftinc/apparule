@@ -1,5 +1,5 @@
 import type { WebSocket } from "ws";
-import type { Audience } from "./audience";
+import { NO_ACCESS, type Audience } from "./audience";
 import { accountChannel, liveChannel, type Bus } from "./bus";
 import type { Config } from "./config";
 import { inbound, outbound, type Frame, type Kind } from "./frames";
@@ -217,7 +217,14 @@ export class Session {
         }
         const live = frame.live_id;
         this.rooms.add(live);
-        const access = await this.d.audience.access(live, this.account);
+        // An answer asked for before an invalidate may predate a block: ask again, and refuse if it keeps changing.
+        let access = NO_ACCESS;
+        for (let tries = 0; tries < 3; tries++) {
+          const epoch = this.d.audience.epoch(this.account);
+          access = await this.d.audience.access(live, this.account);
+          if (this.d.audience.epoch(this.account) === epoch) break;
+          access = NO_ACCESS;
+        }
         if (!this.rooms.has(live)) return; // left while the check ran
         if (!access.allowed) {
           this.rooms.delete(live);
@@ -276,18 +283,20 @@ export class Session {
     }
   }
 
-  /** Asks common again about every granted room: one no longer allowed is left quietly, hearts are kept or taken back. */
+  /** Asks common again about every room asked for, granted or still in flight: one no longer allowed is left quietly, hearts are kept or taken back. */
   private async recheck() {
-    for (const live of [...this.granted.keys()]) {
+    for (const live of [...this.rooms]) {
       let access;
       try {
         access = await this.d.audience.access(live, this.account);
       } catch {
         continue;
       }
-      if (this.closed || !this.granted.has(live)) continue;
+      if (this.closed || !this.rooms.has(live)) continue;
       if (!access.allowed) this.leave(live);
-      else this.granted.set(live, { hearts: access.hearts });
+      else if (this.granted.has(live)) {
+        this.granted.set(live, { hearts: access.hearts });
+      }
     }
   }
 

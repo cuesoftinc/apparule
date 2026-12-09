@@ -19,6 +19,11 @@ interface Stub extends Audience {
   allowJoin: boolean;
   allowHearts: boolean;
   invalidated: string[];
+  epochs: Map<string, number>;
+  /** Runs inside the next access() call, to change things while it is in flight. */
+  during: (() => void) | null;
+  /** Holds the next access() answer (computed already) until released. */
+  gate: Promise<void> | null;
 }
 let audience: Stub;
 
@@ -31,14 +36,28 @@ const start = async (over: Partial<Config> = {}) => {
     allowJoin: true,
     allowHearts: true,
     invalidated: [],
+    epochs: new Map(),
+    during: null,
+    gate: null,
+    epoch(account) {
+      return audience.epochs.get(account) ?? 0;
+    },
     async access(live, account) {
       audience.joinAsked.push([live, account]);
-      return {
+      const answer = {
         allowed: audience.allowJoin,
         hearts: audience.allowJoin && audience.allowHearts,
       };
+      const run = audience.during;
+      audience.during = null;
+      run?.();
+      const gate = audience.gate;
+      audience.gate = null;
+      if (gate) await gate;
+      return answer;
     },
     invalidate(account) {
+      audience.epochs.set(account, audience.epoch(account) + 1);
       audience.invalidated.push(account);
     },
     async others(conv, account) {
@@ -319,6 +338,43 @@ describe("gateway", () => {
     expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
     expect(received).toEqual([]);
     expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
+  });
+
+  it("asks again when the account was invalidated while the answer was in flight", async () => {
+    await start();
+    const account = randomUUID();
+    const live = randomUUID();
+    const { ws } = await open(
+      mintTicket(privateKey, { account_id: account }).ticket,
+    );
+    await settle();
+    // The first answer says yes, but a block lands before it comes back: the answer is stale.
+    audience.during = () => {
+      audience.invalidate(account);
+      audience.allowJoin = false;
+    };
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    expect(audience.joinAsked.length).toBeGreaterThanOrEqual(2);
+    expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
+    ws.close();
+  });
+
+  it("rechecks a room whose access answer is still in flight too", async () => {
+    await start({ roomRecheckSeconds: 1 });
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    await settle();
+    let release!: () => void;
+    audience.gate = new Promise<void>((r) => (release = r));
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    await settle();
+    audience.allowJoin = false;
+    await new Promise((r) => setTimeout(r, 1200));
+    release();
+    await settle();
+    expect(bus.channels.get(liveChannel("apparule", live))).toBeUndefined();
     ws.close();
   });
 

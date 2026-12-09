@@ -98,6 +98,30 @@ describe("CommonAudience", () => {
     expect(n).toBe(4);
   });
 
+  it("never caches an answer asked for before the latest invalidate", async () => {
+    let n = 0;
+    const holder: { a?: CommonAudience } = {};
+    const fetcher = (async () => {
+      n++;
+      if (n === 1) holder.a?.invalidate("a");
+      return reply({ allowed: true, hearts: true });
+    }) as unknown as typeof fetch;
+    const a = new CommonAudience(
+      "https://c",
+      async () => "t",
+      silentLogger,
+      fetcher,
+    );
+    holder.a = a;
+    expect(a.epoch("a")).toBe(0);
+    await a.access("l", "a");
+    expect(a.epoch("a")).toBe(1);
+    await a.access("l", "a");
+    expect(n).toBe(2);
+    await a.access("l", "a");
+    expect(n).toBe(2);
+  });
+
   it("takes hearts away when common says the room is open but hearts are not", async () => {
     const a = new CommonAudience(
       "https://c",

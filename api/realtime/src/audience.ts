@@ -7,8 +7,10 @@ export interface Audience {
   others(conversation: string, account: string): Promise<string[]>;
   /** What `account` may do in a live room (the room's own gate: blocks, a suspended host, live status, tickets, mute). Nothing when common says no or cannot be reached. */
   access(live: string, account: string): Promise<RoomAccess>;
-  /** Forgets every cached answer about the account (a recheck or a goodbye reached it). */
+  /** Forgets every cached answer about the account (a recheck or a goodbye reached it) and bumps its epoch. */
   invalidate(account: string): void;
+  /** Changes whenever the account is invalidated: an answer asked for before a change is stale. */
+  epoch(account: string): number;
 }
 
 export interface RoomAccess {
@@ -67,6 +69,7 @@ const MAX_INFLIGHT = 20;
 export class CommonAudience implements Audience {
   private readonly cache = new Map<string, { value: unknown; until: number }>();
   private inflight = 0;
+  private readonly epochs = new Map<string, number>();
 
   constructor(
     private readonly baseUrl: string,
@@ -135,6 +138,7 @@ export class CommonAudience implements Audience {
     const key = `live|${live}|${account}`;
     const hit = this.cache.get(key);
     if (hit && hit.until > this.now()) return hit.value as RoomAccess;
+    const started = this.epoch(account);
     const body = await this.ask("/internal/realtime/live-access", {
       live_id: live,
       account_id: account,
@@ -146,14 +150,22 @@ export class CommonAudience implements Audience {
       hearts: allowed && body.hearts === true,
       ...(typeof body.reason === "string" ? { reason: body.reason } : {}),
     };
-    this.cache.set(key, {
-      value: result,
-      until: this.now() + (allowed ? ACCESS_ALLOW_TTL_MS : NEGATIVE_TTL_MS),
-    });
+    // An answer to a question asked before the latest invalidate may predate a block: never kept.
+    if (this.epoch(account) === started) {
+      this.cache.set(key, {
+        value: result,
+        until: this.now() + (allowed ? ACCESS_ALLOW_TTL_MS : NEGATIVE_TTL_MS),
+      });
+    }
     return result;
   }
 
+  epoch(account: string): number {
+    return this.epochs.get(account) ?? 0;
+  }
+
   invalidate(account: string) {
+    this.epochs.set(account, this.epoch(account) + 1);
     for (const key of [...this.cache.keys()]) {
       if (key.endsWith(`|${account}`)) this.cache.delete(key);
     }
@@ -165,6 +177,7 @@ export const noAudience: Audience = {
   others: async () => [],
   access: async () => NO_ACCESS,
   invalidate: () => undefined,
+  epoch: () => 0,
 };
 
 export const audienceFor = (

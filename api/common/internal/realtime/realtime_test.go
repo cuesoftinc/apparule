@@ -60,3 +60,13 @@ func TestRecheckReachesEveryAccountAndCarriesNoRoom(t *testing.T) {
 	var none *Redis
 	none.Recheck(context.Background(), []string{"a1"})
 }
+
+func TestRecheckNeverHoldsTheCaller(t *testing.T) {
+	// Nothing listens here: a publish can only fail or wait for its deadline.
+	r := New(config.Redis{Host: "127.0.0.1", Port: "1"})
+	start := time.Now()
+	r.Recheck(context.Background(), []string{"a1", "a2", "a3"})
+	if d := time.Since(start); d > 100*time.Millisecond {
+		t.Fatalf("Recheck held the caller for %v", d)
+	}
+}
