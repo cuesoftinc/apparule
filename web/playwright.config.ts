@@ -9,7 +9,8 @@ import { defineConfig, devices } from "@playwright/test";
  * first and runs against `next start`; local runs use the dev server.
  */
 const PORT = Number(process.env.PW_PORT ?? 3311);
-const WEBKIT_SPECS = /(layout-shift|header-glass|runway-scene)\.spec\.ts/;
+const WEBKIT_SPECS =
+  /(native-control|reduce-motion-header|layout-shift|header-glass|runway-scene)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./e2e",

@@ -1,0 +1,321 @@
+// A video on the landing never paints a native control: no `controls`, no
+// start-playback disc, no play overlay. It holds for every video of the page,
+// the hero film and the walk of each Fashion Weeks show: with scripts off and in
+// the gap before hydration (the server HTML, where only the hero film is a
+// <video>), and once each walk is live. The `no-native-controls` class is what
+// hides the engine's own controls (WebKit lays a start-playback disc over a bare
+// video), so every video tag carries it, and its pseudo-elements compute to
+// display none. The check can fail: a video that shows its controls, or that
+// has lost the class, is seen by it. The page is also scanned for any native
+// select, datalist, date, time or date-time control.
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import sharp from "sharp";
+import { WIDTHS, viewOptions } from "./slideshow-helpers";
+
+// Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
+const VIEWS = WIDTHS.filter((view) =>
+  [390, 744, 834, 1440].includes(view.width),
+);
+const SHOWS = ["blue", "emerald", "agbada", "edo"] as const;
+const HIDE_BADGE = "nextjs-portal{display:none !important}";
+
+/** Every video tag of an HTML string, with its attributes. */
+function videoTags(html: string): string[] {
+  return [...html.matchAll(/<video\b[^>]*>/gi)].map((m) => m[0]);
+}
+
+/** What a live page says about each of its videos' native controls. */
+async function audit(page: Page) {
+  return page.evaluate(() => {
+    const pseudos = [
+      "::-webkit-media-controls",
+      "::-webkit-media-controls-enclosure",
+      "::-webkit-media-controls-panel",
+      "::-webkit-media-controls-overlay-play-button",
+      "::-webkit-media-controls-start-playback-button",
+    ];
+    const rules: CSSStyleRule[] = [];
+    const collect = (list: CSSRuleList) => {
+      for (const rule of list) {
+        if ("selectorText" in rule && "style" in rule)
+          rules.push(rule as CSSStyleRule);
+        if ("cssRules" in rule) collect((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        collect(sheet.cssRules);
+      } catch {
+        // a cross-origin sheet is not ours
+      }
+    }
+    const hides = (video: Element, pseudo: string) =>
+      rules.some((rule) =>
+        rule.selectorText.split(",").some((part) => {
+          const selector = part.trim();
+          if (!selector.endsWith(pseudo)) return false;
+          const base = selector.slice(0, -pseudo.length);
+          return (
+            base.length > 0 &&
+            video.matches(base) &&
+            rule.style.getPropertyValue("display") === "none" &&
+            rule.style.getPropertyPriority("display") === "important"
+          );
+        }),
+      );
+    return [...document.querySelectorAll("video")].map((v) => ({
+      id:
+        v.getAttribute("data-testid") ??
+        v.closest("[data-event]")?.getAttribute("data-event") ??
+        "video",
+      // the attribute: WebKit reports the property true for a video with scripts off, and the class below is what hides its controls
+      controls: v.hasAttribute("controls"),
+      hasClass: v.classList.contains("no-native-controls"),
+      // an engine's computed style for these pseudo-elements is not a reading of the rules (Chromium answers "block" for all), so the rules are read: each pseudo-element must be display none !important for this video
+      shown: pseudos.filter((p) => !hides(v, p)),
+    }));
+  });
+}
+
+function findings(rows: Awaited<ReturnType<typeof audit>>) {
+  return rows.flatMap((r) => [
+    ...(r.controls ? [`${r.id}: has the controls attribute`] : []),
+    ...(r.hasClass ? [] : [`${r.id}: lacks no-native-controls`]),
+    ...r.shown.map((p) => `${r.id}: ${p} is shown`),
+  ]);
+}
+
+/** Scrolls to a show and waits until its walk is drawn. */
+async function drawShow(page: Page, id: string) {
+  await page.evaluate((show) => {
+    const el = document.querySelector(`[data-event="${show}"]`)!;
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 60);
+  }, id);
+  await page.waitForFunction(
+    (show) =>
+      document
+        .querySelector(`[data-stage="event-${show}"]`)
+        ?.getAttribute("data-phase") === "drawn",
+    id,
+    { timeout: 30_000 },
+  );
+}
+
+async function openLive(
+  browser: Browser,
+  baseURL: string | undefined,
+  view: (typeof VIEWS)[number],
+) {
+  const context = await browser.newContext(viewOptions(baseURL, view));
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.addStyleTag({ content: HIDE_BADGE });
+  await page.locator("[data-events]").waitFor();
+  return { context, page };
+}
+
+for (const view of VIEWS) {
+  test(`${view.name}: the context runs as the device does: ${view.touch ? "touch emulation and the device's user agent" : "a pointer and no touch"}, in every engine`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext(viewOptions(baseURL, view));
+    const page = await context.newPage();
+    await page.goto("/", { waitUntil: "commit" });
+    await page.waitForLoadState("domcontentloaded");
+    // WebKit reports no touch points under emulation, so the touch events and the coarse pointer stand for it
+    const device = await page.evaluate(() => ({
+      touchEvents: "ontouchstart" in window,
+      coarse: window.matchMedia("(pointer: coarse)").matches,
+      userAgent: navigator.userAgent,
+      width: window.innerWidth,
+    }));
+    expect(device.width).toBe(view.width);
+    if (view.touch) {
+      expect(device.touchEvents, "touch events").toBe(true);
+      expect(device.coarse, "coarse pointer").toBe(true);
+      expect(device.userAgent).toContain(
+        view.width === 390 ? "iPhone" : "iPad",
+      );
+    } else {
+      expect(device.touchEvents, "touch events").toBe(false);
+      expect(device.coarse, "coarse pointer").toBe(false);
+      expect(device.userAgent).not.toMatch(/iPad|iPhone/);
+    }
+    await context.close();
+  });
+
+  test.describe(`${view.name}`, () => {
+    test("with scripts off every video tag of the server HTML hides the engine's controls", async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext(
+        viewOptions(baseURL, view, { javaScriptEnabled: false }),
+      );
+      const page = await context.newPage();
+      const response = await page.goto("/", { waitUntil: "load" });
+      const tags = videoTags(await response!.text());
+      expect(tags.length, "video tags read").toBeGreaterThan(0);
+      for (const tag of tags) {
+        expect(tag, tag).toMatch(/class="[^"]*\bno-native-controls\b/);
+        expect(tag, tag).not.toMatch(/\scontrols(\s|=|>)/);
+      }
+      expect(findings(await audit(page))).toEqual([]);
+      await context.close();
+    });
+
+    test("in the gap before hydration no video shows a native control", async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext(viewOptions(baseURL, view));
+      const page = await context.newPage();
+      // hold the scripts back: the page is server HTML only, as before hydration
+      await page.route("**/_next/static/**/*.js", async (route) => {
+        await new Promise((done) => setTimeout(done, 30_000));
+        await route.abort().catch(() => {});
+      });
+      await page.goto("/", { waitUntil: "commit" });
+      await page.locator("#get-the-app").waitFor({ state: "attached" });
+      await page.waitForTimeout(800);
+      const rows = await audit(page);
+      expect(rows.length, "videos read").toBeGreaterThan(0);
+      expect(findings(rows)).toEqual([]);
+      await context.close();
+    });
+
+    test("once every walk is live no video shows a native control", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await openLive(browser, baseURL, view);
+      for (const id of SHOWS) await drawShow(page, id);
+      const rows = await audit(page);
+      // the hero film and every show's walk
+      expect(rows.length, "videos read").toBeGreaterThanOrEqual(
+        SHOWS.length + 1,
+      );
+      expect(findings(rows)).toEqual([]);
+      await context.close();
+    });
+
+    test("the check can fail: a walk with controls, or without the class, is seen", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await openLive(browser, baseURL, view);
+      await drawShow(page, "blue");
+      await page.evaluate(() => {
+        const v = document.querySelector<HTMLVideoElement>(
+          '[data-event="blue"] video',
+        )!;
+        v.controls = true;
+        v.classList.remove("no-native-controls");
+      });
+      const rows = findings(await audit(page));
+      expect(rows.some((r) => r.includes("has the controls attribute"))).toBe(
+        true,
+      );
+      expect(rows.some((r) => r.includes("lacks no-native-controls"))).toBe(
+        true,
+      );
+      // and where the engine draws a bar for a video that asks for one, the pixels differ
+      const clip = await page.evaluate(() => {
+        const r = document
+          .querySelector('[data-event="blue"] video')!
+          .getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.floor(r.x)),
+          y: Math.max(0, Math.floor(r.y)),
+          width: Math.floor(Math.min(r.width, innerWidth - Math.max(0, r.x))),
+          height: Math.floor(
+            Math.min(r.height, innerHeight - Math.max(0, r.y)),
+          ),
+        };
+      });
+      const shot = async () =>
+        sharp(await page.screenshot({ type: "png", clip }))
+          .removeAlpha()
+          .raw()
+          .toBuffer();
+      await page.evaluate(() => {
+        document.querySelector<HTMLVideoElement>(
+          '[data-event="blue"] video',
+        )!.controls = false;
+      });
+      await page.waitForTimeout(300);
+      const without = await shot();
+      await page.evaluate(() => {
+        document.querySelector<HTMLVideoElement>(
+          '[data-event="blue"] video',
+        )!.controls = true;
+      });
+      await page.waitForTimeout(600);
+      const withBar = await shot();
+      let differing = 0;
+      for (let i = 0; i < without.length; i += 3)
+        if (
+          Math.max(
+            Math.abs(without[i] - withBar[i]),
+            Math.abs(without[i + 1] - withBar[i + 1]),
+            Math.abs(without[i + 2] - withBar[i + 2]),
+          ) > 8
+        )
+          differing += 1;
+      expect(differing, "pixels the control bar adds").toBeGreaterThan(200);
+      await context.close();
+    });
+  });
+}
+
+const NATIVE_SELECTOR =
+  'select, datalist, option, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]';
+const NATIVE_IN_HTML =
+  /<(select|datalist|option)\b|<input[^>]*\btype=["']?(date|time|datetime-local|month|week)\b/i;
+
+for (const view of VIEWS) {
+  test(`${view.name}: the home page draws no native select, datalist, date, time or date-time control, with scripts on, in the gap before hydration and with scripts off`, async ({
+    browser,
+    baseURL,
+  }) => {
+    // scripts off: the server HTML as the browser parses it, and as text
+    const off = await browser.newContext(
+      viewOptions(baseURL, view, { javaScriptEnabled: false }),
+    );
+    const offPage = await off.newPage();
+    const response = await offPage.goto("/", { waitUntil: "load" });
+    const html = await response!.text();
+    expect(html, "native control in the server HTML").not.toMatch(
+      NATIVE_IN_HTML,
+    );
+    expect(await offPage.locator(NATIVE_SELECTOR).count()).toBe(0);
+    await off.close();
+
+    // scripts held back: the same server HTML before hydration
+    const gap = await browser.newContext(viewOptions(baseURL, view));
+    const gapPage = await gap.newPage();
+    await gapPage.route("**/_next/static/**/*.js", async (route) => {
+      await new Promise((done) => setTimeout(done, 30_000));
+      await route.abort().catch(() => {});
+    });
+    await gapPage.goto("/", { waitUntil: "commit" });
+    await gapPage.locator("#get-the-app").waitFor({ state: "attached" });
+    await gapPage.waitForTimeout(800);
+    expect(await gapPage.locator(NATIVE_SELECTOR).count()).toBe(0);
+    await gap.close();
+
+    // after hydration
+    const on = await browser.newContext(viewOptions(baseURL, view));
+    const page = await on.newPage();
+    await page.goto("/");
+    await page.locator("[data-events]").waitFor();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+    expect(
+      await page.locator(NATIVE_SELECTOR).count(),
+      "native controls on the page",
+    ).toBe(0);
+    await on.close();
+  });
+}
