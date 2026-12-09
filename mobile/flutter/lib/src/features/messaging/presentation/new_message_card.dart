@@ -463,6 +463,7 @@ class LineField extends StatelessWidget {
     required this.onChanged,
     this.hint,
     this.maxLength = 64,
+    super.key,
   });
 
   final String label;
