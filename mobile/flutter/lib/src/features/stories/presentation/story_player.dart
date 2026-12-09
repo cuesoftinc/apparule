@@ -190,9 +190,9 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _sync();
   }
 
-  Future<void> _share() async {
+  Future<void> _share(BuildContext button) async {
     final link = 'https://apparule.cuesoft.io/stories/${widget.group.username}';
-    final origin = shareOrigin(context);
+    final origin = shareOrigin(button);
     try {
       await SharePlus.instance.share(
         ShareParams(text: link, sharePositionOrigin: origin),
@@ -440,7 +440,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                     setState(() => _liked = !_liked);
                     if (_liked) unawaited(_send(reaction: '❤️'));
                   },
-                  onShare: () => unawaited(_share()),
+                  onShare: (button) => unawaited(_share(button)),
                 ),
         ),
       ],

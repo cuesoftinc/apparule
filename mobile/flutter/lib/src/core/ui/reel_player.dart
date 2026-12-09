@@ -103,7 +103,10 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
-  final VoidCallback? onShare;
+
+  /// Share, with the Share button's own context so the iPad popover points
+  /// at it.
+  final ValueChanged<BuildContext>? onShare;
   final VoidCallback? onSave;
 
   /// The ⋯ on the rail; null draws no ⋯, since a menu with nothing in it
@@ -265,12 +268,14 @@ class ReelPlayer extends StatelessWidget {
                   onPressed: onRepost,
                   semanticLabel: reposted ? 'Remove repost' : 'Repost',
                 ),
-                MediaAction(
-                  kind: MediaActionKind.share,
-                  layout: MediaActionLayout.rail,
-                  count: shareCount,
-                  onPressed: onShare,
-                  semanticLabel: 'Share',
+                Builder(
+                  builder: (button) => MediaAction(
+                    kind: MediaActionKind.share,
+                    layout: MediaActionLayout.rail,
+                    count: shareCount,
+                    onPressed: onShare == null ? null : () => onShare!(button),
+                    semanticLabel: 'Share',
+                  ),
                 ),
                 MediaAction(
                   kind: MediaActionKind.save,

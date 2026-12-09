@@ -124,7 +124,7 @@ void main() {
           controller: TextEditingController(),
           onSend: (_) {},
           onLike: () {},
-          onShare: () {},
+          onShare: (_) {},
         ),
       ),
       'reply sent': () => GoldenMediaBackdrop(
@@ -132,7 +132,7 @@ void main() {
           controller: TextEditingController(),
           onSend: (_) {},
           onLike: () {},
-          onShare: () {},
+          onShare: (_) {},
           state: StoryReplyState.sent,
         ),
       ),
