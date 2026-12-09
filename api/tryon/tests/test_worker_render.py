@@ -58,8 +58,10 @@ class Spy:
         self.script = list(script) or ["ok"]
         self.calls: list[tuple[bytes, bytes, str]] = []
         self.delay = 0.0
+        self.categories: list[str] = []
 
     def render(self, person, garment, category="auto"):
+        self.categories.append(category)
         step = self.script[min(len(self.calls), len(self.script) - 1)]
         self.calls.append((person, garment, category))
         time.sleep(self.delay)
@@ -89,7 +91,8 @@ class Rig:
     def request(self, name="tryon.render_requested") -> dict:
         message = example(name)
         data = message["data"]
-        self.store.objects[data["garment_image_key"]] = jpeg((200, 40, 40))
+        if data["garment_image_key"]:
+            self.store.objects[data["garment_image_key"]] = jpeg((200, 40, 40))
         if data["person"]["kind"] == "photo":
             self.store.objects[data["person"]["key"]] = jpeg((60, 60, 200), (96, 128))
         return message
@@ -120,7 +123,7 @@ def test_a_photo_try_on_becomes_a_ready_result_with_the_picture_in_the_store(tmp
     data = message["data"]
     rig.deliver(message)
     [(key, request_id, result)] = rig.results()
-    image_key = f"{PREFIX}/tryon/renders/{data['job_id']}.jpg"
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
     assert (key, request_id) == (data["job_id"], message["request_id"])
     assert result == {"job_id": data["job_id"], "post_id": data["post_id"], "account_id": data["account_id"], "status": "ready", "image_key": image_key, "reason": None}
     assert rig.store.objects[image_key][:3] == b"\xff\xd8\xff" and rig.store.types[image_key] == "image/jpeg"
@@ -166,7 +169,7 @@ def test_a_provider_that_cannot_render_answers_failed_with_its_message_and_no_pi
     rig.deliver(rig.request())
     [(_, _, result)] = rig.results()
     assert result["status"] == "failed" and result["reason"] == "provider could not render this look" and result["image_key"] is None
-    assert not [k for k in rig.store.objects if "/tryon/renders/" in k]
+    assert not [k for k in rig.store.objects if "/media/tryon-render/" in k]
 
 
 def test_an_unexpected_exception_is_answered_with_a_fixed_sentence_and_never_leaked(tmp_path, caplog):
@@ -229,7 +232,7 @@ def test_a_redelivered_job_republishes_without_rendering_again(tmp_path):
 def test_a_store_that_keeps_failing_is_dead_lettered_and_the_job_answered_failed(tmp_path, caplog):
     rig = Rig(tmp_path, Spy())
     rig.store.error = ConnectionError(f"boom {SECRET}")
-    rig.store.down_for = "/tryon/renders/"
+    rig.store.down_for = "/media/tryon-render/"
     message = rig.request()
     with caplog.at_level(logging.DEBUG):
         rig.deliver(message)
@@ -285,3 +288,100 @@ def test_the_provider_comes_from_the_environment_and_the_key_stays_out_of_the_co
     with pytest.raises(ConfigError, match="TRYON_RENDER_PROVIDER"):
         Config.from_env({**base, "TRYON_RENDER_PROVIDER": "openai"})
     assert Config.from_env({**base, "TRYON_MAX_DATA_BYTES": "4096"}).max_data_bytes == 4096
+
+
+# -- purpose portrait: the shopper's own photo in the stock fitted base clothing
+
+STOCK = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
+
+
+def stock_garment(wearer: str) -> bytes:
+    return render.garment_picture(Image.open(STOCK / f"{wearer}.jpg"), None, None)
+
+
+def test_a_portrait_puts_the_stock_clothing_on_the_customers_photo_and_stores_it_under_the_accounts_prefix(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    data = message["data"]
+    rig.deliver(message)
+    [(key, request_id, result)] = rig.results()
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+    assert (key, request_id) == (data["job_id"], message["request_id"])
+    assert result == {"job_id": data["job_id"], "post_id": None, "account_id": data["account_id"], "status": "ready", "image_key": image_key, "reason": None}
+    assert rig.store.objects[image_key][:3] == b"\xff\xd8\xff" and rig.store.types[image_key] == "image/jpeg"
+    [(person, garment, category)] = rig.provider.calls
+    assert person == rig.store.objects[data["person"]["key"]] and garment == stock_garment("male") and category == "auto"
+    assert rig.body_calls == [] and not any(p.is_file() for p in rig.local.rglob("*"))
+
+
+def test_a_female_portrait_asks_the_provider_for_a_one_piece(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    message["data"]["wearer"] = "female"
+    rig.deliver(message)
+    assert rig.provider.categories == ["one-pieces"] and rig.provider.calls[0][1] == stock_garment("female")
+    try_on = rig.request()
+    try_on["data"]["job_id"] = "99999999-9999-4999-8999-999999999999"
+    rig.deliver(try_on)
+    assert rig.provider.categories == ["one-pieces", "auto"]
+
+
+def test_a_portrait_never_takes_the_body_path_even_when_the_job_says_body(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    message["data"]["person"]["kind"] = "body"
+    rig.deliver(message)  # the schema forbids it: dead-lettered
+    assert rig.body_calls == [] and [r["error_type"] for r in rig.dead_letters()] == ["InvalidMessage"]
+    asyncio.run(rig.handler.handle(message["data"], None))  # and the handler refuses it on its own
+    assert rig.body_calls == [] and rig.provider.calls == [] and rig.results()[-1][2]["status"] == "failed"
+
+
+def test_the_base_clothing_dir_can_be_overridden(tmp_path):
+    other = tmp_path / "clothes"
+    other.mkdir()
+    (other / "male.jpg").write_bytes(jpeg((1, 2, 3)))
+    rig = Rig(tmp_path, Spy(), base_clothing_dir=other)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(jpeg((1, 2, 3)))), None, None)
+
+
+def test_a_portrait_the_provider_refuses_is_failed_with_its_safe_reason(tmp_path):
+    rig = Rig(tmp_path, render.FakeProvider(fail="provider could not render this look"))
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "failed" and result["post_id"] is None and result["reason"] == "provider could not render this look" and result["image_key"] is None
+    assert not [k for k in rig.store.objects if "/media/tryon-render/" in k]
+
+
+def test_a_portrait_failure_with_an_unexpected_exception_is_generic(tmp_path, caplog):
+    rig = Rig(tmp_path, Spy(RuntimeError(f"bad {SECRET}")))
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(rig.request("tryon.render_requested.portrait"))
+    assert rig.results()[0][2]["reason"] == GENERIC and "sk-fashn" not in rig.everything_sent() and "sk-fashn" not in caplog.text
+
+
+def test_a_portrait_without_its_stock_picture_or_with_a_foreign_photo_fails_plainly(tmp_path):
+    empty = tmp_path / "none"
+    empty.mkdir()
+    rig = Rig(tmp_path, Spy(), base_clothing_dir=empty)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    foreign = rig.request("tryon.render_requested.portrait")
+    foreign["data"].update(job_id="99999999-9999-4999-8999-999999999999")
+    foreign["data"]["person"]["key"] = "apparule/stg/captures/x/front.jpg"
+    rig.deliver(foreign)
+    assert [r[2]["reason"] for r in rig.results()] == [GENERIC, "The picture is outside this environment."] and rig.provider.calls == []
+
+
+def test_a_portrait_is_idempotent_and_a_schema_invalid_one_is_dead_lettered_and_answered(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    rig.deliver(message)
+    rig.deliver(message)
+    first, second = rig.results()
+    assert first == second and len(rig.provider.calls) == 1
+    bad = rig.request("tryon.render_requested.portrait")
+    bad["data"].update(job_id="99999999-9999-4999-8999-999999999998", post_id="0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6")  # a portrait carries no post
+    rig.deliver(bad)
+    assert [r["error_type"] for r in rig.dead_letters()] == ["InvalidMessage"]
+    last = rig.results()[-1][2]
+    assert last["status"] == "failed" and last["job_id"] == bad["data"]["job_id"]

@@ -72,6 +72,7 @@ class Config:
     render_timeout: float = 300.0
     max_data_bytes: int = 1 << 20  # TRYON_MAX_DATA_BYTES: the biggest claim-check payload read from the store
     render_provider: str = "fashn"  # fashn | fake
+    base_clothing_dir: str = ""  # TRYON_BASE_CLOTHING_DIR; empty = assets/base-clothing beside the package
     fashn_api_key: str = field(default="", repr=False)
     cancel_grace: float = 20.0
     port: int = 8087
@@ -160,6 +161,7 @@ class Config:
             render_timeout=number("TRYON_RENDER_TIMEOUT", 300.0),
             max_data_bytes=max(1, number("TRYON_MAX_DATA_BYTES", 1 << 20, int)),
             render_provider=provider,
+            base_clothing_dir=get("TRYON_BASE_CLOTHING_DIR"),
             fashn_api_key=env.get("FASHN_API_KEY", "").strip(),
             cancel_grace=number("TRYON_CANCEL_GRACE", 20.0),
             port=number("PORT", 8087, int),

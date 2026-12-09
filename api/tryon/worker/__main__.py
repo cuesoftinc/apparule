@@ -36,7 +36,8 @@ async def run(config: Config) -> None:
         transient_wait=config.transient_wait,
         cancel_grace=config.cancel_grace,
     )
-    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace)
+    base = {"base_clothing_dir": config.base_clothing_dir} if config.base_clothing_dir else {}
+    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **base)
     handlers = {GARMENT_REQUESTED: handler, RENDER_REQUESTED: renders}
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     consumer = Consumer(config, dispatcher)
