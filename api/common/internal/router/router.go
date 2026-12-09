@@ -289,6 +289,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
+	maps.Copy(routes, liveScaleRoutes(h))
 	maps.Copy(routes, glueRoutes(h))
 	return routes
 }

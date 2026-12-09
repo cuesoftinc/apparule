@@ -105,6 +105,13 @@ type Services struct {
 	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
 	Cueprise CuepriseClient
 
+	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
+	LiveTickets TicketGate
+	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.
+	LiveLoad LiveLoadPolicy
+	// joins spreads a surge of viewers joining one room.
+	joins joinBuckets
+
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).
 	pace sendPace

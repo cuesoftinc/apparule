@@ -25,6 +25,9 @@ type LivePlayback struct {
 // LiveJoin is the answer to POST /live/{id}/join: the playback a viewer may watch.
 type LiveJoin struct {
 	Playback *LivePlayback `json:"playback,omitempty"`
+	// PlaybackKind is hls or ll_hls; Load is the room's degrade state when the viewer joined.
+	PlaybackKind string   `json:"playback_kind,omitempty"`
+	Load         LiveLoad `json:"load"`
 }
 
 // LiveStream is GET /live/{id} and the rows of GET /live.
@@ -46,6 +49,7 @@ type LiveStream struct {
 	LookPostID      *string `json:"look_post_id"`
 	// Reactions are the running totals by kind (heart, applause, fire) while the stream is live.
 	Reactions map[string]int `json:"reactions,omitempty"`
+	LiveScale
 
 	CoverKey *string `json:"-"`
 }
@@ -53,6 +57,9 @@ type LiveStream struct {
 type LiveIngest struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"stream_key"`
+	// SRTURL and WebRTCURL are the crew's SRT address and the phone's WHIP address, when the provider has them.
+	SRTURL    string `json:"srt_url,omitempty"`
+	WebRTCURL string `json:"webrtc_url,omitempty"`
 }
 
 type LiveComment struct {

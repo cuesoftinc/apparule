@@ -134,6 +134,7 @@ func (s *Services) liveOut(ctx context.Context, p *Principal, rows ...*repositor
 		}
 		out[i] = l
 	}
+	s.decorateScale(ctx, p, out)
 	return out
 }
 
@@ -451,8 +452,14 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 			if err != nil {
 				return err
 			}
-			url, key, _ := strings.Cut(plain, "\n")
-			out = &model.LiveIngest{URL: url, StreamKey: key}
+			parts := strings.SplitN(plain, "\n", 4)
+			out = &model.LiveIngest{URL: parts[0], StreamKey: parts[1]}
+			if len(parts) > 2 {
+				out.SRTURL = parts[2]
+			}
+			if len(parts) > 3 {
+				out.WebRTCURL = parts[3]
+			}
 			return repository.LiveClearIngest(ctx, tx, row.ID)
 		case row.StreamKeyHash == nil:
 			return nil // the channel is still opening
@@ -641,7 +648,7 @@ func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*mode
 	var row *repository.LiveRow
 	var host bool
 	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		row, host, err = s.liveFor(ctx, tx, p, id)
+		row, host, err = s.liveForViewer(ctx, tx, p, id)
 		return err
 	}); err != nil {
 		return nil, err
@@ -652,12 +659,16 @@ func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*mode
 	case row.Status != "live":
 		return nil, repository.ErrNotFound
 	case host:
-		return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
+		return &model.LiveJoin{Playback: s.playbackOf(ctx, row), Load: s.roomLoad(ctx, row)}, nil
+	}
+	load := s.roomLoad(ctx, row)
+	if err := s.admitJoin(row, p, load); err != nil {
+		return nil, err
 	}
 	if _, err := s.presence().Join(ctx, row.ID, p.AccountID); err != nil {
 		return nil, err
 	}
-	return &model.LiveJoin{Playback: s.playbackOf(ctx, row)}, nil
+	return &model.LiveJoin{Playback: s.playbackOf(ctx, row), Load: load}, nil
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
@@ -670,7 +681,7 @@ func (s *Services) LiveComments(ctx context.Context, p *Principal, id, after str
 		return out, invalid("after must be a comment id")
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, host, err := s.liveFor(ctx, tx, p, id)
+		row, host, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -731,7 +742,7 @@ func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body s
 	}
 	var out *model.LiveComment
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, host, err := s.liveFor(ctx, tx, p, id)
+		row, host, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -745,10 +756,13 @@ func (s *Services) PostLiveComment(ctx context.Context, p *Principal, id, body s
 		if !host && !row.CommentsEnabled {
 			return conflict("comments_off", "The host turned comments off")
 		}
+		if err := s.chatRefusal(ctx, tx, p, row, host); err != nil {
+			return err
+		}
 		if !host {
 			if age, err := repository.LiveCommentAge(ctx, tx, row.ID, p.AccountID); err != nil {
 				return err
-			} else if wait := float64(row.CommentsSlowModeS) - deref0(age, 1e9); wait > 0 {
+			} else if wait := float64(s.roomLoad(ctx, row).SlowModeS) - deref0(age, 1e9); wait > 0 {
 				return rateLimited(time.Duration(wait*float64(time.Second))+time.Second/2, "Slow mode is on; wait a moment")
 			}
 		}
@@ -794,7 +808,7 @@ func (s *Services) LiveReact(ctx context.Context, p *Principal, id, kind string,
 		return err
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
-		row, _, err := s.liveFor(ctx, tx, p, id)
+		row, _, err := s.liveForViewer(ctx, tx, p, id)
 		if err != nil {
 			return err
 		}
@@ -1092,9 +1106,13 @@ type liveStateMsg struct {
 	PlaybackManifest string `json:"playback_manifest"`
 	Reason           string `json:"reason"`
 	DurationS        *int   `json:"duration_s"`
+	PlaybackKind     string `json:"playback_kind"`
+	HighlightID      string `json:"highlight_id"`
 	Ingest           *struct {
 		URL       string `json:"url"`
 		StreamKey string `json:"stream_key"`
+		SRTURL    string `json:"srt_url"`
+		WebRTCURL string `json:"webrtc_url"`
 	} `json:"ingest"`
 	Recording *struct {
 		Bucket string `json:"bucket"`
@@ -1160,11 +1178,17 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 			if first, err := s.firstResult(ctx, tx, kafka.EventLiveState); err != nil || !first {
 				return err
 			}
-			sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret, m.Ingest.URL+"\n"+m.Ingest.StreamKey, ingestAAD(row.ID))
+			sealed, err := auth.SealSessionToken(s.Config.Auth.SessionSecret,
+				m.Ingest.URL+"\n"+m.Ingest.StreamKey+"\n"+m.Ingest.SRTURL+"\n"+m.Ingest.WebRTCURL, ingestAAD(row.ID))
 			if err != nil {
 				return err
 			}
 			sum := sha256.Sum256([]byte(m.Ingest.StreamKey))
+			if m.PlaybackKind == "ll_hls" {
+				if err := repository.LiveSetPlaybackKind(ctx, tx, row.ID, "ll_hls"); err != nil {
+					return err
+				}
+			}
 			return repository.LiveSealIngest(ctx, tx, row.ID, m.Provider, m.ProviderChannel, m.PlaybackManifest, m.Ingest.URL, hex.EncodeToString(sum[:]), sealed)
 		case "ingest_connected":
 			return repository.LiveIngestConnected(ctx, tx, row.ID, at)
@@ -1195,7 +1219,20 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 				}
 				return nil
 			}
-			return repository.LiveSetRecording(ctx, tx, row.ID, m.Recording.Key, m.DurationS)
+			if err := repository.LiveSetRecording(ctx, tx, row.ID, m.Recording.Key, m.DurationS); err != nil {
+				return err
+			}
+			length := 0
+			if m.DurationS != nil {
+				length = *m.DurationS
+			}
+			return s.afterRecording(ctx, tx, row, length)
+		case "clip_ready":
+			return s.onClipReady(ctx, tx, row, &m)
+		case "clip_failed":
+			if validUUID(m.HighlightID) {
+				return repository.LiveHighlightFailed(ctx, tx, m.HighlightID)
+			}
 		}
 		return nil
 	})
@@ -1285,6 +1322,9 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 	each("flush counts", func(tx pgx.Tx) ([]string, error) { return repository.LiveOpenIDs(ctx, tx) },
 		func(tx pgx.Tx, id string) error {
 			peak, unique := s.liveCounts(ctx, id)
+			if err := s.livePulse(ctx, tx, id); err != nil {
+				return err
+			}
 			return repository.LiveFlushCounts(ctx, tx, id, peak, unique)
 		})
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
