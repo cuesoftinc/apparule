@@ -470,6 +470,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                           reelId: current.id,
                           now: ref.read(clockProvider)(),
                           panel: true,
+                          keyboardLift: math.max<double>(
+                            0,
+                            MediaQuery.viewInsetsOf(context).bottom -
+                                (size.height - height) / 2,
+                          ),
                           onCommented: () => unawaited(_recount(current.id)),
                         ),
                 ),
