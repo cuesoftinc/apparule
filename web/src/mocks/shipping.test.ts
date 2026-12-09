@@ -181,3 +181,93 @@ describe("an order from quote to delivered in the mock", () => {
     expect(moved.shipping).toBeNull();
   });
 });
+
+describe("the designer corrects the parcel and the customs lines", () => {
+  let store: MockStore;
+  beforeEach(() => {
+    store = resetStore();
+  });
+  const quoted = () => {
+    store.setShipFrom("amara.designs", lagos);
+    store.updateDelivery("req-apr-1033", "kiki.adeyemi", {
+      recipient_name: "Kiki",
+      phone: "+14155550100",
+      line1: "1 Market St",
+      city: "San Francisco",
+      state: "CA",
+      postal_code: "94107",
+      country: "US",
+    });
+    store.quoteShipping("req-apr-1033", "kiki.adeyemi");
+  };
+
+  it("keeps a parcel inside the carrier's bounds and says which side is wrong", () => {
+    quoted();
+    const parcel = {
+      garment_type: "dress",
+      weight_g: 900,
+      length_cm: 45,
+      width_cm: 32,
+      height_cm: 9,
+    };
+    expect(
+      store.setShippingParcel("req-apr-1033", "amara.designs", parcel).shipping!
+        .parcel,
+    ).toEqual(parcel);
+    try {
+      store.setShippingParcel("req-apr-1033", "amara.designs", {
+        ...parcel,
+        weight_g: 10,
+        height_cm: 500,
+      });
+      expect.unreachable();
+    } catch (e) {
+      const fields = (
+        e as { details: { fields: { field: string }[] } }
+      ).details.fields.map((f) => f.field);
+      expect(fields).toEqual(["weight_g", "height_cm"]);
+    }
+  });
+
+  it("checks the declaration line by line and keeps the HS code to digits", () => {
+    quoted();
+    const line = {
+      description: "Cotton dress",
+      hs_code: "6204.42",
+      origin_country: "NG",
+      quantity: 1,
+      declared_cents: 5_000_000,
+    };
+    const saved = store.setShippingCustoms("req-apr-1033", "amara.designs", [
+      line,
+    ]);
+    expect(saved.shipping!.customs[0]!.hs_code).toBe("620442");
+    try {
+      store.setShippingCustoms("req-apr-1033", "amara.designs", [
+        { ...line, hs_code: "12", declared_cents: 0 },
+      ]);
+      expect.unreachable();
+    } catch (e) {
+      const fields = (
+        e as { details: { fields: { field: string }[] } }
+      ).details.fields.map((f) => f.field);
+      expect(fields).toEqual([
+        "customs[0].hs_code",
+        "customs[0].declared_cents",
+      ]);
+    }
+  });
+
+  it("only the order's designer may edit", () => {
+    quoted();
+    expect(() =>
+      store.setShippingParcel("req-apr-1033", "kiki.adeyemi", {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      }),
+    ).toThrow(expect.objectContaining({ status: 404 }));
+  });
+});

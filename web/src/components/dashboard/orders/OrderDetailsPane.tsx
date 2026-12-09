@@ -26,6 +26,7 @@ import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
+import { useViewerRole } from "./order-pane-data";
 import { CustomsDialog, ParcelDialog } from "./ShippingEditDialogs";
 import { TrackingTimeline } from "./TrackingTimeline";
 import {
@@ -52,6 +53,8 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const detail = useOrder(orderId);
   const order = detail.order;
   const [all, setAll] = useState(false);
+  const { role } = useViewerRole(order);
+  const [editing, setEditing] = useState<null | "parcel" | "customs">(null);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.loading) {
@@ -78,6 +81,13 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     );
   }
 
+  // The designer corrects the parcel and the customs lines until the label is on its way.
+  const canEdit =
+    role === "designer" &&
+    ["quoted", "selected", "label_created"].includes(
+      order.shipping?.status ?? "",
+    ) &&
+    ["requested", "quoted", "paid", "in_progress"].includes(order.status);
   const { measurements, measured_at, method } = order.snapshot.values;
   const shown = all ? measurements : measurements.slice(0, SHOWN);
   const measuredOn = [
@@ -196,7 +206,9 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             <SettingsRow
               icon={Package}
               title={`${GARMENT_LABEL[order.shipping.parcel.garment_type] ?? order.shipping.parcel.garment_type} · ${(order.shipping.parcel.weight_g / 1000).toFixed(1)} kg`}
-              subtitle={`${order.shipping.parcel.length_cm} × ${order.shipping.parcel.width_cm} × ${order.shipping.parcel.height_cm} cm (estimate)`}
+              subtitle={`${order.shipping.parcel.length_cm} × ${order.shipping.parcel.width_cm} × ${order.shipping.parcel.height_cm} cm${canEdit ? " · tap to edit" : " (estimate)"}`}
+              chevron={canEdit}
+              onClick={canEdit ? () => setEditing("parcel") : undefined}
               testId="parcel-row"
             />
             {order.shipping.international
@@ -206,6 +218,8 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                     icon={FileText}
                     title={`${item.description} · HS ${item.hs_code}`}
                     subtitle={`Declared ${formatMoney(item.declared_cents, order.currency)} · made in ${item.origin_country}`}
+                    chevron={canEdit}
+                    onClick={canEdit ? () => setEditing("customs") : undefined}
                     testId="customs-row"
                   />
                 ))
@@ -256,6 +270,23 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           </>
         ) : null}
       </div>
+      {editing === "parcel" && order.shipping ? (
+        <ParcelDialog
+          open
+          onOpenChange={(open) => setEditing(open ? "parcel" : null)}
+          parcel={order.shipping.parcel}
+          onSubmit={detail.setShippingParcel}
+        />
+      ) : null}
+      {editing === "customs" && order.shipping ? (
+        <CustomsDialog
+          open
+          onOpenChange={(open) => setEditing(open ? "customs" : null)}
+          items={order.shipping.customs}
+          currency={order.currency}
+          onSubmit={detail.setShippingCustoms}
+        />
+      ) : null}
     </OrderPane>
   );
 }

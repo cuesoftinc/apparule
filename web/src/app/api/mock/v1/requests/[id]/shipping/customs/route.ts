@@ -10,7 +10,11 @@ export async function PUT(request: Request, { params }: Params) {
     const { id } = await params;
     const body = await readJson<{ items: CustomsItem[] }>(request);
     return jsonResponse(
-      getStore().setShippingCustoms(id, actorUsername(request), body.items ?? []),
+      getStore().setShippingCustoms(
+        id,
+        actorUsername(request),
+        body.items ?? [],
+      ),
     );
   });
 }

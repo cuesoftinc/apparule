@@ -4,11 +4,7 @@
 // packed, and what the customs form says is inside, each field with its help.
 // The HS code picker lists the codes the API maps for each garment and fibre.
 import { useEffect, useState } from "react";
-import type {
-  CustomsItem,
-  ShippingGarment,
-  ShippingParcel,
-} from "@/models";
+import type { CustomsItem, ShippingGarment, ShippingParcel } from "@/models";
 import { ApiError } from "@/lib/api";
 import { inputToMinor, minorToInput } from "@/lib/format";
 import { ordersRepo } from "@/models/repositories/orders-repo";
@@ -151,15 +147,39 @@ export function ParcelDialog({
             Sets the estimate and the default customs code.
           </p>
         </div>
-        {field("weight_g", "Weight", "Packed, between 50 and 30 000 grams.", "g")}
-        {field("length_cm", "Length", "Longest side, 1 to 120 centimetres.", "cm")}
+        {field(
+          "weight_g",
+          "Weight",
+          "Packed, between 50 and 30 000 grams.",
+          "g",
+        )}
+        {field(
+          "length_cm",
+          "Length",
+          "Longest side, 1 to 120 centimetres.",
+          "cm",
+        )}
         {field("width_cm", "Width", "Second side, 1 to 120 centimetres.", "cm")}
-        {field("height_cm", "Height", "Thickness when packed, 1 to 120 centimetres.", "cm")}
+        {field(
+          "height_cm",
+          "Height",
+          "Thickness when packed, 1 to 120 centimetres.",
+          "cm",
+        )}
         <footer className="flex gap-2 pt-1">
-          <Button kind="tonal" className="flex-1" onClick={() => onOpenChange(false)}>
+          <Button
+            kind="tonal"
+            className="flex-1"
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
-          <Button kind="gradient-primary" type="submit" className="flex-1" loading={busy}>
+          <Button
+            kind="gradient-primary"
+            type="submit"
+            className="flex-1"
+            loading={busy}
+          >
             Save Parcel
           </Button>
         </footer>
@@ -234,7 +254,11 @@ export function CustomsDialog({
         {drafts.map((d, i) => {
           const key = (name: string) => `customs[${i}].${name}`;
           return (
-            <fieldset key={i} className="flex flex-col gap-3" data-testid={`customs-item-${i}`}>
+            <fieldset
+              key={i}
+              className="flex flex-col gap-3"
+              data-testid={`customs-item-${i}`}
+            >
               <LineField
                 label="Contents"
                 helper="What is inside, in plain words, for example “Ankara cotton dress”."
@@ -257,7 +281,11 @@ export function CustomsDialog({
                 <Select
                   aria-label="HS code picker"
                   options={options}
-                  value={options.some((o) => o.value === d.hs_code) ? d.hs_code : undefined}
+                  value={
+                    options.some((o) => o.value === d.hs_code)
+                      ? d.hs_code
+                      : undefined
+                  }
                   onValueChange={(hs_code) => patch(i, { hs_code })}
                   placeholder="Choose by garment and fibre"
                 />
@@ -321,7 +349,9 @@ export function CustomsDialog({
                     aria-describedby={describedBy}
                     maxLength={2}
                     value={d.origin_country}
-                    onChange={(e) => patch(i, { origin_country: e.target.value })}
+                    onChange={(e) =>
+                      patch(i, { origin_country: e.target.value })
+                    }
                     className={lineInputClass()}
                   />
                 )}
@@ -333,10 +363,19 @@ export function CustomsDialog({
           <p className="text-caption text-error">{errors.customs}</p>
         ) : null}
         <footer className="flex gap-2 pt-1">
-          <Button kind="tonal" className="flex-1" onClick={() => onOpenChange(false)}>
+          <Button
+            kind="tonal"
+            className="flex-1"
+            onClick={() => onOpenChange(false)}
+          >
             Cancel
           </Button>
-          <Button kind="gradient-primary" type="submit" className="flex-1" loading={busy}>
+          <Button
+            kind="gradient-primary"
+            type="submit"
+            className="flex-1"
+            loading={busy}
+          >
             Save Customs
           </Button>
         </footer>

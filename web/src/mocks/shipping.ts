@@ -89,10 +89,30 @@ export const GARMENTS: ShippingGarment[] = [
   ["blouse", "Blouse", "620630", "620640", "620690", 300, 35, 28, 5],
   ["jacket", "Jacket", "620432", "620433", "620439", 900, 45, 35, 10],
   ["suit", "Suit", "620412", "620413", "620419", 1800, 55, 40, 12],
-  ["agbada", "Agbada or boubou", "621132", "621133", "621139", 1700, 50, 40, 12],
+  [
+    "agbada",
+    "Agbada or boubou",
+    "621132",
+    "621133",
+    "621139",
+    1700,
+    50,
+    40,
+    12,
+  ],
   ["kaftan", "Kaftan", "621142", "621143", "621149", 700, 40, 32, 8],
   ["headwear", "Headwear", "650500", "650500", "650500", 250, 35, 30, 15],
-  ["accessory", "Scarf or accessory", "621490", "621430", "621490", 200, 30, 20, 5],
+  [
+    "accessory",
+    "Scarf or accessory",
+    "621490",
+    "621430",
+    "621490",
+    200,
+    30,
+    20,
+    5,
+  ],
 ].map(([type, label, c, sy, o, w, l, wd, h]) => ({
   type: type as string,
   label: label as string,
@@ -304,17 +324,37 @@ export function validateCustoms(items: CustomsItem[]): {
 } {
   const errors: FieldError[] = [];
   if (items.length === 0) {
-    return { items, errors: [{ field: "customs", message: "At least one item" }] };
+    return {
+      items,
+      errors: [{ field: "customs", message: "At least one item" }],
+    };
   }
   const out = items.map((it, i) => {
     const f = (name: string) => `customs[${i}].${name}`;
     const hs = normalizeHs(it.hs_code);
-    if (!hs) errors.push({ field: f("hs_code"), message: "An HS code has 6, 8 or 10 digits" });
+    if (!hs)
+      errors.push({
+        field: f("hs_code"),
+        message: "An HS code has 6, 8 or 10 digits",
+      });
     const d = it.description.trim();
-    if (d.length < 3 || d.length > 200) errors.push({ field: f("description"), message: "Describe the contents in 3 to 200 characters" });
-    if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99) errors.push({ field: f("quantity"), message: "Between 1 and 99" });
-    if (!Number.isInteger(it.declared_cents) || it.declared_cents <= 0) errors.push({ field: f("declared_cents"), message: "Declared value must be above zero" });
-    if (!/^[A-Z]{2}$/.test(it.origin_country)) errors.push({ field: f("origin_country"), message: "Use a two letter country code" });
+    if (d.length < 3 || d.length > 200)
+      errors.push({
+        field: f("description"),
+        message: "Describe the contents in 3 to 200 characters",
+      });
+    if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99)
+      errors.push({ field: f("quantity"), message: "Between 1 and 99" });
+    if (!Number.isInteger(it.declared_cents) || it.declared_cents <= 0)
+      errors.push({
+        field: f("declared_cents"),
+        message: "Declared value must be above zero",
+      });
+    if (!/^[A-Z]{2}$/.test(it.origin_country))
+      errors.push({
+        field: f("origin_country"),
+        message: "Use a two letter country code",
+      });
     return { ...it, hs_code: hs ?? it.hs_code, description: d };
   });
   return { items: out, errors };
