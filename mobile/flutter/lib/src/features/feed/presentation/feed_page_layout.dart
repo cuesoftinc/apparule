@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,9 +17,8 @@ abstract final class FeedPageLayout {
   /// lines up with the page margin.
   static double phoneInset(BuildContext context) => margin(context) - 16;
 
-  /// The Home feed column at its widest: the web feed's 630
-  /// (`FeedView.tsx`, max-w-[630px]).
-  static const double feedMaxWidth = 630;
+  /// The Home feed column at its widest: the stream column's width.
+  static const double feedMaxWidth = StreamLayout.maxWidth;
 
   /// The side column beside the Home feed: the web's 320
   /// (`FeedSidebar.tsx`, w-80).
@@ -35,13 +35,6 @@ abstract final class FeedPageLayout {
   /// under [wideGapFrom], 64 (gap-16) from it.
   static double sideGap(double windowWidth) =>
       windowWidth >= wideGapFrom ? 64 : 32;
-
-  /// The side padding that centres a stream column (C121) of at most
-  /// [feedMaxWidth] in a region [region] wide, never under [margin]: the
-  /// one rule every stream (feed, people, orders, events, results) takes
-  /// its width from on a medium or expanded window.
-  static double streamSide(double region, {double margin = 0}) =>
-      math.max(margin, (region - feedMaxWidth) / 2);
 
   /// The gap between two posts in the Home feed column.
   static const double postGap = 16;
@@ -106,22 +99,4 @@ class HomeColumns {
 
   /// The room right of the feed column in a region [region] wide.
   double rightOfFeed(double region) => region - left - feed;
-}
-
-/// [child] as a stream column (C121): at most [FeedPageLayout.feedMaxWidth]
-/// wide, centred in the room it has, so a stream is one column at every
-/// window width.
-class StreamColumn extends StatelessWidget {
-  const StreamColumn({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: FeedPageLayout.feedMaxWidth),
-      child: child,
-    ),
-  );
 }

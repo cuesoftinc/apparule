@@ -138,6 +138,7 @@ class _Page {
     this.inPane,
     this.media = false,
     this.centredPost,
+    this.stream = false,
   });
 
   final String name;
@@ -164,6 +165,10 @@ class _Page {
   /// The post beside the list, centred in its pane as the Figma master
   /// draws it (958:24964): the post, whose centring replaces the right band.
   final Finder Function()? centredPost;
+
+  /// A stream read in order (C121): one centred column, so each side may be
+  /// blank by what the column leaves of the region.
+  final bool stream;
 }
 
 /// The state messages a pane can show.
@@ -370,6 +375,7 @@ final List<_Page> _pages = <_Page>[
       nested: _orderNested.contains(c.code),
       looks: _orderLooks.contains(c.code),
       media: _isRequest(c.code),
+      stream: c.code == '7a' || c.code == '7b',
       inPane: _orderPaneStates.contains(c.code)
           ? () => find.byWidgetPredicate(
               (w) => w is OrderDetailPad || w is PadOrderDetailSkeleton,
@@ -427,6 +433,7 @@ void main() {
                   tester,
                   reason: page.name,
                   right: !beside,
+                  stream: page.stream,
                 );
                 if (beside) _expectPostCentred(tester, post, page.name);
               }
@@ -437,11 +444,7 @@ void main() {
                 looks: page.looks,
               );
               if (page.fills case final fills?) {
-                await expectPageFillsHeight(
-                  tester,
-                  fills(),
-                  reason: page.name,
-                );
+                await expectPageFillsHeight(tester, fills(), reason: page.name);
               }
               if (page.name == 'Group Info') {
                 expectGroupRowsAligned(tester, reason: page.name);

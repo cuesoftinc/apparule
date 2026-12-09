@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -429,7 +430,7 @@ double _gridSide(BuildContext context) =>
 /// own inset on a phone.
 double _streamSide(BuildContext context) => context.windowClass.isCompact
     ? _pageInset(context)
-    : FeedPageLayout.streamSide(
+    : StreamLayout.side(
         MediaQuery.sizeOf(context).width,
         margin: FeedPageLayout.margin(context),
       );
