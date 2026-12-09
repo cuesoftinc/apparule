@@ -64,7 +64,7 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
         <RadixDialog.Content
           aria-describedby={undefined}
           data-testid="story-viewer"
-          className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none [--card-h:min(741px,calc(100dvh-108px))]"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none [--card-h:min(741px,calc(100dvh-108px))] md:[--card-h:min(calc(100dvh-123px),calc((100vw-48px)*16/9))] lg:[--card-h:min(741px,calc(100dvh-108px))]"
         >
           <RadixDialog.Title className="sr-only">
             {username ? `Story by ${username}` : "Story"}

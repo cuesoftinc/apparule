@@ -46,7 +46,7 @@ export function StoryViewersSheet({
           className={clsx(
             "fixed z-[42] flex max-h-[85vh] w-full flex-col overflow-hidden bg-bg-elev text-text outline-none",
             "inset-x-0 bottom-0 rounded-t-card",
-            "md:inset-x-auto md:bottom-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
+            "md:inset-x-auto md:bottom-auto md:left-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[var(--sheet-card-w)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
           )}
         >
           <RadixDialog.Close

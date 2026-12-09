@@ -152,6 +152,17 @@
     :root:has([data-testid="nav-rail-slot"]) {
       --rail-half: 36px;
     }
+    /* The story viewer covers the rail and centres its card on the window,
+       so a dialog opened inside it centres there too. */
+    :root:has([data-testid="story-viewer"]) {
+      --rail-half: 0px;
+    }
+  }
+  /* The sheet card on a tablet (744 to 1023): 540 wide at 744, growing to
+     580 by 834 (the iPad app's card, 540 to 580). From 1024 each sheet size
+     keeps its own desktop width. */
+  :root {
+    --sheet-card-w: clamp(540px, calc(540px + (100vw - 744px) * 0.4444), 580px);
   }
 
   h1,
