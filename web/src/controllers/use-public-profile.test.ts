@@ -10,6 +10,7 @@ const profilePosts = vi.fn();
 const profileSaved = vi.fn();
 const profileReels = vi.fn();
 const profileReposts = vi.fn();
+const profileTagged = vi.fn();
 const profileFollowers = vi.fn();
 const profileFollowing = vi.fn();
 vi.mock("@/models/repositories/profiles-repo", () => ({
@@ -19,6 +20,7 @@ vi.mock("@/models/repositories/profiles-repo", () => ({
     saved: (...a: unknown[]) => profileSaved(...a),
     reels: (...a: unknown[]) => profileReels(...a),
     reposts: (...a: unknown[]) => profileReposts(...a),
+    tagged: (...a: unknown[]) => profileTagged(...a),
     followers: (...a: unknown[]) => profileFollowers(...a),
     following: (...a: unknown[]) => profileFollowing(...a),
   },
@@ -249,12 +251,18 @@ describe("useProfileTiles", () => {
     });
   });
 
-  it("Tagged is empty: nothing tags an account yet", async () => {
+  it("Tagged lists the looks the account is tagged in, posts only", async () => {
+    profileTagged.mockResolvedValue({
+      items: [post("p-tagged"), { ...reel("r1"), kind: "reel" }],
+      next_cursor: null,
+    });
     const { result } = renderHook(() =>
       useProfileTiles("amara.designs", "tagged", true),
     );
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
-    expect(result.current.state).toMatchObject({ tiles: [] });
+    expect(profileTagged).toHaveBeenCalledWith("amara.designs");
+    if (result.current.state.status !== "ready") throw new Error("not ready");
+    expect(result.current.state.tiles.map((t) => t.id)).toEqual(["p-tagged"]);
     expect(profileReels).not.toHaveBeenCalled();
   });
 
