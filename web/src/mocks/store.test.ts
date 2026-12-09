@@ -998,7 +998,7 @@ describe("session exports (F2-9 / PLAT-004)", () => {
     const body = Buffer.from(url.split(",")[1], "base64").toString("utf8");
     const lines = body.split("\n");
     expect(lines[0]).toBe("name,value_cm,source,confidence");
-    expect(lines).toHaveLength(1 + 8); // header + the tape session's 8 values
+    expect(lines).toHaveLength(1 + 9); // header + the tape session's 9 values (hip, C24)
     expect(body).toContain("shoulder,42.2,");
   });
 
