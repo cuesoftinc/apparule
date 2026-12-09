@@ -33,7 +33,7 @@ export const GATE_REFUSALS = [
 ] as const;
 
 /** What an upload is for: a post's photos, a story, or a Reel's video. */
-export type MediaKind = "post" | "story" | "reel";
+export type MediaKind = "post" | "story" | "reel" | "event_cover";
 
 export interface PostCreate {
   caption: string;

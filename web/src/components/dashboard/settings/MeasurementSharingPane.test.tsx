@@ -105,7 +105,7 @@ describe("Measurement Sharing", () => {
     fireEvent.change(input, { target: { value: "amara.designs" } });
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(
-      await screen.findByText(/for accounts aged 18 and over/),
+      await screen.findByText(/Answer the age question/),
     ).toBeInTheDocument();
   });
 });

@@ -594,11 +594,11 @@ paths:
         "200": { description: "Page of MeasurementShare", content: { application/json: { schema: { type: object } } } }
     post:
       tags: [vault]
-      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over"
+      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over, or 13 to 17 once the parent approved (R51)"
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [designer], properties: { designer: { type: string, description: "the designer's username" } } } } } }
       responses:
         "201": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
-        "403": { description: minor_cannot_share }
+        "403": { description: "minor_cannot_share (age not answered) or parent_consent_pending" }
         "422": { description: "validation_failed (no such designer)" }
   /api/v1/me/measurement-shares/{id}/accept:
     post:
@@ -1086,9 +1086,9 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
+      summary: "Published events (or, with mine=1, the caller's own in every status), soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
-      parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      parameters: [{"name": "mine", "in": "query", "description": "1 or true: the caller's own events in every status, latest start first; hidden by moderation only for staff", "schema": {"type": "string", "enum": ["1", "true"]}}, {"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
         "200": {"description": "Events page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventPage"}}}}
     post:
@@ -1634,6 +1634,7 @@ components:
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }
         messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" } } }
+        roles: { type: array, items: { enum: [organiser, model] }, description: "the extra roles the account holds; set by PUT and DELETE /me/roles/{role}" }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
       type: object

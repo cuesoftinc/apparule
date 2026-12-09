@@ -24,6 +24,40 @@ const QC_TITLE: Record<QcFailCode, string> = {
   refused_unsafe: "It didn't pass the safety check",
 };
 
+/** The titles that say "you" or "your", naming the client instead. */
+function clientTitle(code: QcFailCode, who: string): string | undefined {
+  switch (code) {
+    case "no_body":
+      return `We can't see ${who}`;
+    case "arms_position":
+      return `Arms are hiding ${who}’s waist line`;
+    case "not_measurable":
+      return `We couldn't read ${who}’s body`;
+    default:
+      return undefined;
+  }
+}
+
+/** The guidance lines that say "you" or "your", for a client's capture. */
+function clientGuidance(code: QcFailCode, pose: CapturePose): string {
+  switch (code) {
+    case "no_body":
+      return "Make sure their whole body is visible";
+    case "multiple_bodies":
+      return "Make sure they're alone in frame";
+    case "not_side_profile":
+      return "Turn their right side to the camera";
+    case "arms_position":
+      return pose === "side"
+        ? "Let their arms hang relaxed at their sides"
+        : "Keep arms slightly away from their body";
+    case "not_measurable":
+      return "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background";
+    default:
+      return qcGuidance(code, pose);
+  }
+}
+
 /**
  * Codes the upload gateway answers before the quality check runs: nothing was
  * checked for quality, so no row passes, and the gateway's own sentence is the
@@ -58,12 +92,15 @@ export function isQcCode(code: string): code is QcFailCode {
 }
 
 /** Rows for one failure: the accepted pose passes, the failing pose retakes. */
-export function qcRows(failure: {
-  code: string;
-  pose: CapturePose;
-  poses: CapturePose[];
-  guidance?: string;
-}): QcRow[] {
+export function qcRows(
+  failure: {
+    code: string;
+    pose: CapturePose;
+    poses: CapturePose[];
+    guidance?: string;
+  },
+  who?: string,
+): QcRow[] {
   if (!isQcCode(failure.code)) return [];
   const code = failure.code;
   const both = failure.poses.length > 1;
@@ -77,17 +114,20 @@ export function qcRows(failure: {
       trailing: POSE_TRAILING.front,
     });
   }
+  const guidance = who
+    ? clientGuidance(code, failure.pose)
+    : qcGuidance(code, failure.pose);
   const retake = both ? "both photos" : `the ${failure.pose} photo`;
   rows.push({
     key: `${failure.pose}-fail`,
     status: "fail",
-    title: QC_TITLE[code],
+    title: who ? (clientTitle(code, who) ?? QC_TITLE[code]) : QC_TITLE[code],
     detail:
       gateway && failure.guidance
         ? failure.guidance
         : COMPLETE_GUIDANCE.has(code)
-          ? qcGuidance(code, failure.pose)
-          : `${qcGuidance(code, failure.pose)}, then upload ${retake} again.`,
+          ? guidance
+          : `${guidance}, then upload ${retake} again.`,
     trailing: both ? "Both photos" : POSE_TRAILING[failure.pose],
   });
   return rows;

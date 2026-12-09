@@ -93,7 +93,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	campaign := a.running(t, d, campaignBody(a.post(t, d, "A boosted look"), nil))
 	draft := a.create(t, d, campaignBody(a.post(t, d, "A look never paid for"), nil))
 	a.execAll(t,
-		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}',
+		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}', phone = '+2348012345678',
 			username_changed_at = now(), age_checked_at = now(), is_private = true, notification_prefs = '{"social": false}',
 			privacy_prefs = '{"ai_processing": false}', messaging_restricted_until = now() + interval '7 days',
 			live_suspended_until = now() + interval '7 days', session_epoch = 4 WHERE id = $1`, d.AccountID},
@@ -141,7 +141,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		t.Fatal(err)
 	}
 	wantAccount := map[string]any{
-		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil,
+		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil, "phone": nil,
 		"apple_refresh_ciphertext": nil, "username": "deleted_" + strings.ReplaceAll(d.AccountID, "-", "")[:12],
 		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "",
 		"deletion_state": "active", "deletion_requested_at": nil, "is_staff": false, "notification_prefs": def["notification_prefs"],

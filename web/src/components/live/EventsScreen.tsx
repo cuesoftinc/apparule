@@ -9,6 +9,7 @@
 import clsx from "clsx";
 import { Calendar } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
@@ -16,6 +17,7 @@ import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
   EVENT_CITIES,
+  hostingAccess,
   useEvent,
   useEventActions,
   useEvents,
@@ -24,6 +26,7 @@ import {
 import type { EventItem } from "@/models/entities/live";
 import { EventDetail, EventDetailSkeleton, RsvpChips } from "./EventDetail";
 import { EventCard, EventCardSkeleton, EventRow } from "./live-parts";
+import { PillLink } from "./organiser-parts";
 import {
   ItemTitleRow,
   LIVE_PHONE_COLUMN,
@@ -83,6 +86,25 @@ function Chips({
   );
 }
 
+/** Where an account's own events, tickets and invites live. */
+function YourEvents({ host, designer }: { host: boolean; designer: boolean }) {
+  return (
+    <nav
+      aria-label="Your events"
+      data-testid="your-events"
+      className="mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:px-0"
+    >
+      {host ? (
+        <PillLink href={`${EVENTS_HOME}/mine`}>My Events</PillLink>
+      ) : null}
+      <PillLink href="/dashboard/tickets">My Tickets</PillLink>
+      {designer ? (
+        <PillLink href={`${EVENTS_HOME}/invites`}>Invites</PillLink>
+      ) : null}
+    </nav>
+  );
+}
+
 const HOST = (
   <AdsHeaderAction href={`${EVENTS_HOME}/new`}>Host</AdsHeaderAction>
 );
@@ -133,6 +155,8 @@ export function EventsScreen({
   selectedId?: string;
   weekSlug?: string;
 }) {
+  const { account } = useAuth();
+  const canHost = hostingAccess(account) === "allowed";
   const [filter, setFilter] = useState<EventFilter>(
     weekSlug ? { kind: "fashionWeek", slug: weekSlug } : { kind: "all" },
   );
@@ -187,6 +211,10 @@ export function EventsScreen({
             title="Events"
             back={{ label: "Back to runways", href: "/dashboard/live" }}
             action={HOST}
+          />
+          <YourEvents
+            host={canHost}
+            designer={account?.designer.enabled === true}
           />
           {chips ? (
             <PageToolbar className="max-md:px-4">
@@ -334,6 +362,7 @@ export function EventsScreen({
                   onRetry={detail.reload}
                   onRsvp={(e, next) => void actions.rsvp(e, next)}
                   onFollow={(e, on) => void actions.follow(e, on)}
+                  onChange={apply}
                   failure={actions.failed}
                 />
               )}

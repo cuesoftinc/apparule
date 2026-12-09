@@ -84,8 +84,9 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final viewer = ref.watch(signedInViewerProvider);
-    // The API's whole rule: a designer account aged 18 and over.
-    final cannotHost = viewer.value != null && !viewer.value!.canHostLive;
+    final access = ref.watch(hostAccessProvider);
+    // The API's whole rule: a designer or organiser account aged 18 and over.
+    final cannotHost = access != null && !access.live;
     final wide = LiveLayout.wide(context);
     if (wide && (cannotHost || _denied == _Denied.designer)) {
       return LiveGatePage(

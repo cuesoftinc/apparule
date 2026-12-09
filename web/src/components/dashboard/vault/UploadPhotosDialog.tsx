@@ -47,7 +47,7 @@ export function UploadPhotosDialog({
     !rejected.front &&
     !rejected.side &&
     failedPoses.length === 0;
-  const rows = qcFailure ? qcRows(qcFailure) : [];
+  const rows = qcFailure ? qcRows(qcFailure, clientName) : [];
 
   return (
     <VaultDialog

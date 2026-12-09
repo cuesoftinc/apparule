@@ -14,3 +14,4 @@ export * from "./entities/story";
 export * from "./entities/reel";
 export * from "./entities/messages";
 export * from "./entities/live";
+export * from "./entities/ticketing";

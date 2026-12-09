@@ -935,6 +935,9 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
 		}
+		if evt.Event == "charge.success" && strings.HasPrefix(data.Reference, "tkt_") {
+			return s.settleTicketWebhook(ctx, tx, evt.Data)
+		}
 		var order, adCharge any
 		if strings.HasPrefix(data.Reference, "adc_") {
 			c, err := adChargeLookup(ctx, tx, data.Reference)

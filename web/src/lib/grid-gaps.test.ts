@@ -43,6 +43,8 @@ const UNEQUAL_ON_PURPOSE: Record<string, string> = {
     "the connections list read as rows in two columns, not tiles",
   "src/components/landing/open-source/DevelopersSection.tsx":
     "link rows in two columns on tablets, not tiles",
+  "src/components/live/HostInvitesScreen.tsx":
+    "the invite form beside the sent list, two columns, not a tile grid",
   "src/components/live/EventsScreen.tsx":
     "event rows two across, each row ruled by its own padding",
   "src/components/live/FashionWeeksScreen.tsx":

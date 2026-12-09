@@ -82,6 +82,17 @@ function LooksSkeleton({
   );
 }
 
+const MODELS_LINK = (
+  <Link
+    href="/dashboard/models"
+    data-testid="models-link"
+    className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+  >
+    Models
+    <ChevronRight size={16} aria-hidden />
+  </Link>
+);
+
 function SectionHead({
   title,
   seeAll,
@@ -205,7 +216,7 @@ export function ExploreView() {
   return (
     <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
       {/* A phone keeps the search at the top; from 744 the page has its title. */}
-      <PageHeader title="Discover" hideOnPhone />
+      <PageHeader title="Discover" hideOnPhone actions={MODELS_LINK} />
       <h1 className="sr-only md:hidden">Discover</h1>
       <PageToolbar>
         {/* the search takes the whole row; the chips wrap under it */}
@@ -238,6 +249,16 @@ export function ExploreView() {
               />
             ))}
           </div>
+        )}
+        {failed ? null : (
+          <Link
+            href="/dashboard/models"
+            data-testid="models-link-phone"
+            className={`flex h-11 cursor-pointer items-center justify-between text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed md:hidden ${PAD}`}
+          >
+            Models
+            <ChevronRight size={18} aria-hidden className="text-text-2" />
+          </Link>
         )}
       </PageToolbar>
 

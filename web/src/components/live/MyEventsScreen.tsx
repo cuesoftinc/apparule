@@ -1,0 +1,252 @@
+"use client";
+
+// My Events (R23): the host's drafts, published and past events as 3:4
+// cards, with create, edit, publish and cancel within reach. Organiser and
+// designer accounts aged 18 and over.
+import { CalendarPlus, Lock } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AdsHeaderAction } from "@/components/ads/AdsHeader";
+import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { useAuth } from "@/auth/AuthContext";
+import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
+import { hostingAccess } from "@/controllers/use-events";
+import {
+  myEventTab,
+  useMyEvents,
+  type MyEventsTab,
+} from "@/controllers/use-tickets";
+import type { EventItem } from "@/models/entities/live";
+import { LiveState, LivePageHeader, LIVE_PHONE_COLUMN } from "./live-page";
+import { TileGrid } from "./live-parts";
+import {
+  EventCardWithActions,
+  EventCardWithActionsSkeleton,
+  PillButton,
+  PillLink,
+  eventBadge,
+} from "./organiser-parts";
+
+const HOME = "/dashboard/events";
+const TABS: { key: MyEventsTab; label: string }[] = [
+  { key: "published", label: "Published" },
+  { key: "drafts", label: "Drafts" },
+  { key: "past", label: "Past" },
+];
+
+const EMPTY: Record<MyEventsTab, { title: string; body: string }> = {
+  published: {
+    title: "Nothing published yet",
+    body: "Publish a draft, or host a new event.",
+  },
+  drafts: {
+    title: "No drafts",
+    body: "Save an event as a draft and finish it later.",
+  },
+  past: {
+    title: "No past events",
+    body: "Events that ended or were cancelled show here.",
+  },
+};
+
+function actionsFor(
+  event: EventItem,
+  onPublish: (e: EventItem) => void,
+  busy: boolean,
+) {
+  const tab = myEventTab(event);
+  if (tab === "drafts") {
+    return (
+      <>
+        <PillLink href={`${HOME}/${event.id}/edit`}>Edit</PillLink>
+        <PillButton
+          tone="accent"
+          disabled={busy}
+          onClick={() => onPublish(event)}
+        >
+          Publish
+        </PillButton>
+      </>
+    );
+  }
+  if (tab === "published") {
+    return (
+      <>
+        <PillLink href={`${HOME}/${event.id}/edit`}>Edit</PillLink>
+        <PillLink href={`${HOME}/${event.id}/tickets`}>Tickets</PillLink>
+      </>
+    );
+  }
+  return <PillLink href={`${HOME}/${event.id}/tickets`}>Sales</PillLink>;
+}
+
+export function MyEventsScreen() {
+  const { account } = useAuth();
+  const access = hostingAccess(account);
+  const mine = useMyEvents();
+  const [tab, setTab] = useState<MyEventsTab | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const rows = useMemo(
+    () => (mine.state.status === "ready" ? mine.state.data : []),
+    [mine.state],
+  );
+  const byTab = useMemo(() => {
+    const out: Record<MyEventsTab, EventItem[]> = {
+      drafts: [],
+      published: [],
+      past: [],
+    };
+    for (const e of rows) out[myEventTab(e)].push(e);
+    out.past.reverse();
+    return out;
+  }, [rows]);
+  const active: MyEventsTab =
+    tab ??
+    (byTab.published.length === 0 && byTab.drafts.length > 0
+      ? "drafts"
+      : "published");
+  const shown = byTab[active];
+  const status = mine.state.status;
+
+  const publish = async (event: EventItem) => {
+    setBusy(true);
+    await mine.publish(event);
+    setBusy(false);
+  };
+
+  const host = <AdsHeaderAction href={`${HOME}/new`}>Host</AdsHeaderAction>;
+
+  if (access !== "allowed") {
+    return (
+      <AppPage className={LIVE_PHONE_COLUMN}>
+        <div
+          data-testid="my-events"
+          data-state="denied"
+          className="flex flex-1 flex-col"
+        >
+          <LivePageHeader
+            title="My Events"
+            back={{ label: "Back to events", href: HOME }}
+          />
+          <LiveState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="denied"
+              icon={Lock}
+              title={
+                access === "minor"
+                  ? "Hosting is for accounts aged 18 and over"
+                  : "Events are for organisers and designers"
+              }
+              body={
+                access === "minor"
+                  ? "You can still go to events."
+                  : "Turn on the Organiser role in Settings to host events."
+              }
+              actionLabel="Browse Events"
+              actionHref={HOME}
+            />
+          </LiveState>
+        </div>
+      </AppPage>
+    );
+  }
+
+  return (
+    <AppPage className={LIVE_PHONE_COLUMN}>
+      <div
+        data-testid="my-events"
+        data-state={status}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <LivePageHeader
+          title="My Events"
+          back={{ label: "Back to events", href: HOME }}
+          action={host}
+        />
+        <PageToolbar className="max-md:px-4">
+          <div
+            role="group"
+            aria-label="Show events"
+            className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
+          >
+            {TABS.map((t) => (
+              <ChoiceChip
+                key={t.key}
+                label={t.label}
+                selected={active === t.key}
+                aria-disabled={status === "loading" || undefined}
+                tabIndex={status === "loading" ? -1 : undefined}
+                className={
+                  status === "loading" ? "pointer-events-none" : undefined
+                }
+                onClick={() => setTab(t.key)}
+              />
+            ))}
+          </div>
+        </PageToolbar>
+        <div className="px-4 pb-10 md:mt-6 md:px-0 md:pb-0">
+          {status === "loading" ? (
+            <div data-testid="my-events-skeleton">
+              <TileGrid label="Loading events">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div role="listitem" key={i}>
+                    <EventCardWithActionsSkeleton />
+                  </div>
+                ))}
+              </TileGrid>
+            </div>
+          ) : null}
+          {status === "error" ? (
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind={
+                mine.state.status === "error" && mine.state.offline
+                  ? "offline"
+                  : "error"
+              }
+              className="mt-16"
+              title="Couldn't load your events"
+              body="Check your connection and try again."
+              actionLabel="Try Again"
+              onAction={mine.reload}
+            />
+          ) : null}
+          {status === "ready" && shown.length === 0 ? (
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={CalendarPlus}
+              className="mt-16"
+              title={EMPTY[active].title}
+              body={EMPTY[active].body}
+              actionLabel="Host an Event"
+              actionHref={`${HOME}/new`}
+            />
+          ) : null}
+          {status === "ready" && shown.length > 0 ? (
+            <TileGrid
+              label={`${TABS.find((t) => t.key === active)?.label} events`}
+            >
+              {shown.map((event) => (
+                <div role="listitem" key={event.id}>
+                  <EventCardWithActions
+                    event={event}
+                    badge={eventBadge(event)}
+                    actions={actionsFor(event, (e) => void publish(e), busy)}
+                  />
+                </div>
+              ))}
+            </TileGrid>
+          ) : null}
+          {mine.failure ? (
+            <p role="alert" className="mt-4 text-caption text-error">
+              {mine.failure}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </AppPage>
+  );
+}

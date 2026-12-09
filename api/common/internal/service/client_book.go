@@ -412,11 +412,12 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 		if err != nil {
 			return err
 		}
-		adult, err := isAdult(ctx, tx, target)
+		band, consent, err := repository.ShareTargetState(ctx, tx, target)
 		if err != nil {
 			return err
 		}
-		if target == p.AccountID || !adult {
+		// A teen whose parent declined reads as no account at all.
+		if target == p.AccountID || band == "" || (band == repository.AgeBand13to17 && consent == repository.ParentConsentDeclined) {
 			return invalid("No Apparule account has that username")
 		}
 		if cur, err := repository.ShareByCustomer(ctx, tx, clientID); err == nil {
@@ -436,6 +437,10 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 		}
 		if err := repository.InsertShare(ctx, tx, clientID, p.AccountID, target, "pending", "designer"); err != nil {
 			return err
+		}
+		if band == repository.AgeBand13to17 && consent != repository.ParentConsentApproved {
+			// R51: held for the parent; the teen is told once it approves.
+			return nil
 		}
 		return notify(ctx, tx, note{To: target, Kind: kindShareRequest, PayloadRef: p.Username, RefKind: "account",
 			Text: p.Username + " asked to see your measurements", Actor: s.actor(ctx, tx, p)})
@@ -478,7 +483,20 @@ func (s *Services) StopShare(ctx context.Context, p *Principal, clientID string)
 }
 
 func minorSharing() error {
-	return newErr(http.StatusForbidden, "minor_cannot_share", "Sharing measurements with a designer is for accounts aged 18 and over")
+	return newErr(http.StatusForbidden, "minor_cannot_share", "Answer the age question before sharing measurements with a designer")
+}
+
+// canShare lets an adult share, and a 13 to 17 account once its parent has
+// approved it (R51): a held teen is refused with parent_consent_pending, and
+// an account that has not answered the age question is held to that rule.
+func canShare(p *Principal) error {
+	if err := AwaitingParent(p); err != nil {
+		return err
+	}
+	if p.AgeBand == "" {
+		return minorSharing()
+	}
+	return nil
 }
 
 // MyShares is GET /me/measurement-shares: the designers the caller has been
@@ -520,8 +538,8 @@ func (s *Services) ShareWith(ctx context.Context, p *Principal, designerUsername
 	if err := active(p); err != nil {
 		return nil, err
 	}
-	if p.Minor() {
-		return nil, minorSharing()
+	if err := canShare(p); err != nil {
+		return nil, err
 	}
 	designerUsername = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(designerUsername)), "@")
 	var shareID string
@@ -586,8 +604,8 @@ func (s *Services) AcceptShare(ctx context.Context, p *Principal, id string) (*m
 	if err := active(p); err != nil {
 		return nil, err
 	}
-	if p.Minor() {
-		return nil, minorSharing()
+	if err := canShare(p); err != nil {
+		return nil, err
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		sh, err := repository.ShareByID(ctx, tx, id)

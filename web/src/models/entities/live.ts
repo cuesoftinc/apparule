@@ -130,6 +130,19 @@ export interface EventItem {
   host_followed: boolean;
   /** The host shows the guest list to people who have RSVPed. */
   guest_list_visible?: boolean;
+  /** Tickets on sale for this event; null or absent when none are. */
+  ticketing?: EventTicketing | null;
+  /** Designers who accepted the host's invite. */
+  lineup?: AccountRef[];
+  /** The viewer's own invite to this event, when a host invited them. */
+  my_invite?: { id: string; state: string } | null;
+}
+
+export interface EventTicketing {
+  from_minor: number;
+  currency: string;
+  sold_out: boolean;
+  has_tiers: boolean;
 }
 
 export interface EventWrite {
