@@ -459,6 +459,11 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 				return err
 			}
 			profile := publicDesigner(d)
+			rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
+			if err != nil {
+				return err
+			}
+			profile.Rating = &rating
 			if d.AccountID != p.AccountID {
 				adult, err := isAdult(ctx, tx, d.AccountID)
 				if err != nil {

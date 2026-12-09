@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -70,6 +71,9 @@ func (s *Services) AutoConfirm(ctx context.Context, tx pgx.Tx, id string) error 
 	if err != nil {
 		return err
 	}
+	if o.Status != "shipped" {
+		return nil // disputed or moved on since the lookup: the clock never releases it
+	}
 	return s.deliver(ctx, tx, o, "system")
 }
 
@@ -94,4 +98,32 @@ func (s *Services) Remind(ctx context.Context, tx pgx.Tx, id, kind string) error
 		noteKind = "quote"
 	}
 	return s.partyNote(ctx, tx, o, o.CustomerAccountID, noteKind, text, nil)
+}
+
+// PayoutRetryAfter is how long a delivered order's payment may stay held, and
+// between one retry and the next, before the payout is sent again; PayoutRetries
+// bounds the attempts, after which the order waits for a human (payment_outcome
+// rows flagged payout_failed).
+const (
+	PayoutRetryAfter = 6 * time.Hour
+	PayoutRetries    = 5
+)
+
+// RetryPayout asks commerce again to release the payment of a delivered order
+// whose payout failed or never arrived (a designer who added a payout account
+// after the delivery, a provider that was down). The provider references derive
+// from the order, so a payout that had gone out is not paid twice.
+func (s *Services) RetryPayout(ctx context.Context, tx pgx.Tx, id string) error {
+	o, err := repository.LockOrder(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if o.Status != "delivered" || o.Payment == nil || o.Payment.State != "held" {
+		return nil
+	}
+	eventID, at, err := repository.AddOrderEvent(ctx, tx, id, "payout_retry", "system")
+	if err != nil {
+		return err
+	}
+	return s.publishTransition(ctx, tx, o, "delivered", "delivered", "system", eventID, at)
 }

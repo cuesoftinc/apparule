@@ -1,0 +1,350 @@
+package service_test
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+)
+
+// Payment held until delivery (R48): the charge sits in escrow from pay to
+// delivery, a dispute freezes it, a settlement in part refunds some and
+// releases the rest, and a payout that failed is sent again.
+
+type heldRig struct {
+	e                  *env
+	designer, customer *service.Principal
+	staff              *service.Principal
+	id                 string
+}
+
+// heldOrder is a 100,000 payment held in escrow on an order in the given status.
+func heldOrder(t *testing.T, tag, status string) heldRig {
+	t.Helper()
+	e := setup(t)
+	ctx := context.Background()
+	designer := e.signIn(t, "uid-"+tag+"-designer", tag+"-designer@example.com")
+	if _, err := e.s.EnableDesigner(ctx, designer, "Held "+tag, ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-"+tag+"-customer", tag+"-customer@example.com")
+	id := insertPaymentOrder(t, e, customer, designer, "apr_"+tag, "held", "paid")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE payment SET amount_cents = 100000, platform_fee_cents = 10000, provider_ref = 'tx_'||$2 WHERE request_id = $1`, id, tag); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE request SET quote_cents = 100000, status = $2, shipped_at = CASE WHEN $2 = 'shipped' THEN now() END WHERE id = $1`, id, status); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor) VALUES ($1, 'paid', 'customer')`, id)
+		return err
+	})
+	staff := *customer
+	staff.IsStaff = true
+	return heldRig{e: e, designer: designer, customer: customer, staff: &staff, id: id}
+}
+
+func (r heldRig) earnings(t *testing.T) (balance, pending, frozen int64) {
+	t.Helper()
+	earn, err := r.e.s.Earnings(context.Background(), r.designer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return earn.BalanceCents, earn.PendingCents, earn.FrozenCents
+}
+
+func (r heldRig) transitions(t *testing.T) []map[string]any {
+	t.Helper()
+	return r.e.outbox(t, kafka.EventOrdersTransition)
+}
+
+func (r heldRig) outcome(t *testing.T, o map[string]any) {
+	t.Helper()
+	o["outcome_id"] = uuid.NewString()
+	o["request_id"] = r.id
+	r.e.deliver(t, kafka.EventPaymentsOutcome, o, r.e.s.OnPaymentOutcome)
+}
+
+func (r heldRig) escrowBalance(t *testing.T) (n int64) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT coalesce(sum(amount), 0) FROM ledger_entry WHERE request_id = $1 AND account = 'escrow'`, r.id).Scan(&n)
+	})
+	return n
+}
+
+func money(n int64) map[string]any { return map[string]any{"amount": n, "currency": "NGN"} }
+
+func TestHeldPaymentShowsAsPendingUntilTheShopperConfirmsThenReleases(t *testing.T) {
+	r := heldOrder(t, "held1", "shipped")
+	ctx := context.Background()
+	if bal, pend, frozen := r.earnings(t); bal != 0 || pend != 90_000 || frozen != 0 {
+		t.Fatalf("held: balance %d pending %d frozen %d", bal, pend, frozen)
+	}
+	order, err := r.e.s.Order(ctx, r.customer, r.id)
+	if err != nil || order.Payment == nil || order.Payment.State != "held" || order.AutoReleaseAt == nil {
+		t.Fatalf("shopper sees a held payment and when it releases: %v %+v", err, order)
+	}
+	if got := time.Until(*order.AutoReleaseAt); got < 13*24*time.Hour || got > 14*24*time.Hour+time.Minute {
+		t.Fatalf("auto release is 14 days after shipping, got %s", got)
+	}
+	earn, _ := r.e.s.Earnings(ctx, r.designer)
+	if earn.Transactions[0].Kind != "escrow_held" || earn.Transactions[0].ReleaseAt == nil {
+		t.Fatalf("the designer's pending row names its release date: %+v", earn.Transactions)
+	}
+	if done, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); err != nil || done.Status != "delivered" {
+		t.Fatalf("confirm: %v %+v", err, done)
+	}
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["to"] != "delivered" || sent[0]["payment"] == nil {
+		t.Fatalf("delivery asks commerce to release the held payment: %+v", sent)
+	}
+	if _, has := sent[0]["refund"]; has {
+		t.Fatalf("a plain delivery refunds nothing: %+v", sent[0])
+	}
+	// Until commerce answers the money is still held.
+	if bal, pend, _ := r.earnings(t); bal != 0 || pend != 90_000 {
+		t.Fatalf("not released before the payout: balance %d pending %d", bal, pend)
+	}
+	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_1", "amount": money(90_000), "fee": money(10_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}})
+	if bal, pend, _ := r.earnings(t); bal != 90_000 || pend != 0 {
+		t.Fatalf("released: balance %d pending %d", bal, pend)
+	}
+	if r.escrowBalance(t) != -100_000 {
+		t.Fatalf("the payout draws the held charge down")
+	}
+}
+
+func TestADisputeFreezesTheHeldPaymentAndStopsTheAutoRelease(t *testing.T) {
+	r := heldOrder(t, "freeze1", "shipped")
+	ctx := context.Background()
+	if _, err := r.e.s.Dispute(ctx, r.customer, r.id, "not_received", nil); err != nil {
+		t.Fatal(err)
+	}
+	if bal, pend, frozen := r.earnings(t); bal != 0 || pend != 0 || frozen != 90_000 {
+		t.Fatalf("frozen: balance %d pending %d frozen %d", bal, pend, frozen)
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE request SET shipped_at = now() - interval '30 days' WHERE id = $1`, r.id)
+		if err != nil {
+			return err
+		}
+		due, err := repository.DueOrders(ctx, tx, "shipped", "shipped_at", service.AutoReleaseAfter)
+		if err != nil {
+			return err
+		}
+		for _, id := range due {
+			if id == r.id {
+				t.Errorf("a disputed order must never auto-release")
+			}
+		}
+		return nil
+	})
+	if _, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); code(err) != "under_dispute" {
+		t.Fatalf("a frozen payment is not released by the shopper either: %v", err)
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if err := r.e.s.AutoConfirm(ctx, tx, r.id); err != nil {
+			return err
+		}
+		var status string
+		if err := tx.QueryRow(ctx, `SELECT status FROM request WHERE id = $1`, r.id).Scan(&status); err != nil || status != "disputed" {
+			t.Errorf("the clock leaves a disputed order alone: %s %v", status, err)
+		}
+		return nil
+	})
+	for _, p := range []*service.Principal{r.customer, r.designer} {
+		if _, err := r.e.s.ResolveDispute(ctx, p, r.id, "delivered"); code(err) != "forbidden" {
+			t.Fatalf("only staff settle a dispute: %v", err)
+		}
+	}
+	if sent := r.transitions(t); len(sent) != 1 || sent[0]["to"] != "disputed" {
+		t.Fatalf("the dispute moves no money: %+v", sent)
+	}
+}
+
+func TestAShippedOrderReleasesItselfAfterTheWindow(t *testing.T) {
+	r := heldOrder(t, "auto1", "shipped")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		due, err := repository.DueOrders(ctx, tx, "shipped", "shipped_at", service.AutoReleaseAfter)
+		if err != nil || len(due) != 0 {
+			t.Fatalf("a fresh shipment is not due: %v %v", due, err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE request SET shipped_at = now() - interval '14 days 1 minute' WHERE id = $1`, r.id); err != nil {
+			return err
+		}
+		due, err = repository.DueOrders(ctx, tx, "shipped", "shipped_at", service.AutoReleaseAfter)
+		if err != nil || len(due) != 1 || due[0] != r.id {
+			t.Fatalf("a shipment 14 days old is due: %v %v", due, err)
+		}
+		return r.e.s.AutoConfirm(ctx, tx, r.id)
+	})
+	order, err := r.e.s.Order(context.Background(), r.customer, r.id)
+	if err != nil || order.Status != "delivered" {
+		t.Fatalf("auto release delivers: %v %+v", err, order)
+	}
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["to"] != "delivered" || sent[0]["actor"] != "system" {
+		t.Fatalf("the clock asks commerce to release: %+v", sent)
+	}
+}
+
+func TestADisputeSettledInPartRefundsTheShopperAndReleasesTheRest(t *testing.T) {
+	r := heldOrder(t, "part1", "shipped")
+	ctx := context.Background()
+	if _, err := r.e.s.Dispute(ctx, r.designer, r.id, "size_wrong", nil); err != nil {
+		t.Fatal(err)
+	}
+	r.transitions(t)
+	for _, bad := range []int64{0, -5, 100_000, 120_000} {
+		if _, err := r.e.s.ResolveDisputeWith(ctx, r.staff, r.id, "partial_refund", bad); code(err) != "validation_failed" {
+			t.Fatalf("refund %d must be refused: %v", bad, err)
+		}
+	}
+	if _, err := r.e.s.ResolveDisputeWith(ctx, r.staff, r.id, "delivered", 30_000); code(err) != "validation_failed" {
+		t.Fatalf("an amount goes only with partial_refund: %v", err)
+	}
+	if _, err := r.e.s.ResolveDisputeWith(ctx, r.customer, r.id, "partial_refund", 30_000); code(err) != "forbidden" {
+		t.Fatalf("staff only: %v", err)
+	}
+	// While frozen the designer's share is the whole 90,000.
+	order, err := r.e.s.ResolveDisputeWith(ctx, r.staff, r.id, "partial_refund", 30_000)
+	if err != nil || order.Status != "delivered" || order.RefundCents != 30_000 {
+		t.Fatalf("settled: %v %+v", err, order)
+	}
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["to"] != "delivered" || sent[0]["actor"] != "moderator" {
+		t.Fatalf("transition: %+v", sent)
+	}
+	refund, _ := json.Marshal(sent[0]["refund"])
+	if string(refund) != `{"amount":30000,"currency":"NGN"}` {
+		t.Fatalf("commerce is told what to give back: %s", refund)
+	}
+	// The designer's pending share is already what is left: 70,000 less 10%.
+	if _, pend, frozen := r.earnings(t); pend != 63_000 || frozen != 0 {
+		t.Fatalf("after the settlement: pending %d frozen %d", pend, frozen)
+	}
+	r.outcome(t, map[string]any{"kind": "refund_issued", "partial": true, "provider_ref": "re_1", "reference": "apr_part1", "amount": money(30_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -30_000}, {"account": "refund", "amount": 30_000}}})
+	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_2", "amount": money(63_000), "fee": money(7_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -70_000}, {"account": "designer_payable", "amount": 63_000}, {"account": "platform_fee", "amount": 7_000}}})
+	var state string
+	var refunded, fee int64
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT state, refunded_cents, platform_fee_cents FROM payment WHERE request_id = $1`, r.id).Scan(&state, &refunded, &fee)
+	})
+	if state != "released" || refunded != 30_000 || fee != 7_000 {
+		t.Fatalf("payment: %s refunded %d fee %d", state, refunded, fee)
+	}
+	if r.escrowBalance(t) != -100_000 {
+		t.Fatalf("the refund and the payout together draw the whole charge: %d", r.escrowBalance(t))
+	}
+	earn, _ := r.e.s.Earnings(ctx, r.designer)
+	var refundRow bool
+	for _, row := range earn.Transactions {
+		refundRow = refundRow || (row.Kind == "refund" && row.AmountCents == -30_000)
+	}
+	if earn.BalanceCents != 63_000 || !refundRow {
+		t.Fatalf("the designer's balance and a refund line: %+v", earn)
+	}
+	shopper, _ := r.e.s.Order(ctx, r.customer, r.id)
+	if shopper.Payment.RefundedCents != 30_000 {
+		t.Fatalf("the shopper sees what came back: %+v", shopper.Payment)
+	}
+}
+
+func TestADisputeSettledForTheShopperRefundsTheWholeCharge(t *testing.T) {
+	r := heldOrder(t, "full1", "in_progress")
+	ctx := context.Background()
+	if _, err := r.e.s.Dispute(ctx, r.customer, r.id, "not_as_described", nil); err != nil {
+		t.Fatal(err)
+	}
+	r.transitions(t)
+	if _, err := r.e.s.ResolveDispute(ctx, r.staff, r.id, "refunded"); err != nil {
+		t.Fatal(err)
+	}
+	if sent := r.transitions(t); len(sent) != 1 || sent[0]["to"] != "refunded" {
+		t.Fatalf("a full refund: %+v", sent)
+	}
+	r.outcome(t, map[string]any{"kind": "refund_issued", "provider_ref": "re_9", "reference": "apr_full1", "amount": money(100_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "refund", "amount": 100_000}}})
+	if bal, pend, frozen := r.earnings(t); bal != 0 || pend != 0 || frozen != 0 {
+		t.Fatalf("nothing is left for the designer: %d %d %d", bal, pend, frozen)
+	}
+	if r.escrowBalance(t) != -100_000 {
+		t.Fatalf("escrow is emptied by the refund")
+	}
+	order, _ := r.e.s.Order(ctx, r.customer, r.id)
+	if order.Payment.State != "refunded" {
+		t.Fatalf("payment: %+v", order.Payment)
+	}
+}
+
+func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
+	r := heldOrder(t, "retry1", "shipped")
+	ctx := context.Background()
+	if _, err := r.e.s.Dispute(ctx, r.customer, r.id, "size_wrong", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.e.s.ResolveDisputeWith(ctx, r.staff, r.id, "partial_refund", 30_000); err != nil {
+		t.Fatal(err)
+	}
+	r.transitions(t)
+	due := func() []string {
+		var ids []string
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
+			ids, err = repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+			return err
+		})
+		return ids
+	}
+	if len(due()) != 0 {
+		t.Fatalf("a delivery just made is not retried yet")
+	}
+	// The refund went out and the payout failed: a retry carries what is already refunded.
+	r.outcome(t, map[string]any{"kind": "refund_issued", "partial": true, "provider_ref": "re_1", "reference": "apr_retry1", "amount": money(30_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -30_000}, {"account": "refund", "amount": 30_000}}})
+	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "no_recipient"})
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '7 hours' WHERE id = $1`, r.id)
+		return err
+	})
+	if got := due(); len(got) != 1 || got[0] != r.id {
+		t.Fatalf("due for a retry: %v", got)
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["to"] != "delivered" || sent[0]["actor"] != "system" {
+		t.Fatalf("the retry: %+v", sent)
+	}
+	raw, _ := json.Marshal(sent[0])
+	if !strings.Contains(string(raw), `"refunded":{"amount":30000`) || !strings.Contains(string(raw), `"refund":{"amount":30000`) {
+		t.Fatalf("the retry names what was already refunded so commerce refunds nothing twice: %s", raw)
+	}
+	if len(due()) != 0 {
+		t.Fatalf("one retry per wait")
+	}
+	// An order already released is never retried.
+	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_3", "amount": money(63_000), "fee": money(7_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -70_000}, {"account": "designer_payable", "amount": 63_000}, {"account": "platform_fee", "amount": 7_000}}})
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE order_event SET created_at = now() - interval '2 days' WHERE request_id = $1`, r.id)
+		if err != nil {
+			return err
+		}
+		return r.e.s.RetryPayout(ctx, tx, r.id)
+	})
+	if sent := r.transitions(t); len(sent) != 0 {
+		t.Fatalf("a released payment is not retried: %+v", sent)
+	}
+}

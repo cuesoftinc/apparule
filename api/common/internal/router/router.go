@@ -210,6 +210,13 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/messages":            h.AddMessage,
 		"POST /api/v1/requests/{id}/attachments/tickets": h.StartAttachment,
 
+		// Reviews (R48).
+		"POST /api/v1/requests/{id}/review":                h.CreateReview,
+		"POST /api/v1/requests/{id}/review-photos/tickets": h.StartReviewPhoto,
+		"POST /api/v1/reviews/{id}/reply":                  h.ReplyToReview,
+		"GET /api/v1/profiles/{username}/reviews":          h.DesignerReviews,
+		"GET /api/v1/posts/{id}/reviews":                   h.PostReviews,
+
 		// Designer.
 		"POST /api/v1/designer-profile":                h.EnableDesigner,
 		"GET /api/v1/designer/earnings":                h.Earnings,

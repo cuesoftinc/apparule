@@ -81,6 +81,8 @@ func SubjectOwner(ctx context.Context, tx pgx.Tx, kind, subjectID string) (strin
 		sql = `SELECT sender_id::text FROM message WHERE id::text = $1`
 	case "ad":
 		sql = `SELECT account_id::text FROM ad_campaign WHERE id::text = $1`
+	case "review":
+		sql = `SELECT reviewer_account_id::text FROM review WHERE id::text = $1`
 	default:
 		return "", nil
 	}

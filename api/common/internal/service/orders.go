@@ -36,6 +36,12 @@ var transitions = map[string][]string{
 	"disputed":    {"delivered", "refunded"},
 }
 
+// AutoReleaseAfter is how long a shipped order waits for the shopper before it
+// confirms itself and the held payment is released (order-lifecycle.md §1,
+// A-7); the shopper is reminded at 7 and 12 days, and a dispute stops the
+// clock.
+const AutoReleaseAfter = 14 * 24 * time.Hour
+
 func canTransition(from, to string) bool {
 	for _, t := range transitions[from] {
 		if t == to {
@@ -71,7 +77,11 @@ func (s *Services) Order(ctx context.Context, p *Principal, id string) (*model.O
 	if err != nil {
 		return nil, err
 	}
-	return s.orderOut(ctx, row), nil
+	out := s.orderOut(ctx, row)
+	if out.Review, err = s.orderReview(ctx, p, row); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type RequestInput struct {
@@ -345,11 +355,17 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		if o.ProviderRef != nil {
 			pay["provider_transaction_id"] = *o.ProviderRef
 		}
+		if o.Payment.RefundedCents > 0 {
+			pay["refunded"] = money{Amount: o.Payment.RefundedCents, Currency: o.Payment.Currency}
+		}
 		msg["payment"] = pay
 	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
+		}
+		if o.RefundCents > 0 && o.Payment != nil {
+			msg["refund"] = money{Amount: o.RefundCents, Currency: o.Payment.Currency}
 		}
 	}
 	return repository.Enqueue(ctx, tx, kafka.EventOrdersTransition, o.ID, msg)
@@ -549,6 +565,11 @@ func (s *Services) orderActionWith(ctx context.Context, p *Principal, id string,
 
 func (s *Services) ConfirmDelivery(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		// A dispute freezes the payment until staff settle it; the shopper's
+		// word no longer releases it.
+		if o.Status == "disputed" {
+			return conflict("under_dispute", "Support is settling this dispute; the payment stays held until they do")
+		}
 		return s.deliver(ctx, tx, o, "customer")
 	})
 }
@@ -558,6 +579,12 @@ func (s *Services) ConfirmDelivery(ctx context.Context, p *Principal, id string)
 func (s *Services) deliver(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, actor string) error {
 	if err := s.move(ctx, tx, o, "delivered", actor, repository.OrderChange{}); err != nil {
 		return err
+	}
+	if actor == "system" {
+		if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change",
+			fmt.Sprintf("Order #%s was confirmed as delivered; your payment went to the designer. How was it? Leave a review", o.OrderNumber), nil); err != nil {
+			return err
+		}
 	}
 	return s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change",
 		fmt.Sprintf("Order #%s was delivered; your payout is on its way", o.OrderNumber), nil)
@@ -582,14 +609,24 @@ func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string,
 	})
 }
 
-// ResolveDispute is support's call (order-lifecycle.md §2): delivered
-// releases the payout, refunded refunds the customer.
+// ResolveDispute is ResolveDisputeWith for a settlement that gives nothing back in part.
 func (s *Services) ResolveDispute(ctx context.Context, p *Principal, id, outcome string) (*model.Order, error) {
+	return s.ResolveDisputeWith(ctx, p, id, outcome, 0)
+}
+
+// ResolveDisputeWith is support's call (order-lifecycle.md §2): delivered
+// releases the payout, refunded refunds the customer, and partial_refund gives
+// refundCents of the held payment back to the customer and releases the rest
+// to the designer.
+func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, outcome string, refundCents int64) (*model.Order, error) {
 	if !p.IsStaff {
 		return nil, newErr(http.StatusForbidden, "forbidden", "Dispute resolution is staff-only")
 	}
-	if outcome != "delivered" && outcome != "refunded" {
-		return nil, invalid("outcome must be delivered or refunded")
+	if outcome != "delivered" && outcome != "refunded" && outcome != "partial_refund" {
+		return nil, invalid("outcome must be delivered, refunded or partial_refund")
+	}
+	if (outcome == "partial_refund") != (refundCents != 0) {
+		return nil, invalid("refund_cents goes with partial_refund and nothing else")
 	}
 	var row *repository.OrderRow
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
@@ -600,7 +637,19 @@ func (s *Services) ResolveDispute(ctx context.Context, p *Principal, id, outcome
 		if o.Status != "disputed" {
 			return conflict("invalid_transition", "Only a disputed order can be resolved")
 		}
-		if err := s.move(ctx, tx, o, outcome, "moderator", repository.OrderChange{}); err != nil {
+		to := outcome
+		change := repository.OrderChange{}
+		if outcome == "partial_refund" {
+			if o.Payment == nil || o.Payment.State != "held" {
+				return conflict("no_held_payment", "There is no held payment to refund in part")
+			}
+			if refundCents < 0 || refundCents >= o.Payment.AmountCents {
+				return invalid("refund_cents must be more than 0 and less than the payment; refund the whole payment with refunded")
+			}
+			to, change.RefundCents = "delivered", &refundCents
+			o.RefundCents = refundCents
+		}
+		if err := s.move(ctx, tx, o, to, "moderator", change); err != nil {
 			return err
 		}
 		for _, to := range []string{o.CustomerAccountID, o.DesignerAccountID} {
@@ -765,7 +814,7 @@ func (s *Services) Earnings(ctx context.Context, p *Principal) (*model.Earnings,
 	var out *model.Earnings
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		if out, err = repository.Earnings(ctx, tx, designerID); err != nil || out.Currency != "" {
+		if out, err = repository.Earnings(ctx, tx, designerID, AutoReleaseAfter); err != nil || out.Currency != "" {
 			return err
 		}
 		// No payment yet: the totals read in the designer's own currency,
@@ -944,6 +993,8 @@ type outcomeMsg struct {
 	// The ad_* kinds name a campaign and carry the amount in its currency.
 	CampaignID *string `json:"campaign_id"`
 	AdAmount   *money  `json:"ad_amount"`
+	// Partial marks a refund_issued of a dispute settled in part.
+	Partial bool `json:"partial"`
 	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
 	AdVat *money `json:"ad_vat"`
 }
@@ -1021,7 +1072,11 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		}
 		switch m.Kind {
 		case "payout_released":
-			if err := repository.SetPaymentState(ctx, tx, o.ID, "released", nil, nil); err != nil {
+			var fee *int64
+			if m.Fee != nil {
+				fee = &m.Fee.Amount
+			}
+			if err := repository.SetPaymentState(ctx, tx, o.ID, "released", fee, nil); err != nil {
 				return err
 			}
 			if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, "paid", m.Amount.Amount, m.ProviderRef); err != nil {
@@ -1030,6 +1085,14 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
 				Text: fmt.Sprintf("Payout released for order #%s", o.OrderNumber), Money: m.Amount, Email: true})
 		case "refund_issued":
+			if m.Partial {
+				// The order is still released: only what went back is recorded.
+				if err := repository.AddPaymentRefund(ctx, tx, o.ID, m.Amount.Amount); err != nil {
+					return err
+				}
+				return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
+					Text: fmt.Sprintf("Part of your payment for order #%s was refunded", o.OrderNumber), Money: m.Amount, Email: true})
+			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
 				return err
 			}
