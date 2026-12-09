@@ -48,6 +48,13 @@ class _RepostFails extends PostRepositoryFake {
       Future<Post>.error(StateError('offline'));
 }
 
+/// A post repository whose looks have a 3D garment ready, so Try On shows.
+class _TryableLooks extends PostRepositoryFake {
+  @override
+  Future<Post> post(String id) async =>
+      (await super.post(id)).copyWith(tryOnReady: true);
+}
+
 /// A post repository whose comments answer with [_comments].
 class _CommentsState extends PostRepositoryFake {
   _CommentsState(this._comments);
@@ -273,7 +280,7 @@ void main() {
       testWidgets('shows the look, scrolls and routes both buttons', (
         tester,
       ) async {
-        await _open(tester, window, '/reels');
+        await _open(tester, window, '/reels', posts: _TryableLooks());
         await _frames(tester);
         await tester.tap(find.byType(LookTagChip).first);
         await _frames(tester);
@@ -303,7 +310,7 @@ void main() {
       });
 
       testWidgets('Try On opens the try-on screen', (tester) async {
-        await _open(tester, window, '/reels');
+        await _open(tester, window, '/reels', posts: _TryableLooks());
         await _frames(tester);
         await tester.tap(find.byType(LookTagChip).first);
         await _frames(tester);
