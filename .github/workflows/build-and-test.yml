@@ -66,6 +66,15 @@ jobs:
       - name: Check deploy statements
         run: make check-dd-version
 
+      - name: Check observability wiring
+        run: make check-observability
+
+      - name: Test the observability check
+        run: make test-observability-check
+
+      - name: Check Python telemetry parity
+        run: make check-python-telemetry-parity
+
       - name: Check deploy images
         run: make check-deploy-registry
 
@@ -95,6 +104,12 @@ jobs:
   common:
     name: api/common · vet + test + build
     runs-on: ubuntu-latest
+    env:
+      GOPRIVATE: github.com/cuesoftinc/*
+      # Private module access through git's environment config, so the token is never a process argument.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
+      GIT_CONFIG_VALUE_0: https://github.com/
     defaults:
       run:
         working-directory: api/common
@@ -128,6 +143,9 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Check observability
+        run: go tool observability-check
+
       - name: Tests (unit + Postgres integration)
         run: go test ./...
         env:
@@ -139,6 +157,8 @@ jobs:
   uploads:
     name: api/uploads · typecheck + lint + test + build
     runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     defaults:
       run:
         working-directory: api/uploads
@@ -171,6 +191,8 @@ jobs:
   realtime:
     name: api/realtime · typecheck + lint + test + build
     runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     defaults:
       run:
         working-directory: api/realtime
@@ -245,6 +267,8 @@ jobs:
       # profile, dropped capabilities and masked paths are the ones shipped.
       - name: Build the image and run the sandbox checks in it
         run: make check-video-sandbox SANDBOX_APPARMOR=unconfined
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
 
   segmentation:
     name: api/segmentation · lint + test
