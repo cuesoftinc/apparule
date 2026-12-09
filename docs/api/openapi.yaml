@@ -261,7 +261,7 @@ paths:
             schema:
               oneOf:
                 - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } } } }
-                - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 } } }
+                - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R38): sent to the measuring service as weight_kg. Without it the result is marked weight_missing." } } }
       responses:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
         "403": { description: consent_required }
@@ -1490,6 +1490,8 @@ components:
         poses: { type: object, description: "capture only: front/side -> accepted | failed | uploaded", additionalProperties: { enum: [accepted, failed, uploaded] } }
         error_code: { type: string, description: "failed only, e.g. pipeline_busy" }
         input_height_cm: { type: [number, "null"], description: "nullable; null for method: manual (data-model §2)" }
+        input_weight_kg: { type: [number, "null"], description: "the optional weight typed beside the height; null without one" }
+        weight_missing: { type: boolean, description: "true for a scan measured without a weight: its girths are less accurate. The result's meta.weight_missing wins; always false for manual" }
         measurements:
           type: array
           items: { type: object, properties: { name: { type: string }, value_cm: { type: number }, source: { enum: [pipeline, manual_correction] }, confidence: { type: number } } }
