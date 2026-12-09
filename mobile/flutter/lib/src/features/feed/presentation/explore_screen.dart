@@ -30,6 +30,8 @@ import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dar
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
+    show suggestedDesignersProvider;
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -537,6 +539,13 @@ class _Results extends ConsumerWidget {
 
     if (!searching) {
       if (posts.isEmpty) return empty();
+      final near = ref.watch(suggestedDesignersProvider).value;
+      final nearYou = near == null || near.isEmpty
+          ? const <Widget>[]
+          : <Widget>[
+              head(l10n.discoverNearYouTitle),
+              _designerList(context, near.take(4).toList()),
+            ];
       return scroll(<Widget>[
         // The rail closes up when nothing is on (no live on this
         // deployment and no event ahead).
@@ -544,6 +553,16 @@ class _Results extends ConsumerWidget {
           head(l10n.discoverRunwaysTitle, action: true),
           SliverToBoxAdapter(child: _Rail(cards: rail)),
         ],
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendarDays,
+            title: l10n.discoverFashionWeeksRow,
+            detail: l10n.discoverFashionWeeksMeta,
+            onPressed: () =>
+                unawaited(const FashionWeeksRoute().push<void>(context)),
+          ),
+        ),
+        ...nearYou,
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),

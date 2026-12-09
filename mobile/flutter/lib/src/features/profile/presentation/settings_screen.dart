@@ -293,6 +293,15 @@ class _SettingsBody extends ConsumerWidget {
             onPressed: () => const EarningsRoute().push<void>(context),
           ),
         ],
+        if (designer &&
+            ref.capabilityAllows(Capability.live) &&
+            (ref.watch(signedInViewerProvider).value?.canHostLive ?? false))
+          AppFlatRow(
+            icon: AppIcons.radio,
+            title: 'Go Live',
+            detail: 'Broadcast to your followers',
+            onPressed: () => const GoLiveRoute().push<void>(context),
+          ),
         if (_showsAds(ref))
           AppFlatRow(
             icon: AppIcons.megaphone,

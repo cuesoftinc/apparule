@@ -239,6 +239,8 @@
   "createChooserMeasureMeta": "Two photos — about a minute",
   "createChooserPostTitle": "Post an Outfit",
   "createChooserPostMetaNonDesigner": "Become a designer to post",
+  "createChooserMoreTitle": "Story, Reel or Go Live",
+  "createChooserMoreMeta": "Share a moment, a clip or a live show",
   "createChooserPostMetaDesigner": "Share a look with its fit data",
   "@createChooserPostMetaDesigner": {
     "description": "M-11 create chooser (canvas 548:2725): the ➕ tab's two-option sheet. Non-designers route Post-an-outfit to C13 become-a-designer; designers see the fit-data subtitle and route to the C15 composer."
@@ -777,6 +779,9 @@
   "discoverLooksForYou": "Looks for You",
   "discoverLooksTitle": "Looks",
   "discoverDesignersTitle": "Designers",
+  "discoverNearYouTitle": "Designers Near You",
+  "discoverFashionWeeksRow": "Fashion Weeks",
+  "discoverFashionWeeksMeta": "Weeks, shows and events by city",
   "discoverReelsTitle": "Reels",
   "discoverLiveTitle": "Runways and Events",
   "discoverEmptyTitle": "No results found",

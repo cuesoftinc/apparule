@@ -621,7 +621,9 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset,
 		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		ORDER BY (coalesce(a.profile_location->>'city', '') <> '' AND lower(a.profile_location->>'city') =
+				(SELECT lower(coalesce(v.profile_location->>'city', '')) FROM account v WHERE v.id = $1)) DESC,
+			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
