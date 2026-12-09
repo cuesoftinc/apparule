@@ -23,6 +23,8 @@ const UNEQUAL_ON_PURPOSE: Record<string, string> = {
     "the page's two columns, not a tile grid",
   "src/components/dashboard/vault/VaultSkeleton.tsx":
     "the loading frame of the vault's two columns, not a tile grid",
+  "src/components/dashboard/studio/clients/ClientDetailView.tsx":
+    "the client page's two columns and their loading frame, not a tile grid",
   "src/components/landing/LandingFooter.tsx": "footer link columns",
   "src/components/dashboard/vault/BodyPanel.tsx":
     "the 3D preview card beside its figures at 744 to 899, not a tile grid",
