@@ -118,10 +118,12 @@ def girth(body_v: np.ndarray, y: float, band: float = 1.0) -> float:
     return float(np.linalg.norm(np.roll(h, -1, 0) - h, axis=1).sum())
 
 
-def body_measures(body_v: np.ndarray) -> dict[str, float]:
+def body_measures(body_v: np.ndarray, exclude: np.ndarray | None = None) -> dict[str, float]:
     """Height, bust, waist and hips of a GarmentCode-frame body (same landmark bands the reference bodies use)."""
     H = float(body_v[:, 1].max() - body_v[:, 1].min())
     y0 = float(body_v[:, 1].min())
+    if exclude is not None:
+        body_v = body_v[~exclude]
 
     def band(lo, hi, fn):
         ys = np.linspace(y0 + lo * H, y0 + hi * H, 40)
@@ -130,7 +132,7 @@ def body_measures(body_v: np.ndarray) -> dict[str, float]:
     return {"height": H, "bust": band(0.70, 0.77, max), "waist": band(0.58, 0.70, min), "hips": band(0.485, 0.50, max)}
 
 
-def fit_phenotype(measures: dict[str, float], build: Callable[[dict[str, float]], np.ndarray], sex: str) -> tuple[dict[str, float], np.ndarray]:
+def fit_phenotype(measures: dict[str, float], build: Callable[[dict[str, float]], np.ndarray], sex: str, exclude: np.ndarray | None = None) -> tuple[dict[str, float], np.ndarray]:
     """Phenotype (weight, height, proportions, muscle) whose body matches the measures; `build` makes body vertices from it."""
     want = np.array([measures[k] for k in MEASURE_KEYS], float)
 
@@ -145,7 +147,7 @@ def fit_phenotype(measures: dict[str, float], build: Callable[[dict[str, float]]
         )
 
     def cost(x):
-        got = body_measures(build(make(x)))
+        got = body_measures(build(make(x)), exclude)
         return float((((np.array([got[k] for k in MEASURE_KEYS]) - want) / want) ** 2).sum())
 
     r = minimize(cost, [0.5, 0.55, 0.5, 0.45], method="Powell", bounds=[(0, 1)] * 4, options=dict(maxfev=90, xtol=1e-2, ftol=1e-4))

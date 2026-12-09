@@ -25,7 +25,7 @@ def default_body_for(measures: dict[str, float], wearer: str):
     def build(ph):
         return gc_body.build(ph)[0]
 
-    ph, v = post3d.fit_phenotype(measures, build, wearer)
+    ph, v = post3d.fit_phenotype(measures, build, wearer, gc_body.arm_mask())
     return v, gc_body.build(ph)[1]
 
 

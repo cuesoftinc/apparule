@@ -36,7 +36,18 @@ def _pose(model, deg: float):
     return p
 
 
-def build(phenotype: dict[str, float], arm_deg: float = 25.0) -> tuple[np.ndarray, np.ndarray]:
+ARM_DEG = 45.0  # rotation of the upper arms; puts the arm about 45 degrees below horizontal, as the reference bodies are
+
+
+def arm_mask() -> np.ndarray:
+    """True for the vertices skinned mostly to an arm or hand (left out of torso girths)."""
+    model = _model()
+    labels = list(model.bone_labels)
+    dom = model.vertex_bone_indices.numpy()[np.arange(model.vertex_bone_indices.shape[0]), model.vertex_bone_weights.numpy().argmax(1)]
+    return np.array([labels[int(b)].startswith(("clavicle", "shoulder", "upperarm", "lowerarm", "wrist", "finger", "metacarpal")) for b in dom])
+
+
+def build(phenotype: dict[str, float], arm_deg: float = ARM_DEG) -> tuple[np.ndarray, np.ndarray]:
     """Vertices (cm) and faces of the body for a phenotype {gender, age, muscle, weight, height, proportions}."""
     import torch
 
