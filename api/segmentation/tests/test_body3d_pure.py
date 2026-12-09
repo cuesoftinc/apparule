@@ -201,3 +201,13 @@ def test_the_weight_axis_runs_past_one_and_the_cup_size_reaches_the_phenotype() 
         BodyParams(weight=3.2).validate()
     with pytest.raises(ValueError):
         BodyParams(cupsize=1.3).validate()
+
+
+def test_pale_hair_has_a_shallower_clump_contrast_than_dark_hair() -> None:
+    from body3d.hair_shells import hair_texture
+
+    def spread(colour: tuple[int, int, int]) -> float:
+        rgb = hair_texture("bob", colour)[..., :3].astype(np.float64)
+        return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
+
+    assert spread((176, 136, 82)) < 0.8 * spread((78, 52, 34))
