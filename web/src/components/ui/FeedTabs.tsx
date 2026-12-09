@@ -1,7 +1,7 @@
 "use client";
 
 // FeedTabs — Figma "Feed Tabs" (Following · For You): two text tabs under the
-// header, the selected one ink with a short violet bar. Roving tabindex with
+// header, both Body Strong, the selected one ink with a 24 x 3 violet bar. Roving tabindex with
 // arrow keys; hover, pressed and focus states.
 import { useRef } from "react";
 import clsx from "clsx";
@@ -61,16 +61,15 @@ export function FeedTabs<T extends string>({
             className={clsx(
               "relative flex h-11 cursor-pointer items-center rounded-card px-1 text-body transition-colors duration-120 ease-standard motion-reduce:transition-none",
               "active:bg-pressed",
-              selected
-                ? "font-semibold text-text"
-                : "text-text-2 hover:text-text",
+              "font-semibold",
+              selected ? "text-text" : "text-text-2 hover:text-text",
             )}
           >
             {tab.label}
             {selected ? (
               <span
                 aria-hidden
-                className="absolute left-1/2 bottom-1 h-0.5 w-5 -translate-x-1/2 rounded-pill bg-accent"
+                className="absolute left-1/2 bottom-1 h-[3px] w-6 -translate-x-1/2 rounded-pill bg-accent"
               />
             ) : null}
           </button>
