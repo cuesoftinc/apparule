@@ -16,7 +16,6 @@ import { loadBody } from "./body";
 import { createGarment } from "./garment";
 import { createBodyScene } from "./sceneBody";
 import { createGarmentScene } from "./sceneGarment";
-import { createRunwayScene } from "./sceneRunway";
 import type { SceneId } from "./scene-math";
 import {
   readTheme,
@@ -129,8 +128,6 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     scenes.body = await createBodyScene(kit);
     await yieldToMain();
     scenes.garment = createGarmentScene(kit);
-    await yieldToMain();
-    scenes.runway = createRunwayScene(kit);
     await yieldToMain();
   } catch (error) {
     disposeAll();
