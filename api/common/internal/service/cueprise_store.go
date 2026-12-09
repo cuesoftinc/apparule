@@ -10,12 +10,14 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -37,7 +39,51 @@ type CuepriseProduct struct {
 	Currency string
 }
 
-const shopItemLimit = 24
+const (
+	shopItemLimit = 24
+	shopCacheTTL  = 3 * time.Minute
+)
+
+// shopCache keeps a store's products for shopCacheTTL, so profile views do
+// not each call Cueprise.
+var shopCache = struct {
+	sync.Mutex
+	m map[string]shopCacheEntry
+}{m: map[string]shopCacheEntry{}}
+
+type shopCacheEntry struct {
+	at       time.Time
+	products []CuepriseProduct
+}
+
+func cachedProducts(apiURL string, now time.Time) ([]CuepriseProduct, bool) {
+	shopCache.Lock()
+	defer shopCache.Unlock()
+	e, ok := shopCache.m[apiURL]
+	return e.products, ok && now.Sub(e.at) < shopCacheTTL
+}
+
+func storeProducts(apiURL string, now time.Time, products []CuepriseProduct) {
+	shopCache.Lock()
+	defer shopCache.Unlock()
+	if len(shopCache.m) > 2000 {
+		shopCache.m = map[string]shopCacheEntry{}
+	}
+	shopCache.m[apiURL] = shopCacheEntry{at: now, products: products}
+}
+
+func (s *Services) cuepriseNow() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// takeStore limits calls to one target store, whoever asks.
+func (s *Services) takeStore(ctx context.Context, apiURL, name string, max int64) bool {
+	ok, _ := s.Limiter.Take(ctx, "cueprise:"+apiURL, 1, ratelimit.Rule{Name: name, Max: max, Window: time.Minute})
+	return ok
+}
 
 func (s *Services) cueprise() CuepriseClient {
 	if s.Cueprise != nil {
@@ -66,9 +112,15 @@ func (s *Services) ConnectCuepriseStore(ctx context.Context, p *Principal, apiUR
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "cueprise_connect", Max: 6, Window: time.Minute}); err != nil {
+		return nil, err
+	}
 	api, err := cuepriseOrigin(apiURL, "api_url")
 	if err != nil {
 		return nil, err
+	}
+	if !s.takeStore(ctx, api, "cueprise_connect_store", 20) {
+		return nil, rateLimited(time.Minute, "Too many requests; try again shortly")
 	}
 	front := api
 	if strings.TrimSpace(storefrontURL) != "" {
@@ -125,9 +177,15 @@ func (s *Services) MyCuepriseStore(ctx context.Context, p *Principal) (*model.Sh
 func (s *Services) Shop(ctx context.Context, p *Principal, username string) (*model.Shop, error) {
 	out := &model.Shop{Items: []model.ShopItem{}}
 	var store *model.CuepriseStore
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "shop_read", Max: 120, Window: time.Minute}); err != nil {
+		return nil, err
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		d, err := repository.DesignerByUsername(ctx, tx, username)
 		if err != nil {
+			return err
+		}
+		if err := hidden(repository.Blocked(ctx, tx, p.AccountID, d.AccountID)); err != nil {
 			return err
 		}
 		store, err = repository.GetCuepriseStore(ctx, tx, d.ID)
@@ -142,11 +200,20 @@ func (s *Services) Shop(ctx context.Context, p *Principal, username string) (*mo
 	}
 	out.Connected = true
 	out.Store = &model.CuepriseStore{Name: store.Name, LogoURL: store.LogoURL, StorefrontURL: store.StorefrontURL}
-	cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
-	products, err := s.cueprise().Products(cctx, store.APIURL, shopItemLimit)
-	if err != nil {
-		return out, nil
+	now := s.cuepriseNow()
+	products, fresh := cachedProducts(store.APIURL, now)
+	if !fresh {
+		if !s.takeStore(ctx, store.APIURL, "cueprise_products", 30) {
+			return out, nil
+		}
+		cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		got, err := s.cueprise().Products(cctx, store.APIURL, shopItemLimit)
+		if err != nil {
+			return out, nil
+		}
+		products = got
+		storeProducts(store.APIURL, now, got)
 	}
 	for _, pr := range products {
 		if pr.ImageURL == "" || !strings.HasPrefix(pr.ImageURL, "https://") {
