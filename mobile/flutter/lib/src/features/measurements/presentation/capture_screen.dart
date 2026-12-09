@@ -38,6 +38,7 @@ import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
@@ -138,6 +139,8 @@ class CaptureScreen extends ConsumerWidget {
 
     final framed = !context.windowClass.isCompact;
     final results = state.step == CaptureStep.results;
+    // A designer capturing for a client: the steps name the client (R21).
+    final clientName = ref.watch(clientTargetProvider)?.name;
     final content = switch (state.step) {
       CaptureStep.camera => _CameraStep(
         state: state,
@@ -150,6 +153,7 @@ class CaptureScreen extends ConsumerWidget {
         state: state,
         viewModel: viewModel,
         onBack: back,
+        clientName: clientName,
       ),
       CaptureStep.processing => _ProcessingStep(state: state),
       CaptureStep.qcFail => _QcFailStep(
@@ -159,6 +163,7 @@ class CaptureScreen extends ConsumerWidget {
         onHelp: help,
       ),
       CaptureStep.results => _ResultsStep(
+        clientName: clientName,
         state: state,
         viewModel: viewModel,
         onBack: back,
@@ -852,7 +857,10 @@ class _HeightStep extends StatelessWidget {
     required this.state,
     required this.viewModel,
     required this.onBack,
+    this.clientName,
   });
+
+  final String? clientName;
 
   final CaptureState state;
   final CaptureViewModel viewModel;
@@ -865,8 +873,14 @@ class _HeightStep extends StatelessWidget {
     final notice = switch (state.notice) {
       CaptureNotice.stillMeasuring => l10n.captureStillMeasuring,
       CaptureNotice.notMeasured => l10n.captureNotMeasured,
-      null => l10n.captureHeightBody,
+      null =>
+        clientName == null
+            ? l10n.captureHeightBody
+            : l10n.clientCaptureHeightBody,
     };
+    final heightTitle = clientName == null
+        ? l10n.captureHeightTitle
+        : l10n.clientCaptureHeightTitle(clientName!);
     if (!context.windowClass.isCompact) {
       // C84: the photo just taken beside or above the height form.
       final colors = context.appColors;
@@ -903,7 +917,7 @@ class _HeightStep extends StatelessWidget {
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
               Text(
-                l10n.captureHeightTitle,
+                heightTitle,
                 style: type.display.copyWith(color: colors.textPrimary),
               ),
               Text(
@@ -927,7 +941,7 @@ class _HeightStep extends StatelessWidget {
         AppHeader(
           style: AppHeaderStyle.largeTitle,
           title: l10n.captureHeaderTitle,
-          heading: l10n.captureHeightTitle,
+          heading: heightTitle,
           subtitle: notice,
           onBack: onBack,
           backLabel: l10n.captureBack,
@@ -1211,8 +1225,10 @@ class _ResultsStep extends StatelessWidget {
     required this.viewModel,
     required this.onBack,
     required this.onHelp,
+    this.clientName,
   });
 
+  final String? clientName;
   final CaptureState state;
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
@@ -1230,8 +1246,12 @@ class _ResultsStep extends StatelessWidget {
 
     return MeasurementsView(
       title: l10n.vaultTitle,
-      eyebrow: l10n.resultsEyebrow,
-      heading: l10n.resultsHeading,
+      eyebrow: clientName == null
+          ? l10n.resultsEyebrow
+          : l10n.clientResultsEyebrow,
+      heading: clientName == null
+          ? l10n.resultsHeading
+          : l10n.clientResultsHeading(clientName!),
       onBack: onBack,
       trailingLabel: ios ? l10n.captureHelp : l10n.resultsHistory,
       onTrailing: ios

@@ -27,7 +27,7 @@ export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
 const PILL =
   "h-9 min-w-12 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none";
 
-function Pill({
+export function Pill({
   selected,
   onClick,
   children,

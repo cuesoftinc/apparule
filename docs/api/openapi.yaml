@@ -505,6 +505,108 @@ paths:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:
     get: { tags: [designer], summary: Balance + payout history, responses: { "200": { description: Earnings } } }
+  /api/v1/designer/clients:
+    get:
+      tags: [designer]
+      summary: "The caller's client book (R21), a designer only; q matches name or contact, sort is name (default), measured, orders or added"
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { enum: [name, measured, orders, added] } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: "Clients page; each has session_count, measured_at and order_count (shared sessions and orders count only while the share is active)" }
+        "403": { description: designer_profile_required, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    post:
+      tags: [designer]
+      summary: "Add a client by hand: name, contact, notes and the measurement set (women | men)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClientInput" } } } }
+      responses:
+        "201": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "409": { description: client_book_full }
+        "422": { description: validation_failed }
+  /api/v1/designer/clients/{id}:
+    get:
+      tags: [designer]
+      summary: "A client with their newest measurements, history and orders with the caller; another designer's client is 404"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [designer]
+      summary: "Change a client's name, contact, notes or measurement set; absent fields stay"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClientInput" } } } }
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [designer]
+      summary: "Remove a client with their sessions and photos; the client's own account and measurements are untouched"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/designer/clients/{id}/sessions:
+    post:
+      tags: [designer, vault]
+      summary: "Measure a client: {method: manual, measurements} stores tape values at once; {input_height_cm, input_weight_kg?} starts the two-photo capture on the client's behalf and answers an upload ticket (R38). Save, retake, correct and delete use /sessions/{id}"
+      description: "Same checks as POST /me/sessions (consent, photo-processing switch, the client's template, quotas); Idempotency-Key is per client. input_weight_kg is optional, 25 to 300; a result without it is less accurate."
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300 } } } } } }
+      responses:
+        "201": { description: "MeasurementSession (manual) or CaptureStarted", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "template_required | ai_processing_off" }
+  /api/v1/designer/clients/{id}/share:
+    post:
+      tags: [designer]
+      summary: "Ask the owner of an Apparule account (adult) to share their measurements; nothing is read until they agree"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [username], properties: { username: { type: string } } } } } }
+      responses:
+        "200": { description: ClientDetail with share.status pending, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "409": { description: already_linked }
+        "422": { description: "validation_failed (no such account)" }
+    delete:
+      tags: [designer]
+      summary: "End or withdraw the link; the entry stays and the client's measurements stop showing"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/me/measurement-shares:
+    get:
+      tags: [vault]
+      summary: "The designers that asked the caller to share, or that the caller shares with or stopped sharing with"
+      responses:
+        "200": { description: "Page of MeasurementShare", content: { application/json: { schema: { type: object } } } }
+    post:
+      tags: [vault]
+      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [designer], properties: { designer: { type: string, description: "the designer's username" } } } } } }
+      responses:
+        "201": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
+        "403": { description: minor_cannot_share }
+        "422": { description: "validation_failed (no such designer)" }
+  /api/v1/me/measurement-shares/{id}/accept:
+    post:
+      tags: [vault]
+      summary: "Agree to a designer's request"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: invalid_transition }
+  /api/v1/me/measurement-shares/{id}:
+    delete:
+      tags: [vault]
+      summary: "Decline a request or revoke a share; the designer's reads end at once"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/reports:
     post:
@@ -974,9 +1076,9 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
+      summary: "Published events (or, with mine=1, the caller's own in every status), soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
-      parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      parameters: [{"name": "mine", "in": "query", "description": "1 or true: the caller's own events in every status, latest start first; hidden by moderation only for staff", "schema": {"type": "string", "enum": ["1", "true"]}}, {"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
         "200": {"description": "Events page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventPage"}}}}
     post:
@@ -1522,6 +1624,7 @@ components:
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }
         messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" } } }
+        roles: { type: array, items: { enum: [organiser, model] }, description: "the extra roles the account holds; set by PUT and DELETE /me/roles/{role}" }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
       type: object
@@ -1539,6 +1642,46 @@ components:
           type: array
           items: { type: object, properties: { name: { type: string }, value_cm: { type: number }, source: { enum: [pipeline, manual_correction] }, confidence: { type: number } } }
         pipeline_meta: { type: object }
+    ClientInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        contact: { type: string, maxLength: 80 }
+        notes: { type: string, maxLength: 2000 }
+        template: { enum: [women, men] }
+    ClientShare:
+      type: object
+      properties:
+        id: { type: string }
+        status: { enum: [pending, active, revoked, declined] }
+        requested_by: { enum: [designer, client] }
+        username: { type: string }
+        display_name: { type: string }
+        avatar_url: { type: [string, "null"] }
+        consented_at: { type: [string, "null"], format: date-time }
+        revoked_at: { type: [string, "null"], format: date-time }
+    MeasurementShare:
+      allOf:
+        - { $ref: "#/components/schemas/ClientShare" }
+        - { type: object, properties: { created_at: { type: string, format: date-time } } }
+    ClientDetail:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        contact: { type: string }
+        notes: { type: string }
+        template: { enum: [women, men, null] }
+        origin: { enum: [manual, shared] }
+        share: { oneOf: [{ $ref: "#/components/schemas/ClientShare" }, { type: "null" }] }
+        measured_at: { type: [string, "null"], format: date-time }
+        session_count: { type: integer }
+        order_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        latest: { type: array, items: { type: object, properties: { name: { type: string }, value_cm: { type: number } } }, description: "newest value of each measure across tailor and shared sessions" }
+        sessions: { type: array, items: { type: object, properties: { id: { type: string }, source: { enum: [tailor, shared] }, method: { type: string }, status: { enum: [pending_save, complete] }, input_height_cm: { type: [number, "null"] }, input_weight_kg: { type: [number, "null"] }, measurements: { type: array, items: { type: object } }, created_at: { type: string, format: date-time } } } }
+        orders: { type: array, items: { type: object, properties: { id: { type: string }, order_number: { type: string }, caption: { type: string }, status: { type: string }, quote_cents: { type: [integer, "null"] }, currency: { type: string }, created_at: { type: string, format: date-time } } } }
     CaptureStarted:
       allOf:
         - { $ref: "#/components/schemas/MeasurementSession" }

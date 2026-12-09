@@ -98,7 +98,10 @@ export function HeightStepDialog({
   onSystemChange,
   initialCm,
   onContinue,
+  who,
 }: {
+  /** The client's name when a designer takes the height for them. */
+  who?: string;
   open: boolean;
   onBack: () => void;
   onOpenChange: (open: boolean) => void;
@@ -112,7 +115,7 @@ export function HeightStepDialog({
       open={open}
       onOpenChange={onOpenChange}
       onBack={onBack}
-      title="Your Height"
+      title={who ? `${who}’s Height` : "Your Height"}
       size="sm"
       testId="height-step-dialog"
     >
@@ -124,7 +127,11 @@ export function HeightStepDialog({
         actionLabel="Continue"
         onSubmit={onContinue}
         withWeight
-        intro="Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+        intro={
+          who
+            ? "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+            : "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+        }
       />
     </VaultDialog>
   );

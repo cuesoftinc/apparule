@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/api_json.dart' show listOf;
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -6,6 +7,8 @@ import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/models/data/model_json.dart';
+import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
@@ -376,6 +379,9 @@ class PostRepositoryApi implements PostRepository {
       saveCount: json['save_count'] as int? ?? 0,
       shareCount: json['share_count'] as int? ?? 0,
       reposted: json['reposted'] as bool? ?? false,
+      modelTags: <ModelRef>[
+        for (final tag in listOf(json['model_tags'])) modelRefFromJson(tag),
+      ],
     );
   }
 

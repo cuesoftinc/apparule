@@ -216,6 +216,38 @@ class EventRepositoryApi implements EventRepository {
     return eventFromJson(response.data!);
   });
 
+  Map<String, Object?> _eventBody({
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    required DateTime? endsAt,
+    required String description,
+    required String? fashionWeekId,
+    required String timezone,
+    required String country,
+    required bool online,
+    required String? coverMediaId,
+  }) => <String, Object?>{
+    'title': title,
+    'description': description,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'ends_at': (endsAt ?? startsAt.add(const Duration(hours: 2)))
+        .toUtc()
+        .toIso8601String(),
+    'timezone': timezone,
+    if (online)
+      'online': true
+    else
+      'venue': <String, Object?>{
+        'name': venue,
+        'city': city,
+        'country': country,
+      },
+    'fashion_week': ?fashionWeekId,
+    'cover_media_id': ?coverMediaId,
+  };
+
   @override
   Future<Event> create({
     required String title,
@@ -229,30 +261,27 @@ class EventRepositoryApi implements EventRepository {
     String country = '',
     bool online = false,
     String? coverMediaId,
+    bool publish = true,
   }) => mapApiErrors(() async {
+    final body = _eventBody(
+      title: title,
+      startsAt: startsAt,
+      venue: venue,
+      city: city,
+      endsAt: endsAt,
+      description: description,
+      fashionWeekId: fashionWeekId,
+      timezone: timezone,
+      country: country,
+      online: online,
+      coverMediaId: coverMediaId,
+    );
+    if (description.isEmpty) body.remove('description');
     final created = await _dio.post<Map<String, dynamic>>(
       '/api/v1/events',
-      data: <String, Object?>{
-        'kind': 'runway_show',
-        'title': title,
-        if (description.isNotEmpty) 'description': description,
-        'starts_at': startsAt.toUtc().toIso8601String(),
-        'ends_at': (endsAt ?? startsAt.add(const Duration(hours: 2)))
-            .toUtc()
-            .toIso8601String(),
-        'timezone': timezone,
-        if (online)
-          'online': true
-        else
-          'venue': <String, Object?>{
-            'name': venue,
-            'city': city,
-            'country': country,
-          },
-        'fashion_week': ?fashionWeekId,
-        'cover_media_id': ?coverMediaId,
-      },
+      data: <String, Object?>{'kind': 'runway_show', ...body},
     );
+    if (!publish) return eventFromJson(created.data!);
     final id = created.data!['id'] as String;
     final published = await _dio.patch<Map<String, dynamic>>(
       '/api/v1/events/$id',
@@ -260,6 +289,238 @@ class EventRepositoryApi implements EventRepository {
     );
     return eventFromJson(published.data ?? created.data!);
   });
+
+  @override
+  Future<List<Event>> myEvents() => mapApiErrors(
+    () async => <Event>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/events',
+        query: const <String, Object?>{'mine': 1},
+      ))
+        eventFromJson(json),
+    ].where((e) => e.isHost).toList(),
+  );
+
+  @override
+  Future<Event> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required String city,
+    DateTime? endsAt,
+    String description = '',
+    String? fashionWeekId,
+    String timezone = 'UTC',
+    String country = '',
+    bool online = false,
+    String? coverMediaId,
+  }) => mapApiErrors(() async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/api/v1/events/$id',
+      data: _eventBody(
+        title: title,
+        startsAt: startsAt,
+        venue: venue,
+        city: city,
+        endsAt: endsAt,
+        description: description,
+        fashionWeekId: fashionWeekId,
+        timezone: timezone,
+        country: country,
+        online: online,
+        coverMediaId: coverMediaId,
+      ),
+    );
+    return eventFromJson(response.data!);
+  });
+
+  Future<Event> _status(String id, String status) => mapApiErrors(() async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/api/v1/events/$id',
+      data: <String, Object?>{'status': status},
+    );
+    return eventFromJson(response.data!);
+  });
+
+  @override
+  Future<Event> publish(String id) => _status(id, 'published');
+
+  @override
+  Future<Event> cancel(String id) => _status(id, 'cancelled');
+
+  @override
+  Future<void> deleteDraft(String id) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/events/$id'));
+
+  @override
+  Future<List<TicketTier>> ticketTiers(String eventId) => mapApiErrors(
+    () async => <TicketTier>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/events/$eventId/ticket-tiers',
+      ))
+        ticketTierFromJson(json),
+    ],
+  );
+
+  @override
+  Future<TicketTier> createTier(
+    String eventId, {
+    required String name,
+    required int priceMinor,
+    required String currency,
+    required int quantity,
+  }) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/events/$eventId/ticket-tiers',
+      data: <String, Object?>{
+        'name': name,
+        'price_minor': priceMinor,
+        'currency': currency,
+        'quantity': quantity,
+      },
+    );
+    return ticketTierFromJson(response.data!);
+  });
+
+  @override
+  Future<TicketTier> updateTier(
+    String tierId, {
+    required String name,
+    required int priceMinor,
+    required int quantity,
+  }) => mapApiErrors(() async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '/api/v1/ticket-tiers/$tierId',
+      data: <String, Object?>{
+        'name': name,
+        'price_minor': priceMinor,
+        'quantity': quantity,
+      },
+    );
+    return ticketTierFromJson(response.data!);
+  });
+
+  @override
+  Future<void> deleteTier(String tierId) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/ticket-tiers/$tierId'));
+
+  @override
+  Future<TicketSales> sales(String eventId) => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/events/$eventId/sales',
+    );
+    return ticketSalesFromJson(response.data!);
+  });
+
+  @override
+  Future<TicketCheckout> checkout(
+    String eventId, {
+    required String tierId,
+    required int quantity,
+  }) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/events/$eventId/tickets/checkout',
+      options: Options(
+        headers: <String, Object?>{
+          'Idempotency-Key':
+              'ticket-$tierId-$quantity-'
+              '${DateTime.now().microsecondsSinceEpoch}',
+        },
+      ),
+      data: <String, Object?>{'tier_id': tierId, 'quantity': quantity},
+    );
+    return ticketCheckoutFromJson(response.data!);
+  });
+
+  @override
+  Future<TicketVerification> verifyPayment(
+    String orderId, {
+    String? reference,
+  }) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/ticket-orders/$orderId/verify-payment',
+      data: <String, Object?>{'reference': ?reference},
+    );
+    return ticketVerificationFromJson(response.data!);
+  });
+
+  @override
+  Future<List<MyTicket>> myTickets() => mapApiErrors(
+    () async => <MyTicket>[
+      for (final json in await fetchAll(_dio, '/api/v1/me/tickets'))
+        myTicketFromJson(json),
+    ],
+  );
+
+  @override
+  Future<EventInvite> inviteDesigner(
+    String eventId, {
+    required String username,
+    String message = '',
+  }) => mapApiErrors(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/events/$eventId/invites',
+      data: <String, Object?>{
+        'username': username,
+        if (message.isNotEmpty) 'message': message,
+      },
+    );
+    return eventInviteFromJson(response.data!);
+  });
+
+  @override
+  Future<List<EventInvite>> eventInvites(String eventId) => mapApiErrors(
+    () async => <EventInvite>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/events/$eventId/invites',
+      ))
+        eventInviteFromJson(json),
+    ],
+  );
+
+  @override
+  Future<void> withdrawInvite(String inviteId) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/event-invites/$inviteId'));
+
+  @override
+  Future<List<EventInvite>> myInvites({InviteState? state}) => mapApiErrors(
+    () async => <EventInvite>[
+      for (final json in await fetchAll(
+        _dio,
+        '/api/v1/me/event-invites',
+        query: <String, Object?>{'state': ?state?.name},
+      ))
+        eventInviteFromJson(json),
+    ],
+  );
+
+  Future<EventInvite> _respond(String inviteId, String answer) =>
+      mapApiErrors(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/event-invites/$inviteId/$answer',
+        );
+        final data = response.data;
+        return data == null || data.isEmpty
+            ? EventInvite(
+                id: inviteId,
+                state: answer == 'accept'
+                    ? InviteState.accepted
+                    : InviteState.declined,
+              )
+            : eventInviteFromJson(data);
+      });
+
+  @override
+  Future<EventInvite> acceptInvite(String inviteId) =>
+      _respond(inviteId, 'accept');
+
+  @override
+  Future<EventInvite> declineInvite(String inviteId) =>
+      _respond(inviteId, 'decline');
 
   @override
   Future<List<String>> attendees(String id) => mapApiErrors(

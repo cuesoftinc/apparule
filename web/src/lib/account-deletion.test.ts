@@ -63,7 +63,7 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     ],
     [
       PURGE,
-      /UNION SELECT l\.recording_object_key FROM live_stream l WHERE l\.host_id = \$2::uuid/,
+      /UNION SELECT l\.recording_object_key FROM live_stream l WHERE \(l\.host_id = \$2::uuid OR l\.organiser_id = \$1::uuid\)/,
     ],
     [DELETION_TESTS, /func TestDeletingADesignerErasesEveryFileTheyOwn/],
     [DELETION_TESTS, /func TestDeletingADesignerRemovesTheEventsTheyHost/],

@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Sparkles,
   User,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -22,7 +23,9 @@ export type SettingsPane =
   | "parent"
   | "notifications"
   | "privacy"
+  | "sharing"
   | "location"
+  | "roles"
   | "appearance"
   | "designer"
   | "payout"
@@ -78,11 +81,25 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       icon: Lock,
     },
     {
+      pane: "sharing",
+      title: "Measurement Sharing",
+      subtitle: "Designers who can see your measurements",
+      href: "/dashboard/settings/measurement-sharing",
+      icon: Ruler,
+    },
+    {
       pane: "location",
       title: "Profile Location",
       subtitle: "Used to recommend nearby designers",
       href: "/dashboard/settings/location",
       icon: MapPin,
+    },
+    {
+      pane: "roles",
+      title: "Account Roles",
+      subtitle: "Organiser and model",
+      href: "/dashboard/settings/roles",
+      icon: Users,
     },
   ],
 };
@@ -143,12 +160,14 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
   }
   const rest = pathname.replace(/^\/dashboard\/settings\/?/, "").split("/")[0];
   if (rest === "parent-approval") return "parent";
+  if (rest === "measurement-sharing") return "sharing";
   const known: SettingsPane[] = [
     "profile",
     "account",
     "notifications",
     "privacy",
     "location",
+    "roles",
     "appearance",
     "designer",
     "payout",

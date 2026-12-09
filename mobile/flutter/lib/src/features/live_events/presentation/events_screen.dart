@@ -18,7 +18,6 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
-import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,14 +40,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final events = ref.watch(eventsListProvider);
-    final viewer = ref.watch(signedInViewerProvider).value;
+    final access = ref.watch(hostAccessProvider);
     return LivePage(
       title: l10n.eventsTitle,
-      trailing: viewer != null && viewer.canHostEvents
+      trailing: access != null && access.events
           ? AppHeaderAction(
               label: l10n.eventsHost,
               onPressed: () =>
-                  unawaited(const EventCreateRoute().push<void>(context)),
+                  unawaited(const MyEventsRoute().push<void>(context)),
             )
           : null,
       body: switch (events) {

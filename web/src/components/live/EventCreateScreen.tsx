@@ -1,12 +1,14 @@
 "use client";
 
 // Event Create (LV7, pages.md D-7): cover, name, date and time, location,
-// fashion week, guest list switch and Publish. Designer accounts only. While
-// the event is being saved the form shows as skeleton fields.
+// fashion week, guest list switch, Publish and Save Draft. Organiser and
+// designer accounts aged 18 and over (R23, R31). With `editId` the same form
+// edits one of the host's events. While the event is being saved the form
+// shows as skeleton fields.
 import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
 import { DialogField, LineInput } from "@/components/ads/AdsFields";
@@ -17,7 +19,13 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
-import { useCreateEvent, useFashionWeeks } from "@/controllers/use-events";
+import {
+  hostingAccess,
+  useCreateEvent,
+  useEvent,
+  useFashionWeeks,
+} from "@/controllers/use-events";
+import type { EventItem } from "@/models/entities/live";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import { EventDateDialog } from "./EventDateDialog";
@@ -99,17 +107,44 @@ function FormSkeleton() {
         >
           Publish Event
         </Button>
+        <Button
+          kind="quiet"
+          className="mt-2 w-full"
+          disabled
+          data-form-row="draft"
+        >
+          Save Draft
+        </Button>
       </div>
     </div>
   );
 }
 
-export function EventCreateScreen() {
+/** The day (YYYY-MM-DD) and clock (HH:mm) of an instant in the event's zone. */
+function zonedParts(iso: string, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    day: `${get("year")}-${get("month")}-${get("day")}`,
+    time: `${get("hour")}:${get("minute")}`,
+  };
+}
+
+export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
   const weeks = useFashionWeeks();
-  const { publish, busy, failure, clear } = useCreateEvent();
+  const { publish, save, busy, failure, clear } = useCreateEvent();
+  const editing = useEvent(editId ?? null);
 
   const today = ymd(new Date());
   const [name, setName] = useState("");
@@ -132,17 +167,42 @@ export function EventCreateScreen() {
   );
   const picker = useRef<HTMLInputElement>(null);
 
+  const [filled, setFilled] = useState(false);
+  const loaded = editing.state.status === "ready" ? editing.state.data : null;
+  useEffect(() => {
+    if (!loaded || filled) return;
+    const parts = zonedParts(loaded.starts_at, ZONE);
+    setName(loaded.title);
+    setDay(parts.day);
+    setTime(parts.time);
+    setPlace(
+      loaded.online || !loaded.venue
+        ? { online: loaded.online, venue: NO_PLACE.venue }
+        : { online: false, venue: loaded.venue },
+    );
+    setWeekSlug(loaded.fashion_week?.slug ?? null);
+    setGuestList(loaded.guest_list_visible !== false);
+    if (loaded.cover_url) {
+      setCover({ id: "", url: loaded.cover_url, uploading: false });
+    }
+    setFilled(true);
+  }, [loaded, filled]);
+
   const week =
     weeks.state.status === "ready"
       ? weeks.state.data.find((w) => w.slug === weekSlug)
       : undefined;
 
-  if (!account?.designer.enabled) {
+  const access = hostingAccess(account);
+  const loadingEdit =
+    editId !== undefined && editing.state.status === "loading";
+  const notYours = editId !== undefined && loaded !== null && !loaded.is_host;
+  if (access !== "allowed" || notYours) {
     return (
       <CreatorPage
         testId="event-create"
         state="denied"
-        title="New Event"
+        title={editId ? "Edit Event" : "New Event"}
         drillIn={EVENTS_LIST}
       >
         <PageState>
@@ -150,8 +210,20 @@ export function EventCreateScreen() {
             bodyClassName="max-w-[280px]"
             kind="denied"
             icon={Calendar}
-            title="Events are for designers"
-            body="Designer accounts and staff can host events. You can still go to them."
+            title={
+              notYours
+                ? "This isn't your event"
+                : access === "minor"
+                  ? "Hosting is for accounts aged 18 and over"
+                  : "Events are for organisers and designers"
+            }
+            body={
+              notYours
+                ? "Only the host can edit it."
+                : access === "minor"
+                  ? "You can still go to events."
+                  : "Turn on the Organiser role in Settings to host events. You can still go to them."
+            }
             actionLabel="Browse Events"
             actionHref="/dashboard/events"
           />
@@ -178,7 +250,7 @@ export function EventCreateScreen() {
 
   const startsAt = () => new Date(`${day}T${time}:00${ZONE_OFFSET}`);
 
-  const submit = async () => {
+  const submit = async (asDraft: boolean) => {
     clear();
     const next: { name?: string; when?: string } = {};
     if (name.trim() === "") next.name = "Add an event name";
@@ -188,8 +260,8 @@ export function EventCreateScreen() {
     setErrors(next);
     if (next.name || next.when) return;
     const starts = startsAt();
-    const saved = await publish({
-      kind: week ? "fashion_week" : "runway_show",
+    const body = {
+      kind: week ? ("fashion_week" as const) : ("runway_show" as const),
       title: name.trim(),
       starts_at: starts.toISOString(),
       ends_at: new Date(starts.getTime() + LENGTH_MS).toISOString(),
@@ -199,10 +271,22 @@ export function EventCreateScreen() {
       fashion_week: week?.slug,
       cover_media_id: cover?.id || undefined,
       guest_list_visible: guestList,
-    });
+    };
+    const saved: EventItem | null = editId
+      ? await save(editId, body, !asDraft && loaded?.status === "draft")
+      : await publish(body, asDraft);
     if (saved) {
-      showToast({ kind: "success", message: "Event published" });
-      router.push(`/dashboard/events/${saved.id}`);
+      showToast({
+        kind: "success",
+        message: asDraft
+          ? "Draft saved"
+          : editId && loaded?.status !== "draft"
+            ? "Event saved"
+            : "Event published",
+      });
+      router.push(
+        asDraft ? "/dashboard/events/mine" : `/dashboard/events/${saved.id}`,
+      );
     }
   };
 
@@ -235,12 +319,12 @@ export function EventCreateScreen() {
   return (
     <CreatorPage
       testId="event-create"
-      state={busy ? "saving" : "ready"}
-      title="New Event"
+      state={busy || loadingEdit ? "saving" : "ready"}
+      title={editId ? "Edit Event" : "New Event"}
       drillIn={EVENTS_LIST}
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
-        {busy ? (
+        {busy || loadingEdit ? (
           <FormSkeleton />
         ) : (
           <form
@@ -248,7 +332,7 @@ export function EventCreateScreen() {
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              void submit();
+              void submit(false);
             }}
           >
             {summary ? (
@@ -396,8 +480,20 @@ export function EventCreateScreen() {
                 className="mt-6 w-full"
                 data-form-row="submit"
               >
-                Publish Event
+                {editId && loaded?.status !== "draft"
+                  ? "Save Event"
+                  : "Publish Event"}
               </Button>
+              {editId && loaded?.status !== "draft" ? null : (
+                <Button
+                  kind="quiet"
+                  className="mt-2 w-full"
+                  data-form-row="draft"
+                  onClick={() => void submit(true)}
+                >
+                  Save Draft
+                </Button>
+              )}
             </div>
           </form>
         )}

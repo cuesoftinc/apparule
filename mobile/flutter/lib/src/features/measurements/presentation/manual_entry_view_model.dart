@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -15,6 +16,9 @@ part 'manual_entry_view_model.g.dart';
 /// edit is picked up on the next visit.
 @riverpod
 Future<MeasurementTemplate?> manualTemplate(Ref ref) async {
+  // A designer typing for a client reads the client's measurement set.
+  final client = ref.watch(clientTargetProvider);
+  if (client != null) return client.template;
   final me = await ref.watch(profileRepositoryProvider).me();
   return me?.measurementTemplate;
 }
@@ -72,9 +76,16 @@ class ManualEntryViewModel extends _$ManualEntryViewModel {
   Future<void> save() async {
     if (state.valuesCm.isEmpty || state.saving) return;
     state = state.copyWith(saving: true);
-    await ref
-        .read(vaultActionsProvider.notifier)
-        .saveManualEntry(state.valuesCm);
+    final client = ref.read(clientTargetProvider);
+    if (client != null) {
+      await ref
+          .read(clientBookRepositoryProvider)
+          .addManualSession(client.clientId, state.valuesCm);
+    } else {
+      await ref
+          .read(vaultActionsProvider.notifier)
+          .saveManualEntry(state.valuesCm);
+    }
     if (!ref.mounted) return;
     state = state.copyWith(saving: false, saved: true);
   }

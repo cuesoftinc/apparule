@@ -240,11 +240,19 @@ type liveRequest struct {
 	Reason       string `json:"reason,omitempty"`
 }
 
+// hostKey is the id the provider knows the host by: the designer, or the organiser's account.
+func hostKey(row *repository.LiveRow) string {
+	if row.HostDesignerID != "" {
+		return row.HostDesignerID
+	}
+	return row.HostAccountID
+}
+
 // askProvider queues a live.requested for api/media in the caller's transaction.
 func askProvider(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, action, reason, requestID string) error {
 	req := liveRequest{StreamID: row.ID, Action: action, Reason: reason}
 	if action == "create" {
-		req.HostID, req.MaxSeconds, req.IdleEndSecs, req.FrameSeconds = row.HostDesignerID, liveMaxSeconds, liveIdleSeconds, liveFrameSeconds
+		req.HostID, req.MaxSeconds, req.IdleEndSecs, req.FrameSeconds = hostKey(row), liveMaxSeconds, liveIdleSeconds, liveFrameSeconds
 	}
 	return repository.EnqueueRequest(ctx, tx, kafka.EventLiveRequested, row.ID, requestID, req)
 }
@@ -256,11 +264,11 @@ func (s *Services) CreateLive(ctx context.Context, p *Principal, key string, in 
 	return Idempotent(ctx, s, p, "live.create", key, in, func() (*model.LiveStream, error) { return s.createLive(ctx, p, in) })
 }
 
-// checkLiveHost applies D65, D72 and D85: a designer of 18 and over, no live
-// suspension, and fewer than two cuts in 90 days.
+// checkLiveHost applies D65, D72 and D85: a designer or organiser of 18 and
+// over, no live suspension, and fewer than two cuts in 90 days.
 func (s *Services) checkLiveHost(ctx context.Context, tx pgx.Tx, p *Principal) error {
-	if p.DesignerID == nil {
-		return forbiddenReason("designer_required", "Live is for designer accounts", nil)
+	if p.DesignerID == nil && !p.IsOrganiser() {
+		return forbiddenReason("host_required", "Live is for designer and organiser accounts", nil)
 	}
 	if p.IsStaff {
 		return nil
@@ -285,7 +293,7 @@ func (s *Services) liveHostRefusal(ctx context.Context, tx pgx.Tx, accountID str
 	case f.Deleting:
 		return forbiddenReason("account_disabled", "This account is being deleted", nil)
 	case f.AgeBand != "18_plus":
-		return forbiddenReason("age_band", "Live is for designers aged 18 and over", nil)
+		return forbiddenReason("age_band", "Live is for accounts aged 18 and over", nil)
 	case f.SuspendedUntil != nil && f.SuspendedUntil.After(s.Now()):
 		return forbiddenReason("strike", "Live hosting is paused", map[string]any{"until": f.SuspendedUntil.UTC().Format(time.RFC3339)})
 	case f.Strikes90 >= 2:
@@ -343,15 +351,24 @@ func (s *Services) createLive(ctx context.Context, p *Principal, in LiveInput) (
 			}
 		}
 		if in.LookPostID != nil {
+			if p.DesignerID == nil {
+				return invalid("look_post_id must be one of your looks")
+			}
 			if own, err := repository.OwnLook(ctx, tx, *p.DesignerID, *in.LookPostID); err != nil {
 				return err
 			} else if !own {
 				return invalid("look_post_id must be one of your looks")
 			}
 		}
-		id, err := repository.InsertLive(ctx, tx, repository.NewLive{HostDesignerID: *p.DesignerID, Title: title, EventID: in.EventID,
+		nl := repository.NewLive{Title: title, EventID: in.EventID,
 			CoverMediaID: in.CoverMediaID, ScheduledAt: in.ScheduledAt, Status: status, LookPostID: in.LookPostID,
-			CommentsOff: in.AllowComments != nil && !*in.AllowComments})
+			CommentsOff: in.AllowComments != nil && !*in.AllowComments}
+		if p.DesignerID != nil {
+			nl.HostDesignerID = *p.DesignerID
+		} else {
+			nl.HostOrganiserID = p.AccountID
+		}
+		id, err := repository.InsertLive(ctx, tx, nl)
 		if errors.Is(err, repository.ErrConflict) {
 			return conflict("live_already_active", "You already have a live stream open")
 		}
@@ -389,7 +406,7 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 	if err := s.checkLiveHost(ctx, tx, p); err != nil {
 		return err
 	}
-	n, err := repository.CountLiveCreatedSince(ctx, tx, *p.DesignerID, s.Now().Add(-24*time.Hour))
+	n, err := repository.CountLiveCreatedSince(ctx, tx, p.AccountID, s.Now().Add(-24*time.Hour))
 	if err != nil {
 		return err
 	}
@@ -397,7 +414,7 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 		return rateLimited(time.Hour, "You've started the most live streams for today")
 	}
 	if status == "preparing" {
-		if _, err := repository.LiveOpenFor(ctx, tx, *p.DesignerID); err == nil {
+		if _, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
 			return conflict("live_already_active", "You already have a live stream open")
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
@@ -528,7 +545,11 @@ func (s *Services) announceLive(ctx context.Context, tx pgx.Tx, row *repository.
 	}
 	actor := &model.Actor{Username: host.Username, AvatarURL: host.AvatarURL, AccountID: row.HostAccountID}
 	text := host.DisplayName + " is live: " + row.Title
-	if ok, err := repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID); err != nil {
+	ok, err := false, error(nil)
+	if row.HostDesignerID != "" {
+		ok, err = repository.LiveClaimFollowerPush(ctx, tx, row.ID, row.HostDesignerID)
+	}
+	if err != nil {
 		return err
 	} else if ok {
 		accounts, err := repository.LiveFollowerAccounts(ctx, tx, row.HostDesignerID, row.HostAccountID, liveFollowerPush)
@@ -884,9 +905,11 @@ func (s *Services) LiveSummary(ctx context.Context, p *Principal, id string) (*m
 		if started.After(ended) {
 			started = ended
 		}
-		followers, err := repository.LiveNewFollowers(ctx, tx, row.HostDesignerID, started, ended)
-		if err != nil {
-			return err
+		followers := 0
+		if row.HostDesignerID != "" {
+			if followers, err = repository.LiveNewFollowers(ctx, tx, row.HostDesignerID, started, ended); err != nil {
+				return err
+			}
 		}
 		out = &model.LiveSummary{Status: row.Status, StartedAt: started, EndedAt: ended, DurationS: int(ended.Sub(started).Seconds()), NewFollowers: followers,
 			PeakViewers: row.Peak, UniqueViewer: row.Unique, CommentCount: row.CommentCount, HeartCount: row.HeartCount, Replay: replayState(row, state)}
@@ -926,7 +949,7 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		case row.ReplayPostID != nil:
 			postID = *row.ReplayPostID
 			return nil
-		case row.Status == "cut" || row.RecordingKey == nil:
+		case row.Status == "cut" || row.RecordingKey == nil || row.HostDesignerID == "":
 			return conflict("recording_unavailable", "This recording isn't available")
 		}
 		if caption == "" {

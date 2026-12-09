@@ -8,6 +8,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "ads",
   "api",
   "auth",
+  "bookings",
   "create",
   "dashboard",
   "designer",
@@ -23,6 +24,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "manifest.webmanifest",
   "measure",
   "messages",
+  "models",
   "notifications",
   "orders",
   "profile",
@@ -34,6 +36,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "sitemap.xml",
   "studio",
   "support",
+  "tickets",
   "vault",
 ];
 

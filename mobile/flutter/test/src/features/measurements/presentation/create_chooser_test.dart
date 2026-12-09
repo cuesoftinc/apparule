@@ -3,8 +3,13 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
 import 'package:apparule/src/features/feed/presentation/composer_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/my_events_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart'
+    show organiserRole;
+import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +27,7 @@ void main() {
     String viewer = 'temi.adeyemi',
     Map<String, Object> preferences = const <String, Object>{},
     SignedInViewer? signedInViewer,
+    Set<String> roles = const <String>{},
   }) async {
     await pumpBootedApp(
       tester,
@@ -35,21 +41,26 @@ void main() {
       ),
       preferences: preferences,
       signedInViewer: signedInViewer,
+      rolesRepository: RolesRepositoryFake(roles: roles),
     );
     await openCreateChooser(tester);
   }
 
-  testWidgets('the chooser sheet shows its options (never a '
-      'direct camera push)', (tester) async {
+  testWidgets('the chooser sheet shows measure and post, and Go Live '
+      'explained (never a direct camera push)', (tester) async {
     await bootAndOpenChooser(tester);
 
     expect(find.text('Create'), findsWidgets);
-    // Take Measurements, Post an Outfit and the More row that opens Go Live.
-    expect(find.byType(ChoiceCard), findsNWidgets(3));
+    expect(find.byType(ChoiceCard), findsNWidgets(4));
+    expect(find.text('Go Live'), findsOneWidget);
+    expect(
+      find.text('Live is for designers and organisers'),
+      findsOneWidget,
+    );
+    expect(find.text('Host an Event'), findsNothing);
     expect(find.text('Take Measurements'), findsOneWidget);
     expect(find.text('Two photos — about a minute'), findsOneWidget);
     expect(find.text('Post an Outfit'), findsOneWidget);
-    expect(find.text('Story, Reel or Go Live'), findsOneWidget);
     // No capture surface yet — the chooser interposes.
     expect(find.byType(CaptureScreen), findsNothing);
     expect(find.byType(CaptureGuideScreen), findsNothing);
@@ -122,5 +133,64 @@ void main() {
 
     expect(find.text('Share a look with its fit data'), findsOneWidget);
     expect(find.text('Become a designer to post'), findsNothing);
+  });
+
+  testWidgets('an adult designer opens Go Live from the chooser', (
+    tester,
+  ) async {
+    await bootAndOpenChooser(
+      tester,
+      signedInViewer: const SignedInViewer(
+        id: 'acct-ada',
+        username: 'ada.okafor',
+        displayName: 'Ada Okafor',
+        isDesigner: true,
+        isAdult: true,
+      ),
+    );
+
+    expect(find.text('Stream to your followers now'), findsOneWidget);
+    await tester.tap(find.text('Go Live'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GoLiveScreen), findsOneWidget);
+  });
+
+  testWidgets('an under-18 designer reads why Go Live is closed', (
+    tester,
+  ) async {
+    await bootAndOpenChooser(
+      tester,
+      signedInViewer: const SignedInViewer(
+        id: 'acct-ada',
+        username: 'ada.okafor',
+        displayName: 'Ada Okafor',
+        isDesigner: true,
+      ),
+    );
+
+    expect(find.text('Live is for accounts aged 18 and over'), findsOneWidget);
+    await tester.tap(find.text('Go Live'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoLiveScreen), findsNothing);
+  });
+
+  testWidgets('an organiser sees Host an Event and Go Live, both open', (
+    tester,
+  ) async {
+    await bootAndOpenChooser(
+      tester,
+      roles: const <String>{organiserRole},
+    );
+
+    expect(
+      find.text('Set a date, sell tickets, invite designers'),
+      findsOneWidget,
+    );
+    expect(find.text('Stream to your followers now'), findsOneWidget);
+    await tester.tap(find.text('Host an Event'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MyEventsScreen), findsOneWidget);
   });
 }

@@ -10,6 +10,7 @@ import {
   Shirt,
   Sparkles,
   SquarePlay,
+  Users,
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -45,7 +46,7 @@ export function StudioView() {
       <PageHeader title="Designer Studio" back={back} />
       <PageBody>
         {status === "loading" || !account ? (
-          <RowsSkeleton sections={[3, 2]} />
+          <RowsSkeleton sections={[3, 3]} />
         ) : !account.designer.enabled ? (
           <SettingsRow
             icon={Sparkles}
@@ -81,6 +82,12 @@ export function StudioView() {
               />
             ) : null}
             <Section title="Business" />
+            <SettingsRow
+              icon={Users}
+              title="Client Book"
+              subtitle="Your clients, their measurements and orders"
+              href="/dashboard/studio/clients"
+            />
             <SettingsRow
               icon={Wallet}
               title="Earnings & Payouts"

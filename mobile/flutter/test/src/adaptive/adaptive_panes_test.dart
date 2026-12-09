@@ -205,14 +205,14 @@ void main() {
         ) async {
           await _open(tester, size.size, '/discover', scale: scale);
           final grids = find.byType(SliverGrid);
-          // The rows above the grid can fill the first screen: scroll until
-          // the grid is built.
-          for (var i = 0; i < 8 && grids.evaluate().isEmpty; i++) {
+          // The entries above the grid can fill a large-text window; scroll
+          // until the grid is built.
+          for (var i = 0; i < 6 && grids.evaluate().isEmpty; i++) {
             await tester.drag(
-              find.byType(CustomScrollView),
-              const Offset(0, -400),
+              find.byType(CustomScrollView).first,
+              const Offset(0, -300),
             );
-            await tester.pumpAndSettle();
+            await tester.pump();
           }
           expect(grids, findsWidgets);
           final grid = tester.widget<SliverGrid>(grids.first);

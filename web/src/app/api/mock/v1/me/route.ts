@@ -1,5 +1,6 @@
 // Mock: GET/PATCH /api/v1/me (api.md §2 — resolve/update the caller).
 import { actorUsername, handle, jsonResponse, readJson } from "@/mocks/http";
+import { getModelsStore } from "@/mocks/models-store";
 import { getStore } from "@/mocks/store";
 import type {
   NotificationPrefs,
@@ -8,7 +9,13 @@ import type {
 } from "@/models";
 
 export async function GET(request: Request) {
-  return handle(() => jsonResponse(getStore().me(actorUsername(request))));
+  return handle(() => {
+    const username = actorUsername(request);
+    return jsonResponse({
+      ...getStore().me(username),
+      roles: getModelsStore().rolesOf(username),
+    });
+  });
 }
 
 export async function PATCH(request: Request) {
