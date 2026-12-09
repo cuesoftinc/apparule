@@ -185,3 +185,11 @@ func EventExtras(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) 
 	}
 	return out, nil
 }
+
+// DiscoverableBy is whether viewer may find account under the D72 discovery rule.
+func DiscoverableBy(ctx context.Context, tx pgx.Tx, viewerID, accountID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM account a WHERE a.id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND`+discoverableFor("$1", "a")+`)`,
+		viewerID, accountID).Scan(&ok)
+	return ok, err
+}
