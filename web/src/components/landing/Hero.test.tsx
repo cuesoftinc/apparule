@@ -25,7 +25,7 @@ describe("Hero", () => {
     expect(art.querySelectorAll("video")).toHaveLength(1);
     expect(art.querySelectorAll("article")).toHaveLength(2);
     expect(art).toHaveTextContent(HERO_POST.designer);
-    expect(art).toHaveTextContent(HERO_POST.caption);
+    expect(art).toHaveTextContent(HERO_POST.place);
     expect(art).toHaveTextContent(HERO_DESIGNER.name);
     expect(
       art.querySelector(`img[src*='${HERO_POST.picture}']`),
