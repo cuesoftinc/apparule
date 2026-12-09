@@ -3,21 +3,8 @@
 -- replays, and wholesale line-sheet inquiries as threads.
 SET LOCAL lock_timeout = '10s';
 
--- The roles table is shared with the organiser and model roles (0086).
-CREATE TABLE IF NOT EXISTS account_role (
-  account_id  uuid NOT NULL REFERENCES account (id) ON DELETE CASCADE,
-  role        text NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (account_id, role)
-);
-CREATE INDEX IF NOT EXISTS account_role_role ON account_role (role, created_at);
-ALTER TABLE account_role ENABLE ROW LEVEL SECURITY;
-ALTER TABLE account_role FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS account_role_read ON account_role;
-DROP POLICY IF EXISTS account_role_write ON account_role;
-CREATE POLICY account_role_read ON account_role FOR SELECT USING (true);
-CREATE POLICY account_role_write ON account_role FOR ALL USING (app_account_visible(account_id)) WITH CHECK (app_account_visible(account_id));
-ALTER TABLE account_role DROP CONSTRAINT IF EXISTS account_role_role_check;
+-- The roles table is the organiser and model one (0086); it takes two more roles.
+ALTER TABLE account_role DROP CONSTRAINT account_role_role_check;
 ALTER TABLE account_role ADD CONSTRAINT account_role_role_check CHECK (role IN ('organiser', 'model', 'press', 'buyer'));
 
 -- ── Press ───────────────────────────────────────────────────────────────
