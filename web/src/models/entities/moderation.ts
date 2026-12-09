@@ -134,3 +134,28 @@ export interface BlockedAccount {
   };
   blocked_at: string;
 }
+
+/** An order under dispute as support reads it (GET /moderation/disputes). */
+export interface StaffDispute {
+  order_id: string;
+  order_number: string;
+  customer: string;
+  designer: string;
+  /** Who opened it: customer, designer or system. */
+  disputed_by: string;
+  reason: string;
+  detail: string | null;
+  currency: string;
+  /** The held payment, in minor units. */
+  amount_cents: number;
+  fee_cents: number;
+  payment_state: string;
+  /** A card dispute with the provider: open, won or lost. */
+  chargeback?: "open" | "won" | "lost";
+  opened_at: string;
+  post_caption: string;
+  post_thumb_url: string | null;
+}
+
+/** How support settles a dispute: pay the designer, refund in full, or split. */
+export type DisputeOutcome = "delivered" | "refunded" | "partial_refund";

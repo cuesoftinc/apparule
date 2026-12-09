@@ -53,7 +53,7 @@ export const reviewsRepo = {
 
   /**
    * Uploads review photos and returns their ids in order. Real backend: one
-   * ticket per photo for the order, files to api/uploads, poll until the
+   * ticket for all the photos of the order, files to api/uploads, poll until the
    * gate has stored them. TEST_MODE: the mock's object-storage stand-in.
    */
   uploadPhotos: async (
@@ -61,9 +61,9 @@ export const reviewsRepo = {
     files: File[],
     onSafetyCheckStarting?: () => void,
   ): Promise<string[]> => {
-    const ids: string[] = [];
-    for (const file of files) {
-      if (env.testMode) {
+    if (env.testMode) {
+      const ids: string[] = [];
+      for (const file of files) {
         const form = new FormData();
         form.set("image", file);
         form.set("kind", "post");
@@ -72,28 +72,32 @@ export const reviewsRepo = {
           body: form,
         });
         ids.push(up.id);
-        continue;
       }
-      const batch = await apiFetch<PhotoBatch>(
-        `/v1/requests/${enc(orderId)}/review-photos/tickets`,
-        { method: "POST" },
-      );
-      const upload = batch.upload!;
-      const field = upload.fields[0] ?? "images";
-      await throughColdStart(
-        () => uploadWithTicket(upload, [[field, file]]),
-        onSafetyCheckStarting,
-      );
-      const ready = await pollUntil(
-        () => apiFetch<PhotoBatch>(`/v1/media/batches/${batch.id}`),
-        (b) => b.status === "ready",
-        { intervalMs: 1000, timeoutMs: 60_000 },
-      );
-      if (ready.items.length !== 1) {
-        throw new ApiError("upload_failed", "The photo didn't upload", 503);
-      }
-      ids.push(ready.items[0]!.id);
+      return ids;
     }
-    return ids;
+    // One ticket for all the photos: the API takes a count of 1 to 3.
+    const batch = await apiFetch<PhotoBatch>(
+      `/v1/requests/${enc(orderId)}/review-photos/tickets`,
+      { method: "POST", json: { count: files.length } },
+    );
+    const upload = batch.upload!;
+    const field = upload.fields[0] ?? "images";
+    await throughColdStart(
+      () =>
+        uploadWithTicket(
+          upload,
+          files.map((file) => [field, file]),
+        ),
+      onSafetyCheckStarting,
+    );
+    const ready = await pollUntil(
+      () => apiFetch<PhotoBatch>(`/v1/media/batches/${batch.id}`),
+      (b) => b.status === "ready",
+      { intervalMs: 1000, timeoutMs: 60_000 },
+    );
+    if (ready.items.length !== files.length) {
+      throw new ApiError("upload_failed", "The photos didn't upload", 503);
+    }
+    return ready.items.map((item) => item.id);
   },
 };

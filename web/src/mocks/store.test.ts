@@ -1776,3 +1776,50 @@ describe("payment held until delivery and reviews (R48)", () => {
     expect(page.items.map((r) => r.id)).toEqual(["rev-seed-2"]);
   });
 });
+
+describe("staff settle disputes (R48)", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("lists the disputed orders for staff only", () => {
+    expect(() => store.disputedOrders("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    const list = store.disputedOrders(staff());
+    expect(list.map((d) => d.order_number)).toContain("APR-1018");
+    expect(list[0]?.amount_cents).toBeGreaterThan(0);
+  });
+
+  it("release pays the designer, refund returns it, partial splits it", () => {
+    const id = "req-apr-1018";
+    expect(() => store.resolveDispute(id, "amara.designs", "delivered")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    for (const bad of [0, -5, 3_000_000, 4_000_000]) {
+      expect(() =>
+        store.resolveDispute(id, staff(), "partial_refund", bad),
+      ).toThrow(expect.objectContaining({ code: "validation_failed" }));
+    }
+    expect(() => store.resolveDispute(id, staff(), "delivered", 100)).toThrow(
+      expect.objectContaining({ code: "validation_failed" }),
+    );
+    const done = store.resolveDispute(id, staff(), "partial_refund", 1_000_000);
+    expect(done.status).toBe("delivered");
+    expect(done.payment).toMatchObject({
+      state: "released",
+      refunded_cents: 1_000_000,
+      platform_fee_cents: 200_000,
+    });
+    expect(store.disputedOrders(staff()).map((d) => d.order_id)).not.toContain(
+      id,
+    );
+    expect(() => store.resolveDispute(id, staff(), "refunded")).toThrow(
+      expect.objectContaining({ code: "invalid_transition" }),
+    );
+  });
+
+  it("a full refund marks the payment refunded", () => {
+    const done = store.resolveDispute("req-apr-1018", staff(), "refunded");
+    expect(done.status).toBe("refunded");
+    expect(done.payment?.state).toBe("refunded");
+  });
+});

@@ -32,6 +32,7 @@ import type {
   Review,
   ReviewPage,
   ReviewStatus,
+  StaffDispute,
   ThreadMessage,
   UserSummary,
 } from "@/models";
@@ -2414,7 +2415,7 @@ export class MockStore {
   private transition(
     order: CommissionRequest,
     to: OrderStatus,
-    actor: "customer" | "designer" | "system",
+    actor: "customer" | "designer" | "system" | "moderator",
   ): void {
     if (!canTransition(order.status, to)) {
       throw new MockApiError(
@@ -3232,6 +3233,109 @@ export class MockStore {
       throw new MockApiError("forbidden", "Only the owner can see this", 403);
     }
     return deepClone(row.review);
+  }
+
+  /** Staff: orders under dispute with the payment held on each. */
+  disputedOrders(moderatorUsername: string): StaffDispute[] {
+    this.requireStaff(moderatorUsername);
+    return this.orders
+      .filter((o) => o.status === "disputed")
+      .map((o) => ({
+        order_id: o.id,
+        order_number: o.order_number,
+        customer: o.customer.username,
+        designer: o.designer.username,
+        disputed_by:
+          o.events.filter((e) => e.kind === "disputed").at(-1)?.actor ??
+          "customer",
+        reason: o.dispute?.reason ?? "other",
+        detail: o.dispute?.detail ?? null,
+        currency: o.currency,
+        amount_cents: o.payment?.amount_cents ?? 0,
+        fee_cents: o.payment?.platform_fee_cents ?? 0,
+        payment_state: o.payment?.state ?? "",
+        opened_at:
+          o.events.filter((e) => e.kind === "disputed").at(-1)?.created_at ??
+          o.created_at,
+        post_caption: o.post.caption,
+        post_thumb_url: o.post.thumb_url,
+      }));
+  }
+
+  /**
+   * Staff settle a dispute: release pays the designer, refunded gives the
+   * shopper everything back, partial_refund gives back part and releases the
+   * rest less the 10% fee on the rest.
+   */
+  resolveDispute(
+    orderId: string,
+    moderatorUsername: string,
+    outcome: string,
+    refundCents?: number,
+  ) {
+    this.requireStaff(moderatorUsername);
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) throw new MockApiError("not_found", "Order not found", 404);
+    if (order.status !== "disputed") {
+      throw new MockApiError(
+        "invalid_transition",
+        "Only a disputed order can be resolved",
+        409,
+      );
+    }
+    if (!["delivered", "refunded", "partial_refund"].includes(outcome)) {
+      throw new MockApiError(
+        "validation_failed",
+        "outcome must be delivered, refunded or partial_refund",
+        422,
+      );
+    }
+    if ((outcome === "partial_refund") !== (refundCents !== undefined)) {
+      throw new MockApiError(
+        "validation_failed",
+        "refund_cents goes with partial_refund and nothing else",
+        422,
+      );
+    }
+    const payment = order.payment;
+    if (outcome === "partial_refund") {
+      if (
+        !payment ||
+        payment.state !== "held" ||
+        !Number.isInteger(refundCents) ||
+        refundCents! <= 0 ||
+        refundCents! >= payment.amount_cents
+      ) {
+        throw new MockApiError(
+          "validation_failed",
+          "refund_cents must be more than 0 and less than the payment",
+          422,
+        );
+      }
+      const rest = payment.amount_cents - refundCents!;
+      payment.refunded_cents = refundCents;
+      payment.platform_fee_cents = Math.round(rest * 0.1);
+      payment.state = "released";
+      order.refund_cents = refundCents;
+      this.transition(order, "delivered", "moderator");
+    } else if (outcome === "delivered") {
+      if (payment) payment.state = "released";
+      this.transition(order, "delivered", "moderator");
+    } else {
+      if (payment) payment.state = "refunded";
+      this.transition(order, "refunded", "moderator");
+    }
+    for (const to of [order.customer.id, order.designer.id]) {
+      this.notify({
+        account_id: to,
+        kind: "status_change",
+        payload_ref: order.id,
+        text: `The dispute on order #${order.order_number} was resolved`,
+        actor: { username: "support", avatar_url: null },
+        thumb_url: order.post.thumb_url,
+      });
+    }
+    return deepClone(order);
   }
 
   moderationQueue(moderatorUsername: string): Report[] {
