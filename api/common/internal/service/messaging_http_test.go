@@ -1051,8 +1051,8 @@ func TestImagesGoThroughTheAttachmentGate(t *testing.T) {
 	if status != 201 || str(batch, "kind") != "attachment" || batch["upload"] == nil {
 		t.Fatalf("ticket: %d %v", status, batch)
 	}
-	if status, _ := c.do(t, amara, "POST", "/conversations/"+conv+"/attachments/tickets", map[string]any{"count": 2}); status != 422 {
-		t.Fatalf("two images: %d", status)
+	if status, _ := c.do(t, amara, "POST", "/conversations/"+conv+"/attachments/tickets", map[string]any{"count": 11}); status != 422 {
+		t.Fatalf("eleven images: %d", status)
 	}
 	key := "apparule/test/tmp/attachment/b/0.jpg"
 	c.store.objects[key] = []byte("img")

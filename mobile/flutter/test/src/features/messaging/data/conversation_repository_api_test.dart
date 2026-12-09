@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/features/messaging/data/conversation_json.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:dio/dio.dart';
@@ -310,6 +311,38 @@ void main() {
     expect(sent.body, contains('"kind":"text"'));
     expect(sent.body, contains('"body":"Sent text"'));
   });
+
+  test(
+    'a reply names the message it answers and reads back its quote',
+    () async {
+      await repo.send('c1', 'Sent text', replyToId: 'm3');
+      expect(rig.requests.last.body, contains('"reply_to_id":"m3"'));
+
+      final photo = messageFromJson(<String, dynamic>{
+        ..._message('m5', 'obi', 'the fabric', kind: 'image'),
+        'attachments': <Object?>[
+          <String, Object?>{'id': 'a1', 'url': 'https://cdn.example.com/1.jpg'},
+          <String, Object?>{'id': 'a2', 'url': 'https://cdn.example.com/2.jpg'},
+        ],
+        'reply_to': <String, Object?>{
+          'id': 'm3',
+          'kind': 'text',
+          'preview': 'Lunch after?',
+          'deleted': false,
+          'sender': _account('viewer'),
+        },
+      }, viewerId: 'id-viewer');
+      expect(photo.kind, MessageKind.photo);
+      expect(photo.photos, <String>[
+        'https://cdn.example.com/1.jpg',
+        'https://cdn.example.com/2.jpg',
+      ]);
+      expect(photo.text, 'the fabric');
+      expect(photo.quote?.id, 'm3');
+      expect(photo.quote?.preview, 'Lunch after?');
+      expect(photo.quote?.author, 'Viewer Person');
+    },
+  );
 
   test('a messaging refusal is thrown, not hidden as a failed row', () async {
     await expectLater(repo.send('c1', 'boom'), throwsA(isA<ApiFailure>()));

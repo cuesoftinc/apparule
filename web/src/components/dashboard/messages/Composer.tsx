@@ -6,11 +6,17 @@
 // this group"). A reply in progress shows above the field.
 import clsx from "clsx";
 import { Camera, Send, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MAX_MESSAGE_PHOTOS } from "@/models";
+
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
 export interface ComposerProps {
-  onSend: (text: string) => void;
-  onPhoto: () => void;
+  /** Text and the photos chosen with it; either may be empty, not both. */
+  onSend: (text: string, photos: File[]) => void;
+  /** A chosen file the chat cannot send, with the reason. */
+  onPhotoRejected?: (reason: string) => void;
   /** The chat is closed: the field is drawn disabled with this line. */
   lockedReason?: string;
   replyingTo?: { name: string; preview: string } | null;
@@ -20,20 +26,70 @@ export interface ComposerProps {
 
 export function Composer({
   onSend,
-  onPhoto,
+  onPhotoRejected,
   lockedReason,
   replyingTo,
   onCancelReply,
   autoFocus = false,
 }: ComposerProps) {
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const picker = useRef<HTMLInputElement | null>(null);
   const locked = lockedReason !== undefined;
-  const ready = text.trim().length > 0 && !locked;
+  const ready = (text.trim().length > 0 || photos.length > 0) && !locked;
+
+  useEffect(
+    () => () => photos.forEach((p) => p.url && URL.revokeObjectURL(p.url)),
+    // The previews are released when the composer goes; each removal frees its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const choose = (files: FileList | null) => {
+    if (!files) return;
+    const next = [...photos];
+    for (const file of Array.from(files)) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        onPhotoRejected?.("Photos must be JPEG, PNG or WebP.");
+        continue;
+      }
+      if (file.size > PHOTO_MAX_BYTES) {
+        onPhotoRejected?.("Photos must be 10 MB or smaller.");
+        continue;
+      }
+      if (next.length >= MAX_MESSAGE_PHOTOS) {
+        onPhotoRejected?.(
+          `You can send up to ${MAX_MESSAGE_PHOTOS} photos in one message.`,
+        );
+        break;
+      }
+      next.push({
+        file,
+        url:
+          typeof URL.createObjectURL === "function"
+            ? URL.createObjectURL(file)
+            : "",
+      });
+    }
+    setPhotos(next);
+    if (picker.current) picker.current.value = "";
+  };
+
+  const removePhoto = (index: number) => {
+    const gone = photos[index];
+    if (gone?.url) URL.revokeObjectURL(gone.url);
+    setPhotos(photos.filter((_, i) => i !== index));
+  };
 
   const submit = () => {
     if (!ready) return;
-    onSend(text);
+    onSend(
+      text,
+      photos.map((p) => p.file),
+    );
+    // The chat now owns the files and their previews.
     setText("");
+    setPhotos([]);
   };
 
   return (
@@ -61,6 +117,41 @@ export function Composer({
           </button>
         </div>
       ) : null}
+      {photos.length > 0 ? (
+        <ul
+          data-testid="staged-photos"
+          aria-label="Photos to send"
+          className="mb-2 flex gap-2 overflow-x-auto"
+        >
+          {photos.map((p, i) => (
+            <li key={`${p.file.name}-${i}`} className="relative shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
+              <img
+                src={p.url}
+                alt={`Photo ${i + 1} to send`}
+                className="size-16 rounded-card bg-raised object-cover"
+              />
+              <button
+                type="button"
+                aria-label={`Remove photo ${i + 1}`}
+                onClick={() => removePhoto(i)}
+                className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
+              >
+                <X size={14} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={PHOTO_TYPES.join(",")}
+        aria-label="Choose photos"
+        hidden
+        onChange={(e) => choose(e.target.files)}
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -75,7 +166,7 @@ export function Composer({
         <button
           type="button"
           aria-label="Add a photo"
-          onClick={onPhoto}
+          onClick={() => picker.current?.click()}
           disabled={locked}
           className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent-tint text-accent transition-colors duration-120 ease-standard enabled:hover:bg-hover enabled:active:bg-pressed disabled:cursor-not-allowed motion-reduce:transition-none"
         >

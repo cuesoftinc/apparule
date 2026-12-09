@@ -307,6 +307,7 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 		name, sql string
 		args      []any
 	}{
+		{"message photos", `DELETE FROM message_attachment WHERE message_id IN (SELECT id FROM message WHERE sender_id = $1::uuid)`, []any{id}},
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		// Reports others made about it are marked before what they name goes; ScrubErasedReports

@@ -265,6 +265,25 @@ export function ReelPlayer({
   const caption = truncateCaption(reel.caption ?? "");
   const designer = reel.designer;
 
+  const soundToggle = (
+    <button
+      type="button"
+      aria-label={muted ? "Sound off" : "Sound on"}
+      aria-pressed={!muted}
+      onClick={onToggleMuted}
+      className={clsx(
+        "grid size-11 place-items-center rounded-pill text-on-media",
+        rail ? "relative" : "absolute right-1 top-[40%]",
+        "transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none",
+        "after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors after:duration-150 hover:after:bg-immersive/80",
+      )}
+    >
+      <span className="relative z-10">
+        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </span>
+    </button>
+  );
+
   return (
     <div
       data-testid="reel-player"
@@ -383,25 +402,19 @@ export function ReelPlayer({
 
       {header}
 
-      <button
-        type="button"
-        aria-label={muted ? "Sound off" : "Sound on"}
-        aria-pressed={!muted}
-        onClick={onToggleMuted}
-        className={clsx(
-          "absolute right-1 top-[40%] grid size-11 place-items-center rounded-pill text-on-media",
-          "transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none",
-          "after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors after:duration-150 hover:after:bg-immersive/80",
-        )}
-      >
-        <span className="relative z-10">
-          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-        </span>
-      </button>
-
       {rail ? (
-        <div className="absolute bottom-[112px] right-2">{rail}</div>
-      ) : null}
+        // The Sound Toggle rides above the rail, so it can never sit over a
+        // count at any width or height.
+        <div
+          data-testid="reel-rail"
+          className="absolute bottom-[112px] right-2 flex flex-col items-center gap-3"
+        >
+          {soundToggle}
+          {rail}
+        </div>
+      ) : (
+        soundToggle
+      )}
 
       <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (

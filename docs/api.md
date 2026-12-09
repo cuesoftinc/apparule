@@ -197,13 +197,13 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `GET /conversations/{id}` | members, title, mute state, `request {from, state}` when the caller is the recipient of a request |
 | `PATCH /conversations/{id}` | `{title?, muted_until?}` (title: group owner) |
 | `GET /conversations/{id}/messages?before=\|after=&limit` | `before` pages older (newest first), `after` catches up (oldest first); default 50, max 100 |
-| `POST /conversations/{id}/messages` | `{kind, body?, media_id?, shared_ref?, reply_to_id?}`; `Idempotency-Key` is the client's message id: the same key and payload returns the same message; `409 messaging_unavailable` · `409 request_pending` · `413`/`422` from the gate for an image; `429 rate_limited` |
+| `POST /conversations/{id}/messages` | `{kind, body?, media_id? or media_ids? (up to 10 photos), shared_ref?, reply_to_id?}`; the message carries `attachments [{id, url}]` and, for a reply, `reply_to {id, sender, kind, preview, deleted}`; `Idempotency-Key` is the client's message id: the same key and payload returns the same message; `409 messaging_unavailable` · `409 request_pending` · `413`/`422` from the gate for an image; `429 rate_limited` |
 | `DELETE /conversations/{id}/messages/{message_id}` | sender: delete for everyone (tombstone); `204` |
 | `PUT /conversations/{id}/messages/{message_id}/reaction` · `DELETE …/reaction` **[Built 2026-12-06]** | one reaction per member on a message: `{emoji}` is one of `❤️ 😂 😮 😍 👏 🔥 😢 🙌` (`422` otherwise), `204`; a message carries `reactions [{emoji, count}]` and the reader's own `my_reaction`; `404` for a stranger, a deleted message or a system line |
 | `POST /conversations/{id}/read` | `{message_id}`: the read marker, monotonic |
 | `POST /conversations/{id}/accept` · `POST /conversations/{id}/decline` | recipient of a request: accept moves it to Primary; decline hides it and mutes that sender for 30 days |
 | `POST /conversations/{id}/members` · `DELETE /conversations/{id}/members/{account}` | group: the owner adds (`409 messaging_unavailable` per rule) or removes; any member may remove themself (leave) |
-| `POST /conversations/{id}/attachments/tickets` | `{count: 1}` → a ticket for one image through the `attachment` gate kind; the message then carries `media_id` |
+| `POST /conversations/{id}/attachments/tickets` | `{count: 1..10}` → a ticket for that many images through the `attachment` gate kind; the message then carries `media_ids` |
 | `GET /blocks?cursor` | the caller's blocked accounts **[Built 2026-12-05]** ( `POST/DELETE /blocks/{account}` exist); owned by the safety and feed glue domain |
 
 Dated defaults of the build (5 Dec 2026), each changed by saying so:
