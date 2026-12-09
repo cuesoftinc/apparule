@@ -42,6 +42,9 @@ import 'package:apparule/src/features/measurements/data/measurement_repository_f
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_api.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository_api.dart';
+import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
@@ -193,6 +196,7 @@ List<Override> fakeRepositoryOverrides({
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   RolesRepository? rolesRepository,
+  ModelsRepository? modelsRepository,
   EarningsRepository? earningsRepository,
   StoryRepository? storyRepository,
   ReelRepository? reelRepository,
@@ -311,6 +315,17 @@ List<Override> fakeRepositoryOverrides({
         (apiAuth
             ? RolesRepositoryApi(dio: ref.watch(apiClientProvider))
             : RolesRepositoryFake()),
+  ),
+  modelsRepositoryProvider.overrideWith(
+    (ref) =>
+        modelsRepository ??
+        (apiSocial
+            ? ModelsRepositoryApi(dio: _socialDio(ref))
+            : ModelsRepositoryFake(
+                viewer: ref.watch(viewerPersonaProvider).username,
+                viewerName: ref.watch(viewerPersonaProvider).person.displayName,
+                canBook: () => ref.read(viewerPersonaProvider).isDesigner,
+              )),
   ),
   earningsRepositoryProvider.overrideWith(
     (ref) =>
