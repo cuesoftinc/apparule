@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
@@ -578,6 +579,7 @@ Future<void> _shareMeasurements(
   if (format == null || !context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);
+  final origin = shareOrigin(context);
   final copied = l10n.vaultShareCopied;
   final repository = ref.read(measurementRepositoryProvider);
   final dateStr = newest.createdAt.toIso8601String().split('T').first;
@@ -586,7 +588,9 @@ Future<void> _shareMeasurements(
     case _ShareFormat.text:
       final text = measurementsShareText(latestValues);
       try {
-        await SharePlus.instance.share(ShareParams(text: text));
+        await SharePlus.instance.share(
+          ShareParams(text: text, sharePositionOrigin: origin),
+        );
       } on Object {
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
@@ -606,6 +610,7 @@ Future<void> _shareMeasurements(
           ShareParams(
             files: <XFile>[file],
             fileNameOverrides: <String>[fileName],
+            sharePositionOrigin: origin,
           ),
         );
       } on Object {
@@ -628,6 +633,7 @@ Future<void> _shareMeasurements(
           ShareParams(
             files: <XFile>[file],
             fileNameOverrides: <String>[fileName],
+            sharePositionOrigin: origin,
           ),
         );
       } on Object {
@@ -791,6 +797,7 @@ Future<void> _export(
   _ExportFormat format,
 ) async {
   final l10n = context.l10n;
+  final origin = shareOrigin(context);
   final repository = ref.read(measurementRepositoryProvider);
   await runAction(context, () async {
     final dateStr = session.createdAt.toIso8601String().split('T').first;
@@ -819,6 +826,7 @@ Future<void> _export(
         ShareParams(
           files: <XFile>[file],
           fileNameOverrides: <String>[fileName],
+          sharePositionOrigin: origin,
         ),
       );
     } on Object {

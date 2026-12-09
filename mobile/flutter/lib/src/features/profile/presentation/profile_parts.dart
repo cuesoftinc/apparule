@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -50,15 +51,9 @@ class ProfileTabsSkeleton extends StatelessWidget {
       height: 48,
       child: Row(
         children: <Widget>[
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
-          Expanded(
-            child: Center(child: Skeleton.block(width: 64, height: 14)),
-          ),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
+          Expanded(child: Center(child: Skeleton.block(width: 64, height: 14))),
         ],
       ),
     ),
@@ -123,8 +118,11 @@ String profileLink(String username) =>
 /// Share Profile: the system share sheet, the link copied when none opens.
 Future<void> shareProfile(BuildContext context, String username) async {
   final link = profileLink(username);
+  final origin = shareOrigin(context);
   try {
-    await SharePlus.instance.share(ShareParams(text: link));
+    await SharePlus.instance.share(
+      ShareParams(text: link, sharePositionOrigin: origin),
+    );
   } on Object {
     await Clipboard.setData(ClipboardData(text: link));
   }
