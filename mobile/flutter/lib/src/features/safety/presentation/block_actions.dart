@@ -80,6 +80,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(exploreViewModelProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)
+      ..invalidate(reelByIdProvider)
       ..invalidate(reelDesignerProvider)
       ..invalidate(postDetailViewModelProvider)
       ..invalidate(commentsViewModelProvider)
