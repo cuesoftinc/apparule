@@ -5,6 +5,7 @@ export * from "./entities/post";
 export * from "./entities/measurement";
 export * from "./entities/client-book";
 export * from "./entities/order";
+export * from "./entities/review";
 export * from "./entities/notification";
 export * from "./entities/moderation";
 export * from "./entities/profile";

@@ -27,6 +27,8 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
+import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -182,6 +184,13 @@ class _PostDetailBody extends ConsumerWidget {
                   unawaited(RequestRoute(postId: post.id).push<void>(context)),
             ),
             onAuthorBlocked: () => leaveScreen(context),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: ReviewsEntry(
+              scope: LookReviews(post.id),
+              designerName: post.designer.username,
+            ),
           ),
         ],
       ),

@@ -261,6 +261,7 @@ class EarningsRepositoryApi implements EarningsRepository {
     return Earnings(
       availableCents: (json['balance_cents'] as num).toInt(),
       pendingCents: (json['pending_cents'] as num).toInt(),
+      frozenCents: (json['frozen_cents'] as num?)?.toInt() ?? 0,
       currency: json['currency'] as String? ?? '',
       transactions: <EarningsEntry>[
         for (final entry
@@ -271,6 +272,8 @@ class EarningsRepositoryApi implements EarningsRepository {
             kind: switch (entry['kind'] as String) {
               'payout' => EarningsEntryKind.payout,
               'escrow_held' => EarningsEntryKind.escrowHeld,
+              'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+              'refund' => EarningsEntryKind.refund,
               _ => EarningsEntryKind.feeLine,
             },
             amountCents: (entry['amount_cents'] as num).toInt(),
@@ -278,7 +281,13 @@ class EarningsRepositoryApi implements EarningsRepository {
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),
-            held: entry['kind'] == 'escrow_held',
+            held:
+                entry['kind'] == 'escrow_held' ||
+                entry['kind'] == 'escrow_frozen',
+            releaseAt: switch (entry['release_at']) {
+              final String at => DateTime.parse(at),
+              _ => null,
+            },
           ),
       ],
     );

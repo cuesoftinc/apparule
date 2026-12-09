@@ -1665,7 +1665,12 @@
     "description": "The C13 KYC-lapse banner (canvas 205:6614 verbatim): posts stop accepting requests, payouts queue until re-verification."
   },
   "kycLapsedReverify": "Re-Verify",
-  "earningsExplainer": "Balance is released payouts. Pending is escrow held on open orders — it releases when delivery is confirmed.",
+  "earningsExplainer": "Available is released payouts. Pending is held until the shopper receives the order — it releases when they confirm, or 14 days after shipping.",
+  "earningsFrozenNote": "{amount} is frozen while support settles a dispute.",
+  "@earningsFrozenNote": {
+    "description": "Under the earnings cards while money is held on a disputed order.",
+    "placeholders": { "amount": { "type": "String" } }
+  },
   "@earningsExplainer": {
     "description": "Web EarningsView explainer, verbatim."
   },
@@ -2859,11 +2864,11 @@
   "padNoticePaidTitle": "Payment received",
   "padNoticeInProgressTitle": "In progress",
   "padNoticeShippedTitle": "On its way",
-  "padNoticeShippedBody": "Confirm delivery once it arrives.",
+  "padNoticeShippedBody": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
   "padNoticeDeliveredTitle": "Delivered",
   "padNoticeDeliveredBody": "Your outfit has arrived. Thank you for confirming.",
   "padNoticeDisputedTitle": "Dispute open",
-  "padNoticeDisputedBody": "Our team is reviewing it and will message you.",
+  "padNoticeDisputedBody": "Our team is reviewing it and will message you. The payment stays held until they decide.",
   "padNoticeRefundedTitle": "Refund issued",
   "padNoticeRefundedBody": "Your payment was returned to you.",
   "padNoticeCancelledTitle": "Request cancelled",
@@ -2874,10 +2879,10 @@
   "padNoticeDQuotedTitle": "Quote sent",
   "padNoticeDQuotedBody": "Waiting for the customer to pay.",
   "padNoticeDPaidTitle": "Payment held",
-  "padNoticeDPaidBody": "Start work when you are ready.",
+  "padNoticeDPaidBody": "The payment is held until delivery. Start work when you are ready.",
   "padNoticeDInProgressTitle": "In progress",
   "padNoticeDInProgressBody": "Mark it shipped when it is on its way.",
-  "padNoticeDShippedBody": "The customer will confirm delivery.",
+  "padNoticeDShippedBody": "The customer will confirm delivery. The held payment releases then, or 14 days after shipping.",
   "padNoticeDDeliveredBody": "Your payout has been released.",
   "padNoticeDDeclinedBody": "You declined this request.",
   "padMessageDesigner": "Message Designer",
@@ -2926,7 +2931,7 @@
       }
     }
   },
-  "padNoticePaidBody": "{name} will start your outfit soon.",
+  "padNoticePaidBody": "Your payment is held until you receive your order. {name} will start your outfit soon.",
   "@padNoticePaidBody": {
     "placeholders": {
       "name": {
@@ -2934,7 +2939,7 @@
       }
     }
   },
-  "padNoticeInProgressBody": "{name} is making your outfit.",
+  "padNoticeInProgressBody": "Your payment is held until you receive your order. {name} is making your outfit.",
   "@padNoticeInProgressBody": {
     "placeholders": {
       "name": {
@@ -3325,6 +3330,48 @@
   "reportNounConversation": "conversation",
   "reportSheetTitleAd": "Report Ad",
   "reportNounAd": "ad",
+  "reportSheetTitleReview": "Report Review",
+  "reportNounReview": "review",
+  "reviewsTitle": "Reviews",
+  "reviewsCount": "{count, plural, =0{No Reviews Yet} =1{1 Review} other{{count} Reviews}}",
+  "@reviewsCount": {"description": "The reviews row on a profile or a look, and the summary under the average.", "placeholders": {"count": {"type": "int"}}},
+  "reviewsEmpty": "No reviews yet. They appear after an order is delivered.",
+  "reviewsLoadFailed": "Couldn’t load reviews",
+  "reviewsRetry": "Try Again",
+  "reviewByYou": "You",
+  "reviewReplyFrom": "Reply from {name}",
+  "@reviewReplyFrom": {"placeholders": {"name": {"type": "String"}}},
+  "reviewReply": "Reply",
+  "reviewReport": "Report",
+  "reviewPhotoLabel": "Photo from the review",
+  "reviewStarsLabel": "{rating} out of 5 stars",
+  "@reviewStarsLabel": {"placeholders": {"rating": {"type": "int"}}},
+  "reviewRateOrder": "Rate This Order",
+  "reviewYourReview": "Your Review",
+  "reviewFormIntro": "How was your order from {name}? You can review it once.",
+  "@reviewFormIntro": {"placeholders": {"name": {"type": "String"}}},
+  "reviewStarPrompt": "Tap a star to rate",
+  "reviewStarWord1": "Poor",
+  "reviewStarWord2": "Fair",
+  "reviewStarWord3": "Good",
+  "reviewStarWord4": "Very Good",
+  "reviewStarWord5": "Excellent",
+  "reviewTextLabel": "Your review",
+  "reviewTextHint": "Tell others about the fit, the fabric and the finish",
+  "reviewPhotos": "Photos (optional, up to {count})",
+  "@reviewPhotos": {"placeholders": {"count": {"type": "int"}}},
+  "reviewAddPhoto": "Add a photo",
+  "reviewRemovePhoto": "Remove photo",
+  "reviewSend": "Send Review",
+  "reviewSendFailed": "Couldn’t send your review — try again.",
+  "reviewThanks": "Thanks for your review.",
+  "reviewReplyTitle": "Reply to Review",
+  "reviewReplyIntro": "You can reply once, and it shows under the review.",
+  "reviewReplyLabel": "Your reply",
+  "reviewReplyHint": "Thank them or answer what they said",
+  "reviewReplySend": "Send Reply",
+  "reviewReplyFailed": "Couldn’t send the reply — try again.",
+  "reviewRating": "Rating",
   "reportSheetIntro": "Why are you reporting this {noun}? Your report is private.",
   "@reportSheetIntro": {"description": "Report Sheet lead line (Figma 530:16120).", "placeholders": {"noun": {"type": "String"}}},
   "reportReasonNotFashion": "Not fashion",

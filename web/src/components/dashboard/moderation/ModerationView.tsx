@@ -144,6 +144,12 @@ export function ModerationView() {
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           Open reports first, then the audit trail.
         </p>
+        <Link
+          href="/dashboard/admin/disputes"
+          className="mx-4 w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline md:mx-0 md:mt-1"
+        >
+          Disputes
+        </Link>
         {ready ? (
           <PageToolbar label="Report lists">
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />

@@ -137,6 +137,8 @@ function actionsFor(report: Report): {
       return { hide: "Hide Story", hideAction: "hide_story" };
     case "event":
       return { hide: "Hide Event", hideAction: "hide_event" };
+    case "review":
+      return { hide: "Hide Review", hideAction: "hide_review" };
     case "live":
       return isLiveComment(report)
         ? { hide: "Hide Comment", hideAction: "hide_post" }
