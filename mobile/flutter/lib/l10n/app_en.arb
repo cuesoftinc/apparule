@@ -3513,6 +3513,20 @@
   "attendeesDesigner": "Designer",
   "attendeesShopper": "Shopper",
   "liveViewerReplay": "Replay",
+  "goLiveAccess": "Who Can Watch",
+  "goLiveAccessFree": "Free",
+  "goLiveAccessTicketed": "Ticketed · {event}",
+  "@goLiveAccessTicketed": {
+    "placeholders": {"event": {"type": "String"}}
+  },
+  "goLiveNoTiers": "Add a ticket tier to the event before going live ticketed.",
+  "goLiveNoTiersYet": "This event sells no tickets yet. Add a tier to go live ticketed.",
+  "goLiveAddTiers": "Add Ticket Tiers",
+  "goLiveEditTiers": "Edit Ticket Tiers",
+  "goLiveTierLine": "{name} · {price} · {left} left",
+  "@goLiveTierLine": {
+    "placeholders": {"name": {"type": "String"}, "price": {"type": "String"}, "left": {"type": "int"}}
+  },
   "liveLooksLabel": "Looks on this runway",
   "liveLookNow": "On now · {look}",
   "@liveLookNow": {

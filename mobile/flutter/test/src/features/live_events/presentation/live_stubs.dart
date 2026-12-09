@@ -107,6 +107,7 @@ class StubLive implements LiveRepository {
   Error? summaryError;
   final List<String> calls = <String>[];
   String? pinnedLook;
+  String? lastEventId;
   bool? commentsAllowed;
 
   @override
@@ -142,11 +143,13 @@ class StubLive implements LiveRepository {
 
   @override
   Future<LiveStream> goLive({
+    String? eventId,
     required String title,
     String? lookPostId,
     bool allowComments = true,
   }) async {
     calls.add('goLive $title');
+    lastEventId = eventId;
     pinnedLook = lookPostId;
     commentsAllowed = allowComments;
     if (goLiveError != null) throw goLiveError!;

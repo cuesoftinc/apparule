@@ -19,6 +19,7 @@ import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Button } from "@/components/ui/Button";
 import { useHighlights, useHostRunway } from "@/controllers/use-live-scale";
 import { formatMoney } from "@/lib/format";
+import { WEB_TRY_ON_ROUTE, tryOnHref } from "@/lib/try-on-link";
 import type { LiveLoad, LiveLook } from "@/models/entities/live";
 import { StatePage } from "./live-page";
 
@@ -126,6 +127,14 @@ export function LookCard({
         </button>
       </div>
       <div className="flex gap-2">
+        {WEB_TRY_ON_ROUTE && look.try_on_ready ? (
+          <Link
+            href={tryOnHref(look.post_id)}
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-card border border-on-media-soft text-[15px] font-semibold transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+          >
+            Try On
+          </Link>
+        ) : null}
         {look.orderable ? (
           <Link
             href={`/p/${look.post_id}`}

@@ -442,6 +442,9 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       banner: banner == null
           ? null
           : StreamStatusBanner(kind: banner.$1, label: banner.$2),
+      above: _live && stream != null
+          ? HostRunwayControls(streamId: stream.id, startedAt: stream.startsAt)
+          : null,
       foot: BroadcastControlBar(
         microphoneOn: _microphone,
         cameraOn: _camera,

@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
@@ -751,6 +752,88 @@ void main() {
       );
     });
 
+    testWidgets(
+      'a host picks a ticketed show, sees its tiers, and goes live ticketed',
+      (
+        tester,
+      ) async {
+        final live = StubLive();
+        final scale = LiveScaleRepositoryFake();
+        final hosted = event('e1', isHost: true);
+        await _pump(
+          tester,
+          const GoLiveScreen(),
+          live: live,
+          scale: scale,
+          overrides: <Override>[
+            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            ticketTiersProvider('e1').overrideWith(
+              (ref) async => const <TicketTier>[
+                TicketTier(
+                  id: 't1',
+                  eventId: 'e1',
+                  name: 'General',
+                  priceMinor: 500000,
+                  currency: 'NGN',
+                  quantity: 100,
+                  sold: 10,
+                ),
+              ],
+            ),
+          ],
+        );
+        expect(find.text('Free'), findsWidgets);
+        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ticketed · Night Market e1'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('go-live-tiers')), findsOneWidget);
+        expect(find.textContaining('General'), findsOneWidget);
+        expect(find.text('Edit Ticket Tiers'), findsOneWidget);
+        await tester.enterText(
+          find.byType(EditableText).first,
+          'Opening Night',
+        );
+        await tester.tap(find.text('Go Live').last);
+        await tester.pumpAndSettle();
+        expect(live.lastEventId, 'e1');
+        expect(scale.access, LiveAccess.ticketed);
+        expect(find.text('BROADCAST new'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a show that can not be ticketed is closed and says why', (
+      tester,
+    ) async {
+      final live = StubLive();
+      final hosted = event('e1', isHost: true);
+      await _pump(
+        tester,
+        const GoLiveScreen(),
+        live: live,
+        scale: _RefusingScale(),
+        overrides: <Override>[
+          myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+          ticketTiersProvider('e1').overrideWith((ref) async => <TicketTier>[]),
+        ],
+      );
+      await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ticketed · Night Market e1'), findsOneWidget);
+      await tester.tap(find.text('Ticketed · Night Market e1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Ticket Tiers'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText).first, 'Opening Night');
+      await tester.tap(find.text('Go Live').last);
+      await tester.pumpAndSettle();
+      expect(live.calls, contains('end new'));
+      expect(live.calls.where((c) => c.startsWith('ingest')), isEmpty);
+      expect(
+        find.text('Add a ticket tier to the event before going live ticketed.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a pinned look and the chat switch go to the engine', (
       tester,
     ) async {
@@ -960,4 +1043,10 @@ void main() {
       expect(find.text('Couldn’t load your summary'), findsOneWidget);
     });
   });
+}
+
+class _RefusingScale extends LiveScaleRepositoryFake {
+  @override
+  Future<void> setAccess(String streamId, LiveAccess value) async =>
+      throw ApiFailure('no tiers', status: 409, code: 'no_ticket_tiers');
 }

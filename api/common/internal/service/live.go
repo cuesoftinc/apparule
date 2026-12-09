@@ -963,7 +963,7 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		case row.ReplayPostID != nil:
 			postID = *row.ReplayPostID
 			return nil
-		case row.Status == "cut" || row.RecordingKey == nil || row.HostDesignerID == "":
+		case row.Status == "cut" || row.RecordingKey == nil:
 			return conflict("recording_unavailable", "This recording isn't available")
 		}
 		if caption == "" {
@@ -975,7 +975,11 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 		} else if row.StartedAt != nil && row.EndedAt != nil {
 			dur = max(1000, int(row.EndedAt.Sub(*row.StartedAt).Milliseconds()))
 		}
-		post, job, requestID, err := repository.LiveInsertReplayPost(ctx, tx, repository.NewReplay{DesignerID: row.HostDesignerID, Caption: caption, DurationMS: dur},
+		author, err := s.creatorOf(ctx, tx, row)
+		if err != nil {
+			return err
+		}
+		post, job, requestID, err := repository.LiveInsertReplayPost(ctx, tx, repository.NewReplay{DesignerID: author, Caption: caption, DurationMS: dur},
 			p.AccountID, *row.RecordingKey)
 		if err != nil {
 			return err

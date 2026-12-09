@@ -21,10 +21,36 @@ func (h holders) Holds(_ context.Context, _ pgx.Tx, accountID, _ string) (bool, 
 	return h[accountID], nil
 }
 
+// addTier gives the event one ticket tier.
+func (s *socialEnv) addTier(t *testing.T, event string) string {
+	t.Helper()
+	var id string
+	s.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO event_ticket_tier (event_id, name, price_minor, currency, quantity) VALUES ($1, 'General', 5000, 'NGN', 100) RETURNING id`, event).Scan(&id)
+	})
+	return id
+}
+
+// giveTicket is a paid ticket to the event for the buyer.
+func (s *socialEnv) giveTicket(t *testing.T, event, tier string, buyer *service.Principal) {
+	t.Helper()
+	ref := "ref-" + buyer.AccountID
+	s.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var order string
+		if err := tx.QueryRow(ctx, `INSERT INTO ticket_order (event_id, tier_id, buyer_id, quantity, amount_minor, currency, status, reference, provider)
+			VALUES ($1, $2, $3, 1, 5000, 'NGN', 'paid', $4, 'free') RETURNING id`, event, tier, buyer.AccountID, ref).Scan(&order); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO ticket (order_id, event_id, buyer_id, code) VALUES ($1, $2, $3, $4)`, order, event, buyer.AccountID, "code-"+ref)
+		return err
+	})
+}
+
 // ticketedLive is a live stream of a published event, set to ticketed access.
 func ticketedLive(t *testing.T, e *socialEnv, host *service.Principal) (stream, event string) {
 	t.Helper()
 	event = e.publishedEvent(t, host, e.clock.now().Add(48*time.Hour), nil)
+	e.addTier(t, event)
 	stream = e.newLive(t, host, "Opening Night", map[string]any{"event_id": event})
 	if r := e.call(t, host, "PATCH", "/live/"+stream+"/settings", map[string]any{"access": "ticketed"}); r.Status != 200 || r.json(t)["access"] != "ticketed" {
 		t.Fatalf("ticketed: %d %s", r.Status, r.Body)
@@ -86,20 +112,22 @@ func TestTicketGateReadsTheTicketTable(t *testing.T) {
 	fan := e.shopper(t, "fan")
 	id, event := ticketedLive(t, e, host)
 	if r := e.call(t, fan, "POST", "/live/"+id+"/join", nil); r.Status != 403 {
-		t.Fatalf("no ticket table, no entry: %d %s", r.Status, r.Body)
+		t.Fatalf("no ticket, no entry: %d %s", r.Status, r.Body)
 	}
-	e.exec(t, `CREATE TABLE ticket (event_id uuid NOT NULL, buyer_id uuid NOT NULL)`)
-	if r := e.call(t, fan, "POST", "/live/"+id+"/join", nil); r.Status != 403 {
-		t.Fatalf("an empty ticket table: %d %s", r.Status, r.Body)
-	}
-	e.exec(t, `INSERT INTO ticket (event_id, buyer_id) VALUES ($1, $2)`, event, fan.AccountID)
+	tier := e.addTier(t, event)
+	e.giveTicket(t, event, tier, fan)
 	if r := e.call(t, fan, "POST", "/live/"+id+"/join", nil); r.Status != 200 {
 		t.Fatalf("a ticket for this event: %d %s", r.Status, r.Body)
 	}
-	e.exec(t, `UPDATE ticket SET event_id = gen_random_uuid()`)
 	other := e.shopper(t, "other")
 	if r := e.call(t, other, "POST", "/live/"+id+"/join", nil); r.Status != 403 {
 		t.Fatalf("someone else's ticket: %d", r.Status)
+	}
+	// A ticket to another event opens nothing here.
+	elsewhere := e.publishedEvent(t, e.designer(t, "other-host", true), e.clock.now().Add(72*time.Hour), nil)
+	e.giveTicket(t, elsewhere, e.addTier(t, elsewhere), other)
+	if r := e.call(t, other, "POST", "/live/"+id+"/join", nil); r.Status != 403 {
+		t.Fatalf("a ticket to another event: %d", r.Status)
 	}
 }
 
@@ -122,6 +150,16 @@ func TestLiveSettingsRules(t *testing.T) {
 			t.Fatalf("%s: %d %s", name, r.Status, r.Body)
 		}
 	}
+	noTiers := e.publishedEvent(t, host, e.clock.now().Add(48*time.Hour), nil)
+	e.exec(t, `UPDATE live_stream SET event_id = $2 WHERE id = $1`, plain, noTiers)
+	if r := e.call(t, host, "PATCH", "/live/"+plain+"/settings", map[string]any{"access": "ticketed"}); r.Status != 409 || r.errCode(t) != "no_ticket_tiers" {
+		t.Fatalf("ticketed with no tiers: %d %s", r.Status, r.Body)
+	}
+	e.addTier(t, noTiers)
+	if r := e.call(t, host, "PATCH", "/live/"+plain+"/settings", map[string]any{"access": "ticketed"}); r.Status != 200 {
+		t.Fatalf("ticketed with a tier: %d %s", r.Status, r.Body)
+	}
+	e.call(t, host, "PATCH", "/live/"+plain+"/settings", map[string]any{"access": "free"})
 	if r := e.call(t, host, "PATCH", "/live/"+plain+"/settings", map[string]any{"auto_highlights": false}); r.Status != 200 || r.json(t)["auto_highlights"] != false || r.json(t)["access"] != "free" {
 		t.Fatalf("highlights off: %d %s", r.Status, r.Body)
 	}
@@ -171,12 +209,13 @@ func TestRunwayLooksAreTheHostsOrTheLineups(t *testing.T) {
 	if r := put(viewer, a); r.Status != 404 {
 		t.Fatalf("a viewer sets the order: %d", r.Status)
 	}
+	e.exec(t, `INSERT INTO post_garment (post_id) VALUES ($1)`, a)
 	r := put(host, a, b)
 	if r.Status != 200 {
 		t.Fatalf("running order: %d %s", r.Status, r.Body)
 	}
 	items := r.json(t)["items"].([]any)
-	if r.Status != 200 || len(items) != 2 || items[0].(map[string]any)["post_id"] != a || items[0].(map[string]any)["orderable"] != true || items[1].(map[string]any)["orderable"] != false {
+	if r.Status != 200 || len(items) != 2 || items[0].(map[string]any)["post_id"] != a || items[0].(map[string]any)["orderable"] != true || items[0].(map[string]any)["try_on_ready"] != true || items[1].(map[string]any)["try_on_ready"] != false || items[1].(map[string]any)["orderable"] != false {
 		t.Fatalf("running order: %d %s", r.Status, r.Body)
 	}
 	// The line-up of the stream's event may show its looks; nothing else does.
@@ -185,8 +224,8 @@ func TestRunwayLooksAreTheHostsOrTheLineups(t *testing.T) {
 	if r := put(host, a, g); r.Status != 422 {
 		t.Fatalf("a designer outside the line-up: %d %s", r.Status, r.Body)
 	}
-	e.exec(t, `CREATE TABLE event_invite (event_id uuid, designer_id uuid, state text)`)
-	e.exec(t, `INSERT INTO event_invite VALUES ($1, $2, 'accepted')`, event, *guest.DesignerID)
+	e.exec(t, `INSERT INTO event_invite (event_id, invitee_account_id, designer_id, invited_by, state) VALUES ($1, $2, $3, $4, 'accepted')`,
+		event, guest.AccountID, *guest.DesignerID, host.AccountID)
 	if r := put(host, a, g); r.Status != 200 {
 		t.Fatalf("a line-up designer's look: %d %s", r.Status, r.Body)
 	}
@@ -586,5 +625,113 @@ func TestPickHighlights(t *testing.T) {
 	}
 	if got := service.PickHighlights([]repository.LivePulse{p(9, 1, 9, 0)}, 560, 3); len(got) != 1 || got[0].EndS != 560 {
 		t.Fatalf("a window ends with the stream: %v", got)
+	}
+}
+
+// endedWithReplay ends the stream, delivers its recording and publishes the
+// replay, which is made ready; it returns the replay's post id.
+func endedWithReplay(t *testing.T, e *socialEnv, host *service.Principal, id string) string {
+	t.Helper()
+	e.call(t, host, "POST", "/live/"+id+"/end", nil)
+	e.state(t, "", map[string]any{"stream_id": id, "state": "recording_ready", "duration_s": 600,
+		"recording": map[string]any{"bucket": "test", "key": "apparule/test/live/" + id + "/rec.mp4"}})
+	r := e.call(t, host, "POST", "/live/"+id+"/replay", nil)
+	if r.Status != 202 {
+		t.Fatalf("replay: %d %s", r.Status, r.Body)
+	}
+	post := r.json(t)["id"].(string)
+	e.exec(t, `UPDATE post SET playback_state = 'ready' WHERE id = $1`, post)
+	e.exec(t, `INSERT INTO post_media (post_id, position, object_key, alt_text, width, height, kind, duration_ms, poster_object_key, hls_prefix)
+		VALUES ($1, 0, 'apparule/test/media/video/x/poster.jpg', 'Replay', 1080, 1920, 'video', 600000, 'apparule/test/media/video/x/poster.jpg', 'apparule/test/media/video/x/')`, post)
+	return post
+}
+
+func TestATicketedShowsReplayIsForHoldersOnly(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	holder := e.shopper(t, "holder")
+	walker := e.shopper(t, "walker")
+	id, event := ticketedLive(t, e, host)
+	tier := e.addTier(t, event)
+	e.giveTicket(t, event, tier, holder)
+	post := endedWithReplay(t, e, host, id)
+
+	listed := func(who *service.Principal) int {
+		return len(e.call(t, who, "GET", "/live", nil).json(t)["replays"].([]any))
+	}
+	reel := func(who *service.Principal) int {
+		return len(e.call(t, who, "GET", "/profiles/"+host.Username+"/reels", nil).json(t)["items"].([]any))
+	}
+	if listed(host) != 1 || listed(holder) != 1 || reel(host) != 1 || reel(holder) != 1 {
+		t.Fatalf("host and holder: list %d %d, reel %d %d", listed(host), listed(holder), reel(host), reel(holder))
+	}
+	if listed(walker) != 0 || reel(walker) != 0 {
+		t.Fatalf("a viewer with no ticket sees the replay: list %d, reel %d", listed(walker), reel(walker))
+	}
+	publicKind := func() error {
+		var err error
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err = repository.PublicPostKind(ctx, tx, post)
+			return nil
+		})
+		return err
+	}
+	if publicKind() == nil {
+		t.Fatal("a ticketed replay is on a public permalink")
+	}
+	// The same show, once free, shows its replay to everyone.
+	e.exec(t, `UPDATE live_stream SET access = 'free' WHERE id = $1`, id)
+	if listed(walker) != 1 || reel(walker) != 1 || publicKind() != nil {
+		t.Fatalf("a free show's replay: list %d, reel %d, public %v", listed(walker), reel(walker), publicKind())
+	}
+}
+
+func TestAnOrganisersClipsPostUnderTheirAccount(t *testing.T) {
+	e := socialSetup(t)
+	org := e.organiser(t, "organiser", true)
+	r := e.call(t, org, "POST", "/live", map[string]any{"title": "Fashion Week Opening"})
+	if r.Status != 201 {
+		t.Fatalf("organiser live: %d %s", r.Status, r.Body)
+	}
+	id := r.json(t)["id"].(string)
+	e.channelReady(t, id, id+":create", "key-"+id[:8]+"-0123456789")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "ingest_connected"})
+	if r := e.call(t, org, "POST", "/live/"+id+"/start", nil); r.Status != 200 {
+		t.Fatalf("start: %d %s", r.Status, r.Body)
+	}
+	e.exec(t, `UPDATE live_stream SET started_at = $2 WHERE id = $1`, id, e.clock.now().Add(-10*time.Minute))
+	if n := e.count(t, `SELECT count(*) FROM designer_profile WHERE account_id = $1`, org.AccountID); n != 0 {
+		t.Fatal("an organiser starts with no creator profile")
+	}
+	h := e.call(t, org, "POST", "/live/"+id+"/highlights", map[string]any{"start_s": 60, "end_s": 90}).json(t)["id"].(string)
+	e.clipReady(t, id, h)
+	e.outbox(t, kafka.EventMediaTranscodeRequested)
+	p := e.call(t, org, "POST", "/live/"+id+"/highlights/"+h+"/post", nil)
+	if p.Status != 202 || p.json(t)["status"] != "posted" {
+		t.Fatalf("post: %d %s", p.Status, p.Body)
+	}
+	post := p.json(t)["post_id"].(string)
+	if owner := e.text(t, `SELECT a.id::text FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id WHERE p.id = $1`, post); owner != org.AccountID {
+		t.Fatalf("the reel is under %s, not the organiser", owner)
+	}
+	if k := e.text(t, `SELECT kind FROM post WHERE id = $1`, post); k != "reel" {
+		t.Fatalf("kind %s", k)
+	}
+	if jobs := e.outbox(t, kafka.EventMediaTranscodeRequested); len(jobs) != 1 || jobs[0]["owner_id"] != org.AccountID {
+		t.Fatalf("transcode: %v", jobs)
+	}
+	// A second reel reuses the profile.
+	h2 := e.call(t, org, "POST", "/live/"+id+"/highlights", map[string]any{"start_s": 120, "end_s": 150}).json(t)["id"].(string)
+	e.clipReady(t, id, h2)
+	e.call(t, org, "POST", "/live/"+id+"/highlights/"+h2+"/post", nil)
+	if n := e.count(t, `SELECT count(*) FROM designer_profile WHERE account_id = $1`, org.AccountID); n != 1 {
+		t.Fatalf("creator profiles: %d", n)
+	}
+	// Its replay posts too.
+	e.call(t, org, "POST", "/live/"+id+"/end", nil)
+	e.state(t, "", map[string]any{"stream_id": id, "state": "recording_ready", "duration_s": 600,
+		"recording": map[string]any{"bucket": "test", "key": "apparule/test/live/" + id + "/rec.mp4"}})
+	if r := e.call(t, org, "POST", "/live/"+id+"/replay", nil); r.Status != 202 {
+		t.Fatalf("organiser replay: %d %s", r.Status, r.Body)
 	}
 }

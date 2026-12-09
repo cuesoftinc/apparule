@@ -13,6 +13,7 @@ import {
   followRepo,
   liveRepo,
 } from "@/models/repositories/live-repo";
+import { liveScaleRepo } from "@/models/repositories/live-scale-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import type { Post } from "@/models/entities/post";
 import type {
@@ -275,11 +276,14 @@ export function useOwnLooks(username: string | null) {
 
 export interface GoLiveInput {
   title: string;
+  /** The event a ticketed show sells through; ticketed needs one. */
+  eventId?: string | null;
+  ticketed?: boolean;
   lookPostId: string | null;
   allowComments: boolean;
 }
 
-export type GoLiveFailure = "already_active" | "denied" | "failed";
+export type GoLiveFailure = "already_active" | "denied" | "no_tiers" | "failed";
 
 /** LV3: opens the stream, asks for the encoder address, then starts it. */
 export function useGoLive() {
@@ -291,9 +295,19 @@ export function useGoLive() {
     try {
       const stream = await liveRepo.create({
         title: input.title.trim(),
+        event_id: input.eventId ?? null,
         look_post_id: input.lookPostId,
         allow_comments: input.allowComments,
       });
+      if (input.ticketed) {
+        try {
+          await liveScaleRepo.settings(stream.id, { access: "ticketed" });
+        } catch (error) {
+          // A stream that can't be ticketed is not left open and free.
+          await liveRepo.end(stream.id).catch(() => undefined);
+          throw error;
+        }
+      }
       await liveRepo.ingest(stream.id);
       await liveRepo.start(stream.id);
       return stream;
@@ -301,9 +315,11 @@ export function useGoLive() {
       setFailure(
         error instanceof ApiError && error.code === "live_already_active"
           ? "already_active"
-          : error instanceof ApiError && error.status === 403
-            ? "denied"
-            : "failed",
+          : error instanceof ApiError && error.code === "no_ticket_tiers"
+            ? "no_tiers"
+            : error instanceof ApiError && error.status === 403
+              ? "denied"
+              : "failed",
       );
       return null;
     } finally {

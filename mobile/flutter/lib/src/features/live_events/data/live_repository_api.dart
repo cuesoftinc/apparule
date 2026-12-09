@@ -116,6 +116,7 @@ class LiveRepositoryApi implements LiveRepository {
   Future<LiveStream> goLive({
     required String title,
     String? lookPostId,
+    String? eventId,
     bool allowComments = true,
   }) => mapApiErrors(() async {
     final response = await _dio.post<Map<String, dynamic>>(
@@ -123,6 +124,7 @@ class LiveRepositoryApi implements LiveRepository {
       data: <String, Object?>{
         'title': title,
         'look_post_id': ?lookPostId,
+        'event_id': ?eventId,
         if (!allowComments) 'allow_comments': false,
       },
     );

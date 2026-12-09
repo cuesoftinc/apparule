@@ -520,7 +520,7 @@ func LiveReplayByID(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*m
 // LiveReplays lists ready replays, newest first, without blocked or suspended hosts.
 func LiveReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.ReplayReel, error) {
 	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL
-			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
+			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)`+ticketedReplayGate+`
 		ORDER BY p.created_at DESC, p.id OFFSET $2 LIMIT $3`, liveViewerArg(viewerID), offset, limit)
 	if err != nil {
 		return nil, err

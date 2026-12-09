@@ -23,6 +23,6 @@ func PublicPostKind(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var kind string
 	err := tx.QueryRow(ctx, `SELECT p.kind FROM post p
 		JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id::text = $1 AND `+postReadable+` AND `+publicAuthor, id).Scan(&kind)
+		WHERE p.id::text = $1 AND `+postReadable+` AND `+publicAuthor+publicReplayGate, id).Scan(&kind)
 	return kind, translate(err)
 }

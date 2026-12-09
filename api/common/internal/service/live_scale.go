@@ -121,8 +121,15 @@ func (s *Services) LiveSettings(ctx context.Context, p *Principal, id string, in
 			if row.Status == "live" {
 				return conflict("live_in_progress", "Access can't change while the stream is live")
 			}
-			if *in.Access == "ticketed" && row.EventID == nil {
-				return invalid("A ticketed show must belong to one of your events")
+			if *in.Access == "ticketed" {
+				if row.EventID == nil {
+					return invalid("A ticketed show must belong to one of your events")
+				}
+				if n, err := repository.EventTierCount(ctx, tx, *row.EventID); err != nil {
+					return err
+				} else if n == 0 {
+					return conflict("no_ticket_tiers", "Add a ticket tier to the event before selling the show")
+				}
 			}
 			f.Access = *in.Access
 		}
@@ -640,9 +647,6 @@ func (s *Services) PostHighlight(ctx context.Context, p *Principal, id, hid, cap
 		default:
 			return conflict("highlight_not_ready", "The clip isn't ready yet")
 		}
-		if row.HostDesignerID == "" {
-			return conflict("designer_required", "Only a designer's highlight posts as a reel")
-		}
 		if caption == "" {
 			caption = h.Caption
 		}
@@ -664,7 +668,11 @@ func (s *Services) PostHighlight(ctx context.Context, p *Principal, id, hid, cap
 // postClip writes the reel post of a ready clip and asks for its transcode.
 func (s *Services) postClip(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, h *repository.LiveHighlightRow, ownerID, caption string) error {
 	dur := (h.EndS - h.StartS) * 1000
-	post, job, requestID, err := repository.LiveInsertHighlightReel(ctx, tx, row.HostDesignerID, ownerID, caption, dur, *h.ClipKey)
+	author, err := s.creatorOf(ctx, tx, row)
+	if err != nil {
+		return err
+	}
+	post, job, requestID, err := repository.LiveInsertHighlightReel(ctx, tx, author, ownerID, caption, dur, *h.ClipKey)
 	if err != nil {
 		return err
 	}
@@ -702,7 +710,7 @@ func (s *Services) onClipReady(ctx context.Context, tx pgx.Tx, row *repository.L
 	if err != nil {
 		return err
 	}
-	if h.Source != "auto" || facts[row.ID].Access != "free" || row.HostDesignerID == "" || s.require(capability.Reels) != nil {
+	if h.Source != "auto" || facts[row.ID].Access != "free" || s.require(capability.Reels) != nil {
 		return nil
 	}
 	caption := h.Caption
@@ -812,3 +820,12 @@ func (s *Services) livePulse(ctx context.Context, tx pgx.Tx, id string) error {
 
 // forbid keeps the net/http import honest for status checks in tests.
 var _ = http.StatusForbidden
+
+// creatorOf is the profile a stream's reels are authored under: the designer
+// host's, or the organiser host's own account, which gets one on its first reel.
+func (s *Services) creatorOf(ctx context.Context, tx pgx.Tx, row *repository.LiveRow) (string, error) {
+	if row.HostDesignerID != "" {
+		return row.HostDesignerID, nil
+	}
+	return repository.EnsureCreatorProfile(ctx, tx, row.HostAccountID)
+}

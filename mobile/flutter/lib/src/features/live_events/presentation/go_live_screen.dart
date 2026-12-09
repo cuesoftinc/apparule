@@ -12,10 +12,13 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -46,6 +49,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
   bool _starting = false;
   bool _titleMissing = false;
   String? _lookId;
+  Event? _ticketedEvent;
   bool _allowComments = true;
   _Denied _denied = _Denied.none;
   String? _pausedUntil;
@@ -211,6 +215,20 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           );
         },
       ),
+      const SizedBox(height: AppSpaceTokens.s12),
+      Builder(
+        builder: (context) {
+          final events = _hostedEvents();
+          return UnderlineSelect(
+            label: l10n.goLiveAccess,
+            value: _ticketedEvent == null
+                ? l10n.goLiveAccessFree
+                : l10n.goLiveAccessTicketed(_ticketedEvent!.title),
+            onPressed: () => unawaited(_pickAccess(events)),
+          );
+        },
+      ),
+      if (_ticketedEvent case final event?) _TierSummary(event: event),
       const SizedBox(height: AppSpaceTokens.s8),
       _SwitchRow(
         icon: AppIcons.comment,
@@ -270,6 +288,34 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     );
   }
 
+  /// The host's own events a show can sell tickets through.
+  List<Event> _hostedEvents() => <Event>[
+    for (final e in ref.watch(myEventsProvider).value ?? const <Event>[])
+      if (e.isHost && e.status == EventStatus.upcoming) e,
+  ];
+
+  Future<void> _pickAccess(List<Event> events) async {
+    final l10n = context.l10n;
+    final picked = await showAppSelectSheet<String>(
+      context,
+      title: l10n.goLiveAccess,
+      selected: _ticketedEvent?.id ?? '',
+      options: <AppSelectOption<String>>[
+        AppSelectOption<String>(value: '', label: l10n.goLiveAccessFree),
+        for (final e in events)
+          AppSelectOption<String>(
+            value: e.id,
+            label: l10n.goLiveAccessTicketed(e.title),
+          ),
+      ],
+    );
+    if (picked != null && mounted) {
+      setState(
+        () => _ticketedEvent = events.where((e) => e.id == picked).firstOrNull,
+      );
+    }
+  }
+
   Future<void> _pickLook(List<Post> looks) async {
     final l10n = context.l10n;
     final picked = await showAppSelectSheet<String>(
@@ -302,8 +348,20 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       final stream = await repo.goLive(
         title: title,
         lookPostId: _lookId,
+        eventId: _ticketedEvent?.id,
         allowComments: _allowComments,
       );
+      if (_ticketedEvent != null) {
+        try {
+          await ref
+              .read(liveScaleRepositoryProvider)
+              .setAccess(stream.id, LiveAccess.ticketed);
+        } on Object {
+          // A stream that can't be ticketed is not left open and free.
+          await repo.end(stream.id).catchError((Object _) => stream);
+          rethrow;
+        }
+      }
       LiveIngest? ingest;
       for (var i = 0; i < 30 && mounted && ingest == null; i++) {
         ingest = await repo.ingest(stream.id);
@@ -331,11 +389,62 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
           _denied = error.reason == 'strike' || error.reason == 'suspended'
               ? _Denied.paused
               : _Denied.designer;
+        } else if (error is ApiFailure && error.code == 'no_ticket_tiers') {
+          _failure = context.l10n.goLiveNoTiers;
         } else {
           _failure = context.l10n.liveErrorBody;
         }
       });
     }
+  }
+}
+
+/// The ticket tiers of the event a show sells through, with a way to edit them.
+class _TierSummary extends ConsumerWidget {
+  const _TierSummary({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final type = context.appType;
+    final colors = context.appColors;
+    final tiers = ref.watch(ticketTiersProvider(event.id)).value;
+    final none = tiers != null && tiers.isEmpty;
+    return Padding(
+      key: const Key('go-live-tiers'),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s4,
+        children: <Widget>[
+          if (none)
+            Text(
+              l10n.goLiveNoTiersYet,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          for (final t in tiers ?? const <TicketTier>[])
+            Text(
+              l10n.goLiveTierLine(
+                t.name,
+                t.priceMinor == 0
+                    ? l10n.ticketFree
+                    : formatMoney(t.priceMinor, currency: t.currency),
+                t.remaining,
+              ),
+              style: type.caption.copyWith(color: colors.textPrimary),
+            ),
+          Button(
+            label: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
+            kind: ButtonKind.ghost,
+            onPressed: () => unawaited(
+              EventTicketsRoute(id: event.id).push<void>(context),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -39,6 +39,8 @@ type LiveLook struct {
 	Currency   *string    `json:"currency"`
 	// Orderable is true when the look has a price, so Order This is offered.
 	Orderable bool `json:"orderable"`
+	// TryOnReady is true when the look has a garment to try on.
+	TryOnReady bool `json:"try_on_ready"`
 
 	CoverKey *string `json:"-"`
 }

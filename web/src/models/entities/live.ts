@@ -67,6 +67,8 @@ export interface LiveLook {
   price_minor: number | null;
   currency: string | null;
   orderable: boolean;
+  /** The look has a garment to try on. */
+  try_on_ready?: boolean;
 }
 
 export type HighlightStatus =
@@ -133,6 +135,7 @@ export interface LiveIngest {
 
 export interface LiveStartInput {
   title: string;
+  event_id?: string | null;
   look_post_id?: string | null;
   allow_comments?: boolean;
 }

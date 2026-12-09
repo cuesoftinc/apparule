@@ -601,6 +601,33 @@ void main() {
   }
 
   for (final size in _sizes) {
+    _iosTest(
+      '${size.name}: the broadcast carries the host\'s look and clip controls',
+      (
+        tester,
+      ) async {
+        await _open(
+          tester,
+          const _LivePage(
+            'broadcast',
+            '/live/go/broadcast/live-ifeoma-fittings',
+            designer: true,
+          ),
+          size.size,
+        );
+        expect(find.bySemanticsLabel('Show next look'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Clip the last 30 seconds'),
+          findsOneWidget,
+        );
+        final next = tester.getRect(find.bySemanticsLabel('Show next look'));
+        expect(next.right, lessThanOrEqualTo(size.size.width));
+        expect(next.bottom, lessThanOrEqualTo(size.size.height));
+      },
+    );
+  }
+
+  for (final size in _sizes) {
     _iosTest('${size.name}: Go Live sets its card beside or above the form', (
       tester,
     ) async {

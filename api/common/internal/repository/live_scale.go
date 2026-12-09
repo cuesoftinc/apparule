@@ -48,21 +48,8 @@ func LiveSetPlaybackKind(ctx context.Context, tx pgx.Tx, id, kind string) error 
 	return err
 }
 
-// tableExists reports whether a public table is there; the organisers' tables
-// arrive with their migrations, and a query on a missing one fails to plan.
-func tableExists(ctx context.Context, tx pgx.Tx, name string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, "public."+name).Scan(&ok)
-	return ok, err
-}
-
 // HoldsEventTicket reports whether the account bought a ticket to the event.
-// The ticket table arrives with the organisers' work; until it exists nobody
-// holds one.
 func HoldsEventTicket(ctx context.Context, tx pgx.Tx, accountID, eventID string) (bool, error) {
-	if ok, err := tableExists(ctx, tx, "ticket"); err != nil || !ok {
-		return false, err
-	}
 	var held bool
 	err := Bypass(ctx, tx, func() error {
 		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ticket t WHERE t.event_id = $1 AND t.buyer_id = $2)`, eventID, accountID).Scan(&held)
@@ -72,15 +59,43 @@ func HoldsEventTicket(ctx context.Context, tx pgx.Tx, accountID, eventID string)
 
 // DesignerInLineup reports whether the designer accepted an invite to the event.
 func DesignerInLineup(ctx context.Context, tx pgx.Tx, eventID, designerID string) (bool, error) {
-	if ok, err := tableExists(ctx, tx, "event_invite"); err != nil || !ok {
-		return false, err
-	}
 	var in bool
 	err := Bypass(ctx, tx, func() error {
 		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM event_invite i WHERE i.event_id = $1 AND i.designer_id = $2 AND i.state = 'accepted')`,
 			eventID, designerID).Scan(&in)
 	})
 	return in, err
+}
+
+// EventTierCount is how many ticket tiers the event sells.
+func EventTierCount(ctx context.Context, tx pgx.Tx, eventID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM event_ticket_tier WHERE event_id = $1`, eventID).Scan(&n)
+	return n, err
+}
+
+// ticketedReplayGate hides a ticketed show's replay from everyone but its
+// author, the event's host and ticket holders. $1 is the viewer.
+const ticketedReplayGate = ` AND (p.kind <> 'replay' OR NOT EXISTS (
+		SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed'
+			AND ls.event_id IS NOT NULL AND a.id IS DISTINCT FROM $1::uuid
+			AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.event_id = ls.event_id AND t.buyer_id = $1::uuid)
+			AND NOT EXISTS (SELECT 1 FROM event e WHERE e.id = ls.event_id AND (e.created_by = $1::uuid OR e.organiser_id = $1::uuid OR
+				e.host_id IN (SELECT dp.id FROM designer_profile dp WHERE dp.account_id = $1::uuid)))))`
+
+// PublicReplayGate keeps a ticketed show's replay off public permalinks.
+const publicReplayGate = ` AND NOT EXISTS (SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed')`
+
+// EnsureCreatorProfile gives an account the profile its posts are authored
+// under; an organiser's reels are posted under their account this way.
+func EnsureCreatorProfile(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	if _, err := tx.Exec(ctx, `INSERT INTO designer_profile (account_id, display_name)
+		SELECT id, display_name FROM account WHERE id = $1 ON CONFLICT (account_id) DO NOTHING`, accountID); err != nil {
+		return "", err
+	}
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM designer_profile WHERE account_id = $1`, accountID).Scan(&id)
+	return id, translate(err)
 }
 
 // ── Running order ───────────────────────────────────────────────────────
@@ -109,7 +124,8 @@ func LiveReplaceLooks(ctx context.Context, tx pgx.Tx, streamID string, postIDs [
 // LiveLooksOf lists the running order with each look's card.
 func LiveLooksOf(ctx context.Context, tx pgx.Tx, streamID string) ([]model.LiveLook, error) {
 	rows, err := tx.Query(ctx, `SELECT ll.id, ll.post_id, ll.position, ll.shown_at, coalesce(ll.id = l.current_look_id, false), p.caption, pm.object_key,
-			a.id, a.username, a.display_name, a.avatar_url, coalesce(dp.verified, false), p.base_price_cents, p.currency::text
+			a.id, a.username, a.display_name, a.avatar_url, coalesce(dp.verified, false), p.base_price_cents, p.currency::text,
+			EXISTS (SELECT 1 FROM post_garment g WHERE g.post_id = p.id)
 		FROM live_look ll JOIN live_stream l ON l.id = ll.stream_id JOIN post p ON p.id = ll.post_id
 			JOIN designer_profile dp ON dp.id = p.designer_id JOIN account a ON a.id = dp.account_id
 			LEFT JOIN LATERAL (SELECT object_key FROM post_media WHERE post_id = p.id ORDER BY position LIMIT 1) pm ON true
@@ -120,7 +136,7 @@ func LiveLooksOf(ctx context.Context, tx pgx.Tx, streamID string) ([]model.LiveL
 	return collect(rows, func(r pgx.Row) (*model.LiveLook, error) {
 		var k model.LiveLook
 		err := r.Scan(&k.ID, &k.PostID, &k.Position, &k.ShownAt, &k.Current, &k.Caption, &k.CoverKey,
-			&k.Designer.ID, &k.Designer.Username, &k.Designer.DisplayName, &k.Designer.AvatarURL, &k.Designer.Verified, &k.PriceMinor, &k.Currency)
+			&k.Designer.ID, &k.Designer.Username, &k.Designer.DisplayName, &k.Designer.AvatarURL, &k.Designer.Verified, &k.PriceMinor, &k.Currency, &k.TryOnReady)
 		k.Designer.IsDesigner = true
 		k.Orderable = k.PriceMinor != nil
 		return &k, err

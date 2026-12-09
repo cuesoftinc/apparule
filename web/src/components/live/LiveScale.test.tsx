@@ -4,6 +4,14 @@ import userEvent from "@testing-library/user-event";
 import type { LiveHighlight, LiveLook } from "@/models/entities/live";
 import { ade, zainab } from "./fixtures";
 
+const tryOn = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/try-on-link", () => ({
+  get WEB_TRY_ON_ROUTE() {
+    return tryOn.on;
+  },
+  tryOnHref: (id: string) => `/dashboard/try-on/${id}`,
+}));
+
 const looksRead = vi.fn();
 const showLook = vi.fn();
 const clip = vi.fn();
@@ -58,6 +66,7 @@ const look = (n: number, patch: Partial<LiveLook> = {}): LiveLook => ({
   price_minor: 8500,
   currency: "GBP",
   orderable: true,
+  try_on_ready: true,
   ...patch,
 });
 
@@ -139,6 +148,28 @@ describe("LookRail and LookCard", () => {
       "/p/post-1",
     );
     expect(screen.getByText("£85")).toBeInTheDocument();
+  });
+
+  it("offers Try On only once the web Try On route exists and the look has a garment", () => {
+    tryOn.on = false;
+    const { rerender } = render(
+      <LookCard look={look(1)} onClose={() => undefined} />,
+    );
+    expect(screen.queryByRole("link", { name: "Try On" })).toBeNull();
+    tryOn.on = true;
+    rerender(<LookCard look={look(1)} onClose={() => undefined} />);
+    expect(screen.getByRole("link", { name: "Try On" })).toHaveAttribute(
+      "href",
+      "/dashboard/try-on/post-1",
+    );
+    rerender(
+      <LookCard
+        look={look(1, { try_on_ready: false })}
+        onClose={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Try On" })).toBeNull();
+    tryOn.on = false;
   });
 
   it("offers no Order This for a look with no price", () => {
