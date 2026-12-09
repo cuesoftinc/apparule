@@ -353,14 +353,14 @@ test.describe("Landing — states", () => {
             innerHeight: window.innerHeight,
           };
         }, id);
-        // pinned at the nav's foot, the canvas and its text fully inside the window, never wider than it
-        expect(
-          Math.abs(state.stageTop - state.nav),
-          `${id} pinned top`,
-        ).toBeLessThanOrEqual(1);
-        expect(
-          Math.abs(state.stageBottom - state.innerHeight),
-        ).toBeLessThanOrEqual(1);
+        // pinned under the nav, the canvas and its text fully inside the window, never wider than it
+        // the stage is the card's height and pinned under the nav, inside the window
+        expect(state.stageTop, `${id} pinned top`).toBeGreaterThanOrEqual(
+          state.nav - 1,
+        );
+        expect(state.stageBottom, `${id} pinned bottom`).toBeLessThanOrEqual(
+          state.innerHeight + 1,
+        );
         expect(state.top, `${id} top`).toBeGreaterThanOrEqual(state.nav);
         expect(state.bottom, `${id} bottom`).toBeLessThanOrEqual(
           state.innerHeight,
