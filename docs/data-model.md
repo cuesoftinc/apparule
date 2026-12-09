@@ -512,3 +512,15 @@ Repost after comment, with a count, on posts and Reels (dated default 4 Dec 2026
 reposted by followed accounts, once each, attributed to one followed name plus the number of other followed accounts that did too; For You and the reposter's Looks grid never carry a repost,
 and the reposter's Reposts tab lists their own rows newest first. A repost is hidden whenever its post is (a hold, a delete, a Reel not `ready`, a block either way) and its rows go with the post.
 Only a post or a Reel can be reposted: there is no repost of a story, an ad serve (`AD_CREATIVE` promotes a post, and the sponsored card carries no control), a message or a live. `NOTIFICATION.kind` gains nothing: D82 has no repost kind.
+
+## 8. Post to 3D and Try On (R4, R10, R11; migration 0082) **[Built 2026-12-09]**
+
+Every published photo post is converted to a 3D garment by the tryon worker, with no designer review; a designer can also sketch a garment and attach it to a post. A shopper's fitted model is cached per measurements.
+
+| Table | Columns |
+| --- | --- |
+| `POST_GARMENT3D` | `post_id` (primary key, `POST`, cascade), `source` (`post \| sketch`), `status` (`queued \| processing \| ready \| failed`), `job_id`, `glb_key`, `preview_key`, `wearer` (`female \| male`), `base_colour` (`#rrggbb`), `reason`, `created_at`, `updated_at`, `ready_at`; a `ready` row has a `glb_key`; read by anyone who can see the post, written by the post's designer or the system |
+| `DESIGNER_GARMENT_SKETCH` | `id`, `designer_id` (cascade), `title` (≤ 80), `image_key`, `wearer_hint` (`female \| male`, replaced by the worker's `wearer` when ready), `status`, `job_id`, `glb_key`, `preview_key`, `base_colour`, `reason`, `created_at`, `updated_at`; its designer only |
+| `GARMENT_FIT` | `post_id`, `account_id`, `measures_hash`, `glb_key`, `created_at`; primary key (`post_id`, `account_id`, `measures_hash`); the hash covers the measurements, the garment file and the wearer, so a changed body or garment is a new fit; its account only |
+
+`post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. Deleting a post or an account deletes the files its rows name.

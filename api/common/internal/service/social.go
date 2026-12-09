@@ -256,6 +256,13 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		}, items); err != nil {
 			return err
 		}
+		keys := make([]string, len(items))
+		for i := range items {
+			keys[i] = items[i].Key
+		}
+		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys); err != nil {
+			return err
+		}
 		for i, id := range ids {
 			if err := repository.ConfirmMedia(ctx, tx, id, moves[i][1]); err != nil {
 				return err
@@ -302,6 +309,11 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return err
 		}
 		hls, keys = prefix, append(keys, sources...)
+		garment, err := repository.GarmentObjects(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, garment...)
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {

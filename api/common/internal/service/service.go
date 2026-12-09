@@ -25,6 +25,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 )
 
 // Error is a client-facing error with a stable code (engineering.md §1).
@@ -94,6 +95,9 @@ type Services struct {
 	// Capabilities says which optional parts this deployment runs; nil means
 	// every part is on (tests, fakes), and app.New always sets it.
 	Capabilities *capability.Report
+	// TryOnFitter fits a shopper's body to a 3D garment; nil where TRYON_URL is
+	// not set (POST /posts/{id}/try-on/fit then answers capability_unavailable).
+	TryOnFitter tryon.Client
 
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).

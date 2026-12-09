@@ -77,6 +77,10 @@ const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT k FROM post_garment3d g JOIN post p ON p.id = g.post_id, unnest(ARRAY[g.glb_key, g.preview_key]) k
+		WHERE p.designer_id = $2::uuid AND g.source = 'post' AND k IS NOT NULL
+	UNION SELECT k FROM designer_garment_sketch s, unnest(ARRAY[s.image_key, s.glb_key, s.preview_key]) k WHERE s.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT f.glb_key FROM garment_fit f WHERE f.account_id = $1::uuid
 	UNION SELECT j.source_object_key FROM media_job j
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL

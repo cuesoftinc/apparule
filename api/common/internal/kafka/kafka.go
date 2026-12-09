@@ -48,6 +48,10 @@ const (
 	EventAdsSpendBatch           = "apparule.ads.spend_batch"
 	EventAdsCampaignState        = "apparule.ads.campaign_state"
 	EventAdsRefundRequested      = "apparule.ads.refund_requested"
+
+	// Post to 3D and Try On: a 3D garment made from a post or a sketch.
+	EventTryOnGarmentRequested = "apparule.tryon.garment_requested"
+	EventTryOnGarmentResult    = "apparule.tryon.garment_result"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -83,6 +87,9 @@ var TopicFor = map[string]string{
 	EventAdsSpendBatch:           TopicRequests,
 	EventAdsCampaignState:        TopicResults,
 	EventAdsRefundRequested:      TopicRequests,
+
+	EventTryOnGarmentRequested: TopicRequests,
+	EventTryOnGarmentResult:    TopicResults,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.

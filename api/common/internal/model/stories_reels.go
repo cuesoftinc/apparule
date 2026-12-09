@@ -88,25 +88,27 @@ type RepostedBy struct {
 
 // Reel is a post of kind reel or replay.
 type Reel struct {
-	ID           string      `json:"id"`
-	Kind         string      `json:"kind"`
-	Designer     AccountRef  `json:"designer"`
-	Caption      string      `json:"caption"`
-	StyleTags    []string    `json:"style_tags"`
-	Price        *MoneyAny   `json:"price,omitempty"`
-	DurationMS   int         `json:"duration_ms"`
-	Playback     Playback    `json:"playback"`
-	LikeCount    int         `json:"like_count"`
-	CommentCount int         `json:"comment_count"`
-	RepostCount  int         `json:"repost_count"`
-	SaveCount    int         `json:"save_count"`
-	ShareCount   int         `json:"share_count"`
-	ViewCount    int         `json:"view_count"`
-	Liked        bool        `json:"liked"`
-	Saved        bool        `json:"saved"`
-	Reposted     bool        `json:"reposted"`
-	RepostedBy   *RepostedBy `json:"reposted_by,omitempty"`
-	CreatedAt    time.Time   `json:"created_at"`
+	ID           string     `json:"id"`
+	Kind         string     `json:"kind"`
+	Designer     AccountRef `json:"designer"`
+	Caption      string     `json:"caption"`
+	StyleTags    []string   `json:"style_tags"`
+	Price        *MoneyAny  `json:"price,omitempty"`
+	DurationMS   int        `json:"duration_ms"`
+	Playback     Playback   `json:"playback"`
+	LikeCount    int        `json:"like_count"`
+	CommentCount int        `json:"comment_count"`
+	RepostCount  int        `json:"repost_count"`
+	SaveCount    int        `json:"save_count"`
+	ShareCount   int        `json:"share_count"`
+	ViewCount    int        `json:"view_count"`
+	Liked        bool       `json:"liked"`
+	Saved        bool       `json:"saved"`
+	Reposted     bool       `json:"reposted"`
+	// TryOnReady is true once a 3D garment is ready for the Reel's post.
+	TryOnReady bool        `json:"try_on_ready"`
+	RepostedBy *RepostedBy `json:"reposted_by,omitempty"`
+	CreatedAt  time.Time   `json:"created_at"`
 
 	// Object keys, signed once the transaction has closed.
 	PosterKey   string `json:"-"`

@@ -39,7 +39,7 @@ func TestFromDerivesEveryCapabilityFromSettings(t *testing.T) {
 }
 
 func TestAllIsEveryNameOn(t *testing.T) {
-	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews} {
+	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews, TryOn3D} {
 		if !All().Has(n) {
 			t.Fatalf("All() lacks %s", n)
 		}
@@ -60,14 +60,14 @@ func TestReportKeysAreStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true,"try_on_render":true,"body_views":true}`
+	want := `{"uploads_images":true,"uploads_video":true,"reels":true,"live":true,"ads_media":true,"realtime":true,"buy_promotion":true,"try_on_render":true,"body_views":true,"try_on_3d":true}`
 	if string(raw) != want {
 		t.Fatalf("body = %s", raw)
 	}
 }
 
 func TestMessagesNameNoComingSoon(t *testing.T) {
-	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews} {
+	for _, n := range []Name{UploadsImages, UploadsVideo, Reels, Live, AdsMedia, Realtime, BuyPromotion, TryOnRender, BodyViews, TryOn3D} {
 		if m := n.Message(); strings.Contains(strings.ToLower(m), "soon") || !strings.Contains(m, "available") {
 			t.Fatalf("%s message %q", n, m)
 		}

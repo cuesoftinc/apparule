@@ -19,6 +19,7 @@ func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka
 			kafka.EventMediaTranscodeResult: s.OnTranscodeResult,
 			kafka.EventLiveState:            s.OnLiveState,
 			kafka.EventAdsCampaignState:     s.OnAdsCampaignState,
+			kafka.EventTryOnGarmentResult:   s.OnGarmentResult,
 		},
 	}
 	failures := map[string]kafka.Failure{
@@ -27,6 +28,7 @@ func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka
 		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
 
 		kafka.EventMediaTranscodeResult: s.OnTranscodeResultFailed,
+		kafka.EventTryOnGarmentResult:   s.OnGarmentResultFailed,
 	}
 	return consumers, failures
 }

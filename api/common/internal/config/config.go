@@ -51,6 +51,8 @@ type Config struct {
 	// Capabilities are the switches for the parts a deployment may leave out
 	// (GET /api/v1/capabilities).
 	Capabilities Capabilities
+	// TryOn is the tryon worker (api/tryon) behind POST /posts/{id}/try-on/fit.
+	TryOn TryOn
 
 	Limits Limits
 
@@ -241,6 +243,12 @@ type Capabilities struct {
 	PromotionStores []string
 }
 
+// TryOn is the tryon worker: URL is TRYON_URL (empty means the worker is not
+// deployed and Try On in 3D is off).
+type TryOn struct {
+	URL string
+}
+
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
 // does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
 // is only ever set to a local emulator; empty means Stripe's own API.
@@ -354,6 +362,7 @@ func Load() (*Config, error) {
 			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
 		},
+		TryOn: TryOn{URL: strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/")},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
 			UploadBytesDay:               int64(atoi(os.Getenv("UPLOAD_BYTES_PER_DAY"), 100<<20)),

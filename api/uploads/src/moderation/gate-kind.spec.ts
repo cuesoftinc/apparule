@@ -5,6 +5,7 @@ describe("gateKindFor", () => {
     expect(gateKindFor("post_media")).toBe("post");
     expect(gateKindFor("attachment")).toBe("attachment");
     expect(gateKindFor("capture")).toBe("capture");
+    expect(gateKindFor("sketch")).toBe("attachment");
   });
 
   it("judges story, Reel, ad creative and cover photos as posts", () => {

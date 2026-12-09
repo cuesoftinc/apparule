@@ -279,7 +279,9 @@ type Post struct {
 	ShareCount     int          `json:"share_count"`
 	Liked          bool         `json:"liked"`
 	Saved          bool         `json:"saved"`
-	CreatedAt      time.Time    `json:"created_at"`
+	// TryOnReady is true once the post's 3D garment is ready: Try On is on.
+	TryOnReady bool      `json:"try_on_ready"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type CommentAuthor struct {

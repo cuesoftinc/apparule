@@ -66,4 +66,44 @@ type TryOnLook struct {
 	Price     *TryOnPrice     `json:"price"`
 	RenderURL *string         `json:"render_url"`
 	Choice    *TryOnChoice    `json:"choice"`
+	// Garment3D is the 3D garment made from the post (or a sketch): null
+	// until the post has a row, then its status; the URLs read only when ready.
+	Garment3D *Garment3D `json:"garment_3d"`
+}
+
+// Garment3D is a post's 3D garment. Kind is post (made from the post's
+// pictures) or sketch (attached from a designer's sketch); GLBURL and
+// PreviewURL are signed for an hour and null until Status is ready.
+type Garment3D struct {
+	Status     string  `json:"status"`
+	Kind       string  `json:"kind"`
+	GLBURL     *string `json:"glb_url"`
+	PreviewURL *string `json:"preview_url"`
+	Wearer     *string `json:"wearer"`
+	BaseColour *string `json:"base_colour"`
+}
+
+// TryOnFit is POST /posts/{id}/try-on/fit: the shopper's own 3D body
+// wearing the garment (200 ready) or a fit still being made (202 processing).
+type TryOnFit struct {
+	Status       string  `json:"status"`
+	GLBURL       *string `json:"glb_url,omitempty"`
+	BodyIncluded bool    `json:"body_included,omitempty"`
+}
+
+// GarmentSketch is a designer's sketch and the 3D garment made from it.
+type GarmentSketch struct {
+	ID         string    `json:"id"`
+	Title      string    `json:"title"`
+	WearerHint *string   `json:"wearer_hint"`
+	Status     string    `json:"status"`
+	Reason     *string   `json:"reason"`
+	BaseColour *string   `json:"base_colour"`
+	PreviewURL *string   `json:"preview_url"`
+	GLBURL     *string   `json:"glb_url"`
+	CreatedAt  time.Time `json:"created_at"`
+
+	// Object keys, signed once the transaction has closed.
+	PreviewKey *string `json:"-"`
+	GLBKey     *string `json:"-"`
 }

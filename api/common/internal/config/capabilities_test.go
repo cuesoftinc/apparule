@@ -21,6 +21,7 @@ func loadWith(t *testing.T, extra map[string]string) *Config {
 		"TRANSCODER":                "",
 		"LIVE_PROVIDER":             "",
 		"REALTIME_URL":              "",
+		"TRYON_URL":                 "",
 		"PROMOTION_PURCHASE_STORES": "",
 	}
 	for k, v := range extra {
@@ -49,6 +50,7 @@ func TestCapabilityReportFollowsTheSwitches(t *testing.T) {
 		"TRANSCODER":     "ffmpeg",
 		"LIVE_PROVIDER":  "mediamtx",
 		"REALTIME_URL":   "wss://realtime.example/v1/socket",
+		"TRYON_URL":      "http://tryon:8086/",
 	}).CapabilityReport()
 	// No service stores a try-on render or body views yet: no switch turns them on.
 	want := capability.All()
@@ -76,5 +78,15 @@ func TestPromotionStoresListTheStoresThatMaySellPromotion(t *testing.T) {
 	got := loadWith(t, map[string]string{"PROMOTION_PURCHASE_STORES": " app_store, ,play "}).Capabilities.PromotionStores
 	if len(got) != 2 || got[0] != "app_store" || got[1] != "play" {
 		t.Fatalf("stores = %q", got)
+	}
+}
+
+func TestTryOnURLTurnsOnTryOn3DAndIsTrimmed(t *testing.T) {
+	if loadWith(t, nil).CapabilityReport().TryOn3D {
+		t.Fatal("try_on_3d is on with no TRYON_URL")
+	}
+	cfg := loadWith(t, map[string]string{"TRYON_URL": " http://tryon:8086/ "})
+	if !cfg.CapabilityReport().TryOn3D || cfg.TryOn.URL != "http://tryon:8086" {
+		t.Fatalf("try_on_3d = %v, url = %q", cfg.CapabilityReport().TryOn3D, cfg.TryOn.URL)
 	}
 }
