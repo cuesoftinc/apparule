@@ -29,7 +29,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -209,7 +209,7 @@ mobile-ios-release: mobile-ios-archive mobile-ios-upload ## Archive and upload t
 
 mobile-android-release: mobile-android-bundle mobile-android-upload ## Build and release the prod Android bundle in one go
 
-verify: verify-common verify-uploads verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
+verify: verify-common verify-uploads verify-realtime verify-moderation verify-segmentation verify-commerce verify-media verify-web ## Run every service's tests and checks
 
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
@@ -246,6 +246,9 @@ test-common-short: ## Run only api/common's unit tests
 
 verify-uploads: ## Test, lint and typecheck api/uploads
 	cd api/uploads && npm test && npm run lint && npm run typecheck
+
+verify-realtime: ## Test, lint and typecheck api/realtime
+	cd api/realtime && npm test && npm run lint && npm run typecheck
 
 # The video sandbox (bubblewrap) runs in a container that has Docker's default seccomp profile plus five calls, all capabilities dropped,
 # no privilege gain and its system paths masked. On a Linux host with AppArmor, Docker's default AppArmor profile also denies the

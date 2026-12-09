@@ -33,6 +33,7 @@ import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -77,6 +78,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   int _reads = 0;
   DateTime _commentsAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _timer;
+  void Function()? _detach;
+  void Function()? _leaveRoom;
+  StreamSubscription<RealtimeFrame>? _rtFrames;
+  StreamSubscription<bool>? _rtStatus;
   Map<String, int> _seen = const <String, int>{};
   final List<_Floating> _floating = <_Floating>[];
   int _floatId = 0;
@@ -93,6 +98,18 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     super.initState();
     unawaited(_load());
     unawaited(_loadSelf());
+    final client = ref.read(realtimeClientProvider);
+    _detach = client.attach();
+    _leaveRoom = client.joinRoom(widget.id);
+    // A ping reads the room at once; the timer is the fallback while the
+    // socket is down and a slow safety read while it is up.
+    _rtFrames = client.frames.listen((frame) {
+      if (frame.liveId == widget.id &&
+          (frame.type == 'live.state' || frame.type == 'live.comments')) {
+        unawaited(_read());
+      }
+    });
+    _rtStatus = client.status.listen((_) => _arm());
   }
 
   Future<void> _loadSelf() async {
@@ -109,6 +126,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_rtFrames?.cancel());
+    unawaited(_rtStatus?.cancel());
+    _leaveRoom?.call();
+    _detach?.call();
     _composer.dispose();
     super.dispose();
   }
@@ -120,11 +141,20 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     });
     await _read(first: true);
     if (!mounted) return;
+    _arm();
+  }
+
+  void _arm() {
     _timer?.cancel();
-    final every = ref.read(liveRoomPollProvider);
-    if (every > Duration.zero) {
-      _timer = Timer.periodic(every, (_) => unawaited(_read()));
+    _timer = null;
+    if (_ended || !mounted) return;
+    var every = ref.read(liveRoomPollProvider);
+    if (every <= Duration.zero) return;
+    const safety = Duration(seconds: 60);
+    if (ref.read(realtimeClientProvider).connected && every < safety) {
+      every = safety;
     }
+    _timer = Timer.periodic(every, (_) => unawaited(_read()));
   }
 
   Future<void> _read({bool first = false}) async {

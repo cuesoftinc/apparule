@@ -3,7 +3,7 @@
 // Live controllers (pages.md D-4, LV1 to LV5): the Runways home, the viewer's
 // room, going live, the broadcast room and the summary. Views never fetch;
 // each hook owns its load state and the mutations that change it.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { useLoad } from "./use-load";
 
@@ -24,8 +24,14 @@ import type {
   LiveSummary,
 } from "@/models/entities/live";
 import { useOnBlockChange } from "./block-events";
+import {
+  pollEvery,
+  useLiveRoom,
+  useRealtimeConnected,
+  useRealtimeFrames,
+} from "./use-realtime";
 
-/** How often a room reads the viewer count and the chat (no socket on web). */
+/** How often a room reads the viewer count and the chat while the socket is down. */
 export const ROOM_POLL_MS = 3000;
 
 export interface RunwaysData {
@@ -167,10 +173,21 @@ export function useLiveViewer(id: string) {
     ROOM_POLL_MS,
     state.stream?.load?.poll_comments_ms ?? 0,
   );
+  const connected = useRealtimeConnected();
+  const reread = useRef<(() => void) | null>(null);
+  useLiveRoom(live ? id : null);
+  useRealtimeFrames((frame) => {
+    if (
+      frame.live_id === id &&
+      (frame.t === "live.state" || frame.t === "live.comments")
+    ) {
+      reread.current?.();
+    }
+  });
   useEffect(() => {
     if (!live) return;
     let alive = true;
-    const timer = setInterval(() => {
+    const tick = () => {
       Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
         ([stream, page]) => {
           if (!alive) return;
@@ -198,12 +215,15 @@ export function useLiveViewer(id: string) {
           }
         },
       );
-    }, every);
+    };
+    reread.current = tick;
+    const timer = setInterval(tick, pollEvery(connected, every));
     return () => {
       alive = false;
+      reread.current = null;
       clearInterval(timer);
     };
-  }, [id, live, every]);
+  }, [id, live, every, connected]);
 
   const retry = useCallback(() => {
     setState((s) => ({ ...s, phase: "loading", reconnecting: false }));
@@ -380,10 +400,21 @@ export function useBroadcast(id: string) {
   }, [id, attempt]);
 
   const live = state.phase === "live";
+  const connected = useRealtimeConnected();
+  const reread = useRef<(() => void) | null>(null);
+  useLiveRoom(live ? id : null);
+  useRealtimeFrames((frame) => {
+    if (
+      frame.live_id === id &&
+      (frame.t === "live.state" || frame.t === "live.comments")
+    ) {
+      reread.current?.();
+    }
+  });
   useEffect(() => {
     if (!live) return;
     let alive = true;
-    const timer = setInterval(() => {
+    const tick = () => {
       Promise.all([liveRepo.stream(id), liveRepo.comments(id)]).then(
         ([stream, page]) => {
           if (alive)
@@ -396,12 +427,15 @@ export function useBroadcast(id: string) {
         },
         () => alive && setState((s) => ({ ...s, reconnecting: true })),
       );
-    }, ROOM_POLL_MS);
+    };
+    reread.current = tick;
+    const timer = setInterval(tick, pollEvery(connected, ROOM_POLL_MS));
     return () => {
       alive = false;
+      reread.current = null;
       clearInterval(timer);
     };
-  }, [id, live]);
+  }, [id, live, connected]);
 
   const end = useCallback(async () => {
     await liveRepo.end(id);

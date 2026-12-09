@@ -3,7 +3,7 @@
 # Fires on a published GitHub release (never a draft or prerelease) whose tag is vX.Y.Z on a commit of main. It builds
 # nothing: it promotes the exact digests the newest staging release (release.yml) read back from its Cloud Run services
 # (artifact staging-digests), and refuses when api/ changed after that staging run. Every step runs main's scripts, never
-# the tag's, and no registry sign-in comes before the gate. media, live-provider and tryon are promoted too, but only
+# the tag's, and no registry sign-in comes before the gate. media, realtime, live-provider and tryon are promoted too, but only
 # the ones staging ran and only into a project that declares them. Once the services are verified it starts the App Hosting
 # rollout of the release commit on the backend the stack keeps with rollouts disabled, and reads it back.
 name: release-production
@@ -42,6 +42,7 @@ jobs:
       segmentation: ${{ steps.tested.outputs.segmentation }}
       commerce: ${{ steps.tested.outputs.commerce }}
       media: ${{ steps.tested.outputs.media }}
+      realtime: ${{ steps.tested.outputs.realtime }}
       live-provider: ${{ steps.tested.outputs.live-provider }}
       tryon: ${{ steps.tested.outputs.tryon }}
     steps:
@@ -83,11 +84,13 @@ jobs:
           SEGMENTATION_DIGEST: ${{ steps.tested.outputs.segmentation }}
           COMMERCE_DIGEST: ${{ steps.tested.outputs.commerce }}
           MEDIA_DIGEST: ${{ steps.tested.outputs.media }}
+          REALTIME_DIGEST: ${{ steps.tested.outputs.realtime }}
           LIVE_PROVIDER_DIGEST: ${{ steps.tested.outputs.live-provider }}
           TRYON_DIGEST: ${{ steps.tested.outputs.tryon }}
         run: |
           pairs=("common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST")
           [ -z "$MEDIA_DIGEST" ] || pairs+=("media=$MEDIA_DIGEST")
+          [ -z "$REALTIME_DIGEST" ] || pairs+=("realtime=$REALTIME_DIGEST")
           [ -z "$LIVE_PROVIDER_DIGEST" ] || pairs+=("live-provider=$LIVE_PROVIDER_DIGEST")
           [ -z "$TRYON_DIGEST" ] || pairs+=("tryon=$TRYON_DIGEST")
           .github/scripts/confirm-staging-digests.sh "$TESTED" "${pairs[@]}"
@@ -116,6 +119,7 @@ jobs:
       COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.promote.outputs.commerce }}
       # Empty digests (staging did not run the service) leave the image without a digest, which deploy-if-exists.sh skips.
       MEDIA: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-media@${{ needs.promote.outputs.media }}
+      REALTIME: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-realtime@${{ needs.promote.outputs.realtime }}
       LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.promote.outputs.live-provider }}
       TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.promote.outputs.tryon }}
       # Kept warm by design (Kafka consumers with no request open), so the minimum-instances rule does not apply to them.
@@ -171,7 +175,7 @@ jobs:
       - name: Copy the tested images to Artifact Registry
         run: |
           refs=("$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE")
-          for ref in "$MEDIA" "$LIVE_PROVIDER" "$TRYON"; do
+          for ref in "$MEDIA" "$REALTIME" "$LIVE_PROVIDER" "$TRYON"; do
             if [[ "$ref" != *@ ]]; then refs+=("$ref"); fi
           done
           .github/scripts/copy-to-artifact-registry.sh "$VERSION" "${refs[@]}"
@@ -212,6 +216,9 @@ jobs:
       # Each of these is deployed only when staging ran it and the stack declares the service in this project (deploy-if-exists.sh).
       - name: Deploy api-media
         run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --project "$PROJECT" --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Deploy api-realtime
+        run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --project "$PROJECT" --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
       - name: Deploy api-tryon
         run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet

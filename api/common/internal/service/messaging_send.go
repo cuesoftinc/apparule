@@ -1072,6 +1072,87 @@ func (s *Services) RealtimeTicket(ctx context.Context, p *Principal) (*model.Rea
 	return out, err
 }
 
+// RealtimeAudience is POST /internal/realtime/audience, called by api/realtime
+// when `account` types in `conv`: the other accounts that should see it. The
+// answer is empty unless the typist is an active member; a requested member, a
+// left or removed one, and anyone blocked either way are left out. Typing is
+// ephemeral, so it is never shown into a Requests folder.
+func (s *Services) RealtimeAudience(ctx context.Context, account, conv string) ([]string, error) {
+	if !validID(conv) || !validID(account) {
+		return []string{}, nil
+	}
+	out := []string{}
+	err := s.DB.AsAccount(ctx, account, func(tx pgx.Tx) error {
+		ids, err := repository.TypingAudience(ctx, tx, conv, account)
+		if ids != nil {
+			out = ids
+		}
+		return err
+	})
+	return out, err
+}
+
+// LiveAccess is what api/realtime may do for an account in a live room.
+// Allowed lets the socket join and read the room's frames: the room's own gate
+// (liveForViewer) and a stream that is live. Hearts also needs what LiveReact
+// and PostLiveComment need of a viewer: a live pause, a mute or a degraded
+// chat refuses it. Reason names the first refusal.
+type LiveAccess struct {
+	Allowed bool   `json:"allowed"`
+	Hearts  bool   `json:"hearts"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// RealtimeLiveAccess is POST /internal/realtime/live-access, called by
+// api/realtime before a socket joins a live room or sends hearts into it, and
+// again on a timer while it stays.
+func (s *Services) RealtimeLiveAccess(ctx context.Context, account, live string) (LiveAccess, error) {
+	out := LiveAccess{Reason: "not_found"}
+	if !validID(account) || !validUUID(live) {
+		return out, nil
+	}
+	err := s.DB.AsAccount(ctx, account, func(tx pgx.Tx) error {
+		p, err := repository.LoadPrincipal(ctx, tx, account)
+		if err != nil || p.Suspended || p.DeletionPending {
+			out.Reason = "account_disabled"
+			return nil
+		}
+		row, host, err := s.liveForViewer(ctx, tx, p, live)
+		if err != nil {
+			out.Reason = refusalReason(err)
+			return nil
+		}
+		if row.Status != "live" {
+			out.Reason = "not_live"
+			return nil
+		}
+		out = LiveAccess{Allowed: true}
+		if !host && p.LiveSuspendedUntil != nil && p.LiveSuspendedUntil.After(s.now()) {
+			out.Reason = "live_suspended"
+			return nil
+		}
+		if err := s.chatRefusal(ctx, tx, p, row, host); err != nil {
+			out.Reason = refusalReason(err)
+			return nil
+		}
+		out.Hearts = true
+		return nil
+	})
+	return out, err
+}
+
+// refusalReason is the short word for a refusal: its details.reason, else its code.
+func refusalReason(err error) string {
+	var e *Error
+	if errors.As(err, &e) {
+		if r, ok := e.Details["reason"].(string); ok {
+			return r
+		}
+		return e.Code
+	}
+	return "not_found"
+}
+
 // reactionEmoji are the eight quick reactions of Message Actions.
 var reactionEmoji = map[string]bool{"❤️": true, "😂": true, "😮": true, "😍": true, "👏": true, "🔥": true, "😢": true, "🙌": true}
 

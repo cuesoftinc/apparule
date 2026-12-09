@@ -386,6 +386,7 @@ export function ChatPane({ id }: { id: string }) {
                 : null
             }
             onCancelReply={() => setReplyTarget(null)}
+            onTyping={chat.notifyTyping}
             onPhotoRejected={(reason) => toast(reason, "error")}
             onSend={(text, photos) => {
               afterSend(chat.send(text, replyTarget?.message.id, photos));

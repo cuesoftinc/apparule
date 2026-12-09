@@ -92,6 +92,11 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	if settle != nil {
 		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
 	}
+	// api/realtime asks who may see a typing frame; only its own account may.
+	if h.RealtimeGuard != nil {
+		root.Handle("POST /internal/realtime/audience", h.RealtimeGuard(http.HandlerFunc(h.RealtimeAudience)))
+		root.Handle("POST /internal/realtime/live-access", h.RealtimeGuard(http.HandlerFunc(h.RealtimeLiveAccess)))
+	}
 	root.Handle("/api/v1/", auth(api))
 
 	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.CORS(corsOrigins))

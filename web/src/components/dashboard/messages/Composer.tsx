@@ -25,6 +25,8 @@ export interface ComposerProps {
   autoFocus?: boolean;
   /** The field's accessible name; "Message" when not given. */
   label?: string;
+  /** Called on each keystroke in the field (the typing frame, throttled by the caller). */
+  onTyping?: () => void;
 }
 
 export function Composer({
@@ -35,6 +37,7 @@ export function Composer({
   onCancelReply,
   autoFocus = false,
   label,
+  onTyping,
 }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState("");
@@ -180,7 +183,10 @@ export function Composer({
         <input
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) onTyping?.();
+          }}
           disabled={locked}
           maxLength={1000}
           autoFocus={autoFocus}

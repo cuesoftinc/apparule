@@ -70,6 +70,7 @@ import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_api.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
@@ -226,6 +227,7 @@ List<Override> fakeRepositoryOverrides({
   ReelRepository? reelRepository,
   FeedRepository? feedRepository,
   ConversationRepository? conversationRepository,
+  RealtimeClient? realtimeClient,
   LiveRepository? liveRepository,
   LiveScaleRepository? liveScaleRepository,
   EventRepository? eventRepository,
@@ -474,6 +476,13 @@ List<Override> fakeRepositoryOverrides({
                 reels: ref.watch(reelRepositoryProvider),
                 ads: ref.watch(adsRepositoryProvider),
               )),
+  ),
+  realtimeClientProvider.overrideWith(
+    (ref) =>
+        realtimeClient ??
+        (apiSocial
+            ? RealtimeClientSocket(ticket: dioTicket(_socialDio(ref)))
+            : RealtimeClientIdle()),
   ),
   conversationRepositoryProvider.overrideWith(
     (ref) =>
