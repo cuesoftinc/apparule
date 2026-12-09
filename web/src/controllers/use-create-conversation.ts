@@ -5,7 +5,7 @@
 // can be added, 409 messaging_unavailable).
 import { useCallback, useState } from "react";
 import { ApiError } from "@/lib/api";
-import type { Conversation } from "@/models";
+import type { Conversation, MessageCreate } from "@/models";
 import { messagesRepo } from "@/models/repositories/messages-repo";
 
 export type CreateStatus = "idle" | "working" | "failed" | "limited";
@@ -36,11 +36,16 @@ export function useCreateConversation() {
   );
 
   const create = useCallback(
-    (members: string[], title?: string): Promise<Conversation | null> =>
+    (
+      members: string[],
+      title?: string,
+      message?: MessageCreate,
+    ): Promise<Conversation | null> =>
       run(() =>
         messagesRepo.create({
           members,
           ...(title && members.length > 1 ? { title } : {}),
+          ...(message ? { message } : {}),
         }),
       ),
     [run],

@@ -11,10 +11,13 @@
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
 import { useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ShareSheet } from "../feed/ShareSheet";
+import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Send, X } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { usePost } from "@/controllers/use-post";
@@ -298,6 +301,9 @@ export function PostDetailView({
     username: string;
   } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const chat = useCreateConversation();
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { post } = detail;
 
@@ -375,6 +381,16 @@ export function PostDetailView({
     }
     showToast({ kind: "neutral", message: "Link copied" });
     if (!signedOut) void detail.share().catch(() => undefined);
+  };
+
+  // Message Designer (C80): opens the chat with the designer, this look attached.
+  const messageDesigner = async () => {
+    const conversation = await chat.create([post.designer.id], undefined, {
+      kind: "shared_post",
+      shared_ref: { type: "post", id: post.id },
+    });
+    if (conversation) router.push(`/dashboard/messages/${conversation.id}`);
+    else showToast({ kind: "error", message: "Couldn't open the chat" });
   };
 
   const composer = (
@@ -528,7 +544,7 @@ export function PostDetailView({
             gate ? gate() : void guard("Couldn't repost", detail.toggleRepost)
           }
           onComment={openComments}
-          onShare={() => void copyLink()}
+          onShare={() => (signedOut ? void copyLink() : setShareOpen(true))}
           className="px-1.5"
         />
 
@@ -561,6 +577,19 @@ export function PostDetailView({
             </button>
           ) : null}
         </div>
+
+        {signedOut || post.designer.username === account?.username ? null : (
+          <button
+            type="button"
+            data-testid="message-designer"
+            disabled={chat.status === "working"}
+            onClick={() => void messageDesigner()}
+            className="mx-4 mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+          >
+            <Send size={18} aria-hidden />
+            Message Designer
+          </button>
+        )}
 
         <CaptionBlock name={name} href={authorHref} caption={post.caption} />
 
@@ -623,6 +652,13 @@ export function PostDetailView({
           </div>
         </Sheet>
       ) : null}
+      {signedOut ? null : (
+        <ShareSheet
+          post={shareOpen ? post : null}
+          onOpenChange={setShareOpen}
+          onCopied={() => void detail.share().catch(() => undefined)}
+        />
+      )}
     </article>
   );
 }
