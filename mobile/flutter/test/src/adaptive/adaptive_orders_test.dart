@@ -37,7 +37,7 @@ void main() {
         });
       }
 
-      testWidgets('the list sits beside an order, or in columns across', (
+      testWidgets('the list sits beside an order, or is one column across', (
         tester,
       ) async {
         await bootOrders(tester, size, '/orders');
@@ -54,16 +54,18 @@ void main() {
           final detail = tester.getRect(find.byType(PadOrderLook));
           expect(detail.left, AdaptiveMetrics.splitStart + list + kPadInset);
         } else {
-          // Too narrow for the list beside an order: two columns of cards
-          // across the region right of the docked rail (C84).
+          // Too narrow for the list beside an order: ONE column of cards
+          // across the region right of the docked rail (C121).
           expect(find.byType(OrderDetailPad), findsNothing);
           const left = AdaptiveMetrics.railClearAndroid;
           final region = size.width - left;
-          expect(first.left, left + kPadInset);
-          expect(first.width, (region - 2 * kPadInset - 16) / 2);
+          final side = ordersSide(region, inPanes: false);
+          expect(first.left, left + side);
+          expect(first.width, region - 2 * side);
+          expect(first.width, lessThanOrEqualTo(630));
           final second = tester.getRect(find.byType(PadOrderCard).at(1));
-          expect(second.top, first.top);
-          expect(second.right, size.width - kPadInset);
+          expect(second.left, first.left);
+          expect(second.top, greaterThanOrEqualTo(first.bottom));
         }
       });
 

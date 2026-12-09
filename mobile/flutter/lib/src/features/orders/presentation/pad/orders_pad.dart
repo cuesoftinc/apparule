@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
+import 'package:apparule/src/core/ui/adaptive/stream_column.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -36,9 +38,6 @@ const double kOrdersListShare = 380 / 1006;
 /// actions and summary card need this much, so a narrower window shows the
 /// list and the order one at a time across the region.
 const double kOrderPaneMin = 400;
-
-/// The narrowest an order card gets in the list's columns across the region.
-const double kOrdersCardMin = 280;
 
 /// Whether the window holds the Orders list beside an order: the list at
 /// its widest beside an order of [kOrderPaneMin] (the 11 and 12.9 inch
@@ -163,45 +162,25 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
         ),
       ),
       AsyncData() => LayoutBuilder(
-        builder: (context, box) {
-          // Across the region (no list beside an order) the cards stand in
-          // as many columns as fit, so the list uses the width (C84).
-          final columns = ordersColumns(
-            box.maxWidth,
-            inPanes: widget.inPanes,
-          );
-          final rows = (visible.length / columns).ceil();
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-              kPadInset,
-              AppSpaceTokens.s8,
-              kPadInset,
-              AppSpaceTokens.s32,
-            ),
-            itemCount: rows,
-            separatorBuilder: (context, index) =>
-                const SizedBox(height: AppSpaceTokens.s16),
-            itemBuilder: (context, row) => Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s16,
-              children: <Widget>[
-                for (var i = row * columns; i < (row + 1) * columns; i++)
-                  Expanded(
-                    child: i < visible.length
-                        ? PadOrderCard(
-                            order: visible[i],
-                            disambiguate: disambiguate,
-                            selected:
-                                widget.inPanes &&
-                                visible[i].id == widget.openId,
-                            onPressed: () => _open(visible[i]),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-              ],
-            ),
-          );
-        },
+        builder: (context, box) => ListView.separated(
+          // One column (C121): the orders are a stream, at the feed's card
+          // width and centred where no order stands beside the list.
+          padding: EdgeInsets.fromLTRB(
+            ordersSide(box.maxWidth, inPanes: widget.inPanes),
+            AppSpaceTokens.s8,
+            ordersSide(box.maxWidth, inPanes: widget.inPanes),
+            AppSpaceTokens.s32,
+          ),
+          itemCount: visible.length,
+          separatorBuilder: (context, index) =>
+              const SizedBox(height: AppSpaceTokens.s16),
+          itemBuilder: (context, i) => PadOrderCard(
+            order: visible[i],
+            disambiguate: disambiguate,
+            selected: widget.inPanes && visible[i].id == widget.openId,
+            onPressed: () => _open(visible[i]),
+          ),
+        ),
       ),
       AsyncError() => Center(
         child: Padding(
@@ -314,44 +293,30 @@ class _OrdersSkeleton extends StatelessWidget {
     ),
   );
 
-  /// The loading list in the loaded list's columns, its rows down the
+  /// The loading list in the loaded list's one column, its rows down the
   /// whole pane or region (C84).
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = ordersColumns(box.maxWidth, inPanes: inPanes);
+        final side = ordersSide(box.maxWidth, inPanes: inPanes);
         return ListView.separated(
           physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            kPadInset,
-            AppSpaceTokens.s8,
-            kPadInset,
-            0,
-          ),
+          padding: EdgeInsets.fromLTRB(side, AppSpaceTokens.s8, side, 0),
           itemCount: 12,
           separatorBuilder: (context, index) =>
               const SizedBox(height: AppSpaceTokens.s16),
-          itemBuilder: (context, row) => Row(
-            spacing: AppSpaceTokens.s16,
-            children: <Widget>[
-              for (var i = 0; i < columns; i++) const Expanded(child: _card),
-            ],
-          ),
+          itemBuilder: (context, row) => _card,
         );
       },
     );
   }
 }
 
-/// The columns of order cards in a list [width] wide: one beside an open
-/// order, else as many [kOrdersCardMin] cards as fit across, up to four.
-int ordersColumns(double width, {required bool inPanes}) => inPanes
-    ? 1
-    : ((width - 2 * kPadInset + AppSpaceTokens.s16) /
-              (kOrdersCardMin + AppSpaceTokens.s16))
-          .floor()
-          .clamp(1, 4);
+/// The side inset of the order cards in a list [width] wide: the pad inset
+/// beside an open order, else the stream column's (C121).
+double ordersSide(double width, {required bool inPanes}) =>
+    inPanes ? kPadInset : math.max(kPadInset, StreamLayout.side(width));
 
 /// One order on the iPad Orders list: the look, the title, who it is with,
 /// the price and the state badge.

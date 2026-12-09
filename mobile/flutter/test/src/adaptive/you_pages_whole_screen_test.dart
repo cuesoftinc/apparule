@@ -61,6 +61,7 @@ class YouPage {
     this.state,
     this.pictured = false,
     this.onPhone = true,
+    this.stream = false,
   });
 
   /// A state page that stands beside its picture ([YouStatePicture]).
@@ -80,6 +81,10 @@ class YouPage {
   /// Checked on the phone too; the campaign steps reach their controls by
   /// the iPad page's taps, and the phone steps keep their own tests.
   final bool onPhone;
+
+  /// A stream read in order (C121): one centred column, so each side may be
+  /// blank by what the column leaves of the region.
+  final bool stream;
 
   final List<Override> overrides;
 
@@ -258,8 +263,8 @@ final List<YouPage> youPages = <YouPage>[
   const YouPage('designer own profile', '/profile', designer: true),
   const YouPage('edit profile', '/profile/edit'),
   const YouPage('public profile', '/profile/iyabo.asooke', filled: false),
-  const YouPage('followers', '/profile/iyabo.asooke/followers'),
-  const YouPage('following', '/profile/iyabo.asooke/following'),
+  const YouPage('followers', '/profile/iyabo.asooke/followers', stream: true),
+  const YouPage('following', '/profile/iyabo.asooke/following', stream: true),
   const YouPage('settings', '/settings'),
   const YouPage('notification settings', '/settings/notifications'),
   const YouPage('privacy settings', '/settings/privacy'),
@@ -292,7 +297,7 @@ final List<YouPage> youPages = <YouPage>[
     '/designer/onboarding/payout',
     designer: true,
   ),
-  const YouPage('ads manager', '/ads', designer: true),
+  const YouPage('ads manager', '/ads', designer: true, stream: true),
   YouPage(
     'ads empty',
     '/ads',
@@ -553,6 +558,7 @@ void main() {
               tester,
               reason: page.name,
               rows: page.rows,
+              stream: page.stream,
             );
           }
           if (page.state != null) _expectStatePicture(tester, page);

@@ -53,11 +53,8 @@ class _Events extends EventRepositoryFake {
   final EventStatus? status;
 
   @override
-  Future<List<Event>> events({String? fashionWeekId}) => _one(
-    mode,
-    () => super.events(fashionWeekId: fashionWeekId),
-    <Event>[],
-  );
+  Future<List<Event>> events({String? fashionWeekId}) =>
+      _one(mode, () => super.events(fashionWeekId: fashionWeekId), <Event>[]);
 
   @override
   Future<List<FashionWeek>> fashionWeeks() =>
@@ -125,6 +122,15 @@ class _LivePage {
   /// Go Live's setup: the camera card beside the form.
   bool get cardBeside => designer && path == '/live/go';
 
+  /// A stream read in order (C121): the events, fashion weeks and attendees
+  /// lists stand as one centred column, never across the page.
+  bool get stream =>
+      mode != _Mode.empty &&
+      mode != _Mode.error &&
+      (path == '/events' ||
+          path == '/fashion-weeks' ||
+          path.endsWith('/attendees'));
+
   /// Pages whose design fills the window to its foot (a form beside its
   /// picture, the Runways sections); a list shorter than the window may
   /// end early.
@@ -140,11 +146,7 @@ const List<_LivePage> _pages = <_LivePage>[
   _LivePage('events', '/events'),
   _LivePage('event', '/events/evt-bridal-runway'),
   _LivePage('event as its host', '/events/evt-bridal-runway', designer: true),
-  _LivePage(
-    'live event',
-    '/events/evt-afw-showcase',
-    status: EventStatus.live,
-  ),
+  _LivePage('live event', '/events/evt-afw-showcase', status: EventStatus.live),
   _LivePage(
     'ended event',
     '/events/evt-afw-showcase',
@@ -155,11 +157,7 @@ const List<_LivePage> _pages = <_LivePage>[
     '/events/evt-afw-showcase',
     status: EventStatus.cancelled,
   ),
-  _LivePage(
-    'attendees',
-    '/events/evt-bridal-runway/attendees',
-    designer: true,
-  ),
+  _LivePage('attendees', '/events/evt-bridal-runway/attendees', designer: true),
   _LivePage('new event', '/events/new', designer: true),
   _LivePage('new event gate', '/events/new'),
   _LivePage('fashion weeks', '/fashion-weeks'),
@@ -171,11 +169,7 @@ const List<_LivePage> _pages = <_LivePage>[
     '/live/go/broadcast/live-ifeoma-fittings',
     designer: true,
   ),
-  _LivePage(
-    'summary',
-    '/live/go/summary/live-ifeoma-fittings',
-    designer: true,
-  ),
+  _LivePage('summary', '/live/go/summary/live-ifeoma-fittings', designer: true),
   _LivePage('live viewer', '/live/live-ifeoma-fittings'),
   _LivePage('live not started', '/live/live-adaora-runway'),
   _LivePage('live ended', '/live/live-marchetti-replay'),
@@ -322,10 +316,14 @@ void main() {
         _iosTest('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          await expectWholeScreen(
+            tester,
+            reason: page.name,
+            stream: page.stream,
+          );
           // Go Live's 9:16 preview stands beside a short form, so its bands
           // are read by the card test below instead.
-          if (!page.cardBeside) {
+          if (!page.cardBeside && !page.stream) {
             await expectContentReachesEdges(tester, reason: page.name);
           }
           if (page.fillsToFoot) {
@@ -439,9 +437,7 @@ void main() {
     );
   });
 
-  _iosTest('a medium window opens an event as its own page', (
-    tester,
-  ) async {
+  _iosTest('a medium window opens an event as its own page', (tester) async {
     await _open(
       tester,
       const _LivePage('events', '/events'),
@@ -457,9 +453,7 @@ void main() {
     expect(find.byType(EventHeaderInfo), findsOneWidget);
   });
 
-  _iosTest('a comment sent from the pane lands in the chat', (
-    tester,
-  ) async {
+  _iosTest('a comment sent from the pane lands in the chat', (tester) async {
     await _open(
       tester,
       const _LivePage('live viewer', '/live/live-ifeoma-fittings'),

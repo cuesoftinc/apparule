@@ -579,11 +579,11 @@ const Map<String, String> _notPictureTiles = <String, String>{
   'Avatar': "a person's round face in a row or chip",
   'EventRowCard':
       "an event's row card: the date, title and place beside a 56 px "
-      'thumbnail, laid in a card grid of Events and a Fashion Week, never a '
+      'thumbnail, laid in the one column of Events and a Fashion Week, never a '
       'picture tile',
   'FashionWeekListCard':
       "a fashion week's card: its cover over the name, dates and counts, "
-      'laid in a card grid of Fashion Weeks and Runways, never a picture '
+      'laid in the one column of Fashion Weeks and Runways, never a picture '
       'tile',
 };
 
@@ -599,8 +599,6 @@ const Map<String, String> _liveTileLayouts = <String, String>{
   'lib/src/features/live_events/presentation/runways_screen.dart Wrap':
       'RunwayTiles: the Runways Live, Upcoming and Replays rows, Live Tiles '
       'stretched across the row at a fixed 260 high (Figma 419:7653)',
-  'lib/src/features/feed/presentation/explore_screen.dart Wrap':
-      'Discover search Live results: Live Tile cards, 170 by 260',
   'lib/src/features/live_events/presentation/live_viewer_screen.dart Wrap':
       'Ended viewer pane: the Runways Live Tiles live now and upcoming, two '
       'rows at the Runways tile size (LiveLayout)',
@@ -623,9 +621,6 @@ const Map<String, String> _pictureRows = <String, String>{
   'lib/src/features/measurements/presentation/photo_check_screen.dart':
       'the photo check: the front and side captures as two Photo Thumb '
       'parts (photo, pose label and check result) to compare the poses',
-  'lib/src/features/orders/presentation/pad/orders_pad.dart':
-      'the iPad Orders list across the region: order cards in columns, '
-      "each with its look's thumbnail, a card list and not a grid",
   'lib/src/features/measurements/presentation/capture_screen.dart':
       'the measuring step: the front and side photos being measured, side '
       'by side with their pose labels under the line, as the photo check',
