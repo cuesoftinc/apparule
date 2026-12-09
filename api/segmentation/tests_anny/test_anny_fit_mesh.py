@@ -41,9 +41,8 @@ def test_a_wider_set_makes_a_wider_body(mesher):
 def test_the_fit_follows_the_customers_sex_and_never_one_body(mesher):
     girths = clean({"bust": 96, "waist": 80, "hip": 98})
     gender = {sex: mesher.fit_shape(sex, 172.0, girths)["gender"] for sex in ("women", "men", "neutral")}
-    assert gender["women"] >= 0.5 >= gender["men"]
-    assert 0.35 <= gender["neutral"] <= 0.65
-    assert gender["men"] < gender["neutral"] < gender["women"] or abs(gender["neutral"] - 0.5) < 0.16
+    assert gender["women"] >= 0.9 and gender["men"] <= 0.1  # a clearly female and a clearly male body, not two bodies that meet at 0.5
+    assert 0.4 <= gender["neutral"] <= 0.6
 
 
 def test_the_glb_wears_the_chosen_hair_and_skin(mesher):
