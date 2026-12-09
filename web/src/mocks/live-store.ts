@@ -887,7 +887,7 @@ export class LiveStore {
       rows = rows.filter((e) => e.host.username === viewer);
     } else {
       rows = rows
-        .filter((e) => e.status === "published" || e.host.username === viewer)
+        .filter((e) => e.status === "published")
         .filter((e) => Date.parse(e.ends_at) >= this.now())
         .filter((e) => !this.hidden(viewer, e.host.username))
         .filter((e) => getStore().discoverableBy(viewer, e.host.username));
@@ -1193,6 +1193,11 @@ export class LiveStore {
         });
       }
     }
+    if (creating && !/^[A-Za-z]{3}$/.test(body.currency ?? "")) {
+      throw new MockApiError("validation_failed", "Choose a currency", 422, {
+        field: "currency",
+      });
+    }
     if (creating || body.quantity !== undefined) {
       const qty = body.quantity;
       if (qty === undefined || !Number.isInteger(qty) || qty < 1) {
@@ -1218,7 +1223,7 @@ export class LiveStore {
       event_id: eventId,
       name: body.name.trim(),
       price_minor: body.price_minor,
-      currency: (body.currency || "USD").toUpperCase(),
+      currency: body.currency.toUpperCase(),
       quantity: body.quantity,
       sold: 0,
       remaining: body.quantity,
@@ -1432,7 +1437,7 @@ export class LiveStore {
     return {
       sold: by_tier.reduce((n, t) => n + t.sold, 0),
       gross_minor: by_tier.reduce((n, t) => n + t.gross_minor, 0),
-      currency: tiers[0]?.currency ?? "USD",
+      currency: tiers[0]?.currency ?? "",
       by_tier,
     };
   }

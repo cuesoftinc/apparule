@@ -26,6 +26,7 @@ import {
   type TierFieldErrors,
 } from "@/controllers/use-tickets";
 import { useAuth } from "@/auth/AuthContext";
+import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { formatMoney } from "@/lib/format";
 import type { TicketTier } from "@/models/entities/ticketing";
 import { TestModeNote } from "./EventExtras";
@@ -33,7 +34,6 @@ import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 
 const CURRENCIES = Object.keys(CURRENCY_NAMES);
-const DEFAULT_CURRENCY = CURRENCIES[0] ?? "USD";
 
 const priceText = (tier: TicketTier) =>
   tier.price_minor === 0
@@ -49,14 +49,14 @@ interface Draft {
   locked: boolean;
 }
 
-const NEW_DRAFT: Draft = {
+const newDraft = (currency: string): Draft => ({
   id: null,
   name: "",
   price: "",
   quantity: "",
-  currency: DEFAULT_CURRENCY,
+  currency,
   locked: false,
-};
+});
 
 function TierDialog({
   draft,
@@ -228,6 +228,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
   const editor = useTierEditor(eventId);
   const sales = useSales(eventId);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const viewerCurrency = useViewerCurrency();
   const back = {
     label: "Back to event",
     href: `/dashboard/events/${eventId}`,
@@ -264,6 +265,10 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
   }
 
   const tiers = editor.state.status === "ready" ? editor.state.data : [];
+  // A new tier takes the currency the event already sells in, else the viewer's.
+  const NEW_DRAFT = newDraft(
+    tiers[0]?.currency ?? viewerCurrency ?? CURRENCIES[0] ?? "",
+  );
   const loading = editor.state.status === "loading";
   const save = async (d: Draft) => {
     const priceMinor = parsePriceMinor(d.price, d.currency) ?? 0;

@@ -190,13 +190,17 @@ export function useTicketCheckout(event: EventItem | null) {
           quantity,
         );
         if (checkout.url) window.location.assign(checkout.url);
-        let settled = { order, tickets: [] as IssuedTicket[] };
+        // One read always follows the checkout: it carries the issued codes.
+        let settled = await ticketsRepo.verifyPayment(
+          order.id,
+          order.reference,
+        );
         for (
-          let tries = 0;
+          let tries = 1;
           settled.order.status === "pending" && tries < VERIFY_TRIES;
           tries += 1
         ) {
-          if (tries > 0) await sleep(VERIFY_POLL_MS);
+          await sleep(VERIFY_POLL_MS);
           settled = await ticketsRepo.verifyPayment(order.id, order.reference);
         }
         if (!alive.current) return;
