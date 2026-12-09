@@ -31,7 +31,7 @@ export interface SheetProps {
   /** Optional MI-10 stepper header (Measurements → Notes/Budget → Review). */
   stepper?: SheetStepper;
   /**
-   * Desktop width: `default` is the 480px secondary-flow modal (the 540 to 580 tablet card from 744 to 1023); `wide` is
+   * Desktop width: `default` is the 480px secondary-flow modal; `wide` is
    * the two-column post-detail modal (B2's IG desktop pattern) — a real
    * width, not a max-width, because same-property Tailwind utilities
    * resolve by stylesheet order (layout canon), so callers must never
@@ -46,14 +46,12 @@ export interface SheetProps {
 
 // Wide clamps to the viewport (floating-layer canon) below its 896px
 // (max-w-4xl-equivalent) desktop width.
-// Every card size is the one tablet card (--sheet-card-w, 540 to 580) from
-// 744 and keeps its own width from 1024; wide is the post dialog's exception.
 const SIZE_CLASSES: Record<SheetSize, string> = {
-  default: "md:w-[var(--sheet-card-w)] lg:w-[480px]",
-  narrow: "md:w-[var(--sheet-card-w)] lg:w-[480px]",
+  default: "md:w-[480px]",
+  narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
-  compact: "md:w-[var(--sheet-card-w)] lg:w-[408px]",
-  filters: "md:w-[var(--sheet-card-w)] lg:w-[520px]",
+  compact: "md:w-[408px]",
+  filters: "md:w-[520px]",
 };
 
 export function Sheet({
@@ -106,15 +104,13 @@ export function Sheet({
               ? [
                   "left-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
-                    ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[var(--sheet-card-w)] lg:w-[420px]"
+                    ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
-                      ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[var(--sheet-card-w)] lg:w-[520px]"
+                      ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
                       : "w-[calc(100vw-48px)] rounded-card shadow-lg",
                   size === "narrow"
-                    ? "md:w-[var(--sheet-card-w)] lg:w-[480px]"
-                    : !compact &&
-                      size !== "filters" &&
-                      "md:w-[var(--sheet-card-w)] lg:w-[560px]",
+                    ? "md:w-[480px]"
+                    : !compact && size !== "filters" && "md:w-[560px]",
                 ]
               : [
                   "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",

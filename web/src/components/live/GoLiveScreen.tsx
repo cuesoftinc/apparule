@@ -20,6 +20,7 @@ import { useGoLive, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
 import {
+  CREATOR_FORM_GRID,
   CREATOR_TOGGLE_ROW,
   CreatorPage,
   SkeletonField,
@@ -38,11 +39,6 @@ const lookLabel = (post: Post) =>
     ? lookTitle(post)
     : `${lookTitle(post)} · ${formatMoney(post.base_price_cents, post.currency)}`;
 
-// The 9:16 preview beside the fields from 744 (above them on a phone), as the
-// viewers' card and the app's preview are 9:16.
-const GO_LIVE_GRID =
-  "grid items-start gap-x-8 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)] min-[900px]:grid-cols-[320px_minmax(0,440px)] xl:grid-cols-[320px_minmax(0,520px)]";
-
 function Preview() {
   const camera = useCameraPreview();
   return (
@@ -50,13 +46,13 @@ function Preview() {
       data-testid="live-preview"
       data-form-row="picture"
       data-camera={camera.status}
-      className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised md:mt-0 md:aspect-[9/16] md:h-auto"
+      className="relative mt-2 h-[200px] overflow-hidden rounded-2xl bg-raised md:mt-0 md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
     >
       <Image
         src={STILL}
         alt=""
         fill
-        sizes="(min-width: 900px) 320px, 100vw"
+        sizes="(min-width: 900px) 640px, 100vw"
         className="object-cover"
       />
       <CameraVideo
@@ -153,17 +149,17 @@ function FormSkeleton() {
     <div
       data-testid="go-live-skeleton"
       aria-busy="true"
-      className={GO_LIVE_GRID}
+      className={CREATOR_FORM_GRID}
     >
       <span className="sr-only">Starting your stream</span>
       <div data-form-row="picture" className="mt-2 md:mt-0">
         <Skeleton
           kind="media"
-          className="h-[200px] rounded-2xl md:aspect-[9/16] md:h-auto"
+          className="h-[200px] rounded-2xl md:aspect-[2/1] md:h-auto min-[900px]:aspect-video"
         />
       </div>
       <div className="flex min-w-0 flex-col">
-        <SkeletonField row="title" className="mt-3 md:mt-0" />
+        <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
         <SkeletonField row="look" className="mt-2" />
         <SkeletonToggle row="comments" className="mt-4" />
         <p
@@ -263,7 +259,7 @@ export function GoLiveScreen() {
           <FormSkeleton />
         ) : (
           <form
-            className={GO_LIVE_GRID}
+            className={CREATOR_FORM_GRID}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -274,7 +270,7 @@ export function GoLiveScreen() {
               <div
                 role="alert"
                 data-testid="go-live-problem"
-                className="mb-2 flex items-center gap-3 border-b border-border pb-3 md:col-span-2 md:mb-6"
+                className="mb-2 flex items-center gap-3 border-b border-border pb-3 min-[900px]:col-span-2 min-[900px]:mb-6"
               >
                 <CircleAlert
                   size={22}
@@ -291,7 +287,7 @@ export function GoLiveScreen() {
             ) : null}
             <Preview />
             <div className="flex min-w-0 flex-col">
-              <div data-form-row="title" className="mt-3 md:mt-0">
+              <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
                 <LineInput
                   valueSize="md"
                   label="Title"

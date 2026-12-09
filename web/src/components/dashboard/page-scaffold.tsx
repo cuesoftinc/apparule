@@ -32,21 +32,6 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
 
-/**
- * A stream read in order (a feed, notifications, a list of messages) is the
- * card column: 630 wide at most, centred in the content column (C121).
- */
-export const STREAM_COLUMN = "md:mx-auto md:w-full md:max-w-[630px]";
-
-/**
- * Rows that bleed 16 px past the stream column on each side (a row's hover
- * and tint run edge to edge of the card): the column's 630 plus the bleed,
- * centred; while the content column is narrower than the column plus bleed
- * the list bleeds into the page margin and fills it.
- */
-export const STREAM_BLEED =
-  "md:w-[min(662px,calc(100%+2rem))] md:ml-[max(-1rem,calc((100%-630px)/2-1rem))]";
-
 export function AppPage({
   children,
   fill = false,

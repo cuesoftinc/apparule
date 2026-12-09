@@ -45,11 +45,10 @@ export interface BodyPanelProps {
 }
 
 // From 900 the preview card spans its column with the figures under it; at
-// 744 to 899, where the columns stack, the card takes at least its drawing's
-// width and a share of the room, and the figures stand beside it, centred on
-// the card, so no narrow card floats in a wide row over an empty block.
+// 744 to 899, where the columns stack, the card keeps its drawing's width
+// and the figures stand beside it, so no narrow card floats in a wide row.
 export const PREVIEW_ROW =
-  "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[minmax(353px,1.4fr)_minmax(0,1fr)] md:max-[899px]:items-center md:max-[899px]:gap-x-8";
+  "hidden flex-col gap-4 md:flex md:max-[899px]:grid md:max-[899px]:grid-cols-[353px_minmax(0,1fr)] md:max-[899px]:items-start md:max-[899px]:gap-x-8";
 export const FIGURES =
   "grid grid-cols-3 gap-2 md:max-[899px]:mt-6 md:max-[899px]:grid-cols-1 md:max-[899px]:gap-5";
 

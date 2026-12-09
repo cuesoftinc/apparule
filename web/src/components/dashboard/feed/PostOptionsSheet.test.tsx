@@ -100,30 +100,3 @@ describe("PostOptionsSheet", () => {
     ).toBeInTheDocument();
   });
 });
-
-describe("Send in Message", () => {
-  it("opens the Send To picker for this post", async () => {
-    const onSend = vi.fn();
-    const p = post("amara.designs");
-    render(
-      <ToastProvider>
-        <PostOptionsSheet
-          post={p}
-          onOpenChange={() => undefined}
-          onSend={onSend}
-        />
-      </ToastProvider>,
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Send in Message" }),
-    );
-    expect(onSend).toHaveBeenCalledWith(p);
-  });
-
-  it("is absent where the screen has no picker", () => {
-    mountSheet(post("amara.designs"));
-    expect(
-      screen.queryByRole("menuitem", { name: "Send in Message" }),
-    ).toBeNull();
-  });
-});

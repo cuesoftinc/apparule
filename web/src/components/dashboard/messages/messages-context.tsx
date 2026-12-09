@@ -10,15 +10,12 @@ export interface MessagesContextValue {
   openCompose: () => void;
   inboxLoading: boolean;
   listKey: string;
-  /** Ids of the order threads in the inbox: they open in the detail pane too. */
-  orderIds: ReadonlySet<string>;
 }
 
 export const MessagesContext = createContext<MessagesContextValue>({
   openCompose: () => undefined,
   inboxLoading: false,
   listKey: "",
-  orderIds: new Set<string>(),
 });
 
 export function useMessages(): MessagesContextValue {

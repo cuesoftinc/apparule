@@ -30,11 +30,7 @@ import { formatEventStart } from "@/lib/format";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import {
-  GridTile,
-  PICTURE_COLUMNS,
-  PICTURE_GRID,
-} from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
@@ -58,17 +54,8 @@ import {
 
 /** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
 const PAD = "px-4 md:px-0";
-const GRID = `${PICTURE_GRID} ${PICTURE_COLUMNS}`;
+const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
-
-/** The result tabs of a search, as the app's scope chips (Reels follows once the web has a reel search). */
-const SCOPES = [
-  { key: "top", label: "Top" },
-  { key: "looks", label: "Looks" },
-  { key: "designers", label: "Designers" },
-  { key: "live", label: "Live" },
-] as const;
-type Scope = (typeof SCOPES)[number]["key"];
 
 function SectionHead({
   title,
@@ -119,7 +106,6 @@ export function ExploreView() {
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [allDesigners, setAllDesigners] = useState(false);
-  const [scope, setScope] = useState<Scope>("top");
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
@@ -132,10 +118,6 @@ export function ExploreView() {
   const lit = chipSelection(explore.filters);
   const searching = explore.submitted !== null;
   const { loadMore, caughtUp, loading, loadingMore } = explore;
-  // a new search starts on Top, as the app does
-  useEffect(() => {
-    setScope("top");
-  }, [explore.submitted]);
 
   // Cities of the designers in the loaded results (the Filters City chips).
   const cities = useMemo(() => {
@@ -172,21 +154,9 @@ export function ExploreView() {
         : "Looks Near You"
       : "Looks for You";
 
-  const designers =
-    allDesigners || scope === "designers"
-      ? explore.designers
-      : explore.designers.slice(0, DESIGNERS_SHOWN);
-  // Live results: the runways and events whose title or host match the search
-  const needle = (explore.submitted ?? "").toLowerCase();
-  const liveMatches = tiles.filter((tile) => {
-    const text =
-      tile.kind === "replay"
-        ? `${tile.reel.caption ?? ""} ${tile.reel.designer.display_name}`
-        : `${tile.stream.title} ${tile.stream.host.display_name}`;
-    return text.toLowerCase().includes(needle);
-  });
-  const showLooks = !searching || scope === "top" || scope === "looks";
-  const showDesigners = searching && (scope === "top" || scope === "designers");
+  const designers = allDesigners
+    ? explore.designers
+    : explore.designers.slice(0, DESIGNERS_SHOWN);
 
   const grid = (
     <ul className={GRID} data-testid="looks-grid">
@@ -226,23 +196,7 @@ export function ExploreView() {
           />
         </div>
 
-        {failed ? null : searching ? (
-          <div
-            role="group"
-            aria-label="Results"
-            data-testid="result-tabs"
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
-          >
-            {SCOPES.map(({ key, label }) => (
-              <Chip
-                key={key}
-                label={label}
-                kind={scope === key ? "selected" : "default"}
-                onClick={() => setScope(key)}
-              />
-            ))}
-          </div>
-        ) : (
+        {failed ? null : (
           <div
             role="group"
             aria-label="Filters"
@@ -279,133 +233,73 @@ export function ExploreView() {
         <PageBody className="md:[&>div:first-child]:mt-0">
           {searching ? (
             <>
-              {showDesigners ? (
-                <>
-                  <SectionHead
-                    title="Designers"
-                    seeAll={
-                      scope === "top" &&
-                      explore.designers.length > DESIGNERS_SHOWN
-                        ? {
-                            label: allDesigners ? "See Less" : "See All",
-                            onClick: () => setAllDesigners((v) => !v),
-                          }
-                        : undefined
-                    }
-                  />
-                  <div className={PAD}>
-                    {explore.designersLoading ? (
-                      <div
-                        aria-busy="true"
-                        className="flex flex-col gap-3 py-2"
-                      >
-                        <Skeleton kind="line" className="h-11" />
-                        <Skeleton kind="line" className="h-11" />
-                      </div>
-                    ) : explore.designers.length === 0 ? (
-                      <p className="pb-4 text-body text-text-2">
-                        No designers match “{explore.submitted}”.
-                      </p>
-                    ) : (
-                      // search results are one column at every width (C121)
-                      <ul
-                        data-testid="designer-results"
-                        className="flex flex-col"
-                      >
-                        {designers.map((row) => (
-                          <li key={row.username}>
-                            <UserRow
-                              username={row.username}
-                              name={row.display_name}
-                              meta={
-                                [row.city, row.meta]
-                                  .filter(Boolean)
-                                  .join(" · ") || undefined
-                              }
-                              avatarUrl={row.avatar_url}
-                              verified={row.verified}
-                              trailing={
-                                row.viewer_follows ? "following" : "follow"
-                              }
-                              onFollow={() =>
-                                explore.toggleDesignerFollow(row).catch(() =>
-                                  showToast({
-                                    kind: "error",
-                                    message: `Couldn't follow ${row.username}`,
-                                    onRetry: () =>
-                                      void explore.toggleDesignerFollow(row),
-                                  }),
-                                )
-                              }
-                              onFollowingTap={() =>
-                                setUnfollowTarget({
-                                  username: row.username,
-                                  unfollow: () =>
-                                    explore.toggleDesignerFollow(row),
-                                })
-                              }
-                              onOpen={() => {
-                                explore.rememberDesigner(row.display_name);
-                                router.push(`/dashboard/${row.username}`);
-                              }}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+              <SectionHead
+                title="Designers"
+                seeAll={
+                  explore.designers.length > DESIGNERS_SHOWN
+                    ? {
+                        label: allDesigners ? "See Less" : "See All",
+                        onClick: () => setAllDesigners((v) => !v),
+                      }
+                    : undefined
+                }
+              />
+              <div className={PAD}>
+                {explore.designersLoading ? (
+                  <div aria-busy="true" className="flex flex-col gap-3 py-2">
+                    <Skeleton kind="line" className="h-11" />
+                    <Skeleton kind="line" className="h-11" />
                   </div>
-                </>
-              ) : null}
-              {scope === "live" ? (
-                <>
-                  <SectionHead title="Live" />
-                  {liveMatches.length === 0 ? (
-                    <p className={`pb-4 text-body text-text-2 ${PAD}`}>
-                      No runways or events match “{explore.submitted}”.
-                    </p>
-                  ) : (
-                    <ul
-                      aria-label="Live results"
-                      data-testid="live-results"
-                      className={`flex flex-wrap gap-2 ${PAD}`}
-                    >
-                      {liveMatches.map((tile) =>
-                        tile.kind === "replay" ? (
-                          <li key={tile.reel.id}>
-                            <LiveTile
-                              kind="replay"
-                              coverUrl={tile.reel.playback.poster_url}
-                              hostName={tile.reel.designer.display_name}
-                              hostAvatarUrl={tile.reel.designer.avatar_url}
-                              title={tile.reel.caption ?? ""}
-                              viewers={tile.reel.view_count}
-                              href="/dashboard/reels"
-                            />
-                          </li>
-                        ) : (
-                          <li key={tile.stream.id}>
-                            <LiveTile
-                              kind={tile.kind}
-                              coverUrl={tile.stream.cover_url}
-                              hostName={tile.stream.host.display_name}
-                              hostAvatarUrl={tile.stream.host.avatar_url}
-                              title={tile.stream.title}
-                              viewers={tile.stream.viewers}
-                              startsLabel={
-                                tile.stream.scheduled_at
-                                  ? formatEventStart(tile.stream.scheduled_at)
-                                  : undefined
-                              }
-                              href={`/dashboard/live/${tile.stream.id}`}
-                            />
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  )}
-                </>
-              ) : null}
-              {showLooks ? <SectionHead title={looksTitle} /> : null}
+                ) : explore.designers.length === 0 ? (
+                  <p className="pb-4 text-body text-text-2">
+                    No designers match “{explore.submitted}”.
+                  </p>
+                ) : (
+                  // From 744 the designers are a grid of rows (two across,
+                  // three from 1280), so Follow sits beside each name.
+                  <ul
+                    data-testid="designer-results"
+                    className="md:grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3"
+                  >
+                    {designers.map((row) => (
+                      <li key={row.username}>
+                        <UserRow
+                          username={row.username}
+                          name={row.display_name}
+                          meta={
+                            [row.city, row.meta].filter(Boolean).join(" · ") ||
+                            undefined
+                          }
+                          avatarUrl={row.avatar_url}
+                          verified={row.verified}
+                          trailing={row.viewer_follows ? "following" : "follow"}
+                          onFollow={() =>
+                            explore.toggleDesignerFollow(row).catch(() =>
+                              showToast({
+                                kind: "error",
+                                message: `Couldn't follow ${row.username}`,
+                                onRetry: () =>
+                                  void explore.toggleDesignerFollow(row),
+                              }),
+                            )
+                          }
+                          onFollowingTap={() =>
+                            setUnfollowTarget({
+                              username: row.username,
+                              unfollow: () => explore.toggleDesignerFollow(row),
+                            })
+                          }
+                          onOpen={() => {
+                            explore.rememberDesigner(row.display_name);
+                            router.push(`/dashboard/${row.username}`);
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <SectionHead title={looksTitle} />
             </>
           ) : (
             <>
@@ -464,7 +358,7 @@ export function ExploreView() {
             </>
           )}
 
-          {!showLooks ? null : loading ? (
+          {loading ? (
             <div aria-busy="true" className={GRID} data-testid="looks-loading">
               {[0, 1, 2, 3].map((i) => (
                 <GridTile key={i} skeleton />

@@ -25,7 +25,7 @@ describe("NavRail (§8.2b)", () => {
     renderRail({ expanded: true });
     expect(DEFAULT_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
-      "Discover",
+      "Explore",
       "Reels",
       "Messages",
       "Notifications",

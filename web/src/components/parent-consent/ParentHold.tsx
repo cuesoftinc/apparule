@@ -8,7 +8,6 @@
 // reads the account, so an approval lets the account in at once.
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { AuthFrame } from "@/components/auth/AuthFrame";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { ParentApprovalView } from "@/components/dashboard/settings/ParentApprovalPane";
 import { DeleteAccountView } from "@/components/dashboard/settings/DeleteAccountPane";
@@ -32,8 +31,13 @@ export function ParentHold() {
   }, [reload]);
 
   return (
-    <AuthFrame testId="parent-hold">
-      <div className="flex w-full flex-col gap-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center bg-bg px-6 py-16"
+      data-testid="parent-hold"
+    >
+      <div className="flex w-full max-w-md flex-col gap-8">
         <header className="flex flex-col items-center">
           <BrandWordmark className="block h-8 w-auto" />
         </header>
@@ -64,6 +68,6 @@ export function ParentHold() {
           />
         )}
       </div>
-    </AuthFrame>
+    </main>
   );
 }

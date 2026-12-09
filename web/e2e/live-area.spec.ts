@@ -199,38 +199,3 @@ test.describe("narrow widths", () => {
     });
   }
 });
-
-for (const [width, height, docked] of [
-  [744, 1133, false],
-  [834, 1194, false],
-  [1024, 768, true],
-  [1280, 800, true],
-] as const) {
-  test.describe(`live room at ${width}`, () => {
-    test.use({ viewport: { width, height }, hasTouch: width < 1024 });
-
-    test("the card is 9:16 and the chat docks beside it, or under it below 880", async ({
-      page,
-    }) => {
-      await openAs(page, "/dashboard/live");
-      await page.getByTestId("live-tile").first().click();
-      await page.waitForURL(/\/dashboard\/live\/live-/);
-      const card = (await page.getByTestId("live-card").boundingBox())!;
-      const pane = (await page.getByTestId("live-chat-pane").boundingBox())!;
-      expect(Math.abs(card.width / card.height - 9 / 16)).toBeLessThan(0.01);
-      if (docked) {
-        expect(pane.x).toBeGreaterThanOrEqual(card.x + card.width);
-        expect(Math.abs(pane.height - card.height)).toBeLessThan(2);
-      } else {
-        expect(pane.y).toBeGreaterThanOrEqual(card.y + card.height - 1);
-        expect(Math.abs(pane.width - card.width)).toBeLessThan(2);
-      }
-      expect(pane.y + pane.height).toBeLessThanOrEqual(height + 1);
-      await expect(
-        page
-          .getByTestId("live-chat-pane")
-          .getByRole("textbox", { name: "Add a comment" }),
-      ).toBeVisible();
-    });
-  });
-}

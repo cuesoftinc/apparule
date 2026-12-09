@@ -116,15 +116,14 @@ describe("Sheet (§8.2)", () => {
 });
 
 describe("Sheet compact (the followers and following dialog)", () => {
-  it("is a centred card, the tablet width to 1023 then 420px, with no phone grabber", () => {
+  it("is a centred 420px card with no phone grabber at every width", () => {
     render(
       <Sheet open onOpenChange={() => {}} title="ibukun" size="compact">
         <p>Body</p>
       </Sheet>,
     );
     const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("md:w-[var(--sheet-card-w)]");
-    expect(dialog.className).toContain("lg:w-[420px]");
+    expect(dialog.className).toContain("md:w-[420px]");
     expect(dialog.className).toContain("left-[calc(50%+var(--rail-half))]");
     expect(dialog.className).not.toContain("bottom-0");
     expect(screen.getByText("ibukun").className).toContain("text-left");

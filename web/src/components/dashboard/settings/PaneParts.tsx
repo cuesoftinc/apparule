@@ -91,11 +91,11 @@ export function DesignerOnlyState({
 }
 
 /**
- * Readable width for a pane's form from 744: beside the Settings list (from
- * 880) or alone as the page (744 to 879), the fields and their full-width
- * buttons are never wider than 528.
+ * Readable width for a pane's form beside the Settings list (from 880);
+ * under 880 the pane is the page and its form takes the content column, as
+ * the other money and console pages do at iPad widths.
  */
-export const PANE_FORM = "md:max-w-[528px]";
+export const PANE_FORM = "min-[880px]:max-w-[528px]";
 
 /** One skeleton block: same shimmer as Skeleton, sized by the caller. */
 export function Bone({ className }: { className?: string }) {

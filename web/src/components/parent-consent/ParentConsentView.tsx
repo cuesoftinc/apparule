@@ -8,7 +8,6 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleX, Clock, ShieldCheck } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
-import { AuthFrame } from "@/components/auth/AuthFrame";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -37,8 +36,13 @@ export function ParentConsentView({ token }: { token: string }) {
   const { page, deciding, error, decide, reload } = useParentConsentLink(token);
 
   return (
-    <AuthFrame wide testId="parent-consent">
-      <div className="flex w-full flex-col gap-8">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center bg-bg px-5 py-12 sm:justify-center sm:px-6 sm:py-16"
+      data-testid="parent-consent"
+    >
+      <div className="flex w-full max-w-lg flex-col gap-8">
         <header className="flex flex-col items-center gap-2 text-center">
           <BrandWordmark className="block h-8 w-auto" />
           <p className="text-caption text-text-2">
@@ -111,7 +115,7 @@ export function ParentConsentView({ token }: { token: string }) {
           .
         </footer>
       </div>
-    </AuthFrame>
+    </main>
   );
 }
 

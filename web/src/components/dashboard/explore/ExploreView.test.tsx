@@ -303,39 +303,6 @@ describe("search results", () => {
     expect(base.toggleDesignerFollow).toHaveBeenCalledWith(designer);
   });
 
-  it("a search swaps the chips for result tabs that pick what shows", async () => {
-    exploreMock.mockReturnValue({
-      ...base,
-      query: "ankara",
-      submitted: "ankara",
-      designers: [designer],
-    });
-    show();
-    expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
-    const tabs = screen.getByRole("group", { name: "Results" });
-    expect(
-      within(tabs)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Top", "Looks", "Designers", "Live"]);
-    await userEvent.click(within(tabs).getByRole("button", { name: "Looks" }));
-    expect(
-      screen.queryByRole("heading", { name: "Designers" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId("looks-grid")).toBeInTheDocument();
-    await userEvent.click(
-      within(tabs).getByRole("button", { name: "Designers" }),
-    );
-    expect(
-      screen.getByRole("heading", { name: "Designers" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("looks-grid")).toBeNull();
-    await userEvent.click(within(tabs).getByRole("button", { name: "Live" }));
-    // only the stream whose title matches the search is listed
-    const results = screen.getByTestId("live-results");
-    expect(within(results).getAllByRole("listitem")).toHaveLength(1);
-  });
-
   it("See All reveals designers past the first three", async () => {
     const many = Array.from({ length: 5 }, (_, i) => ({
       ...designer,

@@ -50,16 +50,6 @@ for (const vp of [
       ].map(textLeft);
       const unread = rows.filter((r) => r.hasAttribute("data-unread"));
       return {
-        paneless:
-          document
-            .querySelector('[data-testid="notifications-frame"]')
-            ?.hasAttribute("data-paneless") ?? false,
-        column:
-          document.querySelector("[data-page-content]")?.getBoundingClientRect()
-            .width ?? NaN,
-        listWidth: document
-          .querySelector('[data-testid="notifications-list"]')!
-          .getBoundingClientRect().width,
         title: textLeft(document.querySelector("[data-page-header] h1")!),
         avatars,
         heads,
@@ -74,15 +64,7 @@ for (const vp of [
     expect(m.avatars.length).toBeGreaterThan(3);
     expect(m.unread).toBeGreaterThan(0);
     expect(m.unreadTinted).toBe(0);
-    // the list is one card column (630 wide at most, C121), centred in the
-    // content column: its rows start (column - 630) / 2 in from the title
-    // (beside a pane, from 880, the list keeps its bleed at the title edge)
-    const centred = vp.width < 880 || m.paneless;
-    const edge =
-      vp.width >= 744
-        ? m.title + (centred ? Math.max(0, (m.column - 630) / 2) : 0)
-        : 16;
-    if (vp.width >= 744) expect(m.listWidth).toBeLessThanOrEqual(662 + 1);
+    const edge = vp.width >= 744 ? m.title : 16;
     for (const x of [...m.avatars, ...m.heads]) {
       expect(Math.abs(x - edge)).toBeLessThanOrEqual(1);
     }

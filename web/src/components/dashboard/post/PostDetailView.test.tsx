@@ -25,18 +25,6 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
     block: vi.fn(),
   },
 }));
-const recipients = vi.fn();
-const createChat = vi.fn();
-vi.mock("@/models/repositories/messages-repo", () => ({
-  messagesRepo: {
-    recipients: (...a: unknown[]) => recipients(...a),
-    create: (...a: unknown[]) => createChat(...a),
-  },
-}));
-const push = vi.fn();
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
-}));
 const wideMock = vi.fn();
 vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
@@ -175,7 +163,6 @@ beforeEach(() => {
     account: { id: "acc-me", username: "kiki", avatar_url: null },
   });
   wideMock.mockReturnValue(true);
-  recipients.mockResolvedValue({ items: [] });
 });
 
 describe("loaded (tablet and desktop)", () => {
@@ -293,76 +280,6 @@ describe("loaded (tablet and desktop)", () => {
     unmount();
     show();
     expect(screen.queryByTestId("detail-request-cta")).toBeNull();
-  });
-});
-
-describe("Message Designer", () => {
-  it("opens the chat with the designer, this look attached as a card", async () => {
-    createChat.mockResolvedValue({ id: "conv-9" });
-    show();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Message Designer" }),
-    );
-    expect(createChat).toHaveBeenCalledWith({
-      members: ["d1"],
-      message: {
-        kind: "shared_post",
-        shared_ref: { type: "post", id: "post-1" },
-      },
-    });
-    expect(push).toHaveBeenCalledWith("/dashboard/messages/conv-9");
-  });
-
-  it("a failed open says so and stays on the look", async () => {
-    createChat.mockRejectedValue(new Error("x"));
-    show();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Message Designer" }),
-    );
-    expect(
-      await screen.findByText("Couldn't open the chat"),
-    ).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("is absent signed out and on your own look", () => {
-    authMock.mockReturnValue({
-      status: "signed_in",
-      account: { id: "d1", username: "zainab", avatar_url: null },
-    });
-    show();
-    expect(screen.queryByTestId("message-designer")).toBeNull();
-  });
-
-  it("is absent signed out", () => {
-    authMock.mockReturnValue({ status: "signed_out", account: null });
-    show({ variant: "page", signedOut: true });
-    expect(screen.queryByTestId("message-designer")).toBeNull();
-  });
-});
-
-describe("share", () => {
-  it("signed in, the paper plane opens the Send To picker with the designer first", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    const sheet = await screen.findByRole("dialog", { name: "Send To" });
-    expect(
-      within(sheet).getByText("Designer", { selector: "p" }),
-    ).toBeVisible();
-    expect(
-      await within(sheet).findByRole("button", {
-        name: "Send to Atelier Zainab",
-      }),
-    ).toBeVisible();
-    expect(within(sheet).getByText("Share Link")).toBeVisible();
-  });
-
-  it("signed out, Share copies the link and opens no picker", async () => {
-    authMock.mockReturnValue({ status: "signed_out", account: null });
-    show({ variant: "page", signedOut: true });
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    expect(await screen.findByText("Link copied")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Send To" })).toBeNull();
   });
 });
 

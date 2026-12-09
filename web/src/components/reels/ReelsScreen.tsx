@@ -116,11 +116,6 @@ export function ReelsScreen() {
   } | null>(null);
   const wheelLock = useRef(0);
   const phone = useMediaQuery("(max-width: 743px)");
-  // A tablet (744 to 1023) draws the player as the phone does, on the dark
-  // immersive ground with its action stack inside the player's right edge;
-  // the desktop keeps the stack beside it.
-  const tablet = useMediaQuery("(min-width: 744px) and (max-width: 1023px)");
-  const inside = phone || tablet;
   const sheetComments = useMediaQuery("(max-width: 959px)");
 
   const reels = useReels(tab, { onNotice: setNotice });
@@ -274,7 +269,7 @@ export function ReelsScreen() {
     const actions = (
       <ReelSideActions
         reel={current}
-        tone={inside ? "media" : "ground"}
+        tone={phone ? "media" : "ground"}
         commentsOpen={commentsOpen}
         onLike={() => reels.toggleLike(current.id)}
         onComment={toggleComments}
@@ -295,7 +290,7 @@ export function ReelsScreen() {
         muted={muted}
         direction={direction}
         header={header}
-        rail={inside ? actions : undefined}
+        rail={phone ? actions : undefined}
         notice={noticeNode}
         onToggleMuted={() => setMuted((m) => !m)}
         onLike={() => reels.toggleLike(current.id)}
@@ -307,17 +302,12 @@ export function ReelsScreen() {
     if (!phone) {
       stage = (
         <>
-          <div
-            ref={reelBoxRef}
-            className="h-full min-w-0 shrink-0 aspect-[9/16]"
-          >
+          <div ref={reelBoxRef} className="h-full min-w-0 shrink aspect-[9/16]">
             {stage}
           </div>
-          {tablet ? null : (
-            <div className="flex h-full shrink-0 flex-col justify-end">
-              {actions}
-            </div>
-          )}
+          <div className="flex h-full shrink-0 flex-col justify-end">
+            {actions}
+          </div>
         </>
       );
     }
@@ -330,7 +320,7 @@ export function ReelsScreen() {
     );
   } else if (!phone && (reels.loading || reels.error || !current)) {
     stage = (
-      <div className="relative h-full min-w-0 shrink-0 aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
+      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-[16px] bg-immersive">
         {stage}
       </div>
     );
@@ -344,7 +334,6 @@ export function ReelsScreen() {
         designerId={current.designer.id}
         me={me}
         variant={sheetComments ? "sheet" : "panel"}
-        floating={!phone}
         onClose={closeComments}
         onCountChange={reels.bumpComments}
         className={
@@ -358,8 +347,7 @@ export function ReelsScreen() {
       ref={stageRef}
       data-testid="reels-screen"
       className={clsx(
-        "relative flex h-dvh items-center justify-center overflow-hidden",
-        tablet ? "bg-immersive" : "bg-bg",
+        "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
         // The shell leaves room for the floating tab bar below 744 px; the
         // stage runs under it, as in the phone frame.
         phone ? "-mb-24 p-0" : "px-6 py-6",
@@ -371,15 +359,7 @@ export function ReelsScreen() {
           "flex min-w-0 items-stretch",
           phone
             ? "size-full"
-            : clsx(
-                "max-w-full gap-5",
-                // with the side panel open the stage height also follows the
-                // width left (rail, margins, panel, gaps, actions), so the
-                // reel keeps 9:16 and only the panel gives way
-                commentsOpen && !sheetComments
-                  ? "h-[min(1000px,calc(100dvh-48px),calc((100vw-560px)*16/9))] min-[1264px]:h-[min(1000px,calc(100dvh-48px),calc((100vw-620px)*16/9))]"
-                  : "h-[min(1000px,calc(100dvh-48px))]",
-              ),
+            : "h-[min(1000px,calc(100dvh-48px))] max-w-full gap-5",
         )}
       >
         {stage}
@@ -424,9 +404,7 @@ export function ReelsScreen() {
               aria-describedby={undefined}
               data-testid="reel-comments-sheet"
               className={clsx(
-                "fixed z-40 h-[62dvh]",
-                // a card clear of the window's foot from 744, a slab under it
-                phone ? "bottom-0" : "bottom-4",
+                "fixed bottom-0 z-40 h-[62dvh]",
                 phone || !sheetBox ? "inset-x-0" : null,
               )}
               style={

@@ -1,8 +1,7 @@
 "use client";
 
 // ProfileGrid — the content under the profile tabs: the tile grid with 2px
-// gaps (3 columns on a phone, from 744 as many as fit 150 px tiles, the Discover
-// rule: one tile shape, C86), skeleton
+// gaps (3 columns, 4 from 1024, 5 from 1280: one tile shape, C86), skeleton
 // tiles while a tab loads, or the tab's empty state, its error with Try
 // Again, or the private-account message. A state makes the panel the page's
 // state area (the scaffold's PageState rule), centred in the space left.
@@ -11,11 +10,7 @@ import { Bookmark, Lock, Play, Repeat2, User } from "lucide-react";
 import type { ProfileTab, ProfileTileData } from "@/models";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import {
-  GridTile,
-  PICTURE_COLUMNS,
-  PICTURE_GRID,
-} from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 
 export type ProfileGridState =
   | { status: "loading" }
@@ -31,7 +26,7 @@ const TAB_NAME: Record<ProfileTab, string> = {
 };
 
 /** One tile shape at every width; only the column count changes (C86). */
-const GRID = `${PICTURE_GRID} ${PICTURE_COLUMNS}`;
+const GRID = `${PICTURE_GRID} grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
 export interface ProfileGridProps {
   tab: ProfileTab;

@@ -18,7 +18,7 @@ const WIDTH: Record<VaultDialogSize, string> = {
   sm: "w-[min(480px,calc(100vw-32px))]",
   report: "w-[min(520px,calc(100vw-32px))]",
   md: "w-[min(560px,calc(100vw-32px))]",
-  lg: "w-[min(580px,calc(100vw-32px))]",
+  lg: "w-[min(640px,calc(100vw-32px))]",
 };
 
 export interface VaultDialogProps {

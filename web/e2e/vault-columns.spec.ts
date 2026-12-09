@@ -1,10 +1,9 @@
 // The vault's 3D Body column is designed for the width [7 Dec 2026]: from
 // 900, where the two columns stand side by side, the 3D preview card spans
 // its column like the summary card above it (no narrower card with a ragged
-// right edge); at 744 to 899, where the columns stack, the card takes at least
-// its drawing's width and a share of the room, and the Height, Shoulder and
-// Trouser Length figures stand beside it, centred on the card, rather than a
-// 353 px card floating in a wide row over an empty block. The loading
+// right edge); at 744 to 899, where the columns stack, the card keeps its
+// drawing's width and the Height, Shoulder and Trouser Length figures stand
+// beside it rather than a 353 px card floating in a wide row. The loading
 // frame draws the card where the loaded card sits.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -45,13 +44,6 @@ function faults(width: number, r: Reading): string[] {
   } else {
     if (r.figures.left < r.card.right + 24)
       out.push("the figures do not stand beside the card");
-    if (
-      Math.abs(
-        (r.figures.top + r.figures.bottom) / 2 -
-          (r.card.top + r.card.bottom) / 2,
-      ) > 2
-    )
-      out.push("the figures are not centred on the card");
     if (Math.abs(r.figures.right - r.summary.right) > 1)
       out.push("the figures do not reach the column edge");
   }

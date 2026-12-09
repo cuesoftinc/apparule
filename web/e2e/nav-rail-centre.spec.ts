@@ -1,7 +1,7 @@
 // The rail holds still [7 Dec 2026]: "why does the rail content jump up a bit
 // on hover, and isn't it supposed to be in the center like this when
 // collapsed". As on Instagram the logo sits at the top, the nav group is
-// centred on the window (C87), and the footer sits at the
+// centred between the logo and the footer group, and the footer sits at the
 // bottom; opening the rail (72 to 244) moves no icon and not the mark, at
 // every rail width and with Reduce Motion. Escape closes the panel and a
 // pointer still over the rail does not reopen it until it leaves.
@@ -68,8 +68,6 @@ const groupGaps = (page: Page) =>
     const f = footer.getBoundingClientRect();
     return {
       above: g.top - mark.getBoundingClientRect().bottom,
-      // the group's centre against the window's
-      offCentre: g.top + g.height / 2 - nav.getBoundingClientRect().height / 2,
       below: f.top - g.bottom,
       // the footer rests on the rail's bottom padding
       footerInset:
@@ -79,13 +77,8 @@ const groupGaps = (page: Page) =>
     };
   });
 
-const centred = (gaps: {
-  above: number;
-  below: number;
-  footerInset: number;
-  offCentre: number;
-}) =>
-  Math.abs(gaps.offCentre) <= 1 &&
+const centred = (gaps: { above: number; below: number; footerInset: number }) =>
+  Math.abs(gaps.above - gaps.below) <= 1 &&
   Math.abs(gaps.footerInset) <= 1 &&
   gaps.above > 8;
 
@@ -150,7 +143,7 @@ test("Escape closes the open rail and a pointer still on it does not reopen it",
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  const explore = rail(page).getByRole("link", { name: "Discover" });
+  const explore = rail(page).getByRole("link", { name: "Explore" });
   const box = (await explore.boundingBox())!;
   const y = box.y + box.height / 2;
   // start over the content: Playwright's pointer begins at 0,0, on the rail

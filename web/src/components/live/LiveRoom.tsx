@@ -3,8 +3,8 @@
 // The dark room of a live (LV2 and LV4): a card centred on the immersive
 // ground (the whole screen on a phone) with the host's still or video, the
 // header, the chat and a bottom bar. Both themes draw the same. From 744 the
-// card keeps its 9:16 and the chat docks in a pane of its own: beside the card
-// from 880, stacked under it below that.
+// picture fills the card under the header and chat fades, and the chat and
+// bar sit on the card's foot, as on a phone.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
@@ -38,7 +38,7 @@ export function RoomDialog({
             (e.currentTarget as HTMLElement).focus();
           }}
           data-testid="live-room"
-          className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-immersive text-on-media outline-none md:[--card-h:min(calc(100dvh-80px),calc((100vw-104px)*16/9))]"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
           <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
           {children}
@@ -48,10 +48,7 @@ export function RoomDialog({
   );
 }
 
-/**
- * The card: 9:16, the screen minus 80 px tall (462 wide at 900 high) and
- * never wider than the room left of the window; a phone fills the screen.
- */
+/** The card: 462 px wide and the screen minus 80 px tall; a phone fills the screen. */
 export function RoomCard({
   children,
   className,
@@ -69,50 +66,11 @@ export function RoomCard({
         "relative isolate overflow-hidden",
         loading ? "bg-immersive" : "bg-immersive-card",
         "max-md:h-dvh max-md:w-full",
-        "md:h-[var(--card-h)] md:w-[calc(var(--card-h)*0.5625)] md:rounded-3xl",
+        "md:h-[calc(100dvh-80px)] md:w-[462px] md:rounded-3xl",
         className,
       )}
     >
       {children}
-    </div>
-  );
-}
-
-/**
- * The card and its chat. A phone has no pane: the chat overlays the card as
- * before. From 744 the card is 9:16 and the chat docks in a pane the card's
- * height: beside it from 880, a short pane under it below that.
- */
-export function RoomStage({
-  card,
-  chat,
-}: {
-  card: ReactNode;
-  chat: ReactNode;
-}) {
-  return (
-    <div
-      data-testid="live-stage"
-      className={clsx(
-        "max-md:contents md:flex md:flex-col md:items-center md:gap-4",
-        "md:[--card-h:max(320px,min(calc(100dvh-80px-248px),calc((100vw-104px)*16/9)))]",
-        "min-[880px]:flex-row min-[880px]:gap-6",
-        "min-[880px]:[--card-h:min(calc(100dvh-80px),calc((100vw-104px-344px)*16/9))]",
-      )}
-    >
-      {card}
-      {chat ? (
-        <div
-          data-testid="live-chat-pane"
-          className={clsx(
-            "max-md:pointer-events-none max-md:absolute max-md:inset-0",
-            "md:relative md:flex md:h-[232px] md:w-[calc(var(--card-h)*0.5625)] md:flex-col md:gap-3 md:rounded-3xl md:bg-immersive-card md:p-4",
-            "min-[880px]:h-[var(--card-h)] min-[880px]:w-[320px]",
-          )}
-        >
-          {chat}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -151,7 +109,7 @@ export function RoomMedia({
             alt=""
             fill
             priority
-            sizes="(max-width: 743px) 100vw, 640px"
+            sizes="(max-width: 743px) 100vw, 462px"
             className="object-cover"
           />
         ) : null}
@@ -210,11 +168,11 @@ export function RoomComments({
       aria-live="polite"
       data-testid="live-comments"
       className={clsx(
-        "flex flex-col gap-3 overflow-y-auto [scrollbar-width:none] max-md:pointer-events-auto max-md:absolute max-md:inset-x-4 max-md:z-10 max-md:max-h-[190px] md:min-h-0 md:flex-1",
+        "absolute inset-x-4 z-10 flex max-h-[190px] flex-col gap-3 overflow-y-auto md:right-auto md:w-[284px] md:[text-shadow:0_1px_2px_rgb(0_0_0/0.45)] [scrollbar-width:none]",
         className,
       )}
     >
-      {comments.slice(-20).map((c) => {
+      {comments.slice(-6).map((c) => {
         const report =
           c.author.username === hostUsername ? undefined : onReport?.(c);
         return (
