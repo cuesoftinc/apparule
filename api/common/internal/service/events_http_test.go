@@ -500,7 +500,7 @@ func TestEventCancellationNotifiesRsvpsOnce(t *testing.T) {
 func TestEventCalendarFile(t *testing.T) {
 	e := socialSetup(t)
 	host := e.designer(t, "host", true)
-	start := time.Date(2026, 12, 12, 17, 0, 0, 0, time.UTC)
+	start := time.Now().UTC().Add(72 * time.Hour).Truncate(time.Hour)
 	e.clock.t = start.Add(-72 * time.Hour)
 	id := e.publishedEvent(t, host, start, map[string]any{"title": "Show; with, commas", "description": "Line one\nLine two " + strings.Repeat("long ", 30)})
 	r := e.call(t, nil, "GET", "/events/"+id+".ics", nil)
@@ -508,7 +508,7 @@ func TestEventCalendarFile(t *testing.T) {
 	if r.Status != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), "text/calendar") {
 		t.Fatalf("ics: %d %v", r.Status, r.Header)
 	}
-	for _, want := range []string{"BEGIN:VCALENDAR\r\n", "BEGIN:VEVENT\r\n", "UID:" + id + "@apparule\r\n", "DTSTART:20261212T170000Z\r\n", "DTEND:20261212T190000Z\r\n",
+	for _, want := range []string{"BEGIN:VCALENDAR\r\n", "BEGIN:VEVENT\r\n", "UID:" + id + "@apparule\r\n", "DTSTART:" + start.Format("20060102T150405Z") + "\r\n", "DTEND:" + start.Add(2*time.Hour).Format("20060102T150405Z") + "\r\n",
 		`SUMMARY:Show\; with\, commas` + "\r\n", "LOCATION:Eko Hotel\\, Lagos\\, Nigeria\r\n", "STATUS:CONFIRMED\r\n", "END:VCALENDAR\r\n"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("calendar is missing %q:\n%s", want, body)
