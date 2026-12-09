@@ -44,10 +44,15 @@ export interface I18n {
 
 function makeT(locale: Locale, messages: Messages) {
   return (keyOrEnglish: string, args?: Args): string => {
-    const key =
-      keyOrEnglish in ENGLISH ? keyOrEnglish : keyForEnglish(keyOrEnglish);
-    const text = key ? (messages[key] ?? ENGLISH[key]) : keyOrEnglish;
-    return render(text, locale, args);
+    // Only a key the catalog owns, or an English sentence it holds, is
+    // translated; any other text (a name, a server value) comes back as it is.
+    const key = Object.hasOwn(ENGLISH, keyOrEnglish)
+      ? keyOrEnglish
+      : keyForEnglish(keyOrEnglish);
+    if (key === undefined || !Object.hasOwn(ENGLISH, key)) return keyOrEnglish;
+    const own = Object.hasOwn(messages, key) ? messages[key] : undefined;
+    const text = typeof own === "string" ? own : ENGLISH[key];
+    return typeof text === "string" ? render(text, locale, args) : keyOrEnglish;
   };
 }
 
@@ -141,10 +146,4 @@ export function I18nProvider({
     [locale, messages, picked, setLocale],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
-}
-
-/** Translates a plain string child by its English text; other nodes pass through. */
-export function useTranslateNode(): (node: ReactNode) => ReactNode {
-  const t = useT();
-  return (node) => (typeof node === "string" ? t(node) : node);
 }

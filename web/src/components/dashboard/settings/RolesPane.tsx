@@ -30,12 +30,12 @@ export function RolesPane() {
 
   return (
     <section
-      aria-label="Account Roles"
+      aria-label={t("Account Roles")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="roles-pane"
     >
       <PaneHeader
-        title="Account Roles"
+        title={t("Account Roles")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />

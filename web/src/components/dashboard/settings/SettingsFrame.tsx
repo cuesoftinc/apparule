@@ -16,6 +16,7 @@ import {
   PageHeader,
   PageState,
 } from "@/components/dashboard/page-scaffold";
+import { useT } from "@/i18n/I18nProvider";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
@@ -39,6 +40,7 @@ function PlaceholderState({ sections }: { sections: number[] }) {
 }
 
 function FrameBody({ children }: { children: ReactNode }) {
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const { account } = useAuth();
@@ -61,7 +63,7 @@ function FrameBody({ children }: { children: ReactNode }) {
         )}
       >
         <PageHeader
-          title="Settings"
+          title={t("Settings")}
           phoneBack={{ label: "Back to profile", onBack: toProfile }}
         />
       </div>

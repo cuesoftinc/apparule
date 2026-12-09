@@ -71,3 +71,60 @@ describe("I18nProvider", () => {
     expect(document.documentElement.lang).toBe("pt");
   });
 });
+
+describe("data is never translated", () => {
+  const NAMES = [
+    "constructor",
+    "__proto__",
+    "toString",
+    "hasOwnProperty",
+    "Home",
+    "Explore",
+  ];
+
+  it("t returns an object-prototype name or an unknown text unchanged", async () => {
+    let t!: ReturnType<typeof useT>;
+    function Grab() {
+      t = useT();
+      return null;
+    }
+    render(
+      <I18nProvider>
+        <Grab />
+        <button onClick={() => undefined} />
+      </I18nProvider>,
+    );
+    window.localStorage.setItem("apparule.lang", "ar");
+    for (const name of [
+      "constructor",
+      "__proto__",
+      "toString",
+      "hasOwnProperty",
+      "valueOf",
+    ]) {
+      expect(t(name)).toBe(name);
+    }
+    expect(t("not a sentence the catalog holds")).toBe(
+      "not a sentence the catalog holds",
+    );
+  });
+
+  it("a row shows a display name as it was given, even one the catalog holds", async () => {
+    window.localStorage.setItem("apparule.lang", "ar");
+    const { SettingsRow } =
+      await import("@/components/dashboard/settings/SettingsRow");
+    render(
+      <I18nProvider>
+        <>
+          {NAMES.map((name) => (
+            <SettingsRow key={name} title={name} subtitle={name} value={name} />
+          ))}
+        </>
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
+    for (const name of NAMES) {
+      expect(screen.getAllByText(name).length).toBe(3);
+    }
+  });
+});

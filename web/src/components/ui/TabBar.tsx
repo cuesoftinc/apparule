@@ -15,7 +15,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { useTranslateNode } from "@/i18n/I18nProvider";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface TabBarItemSpec {
   key: string;
@@ -57,7 +57,7 @@ export function TabBar({
   ariaLabel = "Tabs",
   className,
 }: TabBarProps) {
-  const tn = useTranslateNode();
+  const t = useT();
   return (
     <nav
       aria-label={ariaLabel}
@@ -68,7 +68,7 @@ export function TabBar({
     >
       {items.map((item) => {
         const Icon = item.icon;
-        const label = tn(item.label) as string;
+        const label = t(item.label);
         const active = item.key === activeKey;
         const badge = item.key === "orders" ? ordersBadge : undefined;
         return (

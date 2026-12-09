@@ -9,7 +9,6 @@ import clsx from "clsx";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
-import { useTranslateNode } from "@/i18n/I18nProvider";
 
 export interface SettingsRowProps {
   icon?: LucideIcon;
@@ -49,7 +48,6 @@ export function SettingsRow({
   testId,
   trailing,
 }: SettingsRowProps) {
-  const tn = useTranslateNode();
   const interactive = Boolean(href || onClick);
   const showChevron = chevron ?? interactive;
   const body = (
@@ -69,7 +67,7 @@ export function SettingsRow({
             danger ? "text-error" : "text-text",
           )}
         >
-          {tn(title)}
+          {title}
         </span>
         {subtitle ? (
           <span
@@ -78,15 +76,15 @@ export function SettingsRow({
               wrapSubtitle ? "[overflow-wrap:anywhere]" : "truncate",
             )}
           >
-            {tn(subtitle)}
+            {subtitle}
           </span>
         ) : null}
         {note ? (
-          <span className="truncate text-micro text-text-2">{tn(note)}</span>
+          <span className="truncate text-micro text-text-2">{note}</span>
         ) : null}
       </span>
       {value ? (
-        <span className="shrink-0 text-body text-text-2">{tn(value)}</span>
+        <span className="shrink-0 text-body text-text-2">{value}</span>
       ) : null}
       {trailing}
       {showChevron ? (
@@ -147,10 +145,9 @@ export function SettingsRow({
 
 /** Section title above a group of rows. */
 export function SectionHead({ children }: { children: ReactNode }) {
-  const tn = useTranslateNode();
   return (
     <h2 className="px-4 pb-3 pt-4 text-body font-semibold text-text">
-      {tn(children)}
+      {children}
     </h2>
   );
 }

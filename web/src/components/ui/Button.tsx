@@ -12,7 +12,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import clsx from "clsx";
 import { Spinner } from "./Spinner";
-import { useTranslateNode } from "@/i18n/I18nProvider";
 
 export type ButtonKind =
   | "gradient-primary"
@@ -43,7 +42,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) {
     const isDisabled = disabled || loading;
-    const tn = useTranslateNode();
     return (
       <button
         ref={ref}
@@ -93,7 +91,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             }
           />
         ) : (
-          tn(children)
+          children
         )}
       </button>
     );

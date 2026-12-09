@@ -6,7 +6,7 @@ import { useId, type ReactNode } from "react";
 import clsx from "clsx";
 import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { useTranslateNode } from "@/i18n/I18nProvider";
+import { useT } from "@/i18n/I18nProvider";
 
 export function PaneHeader({
   title,
@@ -23,7 +23,6 @@ export function PaneHeader({
   headingLevel?: 1 | 2;
 }) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
-  const tn = useTranslateNode();
   // Under 744 the phone header (title centred, arrow at the left); from 744
   // the title sits left at the pane's content edge: the page's Title/24 with
   // its arrow while the pane is the page (744 to 879), and the pane's
@@ -53,7 +52,7 @@ export function PaneHeader({
         </button>
       ) : null}
       <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
-        {tn(title)}
+        {title}
       </Heading>
     </header>
   );
@@ -306,7 +305,7 @@ export function PaneError({
   onRetry: () => void;
   extra?: ReactNode;
 }) {
-  const tn = useTranslateNode();
+  const t = useT();
   return (
     <div
       role="alert"
@@ -322,17 +321,17 @@ export function PaneError({
         />
       </span>
       <p className="font-display text-body-lg font-semibold text-text md:font-bold">
-        {tn(title)}
+        {title}
       </p>
       <p className="max-w-80 text-body text-text-2">
-        {tn("Check your connection and try again.")}
+        {t("Check your connection and try again.")}
       </p>
       <Button
         size="sm"
         className="mt-2 max-md:h-12 max-md:min-w-40 max-md:px-4 max-md:text-[15px] max-md:leading-[1.5]"
         onClick={onRetry}
       >
-        Try Again
+        {t("Try Again")}
       </Button>
       {extra}
     </div>
@@ -354,13 +353,12 @@ export function LineField({
   className?: string;
 }) {
   const id = useId();
-  const tn = useTranslateNode();
   const noteId = `${id}-note`;
   const note = error ?? helper;
   return (
     <div className={clsx("flex flex-col", className)}>
       <label htmlFor={id} className="text-caption font-semibold text-text">
-        {tn(label)}
+        {label}
       </label>
       {children({ id, describedBy: note ? noteId : undefined })}
       {note ? (

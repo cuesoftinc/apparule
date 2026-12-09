@@ -25,6 +25,7 @@ export async function loadMessages(locale: Locale): Promise<Messages> {
 /** English text to catalog key, so a screen can ask for a string by its English. */
 let byEnglish: Map<string, string> | null = null;
 export function keyForEnglish(text: string): string | undefined {
+  if (typeof text !== "string") return undefined;
   if (!byEnglish) {
     byEnglish = new Map();
     for (const [key, value] of Object.entries(ENGLISH)) {

@@ -44,7 +44,7 @@ import { useTheme } from "@/design/ThemeProvider";
 import { BrandLetters, BrandMark } from "@/components/ui/BrandWordmark";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { SUPPORT_PATH } from "@/lib/support";
-import { useTranslateNode } from "@/i18n/I18nProvider";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface NavRailItemSpec {
   key: string;
@@ -329,7 +329,7 @@ export function NavRailItem({
   expanded: boolean;
 }) {
   const Icon = item.icon;
-  const label = useTranslateNode()(item.label) as string;
+  const label = useT()(item.label);
   const content = (
     <>
       <span data-rail-icon className="relative shrink-0">

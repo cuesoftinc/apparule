@@ -31,7 +31,6 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
-import { useTranslateNode } from "@/i18n/I18nProvider";
 
 export function AppPage({
   children,
@@ -92,7 +91,6 @@ export function PageHeader({
   hideOnPhone?: boolean;
 }) {
   const arrow = back ?? phoneBack;
-  const tn = useTranslateNode();
   // One header: the phone's centred title under 744, the page's left title
   // from 744, so the page carries one h1 and one back button.
   return (
@@ -119,7 +117,7 @@ export function PageHeader({
         </button>
       ) : null}
       <h1 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
-        {tn(title)}
+        {title}
       </h1>
       {actions ? (
         <div className="hidden shrink-0 items-center gap-2 md:flex">
