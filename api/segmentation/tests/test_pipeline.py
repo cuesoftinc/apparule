@@ -116,3 +116,16 @@ async def test_a_real_person_who_is_blurry_or_cropped_still_gets_that_copy(store
     cropped.landmarks[27].visibility = cropped.landmarks[28].visibility = 0.1
     partial = await CapturePipeline(store, FakeAnalyzer(cropped, person("side"))).run(msg)
     assert partial["qc"] == {"code": "partial_body", "pose": "front"}
+
+
+async def test_a_result_without_weight_is_marked_and_one_with_weight_is_not(store, contract):
+    without = await CapturePipeline(store, FakeAnalyzer(person("front"), person("side"))).run(_ready(store))
+    contract.validate_data(topics.CAPTURE_MEASURED, without)
+    assert without["meta"]["weight_missing"] is True
+    msg = {**_ready(store), "weight_kg": 70.0}
+    contract.validate_data(topics.CAPTURE_READY, msg)
+    with_weight = await CapturePipeline(store, FakeAnalyzer(person("front"), person("side"))).run(msg)
+    contract.validate_data(topics.CAPTURE_MEASURED, with_weight)
+    assert with_weight["meta"]["weight_missing"] is False
+    by_name = lambda r: {m["name"]: m["confidence"] for m in r["measurements"]}  # noqa: E731
+    assert by_name(without)["waist"] < by_name(with_weight)["waist"]
