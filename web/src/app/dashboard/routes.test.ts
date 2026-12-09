@@ -125,7 +125,6 @@ describe("in-app links resolve to real pages", () => {
         "/dashboard",
         "/dashboard/explore",
         "/dashboard/notifications",
-        "/dashboard/orders",
         "/dashboard/measure",
         "/dashboard/settings",
       ]),

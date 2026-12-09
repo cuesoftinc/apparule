@@ -21,18 +21,17 @@ function renderRail(props: Partial<Parameters<typeof NavRail>[0]> = {}) {
 }
 
 describe("NavRail (§8.2b)", () => {
-  it("renders the nine items in Figma order", () => {
+  it("renders the eight items in order (R6, R26)", () => {
     renderRail({ expanded: true });
     expect(DEFAULT_NAV_ITEMS.map((i) => i.label)).toEqual([
       "Home",
-      "Explore",
+      "Discover",
+      "Measure",
       "Reels",
       "Messages",
       "Notifications",
       "Create",
-      "Orders",
-      "Measure",
-      "Profile",
+      "You",
     ]);
     for (const item of DEFAULT_NAV_ITEMS) {
       expect(
@@ -42,8 +41,8 @@ describe("NavRail (§8.2b)", () => {
   });
 
   it("marks the active item with aria-current", () => {
-    renderRail({ expanded: true, activeKey: "orders" });
-    expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute(
+    renderRail({ expanded: true, activeKey: "measure" });
+    expect(screen.getByRole("link", { name: "Measure" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -122,10 +121,10 @@ describe("NavRail (§8.2b)", () => {
     expect(screen.getByRole("link", { name: "Reels" })).toBeInTheDocument();
   });
 
-  it("renders the Orders badge (MI-16)", () => {
+  it("renders a count badge (MI-16)", () => {
     renderRail({
       items: DEFAULT_NAV_ITEMS.map((i) =>
-        i.key === "orders" ? { ...i, badge: 3 } : i,
+        i.key === "messages" ? { ...i, badge: 3 } : i,
       ),
     });
     expect(screen.getByTestId("nav-badge")).toHaveTextContent("3");

@@ -10,9 +10,10 @@ import '../../../helpers/pump_component.dart';
 
 const Map<AdaptiveDestination, String> _labels = <AdaptiveDestination, String>{
   AdaptiveDestination.home: 'Home',
+  AdaptiveDestination.discover: 'Discover',
+  AdaptiveDestination.measure: 'Measure',
   AdaptiveDestination.reels: 'Reels',
   AdaptiveDestination.messages: 'Messages',
-  AdaptiveDestination.discover: 'Discover',
   AdaptiveDestination.notifications: 'Notifications',
   AdaptiveDestination.create: 'Create',
   AdaptiveDestination.you: 'You',
@@ -40,14 +41,14 @@ void main() {
         alignment: Alignment.centerLeft,
       );
 
-      testWidgets('is an icon only 72 by 408 pill with seven named items', (
+      testWidgets('is an icon only 72 by 464 pill with eight named items', (
         tester,
       ) async {
         await pump(tester);
         final pill = tester.getRect(find.byType(AppSideRail));
         expect(pill.width, AdaptiveMetrics.railInset + 72);
-        expect(pill.height, 408);
-        expect(pill.top, (1133 - 408) / 2);
+        expect(pill.height, 464);
+        expect(pill.top, (1133 - 464) / 2);
         for (final label in _labels.values) {
           expect(find.bySemanticsLabel(label), findsOneWidget);
           expect(find.text(label), findsNothing, reason: '$label has no text');

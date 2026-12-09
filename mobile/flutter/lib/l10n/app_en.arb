@@ -219,21 +219,6 @@
   "@parentConsentContactSupport": {
     "description": "Held Parent Approval screen: opens the support site."
   },
-  "firstActionTitle": "Welcome, {name} 👋",
-  "@firstActionTitle": {
-    "description": "C1b interstitial title (canvas 266:2) — first name from the Google profile.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "firstActionSubtitle": "Two ways to start — you can always do the other later.",
-  "firstActionMeasure": "Take Your First Measurement",
-  "firstActionMeasureMeta": "Two photos — about a minute",
-  "firstActionExplore": "Explore Outfits",
-  "firstActionExploreMeta": "Browse Lagos designers first",
-  "firstActionSkip": "Skip for Now",
   "createChooserTitle": "Create",
   "createChooserMeasureTitle": "Take Measurements",
   "createChooserMeasureMeta": "Two photos — about a minute",
@@ -1859,6 +1844,46 @@
   "@homeCreateLabel": {
     "description": "Home header: opens the create sheet (Figma Header Home, leading plus)."
   },
+  "homeMessagesLabel": "Messages",
+  "@homeMessagesLabel": {
+    "description": "Home header: opens Messages (the messages icon beside the notifications heart)."
+  },
+  "homeMessagesUnreadLabel": "Messages, unread",
+  "@homeMessagesUnreadLabel": {
+    "description": "Home header messages icon while a chat or order update is unread."
+  },
+  "youShortcutOrders": "Orders",
+  "@youShortcutOrders": {
+    "description": "You tab shortcut row: opens Orders."
+  },
+  "youShortcutSaved": "Saved",
+  "@youShortcutSaved": {
+    "description": "You tab shortcut row: shows the saved looks."
+  },
+  "youShortcutVault": "Try-On Vault",
+  "@youShortcutVault": {
+    "description": "You tab shortcut row: opens the measurement and try-on vault."
+  },
+  "youShortcutStudio": "Studio",
+  "@youShortcutStudio": {
+    "description": "You tab shortcut row: opens the Designer Studio (designers only)."
+  },
+  "studioTitle": "Designer Studio",
+  "@studioTitle": {
+    "description": "Designer Studio page title."
+  },
+  "studioToolsSection": "Create",
+  "studioBusinessSection": "Business",
+  "studioPostLook": "Post a Look",
+  "studioPostLookMeta": "Upload photos of a new look",
+  "studioPostReel": "Post a Reel",
+  "studioPostReelMeta": "Record or upload a short video",
+  "studioGoLive": "Go Live",
+  "studioGoLiveMeta": "Show a look on a live runway",
+  "studioShows": "Shows and Events",
+  "studioShowsMeta": "Runways, fashion weeks and events",
+  "studioEarningsMeta": "Payouts and what is in escrow",
+  "studioNotDesignerBody": "Become a designer to post looks, take orders and go live.",
   "homeViewAllComments": "View all {count} comments",
   "@homeViewAllComments": {
     "description": "Feed post: link to the comments sheet; count is already formatted.",

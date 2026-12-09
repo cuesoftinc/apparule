@@ -32,7 +32,7 @@ Future<void> _boot(WidgetTester tester, Size size) async {
     authRepository: AuthRepositoryFake(
       initialSession: AuthRepositoryFake.seedSession,
     ),
-    preferences: <String, Object>{'first_action_seen': true},
+    preferences: <String, Object>{},
     signedInViewer: _aicha,
   );
 }

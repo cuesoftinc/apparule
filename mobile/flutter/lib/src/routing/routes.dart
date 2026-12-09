@@ -14,7 +14,6 @@ import 'package:apparule/src/features/ads/presentation/campaign_review_screen.da
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_code_screen.dart';
 import 'package:apparule/src/features/auth/presentation/email_request_screen.dart';
-import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -42,7 +41,6 @@ import 'package:apparule/src/features/measurements/presentation/guide_screen.dar
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
-import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
@@ -52,6 +50,7 @@ import 'package:apparule/src/features/orders/presentation/order_thread_screen.da
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/designer_studio_screen.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -82,23 +81,16 @@ part 'routes.g.dart';
 // orders/{id}) as full-screen top-level routes — their canvases render
 // without the tab bar (C4/C5/C8-detail/C11).
 
-/// The persistent tab shell: Home, Reels, Messages, Discover, You (C43).
-/// Orders is a route inside the You branch and Notifications one inside the
-/// Home branch (their frames carry the tab bar).
-/// Create is no longer a tab: the plus lives in the Home and Reels headers.
+/// The persistent tab shell (R6): Home, Discover, Measure, Reels, You (C43).
+/// Notifications and Messages are routes inside the Home branch, opened from
+/// the heart and the messages icon in Home's header; Orders, Settings and
+/// the Designer Studio are routes inside the You branch.
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: <TypedStatefulShellBranch<StatefulShellBranchData>>[
     TypedStatefulShellBranch<HomeBranch>(
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<HomeRoute>(path: '/'),
         TypedGoRoute<NotificationsRoute>(path: '/notifications'),
-      ],
-    ),
-    TypedStatefulShellBranch<ReelsBranch>(
-      routes: <TypedRoute<RouteData>>[TypedGoRoute<ReelsRoute>(path: '/reels')],
-    ),
-    TypedStatefulShellBranch<MessagesBranch>(
-      routes: <TypedRoute<RouteData>>[
         TypedGoRoute<MessagesRoute>(path: '/messages'),
       ],
     ),
@@ -107,11 +99,20 @@ part 'routes.g.dart';
         TypedGoRoute<ExploreRoute>(path: '/discover'),
       ],
     ),
+    TypedStatefulShellBranch<MeasureBranch>(
+      routes: <TypedRoute<RouteData>>[
+        TypedGoRoute<MeasureRoute>(path: '/measure'),
+      ],
+    ),
+    TypedStatefulShellBranch<ReelsBranch>(
+      routes: <TypedRoute<RouteData>>[TypedGoRoute<ReelsRoute>(path: '/reels')],
+    ),
     TypedStatefulShellBranch<YouBranch>(
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<ProfileRoute>(path: '/profile'),
         TypedGoRoute<OrdersRoute>(path: '/orders'),
         TypedGoRoute<SettingsRoute>(path: '/settings'),
+        TypedGoRoute<DesignerStudioRoute>(path: '/studio'),
       ],
     ),
   ],
@@ -127,10 +128,7 @@ class AppShellRoute extends StatefulShellRouteData {
   ) {
     return Consumer(
       builder: (context, ref, _) {
-        // Unread order notifications and unread conversations dot the
-        // Messages tab (Orders live in the Inbox).
         final ordersBadge = ref.watch(ordersTabBadgeProvider).value ?? 0;
-        final unreadChats = ref.watch(messagesUnreadCountProvider).value ?? 0;
         // MI-16 (D22): the badge clears on an Orders visit, which now lives
         // inside the You branch: mark order kinds read post-frame.
         if (state.uri.path.startsWith('/orders') && ordersBadge > 0) {
@@ -143,7 +141,6 @@ class AppShellRoute extends StatefulShellRouteData {
         return AppShell(
           navigationShell: navigationShell,
           tabs: ref.watch(shellTabsProvider),
-          messagesUnread: ordersBadge > 0 || unreadChats > 0,
           youImage: seedMediaImageOrNull(viewer?.avatarUrl),
           youName: viewer?.displayName ?? 'You',
         );
@@ -179,10 +176,6 @@ class ReelsRoute extends GoRouteData with $ReelsRoute {
       );
 }
 
-class MessagesBranch extends StatefulShellBranchData {
-  const MessagesBranch();
-}
-
 class MessagesRoute extends GoRouteData with $MessagesRoute {
   const MessagesRoute();
 
@@ -193,6 +186,19 @@ class MessagesRoute extends GoRouteData with $MessagesRoute {
 
 class DiscoverBranch extends StatefulShellBranchData {
   const DiscoverBranch();
+}
+
+class MeasureBranch extends StatefulShellBranchData {
+  const MeasureBranch();
+}
+
+/// The Measure tab (R6, R13): the centre of the bar.
+class MeasureRoute extends GoRouteData with $MeasureRoute {
+  const MeasureRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MeasureTabScreen();
 }
 
 /// Discover (the old Explore). The class keeps its name for its callers.
@@ -224,6 +230,15 @@ class OrdersRoute extends GoRouteData with $OrdersRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const OrdersScreen();
+}
+
+/// The Designer Studio, a page of the You tab for designers (R15).
+class DesignerStudioRoute extends GoRouteData with $DesignerStudioRoute {
+  const DesignerStudioRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const DesignerStudioScreen();
 }
 
 class ProfileRoute extends GoRouteData with $ProfileRoute {
@@ -274,18 +289,6 @@ class AgeConsentRoute extends GoRouteData with $AgeConsentRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const AgeConsentScreen();
-}
-
-/// C1b — the post-signup interstitial (pages.md C1b; §5 route map):
-/// a FIRST sign-in redirects here instead of home; every exit marks the
-/// persisted flag so later sign-ins skip it.
-@TypedGoRoute<FirstActionRoute>(path: '/onboarding/first-action')
-class FirstActionRoute extends GoRouteData with $FirstActionRoute {
-  const FirstActionRoute();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const FirstActionScreen();
 }
 
 /// C36 — the first-run onboarding: five swipeable pages that explain the
@@ -361,17 +364,6 @@ class VaultRoute extends GoRouteData with $VaultRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const VaultScreen();
-}
-
-/// R6 and R13 — the Measure tab. A top-level route so the tab bar can mount
-/// it as the centre branch; the bar and shell are another lane's.
-@TypedGoRoute<MeasureRoute>(path: '/measure')
-class MeasureRoute extends GoRouteData with $MeasureRoute {
-  const MeasureRoute();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const MeasureTabScreen();
 }
 
 /// C14 — payout push notifications deep-link here (pages.md Part C).

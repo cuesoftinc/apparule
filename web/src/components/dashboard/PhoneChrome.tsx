@@ -1,17 +1,18 @@
 "use client";
 
-// Phone chrome (< 744 px): the floating glass tab bar (Home · Reels ·
-// Messages · Discover · You) and the Home header (create plus, wordmark,
-// bell). C61: the bar floats over content that stays visible around it, with
+// Phone chrome (< 744 px): the floating glass tab bar (Home · Discover ·
+// Measure · Reels · You) and the Home header (create plus, wordmark centred,
+// notifications heart and messages). C61: the bar floats over content that stays visible around it, with
 // no fade, scrim or fill below; the content column carries a bottom inset.
 // The bar is the app's 358 px pill, centred: it never stretches with the window.
 import clsx from "clsx";
 import Link from "next/link";
 import {
-  Bell,
   Compass,
+  Heart,
   Home,
   Plus,
+  Ruler,
   Send,
   SquarePlay,
   type LucideIcon,
@@ -29,32 +30,25 @@ interface PhoneTab {
 
 const TABS: PhoneTab[] = [
   { key: "home", label: "Home", href: "/dashboard", icon: Home },
-  { key: "reels", label: "Reels", href: "/dashboard/reels", icon: SquarePlay },
-  {
-    key: "messages",
-    label: "Messages",
-    href: "/dashboard/messages",
-    icon: Send,
-  },
   {
     key: "explore",
     label: "Discover",
     href: "/dashboard/explore",
     icon: Compass,
   },
+  { key: "measure", label: "Measure", href: "/dashboard/measure", icon: Ruler },
+  { key: "reels", label: "Reels", href: "/dashboard/reels", icon: SquarePlay },
   { key: "profile", label: "You", href: "/dashboard/profile", icon: null },
 ];
 
 export function PhoneTabBar({
   activeKey,
-  messagesDot,
   hiddenKeys = [],
   profileHref,
   avatarUrl,
   name,
 }: {
   activeKey: string;
-  messagesDot: boolean;
   /** Tabs this deployment does not offer (Reels where it runs no transcoder). */
   hiddenKeys?: string[];
   profileHref: string;
@@ -93,12 +87,6 @@ export function PhoneTabBar({
             ) : (
               <Avatar size={32} name={name} src={avatarUrl} />
             )}
-            {tab.key === "messages" && messagesDot ? (
-              <span
-                data-testid="nav-dot"
-                className="absolute right-5 top-2.5 size-2 rounded-pill bg-accent"
-              />
-            ) : null}
           </Link>
         );
       })}
@@ -106,40 +94,62 @@ export function PhoneTabBar({
   );
 }
 
-/** Home header (D-0): create plus at the left, wordmark centred, bell right. */
+/** Home header (R16): create plus left, wordmark centred, heart and messages right. */
 export function PhoneHomeHeader({
   onCreate,
   unread,
+  messagesUnread = false,
 }: {
   onCreate: (anchor: HTMLElement) => void;
   unread: boolean;
+  messagesUnread?: boolean;
 }) {
+  const side =
+    "relative grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed";
   return (
-    <header className="flex h-14 items-center justify-between px-2 md:hidden">
-      <button
-        type="button"
-        aria-label="Create"
-        aria-haspopup="menu"
-        onClick={(event) => onCreate(event.currentTarget)}
-        className="grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed"
-      >
-        <Plus size={24} />
-      </button>
-      <BrandWordmark className="block h-6 w-auto" />
-      <Link
-        href="/dashboard/notifications"
-        prefetch={false}
-        aria-label="Notifications"
-        className="relative grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed"
-      >
-        <Bell size={24} />
-        {unread ? (
-          <span
-            data-testid="bell-dot"
-            className="absolute right-2.5 top-2.5 size-2 rounded-pill bg-accent"
-          />
-        ) : null}
-      </Link>
+    <header className="grid h-14 grid-cols-[88px_1fr_88px] items-center px-2 md:hidden">
+      <div className="flex">
+        <button
+          type="button"
+          aria-label="Create"
+          aria-haspopup="menu"
+          onClick={(event) => onCreate(event.currentTarget)}
+          className={side}
+        >
+          <Plus size={24} />
+        </button>
+      </div>
+      <BrandWordmark className="mx-auto block h-6 w-auto" />
+      <div className="flex justify-end">
+        <Link
+          href="/dashboard/notifications"
+          prefetch={false}
+          aria-label="Notifications"
+          className={side}
+        >
+          <Heart size={24} />
+          {unread ? (
+            <span
+              data-testid="bell-dot"
+              className="absolute right-2.5 top-2.5 size-2 rounded-pill bg-accent"
+            />
+          ) : null}
+        </Link>
+        <Link
+          href="/dashboard/messages"
+          prefetch={false}
+          aria-label="Messages"
+          className={side}
+        >
+          <Send size={24} />
+          {messagesUnread ? (
+            <span
+              data-testid="nav-dot"
+              className="absolute right-2.5 top-2.5 size-2 rounded-pill bg-accent"
+            />
+          ) : null}
+        </Link>
+      </div>
     </header>
   );
 }
