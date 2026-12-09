@@ -10,10 +10,15 @@ class ObjectMissing(Exception):
     """The object does not exist."""
 
 
+class ObjectTooLarge(Exception):
+    """The object is bigger than the limit the caller gave."""
+
+
 class ObjectStore(Protocol):
     bucket: str
 
-    async def get(self, key: str) -> bytes: ...
+    async def get(self, key: str, limit: int | None = None) -> bytes:
+        """The object's bytes. With `limit`, raises ObjectTooLarge when its stored size or the bytes read exceed it."""
 
     async def put(self, key: str, data: bytes, content_type: str) -> None: ...
 

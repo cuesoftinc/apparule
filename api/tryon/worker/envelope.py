@@ -5,11 +5,13 @@ import uuid
 from datetime import UTC, datetime
 
 from .contract import Contract, ContractError
-from .ports import ObjectStore, Producer, Sender
+from .keys import is_under
+from .ports import ObjectStore, ObjectTooLarge, Producer, Sender
 from .topics import TOPIC_FOR
 
 VERSION = "1.0"
 SUPPORTED_MAJOR = "1"
+DEFAULT_MAX_DATA_BYTES = 1 << 20
 
 
 class InvalidMessage(Exception):
@@ -29,9 +31,10 @@ def event_of(value: object) -> str | None:
     return None
 
 
-async def open_envelope(topic: str, value: dict, contract: Contract, store: ObjectStore) -> tuple[dict, str | None]:
+async def open_envelope(topic: str, value: dict, contract: Contract, store: ObjectStore, prefix: str, max_bytes: int = DEFAULT_MAX_DATA_BYTES) -> tuple[dict, str | None]:
     """Validates the envelope, resolves a data_ref, validates the payload. Returns the data and the request_id.
 
+    A data_ref is read only when its bucket is ours and its key is a clean key under `<prefix>/compute/`, and only up to `max_bytes`.
     Raises InvalidMessage for a record that can never be handled; a store fault propagates so the caller retries."""
     try:
         contract.validate_envelope(value)
@@ -43,7 +46,17 @@ async def open_envelope(topic: str, value: dict, contract: Contract, store: Obje
     if TOPIC_FOR.get(event) != topic:
         raise InvalidMessage("wrong_topic")
     if "data_ref" in value:
-        raw = await store.get(value["data_ref"]["key"])
+        ref = value["data_ref"]
+        if ref["bucket"] != store.bucket or not is_under(ref["key"], f"{prefix.strip('/')}/compute"):
+            raise InvalidMessage("data_ref_outside")
+        if ref.get("size", 0) > max_bytes:
+            raise InvalidMessage("payload_too_large")
+        try:
+            raw = await store.get(ref["key"], max_bytes)
+        except ObjectTooLarge:
+            raise InvalidMessage("payload_too_large") from None
+        if len(raw) > max_bytes:
+            raise InvalidMessage("payload_too_large")
         try:
             data = json.loads(raw)
         except ValueError:

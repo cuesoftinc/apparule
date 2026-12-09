@@ -22,8 +22,10 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from .ports import ObjectMissing, ObjectStore, Processor, Producer
-from .results import failed_result, looks_transient, plain_reason, ready_result
+from .bounded import JobTimeout, run_bounded
+from .keys import is_clean_key
+from .ports import ObjectMissing, ObjectStore, ObjectTooLarge, Processor, Producer
+from .results import failed_result, looks_transient, ready_result, safe_reason, split_reason
 from .topics import GARMENT_RESULT
 
 log = logging.getLogger("tryon.worker")
@@ -34,6 +36,7 @@ OUTPUTS = ("glb", "preview.png", "design.json", "cloth.npz")  # the cloth is mov
 TOO_LONG = "The garment took too long to build."
 GAVE_UP = "The 3D service could not finish this garment; try again later."
 INCOMPLETE = "The garment design was incomplete."
+MAX_PICTURE_BYTES = 25 << 20
 
 
 class JobRefused(Exception):
@@ -52,7 +55,7 @@ def media_prefix(images: list[str], environment: str = "") -> str:
     prefix, sep, _ = images[0].partition("/media/")
     if not sep or not prefix or prefix.startswith("/"):
         raise JobRefused("The pictures are not in the media area.")
-    if any(".." in key.split("/") or not key.startswith(f"{prefix}/media/") for key in images):
+    if any(not is_clean_key(key) or not key.startswith(f"{prefix}/media/") for key in images):
         raise JobRefused("The pictures are not in the media area.")
     if environment and prefix != environment.strip("/"):
         raise JobRefused("The pictures are outside this environment.")
@@ -64,16 +67,14 @@ def output_keys(prefix: str, target: str, job_id: str) -> Keys:
     return Keys(glb=f"{base}.glb", preview=f"{base}.preview.png", design=f"{base}.design.json")
 
 
-class JobTimeout(Exception):
-    pass
-
-
 def _extension(key: str) -> str:
     suffix = Path(key).suffix.lower()
     return suffix if re.fullmatch(r"\.[a-z0-9]{1,5}", suffix) else ".img"
 
 
 class GarmentHandler:
+    result_event = GARMENT_RESULT
+
     def __init__(
         self,
         store: ObjectStore,
@@ -133,6 +134,12 @@ class GarmentHandler:
         """Answers a job `failed` without building anything: the dispatcher gave up on it."""
         await self._answer(failed_result(data, reason), request_id)
 
+    @staticmethod
+    def invalid_result(data: dict, reason: str) -> dict | None:
+        """A `failed` result for a request whose payload broke the schema, when its ids can still be read."""
+        job, post, sketch = (_uuid(data.get(k)) for k in ("job_id", "post_id", "sketch_id"))
+        return failed_result({"job_id": job, "post_id": post, "sketch_id": sketch}, reason) if job and (post or sketch) else None
+
     # -- steps
 
     def _path(self, job_id: str, suffix: str) -> Path:
@@ -158,7 +165,10 @@ class GarmentHandler:
         started = time.monotonic()
         scratch = self._local / ".work" / f"{job_id}-{uuid.uuid4().hex[:8]}"
         try:
-            images = await self._download(data["images"], scratch / "in")
+            try:
+                images = await self._download(data["images"], scratch / "in")
+            except JobRefused as exc:
+                return str(exc)
             out = scratch / "out"
             deadline = started + self._job_timeout
             try:
@@ -172,8 +182,8 @@ class GarmentHandler:
                 log.error("garment timed out", extra={"job_id": job_id, "request_id": request_id, "limit_s": self._job_timeout})
                 return TOO_LONG
             if result.get("status") != "ready":
-                reason = plain_reason(result.get("reason"))
-                log.warning("garment failed", extra={"job_id": job_id, "request_id": request_id, "reason": reason})
+                reason = safe_reason(result.get("reason"))
+                log.warning("garment failed", extra={"job_id": job_id, "request_id": request_id, "error": split_reason(result.get("reason"))[0], "published": reason})
                 return reason
             if result.get("wearer") not in WEARERS or not COLOUR.match(str(result.get("base_colour", ""))) or not all((out / f"{job_id}.{s}").is_file() for s in OUTPUTS):
                 log.error("garment came back incomplete", extra={"job_id": job_id, "request_id": request_id})
@@ -190,27 +200,21 @@ class GarmentHandler:
         paths = []
         for i, key in enumerate(keys):
             path = into / f"{i}{_extension(key)}"
-            path.write_bytes(await self._store.get(key))
+            try:
+                path.write_bytes(await self._store.get(key, MAX_PICTURE_BYTES))
+            except ObjectTooLarge:
+                raise JobRefused("A picture is too large.") from None
             paths.append(path)
         return paths
 
     async def _run(self, job: dict, images: list[Path], out: Path, deadline: float) -> dict:
         """One processor run in a worker thread, inside what is left of the job's wall-clock limit. On the limit it asks the processor to cancel."""
-        left = deadline - time.monotonic()
-        if left <= 0:
-            raise JobTimeout
-        future = asyncio.get_running_loop().run_in_executor(None, self._processor.process, job, images, out)
-        done, _ = await asyncio.wait({future}, timeout=left)
-        if not done:
-            cancel = getattr(self._processor, "cancel", None)
-            if cancel is not None:
-                cancel()
-            await asyncio.wait({future}, timeout=self._cancel_grace)
-            future.add_done_callback(lambda f: f.cancelled() or f.exception())  # never reported as unretrieved
-            raise JobTimeout
         try:
-            return future.result()
-        except Exception as exc:  # the processor is meant to answer, not raise
+            return await run_bounded(self._processor.process, (job, images, out), deadline - time.monotonic(), getattr(self._processor, "cancel", None), self._cancel_grace)
+        except JobTimeout:
+            raise
+        except Exception as exc:  # the processor is meant to answer, not raise; its text is not shown
+            log.error("processor raised", extra={"job_id": job["job_id"], "error": type(exc).__name__})
             return {"status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
 
     async def _publish(self, data: dict, request_id: str | None, keys: Keys) -> None:
@@ -225,3 +229,10 @@ class GarmentHandler:
             await self._store.put(key, await asyncio.to_thread(path.read_bytes), content_type)
         await self._answer(ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"]), request_id)
         log.info("garment ready", extra={"job_id": job_id, "request_id": request_id})
+
+
+def _uuid(value: object) -> str | None:
+    try:
+        return str(uuid.UUID(value)) if isinstance(value, str) else None
+    except ValueError:
+        return None

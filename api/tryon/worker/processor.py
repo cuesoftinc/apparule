@@ -53,7 +53,7 @@ class GarmentProcessor:
             (out_dir / f"{job['job_id']}.preview.png").write_bytes(png)
         except Exception as exc:  # noqa: BLE001  a job never kills the worker
             log.warning("preview failed", extra={"job_id": job["job_id"], "error": type(exc).__name__})
-            return {**result, "status": "failed", "reason": f"The preview could not be drawn ({type(exc).__name__})."}
+            return {**result, "status": "failed", "reason": "StageError: The preview could not be drawn."}
         return result
 
 

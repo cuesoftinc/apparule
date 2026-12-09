@@ -1,23 +1,22 @@
-"""Routes one record to the handler and never raises, so the consumer always commits and moves on (the lanes are shared: a stuck partition stalls every product).
+"""Routes one record to its handler and never raises, so the consumer always commits and moves on (the lanes are shared: a stuck partition stalls every product).
 
-An invalid record (schema, unsupported major, wrong topic) is dead-lettered at once. A store or bus fault is retried with exponential backoff; a record that
-keeps failing is dead-lettered after `attempts`. A request that dead-letters is also answered `failed`, so common's row does not stay queued.
+An invalid record (schema, unsupported major, wrong lane, a data_ref outside our prefix or too big) is dead-lettered at once. A store or bus fault is retried
+with exponential backoff; a record that keeps failing is dead-lettered after `attempts`. A request that dead-letters is also answered `failed` with a fixed
+sentence (never the exception's text), so common's row does not stay queued.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
+from typing import Protocol
 
 from .contract import Contract
-from .envelope import InvalidMessage, event_of, open_envelope
-from .handler import GAVE_UP, GarmentHandler
+from .envelope import DEFAULT_MAX_DATA_BYTES, InvalidMessage, event_of, open_envelope
+from .handler import GAVE_UP
 from .ports import ObjectStore, Producer
-from .results import failed_result
-from .topics import GARMENT_REQUESTED, GARMENT_RESULT
 
 log = logging.getLogger("tryon.worker")
 
@@ -26,50 +25,58 @@ BACKOFF_SECONDS = 1.0
 NOT_VALID = "The request was not valid."
 
 
-def _uuid(value: object) -> str | None:
-    try:
-        return str(uuid.UUID(value)) if isinstance(value, str) else None
-    except ValueError:
-        return None
+class RequestHandler(Protocol):
+    result_event: str
+
+    async def handle(self, data: dict, request_id: str | None) -> None: ...
+
+    async def fail(self, data: dict, request_id: str | None, reason: str = ...) -> None: ...
+
+    def invalid_result(self, data: dict, reason: str) -> dict | None: ...
 
 
 class Dispatcher:
     def __init__(
         self,
-        handler: GarmentHandler,
+        handlers: Mapping[str, RequestHandler],
         contract: Contract,
         store: ObjectStore,
         producer: Producer,
+        prefix: str,
         attempts: int = ATTEMPTS,
         backoff: float = BACKOFF_SECONDS,
+        max_data_bytes: int = DEFAULT_MAX_DATA_BYTES,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
-        self._handler = handler
+        self._handlers = dict(handlers)
         self._contract = contract
         self._store = store
         self._producer = producer
+        self._prefix = prefix
         self._attempts = attempts
         self._backoff = backoff
+        self._max_data_bytes = max_data_bytes
         self._sleep = sleep
 
     def handles(self, value: object) -> bool:
         """Whether a record is a request of ours, read before any validation."""
-        return event_of(value) == GARMENT_REQUESTED
+        return event_of(value) in self._handlers
 
     async def handle(self, topic: str, value: object) -> None:
         if not self.handles(value):
             return  # another product's record, or an event we only send: skipped without a word
         assert isinstance(value, dict)
+        handler = self._handlers[value["type"]]
         request_id = value.get("request_id") if isinstance(value.get("request_id"), str) else None
         data: dict | None = None
         error: Exception | None = None
         for attempt in range(1, self._attempts + 1):
             try:
-                data, request_id = await open_envelope(topic, value, self._contract, self._store)
-                await self._handler.handle(data, request_id)
+                data, request_id = await open_envelope(topic, value, self._contract, self._store, self._prefix, self._max_data_bytes)
+                await handler.handle(data, request_id)
                 return
             except InvalidMessage as exc:
-                await self._reject(value, exc, request_id)
+                await self._reject(handler, value, exc, request_id)
                 return
             except Exception as exc:  # store or bus: worth another try
                 error = exc
@@ -79,16 +86,15 @@ class Dispatcher:
         log.error("handler kept failing; dead-lettered", extra={"request_id": request_id, "attempts": self._attempts, "error": type(error).__name__})
         await self._dead_letter(value, type(error).__name__, str(self._attempts), self._attempts, data)
         if data is not None:
-            await self._answer(lambda: self._handler.fail(data, request_id, GAVE_UP), request_id)
+            await self._answer(lambda: handler.fail(data, request_id, GAVE_UP), request_id)
 
-    async def _reject(self, value: dict, exc: InvalidMessage, request_id: str | None) -> None:
+    async def _reject(self, handler: RequestHandler, value: dict, exc: InvalidMessage, request_id: str | None) -> None:
         # Never log the payload: the kind and the schema path only.
         log.warning("dropping invalid message", extra={"request_id": request_id, "kind": exc.kind, "schema_path": exc.schema_path})
         await self._dead_letter(value, "InvalidMessage", exc.schema_path or exc.kind, 1, exc.data)
-        job, post, sketch = (exc.data or {}).get("job_id"), (exc.data or {}).get("post_id"), (exc.data or {}).get("sketch_id")
-        if exc.data is not None and _uuid(job) and (_uuid(post) or _uuid(sketch)):
-            result = failed_result({"job_id": job, "post_id": _uuid(post), "sketch_id": _uuid(sketch)}, NOT_VALID)
-            await self._answer(lambda: self._producer.send(GARMENT_RESULT, job, result, request_id), request_id)
+        result = handler.invalid_result(exc.data, NOT_VALID) if exc.data is not None else None
+        if result is not None:
+            await self._answer(lambda: self._producer.send(handler.result_event, result["job_id"], result, request_id), request_id)
 
     async def _dead_letter(self, value: dict, error_type: str, detail: str, attempts: int, data: dict | None) -> None:
         record = {"original": value, "error_type": error_type, "detail": detail, "attempts": attempts, "at": datetime.now(UTC).isoformat().replace("+00:00", "Z")}

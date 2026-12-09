@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 from pathlib import Path
 
 from .config import Config
-from .ports import ObjectMissing, ObjectStore
+from .ports import ObjectMissing, ObjectStore, ObjectTooLarge
 
 
 class LocalStore:
@@ -23,9 +24,18 @@ class LocalStore:
             raise ValueError("key outside the store")
         return path
 
-    async def get(self, key: str) -> bytes:
+    async def get(self, key: str, limit: int | None = None) -> bytes:
+        def read() -> bytes:
+            with self._path(key).open("rb") as f:
+                if limit is not None and os.fstat(f.fileno()).st_size > limit:
+                    raise ObjectTooLarge(key)
+                data = f.read() if limit is None else f.read(limit + 1)
+            if limit is not None and len(data) > limit:
+                raise ObjectTooLarge(key)
+            return data
+
         try:
-            return await asyncio.to_thread(self._path(key).read_bytes)
+            return await asyncio.to_thread(read)
         except FileNotFoundError:
             raise ObjectMissing(key) from None
 
@@ -50,18 +60,23 @@ class S3Store:
         self.bucket = bucket
         self._client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
 
-    async def get(self, key: str) -> bytes:
+    async def get(self, key: str, limit: int | None = None) -> bytes:
         from minio.error import S3Error
 
         def read() -> bytes:
             try:
+                if limit is not None and self._client.stat_object(self.bucket, key).size > limit:
+                    raise ObjectTooLarge(key)
                 resp = self._client.get_object(self.bucket, key)
             except S3Error as exc:
-                if exc.code in ("NoSuchKey", "NoSuchObject"):
+                if exc.code in ("NoSuchKey", "NoSuchObject", "NotFound"):
                     raise ObjectMissing(key) from exc
                 raise
             try:
-                return resp.read()
+                data = resp.read() if limit is None else resp.read(limit + 1)
+                if limit is not None and len(data) > limit:
+                    raise ObjectTooLarge(key)
+                return data
             finally:
                 resp.close()
                 resp.release_conn()
@@ -95,11 +110,22 @@ class GCSStore:
         self.bucket = bucket
         self._bucket = storage.Client().bucket(bucket)
 
-    async def get(self, key: str) -> bytes:
+    async def get(self, key: str, limit: int | None = None) -> bytes:
         from google.api_core.exceptions import NotFound
 
+        def read() -> bytes:
+            blob = self._bucket.get_blob(key)
+            if blob is None:
+                raise NotFound(key)
+            if limit is not None and (blob.size or 0) > limit:
+                raise ObjectTooLarge(key)
+            data = blob.download_as_bytes() if limit is None else blob.download_as_bytes(start=0, end=limit)
+            if limit is not None and len(data) > limit:
+                raise ObjectTooLarge(key)
+            return data
+
         try:
-            return await asyncio.to_thread(self._bucket.blob(key).download_as_bytes)
+            return await asyncio.to_thread(read)
         except NotFound as exc:
             raise ObjectMissing(key) from exc
 

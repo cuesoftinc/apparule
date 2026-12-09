@@ -6,10 +6,14 @@ import re
 
 REASON_MAX = 200
 UNKNOWN_REASON = "The garment could not be built."
+GENERIC_REASON = "The 3D garment could not be made."
+# Only these exception types write their own message into a reason a person sees; every other type is logged and answered with a fixed sentence.
+SAFE_TYPES = frozenset({"DesignError", "StageError", "RenderError"})
 
 # A processing failure worth one more try: the GPU host or the network, never the picture.
 _TRANSIENT = re.compile(r"timed?[ -]?out|timeout|\bssh\b|\brsync\b|connection|connect to host|broken pipe|temporar|unreachable|refused|reset by peer", re.I)
 _TYPE_PREFIX = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception|Timeout|Failure)\s*:\s*")
+_TYPED = re.compile(r"^([A-Za-z_][\w.]*)\s*:\s*(.*)$", re.S)
 
 
 def plain_reason(text: object, limit: int = REASON_MAX) -> str:
@@ -19,6 +23,20 @@ def plain_reason(text: object, limit: int = REASON_MAX) -> str:
     if not line:
         return UNKNOWN_REASON
     return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
+
+
+def split_reason(raw: object) -> tuple[str | None, str]:
+    """('StageError', 'The cloth drape timed out') from 'worker.runner.StageError: The cloth drape timed out'; (None, text) when there is no type."""
+    match = _TYPED.match(str(raw or "").strip())
+    if match is None:
+        return None, str(raw or "")
+    return match.group(1).rsplit(".", 1)[-1], match.group(2)
+
+
+def safe_reason(raw: object, generic: str = GENERIC_REASON) -> str:
+    """The reason to publish for a failure the processor reported as `Type: message`: the message of a safe type, else the fixed sentence."""
+    kind, message = split_reason(raw)
+    return plain_reason(message) if kind in SAFE_TYPES else generic
 
 
 def looks_transient(reason: object) -> bool:

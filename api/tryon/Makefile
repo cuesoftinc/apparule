@@ -12,6 +12,7 @@ LOOKS   ?= $(HOME)/work/apparule-ml/clothes/looks
 BODY3D  ?= $(CURDIR)/../segmentation
 BODY3D_PY ?= $(HOME)/work/venvs/apparule-body3d/bin/python
 WORKER_PY ?= $(HOME)/work/venvs/apparule-media/bin/python
+WORKER_SITE ?= $(HOME)/work/venvs/apparule-media/lib/python3.12/site-packages
 PEOPLE  ?= f_average f_petite_curvy f_tall_slim m_average m_tall_athletic m_stocky
 
 .PHONY: help test test-worker worker test-anny lint format assets assets-relock bodies review render fit-table looks drape look
@@ -24,9 +25,9 @@ test: ## Unit tests on the numpy mannequin (no Anny, no assets)
 worker: ## Run the Kafka worker (garment_requested in, garment_result out); config is the environment, see worker/config.py and the README
 	$(PY) -m worker
 
-test-worker: ## Worker tests: the Kafka-free logic in a venv with jsonschema (WORKER_PY), then the numpy parts in PY
+test-worker: ## Worker tests: the Kafka-free logic in a venv with jsonschema (WORKER_PY), then the numpy parts in PY (WORKER_SITE lends it jsonschema)
 	$(WORKER_PY) -m pytest --noconftest tests/test_worker*.py
-	$(PY) -m pytest tests/test_worker*.py
+	WORKER_SITE=$(WORKER_SITE) $(PY) -m pytest tests/test_worker*.py
 
 test-anny: ## Tests on real Anny bodies (needs requirements-anny.txt and `make assets`)
 	TRYON_ASSETS=$(ASSETS) $(PY) -m pytest tests_anny

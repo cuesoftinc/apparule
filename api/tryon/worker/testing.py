@@ -6,7 +6,7 @@ import json
 import threading
 from pathlib import Path
 
-from .ports import ObjectMissing
+from .ports import ObjectMissing, ObjectTooLarge
 
 
 class MemoryStore:
@@ -18,19 +18,22 @@ class MemoryStore:
         self.failures: dict[str, int] = {}  # operation -> how many of its next calls raise
         self.down_for: str | None = None  # every call on a key containing this raises
         self.calls: list[tuple[str, str]] = []
+        self.error: Exception = ConnectionError("storage away")  # what a failing call raises
 
     def _check(self, op: str, key: str) -> None:
         self.calls.append((op, key))
         if self.down_for and self.down_for in key:
-            raise ConnectionError("storage away")
+            raise self.error
         if self.failures.get(op, 0) > 0:
             self.failures[op] -= 1
-            raise ConnectionError("storage away")
+            raise self.error
 
-    async def get(self, key: str) -> bytes:
+    async def get(self, key: str, limit: int | None = None) -> bytes:
         self._check("get", key)
         if key not in self.objects:
             raise ObjectMissing(key)
+        if limit is not None and len(self.objects[key]) > limit:
+            raise ObjectTooLarge(key)
         return self.objects[key]
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:

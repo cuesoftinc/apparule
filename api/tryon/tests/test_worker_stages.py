@@ -184,12 +184,12 @@ def test_failed_result_shape():
 
 
 def test_config_reads_the_environment_and_names_what_is_missing():
-    with pytest.raises(ConfigError, match="KAFKA_BROKERS, STORAGE_BUCKET"):
+    with pytest.raises(ConfigError, match="KAFKA_BROKERS, STORAGE_BUCKET, STORAGE_PREFIX"):
         Config.from_env({})
     with pytest.raises(ConfigError, match="STORAGE_LOCAL_DIR"):
-        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_DRIVER": "local"})
+        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p", "STORAGE_DRIVER": "local"})
     with pytest.raises(ConfigError, match="TRYON_JOB_TIMEOUT is not a number"):
-        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "TRYON_JOB_TIMEOUT": "soon"})
+        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p", "TRYON_JOB_TIMEOUT": "soon"})
     c = Config.from_env({"KAFKA_BROKERS": "a:1, b:2", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "/apparule/stg/", "DRAPE_HOST": "gpu1", "TRYON_STORE": "/var/tryon"})
     assert (c.kafka_broker_list, c.storage_prefix, c.kafka_group, c.dlq_topic, c.job_timeout, c.attempts) == (
         ["a:1", "b:2"],

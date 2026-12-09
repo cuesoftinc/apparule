@@ -51,15 +51,15 @@ class Config:
     kafka_brokers: str
     storage_bucket: str
     kafka_username: str = ""
-    kafka_password: str = ""
+    kafka_password: str = field(default="", repr=False)
     kafka_ssl_ca: str = ""
     kafka_group: str = "apparule-tryon"
     request_topic: str = "cuelabs.requests"
     storage_driver: str = "gcs"  # gcs | s3 | local
-    storage_prefix: str = ""  # e.g. apparule/stg; envelopes and the environment check use it
+    storage_prefix: str = ""  # e.g. apparule/stg: claim checks, results and every key read or written must sit under it
     storage_endpoint: str = ""
     storage_access_key: str = ""
-    storage_secret_key: str = ""
+    storage_secret_key: str = field(default="", repr=False)
     storage_use_ssl: bool = True
     storage_local_dir: str = ""
     contract_dir: str = str(DEFAULT_CONTRACT)
@@ -69,6 +69,10 @@ class Config:
     backoff: float = 1.0
     transient_wait: float = 30.0
     job_timeout: float = 3000.0
+    render_timeout: float = 300.0
+    max_data_bytes: int = 1 << 20  # TRYON_MAX_DATA_BYTES: the biggest claim-check payload read from the store
+    render_provider: str = "fashn"  # fashn | fake
+    fashn_api_key: str = field(default="", repr=False)
     cancel_grace: float = 20.0
     port: int = 8087
     log_level: str = "INFO"
@@ -83,7 +87,7 @@ class Config:
     @property
     def max_poll_interval_ms(self) -> int:
         """A job may hold the consumer this long without polling, plus its retry and cancel margins."""
-        return int((self.job_timeout * 2 + self.transient_wait + self.cancel_grace + 600) * 1000)
+        return int((max(self.job_timeout, self.render_timeout) * 2 + self.transient_wait + self.cancel_grace + 600) * 1000)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Config:
@@ -104,7 +108,10 @@ class Config:
                 raise ConfigError(f"{name} must not be negative")
             return value
 
-        missing = [n for n in ("KAFKA_BROKERS", "STORAGE_BUCKET") if not get(n)]
+        missing = [n for n in ("KAFKA_BROKERS", "STORAGE_BUCKET", "STORAGE_PREFIX") if not get(n).strip("/")]
+        provider = get("TRYON_RENDER_PROVIDER", "fashn")
+        if provider not in ("fashn", "fake"):
+            raise ConfigError("TRYON_RENDER_PROVIDER must be fashn or fake")
         driver = get("STORAGE_DRIVER", "gcs")
         if driver not in ("gcs", "s3", "local"):
             raise ConfigError("STORAGE_DRIVER must be gcs, s3 or local")
@@ -150,6 +157,10 @@ class Config:
             backoff=number("TRYON_BACKOFF", 1.0),
             transient_wait=number("TRYON_TRANSIENT_WAIT", 30.0),
             job_timeout=number("TRYON_JOB_TIMEOUT", 3000.0),
+            render_timeout=number("TRYON_RENDER_TIMEOUT", 300.0),
+            max_data_bytes=max(1, number("TRYON_MAX_DATA_BYTES", 1 << 20, int)),
+            render_provider=provider,
+            fashn_api_key=env.get("FASHN_API_KEY", "").strip(),
             cancel_grace=number("TRYON_CANCEL_GRACE", 20.0),
             port=number("PORT", 8087, int),
             log_level=get("LOG_LEVEL", "INFO"),

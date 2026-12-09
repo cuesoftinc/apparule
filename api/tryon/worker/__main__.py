@@ -13,7 +13,9 @@ from .dispatcher import Dispatcher
 from .envelope import EnvelopeProducer
 from .handler import GarmentHandler
 from .kafka_io import Consumer, KafkaSender
+from .render_handler import RenderHandler, make_provider
 from .store import from_config
+from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
 
 log = logging.getLogger("tryon.worker")
 
@@ -34,7 +36,10 @@ async def run(config: Config) -> None:
         transient_wait=config.transient_wait,
         cancel_grace=config.cancel_grace,
     )
-    consumer = Consumer(config, Dispatcher(handler, contract, store, producer, config.attempts, config.backoff))
+    renders = RenderHandler(store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace)
+    handlers = {GARMENT_REQUESTED: handler, RENDER_REQUESTED: renders}
+    dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
+    consumer = Consumer(config, dispatcher)
     server = health.serve(config.port, lambda: consumer.running)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

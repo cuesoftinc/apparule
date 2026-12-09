@@ -20,6 +20,7 @@ from worker.contract import Contract  # noqa: E402
 from worker.dispatcher import Dispatcher  # noqa: E402
 from worker.envelope import EnvelopeProducer  # noqa: E402
 from worker.handler import GarmentHandler, media_prefix  # noqa: E402
+from worker.results import GENERIC_REASON  # noqa: E402
 from worker.testing import FakeProcessor, MemoryStore, RecordingSender  # noqa: E402
 from worker.topics import GARMENT_REQUESTED, GARMENT_RESULT, TOPIC_REQUESTS, TOPIC_RESULTS  # noqa: E402
 
@@ -42,7 +43,7 @@ def contract() -> Contract:
 
 
 class Rig:
-    def __init__(self, contract: Contract, tmp_path: Path, processor: FakeProcessor, **handler_kw):
+    def __init__(self, contract: Contract, tmp_path: Path, processor: FakeProcessor, max_data_bytes: int = 1 << 20, **handler_kw):
         self.contract = contract
         self.store = MemoryStore()
         self.sender = RecordingSender()
@@ -51,7 +52,7 @@ class Rig:
         producer = EnvelopeProducer(self.sender, contract, self.store, PREFIX, DLQ)
         kw = dict(job_timeout=30, transient_wait=0, cancel_grace=2) | handler_kw
         self.handler = GarmentHandler(self.store, producer, processor, self.local, PREFIX, **kw)
-        self.dispatcher = Dispatcher(self.handler, contract, self.store, producer, attempts=3, backoff=0)
+        self.dispatcher = Dispatcher({GARMENT_REQUESTED: self.handler}, contract, self.store, producer, PREFIX, attempts=3, backoff=0, max_data_bytes=max_data_bytes)
 
     def request(self, name: str = "tryon.garment_requested") -> dict:
         message = example(name)
@@ -160,7 +161,7 @@ def test_a_processor_that_raises_answers_failed(rig):
     rig.processor.script = ["raise"]
     rig.deliver(rig.request())
     [(_, _, result)] = rig.results()
-    assert result["status"] == "failed" and result["reason"] == "boom"
+    assert result["status"] == "failed" and result["reason"] == GENERIC_REASON
 
 
 def test_a_transient_failure_is_tried_once_more_then_succeeds(rig):
@@ -357,3 +358,135 @@ def test_the_published_results_match_the_contract_examples_in_shape(rig):
 def test_every_request_example_is_valid_for_the_dispatcher(rig):
     for name in ("tryon.garment_requested", "tryon.garment_requested.sketch"):
         rig.contract.validate_data(GARMENT_REQUESTED, copy.deepcopy(example(name))["data"])
+
+
+# -- data_ref: a claim check names an object to read, so it must name one of ours
+
+
+def claim_check(rig: Rig, key: str, bucket: str | None = None, size: int | None = None, body: bytes | None = None) -> dict:
+    message = rig.request()
+    data = message.pop("data")
+    payload = body if body is not None else json.dumps(data).encode()
+    rig.store.objects[key] = payload
+    message["data_ref"] = {"bucket": bucket or rig.store.bucket, "key": key, "size": len(payload) if size is None else size}
+    return message
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "apparule/stg/compute/m.json",  # another environment
+        "expendit/local/compute/m.json",  # another product's compute folder
+        "apparule/local/tmp/m.json",  # ours, but not compute/
+        "apparule/local/compute/../tmp/m.json",
+        "apparule/local/compute/./m.json",
+        "apparule/local/compute//m.json",
+        "/apparule/local/compute/m.json",
+        "apparule/local/compute\\..\\tmp\\m.json",
+        "apparule/local/compute",
+        "apparule/local/computex/m.json",
+    ],
+)
+def test_a_data_ref_outside_our_compute_folder_is_dead_lettered_unread(rig, key):
+    rig.deliver(claim_check(rig, key))
+    [record] = rig.dead_letters()
+    assert record["error_type"] == "InvalidMessage" and record["detail"] == "data_ref_outside" and record["attempts"] == 1
+    assert ("get", key) not in rig.store.calls and rig.processor.calls == [] and rig.results() == []
+
+
+def test_a_data_ref_in_another_bucket_is_dead_lettered_unread(rig):
+    rig.deliver(claim_check(rig, "apparule/local/compute/m.json", bucket="somebody-elses"))
+    assert [r["detail"] for r in rig.dead_letters()] == ["data_ref_outside"]
+    assert not [c for c in rig.store.calls if c[0] == "get"]
+
+
+def test_an_oversize_data_ref_is_refused_by_its_size_before_the_fetch(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("ok"), max_data_bytes=100)
+    rig.deliver(claim_check(rig, "apparule/local/compute/m.json", size=101))
+    assert [r["detail"] for r in rig.dead_letters()] == ["payload_too_large"]
+    assert not [c for c in rig.store.calls if c[0] == "get"] and rig.processor.calls == []
+
+
+def test_an_object_bigger_than_its_data_ref_says_is_refused_on_what_is_read(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("ok"), max_data_bytes=100)
+    rig.deliver(claim_check(rig, "apparule/local/compute/m.json", size=10, body=b"x" * 5000))
+    assert [r["detail"] for r in rig.dead_letters()] == ["payload_too_large"] and rig.processor.calls == []
+
+
+def test_a_store_that_ignores_the_limit_is_still_caught_by_the_bytes_read(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("ok"), max_data_bytes=100)
+
+    async def lax_get(key, limit=None):
+        return rig.store.objects[key]
+
+    rig.store.get = lax_get
+    rig.deliver(claim_check(rig, "apparule/local/compute/m.json", size=10, body=b"x" * 5000))
+    assert [r["detail"] for r in rig.dead_letters()] == ["payload_too_large"] and rig.processor.calls == []
+
+
+def test_a_valid_data_ref_at_the_limit_still_works(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("ok"), max_data_bytes=1 << 20)
+    rig.deliver(claim_check(rig, "apparule/local/compute/nested/deeper/m.json"))
+    assert [r[2]["status"] for r in rig.results()] == ["ready"] and rig.dead_letters() == []
+    exact = Rig(contract, tmp_path / "b", FakeProcessor("ok"))
+    message = claim_check(exact, "apparule/local/compute/m.json")
+    exact.dispatcher._max_data_bytes = message["data_ref"]["size"]
+    exact.deliver(message)
+    assert [r[2]["status"] for r in exact.results()] == ["ready"]
+
+
+# -- reasons: only the messages of marked-safe exception types reach a person
+
+SECRET = "/home/svc/.config/gcloud/sa.json apparule/local/compute/secret-key.json token=sk-live-9f3a"
+
+
+def published_text(rig: Rig) -> str:
+    sent = [json.dumps(m) for _, _, m in rig.sender.sent]
+    stored = [v.decode(errors="replace") for k, v in rig.store.objects.items() if "/compute/" in k and not json.loads(v).get("images")]
+    return "\n".join(sent + stored)
+
+
+def test_an_exception_a_processor_raises_never_puts_its_text_in_the_result(rig, caplog):
+    class Raises(FakeProcessor):
+        def process(self, job, image_paths, out_dir):
+            raise OSError(f"cannot open {SECRET}")
+
+    rig.handler._processor = Raises()
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(rig.request())
+    [(_, _, result)] = rig.results()
+    assert result["reason"] == GENERIC_REASON
+    assert "sk-live" not in published_text(rig) and "sa.json" not in published_text(rig)
+    assert "sk-live" not in caplog.text and [r.error for r in caplog.records if r.getMessage() == "processor raised"] == ["OSError"]
+
+
+def test_a_failure_the_processor_reports_with_an_unsafe_type_is_answered_generically(rig, caplog):
+    rig.processor.script = [("failed", f"OSError: [Errno 2] No such file: {SECRET}")]
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(rig.request())
+    [(_, _, result)] = rig.results()
+    assert result["reason"] == GENERIC_REASON and "sk-live" not in published_text(rig) and "sk-live" not in caplog.text
+    rig.processor.script = [("failed", f"something without a type {SECRET}")]
+    rig.deliver(rig.request("tryon.garment_requested.sketch"))
+    assert rig.results()[1][2]["reason"] == GENERIC_REASON and "sk-live" not in published_text(rig)
+
+
+def test_the_marked_safe_types_still_speak(rig):
+    for kind in ("DesignError", "StageError", "worker.design.DesignError"):
+        assert kind  # the three spellings run_job can produce
+    rig.processor.script = [("failed", "worker.design.DesignError: No garment found in the picture.")]
+    rig.deliver(rig.request())
+    assert rig.results()[0][2]["reason"] == "No garment found in the picture."
+
+
+def test_the_result_after_a_dead_letter_carries_no_exception_text(rig, caplog):
+    rig.store.error = ConnectionError(f"https://storage.example/upload failed for {SECRET}")
+    rig.store.down_for = ".preview.png"
+    message = rig.request()
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(message)
+    [record] = rig.dead_letters()
+    assert record["error_type"] == "ConnectionError" and "sk-live" not in json.dumps({k: v for k, v in record.items() if k != "original"})
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "failed" and "try again later" in result["reason"] and "sk-live" not in published_text(rig)
+    assert "sk-live" not in caplog.text
