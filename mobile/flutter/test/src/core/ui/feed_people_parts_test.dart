@@ -341,6 +341,31 @@ void main() {
           expect(taps, 1);
         });
 
+        testWidgets('NotificationRow wraps its sentence to two lines in a '
+            'narrow pane, still 72 tall', (tester) async {
+          const sentence =
+              'quoted your request #APR-1033 — ₦40,000 for the ivory '
+              'mermaid gown · 6h';
+          await pump(
+            tester,
+            SizedBox(
+              width: 277,
+              child: NotificationRow(
+                name: 'maisonadaora',
+                detail: sentence,
+                trailing: const SizedBox(width: 44, height: 44),
+                onPressed: () {},
+              ),
+            ),
+          );
+          final text = tester.widget<Text>(find.text(sentence));
+          expect(text.maxLines, 2);
+          expect(text.overflow, TextOverflow.ellipsis);
+          // Two 16 px Caption lines, the second ending in the ellipsis.
+          expect(tester.getSize(find.text(sentence)).height, 32);
+          expect(tester.getSize(find.byType(NotificationRow)).height, 72);
+        });
+
         testWidgets('NotificationRow leads an event with its date block', (
           tester,
         ) async {
