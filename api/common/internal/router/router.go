@@ -202,6 +202,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/designer/payout-account":          h.PayoutAccount,
 		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
 		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/connect": h.StartConnectOnboarding,
 		"GET /api/v1/designer/banks":                   h.PayoutBanks,
 		"GET /api/v1/designer/cueprise-store":          h.MyCuepriseStore,
 		"PUT /api/v1/designer/cueprise-store":          h.ConnectCuepriseStore,

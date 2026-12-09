@@ -74,6 +74,12 @@ func (s *Services) RequestPhoneCode(ctx context.Context, rawPhone, binding, sour
 		slog.ErrorContext(ctx, "phone code not sent", "error", sendErr)
 		detached := context.WithoutCancel(ctx)
 		_ = s.DB.AsSystem(detached, func(tx pgx.Tx) error { return repository.DiscardPhoneCode(detached, tx, phone, hash) })
+		switch {
+		case sms.IsCode(sendErr, sms.CodeBadRequest):
+			return newErr(http.StatusUnprocessableEntity, "phone_rejected", "That number can't receive a text. Check it and try again")
+		case sms.IsCode(sendErr, sms.CodeRateLimited):
+			return rateLimited(time.Minute, "Too many texts right now. Please try again in a minute")
+		}
 		return newErr(http.StatusServiceUnavailable, "phone_unavailable", "We couldn't send the code. Please try again")
 	}
 	return nil

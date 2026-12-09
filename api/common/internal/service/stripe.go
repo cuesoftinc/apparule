@@ -49,6 +49,12 @@ type stripeSession struct {
 }
 
 func (s *Services) stripeDo(ctx context.Context, method, path string, form url.Values, out any) error {
+	return s.stripeDoKey(ctx, method, path, form, "", out)
+}
+
+// stripeDoKey is stripeDo with an idempotency key, so a repeated create
+// answers with the first one's result.
+func (s *Services) stripeDoKey(ctx context.Context, method, path string, form url.Values, idempotencyKey string, out any) error {
 	var body io.Reader
 	if form != nil {
 		body = strings.NewReader(form.Encode())
@@ -58,6 +64,9 @@ func (s *Services) stripeDo(ctx context.Context, method, path string, form url.V
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+s.Config.Ads.Stripe.SecretKey)
+	if idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", idempotencyKey)
+	}
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}

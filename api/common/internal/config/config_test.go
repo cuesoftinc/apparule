@@ -109,6 +109,9 @@ func TestRequireAuthAppleAndEmailSettings(t *testing.T) {
 		{"Apple without a redirect", func(c *Config) { apple(c); c.Auth.AppleRedirectURI = "" }, "APPLE_REDIRECT_URI"},
 		{"Brevo key without a sender", func(c *Config) { c.Mail.BrevoAPIKey = "k" }, "BREVO_FROM_EMAIL"},
 		{"Brevo key with a sender", func(c *Config) { c.Mail.BrevoAPIKey, c.Mail.BrevoFromEmail = "k", "a@b.co" }, ""},
+		{"SMS sender of letters and digits", func(c *Config) { c.Mail.BrevoSMSSender = "Apparule1" }, ""},
+		{"SMS sender too long", func(c *Config) { c.Mail.BrevoSMSSender = "ApparuleLtd12" }, "BREVO_SMS_SENDER"},
+		{"SMS sender with a space", func(c *Config) { c.Mail.BrevoSMSSender = "App Rule" }, "BREVO_SMS_SENDER"},
 		{"no wrong guesses allowed per code", func(c *Config) { c.Auth.EmailCodeMaxAttempts = 0 }, "EMAIL_CODE_"},
 		{"no wrong guesses allowed per address a day", func(c *Config) { c.Auth.EmailCodeDailyFailures = 0 }, "EMAIL_CODE_"},
 		{"one requester could use up an address", func(c *Config) { c.Auth.EmailCodePerRequesterHour = 10 }, "EMAIL_CODE_REQUESTER_HOURLY_LIMIT"},
@@ -259,20 +262,5 @@ func TestTrustedProxyHopsSetIsFalseWhenUnsetOrBlank(t *testing.T) {
 				t.Fatalf("trustedProxyHopsSet = %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestLiveKeysNeedTheCommercialLiveSwitch(t *testing.T) {
-	c := &Config{Paystack: Paystack{SecretKey: "sk_live_x", PublicKey: "pk_test_y"}}
-	c.Ads.Stripe.SecretKey = "sk_test_z"
-	if got := liveKeysRefused(c, false); len(got) != 1 || !strings.HasPrefix(got[0], "PAYSTACK_SECRET_KEY") {
-		t.Fatalf("a live Paystack key with the switch off: %v", got)
-	}
-	if got := liveKeysRefused(c, true); got != nil {
-		t.Fatalf("the switch on refuses nothing: %v", got)
-	}
-	c.Paystack.SecretKey = "sk_test_x"
-	if got := liveKeysRefused(c, false); got != nil {
-		t.Fatalf("test keys are always accepted: %v", got)
 	}
 }

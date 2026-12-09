@@ -1,0 +1,163 @@
+"use client";
+
+// Stripe Connect payouts (R39): where Paystack does not pay, the designer
+// finishes Stripe's hosted onboarding and comes back to this pane, which
+// shows what Stripe last said (pending, needs info, active).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Check } from "lucide-react";
+import { ApiError } from "@/lib/api";
+import type { ConnectStatus } from "@/models";
+import { designerRepo } from "@/models/repositories/designer-repo";
+import { Button } from "@/components/ui/Button";
+import { FormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
+import clsx from "clsx";
+
+type State =
+  | { phase: "loading" }
+  | { phase: "failed" }
+  | { phase: "ready"; connect: ConnectStatus };
+
+const COPY: Record<
+  ConnectStatus["state"],
+  { line: string; action: string | null }
+> = {
+  none: {
+    line: "Payouts in your country go through Stripe. You finish a short form on Stripe, then come back here.",
+    action: "Set Up Payouts",
+  },
+  pending: {
+    line: "Stripe hasn't finished setting up your payouts. Finish the form, or check back once Stripe has reviewed it.",
+    action: "Continue Setup",
+  },
+  needs_info: {
+    line: "Stripe needs more information before it can pay you.",
+    action: "Update Details",
+  },
+  active: {
+    line: "Payouts are on. Settled earnings go to your Stripe account.",
+    action: null,
+  },
+};
+
+export function ConnectPayouts({ country }: { country: string }) {
+  const router = useRouter();
+  const [state, setState] = useState<State>({ phase: "loading" });
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refreshed = useRef(false);
+
+  const load = useCallback(
+    () =>
+      designerRepo.payoutAccount().then(
+        (a) =>
+          setState({
+            phase: "ready",
+            connect: a.connect ?? { state: "none", due: [] },
+          }),
+        () => setState({ phase: "failed" }),
+      ),
+    [],
+  );
+
+  const start = useCallback(async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const link = await designerRepo.connectOnboarding();
+      window.location.assign(link.url);
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "Couldn't open Stripe. Try again.",
+      );
+      setStarting(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Stripe sends an expired or reused link back with connect=refresh.
+  useEffect(() => {
+    if (
+      state.phase === "ready" &&
+      !refreshed.current &&
+      new URLSearchParams(window.location.search).get("connect") === "refresh"
+    ) {
+      refreshed.current = true;
+      void start();
+    }
+  }, [state, start]);
+
+  if (state.phase === "loading") {
+    return <FormSkeleton intro={2} fields={0} />;
+  }
+  if (state.phase === "failed") {
+    return (
+      <PaneError
+        title="Your payout status couldn’t be loaded"
+        onRetry={() => {
+          setState({ phase: "loading" });
+          void load();
+        }}
+      />
+    );
+  }
+  const { connect } = state;
+  const copy = COPY[connect.state];
+  return (
+    <div
+      data-testid="connect-payouts"
+      className={clsx(
+        "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+        PANE_FORM,
+      )}
+    >
+      <p className="text-body-lg text-text-2">{copy.line}</p>
+      <div
+        role="status"
+        data-testid="connect-status"
+        className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
+      >
+        {connect.state === "active" ? (
+          <Check size={20} aria-hidden className="text-success" />
+        ) : (
+          <AlertCircle size={20} aria-hidden className="text-text-2" />
+        )}
+        {
+          {
+            none: "Not set up",
+            pending: "Pending",
+            needs_info: "Needs more information",
+            active: "Active",
+          }[connect.state]
+        }
+        {country ? ` · ${country}` : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-caption text-error">
+          {error}
+        </p>
+      ) : null}
+      {copy.action ? (
+        <Button
+          kind="gradient-primary"
+          loading={starting}
+          onClick={() => void start()}
+          className="w-full"
+        >
+          {copy.action}
+        </Button>
+      ) : (
+        <Button
+          kind="gradient-primary"
+          onClick={() => router.push("/dashboard/earnings")}
+          className="w-full"
+        >
+          Done
+        </Button>
+      )}
+    </div>
+  );
+}

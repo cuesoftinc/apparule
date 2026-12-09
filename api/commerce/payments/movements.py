@@ -47,11 +47,13 @@ class Movements:
         def failed(reason: str) -> dict:
             return {"outcome_id": outcome_id("payout_failed", source), "kind": "payout_failed", "request_id": request_id, "transition_id": source, "reason": reason}
 
+        recipient = msg.get("payout_recipient")
+        if recipient and recipient.get("provider") == "stripe":
+            return await self._stripe_payout(msg, payout, fee, currency, recipient["account_id"], failed)
         if self._paystack is None:
-            # Payouts are Paystack transfers: with no key the money stays in escrow.
+            # A Paystack payout is a transfer: with no key the money stays in escrow.
             log.warning("payout waits for a Paystack key", extra={"request_id": request_id})
             return None
-        recipient = msg.get("payout_recipient")
         if not recipient:
             return failed("no_recipient")
         try:
@@ -70,6 +72,32 @@ class Movements:
             "transition_id": source,
             "reference": payout_reference(request_id),
             "provider_ref": str(transfer.get("transfer_code", "")),
+            "amount": money(payout, currency),
+            "fee": money(fee, currency),
+            "ledger": [{"account": "escrow", "amount": -amount}, {"account": "designer_payable", "amount": payout}, {"account": "platform_fee", "amount": fee}],
+        }
+
+    async def _stripe_payout(self, msg: dict, payout: int, fee: int, currency: str, account_id: str, failed) -> dict | None:
+        """A designer in a Stripe Connect country is paid by a transfer to the
+        connected account, in the currency of the charge."""
+        request_id, source = msg["request_id"], msg["transition_id"]
+        if self._stripe is None:
+            log.warning("payout waits for a Stripe key", extra={"request_id": request_id})
+            return None
+        amount = payout + fee
+        try:
+            transfer = await self._stripe.transfer(payout, currency, account_id, payout_reference(request_id))
+        except StripeError:
+            return failed("provider_refused")
+        except StripeUnavailable:
+            return failed("provider_error")
+        return {
+            "outcome_id": outcome_id("payout_released", source),
+            "kind": "payout_released",
+            "request_id": request_id,
+            "transition_id": source,
+            "reference": payout_reference(request_id),
+            "provider_ref": str(transfer.get("id", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
             "ledger": [{"account": "escrow", "amount": -amount}, {"account": "designer_payable", "amount": payout}, {"account": "platform_fee", "amount": fee}],
