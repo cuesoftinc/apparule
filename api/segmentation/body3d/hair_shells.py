@@ -68,7 +68,8 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
     luma = float(base @ np.array([0.2126, 0.7152, 0.0722]))
     keep = 1.0 if kind == "afro" else 0.5 - 0.2 * float(smoothstep(0.12, 0.45, luma))
     tone = 1.0 + (tone - 1.0) * keep
-    streak = 0.85 + 0.15 * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
+    ripple = 0.15 if kind == "afro" else 0.03  # bands across the strands, crossing the clumps, are a plaid on straight hair
+    streak = (1.0 - ripple) + ripple * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
     rgb = np.clip(base[None, None, :] * (tone * streak)[..., None] * 1.25, 0.0, 1.0)
     out = np.dstack([rgb, alpha])
     return (np.clip(out, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)

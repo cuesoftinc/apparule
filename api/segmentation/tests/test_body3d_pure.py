@@ -221,4 +221,6 @@ def test_straight_hair_has_a_shallower_clump_contrast_than_an_afro_so_layers_do_
         return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
 
     assert spread("side") < 0.75 * spread("afro")
+    straight = hair_texture("side", (104, 48, 28))[..., :3].astype(np.float64).mean(axis=(1, 2))  # brightness by row
+    assert straight.std() / straight.mean() < 0.05  # no bands across the strands, which cross the clumps as a plaid
     assert hair_texture("side", (104, 48, 28))[..., 3].min() >= 0.85 * 255  # a see-through layer would show the darker one under it
