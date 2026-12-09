@@ -1891,7 +1891,7 @@
   "@tryOnRealisticNote": {
     "description": "Under the picture: it is generated and the fit is read in the 3D view."
   },
-  "tryOnPhotoFailedLine": "Your picture could not be made.",
+  "tryOnPhotoFailedLine": "Your picture could not be shown.",
   "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
   "@tryOnPhotoRateLimitedLine": {
     "description": "Shown in place of the picture when the server asks the app to slow down."
@@ -1905,6 +1905,16 @@
   "tryOnDeleteConfirm": "Delete",
   "tryOnDeleteCancel": "Cancel",
   "tryOnPictureDeleted": "Picture deleted",
+  "measurePortraitConsentBody": "Your photo is sent to our try-on provider to make this portrait and your Try On pictures. Only you can see them, and you can delete them any time.",
+  "@measurePortraitConsentBody": {
+    "description": "The one-time photo consent as the Measure tab asks it: also says the photo makes the portrait."
+  },
+  "measurePortraitDeleteBody": "Your portrait is removed. You can make a new one any time.",
+  "measurePortraitAlt": "A picture of you in fitted base clothing",
+  "measurePortraitViewLabel": "Body view",
+  "@measurePortraitViewLabel": {
+    "description": "Screen-reader label of the Measure tab's Photo and 3D control."
+  },
   "sketchTitle": "Sketch to 3D",
   "sketchDrawHeading": "Draw Your Sketch",
   "sketchUploadHeading": "Or Upload a Sketch",

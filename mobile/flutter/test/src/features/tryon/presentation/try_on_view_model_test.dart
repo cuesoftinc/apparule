@@ -353,6 +353,22 @@ void main() {
     expect(repo.rendered, isEmpty);
   });
 
+  test(
+    'a picture that does not load fails, forgets it, Try Again asks',
+    () async {
+      final repo = TryOnRepositoryFake();
+      final c = _container(repo);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+      _vm(c).photoImageFailed();
+      expect(_state(c).photo, TryOnPhotoPhase.failed);
+      expect(_state(c).photoUrl, isNull);
+      expect(c.read(tryOnPhotoCacheProvider).read('p1', null, null), isNull);
+      _vm(c).retryPhoto();
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+      expect(repo.rendered.length, 2);
+    },
+  );
+
   test('reload starts over', () async {
     final repo = TryOnRepositoryFake()
       ..renders.addAll(<Object>[StateError('x')]);

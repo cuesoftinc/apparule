@@ -244,6 +244,15 @@ class TryOnViewModel extends _$TryOnViewModel {
   /// Asks for the picture again after a failure or a rate limit.
   void retryPhoto() => unawaited(_requestPhoto());
 
+  /// The picture on screen did not load (its signed URL may have expired):
+  /// it is forgotten and Try Again asks for it afresh.
+  void photoImageFailed() {
+    if (state.photo != TryOnPhotoPhase.ready) return;
+    ref.read(tryOnPhotoCacheProvider).forget(postId);
+    _requestedKey = null;
+    state = state.copyWith(photo: TryOnPhotoPhase.failed, clearPhoto: true);
+  }
+
   /// The shopper allowed their photo to go to the try-on provider.
   Future<void> allowPhoto() async {
     state = state.copyWith(photo: TryOnPhotoPhase.rendering);

@@ -18,6 +18,8 @@ import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_api.dart';
@@ -216,6 +218,7 @@ List<Override> fakeRepositoryOverrides({
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
+  PortraitRepository? portraitRepository,
   SketchRepository? sketchRepository,
   ClientBookRepository? clientBookRepository,
   ReferenceRepository? referenceRepository,
@@ -486,6 +489,13 @@ List<Override> fakeRepositoryOverrides({
         (apiSocial
             ? TryOnRepositoryApi(_socialDio(ref))
             : TryOnRepositoryFake()),
+  ),
+  portraitRepositoryProvider.overrideWith(
+    (ref) =>
+        portraitRepository ??
+        (apiSocial
+            ? PortraitRepositoryApi(_socialDio(ref))
+            : PortraitRepositoryFake()),
   ),
   sketchRepositoryProvider.overrideWith(
     (ref) =>

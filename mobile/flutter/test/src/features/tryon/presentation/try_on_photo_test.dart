@@ -26,7 +26,7 @@ const TryOnPolling _fast = TryOnPolling(
 
 const TryOnRender _making = TryOnRender.rendering();
 const TryOnRender _other = TryOnRender.ready(
-  imageUrl: 'https://cdn.example/b.jpg',
+  imageUrl: '/demo/try-on-render.jpg',
   personKind: TryOnPersonKind.photo,
 );
 
@@ -229,7 +229,7 @@ void main() {
     ) async {
       final repo = _SlowRender()
         ..previousRender = const TryOnRender.ready(
-          imageUrl: 'https://cdn.example/old.jpg',
+          imageUrl: '/demo/try-on-render.jpg',
         );
       await _pump(tester, repo);
       expect(find.byType(SkeletonImage), findsOneWidget);
@@ -239,6 +239,24 @@ void main() {
       expect(find.byType(SkeletonImage), findsOneWidget);
     });
   });
+
+  testWidgets(
+    'a picture that does not load shows Try Again, not a blank card',
+    (tester) async {
+      final repo = TryOnRepositoryFake()
+        ..renders.add(
+          const TryOnRender.ready(imageUrl: 'https://cdn.example/gone.jpg'),
+        );
+      await _pump(tester, repo);
+      expect(find.text('Your picture could not be shown.'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
+      await tester.tap(find.text('Try Again'));
+      await _settle(tester);
+      expect(find.text('Your picture could not be shown.'), findsNothing);
+      expect(find.byType(SkeletonImage), findsOneWidget);
+      expect(repo.rendered.length, 2);
+    },
+  );
 
   group('consent', () {
     testWidgets('the one-time sheet, Allow makes the picture', (tester) async {
@@ -310,10 +328,10 @@ void main() {
     testWidgets('a failure says so and Try Again asks again', (tester) async {
       final repo = TryOnRepositoryFake()..renders.add(StateError('offline'));
       await _pump(tester, repo);
-      expect(find.text('Your picture could not be made.'), findsOneWidget);
+      expect(find.text('Your picture could not be shown.'), findsOneWidget);
       await tester.tap(find.text('Try Again'));
       await _settle(tester);
-      expect(find.text('Your picture could not be made.'), findsNothing);
+      expect(find.text('Your picture could not be shown.'), findsNothing);
       expect(find.byType(SkeletonImage), findsOneWidget);
     });
 

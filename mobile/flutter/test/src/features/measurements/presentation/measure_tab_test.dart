@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
@@ -40,6 +41,7 @@ void main() {
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
+      portraitRepository: PortraitRepositoryFake()..renderUnavailable = true,
       measurementRepository: empty
           ? MeasurementRepositoryFake(bundle: _EmptyAssetBundle())
           : null,
@@ -164,6 +166,8 @@ void main() {
         ],
       );
       await tester.pump(const Duration(milliseconds: 300));
+      // The portrait answers (off) a frame after the panel is first built.
+      await tester.pump();
       final skeleton = tester.getSize(find.byKey(const Key('body3d-loading')));
       expect(skeleton.height, measureBodyHeight(skeleton.width));
       final rowTop = tester.getTopLeft(find.text('Shoulder')).dy;

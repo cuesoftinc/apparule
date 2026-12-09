@@ -220,6 +220,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     imageUrl: state.photoUrl,
     semanticLabel: context.l10n.tryOnPhotoAlt,
     onTryAgain: _vm.retryPhoto,
+    onImageFailed: _vm.photoImageFailed,
     platform: widget.platform,
   );
 
