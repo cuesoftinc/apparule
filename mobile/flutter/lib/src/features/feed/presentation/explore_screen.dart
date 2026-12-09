@@ -701,7 +701,9 @@ class _Results extends ConsumerWidget {
   static const double _designerMinWidth = 280;
 }
 
-/// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.
+/// The Runways and Events rail: 170 x 260 tiles, 12 px apart (the Runways
+/// page's tile and gap), 16 px in, clipped at the content column's right edge
+/// on a medium or expanded window.
 class _Rail extends StatelessWidget {
   const _Rail({required this.cards});
 
@@ -709,16 +711,19 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 260,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16 + _pageInset(context),
+    return Padding(
+      padding: EdgeInsets.only(right: _gridSide(context)),
+      child: SizedBox(
+        height: 260,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s16 + _pageInset(context),
+          ),
+          itemCount: cards.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s12),
+          itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
         ),
-        itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
-        itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
       ),
     );
   }
