@@ -194,7 +194,9 @@ class AdaptiveFormPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: margin - partInset),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: margin - partInset,
+                  ),
                   child: header,
                 ),
                 Expanded(

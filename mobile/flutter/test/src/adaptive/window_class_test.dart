@@ -130,33 +130,39 @@ void main() {
       }
     });
 
-    test('the You pages are pages of the You tab at every iPad width', () {
-      for (final path in <String>[
-        '/profile',
-        '/profile/edit',
-        '/profile/iyabo.asooke',
-        '/profile/iyabo.asooke/followers',
-        '/settings',
-        '/settings/account',
-        '/vault',
-        '/earnings',
-        '/designer/onboarding',
-        '/designer/onboarding/payout',
-        '/ads',
-        '/ads/new',
-        '/ads/receipts',
-        '/ads/cmp-1',
-        '/ads/cmp-1/pay',
-      ]) {
-        for (final windowClass in <WindowClass>[
-          WindowClass.medium,
-          WindowClass.expanded,
+    test(
+      'the You pages are pages of the You tab at every iPad width',
+      () {
+        for (final path in <String>[
+          '/profile',
+          '/profile/edit',
+          '/profile/iyabo.asooke',
+          '/profile/iyabo.asooke/followers',
+          '/settings',
+          '/settings/account',
+          '/vault',
+          '/earnings',
+          '/designer/onboarding',
+          '/designer/onboarding/payout',
+          '/ads',
+          '/ads/new',
+          '/ads/receipts',
+          '/ads/cmp-1',
+          '/ads/cmp-1/pay',
         ]) {
-          final spec = adaptiveSpecFor(path, windowClass);
-          expect(spec.active, AdaptiveDestination.you, reason: path);
+          for (final windowClass in <WindowClass>[
+            WindowClass.medium,
+            WindowClass.expanded,
+          ]) {
+            final spec = adaptiveSpecFor(path, windowClass);
+            expect(spec.active, AdaptiveDestination.you, reason: path);
+          }
+          expect(
+            adaptiveSpecFor(path, WindowClass.compact),
+            AdaptiveSpec.phone,
+          );
         }
-        expect(adaptiveSpecFor(path, WindowClass.compact), AdaptiveSpec.phone);
-      }
-    });
+      },
+    );
   });
 }
