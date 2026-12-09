@@ -270,7 +270,9 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		if !ok {
 			return conflict("sold_out", "Not enough tickets are left")
 		}
-		tier = t
+		if tier, err = repository.TierByID(ctx, tx, t.ID, false); err != nil {
+			return err
+		}
 		row := repository.TicketOrderRow{TierID: t.ID, BuyerID: p.AccountID, Provider: "paystack"}
 		row.Reference, row.Quantity, row.AmountMinor, row.Currency, row.EventID = ticketReference(), in.Quantity, t.PriceMinor*int64(in.Quantity), t.Currency, e.ID
 		if t.PriceMinor == 0 {
@@ -294,8 +296,6 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		return nil, err
 	}
 	out := &model.TicketCheckoutResult{Order: order.TicketOrder, Checkout: model.TicketCheckout{Provider: order.Provider, TestMode: true}, Tickets: []model.TicketCode{}}
-	tier.Sold += in.Quantity
-	tier.Remaining = tier.Quantity - tier.Sold
 	out.Order.Tier = tier
 	if order.Provider == "free" {
 		out.Tickets = tickets

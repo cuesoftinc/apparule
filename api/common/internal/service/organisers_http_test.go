@@ -12,6 +12,12 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
+// teen is a 13 to 17 account whose parent approved it.
+func (s *socialEnv) teen(t *testing.T, p *service.Principal) {
+	t.Helper()
+	s.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, p.AccountID)
+}
+
 func (s *socialEnv) setRole(t *testing.T, p *service.Principal, role string) reply {
 	t.Helper()
 	return s.call(t, p, "PUT", "/me/roles/"+role, nil)
@@ -26,7 +32,7 @@ func (s *socialEnv) organiser(t *testing.T, name string, adult bool) *service.Pr
 		t.Fatalf("organiser role: %d %s", r.Status, r.Body)
 	}
 	if !adult {
-		s.band(t, p, "13_17")
+		s.teen(t, p)
 	}
 	return s.refresh(t, p)
 }
@@ -49,7 +55,7 @@ func TestRolesOrganiserAndModel(t *testing.T) {
 	adult := e.shopper(t, "adult")
 	e.band(t, adult, "18_plus")
 	minor := e.shopper(t, "minor")
-	e.band(t, minor, "13_17")
+	e.teen(t, minor)
 	unknown := e.shopper(t, "unknown")
 
 	if r := e.call(t, nil, "PUT", "/me/roles/model", nil); r.Status != 401 {
@@ -184,7 +190,7 @@ func TestOrganiserEventsAndGoLive(t *testing.T) {
 	if r := e.call(t, org, "PATCH", "/events/"+id, map[string]any{"status": "cancelled"}); r.Status != 200 {
 		t.Fatalf("cancel: %d %s", r.Status, r.Body)
 	}
-	if n := e.notes(t, fan, "event_reminder"); len(n) != 1 || !contains(n[0], "was cancelled") {
+	if n := e.notes(t, fan, "event_reminder"); len(n) != 2 || !contains(n[1], "was cancelled") || !contains(n[0], "is live now") {
 		t.Fatalf("cancel notice: %v", n)
 	}
 }

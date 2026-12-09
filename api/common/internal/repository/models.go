@@ -311,3 +311,9 @@ func PersonByUsername(ctx context.Context, tx pgx.Tx, username string) (*model.P
 		FROM`+personFrom+` WHERE lower(a.username) = lower($1)`, username), &p, &band, &held)
 	return &p, band, held, translate(err)
 }
+
+// HoldsRole is whether the account holds the organiser or model role.
+func HoldsRole(ctx context.Context, tx pgx.Tx, accountID, role string) (ok bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM account_role WHERE account_id = $1 AND role = $2)`, accountID, role).Scan(&ok)
+	return ok, err
+}

@@ -42,25 +42,30 @@ func (s *Services) SetModelTags(ctx context.Context, p *Principal, postID string
 		}
 		accounts := []string{}
 		for _, name := range names {
-			m, err := repository.ModelByUsername(ctx, tx, name)
+			person, band, held, err := repository.PersonByUsername(ctx, tx, name)
 			if err == repository.ErrNotFound {
 				return invalid("@" + name + " isn't a model")
 			}
 			if err != nil {
 				return err
 			}
+			if isModel, err := repository.HoldsRole(ctx, tx, person.ID, repository.RoleModel); err != nil {
+				return err
+			} else if !isModel {
+				return invalid("@" + name + " isn't a model")
+			}
 			switch {
-			case m.AccountID == p.AccountID:
+			case person.ID == p.AccountID:
 				return invalid("You can't tag yourself")
-			case m.AgeBand != repository.AgeBand18Plus || m.Held:
+			case band != repository.AgeBand18Plus || held:
 				return invalid("@" + name + " can't be tagged")
 			}
-			if blocked, err := repository.Blocked(ctx, tx, p.AccountID, m.AccountID); err != nil {
+			if blocked, err := repository.Blocked(ctx, tx, p.AccountID, person.ID); err != nil {
 				return err
 			} else if blocked {
 				return invalid("@" + name + " can't be tagged")
 			}
-			accounts = append(accounts, m.AccountID)
+			accounts = append(accounts, person.ID)
 		}
 		return repository.SetModelTags(ctx, tx, postID, p.AccountID, accounts)
 	})

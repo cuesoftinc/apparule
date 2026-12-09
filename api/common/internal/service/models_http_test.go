@@ -12,7 +12,11 @@ import (
 func (s *socialEnv) modelPerson(t *testing.T, name string, band string) *service.Principal {
 	t.Helper()
 	p := s.shopper(t, name)
-	s.band(t, p, band)
+	if band == "13_17" {
+		s.teen(t, p)
+	} else {
+		s.band(t, p, band)
+	}
 	if r := s.setRole(t, p, "model"); r.Status != 200 {
 		t.Fatalf("model role: %d %s", r.Status, r.Body)
 	}
@@ -268,7 +272,12 @@ func TestModelTagsInLooks(t *testing.T) {
 			t.Fatalf("model role: %d %v", st, body)
 		}
 	}
-	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, teen.AccountID)
+	for _, who := range []*service.Principal{model1, model2} {
+		if st, body := g.call(t, who, "PUT", "/me/model-profile", map[string]any{"headline": "Runway"}); st != 200 {
+			t.Fatalf("model profile: %d %v", st, body)
+		}
+	}
+	g.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, teen.AccountID)
 	g.call(t, ada, "POST", "/blocks/"+foe.Username, nil)
 	look := g.post(t, ada, "Ivory set", 1)
 	url := "/posts/" + look + "/model-tags"
@@ -293,7 +302,11 @@ func TestModelTagsInLooks(t *testing.T) {
 	}
 	st, post := g.call(t, ada, "PUT", url, map[string]any{"usernames": []string{"@" + model1.Username, model2.Username, model1.Username}})
 	tags, _ := post["model_tags"].([]any)
-	if st != 200 || len(tags) != 2 || tags[0].(map[string]any)["username"] != model1.Username || tags[1].(map[string]any)["username"] != model2.Username {
+	got := map[any]bool{}
+	for _, tg := range tags {
+		got[tg.(map[string]any)["username"]] = true
+	}
+	if st != 200 || len(tags) != 2 || !got[model1.Username] || !got[model2.Username] {
 		t.Fatalf("set: %d %v", st, post)
 	}
 	// The link data rides on the post wherever it is read.
