@@ -15,7 +15,7 @@ RUN git init -q /src/GarmentCode && cd /src/GarmentCode \
  && git fetch -q --depth 1 origin "$GARMENTCODE_REF" && git checkout -q FETCH_HEAD && rm -rf .git
 
 FROM ubuntu:24.04
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=5 DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 

@@ -1,5 +1,5 @@
-# The environment GarmentCode (pattern and box mesh) and the cloth drape run in, as pinned on the machine that drafts the review outfits.
-# GarmentCode needs numpy below 2, so it has its own venv (TRYON_BOX_PYTHON) apart from the worker's.
+# The environment GarmentCode's pattern and box mesh run in (TRYON_BOX_PYTHON), as pinned on the machine that drafts the review outfits.
+# GarmentCode needs numpy below 2, so it has its own venv apart from the worker's. pyrender (its renderer) is left out: the box mesh does not import it.
 CairoSVG==2.9.1
 PyYAML==6.0.4
 cgal==6.0.1.post202410241521
@@ -9,7 +9,6 @@ networkx==3.7
 numpy==1.26.4
 pillow==13.0.0
 psutil==7.2.2
-pyrender==0.1.45
 scipy==1.17.1
 svgpathtools==1.8.0
 svgwrite==1.4.3
