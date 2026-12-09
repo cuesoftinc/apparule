@@ -55,7 +55,7 @@ class _FeedTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
-    final typography = context.feedType;
+    final typography = context.appType;
     final radius = BorderRadius.circular(12);
 
     return AppPressable(

@@ -139,7 +139,7 @@ class _FeedPostState extends State<FeedPost> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final type = context.feedType;
+    final type = context.appType;
     final sponsored = widget.kind == FeedPostKind.sponsored;
     final subtitle = sponsored ? 'Sponsored' : (widget.authorSubtitle ?? '');
     final showMedia = widget.part != FeedPostPart.details;
@@ -260,7 +260,7 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _header(BuildContext context, String subtitle, bool sponsored) {
     final colors = context.appColors;
-    final type = context.feedType;
+    final type = context.appType;
     return Padding(
       padding: const EdgeInsets.only(
         left: AppSpaceTokens.s12,
@@ -362,7 +362,7 @@ class _FeedPostState extends State<FeedPost> {
                 widget.ctaLabel!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.feedType.button.copyWith(
+                style: context.appType.button.copyWith(
                   color: colors.textPrimary,
                 ),
               ),
@@ -445,7 +445,7 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _priceRow(BuildContext context) {
     final colors = context.appColors;
-    final type = context.feedType;
+    final type = context.appType;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s16,
@@ -486,7 +486,7 @@ class _FeedPostState extends State<FeedPost> {
 
   Widget _caption(BuildContext context) {
     final colors = context.appColors;
-    final style = context.feedType.body.copyWith(color: colors.textPrimary);
+    final style = context.appType.body.copyWith(color: colors.textPrimary);
     return LayoutBuilder(
       builder: (context, constraints) {
         final painter = TextPainter(
