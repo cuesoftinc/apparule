@@ -230,7 +230,7 @@ describe("LandingPage", () => {
       );
       if (scene.id === "runway")
         expect(posters[0].getAttribute("src")).toBe(
-          "/landing/runway/runway-first.avif",
+          "/landing/runway/runway-scrub-first.avif",
         );
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");

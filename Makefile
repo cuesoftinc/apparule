@@ -167,8 +167,8 @@ WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
 runway-poster: ## Write the hero film's poster, the runway clip's first frame as an AV1 still (ffmpeg with libsvtav1)
 	ffmpeg -v error -y -i $(WALKER_SRC) -frames:v 1 -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p web/public/landing/runway/runway-first.avif
 
-runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, 720p and 480p, mp4 and webm) from RUNWAY_SRC (default the red gown clip; needs ffmpeg)
-	sh web/scripts/runway-scrub.sh $(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4) $(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)
+runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, 720p and 480p, mp4 and webm) and its poster from RUNWAY_SRC into RUNWAY_OUT (needs ffmpeg and libsvtav1)
+	sh web/scripts/runway-scrub.sh '$(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4)' '$(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)'
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
 	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp
