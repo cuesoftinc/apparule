@@ -4,6 +4,8 @@ import 'package:apparule/src/features/feed/presentation/comments_view_model.dart
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
+    show suggestedDesignersProvider;
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -74,6 +76,7 @@ class BlockActions extends Notifier<void> {
     ref
       ..invalidate(homeFeedListProvider)
       ..invalidate(storyTrayProvider)
+      ..invalidate(suggestedDesignersProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)
