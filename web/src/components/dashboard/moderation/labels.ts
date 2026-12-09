@@ -72,20 +72,23 @@ const isComment = (report: Report) =>
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const ACTION_PAST: Record<ModerationAction, (r: Report) => string> = {
-  hide_post: (r) => (isComment(r) ? "Comment hidden" : "Post hidden"),
-  hide_story: () => "Story hidden",
-  hide_event: () => "Event hidden",
-  hide_review: () => "Review hidden",
-  cut_live: () => "Live stream ended",
-  pause_ad: () => "Ad paused",
+  hide_post: (r) =>
+    isComment(r) ? tNow("Comment hidden") : tNow("Post hidden"),
+  hide_story: () => tNow("Story hidden"),
+  hide_event: () => tNow("Event hidden"),
+  hide_review: () => tNow("Review hidden"),
+  cut_live: () => tNow("Live stream ended"),
+  pause_ad: () => tNow("Ad paused"),
   restrict_messaging: (r) =>
-    `Messaging restricted for ${r.action_days ?? 7} days`,
-  suspend_account: () => "Account suspended",
+    tNow("Messaging restricted for {days} days", { days: r.action_days ?? 7 }),
+  suspend_account: () => tNow("Account suspended"),
   remove_message: (r) =>
-    r.subject_kind === "message" ? "Message removed" : "Messages removed",
-  remove_member: () => "Removed from the group",
-  dismiss: () => "Report dismissed",
-  approve_upload: () => "Upload approved",
+    r.subject_kind === "message"
+      ? tNow("Message removed")
+      : tNow("Messages removed"),
+  remove_member: () => tNow("Removed from the group"),
+  dismiss: () => tNow("Report dismissed"),
+  approve_upload: () => tNow("Upload approved"),
 };
 
 export const actionPast = (action: ModerationAction, report: Report) =>
@@ -194,26 +197,39 @@ export function authorLine(report: Report): string {
 const AFTERMATH: Record<ModerationAction, (r: Report) => string> = {
   hide_post: (r) =>
     isComment(r)
-      ? "Comment hidden. The author was told why and can ask for a review."
-      : "Post hidden. The designer was told why and can ask for a review.",
+      ? tNow(
+          "Comment hidden. The author was told why and can ask for a review.",
+        )
+      : tNow(
+          "Post hidden. The designer was told why and can ask for a review.",
+        ),
   hide_story: () =>
-    "Story hidden. The designer was told why and can ask for a review.",
-  hide_event: () => "Event hidden.",
-  hide_review: () => "Review hidden.",
-  cut_live: () => "Live stream ended.",
-  pause_ad: () => "Ad paused.",
+    tNow("Story hidden. The designer was told why and can ask for a review."),
+  hide_event: () => tNow("Event hidden."),
+  hide_review: () => tNow("Review hidden."),
+  cut_live: () => tNow("Live stream ended."),
+  pause_ad: () => tNow("Ad paused."),
   restrict_messaging: (r) =>
-    `Messaging restricted for ${r.action_days ?? 7} days. They can't start conversations or message people who don't follow them.`,
+    tNow(
+      "Messaging restricted for {days} days. They can't start conversations or message people who don't follow them.",
+      { days: r.action_days ?? 7 },
+    ),
   suspend_account: () =>
-    "Account suspended. The account holder was told why and can ask for a review.",
+    tNow(
+      "Account suspended. The account holder was told why and can ask for a review.",
+    ),
   remove_message: (r) =>
     r.subject_kind === "message"
-      ? "Message removed for everyone in the chat. Staff keep the held copy until its hold ends."
-      : "Messages removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+      ? tNow(
+          "Message removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+        )
+      : tNow(
+          "Messages removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+        ),
   remove_member: () =>
-    "Removed from the group. The group reads that Apparule removed them.",
-  dismiss: () => "Report dismissed. The reporters were not told.",
-  approve_upload: () => "Upload approved.",
+    tNow("Removed from the group. The group reads that Apparule removed them."),
+  dismiss: () => tNow("Report dismissed. The reporters were not told."),
+  approve_upload: () => tNow("Upload approved."),
 };
 
 export const aftermath = (action: ModerationAction, report: Report) =>

@@ -10575,5 +10575,208 @@
     "pt": "{name} e mais {count}",
     "sw": "{name} na wengine {count}",
     "ar": "{name} و{count} آخرين"
+  },
+  "webText1496": {
+    "en": "Account suspended",
+    "fr": "Compte suspendu",
+    "pt": "Conta suspensa",
+    "sw": "Akaunti imesimamishwa",
+    "ar": "تم إيقاف الحساب"
+  },
+  "webText1497": {
+    "en": "Account suspended. The account holder was told why and can ask for a review.",
+    "fr": "Compte suspendu. Le titulaire a été informé du motif et peut demander un réexamen.",
+    "pt": "Conta suspensa. O titular foi informado do motivo e pode pedir uma revisão.",
+    "sw": "Akaunti imesimamishwa. Mwenye akaunti ameelezwa sababu na anaweza kuomba ukaguzi.",
+    "ar": "تم إيقاف الحساب. أُبلغ صاحب الحساب بالسبب ويمكنه طلب مراجعة."
+  },
+  "webText1498": {
+    "en": "Ad paused",
+    "fr": "Annonce en pause",
+    "pt": "Anúncio em pausa",
+    "sw": "Tangazo limesitishwa",
+    "ar": "تم إيقاف الإعلان مؤقتًا"
+  },
+  "webText1499": {
+    "en": "Ad paused.",
+    "fr": "Annonce mise en pause.",
+    "pt": "Anúncio pausado.",
+    "sw": "Tangazo limesitishwa.",
+    "ar": "تم إيقاف الإعلان مؤقتًا."
+  },
+  "webText1500": {
+    "en": "Comment hidden",
+    "fr": "Commentaire masqué",
+    "pt": "Comentário oculto",
+    "sw": "Maoni yamefichwa",
+    "ar": "تم إخفاء التعليق"
+  },
+  "webText1501": {
+    "en": "Comment hidden. The author was told why and can ask for a review.",
+    "fr": "Commentaire masqué. L’auteur a été informé du motif et peut demander un réexamen.",
+    "pt": "Comentário oculto. O autor foi informado do motivo e pode pedir uma revisão.",
+    "sw": "Maoni yamefichwa. Mwandishi ameelezwa sababu na anaweza kuomba ukaguzi.",
+    "ar": "تم إخفاء التعليق. أُبلغ صاحبه بالسبب ويمكنه طلب مراجعة."
+  },
+  "webText1502": {
+    "en": "Event hidden",
+    "fr": "Événement masqué",
+    "pt": "Evento oculto",
+    "sw": "Tukio limefichwa",
+    "ar": "تم إخفاء الفعالية"
+  },
+  "webText1503": {
+    "en": "Event hidden.",
+    "fr": "Événement masqué.",
+    "pt": "Evento oculto.",
+    "sw": "Tukio limefichwa.",
+    "ar": "تم إخفاء الفعالية."
+  },
+  "webText1504": {
+    "en": "Live stream ended",
+    "fr": "Direct terminé",
+    "pt": "Emissão em direto terminada",
+    "sw": "Matangazo ya moja kwa moja yamekwisha",
+    "ar": "انتهى البث المباشر"
+  },
+  "webText1505": {
+    "en": "Live stream ended.",
+    "fr": "Direct terminé.",
+    "pt": "Emissão em direto terminada.",
+    "sw": "Matangazo ya moja kwa moja yamekwisha.",
+    "ar": "انتهى البث المباشر."
+  },
+  "webText1506": {
+    "en": "Message removed",
+    "fr": "Message supprimé",
+    "pt": "Mensagem removida",
+    "sw": "Ujumbe umeondolewa",
+    "ar": "تمت إزالة الرسالة"
+  },
+  "webText1507": {
+    "en": "Message removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+    "fr": "Message supprimé pour tous dans la discussion. L’équipe garde la copie retenue jusqu’à la fin de la rétention.",
+    "pt": "Mensagem removida para todos na conversa. A equipa guarda a cópia retida até o período de retenção terminar.",
+    "sw": "Ujumbe umeondolewa kwa kila mtu kwenye mazungumzo. Wafanyakazi huhifadhi nakala iliyoshikiliwa hadi kipindi cha kushikilia kiishe.",
+    "ar": "تمت إزالة الرسالة للجميع في المحادثة. يحتفظ الفريق بالنسخة المحتجزة حتى تنتهي مدة الاحتجاز."
+  },
+  "webText1508": {
+    "en": "Messages removed",
+    "fr": "Messages supprimés",
+    "pt": "Mensagens removidas",
+    "sw": "Ujumbe umeondolewa",
+    "ar": "تمت إزالة الرسائل"
+  },
+  "webText1509": {
+    "en": "Messages removed for everyone in the chat. Staff keep the held copy until its hold ends.",
+    "fr": "Messages supprimés pour tous dans la discussion. L’équipe garde la copie retenue jusqu’à la fin de la rétention.",
+    "pt": "Mensagens removidas para todos na conversa. A equipa guarda a cópia retida até o período de retenção terminar.",
+    "sw": "Ujumbe umeondolewa kwa kila mtu kwenye mazungumzo. Wafanyakazi huhifadhi nakala iliyoshikiliwa hadi kipindi cha kushikilia kiishe.",
+    "ar": "تمت إزالة الرسائل للجميع في المحادثة. يحتفظ الفريق بالنسخة المحتجزة حتى تنتهي مدة الاحتجاز."
+  },
+  "webText1510": {
+    "en": "Messaging restricted for {days} days",
+    "fr": "Messagerie restreinte pendant {days} jours",
+    "pt": "Mensagens restringidas por {days} dias",
+    "sw": "Kutuma ujumbe kumezuiliwa kwa siku {days}",
+    "ar": "تم تقييد المراسلة لمدة {days} أيام"
+  },
+  "webText1511": {
+    "en": "Messaging restricted for {days} days. They can't start conversations or message people who don't follow them.",
+    "fr": "Messagerie restreinte pendant {days} jours. La personne ne peut ni démarrer de conversation ni écrire à ceux qui ne la suivent pas.",
+    "pt": "Mensagens restringidas por {days} dias. A pessoa não pode iniciar conversas nem escrever a quem não a segue.",
+    "sw": "Kutuma ujumbe kumezuiliwa kwa siku {days}. Hawezi kuanzisha mazungumzo wala kuwatumia ujumbe watu wasiomfuata.",
+    "ar": "تم تقييد المراسلة لمدة {days} أيام. لا يستطيع بدء محادثات أو مراسلة من لا يتابعونه."
+  },
+  "webText1512": {
+    "en": "Post hidden",
+    "fr": "Publication masquée",
+    "pt": "Publicação oculta",
+    "sw": "Chapisho limefichwa",
+    "ar": "تم إخفاء المنشور"
+  },
+  "webText1513": {
+    "en": "Post hidden. The designer was told why and can ask for a review.",
+    "fr": "Publication masquée. Le styliste a été informé du motif et peut demander un réexamen.",
+    "pt": "Publicação oculta. O estilista foi informado do motivo e pode pedir uma revisão.",
+    "sw": "Chapisho limefichwa. Mbunifu ameelezwa sababu na anaweza kuomba ukaguzi.",
+    "ar": "تم إخفاء المنشور. أُبلغ المصمم بالسبب ويمكنه طلب مراجعة."
+  },
+  "webText1514": {
+    "en": "Removed from the group",
+    "fr": "Retiré du groupe",
+    "pt": "Removido do grupo",
+    "sw": "Ameondolewa kwenye kikundi",
+    "ar": "تمت الإزالة من المجموعة"
+  },
+  "webText1515": {
+    "en": "Removed from the group. The group reads that Apparule removed them.",
+    "fr": "Retiré du groupe. Le groupe voit qu’Apparule l’a retiré.",
+    "pt": "Removido do grupo. O grupo vê que a Apparule o removeu.",
+    "sw": "Ameondolewa kwenye kikundi. Kikundi kinaona kwamba Apparule alimwondoa.",
+    "ar": "تمت الإزالة من المجموعة. تظهر للمجموعة عبارة أن Apparule أزالته."
+  },
+  "webText1516": {
+    "en": "Report dismissed",
+    "fr": "Signalement classé",
+    "pt": "Denúncia dispensada",
+    "sw": "Ripoti imetupiliwa mbali",
+    "ar": "تم رفض البلاغ"
+  },
+  "webText1517": {
+    "en": "Report dismissed. The reporters were not told.",
+    "fr": "Signalement classé. Les auteurs n’ont pas été informés.",
+    "pt": "Denúncia dispensada. Os autores da denúncia não foram informados.",
+    "sw": "Ripoti imetupiliwa mbali. Waliotoa ripoti hawakuambiwa.",
+    "ar": "تم رفض البلاغ. لم يُبلَّغ مقدّمو البلاغ."
+  },
+  "webText1518": {
+    "en": "Review hidden",
+    "fr": "Avis masqué",
+    "pt": "Avaliação oculta",
+    "sw": "Maoni yamefichwa",
+    "ar": "تم إخفاء المراجعة"
+  },
+  "webText1519": {
+    "en": "Review hidden.",
+    "fr": "Avis masqué.",
+    "pt": "Avaliação oculta.",
+    "sw": "Maoni yamefichwa.",
+    "ar": "تم إخفاء المراجعة."
+  },
+  "webText1520": {
+    "en": "Story hidden",
+    "fr": "Story masquée",
+    "pt": "Story oculta",
+    "sw": "Hadithi imefichwa",
+    "ar": "تم إخفاء القصة"
+  },
+  "webText1521": {
+    "en": "Story hidden. The designer was told why and can ask for a review.",
+    "fr": "Story masquée. Le styliste a été informé du motif et peut demander un réexamen.",
+    "pt": "Story oculta. O estilista foi informado do motivo e pode pedir uma revisão.",
+    "sw": "Hadithi imefichwa. Mbunifu ameelezwa sababu na anaweza kuomba ukaguzi.",
+    "ar": "تم إخفاء القصة. أُبلغ المصمم بالسبب ويمكنه طلب مراجعة."
+  },
+  "webText1522": {
+    "en": "Upload approved",
+    "fr": "Téléversement approuvé",
+    "pt": "Envio aprovado",
+    "sw": "Upakiaji umeidhinishwa",
+    "ar": "تمت الموافقة على الرفع"
+  },
+  "webText1523": {
+    "en": "Upload approved.",
+    "fr": "Téléversement approuvé.",
+    "pt": "Envio aprovado.",
+    "sw": "Upakiaji umeidhinishwa.",
+    "ar": "تمت الموافقة على الرفع."
+  },
+  "webText1524": {
+    "en": "Untitled look",
+    "fr": "Look sans titre",
+    "pt": "Look sem título",
+    "sw": "Vazi lisilo na jina",
+    "ar": "إطلالة بلا عنوان"
   }
 }

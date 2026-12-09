@@ -32,13 +32,13 @@ import type { TicketTier } from "@/models/entities/ticketing";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 const CURRENCIES = Object.keys(CURRENCY_NAMES);
 
 const priceText = (tier: TicketTier) =>
   tier.price_minor === 0
-    ? "Free"
+    ? tNow("Free")
     : formatMoney(tier.price_minor, tier.currency);
 
 interface Draft {

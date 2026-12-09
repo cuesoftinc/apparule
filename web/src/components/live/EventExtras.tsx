@@ -25,10 +25,11 @@ import type { TicketTier } from "@/models/entities/ticketing";
 import { eventsRepo } from "@/models/repositories/live-repo";
 import { PillButton, PillLink } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 const price = (tier: TicketTier) =>
   tier.price_minor === 0
-    ? "Free"
+    ? tNow("Free")
     : formatMoney(tier.price_minor, tier.currency);
 
 /** The ticket rows while the tiers load: the rows, the quantity line, the total and the button. */

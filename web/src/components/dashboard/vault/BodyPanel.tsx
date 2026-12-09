@@ -23,7 +23,7 @@ const VIEWS: View[] = ["front", "side", "back"];
 const VIEW_LABEL: Record<View, string> = {
   front: N_("Front"),
   side: N_("Side"),
-  back: "Back",
+  back: N_("Back"),
 };
 
 export interface BodyFigures {

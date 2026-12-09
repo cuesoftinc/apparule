@@ -10,6 +10,7 @@
 // grows to 120 px at the left and everything else stacks beside it, left
 // aligned: the stats in one row ("126 Looks"), the name, bio and meta, then
 // the buttons at their own width.
+import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { MapPin, Ruler } from "lucide-react";
 import { formatCount } from "@/lib/format";
@@ -132,7 +133,7 @@ export function ProfileHeader({
                   type="button"
                   data-testid={`stat-${stat.label.toLowerCase()}`}
                   onClick={stat.onClick}
-                  aria-label={`${formatCount(stat.figure)} ${stat.label}`}
+                  aria-label={`${formatCount(stat.figure)} ${translateMarked(stat.label)}`}
                   className="flex h-11 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:flex-row md:items-baseline md:gap-1.5 md:px-3"
                 >
                   <StatBody stat={stat} />

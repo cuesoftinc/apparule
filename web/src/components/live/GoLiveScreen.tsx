@@ -31,12 +31,12 @@ import {
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
 import { CameraVideo } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 const STILL = "/landing/look-ankara-suit.w960.webp";
 
 const lookTitle = (post: Post) =>
-  post.caption.split("\n")[0].slice(0, 48) || "Untitled look";
+  post.caption.split("\n")[0].slice(0, 48) || tNow("Untitled look");
 
 const lookLabel = (post: Post) =>
   post.base_price_cents === null

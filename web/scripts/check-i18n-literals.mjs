@@ -251,6 +251,14 @@ for (const file of files(ROOT)) {
       strict(node.initializer.text)
     )
       note(node, `${node.name.getText()} = ${node.initializer.text}`);
+    // const price = (tier) => (free ? "Free" : money)
+    if (
+      ts.isArrowFunction(node) &&
+      !ts.isBlock(node.body) &&
+      words(node.body) &&
+      !inMetadata(node)
+    )
+      note(node, `=> ${node.body.getText()}`);
     // A helper that answers with words: return "Free"; return `Held ${n}`.
     if (
       ts.isReturnStatement(node) &&
