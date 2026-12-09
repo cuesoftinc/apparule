@@ -975,6 +975,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       message: _item(context, thread, message),
       mine: message.mine,
       canCopy: message.text != null,
+      chatActions: thread.summary.kind != ConversationKind.order,
       following: <ChatThreadItem>[
         for (final m in all.skip(index + 1))
           if (m.kind != MessageKind.system) _item(context, thread, m),
