@@ -55,3 +55,9 @@ func (h *Handlers) PayoutBanks(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.PayoutBanks(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+// BodyModel is GET /me/body: the caller's 3D body, fitted to their newest saved measurements.
+func (h *Handlers) BodyModel(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.BodyModel(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}

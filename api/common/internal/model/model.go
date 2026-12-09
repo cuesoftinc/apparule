@@ -203,6 +203,16 @@ type UploadTicket struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+// BodyModel is the caller's 3D body: status is ready (model_url is a signed
+// .glb, key names its measurement set) or no_measurements.
+type BodyModel struct {
+	Status     string     `json:"status"`
+	ModelURL   string     `json:"model_url,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	SessionID  string     `json:"session_id,omitempty"`
+	MeasuredAt *time.Time `json:"measured_at,omitempty"`
+}
+
 type Export struct {
 	URL    string `json:"url"`
 	Format string `json:"format"`
