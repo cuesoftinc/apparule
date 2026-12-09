@@ -266,6 +266,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           post.id,
           authorUsername: post.designer.username,
           authorName: post.designer.displayName,
+          authorAvatar: post.designer.avatarUrl,
+          authorCity: post.designer.locality,
         ).then((blocked) {
           if (blocked) widget.onAuthorBlocked?.call();
         }),
