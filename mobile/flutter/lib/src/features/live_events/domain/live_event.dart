@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:flutter/foundation.dart';
 
 /// The state of a live stream.
@@ -23,6 +24,9 @@ class LiveStream {
     this.reactions = const <String, int>{},
     this.hostId = '',
     this.commentsEnabled = true,
+    this.access = LiveAccess.free,
+    this.load = LiveLoad.normal,
+    this.currentLookId,
   });
 
   final String id;
@@ -53,6 +57,15 @@ class LiveStream {
   /// False when the host turned the chat off.
   final bool commentsEnabled;
 
+  /// Free, or ticketed (ticket holders, the host and staff watch).
+  final LiveAccess access;
+
+  /// How a crowded room has narrowed.
+  final LiveLoad load;
+
+  /// The look on the runway now.
+  final String? currentLookId;
+
   /// This stream with [manifestUrl] set.
   LiveStream withManifest(String? manifestUrl) => LiveStream(
     id: id,
@@ -71,6 +84,9 @@ class LiveStream {
     reactions: reactions,
     hostId: hostId,
     commentsEnabled: commentsEnabled,
+    access: access,
+    load: load,
+    currentLookId: currentLookId,
   );
 }
 

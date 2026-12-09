@@ -14,7 +14,9 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_screen.dart';
@@ -82,6 +84,7 @@ Future<_Rig> _pump(
   SafetyRepositoryFake? safety,
   Map<String, Object?>? me,
   List<Override> overrides = const <Override>[],
+  LiveScaleRepository? scale,
   bool pushed = false,
 }) async {
   disableTestAnimations(tester);
@@ -124,6 +127,7 @@ Future<_Rig> _pump(
         apiAuth: me != null,
         persistenceService: InMemoryPersistenceService(),
         liveRepository: stubLive,
+        liveScaleRepository: scale,
         eventRepository: stubEvents,
         broadcastService: stubBroadcast,
         safetyRepository: safety,
@@ -238,10 +242,80 @@ void main() {
             lookPostId: 'post-ifeoma-lace-gown',
           ),
         ];
-      await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+      await _pump(
+        tester,
+        const LiveViewerScreen(id: 's1'),
+        live: live,
+        scale: LiveScaleRepositoryFake(),
+      );
       expect(find.byType(LookTagChip), findsOneWidget);
       expect(find.text('Comments are off'), findsOneWidget);
     });
+
+    testWidgets(
+      'a running order replaces the pinned look and marks the one on now',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[
+            aStream('s1', lookPostId: 'post-ifeoma-lace-gown'),
+          ];
+        await _pump(
+          tester,
+          const LiveViewerScreen(id: 's1'),
+          live: live,
+          scale: LiveScaleRepositoryFake(looks: sampleRunwayLooks),
+        );
+        expect(find.text('On now · Lace Gown · £185'), findsOneWidget);
+        expect(find.text('Agbada Suit · £240'), findsOneWidget);
+        expect(find.byType(LookTagChip), findsAtLeastNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'a full room narrows the chat and says so; a closed one stops it',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[
+            aStream(
+              's1',
+              load: const LiveLoad(
+                level: LiveLoadLevel.overflow,
+                chat: LiveChatMode.closed,
+                pollCommentsMs: 15000,
+              ),
+            ),
+          ];
+        await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+        expect(find.byKey(const Key('live-load-notice')), findsOneWidget);
+        expect(find.text('Chat is closed in this full room'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a ticketed show with no ticket says so and points at the event',
+      (
+        tester,
+      ) async {
+        final live = StubLive()
+          ..streams = <LiveStream>[aStream('s1')]
+          ..oneError = LiveTicketRequired(
+            'This show needs a ticket',
+            eventId: 'e9',
+            title: 'Opening Night',
+          );
+        await _pump(tester, const LiveViewerScreen(id: 's1'), live: live);
+        expect(find.text('This show needs a ticket'), findsWidgets);
+        expect(find.text('Get Ticket'), findsOneWidget);
+        expect(
+          find.textContaining('Opening Night is a ticketed show'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('the ⋯ control reports the live stream', (tester) async {
       final live = StubLive()..streams = <LiveStream>[aStream('s1')];
