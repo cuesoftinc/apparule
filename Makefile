@@ -22,8 +22,10 @@ SEED_IMAGES_SRC   ?= $(HOME)/work/apparule-seed-intl/images
 # The seed clips (9:16, 720p, at most 20 s) become HLS ladders by seed-reels; seed-local uploads them with the Reels and stories.
 SEED_REELS_DIR    ?= $(CURDIR)/dev/seed/reels
 SEED_REELS_SRC    ?= $(HOME)/work/apparule-seed-intl/reels
+# <post key>.glb and .json of the seed posts that have a 3D garment (api/tryon/README.md); Try On is on for those posts.
+SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 # seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
-SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' \
+SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub landing-media-upload ankara-print \
@@ -81,7 +83,7 @@ seed-local: ## Fill the running local stack with the international synthetic see
 	cd api/common && SEED_TARGET=local DATABASE_URL="$$SEED_DATABASE_URL" STORAGE_DRIVER=s3 \
 		STORAGE_BUCKET=apparule-local STORAGE_PREFIX=apparule/local STORAGE_ENDPOINT=localhost:8333 \
 		STORAGE_ACCESS_KEY=minioadmin STORAGE_SECRET_KEY=minioadmin SEED_MEDIA_BASE_URL=http://$(SEED_HOST):8333 \
-		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
+		SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' SEED_DETECT_ACCOUNTS=$(SEED_DETECT) go run ./cmd/seedlocal
 	@docker compose exec -T common printenv STORAGE_ENDPOINT 2>/dev/null | grep -qx '$(SEED_HOST):8333' || \
 		echo "seed-local: phones load post images from the API's STORAGE_ENDPOINT; set STORAGE_ENDPOINT=$(SEED_HOST):8333 in .env and run: docker compose up -d common"
 

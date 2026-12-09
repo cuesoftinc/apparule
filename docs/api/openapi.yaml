@@ -219,7 +219,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -230,6 +230,7 @@ paths:
                   buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
+                  try_on_3d: { type: boolean, description: "Fitting a shopper's own 3D body to a look's 3D garment (POST /posts/{id}/try-on/fit): TRYON_URL names the tryon worker" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]

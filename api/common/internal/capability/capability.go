@@ -18,11 +18,15 @@ const (
 	AdsMedia      Name = "ads_media"
 	Realtime      Name = "realtime"
 	BuyPromotion  Name = "buy_promotion"
-	// TryOnRender is a look's draped render (GET /posts/{id}/try-on
-	// render_url) and BodyViews the rendered views of a person's own body;
-	// no service stores either yet, so both are off on every deployment.
+	// TryOnRender is the photo-realistic picture of the shopper wearing a
+	// look (POST /posts/{id}/try-on/render); on when TRYON_RENDER is on.
+	// BodyViews is the rendered views of a person's own body; no service
+	// stores them yet, so it is off on every deployment.
 	TryOnRender Name = "try_on_render"
 	BodyViews   Name = "body_views"
+	// TryOn3D is fitting a shopper's own 3D body to a look's 3D garment
+	// (POST /posts/{id}/try-on/fit); on where TRYON_URL names the worker.
+	TryOn3D Name = "try_on_3d"
 )
 
 // StoreHeader names the app store a native build was published through
@@ -40,11 +44,12 @@ type Report struct {
 	BuyPromotion  bool `json:"buy_promotion"`
 	TryOnRender   bool `json:"try_on_render"`
 	BodyViews     bool `json:"body_views"`
+	TryOn3D       bool `json:"try_on_3d"`
 }
 
 // All is every capability on: tests, fakes and a stack that runs everything.
 func All() Report {
-	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true}
+	return Report{UploadsImages: true, UploadsVideo: true, Reels: true, Live: true, AdsMedia: true, Realtime: true, TryOnRender: true, BodyViews: true, BuyPromotion: true, TryOn3D: true}
 }
 
 // Has reports whether n is on.
@@ -68,6 +73,8 @@ func (r Report) Has(n Name) bool {
 		return r.TryOnRender
 	case BodyViews:
 		return r.BodyViews
+	case TryOn3D:
+		return r.TryOn3D
 	}
 	return false
 }
@@ -93,6 +100,8 @@ func (n Name) Message() string {
 		return "Try-on renders aren't available on this site yet"
 	case BodyViews:
 		return "3D body views aren't available on this site yet"
+	case TryOn3D:
+		return "Try On in 3D isn't available on this site yet"
 	}
 	return "This isn't available on this site yet"
 }
@@ -115,6 +124,11 @@ type Settings struct {
 	LiveProvider string
 	// RealtimeURL is the public wss URL of api/realtime.
 	RealtimeURL string
+	// TryOnURL is the tryon worker (api/tryon) the fit call goes to.
+	TryOnURL string
+	// TryOnRender is TRYON_RENDER: the hosted try-on behind the worker's seam
+	// is configured, so a look can be rendered on the shopper.
+	TryOnRender string
 }
 
 // From derives the report.
@@ -128,6 +142,8 @@ func From(s Settings) Report {
 		Live:          Switched(s.LiveProvider),
 		AdsMedia:      images,
 		Realtime:      strings.TrimSpace(s.RealtimeURL) != "",
+		TryOn3D:       strings.TrimSpace(s.TryOnURL) != "",
+		TryOnRender:   Switched(s.TryOnRender),
 		// A boost is an ad, so it is bought only where ads are checked.
 		BuyPromotion: images,
 	}

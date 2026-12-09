@@ -86,6 +86,8 @@ class SlowSubmitOrders extends OrderRepositoryFake {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) => gate.future;
 }
 

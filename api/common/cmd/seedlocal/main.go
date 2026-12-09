@@ -44,7 +44,7 @@ func run(cfg *localseed.Config) error {
 	if err != nil {
 		return err
 	}
-	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, ReelsDir: cfg.ReelsDir, MediaBaseURL: cfg.MediaBaseURL,
+	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, GarmentsDir: cfg.GarmentsDir, ReelsDir: cfg.ReelsDir, MediaBaseURL: cfg.MediaBaseURL,
 		DetectAccounts: cfg.DetectAccounts, ReviewEmail: cfg.ReviewEmail, Logf: logf})
 	if err != nil {
 		return err
@@ -99,7 +99,7 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 	if err != nil {
 		return err
 	}
-	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, Sandbox: true, ReviewEmail: cfg.ReviewEmail, Logf: logf})
+	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, GarmentsDir: cfg.GarmentsDir, Sandbox: true, ReviewEmail: cfg.ReviewEmail, Logf: logf})
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,15 @@
+{
+  "type": "apparule.tryon.render_result",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0204",
+  "request_id": "8b9cadeb-f014-4293-a4b5-c6d7e8f90112",
+  "produced_at": "2026-12-09T10:11:30Z",
+  "data": {
+    "job_id": "8b9cadeb-f014-4293-a4b5-c6d7e8f90112",
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "account_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "status": "failed",
+    "image_key": null,
+    "reason": "no_person_found"
+  }
+}

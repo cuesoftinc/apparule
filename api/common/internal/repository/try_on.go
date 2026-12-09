@@ -19,6 +19,9 @@ type TryOnFacts struct {
 	DesignerAccountID string
 	Location          *model.Location
 	Choice            *model.TryOnChoice
+	Garment3D         *Garment3DRow
+	// Render is the viewer's own latest picture of the post (nil before one).
+	Render *TryOnRenderRow
 }
 
 // GetTryOnFacts reads the garment, the designer's account and location and
@@ -53,6 +56,12 @@ func GetTryOnFacts(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*Tr
 			return nil, err
 		}
 		out.Garment = &g
+	}
+	if out.Garment3D, err = GetGarment3D(ctx, tx, postID); err != nil {
+		return nil, err
+	}
+	if out.Render, err = LatestTryOnRender(ctx, tx, viewerID, postID); err != nil {
+		return nil, err
 	}
 	var c model.TryOnChoice
 	err = tx.QueryRow(ctx, `SELECT fabric_id, colour_id, saved_at FROM try_on_choice WHERE account_id = $1 AND post_id = $2`, viewerID, postID).

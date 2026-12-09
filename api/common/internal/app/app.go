@@ -20,6 +20,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
@@ -62,6 +63,9 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	var rooms *ratelimit.Presence
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
+	}
+	if cfg.TryOn.URL != "" {
+		services.TryOnFitter = tryon.NewHTTP(cfg.TryOn.URL)
 	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	if cfg.Wake.Live != "" {

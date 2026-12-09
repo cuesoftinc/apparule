@@ -26,6 +26,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
@@ -102,6 +103,9 @@ type Services struct {
 	// Capabilities says which optional parts this deployment runs; nil means
 	// every part is on (tests, fakes), and app.New always sets it.
 	Capabilities *capability.Report
+	// TryOnFitter fits a shopper's body to a 3D garment; nil where TRYON_URL is
+	// not set (POST /posts/{id}/try-on/fit then answers capability_unavailable).
+	TryOnFitter tryon.Client
 
 	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
 	Cueprise CuepriseClient

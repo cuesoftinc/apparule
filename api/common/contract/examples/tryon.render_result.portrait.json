@@ -1,0 +1,15 @@
+{
+  "type": "apparule.tryon.render_result",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0206",
+  "request_id": "9cadebf0-1425-4304-b5c6-d7e8f9011223",
+  "produced_at": "2026-12-09T10:12:20Z",
+  "data": {
+    "job_id": "9cadebf0-1425-4304-b5c6-d7e8f9011223",
+    "post_id": null,
+    "account_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "status": "ready",
+    "image_key": "apparule/local/media/tryon-render/1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7/9cadebf0-1425-4304-b5c6-d7e8f9011223.jpg",
+    "reason": null
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="832" height="1040" viewBox="0 0 832 1040" role="img" aria-label="Stand-in picture">
+  <rect width="832" height="1040" fill="#ECE7DD"/>
+  <rect x="24" y="24" width="784" height="992" fill="none" stroke="#B9B1A2" stroke-width="3" stroke-dasharray="14 10"/>
+  <g fill="#D3CCBD">
+    <circle cx="416" cy="300" r="86"/>
+    <path d="M236 760c0-170 78-290 180-290s180 120 180 290z"/>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#5C5648">
+    <text x="416" y="870" font-size="40" font-weight="700">STAND-IN PICTURE</text>
+    <text x="416" y="920" font-size="26">Not a real try-on. The mock server serves this</text>
+    <text x="416" y="956" font-size="26">in place of the diffusion render.</text>
+  </g>
+</svg>

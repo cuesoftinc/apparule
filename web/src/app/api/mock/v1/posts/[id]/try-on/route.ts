@@ -1,19 +1,12 @@
-// Mock: GET /api/v1/posts/{id}/try-on — the fabrics and colours a look is made in.
-import { handle, jsonResponse } from "@/mocks/http";
+// Mock: GET /api/v1/posts/{id}/try-on — the look with its 3D garment.
+import { actorUsername, handle, jsonResponse } from "@/mocks/http";
+import { tryOnLook } from "@/mocks/try-on-store";
 
-export async function GET() {
-  return handle(() =>
-    jsonResponse({
-      garment: {
-        fabrics: [
-          { id: "aso-oke", name: "Aso Oke" },
-          { id: "ankara", name: "Ankara" },
-        ],
-        colours: [
-          { id: "indigo", name: "Indigo", tone: "indigo" },
-          { id: "rose", name: "Rose", tone: "rose" },
-        ],
-      },
-    }),
-  );
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, { params }: Params) {
+  return handle(async () => {
+    const { id } = await params;
+    return jsonResponse(tryOnLook(id, actorUsername(request)));
+  });
 }

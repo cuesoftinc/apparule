@@ -165,6 +165,8 @@ class OrderRepositoryApi implements OrderRepository {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     if (sessionId == null) {
       throw const OrderException(
@@ -189,6 +191,8 @@ class OrderRepositoryApi implements OrderRepository {
           'colour': colour,
           'budget_cents': budgetCents,
           'target_date': targetDate == null ? null : _day(targetDate),
+          'fabric_id': ?fabricId,
+          'colour_id': ?colourId,
           'delivery': <String, Object?>{
             'recipient_name': delivery.recipientName,
             'phone': delivery.phone,

@@ -22,9 +22,9 @@ const reelCols = `p.id, p.kind, ` + accountRefCols + `, p.caption, p.style_tags,
 const reelFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
 	LEFT JOIN LATERAL (SELECT poster_object_key, hls_prefix FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1) pm ON true`
 
-// tryOnReadyCol is true when the Reel's look has a garment to try on; the one
-// place the Try On pill's rule lives.
-const tryOnReadyCol = `EXISTS (SELECT 1 FROM post_garment g WHERE g.post_id = p.id)`
+// tryOnReadyCol is true when the post has a 3D garment ready to try on; the one
+// place the Try On pill's rule lives, for posts and Reels.
+const tryOnReadyCol = `EXISTS (SELECT 1 FROM post_garment3d g WHERE g.post_id = p.id AND g.status = 'ready')`
 
 // reelVisible is the rule every read of a Reel shares: a Reel or replay, not
 // hidden, ready (its author sees it in any state), the author active and not

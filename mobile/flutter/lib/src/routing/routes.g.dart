@@ -24,6 +24,8 @@ List<RouteBase> get $appRoutes => [
   $postDetailRoute,
   $composerRoute,
   $requestRoute,
+  $tryOnRoute,
+  $sketchStudioRoute,
   $orderDetailRoute,
   $editProfileRoute,
   $publicProfileRoute,
@@ -833,14 +835,79 @@ RouteBase get $requestRoute => GoRouteData.$route(
 );
 
 mixin $RequestRoute on GoRouteData {
-  static RequestRoute _fromState(GoRouterState state) =>
-      RequestRoute(postId: state.pathParameters['postId']!);
+  static RequestRoute _fromState(GoRouterState state) => RequestRoute(
+    postId: state.pathParameters['postId']!,
+    fabricId: state.uri.queryParameters['fabric-id'],
+    colourId: state.uri.queryParameters['colour-id'],
+  );
 
   RequestRoute get _self => this as RequestRoute;
 
   @override
+  String get location => GoRouteData.$location(
+    '/request/${Uri.encodeComponent(_self.postId)}',
+    queryParams: {
+      if (_self.fabricId != null) 'fabric-id': _self.fabricId,
+      if (_self.colourId != null) 'colour-id': _self.colourId,
+    },
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $tryOnRoute => GoRouteData.$route(
+  path: '/try-on/:postId',
+  hasOverriddenOnExit: false,
+  factory: $TryOnRoute._fromState,
+);
+
+mixin $TryOnRoute on GoRouteData {
+  static TryOnRoute _fromState(GoRouterState state) =>
+      TryOnRoute(postId: state.pathParameters['postId']!);
+
+  TryOnRoute get _self => this as TryOnRoute;
+
+  @override
   String get location =>
-      GoRouteData.$location('/request/${Uri.encodeComponent(_self.postId)}');
+      GoRouteData.$location('/try-on/${Uri.encodeComponent(_self.postId)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $sketchStudioRoute => GoRouteData.$route(
+  path: '/designer/sketch',
+  hasOverriddenOnExit: false,
+  factory: $SketchStudioRoute._fromState,
+);
+
+mixin $SketchStudioRoute on GoRouteData {
+  static SketchStudioRoute _fromState(GoRouterState state) =>
+      const SketchStudioRoute();
+
+  @override
+  String get location => GoRouteData.$location('/designer/sketch');
 
   @override
   void go(BuildContext context) => context.go(location);

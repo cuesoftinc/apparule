@@ -65,6 +65,9 @@ export interface RequestCreate {
   budget_cents?: number;
   currency?: string;
   target_date?: string;
+  /** Try On: the fabric and colour picked, when they are the designer's own (R14). */
+  fabric_id?: string;
+  colour_id?: string;
   delivery: DeliveryAddress;
 }
 
@@ -78,14 +81,12 @@ export const ordersRepo = {
   /** The look's fabric and colour names; empty lists when it names none. */
   lookOptions: async (postId: string): Promise<LookOptions> => {
     const look = await apiFetch<{
-      garment: {
-        fabrics: { name: string }[];
-        colours: { name: string }[];
-      } | null;
+      fabrics: { name: string }[];
+      colours: { name: string }[];
     }>(`/v1/posts/${postId}/try-on`);
     return {
-      fabrics: look.garment?.fabrics.map((f) => f.name) ?? [],
-      colours: look.garment?.colours.map((c) => c.name) ?? [],
+      fabrics: look.fabrics?.map((f) => f.name) ?? [],
+      colours: look.colours?.map((c) => c.name) ?? [],
     };
   },
 

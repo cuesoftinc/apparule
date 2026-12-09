@@ -27,6 +27,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
+  /// The Try On fabric and colour each request carried, for tests to read.
+  final List<({String? fabricId, String? colourId})> requestChoices = [];
+
   static const String _ordersAsset = 'assets/seed/dev/orders.json';
 
   /// Web store parity: the seed's counter starts past its last seeded
@@ -323,9 +326,12 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
+    requestChoices.add((fabricId: fabricId, colourId: colourId));
     final now = _now();
     final order = Order(
       id: 'req-local-${++_orderSequence}',

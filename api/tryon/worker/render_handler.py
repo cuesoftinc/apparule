@@ -1,0 +1,301 @@
+"""render_requested -> render_result: one photo-realistic picture of a shopper, made by `tryon.render.handle_render`.
+
+Purpose try_on puts a post's garment on them; purpose portrait puts the stock fitted base clothing on their own photo.
+
+The shopper's picture and the garment picture are read into memory and handed to the provider; the picture that comes back goes to
+`<env prefix>/media/tryon-render/<account id>/<job id>.jpg`. Nothing of the shopper is written to disk and no key, url or provider key is logged. The reasons sent are the
+messages of `RenderError` or fixed sentences, never an exception's own text. A rendered picture waits in memory until it is uploaded, so a store fault
+never pays the provider twice; a result already in the store is only republished.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import logging
+import re
+import time
+from collections import OrderedDict
+from collections.abc import Callable
+from pathlib import Path
+
+from .bounded import JobTimeout, run_bounded
+from .config import Config, ConfigError
+from .handler import MAX_PICTURE_BYTES, JobRefused, media_prefix
+from .keys import is_under
+from .ports import ObjectMissing, ObjectStore, ObjectTooLarge, Producer
+from .results import looks_transient
+from .topics import RENDER_RESULT
+
+log = logging.getLogger("tryon.worker")
+
+SAFE_STEM = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+GAVE_UP = "The render service could not finish this picture; try again later."
+GENERIC = "The picture could not be made."
+NETWORK = "The render service connection failed."
+TOO_LONG = "The picture took too long to make."
+MISSING = "A picture for this look was not found."
+NO_LOOK = "Your body look is not set yet."
+KEEP_RENDERED = 8
+BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
+PORTRAIT_CATEGORY = {"female": "one-pieces", "male": "auto"}  # the provider's garment category of the stock picture
+
+
+def render_result(job: dict, status: str, image_key: str | None = None, reason: str | None = None) -> dict:
+    return {"job_id": job["job_id"], "post_id": job["post_id"], "account_id": job["account_id"], "status": status, "image_key": image_key, "reason": reason}
+
+
+class _Guard:
+    """Wraps the provider and the picture callables: a RenderError passes through with its message, anything else is logged by type and becomes a fixed sentence."""
+
+    def __init__(self, provider, job_id: str, category: str | None = None):
+        self._provider = provider
+        self._category = category
+        self._job_id = job_id
+        self.messages: set[str] = set()
+        self.name = provider.name
+        self.cost_usd = provider.cost_usd
+
+    def call(self, fn: Callable, *args):
+        from tryon.render import RenderError
+
+        try:
+            return fn(*args)
+        except RenderError as exc:
+            self.messages.add(str(exc)[:200])
+            raise
+        except (OSError, TimeoutError) as exc:  # urllib's errors are OSErrors: the network or the provider's gateway
+            log.warning("render call failed", extra={"job_id": self._job_id, "error": type(exc).__name__})
+            self.messages.add(NETWORK)
+            raise RenderError(NETWORK) from None
+        except Exception as exc:
+            log.warning("render step raised", extra={"job_id": self._job_id, "error": type(exc).__name__})
+            self.messages.add(GENERIC)
+            raise RenderError(GENERIC) from None
+
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        return self.call(self._provider.render, person, garment, self._category or category, hints)
+
+
+class _Ports:
+    """The `Store` handle_render wants, over bytes already in memory: reads the shopper's picture, keeps the picture it is given to put."""
+
+    def __init__(self, person_key: str, person: bytes | None):
+        self._key, self._person = person_key, person
+        self.picture: bytes | None = None
+
+    def get(self, key: str) -> bytes:
+        if key != self._key or self._person is None:
+            raise KeyError("not preloaded")
+        return self._person
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        self.picture = data
+
+
+def default_person_body(job: dict) -> bytes:
+    """A front portrait of the shopper's 3D body, built from the job's measures for their own sex and drawn in their skin tone and hair (needs Anny and torch)."""
+    from tryon import render, service
+
+    m, look = job["measures"], job["look"]
+    v, f = service.default_body_for({k: float(m[k]) for k in ("height", "bust", "waist", "hips")}, look["sex"])
+    wrap = look["hair"] in render.WRAPS
+    hair_hex = (render.WRAP_HEX if wrap else render.HAIR_HEX).get(look["hair_colour"])
+    return render.body_portrait(v, f, skin_hex=render.SKIN_HEX[look["skin_tone"]], hair_hex=hair_hex, hair_style=look["hair"])
+
+
+def look_hints(job: dict) -> dict | None:
+    """What a prompt-taking provider is told about the person of a drawn body: the shopper's own look."""
+    look = job.get("look")
+    if not look:
+        return None
+    return {"sex": "woman" if look["sex"] == "female" else "man", "skin_tone": look["skin_tone"], "hair": look["hair"], "hair_colour": look["hair_colour"]}
+
+
+def _usable_look(look: object) -> bool:
+    from tryon import render
+
+    return isinstance(look, dict) and look.get("sex") in ("female", "male") and look.get("skin_tone") in render.SKIN_HEX
+
+
+def make_provider(config: Config):
+    from tryon import render
+
+    if config.render_provider == "fake":
+        return render.FakeProvider()
+    if not config.fashn_api_key:
+        raise ConfigError("FASHN_API_KEY is required for TRYON_RENDER_PROVIDER=fashn")
+    return render.FashnProvider(config.fashn_api_key)
+
+
+class RenderHandler:
+    result_event = RENDER_RESULT
+
+    def __init__(
+        self,
+        store: ObjectStore,
+        producer: Producer,
+        provider,
+        local_dir: str | Path,
+        environment_prefix: str,
+        render_timeout: float = 300.0,
+        transient_wait: float = 10.0,
+        cancel_grace: float = 20.0,
+        person_body: Callable[[dict], bytes] = default_person_body,
+        base_clothing_dir: str | Path = BASE_CLOTHING,
+    ):
+        self._store = store
+        self._producer = producer
+        self._provider = provider
+        self._local = Path(local_dir)
+        self._environment = environment_prefix
+        self._timeout = render_timeout
+        self._transient_wait = transient_wait
+        self._cancel_grace = cancel_grace
+        self._person_body = person_body
+        self._base_clothing = Path(base_clothing_dir)
+        self._rendered: OrderedDict[str, bytes] = OrderedDict()  # pictures waiting for their upload
+        self._failed: OrderedDict[str, str] = OrderedDict()
+
+    # -- the dispatcher's entry points
+
+    async def handle(self, data: dict, request_id: str | None) -> None:
+        job_id = data["job_id"]
+        try:
+            prefix = self._environment.strip("/") if data["purpose"] == "portrait" else media_prefix([data["garment_image_key"]], self._environment)
+            if not prefix:
+                raise JobRefused("The picture is outside this environment.")
+            if data["purpose"] == "portrait" and data["person"]["kind"] != "photo":
+                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body
+            if data["person"]["kind"] == "body" and not _usable_look(data.get("look")):
+                raise JobRefused(NO_LOOK)  # a drawn body without the shopper's look would be someone else
+            person = data["person"]
+            if person["kind"] == "photo" and not is_under(person["key"], prefix):
+                raise JobRefused("The picture is outside this environment.")
+        except JobRefused as exc:
+            log.warning("render refused", extra={"job_id": job_id, "request_id": request_id})
+            await self._answer(render_result(data, "failed", reason=str(exc)), request_id)
+            return
+        image_key = f"{prefix}/media/tryon-render/{data['account_id']}/{job_id}.jpg"
+        if await self._store.exists(image_key):
+            log.info("render already made; result sent again", extra={"job_id": job_id, "request_id": request_id})
+            await self._answer(render_result(data, "ready", image_key), request_id)
+            return
+        if job_id in self._failed:
+            await self._answer(render_result(data, "failed", reason=self._failed[job_id]), request_id)
+            return
+        if job_id not in self._rendered:
+            reason = await self._make(data, request_id, prefix)
+            if reason is not None:
+                self._remember(self._failed, job_id, reason)
+                await self._answer(render_result(data, "failed", reason=reason), request_id)
+                return
+        await self._store.put(image_key, self._rendered[job_id], "image/jpeg")
+        self._rendered.pop(job_id, None)
+        await self._answer(render_result(data, "ready", image_key), request_id)
+        log.info("render ready", extra={"job_id": job_id, "request_id": request_id})
+
+    async def fail(self, data: dict, request_id: str | None, reason: str = GAVE_UP) -> None:
+        await self._answer(render_result(data, "failed", reason=reason), request_id)
+
+    @staticmethod
+    def invalid_result(data: dict, reason: str) -> dict | None:
+        import uuid
+
+        def uid(v):
+            try:
+                return str(uuid.UUID(v)) if isinstance(v, str) else None
+            except ValueError:
+                return None
+
+        job, post, account = (uid(data.get(k)) for k in ("job_id", "post_id", "account_id"))
+        return render_result({"job_id": job, "post_id": post, "account_id": account}, "failed", reason=reason) if job and account else None
+
+    # -- steps
+
+    async def _answer(self, result: dict, request_id: str | None) -> None:
+        await self._producer.send(RENDER_RESULT, result["job_id"], result, request_id)
+
+    @staticmethod
+    def _remember(cache: OrderedDict, key: str, value) -> None:
+        cache[key] = value
+        while len(cache) > KEEP_RENDERED * 8:
+            cache.popitem(last=False)
+
+    async def _read(self, key: str) -> bytes | None:
+        try:
+            return await self._store.get(key, MAX_PICTURE_BYTES)
+        except (ObjectMissing, ObjectTooLarge):
+            return None
+
+    async def _make(self, data: dict, request_id: str | None, prefix: str) -> str | None:
+        """Renders into self._rendered and answers None, or answers the plain reason it failed."""
+        job_id = data["job_id"]
+        started = time.monotonic()
+        person = None
+        if data["person"]["kind"] == "photo":
+            person = await self._read(data["person"]["key"])
+            if person is None:
+                return MISSING
+        if data["purpose"] == "portrait":
+            garment = await asyncio.to_thread(self._stock_picture, data["wearer"], data["job_id"])
+            cleaned = None
+        else:
+            garment = await self._read(data["garment_image_key"])
+            cleaned = await asyncio.to_thread(self._cleaned_picture, data.get("garment_glb_key"))
+        if garment is None:
+            return MISSING if data["purpose"] != "portrait" else GENERIC
+        deadline = started + self._timeout
+        try:
+            job = {**data, "garment_image_key": data["garment_image_key"] or f"{prefix}/media/portrait"}  # handle_render derives a key from it; the result is stored at ours
+            picture, reason = await self._attempt(job, person, garment, cleaned, deadline)
+            if picture is None and looks_transient(reason):
+                log.warning("render failed on something transient; trying once more", extra={"job_id": job_id, "request_id": request_id})
+                await asyncio.sleep(min(self._transient_wait, max(0.0, deadline - time.monotonic())))
+                picture, reason = await self._attempt(job, person, garment, cleaned, deadline)
+        except JobTimeout:
+            log.error("render timed out", extra={"job_id": job_id, "request_id": request_id, "limit_s": self._timeout})
+            return TOO_LONG
+        if picture is None:
+            log.warning("render failed", extra={"job_id": job_id, "request_id": request_id, "published": reason})
+            return reason
+        self._remember(self._rendered, job_id, picture)
+        return None
+
+    def _stock_picture(self, wearer: str, job_id: str) -> bytes | None:
+        """The stock fitted base clothing picture for a portrait: `<TRYON_BASE_CLOTHING_DIR>/<wearer>.jpg`."""
+        path = self._base_clothing / f"{wearer}.jpg"
+        if not path.is_file():
+            log.error("base clothing picture missing", extra={"job_id": job_id, "wearer": wearer})
+            return None
+        return path.read_bytes()
+
+    def _cleaned_picture(self, glb_key: str | None) -> bytes | None:
+        """The cleaned garment picture the draping kept, `<store>/<garment job>.garment.jpg`, when there is one."""
+        if not glb_key:
+            return None
+        stem = Path(glb_key).name.removesuffix(".glb")
+        path = self._local / f"{stem}.garment.jpg"
+        return path.read_bytes() if SAFE_STEM.match(stem) and path.is_file() else None
+
+    async def _attempt(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, deadline: float) -> tuple[bytes | None, str | None]:
+        return await run_bounded(self._render_once, (data, person, garment, cleaned), deadline - time.monotonic(), None, self._cancel_grace)
+
+    def _render_once(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None) -> tuple[bytes | None, str | None]:
+        """In a worker thread: handle_render over in-memory ports. Answers (picture, None) or (None, reason)."""
+        from PIL import Image
+
+        from tryon import render
+
+        guard = _Guard(self._provider, data["job_id"], PORTRAIT_CATEGORY[data["wearer"]] if data["purpose"] == "portrait" else None)
+        ports = _Ports(data["person"]["key"], person)
+
+        def garment_image(job: dict) -> bytes:
+            photo = Image.open(io.BytesIO(garment))
+            return render.garment_picture(photo, Image.open(io.BytesIO(cleaned)) if cleaned else None, job["colour_hex"])
+
+        result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints)
+        if result["status"] == "ready" and ports.picture is not None:
+            return ports.picture, None
+        reason = result.get("reason")
+        return None, reason if reason in guard.messages else GENERIC

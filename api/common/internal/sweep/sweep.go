@@ -40,15 +40,17 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":        s.Captures,
-		"orders":          s.Orders,
-		"retention":       s.Retention,
-		"reconcile":       s.Reconcile,
-		"payments":        s.Payments,
-		"stories":         s.Stories,
-		"media":           s.Media,
-		"live_reaper":     s.Services.LiveReaper,
-		"event_reminders": s.Services.EventReminders,
+		"captures":  s.Captures,
+		"orders":    s.Orders,
+		"retention": s.Retention,
+		"reconcile": s.Reconcile,
+		"payments":  s.Payments,
+		"stories":   s.Stories,
+		"media":     s.Media,
+		// Queues every published photo post that has no 3D garment yet (Post to 3D).
+		"garment3d_backfill": s.Services.Garment3DBackfill,
+		"live_reaper":        s.Services.LiveReaper,
+		"event_reminders":    s.Services.EventReminders,
 		// A parent's approval link: one reminder after three days, closed at a week.
 		"parent_consent": s.Services.ParentConsentSweep,
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.

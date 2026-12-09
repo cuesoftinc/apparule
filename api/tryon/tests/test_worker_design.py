@@ -1,0 +1,103 @@
+"""Reading a design off pictures: the prompt, the parsing and the checks of the model's answer. The model is a fake callable.
+
+Needs numpy, scipy, Pillow and pygltflib (the tryon venv): the checks are `tryon.post3d.check_design`."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+pytest.importorskip("numpy")
+pytest.importorskip("scipy")
+pytest.importorskip("pygltflib")
+
+from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, flat_schema, parse_reading  # noqa: E402
+
+TREE = {
+    "meta": {
+        "upper": {"v": None, "range": ["FittedShirt", "Shirt", None], "type": "select_null"},
+        "bottom": {"v": None, "range": ["PencilSkirt", "Pants", None], "type": "select_null"},
+    },
+    "shirt": {"length": {"v": 1.2, "range": [0.5, 3.5], "type": "float"}, "strapless": {"v": False, "range": [True, False], "type": "bool"}},
+    "pencil-skirt": {"length": {"v": 1.0, "range": [0.2, 3.6], "type": "float"}},
+}
+SCHEMA = flat_schema(TREE)
+GOOD = {
+    "garment": True,
+    "wearer": "female",
+    "base_colour": "#F0EBDE",
+    "summary": "Ivory gown",
+    "settings": {"meta.bottom": "PencilSkirt", "shirt.length": 1.0},
+    "floor_param": "pencil-skirt.length",
+    "hem_gap": 6,
+}
+
+
+def answer(**changes) -> str:
+    return "Here you go:\n```json\n" + json.dumps({**GOOD, **changes}) + "\n```"
+
+
+def test_the_flat_schema_names_every_leaf_by_its_path():
+    assert set(SCHEMA) == {"meta.upper", "meta.bottom", "shirt.length", "shirt.strapless", "pencil-skirt.length"}
+    assert SCHEMA["shirt.length"] == {"type": "float", "range": [0.5, 3.5], "default": 1.2}
+
+
+def test_the_prompt_lists_the_settings_and_the_hint():
+    prompt = build_prompt(SCHEMA, "male")
+    assert "shirt.length: float [0.5, 3.5] (default 1.2)" in prompt and "cut for a male" in prompt and '"garment": false' in prompt
+    assert "Say whom" in build_prompt(SCHEMA, None)
+
+
+def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
+    r = parse_reading(answer(), SCHEMA)
+    assert r == {
+        "design": {"settings": GOOD["settings"], "floor_param": "pencil-skirt.length", "hem_gap": 6.0},
+        "wearer": "female",
+        "base_colour": "#f0ebde",
+        "summary": "Ivory gown",
+    }
+
+
+def test_the_designers_hint_wins_over_the_models_guess():
+    assert parse_reading(answer(wearer="female"), SCHEMA, "male")["wearer"] == "male"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("I cannot see a garment", UNREADABLE),
+        ("{not json}", UNREADABLE),
+        ('{"garment": false}', NO_GARMENT),
+        (answer(settings={}), NO_GARMENT),
+        (answer(settings={"meta.upper": "Cape"}), "not usable"),
+        (answer(settings={"shirt.length": 9, "meta.upper": "Shirt"}), "outside"),
+        (answer(settings={"nope": 1, "meta.upper": "Shirt"}), "unknown parameter nope"),
+        (answer(wearer="child"), "whom"),
+        (answer(base_colour="red"), "colour"),
+        (answer(floor_param="shirt.strapless"), "hem length"),
+    ],
+)
+def test_an_unusable_answer_fails_with_plain_words(text, reason):
+    with pytest.raises(DesignError, match=reason):
+        parse_reading(text, SCHEMA)
+
+
+def test_a_missing_or_silly_hem_gap_falls_back_to_the_default():
+    assert parse_reading(answer(hem_gap=500), SCHEMA)["design"]["hem_gap"] == 8.0
+    assert parse_reading(json.dumps({k: v for k, v in GOOD.items() if k != "hem_gap"}), SCHEMA)["design"]["hem_gap"] == 8.0
+
+
+def test_the_reader_sends_the_pictures_with_their_media_types(tmp_path):
+    jpeg, png = tmp_path / "0.img", tmp_path / "1.png"
+    jpeg.write_bytes(b"\xff\xd8\xff\xe0jpeg")
+    png.write_bytes(b"\x89PNG\r\n\x1a\nrest")
+    seen = {}
+
+    def vision(prompt, pictures):
+        seen.update(prompt=prompt, pictures=pictures)
+        return answer()
+
+    reading = DesignReader(vision, SCHEMA, max_images=2)([jpeg, png, jpeg], "female")
+    assert [mt for mt, _ in seen["pictures"]] == ["image/jpeg", "image/png"] and "cut for a female" in seen["prompt"]
+    assert reading["wearer"] == "female"

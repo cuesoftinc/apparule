@@ -59,6 +59,8 @@ type Counts struct {
 type Options struct {
 	// ImagesDir holds avatars/<username>.jpg and posts/<post key>.jpg.
 	ImagesDir string
+	// GarmentsDir is optional: <post key>.glb and <post key>.json of the posts that have a 3D garment (api/tryon seed).
+	GarmentsDir string
 	// ReelsDir holds <reel key>/{poster.jpg,master.m3u8,v0.m3u8,seg*.ts,source.mp4}
 	// as `make seed-reels` leaves them; empty or missing leaves the Reels and video stories out.
 	ReelsDir       string
@@ -169,6 +171,13 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if err := r.putReviewObjects(store); err != nil {
 		return nil, err
 	}
+	garments, err := r.loadGarments()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.putGarmentObjects(store, garments); err != nil {
+		return nil, err
+	}
 	var retiredKeys []string
 	err = db.AsSystem(ctx, func(tx pgx.Tx) error {
 		var err error
@@ -189,6 +198,9 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 			return err
 		}
 		if err := r.content(tx); err != nil {
+			return err
+		}
+		if err := r.garments(tx, garments); err != nil {
 			return err
 		}
 		if err := r.graph(tx); err != nil {

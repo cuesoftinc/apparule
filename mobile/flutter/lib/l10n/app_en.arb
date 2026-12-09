@@ -1847,7 +1847,7 @@
       }
     }
   },
-  "tryOnOrder": "Order Made to Measure",
+  "tryOnOrder": "Order This",
   "tryOnNoFitTitle": "No fit read for this look yet",
   "@tryOnNoFitTitle": {
     "description": "Try On, where the look has no draped render and no fit point read against the person's body."
@@ -1861,6 +1861,108 @@
     "description": "Design-silent: Figma file A draws no error state for Try On."
   },
   "tryOnErrorCta": "Try Again",
+  "tryOnFitting": "Fitting to your body",
+  "@tryOnFitting": {
+    "description": "Shown under the stage while the garment is fitted to the shopper's 3D body."
+  },
+  "tryOnFitTimeoutLine": "Fitting is taking longer than usual.",
+  "tryOnNotReadyTitle": "3D try on isn’t ready yet",
+  "tryOnNotReadyBody": "This look is still being made into 3D. You can order it now, made to your measurements.",
+  "tryOnStageFailed": "The 3D view could not be shown on this device.",
+  "tryOnStageAlt": "A 3D model of you wearing the look",
+  "tryOnPill": "Try On",
+  "@tryOnPill": {
+    "description": "The Try On pill on a Reel, shown only when the post's 3D garment is ready."
+  },
+  "tryOnTabPhoto": "Photo",
+  "@tryOnTabPhoto": {
+    "description": "Try On's segmented control: the photo-realistic picture of the shopper in the look."
+  },
+  "tryOnTab3d": "3D",
+  "@tryOnTab3d": {
+    "description": "Try On's segmented control: the 3D body in the garment."
+  },
+  "tryOnViewLabel": "Try On view",
+  "@tryOnViewLabel": {
+    "description": "Screen-reader label of Try On's Photo and 3D control."
+  },
+  "tryOnRendering": "Rendering…",
+  "@tryOnRendering": {
+    "description": "On the skeleton that holds the place of the picture while it is made."
+  },
+  "tryOnRenderingLine": "Making your picture, about 20 seconds",
+  "tryOnPhotoAlt": "A picture of you wearing the look",
+  "tryOnRealisticNote": "Realistic preview. The picture is generated, so judge the fit in 3D.",
+  "@tryOnRealisticNote": {
+    "description": "Under the picture: it is generated and the fit is read in the 3D view."
+  },
+  "tryOnPhotoFailedLine": "Your picture could not be shown.",
+  "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
+  "@tryOnPhotoRateLimitedLine": {
+    "description": "Shown in place of the picture when the server asks the app to slow down."
+  },
+  "tryOnConsentTitle": "Use Your Photo",
+  "tryOnConsentBody": "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
+  "tryOnConsentAllow": "Allow",
+  "tryOnConsentNotNow": "Not Now",
+  "tryOnDeletePicture": "Delete This Picture",
+  "tryOnDeleteBody": "Your pictures of this look are removed. You can make a new one any time.",
+  "tryOnDeleteConfirm": "Delete",
+  "tryOnDeleteCancel": "Cancel",
+  "tryOnPictureDeleted": "Picture deleted",
+  "measurePortraitConsentBody": "Your photo is sent to our try-on provider to make this portrait and your Try On pictures. Only you can see them, and you can delete them any time.",
+  "@measurePortraitConsentBody": {
+    "description": "The one-time photo consent as the Measure tab asks it: also says the photo makes the portrait."
+  },
+  "measurePortraitDeleteBody": "Your portrait is removed. You can make a new one any time.",
+  "measurePortraitAlt": "A picture of you in fitted base clothing",
+  "measurePortraitViewLabel": "Body view",
+  "@measurePortraitViewLabel": {
+    "description": "Screen-reader label of the Measure tab's Photo and 3D control."
+  },
+  "sketchTitle": "Sketch to 3D",
+  "sketchDrawHeading": "Draw Your Sketch",
+  "sketchUploadHeading": "Or Upload a Sketch",
+  "sketchUpload": "Upload Sketch",
+  "sketchUploaded": "Sketch uploaded",
+  "sketchRemoveUpload": "Remove",
+  "sketchUndo": "Undo",
+  "sketchClear": "Clear",
+  "sketchCanvasLabel": "Sketch canvas",
+  "sketchPenColour": "Pen colour {name}",
+  "@sketchPenColour": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "sketchWidthFine": "Fine",
+  "sketchWidthMedium": "Medium",
+  "sketchWidthBold": "Bold",
+  "sketchNameLabel": "Name",
+  "sketchNameHint": "Ankara Mermaid Dress",
+  "sketchWearerLabel": "Made for",
+  "sketchWearerAny": "Any",
+  "sketchWearerFemale": "Women",
+  "sketchWearerMale": "Men",
+  "sketchSubmit": "Make 3D Garment",
+  "sketchSubmitted": "Sketch sent. Your 3D garment is being made.",
+  "sketchNeedsDrawing": "Draw or upload a sketch first.",
+  "sketchNeedsName": "Give the sketch a name.",
+  "sketchListHeading": "Your Sketches",
+  "sketchListEmpty": "Your sketches will show here.",
+  "sketchStatusQueued": "Queued",
+  "sketchStatusProcessing": "Making 3D",
+  "sketchStatusReady": "Ready",
+  "sketchStatusFailed": "Failed",
+  "sketchPreview": "Preview",
+  "sketchAttach": "Attach to a Post",
+  "sketchAttachHeading": "Choose a Post",
+  "sketchAttachEmpty": "You have no posts to attach it to yet.",
+  "sketchAttached": "Attached. Try On is on for that post.",
+  "sketchLoadError": "Your sketches could not be loaded.",
+  "sketchSubmitError": "The sketch could not be sent.",
+  "sketchSettingsRow": "Sketch to 3D",
+  "sketchSettingsMeta": "Draw or upload a dress for shoppers to try on",
   "feedTabFollowing": "Following",
   "@feedTabFollowing": {
     "description": "Feed tab: designers the viewer follows (Figma Feed Tabs)."

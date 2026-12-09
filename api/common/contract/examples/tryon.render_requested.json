@@ -1,0 +1,25 @@
+{
+  "type": "apparule.tryon.render_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0201",
+  "request_id": "7a8b9cad-ebf0-4182-93a4-b5c6d7e8f901",
+  "produced_at": "2026-12-09T10:10:00Z",
+  "data": {
+    "job_id": "7a8b9cad-ebf0-4182-93a4-b5c6d7e8f901",
+    "purpose": "try_on",
+    "post_id": "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+    "account_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "person": {
+      "kind": "photo",
+      "key": "apparule/local/captures/2f3a4b5c-6d7e-4f80-91a2-b3c4d5e6f7a8/front.jpg"
+    },
+    "garment_image_key": "apparule/local/media/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/0.jpg",
+    "garment_glb_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/garment.glb",
+    "fabric_id": "ankara",
+    "colour_id": "indigo",
+    "colour_hex": "#8E9AB5",
+    "measures": null,
+    "look": null,
+    "wearer": "female"
+  }
+}
