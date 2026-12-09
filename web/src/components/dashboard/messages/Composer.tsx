@@ -23,6 +23,8 @@ export interface ComposerProps {
   replyingTo?: { name: string; preview: string } | null;
   onCancelReply?: () => void;
   autoFocus?: boolean;
+  /** Called on each keystroke in the field (the typing frame, throttled by the caller). */
+  onTyping?: () => void;
 }
 
 export function Composer({
@@ -32,6 +34,7 @@ export function Composer({
   replyingTo,
   onCancelReply,
   autoFocus = false,
+  onTyping,
 }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState("");
@@ -177,7 +180,10 @@ export function Composer({
         <input
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) onTyping?.();
+          }}
           disabled={locked}
           maxLength={1000}
           autoFocus={autoFocus}
