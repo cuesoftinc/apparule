@@ -108,23 +108,22 @@ type TicketOrderRow struct {
 	TierID   string
 	BuyerID  string
 	Provider string
-	Key      *string
 }
 
-const tkOrderCols = `o.id, o.status, o.quantity, o.amount_minor, o.currency, o.reference, o.event_id, o.created_at, o.paid_at, o.tier_id, o.buyer_id, o.provider, o.idempotency_key`
+const tkOrderCols = `o.id, o.status, o.quantity, o.amount_minor, o.currency, o.reference, o.event_id, o.created_at, o.paid_at, o.tier_id, o.buyer_id, o.provider`
 
 func scanTkOrder(r pgx.Row) (*TicketOrderRow, error) {
 	var o TicketOrderRow
-	if err := r.Scan(&o.ID, &o.Status, &o.Quantity, &o.AmountMinor, &o.Currency, &o.Reference, &o.EventID, &o.CreatedAt, &o.PaidAt, &o.TierID, &o.BuyerID, &o.Provider, &o.Key); err != nil {
+	if err := r.Scan(&o.ID, &o.Status, &o.Quantity, &o.AmountMinor, &o.Currency, &o.Reference, &o.EventID, &o.CreatedAt, &o.PaidAt, &o.TierID, &o.BuyerID, &o.Provider); err != nil {
 		return nil, translate(err)
 	}
 	return &o, nil
 }
 
-func InsertTicketOrder(ctx context.Context, tx pgx.Tx, o TicketOrderRow, status string) (*TicketOrderRow, error) {
-	return scanTkOrder(tx.QueryRow(ctx, `INSERT INTO ticket_order (event_id, tier_id, buyer_id, quantity, amount_minor, currency, status, reference, provider, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+strings.ReplaceAll(tkOrderCols, "o.", ""),
-		o.EventID, o.TierID, o.BuyerID, o.Quantity, o.AmountMinor, o.Currency, status, o.Reference, o.Provider, o.Key))
+func InsertTicketOrder(ctx context.Context, tx pgx.Tx, o TicketOrderRow) (*TicketOrderRow, error) {
+	return scanTkOrder(tx.QueryRow(ctx, `INSERT INTO ticket_order (event_id, tier_id, buyer_id, quantity, amount_minor, currency, status, reference, provider)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+strings.ReplaceAll(tkOrderCols, "o.", ""),
+		o.EventID, o.TierID, o.BuyerID, o.Quantity, o.AmountMinor, o.Currency, "pending", o.Reference, o.Provider))
 }
 
 func TicketOrderByID(ctx context.Context, tx pgx.Tx, id string, forUpdate bool) (*TicketOrderRow, error) {
@@ -141,10 +140,6 @@ func TicketOrderByReference(ctx context.Context, tx pgx.Tx, reference string, fo
 		q += ` FOR UPDATE OF o`
 	}
 	return scanTkOrder(tx.QueryRow(ctx, q, reference))
-}
-
-func TicketOrderByKey(ctx context.Context, tx pgx.Tx, buyerID, key string) (*TicketOrderRow, error) {
-	return scanTkOrder(tx.QueryRow(ctx, `SELECT `+tkOrderCols+` FROM ticket_order o WHERE o.buyer_id = $1 AND o.idempotency_key = $2`, buyerID, key))
 }
 
 func SetTicketCheckout(ctx context.Context, tx pgx.Tx, id, url string) error {
@@ -230,7 +225,7 @@ func MyTickets(ctx context.Context, tx pgx.Tx, buyerID string, offset, limit int
 		var hAvatar *string
 		var hDesigner, hVerified bool
 		if err := r.Scan(&m.Ticket.ID, &m.Ticket.Code, &m.CreatedAt,
-			&o.ID, &o.Status, &o.Quantity, &o.AmountMinor, &o.Currency, &o.Reference, &o.EventID, &o.CreatedAt, &o.PaidAt, &o.TierID, &o.BuyerID, &o.Provider, &o.Key,
+			&o.ID, &o.Status, &o.Quantity, &o.AmountMinor, &o.Currency, &o.Reference, &o.EventID, &o.CreatedAt, &o.PaidAt, &o.TierID, &o.BuyerID, &o.Provider,
 			&m.Event.Title, &m.Event.StartsAt, &m.Event.CoverKey,
 			&t.ID, &t.EventID, &t.Name, &t.PriceMinor, &t.Currency, &t.Quantity, &t.Sold,
 			&hID, &hUser, &hName, &hAvatar, &hDesigner, &hVerified); err != nil {

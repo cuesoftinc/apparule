@@ -24,7 +24,6 @@ CREATE TABLE ticket_order (
   status       text NOT NULL CHECK (status IN ('pending', 'paid', 'failed', 'refunded')),
   reference    text NOT NULL UNIQUE,
   provider     text NOT NULL CHECK (provider IN ('free', 'paystack')),
-  idempotency_key text,
   checkout_url text,
   created_at   timestamptz NOT NULL DEFAULT now(),
   paid_at      timestamptz
