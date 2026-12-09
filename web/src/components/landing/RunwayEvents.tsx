@@ -27,6 +27,7 @@ import {
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
   SCENE_TRACK_CLASS,
+  SCENES_BLOCK_CLASS,
   SCENE_VARS,
   VIDEO_FIRST_FRAME_MS,
 } from "./ScrollScenes";
@@ -209,7 +210,7 @@ function EventStage({
               <Detail term="Look" detail={event.look} />
             </dl>
             <ul
-              className="mt-5 hidden grid-cols-2 gap-2 min-[744px]:grid"
+              className="mt-5 hidden grid-cols-2 gap-2 min-[744px]:grid min-[1180px]:grid-cols-4"
               aria-label={`${event.name}, around the venue`}
             >
               {EVENT_PICTURES.map((picture) => (
@@ -265,7 +266,7 @@ export function RunwayEvents() {
         />
       </Container>
       <Container>
-        <div data-events="" className="flex flex-col">
+        <div data-events="" className={SCENES_BLOCK_CLASS}>
           {RUNWAY_EVENTS.map((event, index) => (
             <EventStage
               key={event.id}
