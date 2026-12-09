@@ -407,7 +407,7 @@ export class TradeStore {
             ...look,
             image_url: null,
             price_minor: price?.price_minor ?? null,
-            currency: price?.currency ?? "NGN",
+            currency: price?.currency ?? this.terms.get(actor)?.currency ?? "",
             min_units: price?.min_units ?? 1,
             visible: Boolean(price),
           };
