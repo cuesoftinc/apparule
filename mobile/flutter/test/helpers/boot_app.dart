@@ -18,6 +18,7 @@ import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
@@ -67,6 +68,7 @@ Future<void> pumpBootedApp(
   NotificationRepository? notificationRepository,
   ProfileRepository? profileRepository,
   RolesRepository? rolesRepository,
+  ModelsRepository? modelsRepository,
   EarningsRepository? earningsRepository,
   ConversationRepository? conversationRepository,
   ReelRepository? reelRepository,
@@ -111,6 +113,7 @@ Future<void> pumpBootedApp(
           notificationRepository: notificationRepository,
           profileRepository: profileRepository,
           rolesRepository: rolesRepository,
+          modelsRepository: modelsRepository,
           earningsRepository: earningsRepository,
           conversationRepository: conversationRepository,
           reelRepository: reelRepository,
