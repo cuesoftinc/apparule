@@ -9,13 +9,28 @@ import 'package:apparule/src/features/live_events/presentation/live_viewer_scree
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import 'live_golden_frame.dart';
 
 /// Live, Runways and Events on the iPad (C84): each screen across the whole
 /// iPad mini window, portrait beside landscape; both themes.
-const Size _portrait = Size(744, 1133);
-const Size _landscape = Size(1133, 744);
+///
+/// The route each page is framed as: its rail and ground follow it (the first
+/// prefix that matches the golden's name).
+const Map<String, String> _paths = <String, String>{
+  'runways': '/runways',
+  'event_create': '/events/new',
+  'events': '/events',
+  'event': '/events/evt-bridal-runway',
+  'attendees': '/events/evt-bridal-runway/attendees',
+  'fashion_weeks': '/fashion-weeks',
+  'fashion_week': '/fashion-weeks/fw-afw-nigeria',
+  'go_live': '/live/go',
+  'broadcast': '/live/go/broadcast',
+  'summary': '/live/go/summary',
+  'viewer': '/live/live-ifeoma-fittings',
+};
 
 void _ipadGolden(
   String name,
@@ -23,9 +38,11 @@ void _ipadGolden(
   bool designer = false,
   bool loading = false,
 }) {
+  final path = _paths.entries.firstWhere((e) => name.startsWith(e.key)).value;
   Widget frame(Size size) => liveFrame(
     screen,
     size,
+    path: path,
     designer: designer,
     eventRepository: loading ? LoadingEvents() : null,
     liveRepository: loading ? LoadingLive() : null,
@@ -37,8 +54,9 @@ void _ipadGolden(
     builder: () => GoldenTestGroup(
       columns: 2,
       children: <GoldenTestScenario>[
-        GoldenTestScenario(name: 'iPad portrait', child: frame(_portrait)),
-        GoldenTestScenario(name: 'iPad landscape', child: frame(_landscape)),
+        ...adaptiveScenarios(
+          (label, size) => GoldenTestScenario(name: label, child: frame(size)),
+        ),
       ],
     ),
   );
