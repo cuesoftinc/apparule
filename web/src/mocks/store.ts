@@ -2329,6 +2329,15 @@ export class MockStore {
       order.shipping.carrier = "mock";
       order.shipping.tracking_number = number;
       order.shipping.label_url = `https://labels.apparule.invalid/${number}.pdf`;
+      // The carrier reweighs: a parcel packed heavier than the garment's estimate costs more.
+      const estimate = defaultParcel(
+        order.shipping.parcel.garment_type,
+      ).weight_g;
+      const paid = order.shipping.selected.amount_cents;
+      order.shipping.label_cents = Math.round(
+        (paid * Math.max(order.shipping.parcel.weight_g, estimate)) / estimate,
+      );
+      order.shipping.labelled_at = new Date().toISOString();
       order.shipping.status = "label_created";
       tracking = number;
     }
@@ -2414,6 +2423,8 @@ export class MockStore {
     const out = deepClone(order);
     if (out.shipping && out.customer.username === viewer) {
       out.shipping.label_url = null;
+      delete out.shipping.label_cents;
+      delete out.shipping.labelled_at;
       const f = out.shipping.ship_from;
       out.shipping.ship_from = {
         city: f.city,
@@ -2553,6 +2564,37 @@ export class MockStore {
     order.delivery = deepClone(delivery);
     order.shipping = null;
     return this.shippingView(order, customerUsername);
+  }
+
+  /** Staff reporting: labels that cost other than the shipping paid (the mock carrier reweighs a parcel packed over its estimate). */
+  shippingVariance(username: string) {
+    if (!this.accountByUsername(username).is_staff) {
+      throw new MockApiError("forbidden", "Reporting is staff-only", 403);
+    }
+    const items = this.orders.flatMap((o) => {
+      const sh = o.shipping;
+      const paid = o.payment?.shipping_cents ?? 0;
+      if (!sh?.tracking_number || sh.label_cents === undefined) return [];
+      const variance = sh.label_cents - paid;
+      return variance === 0
+        ? []
+        : [
+            {
+              request_id: o.id,
+              order_number: o.order_number,
+              currency: o.currency,
+              paid_cents: paid,
+              label_cents: sh.label_cents,
+              variance_cents: variance,
+              at: sh.labelled_at ?? o.created_at,
+            },
+          ];
+    });
+    const totals: Record<string, number> = {};
+    for (const i of items) {
+      totals[i.currency] = (totals[i.currency] ?? 0) + i.variance_cents;
+    }
+    return { items, totals };
   }
 
   /** The designer corrects the parcel estimate. */

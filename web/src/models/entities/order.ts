@@ -127,6 +127,23 @@ export interface ShippingParcel {
   height_cm: number;
 }
 
+/** One label whose cost differed from the shipping the shopper paid. */
+export interface ShippingVariance {
+  request_id: string;
+  order_number: string;
+  currency: string;
+  paid_cents: number;
+  label_cents: number;
+  /** Label cost less shipping paid: positive is the platform's cost. */
+  variance_cents: number;
+  at: string;
+}
+
+export interface ShippingVarianceReport {
+  items: ShippingVariance[];
+  totals: Record<string, number>;
+}
+
 /** A garment type the API knows: the HS code of each fibre and its default parcel. */
 export interface ShippingGarment {
   type: string;
@@ -197,6 +214,9 @@ export interface Shipment {
   tracking_number: string | null;
   /** The designer's label; never sent to the shopper. */
   label_url?: string | null;
+  /** What the label cost the platform; staff reporting only. */
+  label_cents?: number;
+  labelled_at?: string;
   status: ShipmentStatus;
   events: TrackingEvent[];
 }

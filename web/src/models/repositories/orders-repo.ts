@@ -12,6 +12,7 @@ import type {
   ShippingAddress,
   ShippingGarment,
   ShippingParcel,
+  ShippingVarianceReport,
   ThreadMessage,
 } from "../entities/order";
 import { pollUntil } from "./upload";
@@ -176,6 +177,10 @@ export const ordersRepo = {
       method: "PUT",
       json: delivery,
     }),
+
+  /** GET /api/v1/staff/shipping-variance — staff reporting of label cost against shipping paid. */
+  shippingVariance: () =>
+    apiFetch<ShippingVarianceReport>("/v1/staff/shipping-variance"),
 
   /** GET /api/v1/shipping/garments — the garment types and the HS code of each fibre. */
   shippingGarments: () =>

@@ -271,3 +271,44 @@ describe("the designer corrects the parcel and the customs lines", () => {
     ).toThrow(expect.objectContaining({ status: 404 }));
   });
 });
+
+describe("staff reporting of label cost against shipping paid", () => {
+  it("lists a parcel packed heavier than estimated, for staff only", () => {
+    const store = resetStore();
+    const id = "req-apr-1033";
+    store.setShipFrom("amara.designs", lagos);
+    store.updateDelivery(id, "kiki.adeyemi", {
+      recipient_name: "Kiki",
+      phone: "+14155550100",
+      line1: "1 Market St",
+      city: "San Francisco",
+      state: "CA",
+      postal_code: "94107",
+      country: "US",
+    });
+    const q = store.quoteShipping(id, "kiki.adeyemi");
+    store.selectShipping(id, "kiki.adeyemi", q.shipping!.rates[1]!.id);
+    const paid = store.pay(id, "kiki.adeyemi").payment!.shipping_cents!;
+    store.setShippingParcel(id, "amara.designs", {
+      garment_type: "dress",
+      weight_g: 1200, // twice the 600 g estimate
+      length_cm: 40,
+      width_cm: 30,
+      height_cm: 8,
+    });
+    store.setStatus(id, "amara.designs", "in_progress");
+    store.setStatus(id, "amara.designs", "shipped");
+
+    const report = store.shippingVariance("mod.sarah");
+    expect(report.items).toHaveLength(1);
+    expect(report.items[0]!.variance_cents).toBe(paid);
+    expect(report.totals["NGN"]).toBe(paid);
+    expect(() => store.shippingVariance("amara.designs")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    // the shopper never sees what the label cost the platform
+    expect(
+      store.orderFor(id, "kiki.adeyemi").shipping!.label_cents,
+    ).toBeUndefined();
+  });
+});
