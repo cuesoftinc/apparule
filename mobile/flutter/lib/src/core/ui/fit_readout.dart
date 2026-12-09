@@ -41,7 +41,7 @@ class AppFitReadout extends StatelessWidget {
         borderRadius: BorderRadius.circular(radii.lg),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpaceTokens.s10,
           AppSpaceTokens.s10,
           AppSpaceTokens.s12,

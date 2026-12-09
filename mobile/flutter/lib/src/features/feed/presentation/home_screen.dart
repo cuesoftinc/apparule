@@ -394,7 +394,7 @@ class _WideHomeList extends ConsumerWidget {
           ),
         };
         return Padding(
-          padding: EdgeInsets.only(left: columns.left),
+          padding: EdgeInsetsDirectional.only(start: columns.left),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

@@ -404,8 +404,8 @@ class _Preview extends StatelessWidget {
       children: <Widget>[
         ColoredBox(color: colors.bgRaised),
         if (ready) service.buildPreview(),
-        Positioned(
-          right: AppSpaceTokens.s12,
+        PositionedDirectional(
+          end: AppSpaceTokens.s12,
           bottom: AppSpaceTokens.s12,
           child: AppTapArea(
             onPressed: onFlip,

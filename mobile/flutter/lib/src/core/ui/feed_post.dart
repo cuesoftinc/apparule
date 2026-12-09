@@ -208,8 +208,8 @@ class _FeedPostState extends State<FeedPost> {
                     ),
                   ),
                 if (sponsored)
-                  Positioned(
-                    left: AppSpaceTokens.s12,
+                  PositionedDirectional(
+                    start: AppSpaceTokens.s12,
                     bottom: 0,
                     child: SponsoredChip(onPressed: widget.onSponsored),
                   ),
@@ -236,7 +236,7 @@ class _FeedPostState extends State<FeedPost> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpaceTokens.s16,
                 ),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   widget.commentsLabel!,
                   style: type.caption.copyWith(color: colors.textSecondary),
@@ -265,9 +265,9 @@ class _FeedPostState extends State<FeedPost> {
     final colors = context.appColors;
     final type = context.appType;
     return Padding(
-      padding: const EdgeInsets.only(
-        left: AppSpaceTokens.s12,
-        right: AppSpaceTokens.s4,
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpaceTokens.s12,
+        end: AppSpaceTokens.s4,
         top: 2,
         bottom: 2,
       ),
@@ -283,7 +283,7 @@ class _FeedPostState extends State<FeedPost> {
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: AuthorNameTap(
                 onPressed: widget.onAuthor,
                 child: Column(

@@ -52,7 +52,7 @@ class ModelTiles extends StatelessWidget {
 
   /// Sized by its tiles inside a scrolling page, not scrolling itself.
   final bool shrinkWrap;
-  final EdgeInsets padding;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -127,8 +127,8 @@ class ModelTile extends StatelessWidget {
               child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
             ),
             if (badge case final badge?)
-              Positioned(
-                left: AppSpaceTokens.s8,
+              PositionedDirectional(
+                start: AppSpaceTokens.s8,
                 top: AppSpaceTokens.s8,
                 child: Container(
                   height: 24,
@@ -146,9 +146,9 @@ class ModelTile extends StatelessWidget {
                 ),
               ),
             if (onRemove != null)
-              Positioned(
+              PositionedDirectional(
                 top: AppSpaceTokens.s8,
-                right: AppSpaceTokens.s8,
+                end: AppSpaceTokens.s8,
                 child: AppTapArea(
                   onPressed: onRemove,
                   radius: BorderRadius.circular(context.appRadii.full),

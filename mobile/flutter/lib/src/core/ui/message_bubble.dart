@@ -214,9 +214,9 @@ class MessageBubble extends StatelessWidget {
           swipeable,
           if (reaction != null)
             Padding(
-              padding: EdgeInsets.only(
+              padding: EdgeInsetsDirectional.only(
                 top: AppSpaceTokens.s4,
-                left: sent ? 0 : 24 + AppSpaceTokens.s8,
+                start: sent ? 0 : 24 + AppSpaceTokens.s8,
               ),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -559,11 +559,11 @@ class _TextBubble extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: sent ? colors.accentDefault : colors.lineHairline,
-        borderRadius: BorderRadius.only(
-          topLeft: big,
-          topRight: big,
-          bottomLeft: sent ? big : tail,
-          bottomRight: sent ? tail : big,
+        borderRadius: BorderRadiusDirectional.only(
+          topStart: big,
+          topEnd: big,
+          bottomStart: sent ? big : tail,
+          bottomEnd: sent ? tail : big,
         ),
         border: failed ? Border.all(color: colors.stateDanger) : null,
       ),
@@ -651,7 +651,7 @@ class MessageCardBody extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: AppBadge(label: badge!),
               ),
             ),

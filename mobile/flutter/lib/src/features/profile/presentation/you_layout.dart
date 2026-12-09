@@ -456,7 +456,7 @@ class YouStatePicture extends StatelessWidget {
             window.width,
           ).clamp(0.0, box.maxWidth / 2);
           return Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppSpaceTokens.s16,
               AppSpaceTokens.s8,
               0,

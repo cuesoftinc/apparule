@@ -97,13 +97,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           children: <Widget>[
             Expanded(
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: BrandWordmark(height: 28, semanticsLabel: title),
               ),
             ),
             if (trailingWidget != null)
               Padding(
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s8),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s8,
+                ),
                 child: trailingWidget,
               ),
           ],

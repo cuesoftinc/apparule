@@ -76,7 +76,7 @@ class AppMeasurementRow extends StatelessWidget {
               Text(
                 value,
                 maxLines: 1,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.end,
                 style: typography.body.copyWith(color: colors.textSecondary),
               ),
               Icon(

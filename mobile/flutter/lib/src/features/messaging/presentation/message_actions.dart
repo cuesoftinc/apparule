@@ -341,15 +341,15 @@ class _AreaOverlayState extends State<_AreaOverlay> {
       type: MaterialType.transparency,
       child: Stack(
         children: <Widget>[
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + 56,
             bottom: 0,
             child: ColoredBox(color: colors.bgSurface),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
             child: Column(
@@ -369,8 +369,8 @@ class _AreaOverlayState extends State<_AreaOverlay> {
               ],
             ),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: area.top,
             height: area.height,
@@ -380,8 +380,8 @@ class _AreaOverlayState extends State<_AreaOverlay> {
               child: const ColoredBox(color: kModalDim),
             ),
           ),
-          Positioned(
-            left: area.left + AppSpaceTokens.s16,
+          PositionedDirectional(
+            start: area.left + AppSpaceTokens.s16,
             width: reactionsWidth,
             top: top + _reactionsFromTop,
             child: QuickReactions(
@@ -390,14 +390,14 @@ class _AreaOverlayState extends State<_AreaOverlay> {
                   pop(MessageActionResult(MessageAction.react, emoji)),
             ),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
             child: _overlayBubble(widget.message, widget.mine),
           ),
-          Positioned(
-            left: area.center.dx - _cardWidth / 2,
+          PositionedDirectional(
+            start: area.center.dx - _cardWidth / 2,
             width: _cardWidth,
             top: _cardTop ?? 0,
             child: Opacity(

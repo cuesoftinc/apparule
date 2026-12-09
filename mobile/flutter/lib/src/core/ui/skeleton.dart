@@ -105,7 +105,7 @@ class Skeleton extends StatelessWidget {
                 children: <Widget>[
                   for (var i = 0; i < 3; i++)
                     Padding(
-                      padding: EdgeInsets.only(right: i < 2 ? 16 : 0),
+                      padding: EdgeInsetsDirectional.only(end: i < 2 ? 16 : 0),
                       child: _Shimmer(
                         height: 24,
                         width: 24,

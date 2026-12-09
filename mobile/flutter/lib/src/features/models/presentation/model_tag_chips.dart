@@ -150,7 +150,7 @@ class _Chip extends StatelessWidget {
       semanticLabel: tag.displayName,
       builder: (context, state) => Container(
         height: 32,
-        padding: const EdgeInsets.only(right: AppSpaceTokens.s12),
+        padding: const EdgeInsetsDirectional.only(end: AppSpaceTokens.s12),
         decoration: BoxDecoration(
           color: colors.bgSurface,
           borderRadius: radius,

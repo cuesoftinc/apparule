@@ -370,8 +370,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         ),
         if (item.video)
-          Positioned(
-            right: 16,
+          PositionedDirectional(
+            end: 16,
             top: m.headerTop + 49,
             child: SizedBox.square(
               dimension: 44,
@@ -399,8 +399,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
             ),
           ),
         if (item.lookLabel != null)
-          Positioned(
-            left: 16,
+          PositionedDirectional(
+            start: 16,
             top: lookTop,
             child: LookTagChip(
               label: item.lookLabel!,
@@ -482,8 +482,8 @@ class _SeenByStrip extends ConsumerWidget {
               child: Stack(
                 children: <Widget>[
                   for (var i = 0; i < faces.length; i++)
-                    Positioned(
-                      left: i * 22.0,
+                    PositionedDirectional(
+                      start: i * 22.0,
                       child: Avatar(
                         name: faces[i].displayName,
                         image: seedMediaImageOrNull(faces[i].avatarAsset),

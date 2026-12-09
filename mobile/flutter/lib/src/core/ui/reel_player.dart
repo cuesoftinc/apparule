@@ -202,8 +202,8 @@ class ReelPlayer extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             top: 260,
             bottom: 0,
             width: 190,
@@ -235,8 +235,8 @@ class ReelPlayer extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            right: AppSpaceTokens.s4,
+          PositionedDirectional(
+            end: AppSpaceTokens.s4,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -301,9 +301,9 @@ class ReelPlayer extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 56,
+          PositionedDirectional(
+            start: 0,
+            end: 56,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -311,7 +311,9 @@ class ReelPlayer extends StatelessWidget {
               children: <Widget>[
                 if (lookLabel != null)
                   Padding(
-                    padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpaceTokens.s16,
+                    ),
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: AppSpaceTokens.s8,
@@ -323,7 +325,9 @@ class ReelPlayer extends StatelessWidget {
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s12,
+                  ),
                   child: Row(
                     children: <Widget>[
                       StoryRing(
@@ -366,8 +370,8 @@ class ReelPlayer extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpaceTokens.s16,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s16,
                     top: AppSpaceTokens.s6,
                   ),
                   child: Row(
@@ -455,7 +459,7 @@ class _TrackState extends State<_Track> {
       tween: Tween<double>(end: widget.progress),
       duration: glide ? const Duration(milliseconds: 500) : Duration.zero,
       builder: (context, value, _) => FractionallySizedBox(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         widthFactor: value,
         child: ColoredBox(color: widget.color),
       ),

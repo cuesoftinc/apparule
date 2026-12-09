@@ -97,7 +97,9 @@ class SkeletonRow extends StatelessWidget {
         return Padding(
           padding: pad,
           child: Align(
-            alignment: sent ? Alignment.centerRight : Alignment.centerLeft,
+            alignment: sent
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
             child: SizedBox(
               width: sent ? 200 : 240,
               height: 44,
@@ -281,7 +283,7 @@ class SkeletonMenuRows extends StatelessWidget {
                     Skeleton.block(width: 24, height: 24, radius: 6),
                     Expanded(
                       child: Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Skeleton.block(width: 140, height: 12),
                       ),
                     ),

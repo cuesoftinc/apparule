@@ -539,7 +539,7 @@ class _WideTryOnFrame extends StatelessWidget {
             top,
             Expanded(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(margin, 0, inset, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(margin, 0, inset, 0),
                 child: Row(
                   children: <Widget>[
                     Expanded(
@@ -1153,8 +1153,8 @@ class _TryOnBones extends StatelessWidget {
       ),
       child: Stack(
         children: <Widget>[
-          Positioned(
-            left: (ios ? 12 : 20.5) * scale,
+          PositionedDirectional(
+            start: (ios ? 12 : 20.5) * scale,
             top: (ios ? 36 : 85) * scale,
             child: FitBone(
               width: 150 * scale,

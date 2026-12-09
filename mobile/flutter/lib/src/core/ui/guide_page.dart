@@ -194,8 +194,8 @@ class _DiagramChip extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: top,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -233,8 +233,8 @@ class _DiagramLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typography = Theme.of(context).extension<AppTypography>()!;
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: top,
       child: Text(
         label,

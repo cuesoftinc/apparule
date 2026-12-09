@@ -77,8 +77,8 @@ class TryOnStageAndroid extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
-            left: turntableOrigin.dx * scale,
+          PositionedDirectional(
+            start: turntableOrigin.dx * scale,
             top: turntableOrigin.dy * scale,
             child: AppTurntable(width: 170 * scale, height: 20 * scale),
           ),
@@ -91,8 +91,8 @@ class TryOnStageAndroid extends StatelessWidget {
                     : colors.stateFits,
               ),
             ),
-            Positioned(
-              left: callout.readoutAt(scale).dx,
+            PositionedDirectional(
+              start: callout.readoutAt(scale).dx,
               top: callout.readoutAt(scale).dy,
               child: AppFitReadout(
                 title: callout.title,
@@ -102,8 +102,8 @@ class TryOnStageAndroid extends StatelessWidget {
             ),
           ],
           // The tag keeps its designed distance from the card's right edge.
-          Positioned(
-            left: size.width - (canvas.width - previewLeft),
+          PositionedDirectional(
+            start: size.width - (canvas.width - previewLeft),
             top: 13,
             child: AppBadge(label: previewLabel, kind: AppBadgeKind.preview3d),
           ),

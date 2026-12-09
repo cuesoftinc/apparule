@@ -147,9 +147,9 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
               onTap: () => Navigator.of(context).pop(),
             ),
           ),
-          Positioned(
-            left: cardLeft,
-            right: cardRight,
+          PositionedDirectional(
+            start: cardLeft,
+            end: cardRight,
             bottom: cardBottom,
             height: height,
             child: Transform.translate(
@@ -449,9 +449,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           Expanded(child: content),
         if (_replyTo case final replyTo? when widget.showComposer)
           Container(
-            padding: const EdgeInsets.only(
-              left: AppSpaceTokens.s16,
-              right: AppSpaceTokens.s4,
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s16,
+              end: AppSpaceTokens.s4,
             ),
             color: colors.bgGround,
             child: Row(

@@ -302,7 +302,12 @@ class PhotoCheckView extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) => Padding(
-                padding: EdgeInsets.fromLTRB(margin, margin, 0, margin),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  margin,
+                  margin,
+                  0,
+                  margin,
+                ),
                 child: photos(
                   (box.maxHeight - 2 * margin - badge).clamp(186.0, 900.0),
                 ),
@@ -447,8 +452,8 @@ class PhotoCheckView extends StatelessWidget {
             height: height,
             image: image,
             semanticLabel: label,
-            child: Positioned(
-              left: AppSpaceTokens.s10,
+            child: PositionedDirectional(
+              start: AppSpaceTokens.s10,
               bottom: AppSpaceTokens.s10,
               child: AppBadge(label: label),
             ),

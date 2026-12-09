@@ -112,8 +112,8 @@ class AppTryOnStage extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: <Widget>[
-              Positioned(
-                left: figureOrigin.dx * scale,
+              PositionedDirectional(
+                start: figureOrigin.dx * scale,
                 top: figureOrigin.dy * scale,
                 width: figure.width,
                 height: figure.height,
@@ -135,8 +135,8 @@ class AppTryOnStage extends StatelessWidget {
                   ],
                 ),
               ),
-              Positioned(
-                left: scale,
+              PositionedDirectional(
+                start: scale,
                 top: 356 * scale,
                 child: AppTurntable(width: 170 * scale, height: 20 * scale),
               ),
@@ -149,8 +149,8 @@ class AppTryOnStage extends StatelessWidget {
                         : colors.stateFits,
                   ),
                 ),
-                Positioned(
-                  left: callout.readoutAt(scale).dx,
+                PositionedDirectional(
+                  start: callout.readoutAt(scale).dx,
                   top: callout.readoutAt(scale).dy,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -164,8 +164,8 @@ class AppTryOnStage extends StatelessWidget {
                   ),
                 ),
               ],
-              Positioned(
-                right: 12,
+              PositionedDirectional(
+                end: 12,
                 top: 13,
                 child: AppBadge(
                   label: previewLabel,

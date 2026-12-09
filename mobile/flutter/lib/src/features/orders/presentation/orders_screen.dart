@@ -150,7 +150,7 @@ class _OrderCardSkeleton extends StatelessWidget {
             ],
           ),
           const Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Skeleton.block(width: 96, height: 32, radius: 16),
           ),
         ],
@@ -226,7 +226,7 @@ class _OrdersBody extends ConsumerWidget {
               // Large text scales or a narrow width shrink the switch
               // instead of overflowing it.
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: AppSegmentedControl<OrderRole>(
                 segments: <(OrderRole, String)>[
                   (OrderRole.customer, l10n.ordersAsCustomer),
@@ -383,7 +383,7 @@ class _OrderCard extends StatelessWidget {
           ),
           if (action != null)
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Button(
                 label: action.$1,
                 kind: action.$2,

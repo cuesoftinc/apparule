@@ -196,7 +196,7 @@ class _Loaded extends StatelessWidget {
                 detail: line,
               ),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: AppBadge(
                   label: label,
                   kind: status.state == ConnectState.active

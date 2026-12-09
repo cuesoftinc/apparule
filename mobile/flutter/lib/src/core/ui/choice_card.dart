@@ -44,7 +44,7 @@ class ChoiceCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 20),
           decoration: BoxDecoration(
             color: colors.bgElev,
             border: primary

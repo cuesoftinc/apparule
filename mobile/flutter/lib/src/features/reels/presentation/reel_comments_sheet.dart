@@ -332,9 +332,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 ),
               if (_replyTo case final replyTo?)
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpaceTokens.s16,
-                    right: AppSpaceTokens.s4,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s16,
+                    end: AppSpaceTokens.s4,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -515,7 +515,7 @@ class _Composer extends StatelessWidget {
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsets.only(left: 16, right: 8),
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
         child: Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
@@ -533,7 +533,7 @@ class _Composer extends StatelessWidget {
               child: Container(
                 height: 44,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: colors.glassRim),

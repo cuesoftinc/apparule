@@ -328,7 +328,7 @@ class CameraChrome extends StatelessWidget {
     if (layout != null) return _windowChrome(context, layout);
     return Stack(
       children: <Widget>[
-        Positioned(left: 8, top: topInset + 2, child: _close()),
+        PositionedDirectional(start: 8, top: topInset + 2, child: _close()),
         if (elapsedLabel != null)
           Positioned(
             left: 0,
@@ -336,8 +336,8 @@ class CameraChrome extends StatelessWidget {
             top: topInset + 12,
             child: Center(child: _elapsed(context)),
           ),
-        Positioned(
-          left: 8,
+        PositionedDirectional(
+          start: 8,
           top: topInset + 58,
           child: Column(
             spacing: AppSpaceTokens.s8,
@@ -391,8 +391,8 @@ class CameraChrome extends StatelessWidget {
     final end = margin - CameraWindowLayout.endInset;
     return Stack(
       children: <Widget>[
-        Positioned(
-          left: edge,
+        PositionedDirectional(
+          start: edge,
           top: layout.top,
           child: Column(
             spacing: AppSpaceTokens.s8,
@@ -406,22 +406,22 @@ class CameraChrome extends StatelessWidget {
           ),
         ),
         if (elapsedLabel != null)
-          Positioned(
-            left: card.left,
+          PositionedDirectional(
+            start: card.left,
             width: card.width,
             top: card.top + 12,
             child: Center(child: _elapsed(context)),
           ),
         if (hint != null)
-          Positioned(
-            left: card.left + AppSpaceTokens.s16,
+          PositionedDirectional(
+            start: card.left + AppSpaceTokens.s16,
             width: card.width - 2 * AppSpaceTokens.s16,
             bottom: size.height - card.bottom + AppSpaceTokens.s20,
             child: Center(child: _hint(context)),
           ),
         if (layout.landscape)
-          Positioned(
-            right: end,
+          PositionedDirectional(
+            end: end,
             top: layout.top,
             bottom: layout.bottom,
             child: Column(
@@ -442,9 +442,9 @@ class CameraChrome extends StatelessWidget {
             bottom: layout.bottom + CameraWindowLayout.shutterRow + 12,
             child: Center(child: _modes()),
           ),
-          Positioned(
-            left: edge,
-            right: end,
+          PositionedDirectional(
+            start: edge,
+            end: end,
             bottom: layout.bottom,
             height: CameraWindowLayout.shutterRow,
             child: Stack(

@@ -299,7 +299,7 @@ class HeightReadout extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: box.maxWidth),
               child: Row(
@@ -347,7 +347,7 @@ class HeightReadout extends StatelessWidget {
               if (cm == null)
                 Container(
                   height: 52,
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(color: colors.lineHairline),

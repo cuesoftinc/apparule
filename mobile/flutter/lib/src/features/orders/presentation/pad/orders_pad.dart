@@ -240,7 +240,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                 0,
               ),
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: AppSegmentedControl<OrderRole>(

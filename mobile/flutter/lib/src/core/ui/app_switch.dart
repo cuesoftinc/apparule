@@ -60,8 +60,8 @@ class AppSwitch extends StatelessWidget {
                     duration: duration,
                     curve: motion.standardEasing,
                     alignment: value
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
+                        ? AlignmentDirectional.centerEnd
+                        : AlignmentDirectional.centerStart,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: value ? colors.textOnAccent : colors.bgSurface,

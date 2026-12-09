@@ -76,13 +76,13 @@ class ReelCard extends StatelessWidget {
             ),
           )
         else ...<Widget>[
-          Positioned(
+          PositionedDirectional(
             top: AppSpaceTokens.s12,
-            right: AppSpaceTokens.s12,
+            end: AppSpaceTokens.s12,
             child: DurationChip(duration: duration),
           ),
-          Positioned(
-            right: AppSpaceTokens.s4,
+          PositionedDirectional(
+            end: AppSpaceTokens.s4,
             bottom: AppSpaceTokens.s4,
             child: SoundToggle(
               muted: state != ReelCardState.playing,
@@ -91,8 +91,8 @@ class ReelCard extends StatelessWidget {
           ),
         ],
         if (sponsored)
-          Positioned(
-            left: AppSpaceTokens.s12,
+          PositionedDirectional(
+            start: AppSpaceTokens.s12,
             bottom: 0,
             child: SponsoredChip(onPressed: onSponsored),
           ),

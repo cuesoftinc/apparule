@@ -444,7 +444,9 @@ class _DiscoverSkeleton extends StatelessWidget {
                 children: <Widget>[
                   for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
                     const Padding(
-                      padding: EdgeInsets.only(right: AppSpaceTokens.s8),
+                      padding: EdgeInsetsDirectional.only(
+                        end: AppSpaceTokens.s8,
+                      ),
                       child: LiveTileSkeleton(),
                     ),
                 ],

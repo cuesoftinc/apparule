@@ -90,7 +90,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       list: list,
       detail: ListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
+        padding: const EdgeInsetsDirectional.fromSTEB(
           AppSpaceTokens.s24,
           AppSpaceTokens.s8,
           AppSpaceTokens.s16,
@@ -202,7 +202,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
               key: ValueKey<String>(_receiptKey(open)),
               padding: appScrollPadding(
                 context,
-                const EdgeInsets.fromLTRB(
+                const EdgeInsetsDirectional.fromSTEB(
                   AppSpaceTokens.s24,
                   AppSpaceTokens.s8,
                   AppSpaceTokens.s16,

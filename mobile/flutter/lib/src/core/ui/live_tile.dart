@@ -82,8 +82,8 @@ class LiveTile extends StatelessWidget {
                 height: 120,
                 child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
               ),
-              Positioned(
-                left: AppSpaceTokens.s8,
+              PositionedDirectional(
+                start: AppSpaceTokens.s8,
                 top: AppSpaceTokens.s8,
                 child: switch (kind) {
                   LiveTileKind.live => const LiveBadge(),
@@ -119,13 +119,13 @@ class LiveTile extends StatelessWidget {
                 },
               ),
               if (kind != LiveTileKind.upcoming)
-                Positioned(
-                  right: AppSpaceTokens.s8,
+                PositionedDirectional(
+                  end: AppSpaceTokens.s8,
                   top: AppSpaceTokens.s8,
                   child: ViewerCountChip(count: meta),
                 ),
-              Positioned(
-                left: 10,
+              PositionedDirectional(
+                start: 10,
                 bottom: 10,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

@@ -704,9 +704,9 @@ class _MediaTile extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
+          PositionedDirectional(
             top: 0,
-            right: 0,
+            end: 0,
             child: AppPressable(
               onPressed: onRemove,
               semanticLabel: removeLabel,

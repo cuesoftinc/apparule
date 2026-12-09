@@ -269,12 +269,12 @@ class _InviteRow extends StatelessWidget {
         ),
         if (onWithdraw != null)
           Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpaceTokens.s16,
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s16,
               bottom: AppSpaceTokens.s8,
             ),
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Button(
                 label: l10n.inviteWithdraw,
                 kind: ButtonKind.quietDanger,

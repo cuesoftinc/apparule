@@ -345,7 +345,7 @@ class _StepperHeader extends StatelessWidget {
           child: ColoredBox(
             color: colors.border,
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               // MI-10: the fill animates to the new fraction (300ms ease).
               child: AnimatedFractionallySizedBox(
                 duration: motion.slow,

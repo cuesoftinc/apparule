@@ -93,7 +93,7 @@ class PaymentBox extends StatelessWidget {
               children: <Widget>[
                 if (shape.icon != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Icon(shape.icon, size: 18, color: iconColor),
                   ),
                 Expanded(
@@ -175,7 +175,7 @@ class PaymentBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 8),
+                  padding: const EdgeInsetsDirectional.only(top: 2, end: 8),
                   child: Icon(
                     LucideIcons.info,
                     size: 16,

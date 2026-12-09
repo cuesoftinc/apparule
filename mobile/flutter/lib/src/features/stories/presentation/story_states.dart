@@ -241,18 +241,18 @@ class StoryLoadingView extends StatelessWidget {
           top: m.progressTop,
           child: const StoryProgressBar(count: 5, current: 2),
         ),
-        Positioned(
-          left: 16,
+        PositionedDirectional(
+          start: 16,
           top: m.headerTop + 2,
           child: const Skeleton.block(width: 44, height: 44, round: true),
         ),
-        Positioned(
-          left: 68,
+        PositionedDirectional(
+          start: 68,
           top: m.headerTop + 8,
           child: const Skeleton.block(width: 120, height: 12),
         ),
-        Positioned(
-          left: 68,
+        PositionedDirectional(
+          start: 68,
           top: m.headerTop + 26,
           child: const Skeleton.block(width: 80, height: 12),
         ),
@@ -333,8 +333,8 @@ class StoryProblemView extends StatelessWidget {
             child: const StoryProgressBar(count: 5, current: 2),
           ),
         if (!gone && onClose != null)
-          Positioned(
-            right: 8,
+          PositionedDirectional(
+            end: 8,
             top: m.card != null ? 18 : m.headerTop + 4,
             child: MediaAction(
               kind: MediaActionKind.close,

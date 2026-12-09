@@ -65,7 +65,7 @@ class SpendBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(3),
             ),
             child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               widthFactor: fraction.clamp(0, 1),
               child: ColoredBox(color: fill),
             ),

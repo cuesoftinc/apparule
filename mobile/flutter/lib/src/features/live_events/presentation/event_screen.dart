@@ -192,7 +192,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     };
     final answer = status == EventStatus.upcoming && !event.isHost
         ? Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: RsvpControl(
               value: rsvpToControl(rsvp),
               onChanged: (v) => unawaited(_answer(event, rsvpFromControl(v))),

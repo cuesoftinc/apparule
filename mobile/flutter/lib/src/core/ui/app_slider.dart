@@ -126,7 +126,7 @@ class _AppSliderState extends State<AppSlider> {
                   child: SizedBox(
                     height: 44,
                     child: Stack(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       children: <Widget>[
                         Positioned(
                           left: 12,
@@ -139,8 +139,8 @@ class _AppSliderState extends State<AppSlider> {
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: 12,
+                        PositionedDirectional(
+                          start: 12,
                           width: width * fraction,
                           child: Container(
                             height: 4,
@@ -150,8 +150,8 @@ class _AppSliderState extends State<AppSlider> {
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: width * fraction,
+                        PositionedDirectional(
+                          start: width * fraction,
                           child: Container(
                             width: 24,
                             height: 24,

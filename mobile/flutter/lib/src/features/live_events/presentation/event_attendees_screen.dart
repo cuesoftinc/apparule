@@ -168,7 +168,9 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
               children: <Widget>[
                 Expanded(child: chips),
                 Padding(
-                  padding: const EdgeInsets.only(right: AppSpaceTokens.s16),
+                  padding: const EdgeInsetsDirectional.only(
+                    end: AppSpaceTokens.s16,
+                  ),
                   child: SizedBox(width: searchWidth, child: search),
                 ),
               ],

@@ -218,9 +218,9 @@ class _YourBodyStageState extends State<YourBodyStage> {
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
           if (_liveLoaded)
-            Positioned(
+            PositionedDirectional(
               top: AppSpaceTokens.s8,
-              right: AppSpaceTokens.s8,
+              end: AppSpaceTokens.s8,
               child: AppChip(
                 label: l10n.yourBodyResetView,
                 onPressed: _resetView,
@@ -234,8 +234,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
   Widget _thumb(BuildContext context, BodyViewAngle angle, Offset origin) {
     final radii = Theme.of(context).extension<AppRadii>()!;
     final label = _label(context, angle);
-    return Positioned(
-      left: origin.dx,
+    return PositionedDirectional(
+      start: origin.dx,
       top: origin.dy,
       child: AppPressable(
         onPressed: () => _select(angle),
@@ -304,16 +304,16 @@ class _YourBodyStageState extends State<YourBodyStage> {
           for (var i = 0; i < spec.leaders.length; i++)
             Positioned.fill(child: AppLeader(points: spec.leaders[i])),
           for (var i = 0; i < readouts.length; i++)
-            Positioned(
-              left: spec.statOrigins[i].dx,
+            PositionedDirectional(
+              start: spec.statOrigins[i].dx,
               top: spec.statOrigins[i].dy,
               child: AppStat(
                 label: _regionLabel(context, readouts[i].region),
                 value: formatCm(readouts[i].cm),
               ),
             ),
-          Positioned(
-            left: spec.tagLeft,
+          PositionedDirectional(
+            start: spec.tagLeft,
             top: AppSpaceTokens.s12 + 1,
             child: AppBadge(
               label: l10n.yourBodyPreviewTag,
@@ -322,8 +322,8 @@ class _YourBodyStageState extends State<YourBodyStage> {
           ),
           for (var i = 0; i < others.length; i++)
             _thumb(context, others[i], spec.thumbOrigins[i]),
-          Positioned(
-            left: spec.switchOrigin.dx,
+          PositionedDirectional(
+            start: spec.switchOrigin.dx,
             top: spec.switchOrigin.dy,
             child: AppSegmentedControl<BodyViewAngle>(
               segments: <(BodyViewAngle, String)>[

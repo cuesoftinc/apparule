@@ -184,7 +184,7 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
               FitStageBlock(
                 alignment: context.windowClass.isCompact
                     ? Alignment.center
-                    : Alignment.centerLeft,
+                    : AlignmentDirectional.centerStart,
                 child: YourBodyStage(
                   key: ValueKey<int>(_viewerAttempt),
                   body: profile,
@@ -502,8 +502,8 @@ class _YourBodyBones extends StatelessWidget {
               ),
               child: Stack(
                 children: <Widget>[
-                  Positioned(
-                    left: platform.isIos ? 15 : 17,
+                  PositionedDirectional(
+                    start: platform.isIos ? 15 : 17,
                     top: platform.isIos ? 43 : 61,
                     child: FitBone(
                       width: platform.isIos ? 200 : 220,

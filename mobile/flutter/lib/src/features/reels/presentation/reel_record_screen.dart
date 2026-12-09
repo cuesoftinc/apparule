@@ -336,7 +336,8 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   /// status bar, [close] at the top left.
   Widget _takeover(StoryMetrics m, Widget message, {Widget? close}) => Stack(
     children: <Widget>[
-      if (close != null) Positioned(left: 8, top: m.top + 4, child: close),
+      if (close != null)
+        PositionedDirectional(start: 8, top: m.top + 4, child: close),
       Positioned(
         left: 0,
         right: 0,

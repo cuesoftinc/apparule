@@ -178,8 +178,8 @@ class _HeartBurstState extends State<HeartBurst>
     final motion = context.appMotion;
     final enter = motion.standardEasing;
     final leave = motion.exitEasing;
-    return Positioned(
-      left: widget.at.dx - widget.size / 2,
+    return PositionedDirectional(
+      start: widget.at.dx - widget.size / 2,
       top: widget.at.dy - widget.size / 2,
       width: widget.size,
       height: widget.size,

@@ -264,8 +264,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                     ),
                   if (_live && shown.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(
-                        right: 56,
+                      padding: const EdgeInsetsDirectional.only(
+                        end: 56,
                         bottom: AppSpaceTokens.s12,
                       ),
                       child: Text(
@@ -277,8 +277,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                     ),
                   if (shown.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(
-                        right: 56,
+                      padding: const EdgeInsetsDirectional.only(
+                        end: 56,
                         bottom: AppSpaceTokens.s12,
                       ),
                       child: Column(
@@ -321,8 +321,8 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
             ),
           ),
           if (_live)
-            Positioned(
-              right: AppSpaceTokens.s16,
+            PositionedDirectional(
+              end: AppSpaceTokens.s16,
               bottom: 150,
               child: Column(
                 spacing: AppSpaceTokens.s8,
@@ -333,9 +333,9 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
               ),
             ),
           for (final f in _floating)
-            Positioned(
+            PositionedDirectional(
               key: ValueKey<int>(f.id),
-              right: AppSpaceTokens.s16,
+              end: AppSpaceTokens.s16,
               bottom: 150 + (f.id % 3) * 52.0,
               child: IgnorePointer(
                 child: LiveReaction(kind: f.kind, floating: true),

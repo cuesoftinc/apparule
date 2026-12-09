@@ -277,7 +277,7 @@ class _WideRows extends StatelessWidget {
           ),
           children: <Widget>[
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AdaptiveMetrics.readableWidth,

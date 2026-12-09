@@ -137,7 +137,7 @@ class _RailHost extends ConsumerWidget {
       },
     );
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child: Material(
         type: MaterialType.transparency,
         child: spec.immersive

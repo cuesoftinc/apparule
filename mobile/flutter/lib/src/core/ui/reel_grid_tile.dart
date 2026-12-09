@@ -79,8 +79,8 @@ class ReelGridTile extends StatelessWidget {
           children: <Widget>[
             AppPhoto(image: image),
             if (kind == ReelGridKind.reel && views != null)
-              Positioned(
-                left: AppSpaceTokens.s6,
+              PositionedDirectional(
+                start: AppSpaceTokens.s6,
                 bottom: AppSpaceTokens.s6,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -97,9 +97,9 @@ class ReelGridTile extends StatelessWidget {
                 ),
               ),
             if (reposted)
-              Positioned(
+              PositionedDirectional(
                 top: AppSpaceTokens.s6,
-                right: AppSpaceTokens.s6,
+                end: AppSpaceTokens.s6,
                 child: Icon(
                   AppIcons.repost,
                   size: 16,

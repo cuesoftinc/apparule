@@ -102,8 +102,8 @@ class CoverPicker extends StatelessWidget {
                         children: <Widget>[
                           AppPhoto(image: frames[i]),
                           if (i == selected)
-                            Positioned(
-                              right: 4,
+                            PositionedDirectional(
+                              end: 4,
                               bottom: 4,
                               child: Container(
                                 width: 20,

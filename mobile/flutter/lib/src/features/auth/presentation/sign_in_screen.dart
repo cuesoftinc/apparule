@@ -248,8 +248,8 @@ class _Hero extends StatelessWidget {
       fit: StackFit.expand,
       children: <Widget>[
         AuthHeroPhoto(label: label),
-        Positioned(
-          left: inset,
+        PositionedDirectional(
+          start: inset,
           bottom: inset,
           child: AppMediaPill(label: pill, icon: AppIcons.check),
         ),

@@ -114,9 +114,9 @@ class AttachedLookCard extends StatelessWidget {
         child: Stack(
           children: <Widget>[
             SharedLookMessageCard(postId: postId),
-            Positioned(
+            PositionedDirectional(
               top: AppSpaceTokens.s8,
-              right: AppSpaceTokens.s8,
+              end: AppSpaceTokens.s8,
               child: AppTapArea(
                 onPressed: onRemove,
                 radius: BorderRadius.circular(context.appRadii.full),

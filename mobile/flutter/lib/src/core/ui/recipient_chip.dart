@@ -34,7 +34,7 @@ class RecipientChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsets.only(left: 4, right: 8),
+            padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
             decoration: BoxDecoration(
               color: colors.accentTint,
               borderRadius: radius,

@@ -253,7 +253,10 @@ class _ChatThreadViewState extends State<ChatThreadView> {
             horizontal: AppSpaceTokens.s16 + 32,
             vertical: AppSpaceTokens.s4,
           ),
-          child: Align(alignment: Alignment.centerLeft, child: TypingBubble()),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TypingBubble(),
+          ),
         ),
       );
     }

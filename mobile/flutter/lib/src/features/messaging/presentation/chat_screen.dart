@@ -336,9 +336,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   height: 60,
                   radius: context.appRadii.md,
                 ),
-                Positioned(
+                PositionedDirectional(
                   top: -6,
-                  right: -6,
+                  end: -6,
                   child: AppIconButton(
                     icon: AppIcons.close,
                     size: AppIconButtonSize.s,
@@ -352,7 +352,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         ),
       if (replying != null)
         Container(
-          padding: const EdgeInsets.fromLTRB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpaceTokens.s16,
             AppSpaceTokens.s8,
             AppSpaceTokens.s8,

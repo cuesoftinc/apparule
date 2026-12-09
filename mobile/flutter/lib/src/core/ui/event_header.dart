@@ -109,12 +109,12 @@ class EventCover extends StatelessWidget {
         else
           FocusPhoto(image: cover),
         if (onBack != null)
-          Positioned(
-            left: AppSpaceTokens.s8,
+          PositionedDirectional(
+            start: AppSpaceTokens.s8,
             top: 0,
             bottom: 0,
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Semantics(
                 button: true,
                 label: backLabel,
@@ -136,12 +136,12 @@ class EventCover extends StatelessWidget {
             ),
           ),
         if (onMore != null)
-          Positioned(
-            right: AppSpaceTokens.s8,
+          PositionedDirectional(
+            end: AppSpaceTokens.s8,
             top: 0,
             bottom: 0,
             child: Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: AppTapArea(
                 onPressed: onMore,
                 radius: BorderRadius.circular(context.appRadii.full),

@@ -61,7 +61,9 @@ class _SearchFieldState extends State<SearchField> {
               opacity: widget.enabled ? 1 : 0.4,
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 decoration: BoxDecoration(
                   color: _hovered ? colors.bgSurface : colors.bgRaised,
                   borderRadius: radius,

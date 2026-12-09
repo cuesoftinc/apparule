@@ -479,7 +479,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
           if (_open)
             for (final m in session.measurements)
               Padding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: const EdgeInsetsDirectional.fromSTEB(
                   kPadInset + 36,
                   AppSpaceTokens.s4,
                   kPadInset,

@@ -69,7 +69,7 @@ class NotificationRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
           child: Stack(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             children: <Widget>[
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -117,7 +117,9 @@ class NotificationRow extends StatelessWidget {
               ),
               if (unread)
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpaceTokens.s4),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s4,
+                  ),
                   child: Container(
                     width: 8,
                     height: 8,

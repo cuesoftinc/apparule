@@ -116,9 +116,9 @@ class AppHeader extends StatelessWidget {
       child: SizedBox(
         height: 56,
         child: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpaceTokens.s4,
-            right: AppSpaceTokens.s8,
+          padding: const EdgeInsetsDirectional.only(
+            start: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s8,
           ),
           child: Row(
             spacing: AppSpaceTokens.s4,
@@ -134,7 +134,10 @@ class AppHeader extends StatelessWidget {
               else
                 const SizedBox(width: AppSpaceTokens.s8),
               Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: center),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: center,
+                ),
               ),
               ?trailing,
             ],
@@ -187,20 +190,26 @@ class AppHeader extends StatelessWidget {
       return SizedBox(
         height: 56,
         child: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpaceTokens.s4,
-            right: AppSpaceTokens.s8,
+          padding: const EdgeInsetsDirectional.only(
+            start: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s8,
           ),
           child: Row(
             spacing: AppSpaceTokens.s4,
             children: <Widget>[
               SizedBox(width: 44, child: lead),
               Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: mid),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: mid,
+                ),
               ),
               SizedBox(
                 width: 44,
-                child: Align(alignment: Alignment.centerRight, child: trailing),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
               ),
             ],
           ),
@@ -222,7 +231,10 @@ class AppHeader extends StatelessWidget {
           Expanded(child: Center(child: mid)),
           SizedBox(
             width: sideSlot,
-            child: Align(alignment: Alignment.centerRight, child: trailing),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
           ),
         ],
       ),
@@ -311,7 +323,10 @@ extension on AppHeader {
           width: slot,
           height: slotHeight,
           child: ClipRect(
-            child: Align(alignment: Alignment.centerLeft, child: back),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: back,
+            ),
           ),
         ),
         Expanded(child: titleText),
@@ -319,7 +334,10 @@ extension on AppHeader {
           width: slot,
           height: slotHeight,
           child: ClipRect(
-            child: Align(alignment: Alignment.centerRight, child: trailing),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
           ),
         ),
       ],
@@ -467,16 +485,16 @@ class ChatHeaderIdentity extends StatelessWidget {
                 height: 36,
                 child: Stack(
                   children: <Widget>[
-                    Positioned(
-                      left: 0,
+                    PositionedDirectional(
+                      start: 0,
                       child: Avatar(
                         name: name,
                         size: AvatarSize.s32,
                         image: image,
                       ),
                     ),
-                    Positioned(
-                      right: 0,
+                    PositionedDirectional(
+                      end: 0,
                       bottom: 0,
                       child: Avatar(
                         name: name,

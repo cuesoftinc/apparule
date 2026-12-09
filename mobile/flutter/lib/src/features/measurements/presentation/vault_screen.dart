@@ -308,7 +308,7 @@ class VaultSkeleton extends StatelessWidget {
             AppSpaceTokens.s4,
           ),
           child: Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Skeleton.block(width: 101, height: 44, round: true),
           ),
         ),

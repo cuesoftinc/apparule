@@ -52,7 +52,7 @@ class StoryReplyBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpaceTokens.s16,
               ),
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(context.appRadii.full),
                 border: Border.all(

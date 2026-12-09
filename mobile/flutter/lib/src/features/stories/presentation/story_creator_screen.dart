@@ -428,8 +428,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               if (story != null) return _captureCard(context, message: message);
               return Stack(
                 children: <Widget>[
-                  Positioned(
-                    left: 8,
+                  PositionedDirectional(
+                    start: 8,
                     top: m.top + 4,
                     child: _CloseDisc(
                       onPressed: _close,
@@ -725,8 +725,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: layout.margin - CameraWindowLayout.glyphInset,
+                  PositionedDirectional(
+                    start: layout.margin - CameraWindowLayout.glyphInset,
                     top: layout.top,
                     child: _CloseDisc(
                       onPressed: _backToCapture,
@@ -739,8 +739,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             if (_photoFailed) {
               return Stack(
                 children: <Widget>[
-                  Positioned(
-                    left: 8,
+                  PositionedDirectional(
+                    start: 8,
                     top: m.top + 2,
                     child: _CloseDisc(
                       onPressed: _backToCapture,
@@ -815,16 +815,16 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   height: 320,
                   child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
                 ),
-                Positioned(
-                  left: 8,
+                PositionedDirectional(
+                  start: 8,
                   top: top + 2,
                   child: _CloseDisc(
                     onPressed: _backToCapture,
                     label: l10n.storyCloseLabel,
                   ),
                 ),
-                Positioned(
-                  right: 12,
+                PositionedDirectional(
+                  end: 12,
                   top: top + 8,
                   child: Column(
                     spacing: 28,
@@ -892,16 +892,16 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                               )),
                 ),
                 if (_lookLabel != null)
-                  Positioned(
-                    left: 16,
+                  PositionedDirectional(
+                    start: 16,
                     bottom: 132 + bump + (lift > 0 ? lift : 0),
                     child: LookTagChip(
                       label: _lookLabel!,
                       onPressed: () => unawaited(_pickLook()),
                     ),
                   ),
-                Positioned(
-                  left: 16,
+                PositionedDirectional(
+                  start: 16,
                   bottom: (m.ios ? 68 : 60) + bump,
                   child: _AudienceChip(
                     label: !everyone || _audience == StoryAudience.followers
@@ -917,8 +917,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                         : null,
                   ),
                 ),
-                Positioned(
-                  right: 28,
+                PositionedDirectional(
+                  end: 28,
                   bottom: (m.ios ? 76 : 68) + bump,
                   child: _NextDisc(
                     label: l10n.storyPostLabel,
@@ -1074,8 +1074,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                                       )),
                         ),
                         if (_lookLabel != null)
-                          Positioned(
-                            left: 16,
+                          PositionedDirectional(
+                            start: 16,
                             bottom: 40 + (lift > 0 ? lift : 0),
                             child: LookTagChip(
                               label: _lookLabel!,
@@ -1090,8 +1090,8 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 // the controls sit inside the card, the close and tools at
                 // its top left and the audience and Next along its foot,
                 // never at the far window edges.
-                Positioned(
-                  left: layout.landscape
+                PositionedDirectional(
+                  start: layout.landscape
                       ? layout.card.left + AppSpaceTokens.s8
                       : layout.margin - CameraWindowLayout.glyphInset,
                   top: layout.landscape ? layout.card.top + top : layout.top,
@@ -1107,9 +1107,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   ),
                 ),
                 if (layout.landscape)
-                  Positioned(
-                    left: layout.card.left + AppSpaceTokens.s16,
-                    right:
+                  PositionedDirectional(
+                    start: layout.card.left + AppSpaceTokens.s16,
+                    end:
                         layout.window.width -
                         layout.card.right +
                         AppSpaceTokens.s16,

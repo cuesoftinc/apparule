@@ -91,7 +91,7 @@ class _AppBannerState extends State<AppBanner> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(top: 2, right: 12),
+              padding: const EdgeInsetsDirectional.only(top: 2, end: 12),
               child: Icon(icon, size: 20, color: hue),
             ),
             Expanded(
@@ -102,7 +102,7 @@ class _AppBannerState extends State<AppBanner> {
             ),
             if (widget.actionLabel != null)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(start: 12),
                 child: GestureDetector(
                   onTap: widget.onAction,
                   child: Text(
@@ -116,7 +116,7 @@ class _AppBannerState extends State<AppBanner> {
               ),
             if (widget.dismissable)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(start: 12),
                 child: Semantics(
                   // Own node — assistive tech activates it separately
                   // from the banner copy (named-control canon).

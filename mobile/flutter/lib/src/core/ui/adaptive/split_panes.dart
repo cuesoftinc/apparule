@@ -43,9 +43,9 @@ class SplitPanes extends StatelessWidget {
     return ColoredBox(
       color: ground ?? colors.bgSurface,
       child: Padding(
-        padding: EdgeInsets.only(
-          left: leftInset(context, platform: platform),
-          right: AdaptiveMetrics.splitEndGap,
+        padding: EdgeInsetsDirectional.only(
+          start: leftInset(context, platform: platform),
+          end: AdaptiveMetrics.splitEndGap,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {

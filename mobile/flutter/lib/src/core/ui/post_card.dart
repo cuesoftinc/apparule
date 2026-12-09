@@ -258,7 +258,7 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.only(left: 6, top: 4),
+              padding: const EdgeInsetsDirectional.only(start: 6, top: 4),
               child: ActionRow(
                 liked: widget.liked,
                 saved: widget.saved,

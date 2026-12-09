@@ -111,8 +111,8 @@ class AppSideRail extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           for (final (index, item) in items.indexed)
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: index * AdaptiveMetrics.railPitch,
               child: _RailItem(rail: this, item: item),
             ),
@@ -182,7 +182,9 @@ class _IosRail extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: const EdgeInsets.only(left: AdaptiveMetrics.railInset),
+      padding: const EdgeInsetsDirectional.only(
+        start: AdaptiveMetrics.railInset,
+      ),
       child: pill,
     );
   }
@@ -286,8 +288,8 @@ class _RailItem extends StatelessWidget {
                 child: glyph,
               ),
               if (dot)
-                Positioned(
-                  left: 35,
+                PositionedDirectional(
+                  start: 35,
                   top: 15,
                   child: ExcludeSemantics(
                     child: Container(
@@ -372,8 +374,8 @@ class _AndroidRailItem extends StatelessWidget {
                     child: glyph,
                   ),
                   if (dot)
-                    Positioned(
-                      right: 12,
+                    PositionedDirectional(
+                      end: 12,
                       top: -2,
                       child: ExcludeSemantics(
                         child: Container(

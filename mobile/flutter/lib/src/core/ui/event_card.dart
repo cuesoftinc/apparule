@@ -140,8 +140,8 @@ class EventCard extends StatelessWidget {
                         : FocusPhoto(image: cover),
                   ),
                 ),
-                Positioned(
-                  left: AppSpaceTokens.s12,
+                PositionedDirectional(
+                  start: AppSpaceTokens.s12,
                   top: AppSpaceTokens.s12,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -548,10 +548,10 @@ class AppSelectedPlate extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
-        Positioned(
-          left: -outset.left,
+        PositionedDirectional(
+          start: -outset.left,
           top: -outset.top,
-          right: -outset.right,
+          end: -outset.right,
           bottom: -outset.bottom,
           child: DecoratedBox(
             decoration: BoxDecoration(

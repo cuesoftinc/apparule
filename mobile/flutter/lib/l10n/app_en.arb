@@ -3740,7 +3740,7 @@
   "ticketTierDelete": "Delete Tier",
   "ticketTierLocked": "This tier has sold, so it cannot be changed or deleted.",
   "ticketTierInvalid": "Add a name and how many tickets. A price of zero makes the tier free.",
-  "ticketTierNoCurrency": "Your region's currency is not known yet. Try again in a moment.",
+  "ticketTierNoCurrency": "Your region’s currency is not known yet. Try again in a moment.",
   "ticketTierMeta": "{price} · {sold} of {quantity} sold",
   "@ticketTierMeta": {
     "placeholders": {"price": {"type": "String"}, "sold": {"type": "int"}, "quantity": {"type": "int"}}

@@ -79,16 +79,16 @@ class AdaptiveFrame extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            Positioned(
-              left: contentLeft,
+            PositionedDirectional(
+              start: contentLeft,
               top: 0,
               bottom: 0,
               width: contentWidth,
               child: MediaQuery(data: inner, child: child),
             ),
             rail,
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: 0,
               bottom: 0,
               width: dim && framed ? contentLeft : 0,

@@ -180,7 +180,10 @@ class LiveMediaPage extends StatelessWidget {
         SizedBox(
           width: AdaptiveMetrics.sidePaneWidth(window.width) + padding.left,
           child: Padding(
-            padding: EdgeInsets.only(top: padding.top, left: padding.left),
+            padding: EdgeInsetsDirectional.only(
+              top: padding.top,
+              start: padding.left,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -675,11 +678,12 @@ class LiveStage extends StatelessWidget {
     final rail = reactions;
     return Stack(
       children: <Widget>[
-        if (rail != null) Positioned(right: right, bottom: bottom, child: rail),
+        if (rail != null)
+          PositionedDirectional(end: right, bottom: bottom, child: rail),
         for (final f in floating)
-          Positioned(
+          PositionedDirectional(
             key: ValueKey<int>(f.id),
-            right: right,
+            end: right,
             bottom: bottom + (f.id % 3) * 52.0,
             child: IgnorePointer(child: f.child),
           ),
@@ -697,7 +701,7 @@ class LiveStage extends StatelessWidget {
     final note = banner;
     final pin = above;
     return Padding(
-      padding: EdgeInsets.fromLTRB(margin, gap, end, gap),
+      padding: EdgeInsetsDirectional.fromSTEB(margin, gap, end, gap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

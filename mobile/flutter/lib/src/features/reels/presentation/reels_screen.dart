@@ -486,9 +486,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       // The comments carry their own 16 sides, so their hearts meet the
       // page margin.
       return Padding(
-        padding: EdgeInsets.only(
-          left: start,
-          right: margin - AppSpaceTokens.s16,
+        padding: EdgeInsetsDirectional.only(
+          start: start,
+          end: margin - AppSpaceTokens.s16,
         ),
         child: Row(
           spacing: _playerGap,
@@ -522,7 +522,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
     if (current == null && !loading) {
       return Padding(
-        padding: EdgeInsets.only(left: start, right: margin),
+        padding: EdgeInsetsDirectional.only(start: start, end: margin),
         child: Center(child: player),
       );
     }
@@ -532,9 +532,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final windowLeft = (windowWidth - width) / 2;
     final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
     return Align(
-      alignment: fits ? Alignment.centerLeft : Alignment.center,
+      alignment: fits ? AlignmentDirectional.centerStart : Alignment.center,
       child: Padding(
-        padding: EdgeInsets.only(left: fits ? windowLeft - clear : 0),
+        padding: EdgeInsetsDirectional.only(
+          start: fits ? windowLeft - clear : 0,
+        ),
         child: player,
       ),
     );
@@ -803,9 +805,9 @@ class _ReelsLoading extends StatelessWidget {
           required Widget child,
           double? left,
           double? right,
-        }) => Positioned(
-          left: left,
-          right: right,
+        }) => PositionedDirectional(
+          start: left,
+          end: right,
           bottom: height - top - h,
           child: child,
         );

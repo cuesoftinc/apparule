@@ -304,9 +304,9 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   ),
                 ),
                 if (!_loaded) const BodyFigureSkeleton(),
-                Positioned(
+                PositionedDirectional(
                   top: AppSpaceTokens.s12,
-                  right: AppSpaceTokens.s14,
+                  end: AppSpaceTokens.s14,
                   child: AppBadge(
                     label: widget.previewLabel,
                     kind: AppBadgeKind.preview3d,

@@ -92,7 +92,7 @@ class StoryAdFrame extends StatelessWidget {
                   const Spacer(),
                   if (headline != null)
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Text(
                         headline!,
                         maxLines: 2,

@@ -205,8 +205,8 @@ class Avatar extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           photo,
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             bottom: 0,
             child: Semantics(
               // Own node — never merged into the name announcement.

@@ -254,7 +254,7 @@ class _EarningsBody extends ConsumerWidget {
                           detail: l10n.earningsNoAccount,
                         ),
                         Align(
-                          alignment: Alignment.centerRight,
+                          alignment: AlignmentDirectional.centerEnd,
                           child: Button(
                             label: l10n.earningsAddAccount,
                             kind: ButtonKind.ghost,

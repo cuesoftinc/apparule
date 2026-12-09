@@ -447,9 +447,9 @@ class _CameraStep extends StatelessWidget {
           ),
         ),
         if (dev != null)
-          Positioned(
+          PositionedDirectional(
             top: AppSpaceTokens.s4,
-            right: AppSpaceTokens.s4,
+            end: AppSpaceTokens.s4,
             child: dev,
           ),
       ],
@@ -563,10 +563,10 @@ class _CameraStep extends StatelessWidget {
               width: 128,
               height: 40,
               child: Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerEnd,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: timer,
                 ),
               ),
@@ -616,7 +616,7 @@ class _CameraStep extends StatelessWidget {
           height: 44,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: timer,
           ),
         ),
@@ -637,7 +637,7 @@ class _CameraStep extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
+                    padding: EdgeInsetsDirectional.fromSTEB(
                       margin,
                       AppSpaceTokens.s12,
                       0,
@@ -650,7 +650,7 @@ class _CameraStep extends StatelessWidget {
                   width: pane,
                   child: LayoutBuilder(
                     builder: (context, box) => SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
+                      padding: EdgeInsetsDirectional.fromSTEB(
                         AdaptiveMetrics.columnGap,
                         0,
                         margin,

@@ -123,7 +123,7 @@ class ManualMeasureRow extends StatelessWidget {
             // MI-13: the sparkline preview — prior sessions' values with
             // the entered value as the animated last point.
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: _PreviewSparkline(
                 history: history,
                 valueCm: valueCm!,
@@ -210,7 +210,7 @@ class _ValueFieldState extends State<_ValueField> {
     return Container(
       width: 144,
       height: 40,
-      padding: const EdgeInsets.only(left: 12, right: 4),
+      padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
       decoration: BoxDecoration(
         border: Border.all(color: colors.border),
         borderRadius: BorderRadius.circular(radii.card),

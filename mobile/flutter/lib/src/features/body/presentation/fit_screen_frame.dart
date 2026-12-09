@@ -82,7 +82,7 @@ class FitStageBlock extends StatelessWidget {
 
   /// Where a canvas narrower than the room sits; the iPad panes draw it at
   /// the left, 20 in.
-  final Alignment alignment;
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -200,7 +200,7 @@ class FitStateMessage extends StatelessWidget {
           ),
           const SizedBox(height: AppSpaceTokens.s16),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Button(label: ctaLabel, onPressed: onCta),
           ),
         ],

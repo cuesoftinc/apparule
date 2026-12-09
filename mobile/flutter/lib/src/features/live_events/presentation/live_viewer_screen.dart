@@ -412,8 +412,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
             ),
           ),
           if (!ended && !_loading)
-            Positioned(
-              right: AppSpaceTokens.s16,
+            PositionedDirectional(
+              end: AppSpaceTokens.s16,
               bottom: 150,
               child: Column(
                 spacing: AppSpaceTokens.s8,
@@ -424,9 +424,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
               ),
             ),
           for (final f in _floating)
-            Positioned(
+            PositionedDirectional(
               key: ValueKey<int>(f.id),
-              right: AppSpaceTokens.s16,
+              end: AppSpaceTokens.s16,
               bottom: 150 + (f.id % 3) * 52.0,
               child: IgnorePointer(
                 child: LiveReaction(kind: f.kind, floating: true),
@@ -548,13 +548,13 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   Widget _chatList(BuildContext context) {
     if (_loading) {
       return const Align(
-        alignment: Alignment.bottomLeft,
+        alignment: AlignmentDirectional.bottomStart,
         child: _ChatSkeleton(),
       );
     }
     if (_comments.isEmpty) {
       return Align(
-        alignment: Alignment.bottomLeft,
+        alignment: AlignmentDirectional.bottomStart,
         child: Text(
           context.l10n.liveViewerEmpty,
           style: context.appType.body.copyWith(
@@ -716,9 +716,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     }
     if (shown.isEmpty) {
       return Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Padding(
-          padding: const EdgeInsets.only(right: 72),
+          padding: const EdgeInsetsDirectional.only(end: 72),
           child: Text(
             l10n.liveViewerEmpty,
             style: context.appType.body.copyWith(
@@ -729,7 +729,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(right: 56),
+      padding: const EdgeInsetsDirectional.only(end: 56),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
@@ -826,7 +826,7 @@ class _LookChip extends ConsumerWidget {
     final look = ref.watch(lookProvider(postId)).value;
     if (look == null) return const SizedBox.shrink();
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child: Padding(
         padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
         child: LookTagChip(

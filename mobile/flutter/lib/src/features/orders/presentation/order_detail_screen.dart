@@ -266,7 +266,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: TypingBubble(),
                   ),
                 ),
@@ -887,7 +887,7 @@ class _Actions extends StatelessWidget {
           ),
         if (disputable)
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Button(
               label: l10n.orderSomethingWrong,
               kind: ButtonKind.ghost,
@@ -1049,7 +1049,7 @@ class _ComposerState extends State<_Composer> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpaceTokens.s20,
             AppSpaceTokens.s8,
             AppSpaceTokens.s12,
