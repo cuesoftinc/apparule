@@ -4,6 +4,8 @@ import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/data/models_repository_api.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/recording_dio.dart';
@@ -15,6 +17,26 @@ Map<String, Object?> person(String name) => <String, Object?>{
   'avatar_url': null,
   'is_designer': false,
 };
+
+class _RecordingUploader extends MediaUploader {
+  // ignore: use_super_parameters, the base field is private.
+  _RecordingUploader(Dio dio) : super(dio);
+
+  final List<String> kinds = <String>[];
+
+  @override
+  Future<String> upload(
+    UploadSource source, {
+    required String kind,
+    void Function(double fraction)? onProgress,
+    void Function()? onSafetyCheckStarting,
+    void Function()? onChecking,
+    ClipChoices? choices,
+  }) async {
+    kinds.add(kind);
+    return 'media-1';
+  }
+}
 
 void main() {
   test('a model profile parses sizes, portfolio and counts', () {
@@ -229,6 +251,41 @@ void main() {
         throwsA(isA<ModelTagError>()),
       );
     });
+
+    test(
+      'a portfolio picture from the device uploads as an event cover',
+      () async {
+        final recorder = RecordingDio(
+          (options, body) => jsonReply(201, <String, Object?>{
+            'id': 'p1',
+            'kind': 'walk',
+            'title': 'Gala',
+            'occurred_on': '2026-10-02',
+            'media_id': 'media-1',
+          }),
+        );
+        final uploader = _RecordingUploader(recorder.dio);
+        final repo = ModelsRepositoryApi(dio: recorder.dio, uploader: uploader);
+
+        await repo.addPortfolioItem(
+          kind: PortfolioKind.walk,
+          title: 'Gala',
+          occurredOn: DateTime(2026, 10, 2),
+          mediaUrl: '/data/user/0/photo.jpg',
+        );
+        await repo.addPortfolioItem(
+          kind: PortfolioKind.walk,
+          title: 'Seed',
+          occurredOn: DateTime(2026, 10, 2),
+          mediaUrl: '/social/looks/x.jpg',
+        );
+
+        expect(uploader.kinds, <String>['event_cover']);
+        expect(recorder.requests.first.body, contains('"media_id":"media-1"'));
+        expect(recorder.requests.last.body, isNot(contains('media_id')));
+        expect(recorder.requests.last.body, contains('/social/looks/x.jpg'));
+      },
+    );
 
     test('removing my tag deletes /model-tags/me', () async {
       final recorder = RecordingDio((options, body) => jsonReply(204, ''));

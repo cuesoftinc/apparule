@@ -18,6 +18,7 @@ import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/models/presentation/booking_sheet.dart';
 import 'package:apparule/src/features/models/presentation/model_tile.dart';
 import 'package:apparule/src/features/models/presentation/models_providers.dart';
+import 'package:apparule/src/features/models/presentation/portfolio_viewer.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -214,13 +215,26 @@ class _ProfileBody extends ConsumerWidget {
               : ModelTiles(
                   shrinkWrap: true,
                   tiles: <ModelTileData>[
-                    for (final item in profile.portfolio)
+                    for (final (index, item) in profile.portfolio.indexed)
                       ModelTileData(
                         title: item.title,
                         meta: item.kind == PortfolioKind.walk
                             ? l10n.modelPortfolioKindWalk
                             : l10n.modelPortfolioKindShoot,
                         imageUrl: item.mediaUrl,
+                        onPressed: () => unawaited(
+                          showPortfolioViewer(
+                            context,
+                            initial: index,
+                            pictures: <ViewerPicture>[
+                              for (final picture in profile.portfolio)
+                                ViewerPicture(
+                                  title: picture.title,
+                                  imageUrl: picture.mediaUrl,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                   ],
                 ),

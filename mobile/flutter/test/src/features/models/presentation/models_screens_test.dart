@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/ui/skeleton.dart' show SkeletonFill;
+import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
@@ -56,8 +56,7 @@ ModelsRepositoryFake _repo({
 
 /// Holds the discovery list until [gate] completes.
 class _GatedModels extends ModelsRepositoryFake {
-  _GatedModels(this.gate, {super.viewer = 'maisonadaora'})
-    : super(now: () => _today);
+  _GatedModels(this.gate) : super(viewer: 'maisonadaora', now: () => _today);
 
   final Completer<void> gate;
 

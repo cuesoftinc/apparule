@@ -89,7 +89,7 @@ class ModelsRepositoryApi implements ModelsRepository {
         !mediaUrl.startsWith('/social/') &&
         !mediaUrl.startsWith('/demo/');
     final mediaId = local
-        ? await _uploader.upload(UploadSource(mediaUrl), kind: 'post')
+        ? await _uploader.upload(UploadSource(mediaUrl), kind: 'event_cover')
         : null;
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/me/model-profile/portfolio',

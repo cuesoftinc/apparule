@@ -3740,5 +3740,6 @@
   "modelTagRemovedToast": "Tag removed",
   "modelPortfolioPicture": "Add a Picture",
   "modelPortfolioPictureChange": "Change Picture",
-  "modelTagsAdded": "Tagged"
+  "modelTagsAdded": "Tagged",
+  "modelViewerClose": "Close"
 }
