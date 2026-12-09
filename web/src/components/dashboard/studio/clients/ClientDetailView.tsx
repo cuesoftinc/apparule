@@ -6,6 +6,7 @@
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
 import { useMemo, useState } from "react";
+import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
@@ -50,6 +51,10 @@ import {
   sourceLabel,
 } from "./client-book-data";
 
+/** "in_progress" reads "In progress". */
+const orderStatus = (status: string) =>
+  status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
+
 const DATE = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -62,13 +67,18 @@ function Panel({
   title,
   children,
   actions,
+  className,
 }: {
   title: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-3">
+    <section
+      aria-label={title}
+      className={clsx("flex min-w-0 flex-col gap-3", className)}
+    >
       <SectionTitle actions={actions}>{title}</SectionTitle>
       {children}
     </section>
@@ -79,7 +89,9 @@ function SharingPanel({
   client,
   onAsk,
   onStop,
+  className,
 }: {
+  className?: string;
   client: ClientDetail;
   onAsk: () => void;
   onStop: () => void;
@@ -88,7 +100,7 @@ function SharingPanel({
   const active = share?.status === "active";
   const pending = share?.status === "pending";
   return (
-    <Panel title="Apparule Account">
+    <Panel title="Apparule Account" className={className}>
       <div
         data-testid="client-sharing"
         className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4"
@@ -447,10 +459,10 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
       />
       <PageBody className="px-4 pb-32 md:px-0">
         <div className="grid gap-x-9 gap-y-8 min-[900px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-8">
+          <div className="flex min-w-0 flex-col gap-8 max-[899px]:contents">
             <div
               data-testid="client-card"
-              className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4"
+              className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4 max-[899px]:order-1"
             >
               <div className="flex items-center gap-4">
                 <span
@@ -486,6 +498,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               </Button>
             </div>
             <SharingPanel
+              className="max-[899px]:order-4"
               client={detail}
               onAsk={() => setCard("share")}
               onStop={() =>
@@ -494,7 +507,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   .catch(fail("Couldn’t change the sharing"))
               }
             />
-            <Panel title="Orders">
+            <Panel title="Orders" className="max-[899px]:order-5">
               {detail.orders.length === 0 ? (
                 <p className="text-body text-text-2">
                   {detail.share?.status === "active"
@@ -514,7 +527,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                             {order.caption || order.order_number}
                           </span>
                           <span className="text-micro text-text-2">
-                            {order.order_number} · {order.status}
+                            {order.order_number} · {orderStatus(order.status)}
                           </span>
                         </span>
                         <ChevronRight
@@ -530,8 +543,9 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             </Panel>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-8">
+          <div className="flex min-w-0 flex-col gap-8 max-[899px]:contents">
             <Panel
+              className="max-[899px]:order-2"
               title="Measurements"
               actions={
                 <div role="group" aria-label="Unit" className="flex gap-1">
@@ -581,28 +595,28 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     ? "Take Measurements"
                     : "Measure Again"}
                 </DialogAction>
-                {swavesText ? (
-                  <>
-                    <Button
-                      kind="link"
-                      data-testid="client-copy-swaves"
-                      onClick={copyForSwaves}
-                    >
-                      Copy for Swaves
-                    </Button>
-                    <Button
-                      kind="link"
-                      data-testid="client-share"
-                      onClick={share}
-                    >
-                      Share Measurements
-                    </Button>
-                  </>
-                ) : null}
               </div>
+              {swavesText ? (
+                <div className="-ml-3 flex flex-wrap items-center gap-x-2">
+                  <Button
+                    kind="link"
+                    data-testid="client-copy-swaves"
+                    onClick={copyForSwaves}
+                  >
+                    Copy for Swaves
+                  </Button>
+                  <Button
+                    kind="link"
+                    data-testid="client-share"
+                    onClick={share}
+                  >
+                    Share Measurements
+                  </Button>
+                </div>
+              ) : null}
             </Panel>
 
-            <Panel title="History">
+            <Panel title="History" className="max-[899px]:order-3">
               {detail.sessions.length === 0 ? (
                 <p className="text-body text-text-2">
                   Nothing measured yet. Take measurements or ask the client to

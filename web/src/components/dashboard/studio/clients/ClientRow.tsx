@@ -45,6 +45,7 @@ export function ClientRow({ client }: { client: Client }) {
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-0.5 text-micro text-text-2">
+        <span>{measuredLine(client)}</span>
         <span className="flex items-center gap-2">
           {badge ? (
             <span
@@ -54,9 +55,8 @@ export function ClientRow({ client }: { client: Client }) {
               {badge}
             </span>
           ) : null}
-          <span>{measuredLine(client)}</span>
+          <span>{ordersLine(client.order_count)}</span>
         </span>
-        <span>{ordersLine(client.order_count)}</span>
       </span>
       <ChevronRight size={20} aria-hidden className="shrink-0 text-text-2" />
     </Link>

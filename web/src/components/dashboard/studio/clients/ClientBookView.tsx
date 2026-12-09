@@ -102,7 +102,7 @@ export function ClientBookView() {
         </div>
       </PageToolbar>
       {list.loading ? (
-        <PageBody>
+        <PageBody className="max-md:mt-2">
           <ClientRowsSkeleton />
         </PageBody>
       ) : list.error ? (
@@ -134,7 +134,7 @@ export function ClientBookView() {
           )}
         </PageState>
       ) : (
-        <PageBody>
+        <PageBody className="max-md:mt-2">
           <ul
             data-testid="client-list"
             aria-busy={list.refreshing || undefined}
