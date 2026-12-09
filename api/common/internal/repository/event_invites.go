@@ -15,7 +15,7 @@ type InviteRow struct {
 }
 
 const inviteCols = `i.id, i.event_id, i.state, i.message, i.invited_by, i.created_at, i.responded_at, i.invitee_account_id, i.designer_id,
-	a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false)`
+	a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false)`
 
 const inviteFrom = ` FROM event_invite i JOIN account a ON a.id = i.invitee_account_id JOIN designer_profile d ON d.id = i.designer_id`
 
@@ -77,7 +77,7 @@ func InvitesOfEvent(ctx context.Context, tx pgx.Tx, eventID string, offset, limi
 // MyInvites lists the caller's invites, newest first; state "" lists every state but withdrawn.
 func MyInvites(ctx context.Context, tx pgx.Tx, accountID, state string, offset, limit int) ([]model.MyEventInvite, error) {
 	rows, err := tx.Query(ctx, `SELECT i.id, i.state, i.message, i.created_at, e.id, e.title, e.starts_at, cm.object_key,
-			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, hd.id IS NOT NULL, coalesce(hd.verified, false)
+			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, (hd.id IS NOT NULL AND hd.kind = 'designer'), coalesce(hd.verified, false)
 		FROM event_invite i JOIN event e ON e.id = i.event_id LEFT JOIN media cm ON cm.id = e.cover_media_id
 		LEFT JOIN designer_profile hd ON hd.id = e.host_id LEFT JOIN account ha ON ha.id = coalesce(hd.account_id, e.organiser_id)
 		WHERE i.invitee_account_id = $1 AND (($2 <> '' AND i.state = $2) OR ($2 = '' AND i.state <> 'withdrawn'))

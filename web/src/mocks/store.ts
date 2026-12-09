@@ -4,6 +4,9 @@
 // HMR and shared by all route handlers.
 import type {
   Account,
+  CustomsItem,
+  ShippingParcel,
+  ShippingAddress,
   BankResolution,
   BlockedAccount,
   Comment,
@@ -36,7 +39,7 @@ import type {
   ThreadMessage,
   UserSummary,
 } from "@/models";
-import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
+import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
@@ -45,6 +48,19 @@ import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
 import { MockApiError } from "./http";
 import { modelTagsFor } from "./model-tags";
+import {
+  addressError,
+  defaultCustoms,
+  defaultParcel,
+  duties,
+  guessGarment,
+  nextEvent,
+  quoteRates,
+  validateAddress,
+  declaredTotal,
+  validateCustoms,
+  validateParcel,
+} from "./shipping";
 import {
   parentConsentAs,
   type ParentConsentFixture,
@@ -2020,6 +2036,7 @@ export class MockStore {
   ): CommissionRequest[] {
     const account = this.accountByUsername(username);
     const designer = this.designerByUsername(username);
+    // The list carries no shipping, as the API's does: the order's own read does.
     return deepClone(
       this.orders
         .filter((o) =>
@@ -2030,7 +2047,8 @@ export class MockStore {
         .sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-        ),
+        )
+        .map((o) => ({ ...o, shipping: undefined })),
     );
   }
 
@@ -2045,16 +2063,19 @@ export class MockStore {
     );
     // party-only; others get 404 (openapi.yaml)
     if (!order) throw new MockApiError("not_found", "Order not found", 404);
-    const out = deepClone(order);
+    const out = this.shippingView(order, username);
     const review = this.orderReviews.find((r) => r.order_id === order.id);
     out.reviewed = review !== undefined;
     out.review = review ? this.reviewOut(review, username) : null;
     const shipped = order.events.find((e) => e.kind === "shipped");
+    // The clock starts at the carrier's delivery when it reported one, else at shipping.
+    const arrived = order.shipping?.events.find(
+      (e) => e.status === "delivered",
+    );
+    const start = arrived?.occurred_at ?? shipped?.created_at;
     out.auto_release_at =
-      order.status === "shipped" && shipped
-        ? new Date(
-            new Date(shipped.created_at).getTime() + AUTO_RELEASE_MS,
-          ).toISOString()
+      order.status === "shipped" && start
+        ? new Date(new Date(start).getTime() + AUTO_RELEASE_MS).toISOString()
         : null;
     return out;
   }
@@ -2525,6 +2546,24 @@ export class MockStore {
   ): CommissionRequest {
     const order = this.orderAsDesigner(orderId, designerUsername);
     this.transition(order, status, "designer");
+    if (status === "shipped" && order.shipping?.selected) {
+      // The label is bought with the chosen rate; its tracking number is the order's.
+      const number = `MK${order.order_number.replace(/\D/g, "")}`;
+      order.shipping.carrier = "mock";
+      order.shipping.tracking_number = number;
+      order.shipping.label_url = `https://labels.apparule.invalid/${number}.pdf`;
+      // The carrier reweighs: a parcel packed heavier than the garment's estimate costs more.
+      const estimate = defaultParcel(
+        order.shipping.parcel.garment_type,
+      ).weight_g;
+      const paid = rateTotal(order.shipping.selected);
+      order.shipping.label_cents = Math.round(
+        (paid * Math.max(order.shipping.parcel.weight_g, estimate)) / estimate,
+      );
+      order.shipping.labelled_at = new Date().toISOString();
+      order.shipping.status = "label_created";
+      tracking = number;
+    }
     if (status === "shipped" && tracking) order.tracking = tracking;
     this.notify({
       account_id: order.customer.id,
@@ -2545,6 +2584,28 @@ export class MockStore {
     if (order.quote_cents === null) {
       throw new MockApiError("invalid_transition", "Order has no quote", 409);
     }
+    // Once shipping was quoted the shopper pays the quote plus the chosen rate.
+    let shippingCents = 0;
+    let insuranceCents = 0;
+    if (order.shipping) {
+      const rate = order.shipping.selected;
+      if (!rate) {
+        throw new MockApiError(
+          "shipping_required",
+          "Choose how your order ships before paying",
+          409,
+        );
+      }
+      if (new Date(rate.expires_at).getTime() <= Date.now()) {
+        throw new MockApiError(
+          "shipping_expired",
+          "That shipping price has expired; get new quotes",
+          409,
+        );
+      }
+      shippingCents = rateTotal(rate);
+      insuranceCents = rate.insurance_cents;
+    }
     this.transition(order, "paid", "customer");
     // charge.success lands directly in held (Paystack capture model)
     order.payment = {
@@ -2553,9 +2614,303 @@ export class MockStore {
       provider: "paystack",
       state: "held",
       currency: order.currency,
-      amount_cents: order.quote_cents,
-      platform_fee_cents: Math.round(order.quote_cents * 0.1), // 10% (A-1)
+      amount_cents: order.quote_cents + shippingCents,
+      // 10% of the goods (A-1): shipping pays the carrier
+      platform_fee_cents: Math.round(order.quote_cents * 0.1),
+      shipping_cents: shippingCents,
+      insurance_cents: insuranceCents,
     };
+    return this.shippingView(order, customerUsername);
+  }
+
+  shipFroms = new Map<string, ShippingAddress>();
+
+  getShipFrom(username: string): ShippingAddress | null {
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError("forbidden", "You can't do that", 403);
+    }
+    return this.shipFroms.get(username) ?? null;
+  }
+
+  setShipFrom(username: string, address: ShippingAddress): ShippingAddress {
+    if (!this.designerByUsername(username)) {
+      throw new MockApiError("forbidden", "You can't do that", 403);
+    }
+    const errors = validateAddress(address);
+    if (errors.length) {
+      throw addressError("The ship-from address needs fixing", errors);
+    }
+    this.shipFroms.set(username, deepClone(address));
+    return address;
+  }
+
+  /** What a viewer may see of an order's shipping: a shopper gets no label and only the pickup city. */
+  private shippingView(order: CommissionRequest, viewer: string) {
+    const out = deepClone(order);
+    if (out.shipping && out.customer.username === viewer) {
+      out.shipping.label_url = null;
+      delete out.shipping.label_cents;
+      delete out.shipping.labelled_at;
+      const f = out.shipping.ship_from;
+      out.shipping.ship_from = {
+        city: f.city,
+        state: f.state,
+        country: f.country,
+      };
+    }
+    return out;
+  }
+
+  orderFor(orderId: string, username: string): CommissionRequest {
+    return this.shippingView(this.order(orderId, username), username);
+  }
+
+  quoteShipping(orderId: string, customerUsername: string): CommissionRequest {
+    const order = this.orderAsCustomer(orderId, customerUsername);
+    if (order.status !== "quoted" || order.quote_cents === null) {
+      throw new MockApiError(
+        "invalid_transition",
+        "Shipping is quoted once the designer has priced the order",
+        409,
+      );
+    }
+    const from = this.shipFroms.get(order.designer.username);
+    if (!from) {
+      throw new MockApiError(
+        "ship_from_missing",
+        "The designer hasn't added a ship-from address yet",
+        409,
+      );
+    }
+    const to: ShippingAddress = {
+      name: order.delivery.recipient_name,
+      phone: order.delivery.phone,
+      line1: order.delivery.line1,
+      line2: order.delivery.line2,
+      city: order.delivery.city,
+      state: order.delivery.state,
+      postal_code: order.delivery.postal_code ?? "",
+      country: order.delivery.country,
+    };
+    const errors = validateAddress(to);
+    if (errors.length) {
+      throw addressError(
+        "Your delivery address needs fixing before shipping can be quoted",
+        errors,
+      );
+    }
+    const international = from.country !== to.country;
+    const garment = guessGarment(order.post.caption);
+    const parcel = order.shipping?.parcel ?? defaultParcel(garment);
+    const customsFor = international
+      ? order.shipping?.customs.length
+        ? order.shipping.customs
+        : defaultCustoms(
+            order.post.caption,
+            garment,
+            order.fabric ?? "",
+            from.country,
+            order.quote_cents,
+          )
+      : [];
+    // Every parcel is insured at its declared value, never above the order's price (R58).
+    const declared = declaredTotal(customsFor);
+    const insured =
+      international && declared !== null && declared < order.quote_cents
+        ? declared
+        : order.quote_cents;
+    order.shipping = {
+      ship_from: from,
+      ship_to: to,
+      parcel,
+      customs: customsFor,
+      international,
+      currency: order.currency,
+      rates: quoteRates(
+        from.country,
+        to.country,
+        parcel,
+        order.currency,
+        new Date(),
+        insured,
+      ),
+      selected: null,
+      ...(() => {
+        const d = duties(international, to.country, false);
+        return { duties_payer: d.payer, duties_note: d.note };
+      })(),
+      carrier: null,
+      tracking_number: null,
+      label_url: null,
+      status: "quoted",
+      events: [],
+    };
+    return this.shippingView(order, customerUsername);
+  }
+
+  selectShipping(
+    orderId: string,
+    customerUsername: string,
+    rateId: string,
+  ): CommissionRequest {
+    const order = this.orderAsCustomer(orderId, customerUsername);
+    const rate = order.shipping?.rates.find((r) => r.id === rateId);
+    if (order.status !== "quoted" || !order.shipping) {
+      throw new MockApiError(
+        "shipping_not_quoted",
+        "Ask for shipping quotes first",
+        409,
+      );
+    }
+    if (!rate) {
+      throw new MockApiError("validation_failed", "Unknown shipping rate", 422);
+    }
+    order.shipping.selected = rate;
+    order.shipping.status = "selected";
+    return this.shippingView(order, customerUsername);
+  }
+
+  updateDelivery(
+    orderId: string,
+    customerUsername: string,
+    delivery: CommissionRequest["delivery"],
+  ): CommissionRequest {
+    const order = this.orderAsCustomer(orderId, customerUsername);
+    const errors = validateAddress({
+      name: delivery.recipient_name,
+      phone: delivery.phone,
+      line1: delivery.line1,
+      city: delivery.city,
+      state: delivery.state,
+      postal_code: delivery.postal_code,
+      country: delivery.country,
+    });
+    if (errors.length) {
+      throw addressError("The delivery address needs fixing", errors);
+    }
+    if (order.status !== "requested" && order.status !== "quoted") {
+      throw new MockApiError(
+        "invalid_transition",
+        "The delivery address can't change after payment",
+        409,
+      );
+    }
+    order.delivery = deepClone(delivery);
+    order.shipping = null;
+    return this.shippingView(order, customerUsername);
+  }
+
+  /** Staff reporting: labels that cost other than the shipping paid (the mock carrier reweighs a parcel packed over its estimate). */
+  shippingVariance(username: string) {
+    if (!this.accountByUsername(username).is_staff) {
+      throw new MockApiError("forbidden", "Reporting is staff-only", 403);
+    }
+    const items = this.orders.flatMap((o) => {
+      const sh = o.shipping;
+      const paid = o.payment?.shipping_cents ?? 0;
+      if (!sh?.tracking_number || sh.label_cents === undefined) return [];
+      const variance = sh.label_cents - paid;
+      return variance === 0
+        ? []
+        : [
+            {
+              request_id: o.id,
+              order_number: o.order_number,
+              currency: o.currency,
+              paid_cents: paid,
+              label_cents: sh.label_cents,
+              variance_cents: variance,
+              at: sh.labelled_at ?? o.created_at,
+            },
+          ];
+    });
+    const totals: Record<string, number> = {};
+    for (const i of items) {
+      totals[i.currency] = (totals[i.currency] ?? 0) + i.variance_cents;
+    }
+    return { items, totals };
+  }
+
+  /** What a quote was priced for changed: the rates and the shopper's choice are dropped so they are quoted again. */
+  private requote(order: CommissionRequest): void {
+    if (order.status === "quoted" && order.shipping) {
+      order.shipping.rates = [];
+      order.shipping.selected = null;
+      order.shipping.status = "quoted";
+    }
+  }
+
+  /** The designer corrects the parcel estimate. */
+  setShippingParcel(
+    orderId: string,
+    designerUsername: string,
+    parcel: ShippingParcel,
+  ): CommissionRequest {
+    const order = this.orderAsDesigner(orderId, designerUsername);
+    const errors = validateParcel(parcel);
+    if (errors.length) {
+      throw addressError("The parcel needs fixing", errors, "parcel_invalid");
+    }
+    if (!order.shipping) {
+      throw new MockApiError(
+        "shipping_not_quoted",
+        "The shopper has not asked for shipping yet",
+        409,
+      );
+    }
+    this.requote(order);
+    order.shipping.parcel = deepClone(parcel);
+    return this.shippingView(order, designerUsername);
+  }
+
+  /** The designer confirms the customs declaration. */
+  setShippingCustoms(
+    orderId: string,
+    designerUsername: string,
+    items: CustomsItem[],
+  ): CommissionRequest {
+    const order = this.orderAsDesigner(orderId, designerUsername);
+    const checked = validateCustoms(items, order.quote_cents ?? 0);
+    if (checked.errors.length) {
+      throw addressError(
+        "The customs declaration needs fixing",
+        checked.errors,
+        "customs_invalid",
+      );
+    }
+    if (!order.shipping) {
+      throw new MockApiError(
+        "shipping_not_quoted",
+        "The shopper has not asked for shipping yet",
+        409,
+      );
+    }
+    this.requote(order);
+    order.shipping.customs = checked.items;
+    return this.shippingView(order, designerUsername);
+  }
+
+  /** Mock only: the carrier reports the next step of the parcel (a webhook, in the API). */
+  advanceTracking(orderId: string): CommissionRequest {
+    const order = this.orders.find((o) => o.id === orderId);
+    const sh = order?.shipping;
+    if (!order || !sh?.tracking_number) {
+      throw new MockApiError("not_found", "No parcel to track", 404);
+    }
+    const event = nextEvent(sh.events.length + 1, new Date());
+    if (!event) return deepClone(order);
+    sh.events.push(event);
+    sh.status = event.status;
+    this.notify({
+      account_id: order.customer.id,
+      kind: "status_change",
+      payload_ref: order.id,
+      text: `Order #${order.order_number}: ${event.description.toLowerCase()}`,
+      actor: { username: order.designer.username, avatar_url: null },
+      thumb_url: order.post.thumb_url,
+    });
+    // A delivery by the carrier starts the auto-release clock; the order stays
+    // shipped and the payment held until the shopper confirms or the clock runs out.
     return deepClone(order);
   }
 
@@ -2581,7 +2936,7 @@ export class MockStore {
       actor: { username: order.customer.username, avatar_url: null },
       thumb_url: order.post.thumb_url,
     });
-    return deepClone(order);
+    return this.shippingView(order, customerUsername);
   }
 
   dispute(

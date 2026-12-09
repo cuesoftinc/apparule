@@ -1,11 +1,12 @@
 {
- "lib/src/core/ui/camera_chrome.dart": 1,
- "lib/src/core/ui/capture_overlay.dart": 1,
- "lib/src/core/ui/guide_page.dart": 4,
- "lib/src/features/ads/presentation/ad_end_screen.dart": 2,
- "lib/src/features/ads/presentation/ads_create_screen.dart": 4,
- "lib/src/features/auth/data/native_apple_sign_in.dart": 1,
- "lib/src/features/live_events/data/live_repository_fake.dart": 1,
- "lib/src/features/measurements/presentation/photo_check_screen.dart": 13,
- "lib/src/features/tryon/data/try_on_repository_fake.dart": 1
+  "lib/src/core/ui/camera_chrome.dart": 1,
+  "lib/src/core/ui/capture_overlay.dart": 1,
+  "lib/src/core/ui/guide_page.dart": 4,
+  "lib/src/features/ads/presentation/ad_end_screen.dart": 2,
+  "lib/src/features/ads/presentation/ads_create_screen.dart": 4,
+  "lib/src/features/auth/data/native_apple_sign_in.dart": 1,
+  "lib/src/features/live_events/data/live_repository_fake.dart": 1,
+  "lib/src/features/measurements/presentation/photo_check_screen.dart": 13,
+  "lib/src/features/orders/data/order_repository_fake.dart": 12,
+  "lib/src/features/tryon/data/try_on_repository_fake.dart": 1
 }

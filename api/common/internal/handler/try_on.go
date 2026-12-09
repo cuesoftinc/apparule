@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -34,6 +37,117 @@ func (h *Handlers) SaveTryOnChoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.S.SaveTryOnChoice(r.Context(), principal(r), r.PathValue("id"), in.FabricID, in.ColourID)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// FitTryOn is POST /posts/{id}/try-on/fit: 200 with the fitted 3D body, or
+// 202 while it is still being made.
+func (h *Handlers) FitTryOn(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.FitTryOn(r.Context(), principal(r), r.PathValue("id"))
+	status := http.StatusOK
+	if out != nil && out.Status == "processing" {
+		status = http.StatusAccepted
+	}
+	h.respond(w, r, status, out, err)
+}
+
+// RenderTryOn is POST /posts/{id}/try-on/render: 200 with the caller's
+// picture once it is ready, or 202 while it is being made. The body is
+// optional: {fabric_id, colour_id}.
+func (h *Handlers) RenderTryOn(w http.ResponseWriter, r *http.Request) {
+	var in service.RenderInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "Body must be JSON for this endpoint", nil)
+		return
+	}
+	out, err := h.S.RenderTryOn(r.Context(), principal(r), r.PathValue("id"), in)
+	status := http.StatusOK
+	if out != nil && out.Status == "rendering" {
+		status = http.StatusAccepted
+	}
+	h.respond(w, r, status, out, err)
+}
+
+// DeleteTryOnRender is DELETE /posts/{id}/try-on/render: the caller's own
+// pictures of the post, rows and files.
+func (h *Handlers) DeleteTryOnRender(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DeleteTryOnRender(r.Context(), principal(r), r.PathValue("id")))
+}
+
+// RenderPortrait is POST /me/measure/portrait: 200 once the picture is
+// ready, 202 while it is being made.
+func (h *Handlers) RenderPortrait(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.RenderPortrait(r.Context(), principal(r))
+	status := http.StatusOK
+	if out != nil && out.Status == "rendering" {
+		status = http.StatusAccepted
+	}
+	h.respond(w, r, status, out, err)
+}
+
+// Portrait is GET /me/measure/portrait: the latest portrait or null.
+func (h *Handlers) Portrait(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.Portrait(r.Context(), principal(r))
+	if err == nil && out == nil {
+		writeJSON(w, http.StatusOK, nil)
+		return
+	}
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// DeletePortrait is DELETE /me/measure/portrait.
+func (h *Handlers) DeletePortrait(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DeletePortrait(r.Context(), principal(r)))
+}
+
+// TryOnConsent is GET /me/try-on-consent.
+func (h *Handlers) TryOnConsent(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.TryOnConsent(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// SetTryOnConsent is PUT /me/try-on-consent: {try_on_photo_consent: bool}.
+func (h *Handlers) SetTryOnConsent(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		TryOnPhotoConsent *bool `json:"try_on_photo_consent"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.TryOnPhotoConsent == nil {
+		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "try_on_photo_consent is true or false", nil)
+		return
+	}
+	out, err := h.S.SetTryOnConsent(r.Context(), principal(r), *in.TryOnPhotoConsent)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// AttachGarment3D is POST /posts/{id}/garment-3d: the post's designer makes
+// a ready sketch the post's 3D garment.
+func (h *Handlers) AttachGarment3D(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		SketchID string `json:"sketch_id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.AttachGarment3D(r.Context(), principal(r), r.PathValue("id"), in.SketchID)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// CreateGarmentSketch is POST /designer/garment-sketches.
+func (h *Handlers) CreateGarmentSketch(w http.ResponseWriter, r *http.Request) {
+	var in service.SketchInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.CreateGarmentSketch(r.Context(), principal(r), in)
+	h.respond(w, r, http.StatusCreated, out, err)
+}
+
+// GarmentSketches is GET /designer/garment-sketches.
+func (h *Handlers) GarmentSketches(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.GarmentSketches(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

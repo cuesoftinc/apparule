@@ -26,7 +26,10 @@ type OrderRow struct {
 	// The designer's Connect account and the country of their profile, which picks the payout route.
 	StripeAccountID *string
 	StripeState     string
-	DesignerCountry string
+	// PaymentUpdatedAt is when the checkout was last started; PaymentAbandoned says the provider reported it failed or expired.
+	PaymentUpdatedAt *time.Time
+	PaymentAbandoned bool
+	DesignerCountry  string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
 }
@@ -39,7 +42,8 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
 	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
-	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id)`
+	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id),
+	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -57,6 +61,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	var payID, payProvider, payState, payCurrency *string
 	var payAmount, payFee, payRefunded *int64
 	var payChargeback *string
+	var payShipping, payInsurance int64
 	err := r.Scan(&o.ID, &o.OrderNumber, &postID, &o.Post.Caption, &o.PostThumbKey,
 		&o.Customer.ID, &o.Customer.Username, &o.Customer.AvatarURL,
 		&o.Designer.ID, &o.DesignerAccountID, &o.Designer.Username, &o.Designer.AvatarURL,
@@ -65,7 +70,8 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
 		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
-		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed)
+		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed,
+		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -81,7 +87,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	}
 	if payID != nil {
 		o.Payment = &model.Payment{ID: *payID, RequestID: o.ID, Provider: *payProvider, State: *payState,
-			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee}
+			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee, ShippingCents: payShipping, InsuranceCents: payInsurance}
 		if payRefunded != nil {
 			o.Payment.RefundedCents = *payRefunded
 		}
@@ -189,7 +195,7 @@ type NewOrder struct {
 func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, designerCountry string, err error) {
 	err = tx.QueryRow(ctx, `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1`, postID).Scan(&postCurrency, &designerCountry)
+		WHERE p.id = $1 AND d.kind = 'designer'`, postID).Scan(&postCurrency, &designerCountry)
 	return strings.TrimSpace(postCurrency), designerCountry, translate(err)
 }
 

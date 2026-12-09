@@ -6,8 +6,10 @@
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { BodyView } from "./bodyScene";
+import type { GarmentLook } from "./garmentLook";
 
 export type { BodyView } from "./bodyScene";
+export type { GarmentLook } from "./garmentLook";
 
 export interface BodyViewerProps {
   /** URL of the .glb exported by api/segmentation/body3d. */
@@ -24,6 +26,8 @@ export interface BodyViewerProps {
   /** False hides the view chips and leaves one Reset View button over the stage. */
   controls?: boolean;
   showRings?: boolean;
+  /** Retints the glb's "garment" material live; changing it never reloads the model. */
+  garment?: GarmentLook | null;
   className?: string;
 }
 

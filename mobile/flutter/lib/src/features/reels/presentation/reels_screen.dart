@@ -39,7 +39,6 @@ import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -730,16 +729,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               PublicProfileRoute(username: reel.designer).push<void>(context),
             ),
             onFollow: () => unawaited(runAction(context, () => _follow(reel))),
-            tryOnLabel: l10n.tryOnTitle,
-            onTryOn: reel.tryOnReady
-                ? () => unawaited(
-                    Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TryOnScreen(postId: reel.id),
-                      ),
-                    ),
-                  )
-                : null,
             onLook: () {
               final post = reel.lookPostId;
               if (post != null) {
@@ -752,6 +741,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 );
               }
             },
+            onTryOn: reel.tryOnReady
+                ? () => unawaited(
+                    TryOnRoute(
+                      postId: reel.lookPostId ?? reel.id,
+                    ).push<void>(context),
+                  )
+                : null,
+            tryOnLabel: l10n.tryOnPill,
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),

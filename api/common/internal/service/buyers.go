@@ -164,12 +164,12 @@ func (s *Services) MyWholesale(ctx context.Context, p *Principal) (map[string]an
 		return nil
 	})
 	if looks, ok := out["looks"].([]model.WholesaleLook); ok {
-		out["looks"] = s.signLooks(ctx, looks, false)
+		out["looks"] = s.signWholesaleLooks(ctx, looks, false)
 	}
 	return out, err
 }
 
-func (s *Services) signLooks(ctx context.Context, looks []model.WholesaleLook, lock bool) []model.WholesaleLook {
+func (s *Services) signWholesaleLooks(ctx context.Context, looks []model.WholesaleLook, lock bool) []model.WholesaleLook {
 	for i := range looks {
 		looks[i].ImageURL = s.thumb(ctx, looks[i].ImageKey)
 		if lock {
@@ -301,7 +301,7 @@ func (s *Services) DesignerWholesale(ctx context.Context, p *Principal, username
 		return nil
 	})
 	if out != nil {
-		out.Looks = s.signLooks(ctx, out.Looks, out.PricesLocked)
+		out.Looks = s.signWholesaleLooks(ctx, out.Looks, out.PricesLocked)
 	}
 	return out, err
 }

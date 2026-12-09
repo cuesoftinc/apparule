@@ -65,6 +65,10 @@ abstract class Post with _$Post {
     /// posts and snapshot-less publishes carry `null`.
     String? snapshotSessionId,
 
+    /// The post's 3D garment is ready, so Try On is offered on it (the API's
+    /// `try_on_ready`).
+    @Default(false) bool tryOnReady,
+
     /// The models tagged in this look.
     @Default(<ModelRef>[]) List<ModelRef> modelTags,
   }) = _Post;

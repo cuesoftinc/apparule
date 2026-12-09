@@ -402,6 +402,13 @@ const FITS_POSTS = new Set([
   "post-agbada",
 ]);
 
+/** Posts whose 3D garment is ready: Try On shows on them (R10, R16). */
+export const TRY_ON_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-evening-gown",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -436,6 +443,7 @@ function makePost(input: SeedPostInput): Post {
     save_count: Math.round(input.likes / 8),
     share_count: Math.round(input.likes / 3),
     fits_you: FITS_POSTS.has(input.id),
+    try_on_ready: TRY_ON_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),

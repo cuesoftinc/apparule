@@ -350,7 +350,7 @@ func LiveCommentsLastMinute(ctx context.Context, tx pgx.Tx, streamID, authorID s
 // LiveCommentByID reads one comment with its author.
 func LiveCommentByID(ctx context.Context, tx pgx.Tx, id string) (*model.LiveComment, error) {
 	var c model.LiveComment
-	err := tx.QueryRow(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), c.body, c.pinned, c.created_at
+	err := tx.QueryRow(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), c.body, c.pinned, c.created_at
 		FROM live_comment c JOIN account a ON a.id = c.author_id LEFT JOIN designer_profile d ON d.account_id = a.id WHERE c.id = $1`, id).
 		Scan(&c.ID, &c.Author.ID, &c.Author.Username, &c.Author.DisplayName, &c.Author.AvatarURL, &c.Author.IsDesigner, &c.Author.Verified, &c.Body, &c.Pinned, &c.CreatedAt)
 	return &c, translate(err)
@@ -359,7 +359,7 @@ func LiveCommentByID(ctx context.Context, tx pgx.Tx, id string) (*model.LiveComm
 // LiveComments lists comments after the one named, oldest first, without
 // hidden comments or authors in a block with the viewer.
 func LiveComments(ctx context.Context, tx pgx.Tx, viewerID, streamID, after string, limit int) ([]model.LiveComment, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
+	rows, err := tx.Query(ctx, `SELECT c.id, a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 			c.body, c.pinned, c.created_at
 		FROM live_comment c JOIN account a ON a.id = c.author_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE c.stream_id = $2 AND NOT c.hidden_by_moderation AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
@@ -520,7 +520,7 @@ func LiveReplayByID(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*m
 // LiveReplays lists ready replays, newest first, without blocked or suspended hosts.
 func LiveReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.ReplayReel, error) {
 	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL
-			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)`+pressHeld+`
+			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)`+pressHeld+ticketedReplayGate+`
 		ORDER BY p.created_at DESC, p.id OFFSET $2 LIMIT $3`, liveViewerArg(viewerID), offset, limit)
 	if err != nil {
 		return nil, err

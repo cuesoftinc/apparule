@@ -54,8 +54,9 @@ export function Tabs({
             aria-label={kind === "icon" ? item.name : undefined}
             onClick={() => onChange(item.key)}
             className={clsx(
-              "relative flex h-11 flex-1 items-center justify-center gap-2 text-body font-semibold",
+              "relative flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 text-body font-semibold",
               "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+              "active:bg-pressed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
               isActive ? "text-text" : "text-text-2 hover:text-text",
             )}
           >

@@ -443,3 +443,53 @@ describe("phone", () => {
     expect(within(sheet).getByLabelText("Add a comment")).toBeInTheDocument();
   });
 });
+
+describe("PostDetailView Try On action (R16)", () => {
+  beforeEach(() => {
+    wideMock.mockReturnValue(true);
+    authMock.mockReturnValue({ account: { id: "a", username: "kiki" } });
+    threadMock.mockReturnValue({
+      status: "ready",
+      threads: [],
+      empty: true,
+      posting: false,
+      sendFailed: false,
+      hasMore: false,
+      send: vi.fn(),
+      toggleLike: vi.fn(),
+      retry: vi.fn(),
+      loadMore: vi.fn(),
+    });
+  });
+  const view = (over: Partial<Post>) => {
+    postMock.mockReturnValue({
+      post: { ...post, ...over },
+      loading: false,
+      error: null,
+      retry: vi.fn(),
+      bumpComments: vi.fn(),
+      share: vi.fn(),
+      toggleLike: vi.fn(),
+      toggleSave: vi.fn(),
+      toggleRepost: vi.fn(),
+    });
+    render(
+      <ToastProvider>
+        <PostDetailView postId="post-1" variant="page" />
+      </ToastProvider>,
+    );
+  };
+
+  it("links to Try On when the post is try_on_ready", () => {
+    view({ try_on_ready: true });
+    expect(screen.getByTestId("detail-try-on")).toHaveAttribute(
+      "href",
+      "/dashboard/try-on/post-1",
+    );
+  });
+
+  it("shows nothing when it is not", () => {
+    view({ try_on_ready: false });
+    expect(screen.queryByTestId("detail-try-on")).not.toBeInTheDocument();
+  });
+});

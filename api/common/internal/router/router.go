@@ -81,6 +81,10 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// The carrier signs its tracking events; no user token.
+	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
+	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
+	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
 	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
 	// Cloud Scheduler's invoker and the other services' accounts; it answers
@@ -178,6 +182,19 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"PUT /api/v1/posts/{id}/try-on":        h.SetTryOnGarment,
 		"PUT /api/v1/posts/{id}/try-on/choice": h.SaveTryOnChoice,
 
+		// Post to 3D and Try On (docs/api.md §2.12).
+		"POST /api/v1/posts/{id}/try-on/fit":      h.FitTryOn,
+		"POST /api/v1/posts/{id}/try-on/render":   h.RenderTryOn,
+		"DELETE /api/v1/posts/{id}/try-on/render": h.DeleteTryOnRender,
+		"POST /api/v1/me/measure/portrait":        h.RenderPortrait,
+		"GET /api/v1/me/measure/portrait":         h.Portrait,
+		"DELETE /api/v1/me/measure/portrait":      h.DeletePortrait,
+		"GET /api/v1/me/try-on-consent":           h.TryOnConsent,
+		"PUT /api/v1/me/try-on-consent":           h.SetTryOnConsent,
+		"POST /api/v1/posts/{id}/garment-3d":      h.AttachGarment3D,
+		"POST /api/v1/designer/garment-sketches":  h.CreateGarmentSketch,
+		"GET /api/v1/designer/garment-sketches":   h.GarmentSketches,
+
 		// Reference data (docs/api.md §2.12).
 		"GET /api/v1/countries": h.Countries,
 		"GET /api/v1/fx-rates":  h.FxRates,
@@ -203,6 +220,15 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/quote":               h.Quote,
 		"POST /api/v1/requests/{id}/decline":             h.Decline,
 		"POST /api/v1/requests/{id}/status":              h.SetStatus,
+		"PUT /api/v1/requests/{id}/delivery":             h.UpdateDelivery,
+		"POST /api/v1/requests/{id}/shipping/quotes":     h.ShippingQuotes,
+		"POST /api/v1/requests/{id}/shipping/select":     h.SelectShipping,
+		"PUT /api/v1/requests/{id}/shipping/parcel":      h.SetShippingParcel,
+		"PUT /api/v1/requests/{id}/shipping/customs":     h.SetShippingCustoms,
+		"GET /api/v1/shipping/garments":                  h.ShippingGarments,
+		"GET /api/v1/staff/shipping-variance":            h.ShippingVariance,
+		"GET /api/v1/me/ship-from":                       h.ShipFrom,
+		"PUT /api/v1/me/ship-from":                       h.SetShipFrom,
 		"POST /api/v1/requests/{id}/pay":                 h.Pay,
 		"POST /api/v1/requests/{id}/verify-payment":      h.VerifyPayment,
 		"POST /api/v1/requests/{id}/confirm-delivery":    h.ConfirmDelivery,
@@ -298,6 +324,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
+	maps.Copy(routes, liveScaleRoutes(h))
 	maps.Copy(routes, glueRoutes(h))
 	maps.Copy(routes, organiserRoutes(h))
 	maps.Copy(routes, pressBuyerRoutes(h))

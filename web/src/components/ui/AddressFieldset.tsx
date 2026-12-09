@@ -12,6 +12,7 @@ import { Select } from "./Select";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow, N_ } from "@/i18n/marker";
 
 export const NG_STATES = [
   "Abia",
@@ -62,6 +63,10 @@ export interface AddressFieldsetProps {
   value: Partial<DeliveryAddress>;
   onChange: (value: Partial<DeliveryAddress>) => void;
   errors?: Partial<Record<keyof DeliveryAddress, string>>;
+  /** The recipient field's label: a pickup address names a contact. */
+  recipientLabel?: string;
+  /** The note under a delivery address. */
+  note?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -71,6 +76,10 @@ export function AddressFieldset({
   value,
   onChange,
   errors = {},
+  recipientLabel = N_("Recipient name"),
+  note = N_(
+    "Saved with this order — address changes never affect placed orders",
+  ),
   disabled,
   className,
 }: AddressFieldsetProps) {
@@ -93,10 +102,9 @@ export function AddressFieldset({
       {context === "delivery" ? (
         <>
           <FormRow
-            label={t("Recipient name")}
+            label={recipientLabel}
             htmlFor={fieldId("recipient")}
             required
-            error={errors.recipient_name}
           >
             <Input
               id={fieldId("recipient")}
@@ -107,10 +115,9 @@ export function AddressFieldset({
             />
           </FormRow>
           <FormRow
-            label={t("Address line 1")}
+            label={tNow("Address line 1")}
             htmlFor={fieldId("line1")}
             required
-            error={errors.line1}
           >
             <Input
               id={fieldId("line1")}
@@ -134,7 +141,6 @@ export function AddressFieldset({
         label={t("City")}
         htmlFor={fieldId("city")}
         required={context === "delivery"}
-        error={errors.city}
       >
         <Input
           id={fieldId("city")}
@@ -144,11 +150,7 @@ export function AddressFieldset({
           error={errors.city}
         />
       </FormRow>
-      <FormRow
-        label={t("State")}
-        required={context === "delivery"}
-        error={errors.state}
-      >
+      <FormRow label={tNow("State")} required={context === "delivery"}>
         {/* The state list is Nigeria's; anywhere else the state is typed. */}
         {value.country === "NG" ? (
           <Select
@@ -169,11 +171,7 @@ export function AddressFieldset({
           />
         )}
       </FormRow>
-      <FormRow
-        label={t("Country")}
-        required={context === "delivery"}
-        error={errors.country}
-      >
+      <FormRow label={tNow("Country")} required={context === "delivery"}>
         <Select
           aria-label={t("Country")}
           options={countryOptions(countries, value.country)}
@@ -185,13 +183,20 @@ export function AddressFieldset({
         />
       </FormRow>
       {context === "delivery" ? (
+        <FormRow label={tNow("Postal code")} htmlFor={fieldId("postal")}>
+          <Input
+            id={fieldId("postal")}
+            value={value.postal_code ?? ""}
+            onChange={(e) => set({ postal_code: e.target.value })}
+            placeholder="94107"
+            autoComplete="postal-code"
+            error={errors.postal_code}
+          />
+        </FormRow>
+      ) : null}
+      {context === "delivery" ? (
         <>
-          <FormRow
-            label={t("Phone")}
-            htmlFor={fieldId("phone")}
-            required
-            error={errors.phone}
-          >
+          <FormRow label={tNow("Phone")} htmlFor={fieldId("phone")} required>
             <Input
               id={fieldId("phone")}
               value={value.phone ?? ""}
@@ -200,11 +205,7 @@ export function AddressFieldset({
               error={errors.phone}
             />
           </FormRow>
-          <p className="text-caption text-text-2">
-            {t(
-              "Saved with this order — address changes never affect placed orders",
-            )}
-          </p>
+          <p className="text-caption text-text-2">{note}</p>
         </>
       ) : (
         <div className="flex flex-col gap-1">

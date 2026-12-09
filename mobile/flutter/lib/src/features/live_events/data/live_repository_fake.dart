@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -104,6 +103,7 @@ class LiveRepositoryFake implements LiveRepository {
   Future<LiveStream> goLive({
     required String title,
     String? lookPostId,
+    String? eventId,
     bool allowComments = true,
   }) async {
     final host = sampleOf(viewer);
@@ -118,6 +118,7 @@ class LiveRepositoryFake implements LiveRepository {
       watching: 1,
       peak: 1,
       lookPostId: lookPostId,
+      eventId: eventId,
       commentsEnabled: allowComments,
     );
     _streams.add(stream);

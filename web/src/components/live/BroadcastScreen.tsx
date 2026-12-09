@@ -14,7 +14,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
+import { useHostRunway } from "@/controllers/use-live-scale";
 import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { RunwayControls, RunwayNote } from "./LiveScale";
 import {
   CameraVideo,
   REACTIONS,
@@ -25,6 +27,7 @@ import {
   RoomMedia,
 } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 function EndedRedirect({ to }: { to: string }) {
   const router = useRouter();
@@ -44,6 +47,11 @@ export function BroadcastScreen({ id }: { id: string }) {
   const [ending, setEnding] = useState(false);
   const [endFailed, setEndFailed] = useState(false);
   const stream = state.stream;
+  const runway = useHostRunway(
+    id,
+    stream?.started_at ?? null,
+    state.phase === "live",
+  );
 
   const summary = `/dashboard/live/go/${id}/summary`;
 
@@ -119,9 +127,11 @@ export function BroadcastScreen({ id }: { id: string }) {
             </div>
             {state.reconnecting ? (
               <RoomBanner>
-                {t("Reconnecting… your connection is weak")}
+                {tNow("Reconnecting… your connection is weak")}
               </RoomBanner>
-            ) : null}
+            ) : (
+              <RunwayNote runway={runway} />
+            )}
             <ul
               aria-label={t("Reactions")}
               className="absolute end-4 top-[168px] z-20 flex flex-col gap-2"
@@ -197,6 +207,7 @@ export function BroadcastScreen({ id }: { id: string }) {
                   <Video size={22} aria-hidden />
                 )}
               </button>
+              <RunwayControls runway={runway} />
               <span className="flex-1" />
               <button
                 type="button"

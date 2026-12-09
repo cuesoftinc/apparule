@@ -69,7 +69,8 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 // photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
-// upload gate held for its appeal, and an avatar kept in the store.
+// upload gate held for its appeal, an avatar kept in the store, its own Try On
+// pictures and every shopper's pictures of its posts.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
@@ -78,6 +79,13 @@ const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT k FROM post_garment3d g JOIN post p ON p.id = g.post_id, unnest(ARRAY[g.glb_key, g.preview_key]) k
+		WHERE p.designer_id = $2::uuid AND g.source = 'post' AND k IS NOT NULL
+	UNION SELECT k FROM designer_garment_sketch s, unnest(ARRAY[s.image_key, s.glb_key, s.preview_key]) k WHERE s.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT f.glb_key FROM garment_fit f WHERE f.account_id = $1::uuid
+	UNION SELECT r.image_key FROM try_on_render r WHERE r.account_id = $1::uuid AND r.image_key IS NOT NULL
+	UNION SELECT r.image_key FROM try_on_render r JOIN post p ON p.id = r.post_id
+		WHERE p.designer_id = $2::uuid AND r.image_key IS NOT NULL
 	UNION SELECT j.source_object_key FROM media_job j
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
@@ -122,6 +130,8 @@ var AnonymousAccount = map[string]string{
 	"seed_set":                   `NULL`,
 	"review_account":             `false`,
 	"parent_consent_state":       `NULL`,
+	"try_on_photo_consent":       `DEFAULT`,
+	"try_on_photo_consent_at":    `NULL`,
 	"session_epoch":              `a.session_epoch + 1`,
 }
 
@@ -149,12 +159,14 @@ var AnonymousDesigner = map[string]string{
 	"stripe_account_id": `NULL`,
 	"stripe_state":      `'none'`,
 	"stripe_due":        `'{}'`,
+	"ship_from":         `NULL`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.
 var KeptDesignerColumns = map[string]string{
 	"id":         "the key the kept orders and payouts point at",
 	"account_id": "the kept account it belongs to",
+	"kind":       "designer or organiser: what the profile is, not who it is",
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
@@ -414,6 +426,19 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE request SET `+setList(AnonymousOrder)+` WHERE customer_account_id = $1::uuid`, accountID); err != nil {
 		return fmt.Errorf("orders placed: %w", err)
+	}
+	// A kept order's shipment held the same address, the carrier's tracking and the designer's pickup address.
+	const goneAddress = `jsonb_build_object('name', 'Deleted user', 'phone', '', 'line1', '', 'city', '', 'state', '', 'postal_code', '', 'country', coalesce(%s->>'country', ''))`
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_to = `+fmt.Sprintf(goneAddress, "ship_to")+`, tracking_number = NULL, carrier_ref = NULL, label_url = NULL
+		WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments to the account: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM shipment_event WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipment events: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_from = `+fmt.Sprintf(goneAddress, "ship_from")+`
+		WHERE request_id IN (SELECT id FROM request WHERE designer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments from the account: %w", err)
 	}
 	_, err = tx.Exec(ctx, `UPDATE account a SET `+setList(AnonymousAccount)+` WHERE a.id = $1::uuid`, accountID)
 	return err

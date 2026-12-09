@@ -19,6 +19,7 @@ import {
   Heart,
   Megaphone,
   Repeat2,
+  Shirt,
 } from "lucide-react";
 import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
@@ -30,6 +31,7 @@ import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export interface PostCardProps {
   post?: Post;
@@ -53,6 +55,8 @@ export interface PostCardProps {
   onToggleSave?: () => void;
   onToggleRepost?: () => void;
   onRequest?: () => void;
+  /** Try On route for the post; the action shows only when the post is try_on_ready (R16). */
+  tryOnHref?: string;
   onComment?: () => void;
   onShare?: () => void;
   onOverflow?: () => void;
@@ -72,6 +76,7 @@ export function PostCard({
   onToggleSave,
   onToggleRepost,
   onRequest,
+  tryOnHref,
   onComment,
   onShare,
   onOverflow,
@@ -315,11 +320,27 @@ export function PostCard({
             {t("Fits You")}
           </span>
         ) : null}
+        {post.try_on_ready && tryOnHref ? (
+          <Link
+            href={tryOnHref}
+            data-testid="try-on-action"
+            className={clsx(
+              "ms-auto flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill bg-accent-tint px-4 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
+            )}
+          >
+            <Shirt size={14} aria-hidden />
+
+            {tNow("Try On")}
+          </Link>
+        ) : null}
         {onRequest ? (
           <button
             type="button"
             onClick={onRequest}
-            className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className={clsx(
+              post.try_on_ready && tryOnHref ? "" : "ms-auto",
+              "h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+            )}
           >
             {t("Request This Outfit")}
           </button>

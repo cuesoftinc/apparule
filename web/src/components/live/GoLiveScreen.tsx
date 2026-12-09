@@ -29,6 +29,12 @@ import {
   SkeletonToggle,
 } from "@/components/create/CreatorPage";
 import { PageBody, PageState } from "@/components/dashboard/page-scaffold";
+import {
+  AccessDialog,
+  FREE,
+  accessLabel,
+  type AccessChoice,
+} from "./LiveAccess";
 import { CameraVideo } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
@@ -174,6 +180,7 @@ function FormSkeleton() {
       <div className="flex min-w-0 flex-col">
         <SkeletonField row="title" className="mt-3 min-[900px]:mt-0" />
         <SkeletonField row="look" className="mt-2" />
+        <SkeletonField row="access" className="mt-2" />
         <SkeletonToggle row="comments" className="mt-4" />
         <p
           aria-hidden
@@ -206,9 +213,11 @@ export function GoLiveScreen() {
   const [comments, setComments] = useState(true);
   const [missingTitle, setMissingTitle] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [access, setAccess] = useState<AccessChoice>(FREE);
+  const [choosingAccess, setChoosingAccess] = useState(false);
 
-  const access = hostingAccess(account);
-  if (access !== "allowed") {
+  const hosting = hostingAccess(account);
+  if (hosting !== "allowed") {
     return (
       <CreatorPage testId="go-live" state="denied" title={t("Go Live")}>
         <PageState>
@@ -217,14 +226,14 @@ export function GoLiveScreen() {
             kind="denied"
             icon={Radio}
             title={
-              access === "minor"
-                ? t("Live is for accounts aged 18 and over")
-                : t("Live is for designers and organisers")
+              hosting === "minor"
+                ? tNow("Live is for accounts aged 18 and over")
+                : tNow("Live is for designers and organisers")
             }
             body={
-              access === "minor"
-                ? t("You can still watch and comment.")
-                : t(
+              hosting === "minor"
+                ? tNow("You can still watch and comment.")
+                : tNow(
                     "Designer and organiser accounts aged 18 and over can go live. You can still watch and comment.",
                   )
             }
@@ -249,27 +258,36 @@ export function GoLiveScreen() {
       title,
       lookPostId: lookId,
       allowComments: comments,
+      eventId: access.kind === "ticketed" ? access.event.id : null,
+      ticketed: access.kind === "ticketed",
     });
     if (stream) router.push(`/dashboard/live/go/${stream.id}`);
   };
 
   const problem =
-    failure === "already_active"
+    failure === "no_tiers"
       ? {
-          title: N_("You already have a live stream"),
-          body: N_("End it before you start a new one."),
+          title: N_("Add a ticket tier first"),
+          body: N_("A ticketed show needs at least one tier on its event."),
         }
-      : failure === "denied"
+      : failure === "already_active"
         ? {
-            title: N_("Live is for designers and organisers aged 18 and over"),
-            body: N_("Your account can't go live."),
+            title: N_("You already have a live stream"),
+            body: N_("End it before you start a new one."),
           }
-        : failure === "failed"
+        : failure === "denied"
           ? {
-              title: N_("Couldn't start the stream"),
-              body: N_("Check your connection and try again."),
+              title: N_(
+                "Live is for designers and organisers aged 18 and over",
+              ),
+              body: N_("Your account can't go live."),
             }
-          : null;
+          : failure === "failed"
+            ? {
+                title: N_("Couldn't start the stream"),
+                body: N_("Check your connection and try again."),
+              }
+            : null;
 
   return (
     <CreatorPage
@@ -335,6 +353,14 @@ export function GoLiveScreen() {
                   onOpen={() => setPicking(true)}
                 />
               </div>
+              <div data-form-row="access" className="mt-2">
+                <DialogField
+                  valueSize="md"
+                  label={tNow("Who Can Watch")}
+                  value={accessLabel(access)}
+                  onOpen={() => setChoosingAccess(true)}
+                />
+              </div>
               <div
                 data-toggle-row=""
                 data-form-row="comments"
@@ -371,6 +397,14 @@ export function GoLiveScreen() {
           </form>
         )}
       </PageBody>
+      {choosingAccess ? (
+        <AccessDialog
+          open
+          onOpenChange={setChoosingAccess}
+          value={access}
+          onSelect={setAccess}
+        />
+      ) : null}
       <LookDialog
         open={picking}
         onOpenChange={setPicking}

@@ -1,0 +1,234 @@
+"""The pipeline adapters and the worker's plumbing: command construction, parsing, config, stores, health. No GPU, ssh, model or network.
+
+Needs only the standard library, except where a test says so (numpy, the media venv's jsonschema)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from worker import health
+from worker.config import Config, ConfigError, DrapeConfig
+from worker.drape import BODIES, SSH, TOOLS, DrapeStage
+from worker.results import UNKNOWN_REASON, failed_result, looks_transient, plain_reason
+from worker.runner import Runner, StageError
+from worker.store import LocalStore
+
+CFG = DrapeConfig(
+    host="gpu1",
+    remote_dir="work/tryon-g3d",
+    remote_env="/home/me/my work/env.sh",
+    remote_python="py",
+    steps=500,
+    g3d_root="/data/g3d",
+    garmentcode_dir="/opt/GarmentCode",
+    timeout_bin="timeout",
+)
+JOB = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+
+
+def stage() -> DrapeStage:
+    return DrapeStage(CFG, Runner())
+
+
+def test_the_box_command_runs_garment_box_under_timeout_with_its_env():
+    s = stage()
+    body, name = s.names({"wearer": "female"}, JOB)
+    assert (body, name) == ("f_avg", f"{JOB}__f_avg")
+    assert s.box_command(name, body, Path("/data/g3d/design/x.json")) == [
+        "timeout",
+        "900",
+        s.cfg.box_python or __import__("sys").executable,
+        str(TOOLS / "garment_box.py"),
+        name,
+        "f_avg",
+        "/data/g3d/design/x.json",
+        "--res",
+        "1.0",
+    ]
+    env = s.box_env({"PATH": "/bin"})
+    assert env == {"PATH": "/bin", "TRYON_G3D_ROOT": "/data/g3d", "GARMENTCODE_DIR": "/opt/GarmentCode"}
+    assert stage().names({"wearer": "male"}, JOB)[0] == BODIES["male"] == "m_avg"
+
+
+def test_every_ssh_and_rsync_runs_under_timeout():
+    s = stage()
+    name = f"{JOB}__f_avg"
+    commands = [*s.upload_commands(name), s.drape_command(name, "f_avg"), s.fetch_command(name, Path("/data/g3d/sim/x.npz")), s.cleanup_command(name)]
+    assert len(commands) == 5
+    for argv in commands:
+        assert argv[0] == "timeout" and argv[1].isdigit() and int(argv[1]) > 0
+        assert argv[2] in ("ssh", "rsync")
+        assert argv[2] != "rsync" or "BatchMode=yes" in argv[argv.index("-e") + 1]
+    assert [c[1] for c in commands] == ["60", "60", "2400", "60", "60"]
+
+
+def test_the_upload_sends_the_script_and_the_box_folder_to_the_host():
+    s = stage()
+    script, box = s.upload_commands("n")
+    assert script[-2:] == [str(TOOLS / "drape_warp.py"), "gpu1:work/tryon-g3d/drape_warp.py"]
+    assert box[-2:] == ["/data/g3d/box/n/", "gpu1:work/tryon-g3d/box/n/"]
+    custom = DrapeStage(DrapeConfig(host="h", remote_dir="d", remote_script="/opt/drape_warp.py"), Runner())
+    assert custom.upload_commands("n")[0][-1] == "h:/opt/drape_warp.py"
+
+
+def test_the_drape_runs_remotely_after_sourcing_the_cuda_setup_with_every_word_quoted():
+    s = stage()
+    argv = s.drape_command("n", "f_avg")
+    assert argv[:2] == ["timeout", "2400"] and argv[2 : 2 + len(SSH.split())] == SSH.split() and argv[-2] == "gpu1"
+    line = argv[-1]
+    assert line == (
+        "cd work/tryon-g3d && . '/home/me/my work/env.sh' >/dev/null && mkdir -p sim && py work/tryon-g3d/drape_warp.py box n work/tryon-g3d/root anny_f_avg sim/n.npz --steps 500"
+    )
+    assert "rm -rf" in s.cleanup_command("n")[-1] and "box/n" in s.cleanup_command("n")[-1]
+
+
+def test_a_name_with_odd_characters_stays_one_shell_word():
+    line = stage().remote_script_line("a b;rm -rf x", "f_avg")
+    assert "'a b;rm -rf x'" in line and "'sim/a b;rm -rf x.npz'" in line
+
+
+def test_the_fetch_brings_the_npz_back_to_the_given_path():
+    assert stage().fetch_command("n", Path("/data/g3d/sim/n.npz"))[-2:] == ["gpu1:work/tryon-g3d/sim/n.npz", "/data/g3d/sim/n.npz"]
+
+
+def test_the_drape_stage_needs_a_host():
+    with pytest.raises(ConfigError, match="DRAPE_HOST"):
+        DrapeStage(DrapeConfig(), Runner())
+
+
+def test_read_drape_takes_the_last_frame_and_the_sim_body(tmp_path):
+    np = pytest.importorskip("numpy")
+    from worker.drape import read_drape
+
+    frames = np.stack([np.zeros((4, 3), np.float32), np.ones((4, 3), np.float32)])
+    np.savez(
+        tmp_path / "d.npz", frames=frames, faces=np.array([[0, 1, 2]], np.int32), body_v=np.ones((5, 3), np.float32), body_f=np.array([[0, 1, 2]], np.int32), frame_s=np.zeros(2)
+    )
+    cloth_v, cloth_f, body_v, body_f = read_drape(tmp_path / "d.npz")
+    assert cloth_v.sum() == 12 and cloth_f.shape == (1, 3) and body_v.shape == (5, 3) and body_f.dtype == np.int64
+    np.savez(tmp_path / "bad.npz", frames=np.full((1, 4, 3), np.nan), faces=cloth_f, body_v=body_v, body_f=body_f)
+    with pytest.raises(StageError, match="blew up"):
+        read_drape(tmp_path / "bad.npz")
+    np.savez(tmp_path / "none.npz", frames=np.zeros((0, 4, 3)), faces=cloth_f, body_v=body_v, body_f=body_f)
+    with pytest.raises(StageError, match="no frames"):
+        read_drape(tmp_path / "none.npz")
+
+
+def test_the_runner_reports_exit_codes_and_timeouts_in_plain_words():
+    r = Runner()
+    assert r.run(["echo", "hi"], "Say hi", 5).strip() == "hi"
+    with pytest.raises(StageError, match=r"Fail failed \(exit 3\)"):
+        r.run(["sh", "-c", "exit 3"], "Fail", 5)
+    with pytest.raises(StageError, match="timed out"):
+        r.run(["sh", "-c", "exit 124"], "Slow", 5)
+
+
+def test_the_runner_cancels_a_running_command_and_refuses_new_ones():
+    r = Runner()
+    errors = []
+
+    def go():
+        try:
+            r.run(["sleep", "30"], "Wait", 60)
+        except StageError as exc:
+            errors.append(str(exc))
+
+    t = threading.Thread(target=go)
+    started = time.monotonic()
+    t.start()
+    time.sleep(0.3)
+    r.cancel()
+    t.join(5)
+    assert not t.is_alive() and errors == ["Wait was cancelled"] and time.monotonic() - started < 5
+    with pytest.raises(StageError, match="cancelled"):
+        r.run(["echo"], "Again", 5)
+    r.reset()
+    assert r.run(["echo", "x"], "Again", 5).strip() == "x"
+
+
+def test_plain_reason_drops_the_class_name_and_keeps_to_200_characters():
+    assert plain_reason("DesignError: No garment found in the picture.") == "No garment found in the picture."
+    assert plain_reason("worker.runner.StageError:  The cloth drape\ntimed out") == "The cloth drape timed out"
+    assert plain_reason("nothing special") == "nothing special"
+    assert plain_reason("") == plain_reason(None) == UNKNOWN_REASON
+    assert len(plain_reason("y" * 500)) == 200
+
+
+def test_which_failures_look_transient():
+    for reason in ("The cloth drape timed out", "Sending the garment lost its connection (exit 255)", "ssh: connect to host gpu1 port 22: Connection refused", "Broken pipe"):
+        assert looks_transient(reason), reason
+    for reason in ("No garment found in the picture.", "The garment reading was not usable: shirt.length=9 outside [0.5, 3.5]", "The cloth drape blew up", None):
+        assert not looks_transient(reason), reason
+
+
+def test_failed_result_shape():
+    assert failed_result({"job_id": JOB, "post_id": None, "sketch_id": "s"}, "No") == {
+        "job_id": JOB,
+        "post_id": None,
+        "sketch_id": "s",
+        "status": "failed",
+        "glb_key": None,
+        "preview_key": None,
+        "design_key": None,
+        "wearer": None,
+        "base_colour": None,
+        "reason": "No",
+    }
+
+
+def test_config_reads_the_environment_and_names_what_is_missing():
+    with pytest.raises(ConfigError, match="KAFKA_BROKERS, STORAGE_BUCKET, STORAGE_PREFIX"):
+        Config.from_env({})
+    with pytest.raises(ConfigError, match="STORAGE_LOCAL_DIR"):
+        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p", "STORAGE_DRIVER": "local"})
+    with pytest.raises(ConfigError, match="TRYON_JOB_TIMEOUT is not a number"):
+        Config.from_env({"KAFKA_BROKERS": "k:9092", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "p", "TRYON_JOB_TIMEOUT": "soon"})
+    c = Config.from_env({"KAFKA_BROKERS": "a:1, b:2", "STORAGE_BUCKET": "b", "STORAGE_PREFIX": "/apparule/stg/", "DRAPE_HOST": "gpu1", "TRYON_STORE": "/var/tryon"})
+    assert (c.kafka_broker_list, c.storage_prefix, c.kafka_group, c.dlq_topic, c.job_timeout, c.attempts) == (
+        ["a:1", "b:2"],
+        "apparule/stg",
+        "apparule-tryon",
+        "apparule.tryon.dead_letter",
+        3000.0,
+        3,
+    )
+    assert (c.store, c.drape.host, c.drape.steps, c.request_topic) == ("/var/tryon", "gpu1", 1000, "cuelabs.requests")
+    assert c.max_poll_interval_ms > c.job_timeout * 1000
+
+
+def test_the_local_store_keeps_keys_inside_its_directory(tmp_path):
+    store = LocalStore(tmp_path / "bucket")
+
+    async def go():
+        await store.put("apparule/local/media/x/0.jpg", b"jpeg", "image/jpeg")
+        assert await store.get("apparule/local/media/x/0.jpg") == b"jpeg"
+        assert await store.exists("apparule/local/media/x/0.jpg") and not await store.exists("apparule/local/media/x/1.jpg")
+        with pytest.raises(Exception, match="apparule/local/nope"):
+            await store.get("apparule/local/nope")
+        with pytest.raises(ValueError, match="outside"):
+            await store.put("../escape", b"x", "text/plain")
+
+    asyncio.run(go())
+    assert not (tmp_path / "escape").exists()
+
+
+def test_the_health_endpoint_answers_health_and_ready():
+    ready = {"on": False}
+    server = health.serve(0, lambda: ready["on"])
+    try:
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        assert json.load(urllib.request.urlopen(base + "/health", timeout=5)) == {"status": "healthy"}
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(base + "/ready", timeout=5)
+        assert err.value.code == 503
+        ready["on"] = True
+        assert json.load(urllib.request.urlopen(base + "/ready", timeout=5)) == {"status": "ready"}
+    finally:
+        server.shutdown()

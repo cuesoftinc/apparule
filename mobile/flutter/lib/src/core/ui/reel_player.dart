@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,8 +55,8 @@ class ReelPlayer extends StatelessWidget {
     this.onAuthor,
     this.onFollow,
     this.onLook,
-    this.tryOnLabel,
     this.onTryOn,
+    this.tryOnLabel = 'Try On',
     this.onLike,
     this.onComment,
     this.onRepost,
@@ -104,9 +105,10 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onFollow;
   final VoidCallback? onLook;
 
-  /// The Try On pill beside the look tag, shown when [onTryOn] is set.
-  final String? tryOnLabel;
+  /// The Try On pill beside the look tag; null (the post's 3D garment is not
+  /// ready) draws none.
   final VoidCallback? onTryOn;
+  final String tryOnLabel;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
@@ -310,7 +312,7 @@ class ReelPlayer extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (lookLabel != null)
+                if (lookLabel != null || onTryOn != null)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: AppSpaceTokens.s16,
@@ -319,9 +321,10 @@ class ReelPlayer extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: AppSpaceTokens.s8,
                       children: <Widget>[
-                        LookTagChip(label: lookLabel!, onPressed: onLook),
-                        if (onTryOn != null && tryOnLabel != null)
-                          LookTagChip(label: tryOnLabel!, onPressed: onTryOn),
+                        if (lookLabel != null)
+                          LookTagChip(label: lookLabel!, onPressed: onLook),
+                        if (onTryOn != null)
+                          TryOnPill(label: tryOnLabel, onPressed: onTryOn),
                       ],
                     ),
                   ),

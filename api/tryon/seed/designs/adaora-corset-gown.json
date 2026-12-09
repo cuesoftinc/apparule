@@ -1,0 +1,28 @@
+{
+ "id": "adaora-corset-gown",
+ "wearer": "female",
+ "colour": "#b8592f",
+ "summary": "Terracotta strapless corset mermaid gown with peplum, floor length",
+ "floor_param": "pencil-skirt.length",
+ "hem_gap": 7.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 0.5,
+  "collar.bc_depth": 0.3,
+  "shirt.strapless": true,
+  "shirt.length": 0.55,
+  "collar.f_collar": "CurvyNeckHalf",
+  "collar.b_collar": "SquareNeckHalf",
+  "collar.width": -0.3,
+  "sleeve.sleeveless": true,
+  "meta.bottom": "GodetSkirt",
+  "godet-skirt.base": "PencilSkirt",
+  "godet-skirt.insert_depth": 45,
+  "godet-skirt.insert_w": 28,
+  "godet-skirt.num_inserts": 6,
+  "pencil-skirt.flare": 1.0
+ },
+ "fabric": "plain-cotton"
+}

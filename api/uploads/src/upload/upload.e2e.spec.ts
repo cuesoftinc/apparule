@@ -332,7 +332,13 @@ describe("POST /api/v1/uploads", () => {
       max_bytes: 100 * 1024 * 1024,
     });
 
-  it.each(["story", "ad_creative", "event_cover", "live_cover"])(
+  it.each([
+    "story",
+    "ad_creative",
+    "event_cover",
+    "live_cover",
+    "sketch",
+  ])(
     "accepts a %s photo and publishes it as media.uploaded",
     async (kind) => {
       const res = await request(app.getHttpServer())
@@ -948,6 +954,11 @@ describe("POST /api/v1/uploads", () => {
       ],
       [
         "live_cover",
+        "uploads_images",
+        "Photo uploads aren't available on this site yet",
+      ],
+      [
+        "sketch",
         "uploads_images",
         "Photo uploads aren't available on this site yet",
       ],

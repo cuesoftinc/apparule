@@ -184,7 +184,7 @@ func RepostedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, aft
 
 // BlockedBy lists the caller's blocked accounts, newest block first.
 func BlockedBy(ctx context.Context, tx pgx.Tx, blockerID string, offset, limit int) ([]model.BlockedAccount, error) {
-	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), b.created_at
+	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), b.created_at
 		FROM block b JOIN account a ON a.id = b.blocked_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, a.id OFFSET $2 LIMIT $3`, blockerID, offset, limit)
 	if err != nil {

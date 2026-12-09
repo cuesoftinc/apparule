@@ -214,6 +214,7 @@ class PadDetailsStep extends StatelessWidget {
     required this.city,
     required this.state,
     required this.country,
+    required this.postal,
     required this.phone,
     required this.needBy,
     required this.onPickNeedBy,
@@ -233,6 +234,7 @@ class PadDetailsStep extends StatelessWidget {
   final TextEditingController city;
   final TextEditingController state;
   final TextEditingController country;
+  final TextEditingController postal;
   final TextEditingController phone;
   final DateTime? needBy;
 
@@ -284,6 +286,7 @@ class PadDetailsStep extends StatelessWidget {
         field(l10n.requestCity, city, hint: l10n.padRequestHintCity),
         field(l10n.requestState, state),
         field(l10n.requestCountry, country),
+        field(l10n.shippingPostalCode, postal),
         field(l10n.requestPhone, phone, keyboardType: TextInputType.phone),
         field(
           l10n.requestBudgetLabel,

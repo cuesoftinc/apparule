@@ -19,6 +19,7 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_launch.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_scale_widgets.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -133,6 +134,7 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       final stream = await repo.stream(widget.id);
       final comments = await repo.comments(widget.id);
       if (!mounted) return;
+      ref.invalidate(liveLooksProvider(widget.id));
       final fresh = _newReactions(stream);
       setState(() {
         _stream = stream;
@@ -298,6 +300,16 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                         ],
                       ),
                     ),
+                  if (_live && stream != null)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppSpaceTokens.s12,
+                      ),
+                      child: HostRunwayControls(
+                        streamId: stream.id,
+                        startedAt: stream.startsAt,
+                      ),
+                    ),
                   BroadcastControlBar(
                     microphoneOn: _microphone,
                     cameraOn: _camera,
@@ -430,6 +442,9 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       banner: banner == null
           ? null
           : StreamStatusBanner(kind: banner.$1, label: banner.$2),
+      above: _live && stream != null
+          ? HostRunwayControls(streamId: stream.id, startedAt: stream.startsAt)
+          : null,
       foot: BroadcastControlBar(
         microphoneOn: _microphone,
         cameraOn: _camera,

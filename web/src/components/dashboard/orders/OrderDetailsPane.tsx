@@ -11,7 +11,10 @@ import {
   AlertCircle,
   Ban,
   CalendarDays,
+  FileText,
+  Landmark,
   MapPin,
+  Package,
   Palette,
   Ruler,
   Shirt,
@@ -19,10 +22,13 @@ import {
   Truck,
 } from "lucide-react";
 import { useOrder } from "@/controllers/use-orders";
-import { formatCm } from "@/lib/format";
+import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
+import { useViewerRole } from "./order-pane-data";
+import { CustomsDialog, ParcelDialog } from "./ShippingEditDialogs";
+import { TrackingTimeline } from "./TrackingTimeline";
 import {
   OrderPane,
   OrderPaneError,
@@ -31,8 +37,18 @@ import {
   PaneSection,
 } from "./OrderPane";
 import { useT } from "@/i18n/I18nProvider";
+import { tNow, N_ } from "@/i18n/marker";
 
 const SHOWN = 4;
+
+const GARMENT_LABEL: Record<string, string> = {
+  dress: N_("Dress"),
+  agbada: N_("Agbada or boubou"),
+  kaftan: N_("Kaftan"),
+  suit: N_("Suit"),
+  skirt: N_("Skirt"),
+  shirt: N_("Shirt"),
+};
 
 export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const t = useT();
@@ -40,6 +56,8 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const detail = useOrder(orderId);
   const order = detail.order;
   const [all, setAll] = useState(false);
+  const { role } = useViewerRole(order);
+  const [editing, setEditing] = useState<null | "parcel" | "customs">(null);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.loading) {
@@ -70,6 +88,13 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     );
   }
 
+  // The designer corrects the parcel and the customs lines until the label is on its way.
+  const canEdit =
+    role === "designer" &&
+    ["quoted", "selected", "label_created"].includes(
+      order.shipping?.status ?? "",
+    ) &&
+    ["requested", "quoted", "paid", "in_progress"].includes(order.status);
   const { measurements, measured_at, method } = order.snapshot.values;
   const shown = all ? measurements : measurements.slice(0, SHOWN);
   const measuredOn = [
@@ -184,6 +209,64 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             />
           </>
         ) : null}
+        {order.shipping ? (
+          <>
+            <PaneSection bled>{tNow("Shipping")}</PaneSection>
+            <SettingsRow
+              icon={Package}
+              title={tNow("{garmentType} · {value} kg", {
+                garmentType:
+                  GARMENT_LABEL[order.shipping.parcel.garment_type] ??
+                  order.shipping.parcel.garment_type,
+                value: (order.shipping.parcel.weight_g / 1000).toFixed(1),
+              })}
+              subtitle={tNow(
+                canEdit
+                  ? "{length} × {width} × {height} cm · tap to edit"
+                  : "{length} × {width} × {height} cm (estimate)",
+                {
+                  length: order.shipping.parcel.length_cm,
+                  width: order.shipping.parcel.width_cm,
+                  height: order.shipping.parcel.height_cm,
+                },
+              )}
+              chevron={canEdit}
+              onClick={canEdit ? () => setEditing("parcel") : undefined}
+              testId="parcel-row"
+            />
+            {order.shipping.international
+              ? order.shipping.customs.map((item) => (
+                  <SettingsRow
+                    key={`${item.hs_code}-${item.description}`}
+                    icon={FileText}
+                    title={tNow("{description} · HS {hs}", {
+                      description: item.description,
+                      hs: item.hs_code,
+                    })}
+                    subtitle={tNow("Declared {amount} · made in {country}", {
+                      amount: formatMoney(item.declared_cents, order.currency),
+                      country: item.origin_country,
+                    })}
+                    chevron={canEdit}
+                    onClick={canEdit ? () => setEditing("customs") : undefined}
+                    testId="customs-row"
+                  />
+                ))
+              : null}
+            {order.shipping.duties_note ? (
+              <SettingsRow
+                icon={Landmark}
+                title={
+                  order.shipping.duties_payer === "included"
+                    ? tNow("Duties and taxes included")
+                    : tNow("Duties and taxes paid on delivery")
+                }
+                subtitle={order.shipping.duties_note}
+                testId="duties-row"
+              />
+            ) : null}
+          </>
+        ) : null}
         {order.tracking ? (
           <>
             <PaneSection bled>{t("Tracking")}</PaneSection>
@@ -192,6 +275,11 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               title={t("Tracking number")}
               subtitle={order.tracking}
             />
+            {order.shipping?.tracking_number ? (
+              <div className="md:px-4">
+                <TrackingTimeline shipment={order.shipping} />
+              </div>
+            ) : null}
           </>
         ) : null}
         {declineLabel ? (
@@ -211,6 +299,23 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
           </>
         ) : null}
       </div>
+      {editing === "parcel" && order.shipping ? (
+        <ParcelDialog
+          open
+          onOpenChange={(open) => setEditing(open ? "parcel" : null)}
+          parcel={order.shipping.parcel}
+          onSubmit={detail.setShippingParcel}
+        />
+      ) : null}
+      {editing === "customs" && order.shipping ? (
+        <CustomsDialog
+          open
+          onOpenChange={(open) => setEditing(open ? "customs" : null)}
+          items={order.shipping.customs}
+          currency={order.currency}
+          onSubmit={detail.setShippingCustoms}
+        />
+      ) : null}
     </OrderPane>
   );
 }

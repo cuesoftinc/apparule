@@ -219,7 +219,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -230,6 +230,7 @@ paths:
                   buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
+                  try_on_3d: { type: boolean, description: "Fitting a shopper's own 3D body to a look's 3D garment (POST /posts/{id}/try-on/fit): TRYON_URL names the tryon worker" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -406,7 +407,7 @@ paths:
   /api/v1/requests/{id}/decline:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer decline (reason required), responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/status:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only)", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first and sets tracking from it; an optional parcel is the piece as weighed. 409 shipping_mismatch, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
@@ -443,6 +444,23 @@ paths:
         "502": { description: provider_unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/requests/{id}/confirm-delivery:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Customer confirms delivery; releases payout (quote − 10% fee, A-1)", responses: { "200": { description: Request } } }
+  /api/v1/requests/{id}/delivery:
+    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper changes the delivery address until payment starts; a shipping quote made for the old address is dropped. 422 address_invalid lists the failing fields (postcode shape per country)", requestBody: { content: { application/json: { schema: { type: object, required: [recipient_name, phone, line1, city, state, country], properties: { recipient_name: { type: string }, phone: { type: string }, line1: { type: string }, line2: { type: string }, city: { type: string }, state: { type: string }, postal_code: { type: string }, country: { type: string, description: ISO 3166-1 alpha-2 } } } } } }, responses: { "200": { description: Request }, "409": { description: "payment_in_progress | invalid_transition" }, "422": { description: address_invalid } } }
+  /api/v1/requests/{id}/shipping/quotes:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper asks the carrier for live rates for a quoted order, in the order's currency. Returns the order with shipping.rates (amount_cents is the carrier's rate exactly, insurance_cents the cost of insuring the parcel at its declared value, capped at the order's price), the customs lines and the duties note. 404 shipping_unavailable when no carrier is configured; 409 ship_from_missing, payment_in_progress", responses: { "200": { description: Request }, "422": { description: "address_invalid | ship_from_invalid | no_rates" }, "502": { description: shipping_unavailable } } }
+  /api/v1/requests/{id}/shipping/select:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper chooses a rate; pay then charges the designer's quote plus this rate. Rates hold for 24 hours (409 shipping_expired). A started checkout holds the rate and address for 30 minutes (409 payment_in_progress); after that, or once the provider reports it final (an expired Stripe session, a failed or reversed Paystack charge), a change goes ahead and rotates the checkout's reference so the old one can no longer settle the order. A charge settles only while its amount, rate, address and price still match the checkout it was started for, else it is flagged refund_needed", requestBody: { content: { application/json: { schema: { type: object, required: [rate_id], properties: { rate_id: { type: string } } } } } }, responses: { "200": { description: Request }, "409": { description: "payment_in_progress | shipping_expired | shipping_not_quoted" } } }
+  /api/v1/requests/{id}/shipping/parcel:
+    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer corrects the parcel estimate (garment type, weight in grams, centimetres)", requestBody: { content: { application/json: { schema: { type: object, required: [garment_type, weight_g, length_cm, width_cm, height_cm], properties: { garment_type: { enum: [dress, gown, skirt, trousers, shirt, blouse, jacket, suit, agbada, kaftan, headwear, accessory] }, weight_g: { type: integer }, length_cm: { type: integer }, width_cm: { type: integer }, height_cm: { type: integer } } } } } }, responses: { "200": { description: Request }, "422": { description: parcel_invalid } } }
+  /api/v1/requests/{id}/shipping/customs:
+    put: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer confirms the customs declaration: HS code, contents description, quantity, declared value and country of origin per item", requestBody: { content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [description, hs_code, origin_country, quantity, declared_cents], properties: { description: { type: string }, hs_code: { type: string }, origin_country: { type: string }, quantity: { type: integer }, declared_cents: { type: integer } } } } } } } } }, responses: { "200": { description: Request }, "422": { description: customs_invalid } } }
+  /api/v1/staff/shipping-variance:
+    get: { tags: [requests], summary: "Staff reporting: labels whose cost differed from the shipping the shopper paid, with the platform's net cost per currency. from and to are YYYY-MM-DD (default: the last month)", parameters: [{ name: from, in: query, schema: { type: string } }, { name: to, in: query, schema: { type: string } }], responses: { "200": { description: "{ items: [{ request_id, order_number, currency, paid_cents, label_cents, variance_cents, at }], totals }" }, "403": { description: forbidden } } }
+  /api/v1/shipping/garments:
+    get: { tags: [requests], summary: "The garment types a parcel and a customs line are made from, with the HS code of each by fibre (hs_cotton, hs_synthetic, hs_other) and the default parcel: the source of the designer's pickers", responses: { "200": { description: "{ items: [{ type, label, hs_cotton, hs_synthetic, hs_other, weight_g, length_cm, width_cm, height_cm }] }" } } }
+  /api/v1/me/ship-from:
+    get: { tags: [requests], summary: "Designer's pickup address for labels (null until set)", responses: { "200": { description: "{ ship_from }" } } }
+    put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone)", requestBody: { content: { application/json: { schema: { type: object } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
   /api/v1/requests/{id}/review:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper reviews a delivered, paid order once", requestBody: { content: { application/json: { schema: { type: object, required: [rating, body], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, minLength: 1, maxLength: 1000 }, photo_ids: { type: array, maxItems: 3, items: { type: string, format: uuid } } } } } } }, responses: { "201": { description: Review }, "409": { description: not_delivered | not_a_buyer | already_reviewed } } }
   /api/v1/requests/{id}/review-photos/tickets:
@@ -675,6 +693,12 @@ paths:
       summary: "Paystack (X-Paystack-Signature) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
+  /webhooks/shipping:
+    post:
+      tags: [webhooks]
+      summary: "Carrier tracking events (X-Shipping-Signature), signature-auth only; a delivered event moves a shipped order to delivered (actor system), which releases the payout. The shipping_poll job asks the carrier about open shipments as the backstop"
+      security: []
+      responses: { "200": { description: Processed (idempotent by event key) }, "401": { description: Invalid signature } }
 
   # ── The social set (docs/social-contract.md): x-domain names the build domain ──
   /api/v1/stories:

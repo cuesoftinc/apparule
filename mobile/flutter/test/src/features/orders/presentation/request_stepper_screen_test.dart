@@ -188,7 +188,7 @@ void main() {
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
     // Order: notes · budget · recipient · line1 · city · state ·
-    // country · phone.
+    // country · postal code (optional, never gates) · phone.
     await tester.enterText(fields.at(2), 'Temitope Adeyemi');
     await tester.enterText(fields.at(3), '14 Adeola Odeku St');
     await tester.enterText(fields.at(4), 'Lagos');
@@ -198,7 +198,7 @@ void main() {
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // The sixth lands — the gate opens.
-    await tester.enterText(fields.at(7), '+2348012345678');
+    await tester.enterText(fields.at(8), '+2348012345678');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isTrue);
   });

@@ -14,7 +14,6 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
@@ -25,7 +24,6 @@ import 'package:apparule/src/features/messaging/data/conversation_repository.dar
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
@@ -44,9 +42,9 @@ final FutureProviderFamily<TryOnLook, String> _lookProvider = FutureProvider
 /// Try On, Loading and Error states): the look's picture, its designer with
 /// Follow, the price, the fit read-out, the two ways on, Request This Look
 /// and Try On, and Message Designer under them. [tryOn] makes Try On the
-/// primary button. Try On shows once the look is known to offer something
-/// to try (a render the server serves, a fit point or a fabric or colour);
-/// otherwise Request This Look stands alone as the primary button.
+/// primary button. Try On shows only when the post's 3D garment is ready
+/// (`try_on_ready`); otherwise Request This Look stands alone as the primary
+/// button.
 class LookSheet extends ConsumerStatefulWidget {
   const LookSheet({
     required this.postId,
@@ -120,11 +118,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         AsyncValue(:final value?) => _body(
           context,
           value,
-          tryable:
-              look?.offersTryOn(
-                rendersServed: ref.capabilityOn(Capability.tryOnRender),
-              ) ??
-              false,
+          tryable: value.tryOnReady,
         ),
         AsyncError() => StateMessage(
           kind: StateMessageKind.error,
@@ -273,11 +267,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
                   ref,
                   () => _go(
                     () => unawaited(
-                      Navigator.of(widget.outer).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TryOnScreen(postId: post.id),
-                        ),
-                      ),
+                      TryOnRoute(postId: post.id).push<void>(widget.outer),
                     ),
                   ),
                 ),

@@ -16,8 +16,7 @@ import {
   lineInputClass,
 } from "@/components/dashboard/settings/PaneParts";
 import { inputToMinor, minorToInput } from "@/lib/format";
-import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 interface DialogProps<T> {
   open: boolean;
@@ -50,7 +49,6 @@ export function QuoteDialog({
   initialQuoteCents?: number | null;
   currency: string;
 }) {
-  const t = useT();
   const [amount, setAmount] = useState(
     initialQuoteCents ? minorToInput(initialQuoteCents, currency) : "",
   );
@@ -63,7 +61,7 @@ export function QuoteDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={t("Send Quote")}
+      title={tNow("Send Quote")}
       centered
       size="narrow"
     >
@@ -79,23 +77,23 @@ export function QuoteDialog({
           }).finally(() => setBusy(false));
         }}
       >
-        <LineField label={t("Price")}>
+        <LineField label={tNow("Price")}>
           {({ id }) => (
             <Input
               id={id}
               kind="currency"
               currency={currency}
-              aria-label={t("Quote amount")}
+              aria-label={tNow("Quote amount")}
               placeholder="45,000"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
           )}
         </LineField>
-        <LineField label={t("Due date")} helper={t("At least tomorrow")}>
+        <LineField label={tNow("Due date")} helper={tNow("At least tomorrow")}>
           {() => (
             <DateInput
-              aria-label={t("Due date")}
+              aria-label={tNow("Due date")}
               value={dueAt}
               onChange={setDueAt}
               minDate={minDueDate()}
@@ -108,7 +106,7 @@ export function QuoteDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            {t("Cancel")}
+            {tNow("Cancel")}
           </Button>
           <Button
             kind="gradient-primary"
@@ -117,7 +115,7 @@ export function QuoteDialog({
             disabled={!valid}
             loading={busy}
           >
-            {t("Send Quote")}
+            {tNow("Send Quote")}
           </Button>
         </footer>
       </form>
@@ -130,7 +128,6 @@ export function DeclineDialog({
   onOpenChange,
   onSubmit,
 }: DialogProps<{ reason: DeclineReason; note: string }>) {
-  const t = useT();
   const [reason, setReason] = useState<DeclineReason | undefined>();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,7 +136,7 @@ export function DeclineDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={t("Decline Request")}
+      title={tNow("Decline Request")}
       centered
       size="narrow"
     >
@@ -152,12 +149,12 @@ export function DeclineDialog({
           onSubmit({ reason, note }).finally(() => setBusy(false));
         }}
       >
-        <LineField label={t("Reason")}>
+        <LineField label={tNow("Reason")}>
           {() => (
             <Select
               variant="line"
-              aria-label={t("Decline reason")}
-              placeholder={t("Why are you declining?")}
+              aria-label={tNow("Decline reason")}
+              placeholder={tNow("Why are you declining?")}
               options={DECLINE_REASONS}
               value={reason}
               onValueChange={(v) => setReason(v as DeclineReason)}
@@ -165,15 +162,15 @@ export function DeclineDialog({
           )}
         </LineField>
         <LineField
-          label={t("Note (optional)")}
-          helper={t("The customer sees this with the reason.")}
+          label={tNow("Note (optional)")}
+          helper={tNow("The customer sees this with the reason.")}
         >
           {({ id, describedBy }) => (
             <input
               id={id}
               aria-describedby={describedBy}
               maxLength={500}
-              placeholder={t("Add a note")}
+              placeholder={tNow("Add a note")}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               className={lineInputClass()}
@@ -186,7 +183,7 @@ export function DeclineDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            {t("Cancel")}
+            {tNow("Cancel")}
           </Button>
           <Button
             kind="destructive"
@@ -195,7 +192,7 @@ export function DeclineDialog({
             disabled={!reason}
             loading={busy}
           >
-            {t("Decline Request")}
+            {tNow("Decline Request")}
           </Button>
         </footer>
       </form>
@@ -207,8 +204,11 @@ export function ShipDialog({
   open,
   onOpenChange,
   onSubmit,
-}: DialogProps<{ tracking: string }>) {
-  const t = useT();
+  labelAuto = false,
+}: DialogProps<{ tracking: string }> & {
+  /** The shopper paid for carrier shipping: the label and tracking number come from the carrier. */
+  labelAuto?: boolean;
+}) {
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -216,7 +216,7 @@ export function ShipDialog({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={t("Mark Shipped")}
+      title={tNow("Mark Shipped")}
       centered
       size="narrow"
     >
@@ -228,24 +228,32 @@ export function ShipDialog({
           onSubmit({ tracking: tracking.trim() }).finally(() => setBusy(false));
         }}
       >
-        <LineField label={t("Tracking number (optional)")}>
-          {({ id }) => (
-            <input
-              id={id}
-              placeholder={t("GIG-0000-LAG")}
-              value={tracking}
-              onChange={(e) => setTracking(e.target.value)}
-              className={lineInputClass()}
-            />
-          )}
-        </LineField>
+        {labelAuto ? (
+          <p className="text-body text-text-2" data-testid="ship-label-note">
+            {tNow(
+              "A shipping label is bought with the carrier rate your shopper paid for, and its tracking number is sent to them. Hand the parcel to the carrier at your pickup address.",
+            )}
+          </p>
+        ) : (
+          <LineField label={tNow("Tracking number (optional)")}>
+            {({ id }) => (
+              <input
+                id={id}
+                placeholder={tNow("GIG-0000-LAG")}
+                value={tracking}
+                onChange={(e) => setTracking(e.target.value)}
+                className={lineInputClass()}
+              />
+            )}
+          </LineField>
+        )}
         <footer className="flex gap-2 pt-1">
           <Button
             kind="tonal"
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            {t("Cancel")}
+            {tNow("Cancel")}
           </Button>
           <Button
             kind="gradient-primary"
@@ -253,7 +261,7 @@ export function ShipDialog({
             className="flex-1"
             loading={busy}
           >
-            {t("Mark Shipped")}
+            {tNow("Mark Shipped")}
           </Button>
         </footer>
       </form>
@@ -278,7 +286,6 @@ export function ConfirmDialog({
   destructive?: boolean;
   onConfirm: () => Promise<void>;
 }) {
-  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <Sheet
@@ -296,7 +303,7 @@ export function ConfirmDialog({
             className="flex-1"
             onClick={() => onOpenChange(false)}
           >
-            {t("Cancel")}
+            {tNow("Cancel")}
           </Button>
           <Button
             kind={destructive ? "destructive" : "gradient-primary"}

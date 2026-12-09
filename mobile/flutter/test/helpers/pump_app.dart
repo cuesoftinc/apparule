@@ -7,6 +7,7 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -25,6 +26,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reviews/data/review_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
+import 'package:apparule/src/features/sketch/data/sketch_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,6 +73,8 @@ extension PumpApp on WidgetTester {
     LiveRepository? liveRepository,
     EventRepository? eventRepository,
     TryOnRepository? tryOnRepository,
+    PortraitRepository? portraitRepository,
+    SketchRepository? sketchRepository,
     ModelsRepository? modelsRepository,
     ClientBookRepository? clientBookRepository,
     BroadcastService? broadcastService,
@@ -111,6 +115,8 @@ extension PumpApp on WidgetTester {
             liveRepository: liveRepository,
             eventRepository: eventRepository,
             tryOnRepository: tryOnRepository,
+            portraitRepository: portraitRepository,
+            sketchRepository: sketchRepository,
             modelsRepository: modelsRepository,
             clientBookRepository: clientBookRepository,
             broadcastService: broadcastService,

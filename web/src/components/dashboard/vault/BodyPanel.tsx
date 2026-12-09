@@ -9,14 +9,20 @@ import clsx from "clsx";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { useState, type ReactNode } from "react";
 import { Body3D } from "@/components/body-viewer/Body3D";
+import { PORTRAIT_CONSENT_COPY } from "@/components/dashboard/try-on/TryOnPhotoDialogs";
+import {
+  TryOnPhoto,
+  type PhotoCopy,
+} from "@/components/dashboard/try-on/TryOnPhoto";
+import { Tabs } from "@/components/ui/Tabs";
+import { useMeasurePortrait } from "@/controllers/use-measure-portrait";
 import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
 import type { Freshness } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { valueText } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
-import { tNow } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 type View = "front" | "side" | "back";
 const VIEWS: View[] = ["front", "side", "back"];
@@ -24,6 +30,17 @@ const VIEW_LABEL: Record<View, string> = {
   front: N_("Front"),
   side: N_("Side"),
   back: N_("Back"),
+};
+
+/** The Measure tab's portrait (R60): the Try On picture's words, said for a portrait. */
+export const PORTRAIT_COPY: PhotoCopy = {
+  alt: "You, from your front photo",
+  note: "This picture is generated. Your measurements come from your photos, not from it.",
+  deletedBody: "Your portrait is gone.",
+  consentTitle: "Use Your Photo for Your Portrait",
+  consentBody: PORTRAIT_CONSENT_COPY,
+  deleteBody:
+    "Your portrait is removed from our servers. You can make a new one any time.",
 };
 
 export interface BodyFigures {
@@ -48,6 +65,8 @@ export interface BodyPanelProps {
   retakeLabel?: string;
   /** The Measure tab's own 3D body, on every width; replaces the preview card. */
   previewSlot?: ReactNode;
+  /** R60: a photo-realistic portrait first, the 3D body one tap away. */
+  portrait?: boolean;
 }
 
 // From 900 the preview card spans its column with the figures under it; at
@@ -73,9 +92,36 @@ export function BodyPanel({
   refreshKey,
   retakeLabel = N_("Retake"),
   previewSlot,
+  portrait = false,
 }: BodyPanelProps) {
   const t = useT();
   const [view, setView] = useState<View>("front");
+  const [tab, setTab] = useState<"first" | "second">("first");
+  const picture = useMeasurePortrait(portrait, tab === "first");
+  // No front photo, or no pictures made here: the panel is the 3D body alone.
+  const tabbed =
+    portrait &&
+    picture.state.kind !== "off" &&
+    picture.state.kind !== "no_person";
+  const photoShown = tabbed && tab === "first";
+  const tabs = (
+    <div data-slot="tabs">
+      <Tabs labels={["Photo", "3D"]} active={tab} onChange={setTab} />
+    </div>
+  );
+  const photo = (box: string, image: string, foot: string) => (
+    <TryOnPhoto
+      state={picture.state}
+      copy={PORTRAIT_COPY}
+      boxClassName={box}
+      imageClassName={image}
+      footClassName={foot}
+      onRetry={picture.retry}
+      onAllow={picture.allow}
+      onNotNow={picture.decline}
+      onDelete={picture.remove}
+    />
+  );
   const values = built?.valuesCm ?? {};
   const bustName = values.bust !== undefined ? "bust" : "chest";
   const callouts = [
@@ -136,27 +182,71 @@ export function BodyPanel({
 
       {previewSlot ? (
         <div data-testid="body-slot" className="mt-2">
-          {previewSlot}
+          {tabbed ? (
+            <div className="flex flex-col gap-4">
+              {tabs}
+              <div
+                data-slot="panel"
+                role="tabpanel"
+                aria-label={photoShown ? tNow("Photo") : "3D"}
+              >
+                {photoShown
+                  ? photo(
+                      "h-[440px] w-full",
+                      "bg-bg-elev object-contain",
+                      "min-h-[84px]",
+                    )
+                  : previewSlot}
+              </div>
+            </div>
+          ) : (
+            previewSlot
+          )}
         </div>
       ) : null}
 
       <div data-preview-row="" className={PREVIEW_ROW}>
         {previewSlot ? null : (
           <div className="relative mt-6 w-full rounded-[24px] border border-border bg-bg-elev p-3.5 pb-2">
-            <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
-              {t("3D Preview")}
-            </span>
-            <div className="relative mt-8 grid grid-cols-[200px_minmax(0,1fr)] gap-3">
-              <div className="relative aspect-[200/327]" data-testid="body-3d">
-                <Body3D
-                  view={view}
-                  controls={false}
-                  stageClassName="h-full"
-                  className="size-full [&>div]:h-full"
-                  refreshKey={refreshKey}
-                  onMeasure={onRetake}
-                />
-              </div>
+            {photoShown ? null : (
+              <span className="absolute end-3.5 top-3.5 z-10 inline-flex h-7 items-center rounded-pill bg-border/40 px-3 text-caption font-semibold text-text-2">
+                {tNow("3D Preview")}
+              </span>
+            )}
+            {tabbed ? <div className="mt-8">{tabs}</div> : null}
+            <div
+              className={clsx(
+                "relative grid grid-cols-[200px_minmax(0,1fr)] gap-3",
+                tabbed ? "mt-4" : "mt-8",
+              )}
+            >
+              {photoShown ? (
+                <div
+                  data-slot="panel"
+                  role="tabpanel"
+                  aria-label={tNow("Photo")}
+                >
+                  {photo(
+                    "relative aspect-[200/327] w-full",
+                    "bg-bg-elev object-contain",
+                    "mt-3",
+                  )}
+                </div>
+              ) : (
+                <div
+                  className="relative aspect-[200/327]"
+                  data-testid="body-3d"
+                >
+                  <Body3D
+                    view={view}
+                    controls={false}
+                    stageClassName="h-full"
+                    className="size-full [&>div]:h-full"
+                    refreshKey={refreshKey}
+                    onMeasure={onRetake}
+                  />
+                </div>
+              )}
               <div className="relative">
                 {callouts.map((c) => (
                   <div
@@ -172,28 +262,30 @@ export function BodyPanel({
                 ))}
               </div>
             </div>
-            <div
-              role="group"
-              aria-label={t("Body view")}
-              className="mt-4 flex justify-center gap-1"
-            >
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={clsx(
-                    "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                    view === v
-                      ? "bg-accent-start/14 text-text"
-                      : "text-text-2 hover:bg-border/40 active:bg-border/70",
-                  )}
-                >
-                  {VIEW_LABEL[v]}
-                </button>
-              ))}
-            </div>
+            {photoShown ? null : (
+              <div
+                role="group"
+                aria-label={tNow("Body view")}
+                className="mt-4 flex justify-center gap-1"
+              >
+                {VIEWS.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={() => setView(v)}
+                    className={clsx(
+                      "h-9 min-w-14 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      view === v
+                        ? "bg-accent-start/14 text-text"
+                        : "text-text-2 hover:bg-border/40 active:bg-border/70",
+                    )}
+                  >
+                    {VIEW_LABEL[v]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

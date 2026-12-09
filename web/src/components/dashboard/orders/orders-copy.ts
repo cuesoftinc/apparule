@@ -1,11 +1,11 @@
 // Order copy and rules the Orders panes share (Figma Web 06): filters, the
 // status banner per state and role, the actions per state and role, and the
 // timeline labels.
+import { rateTotal, type CommissionRequest, type OrderStatus } from "@/models";
 import { ORDER_STATUSES } from "@/models/entities/order";
-import type { CommissionRequest, OrderStatus } from "@/models";
 import { formatMoney } from "@/lib/format";
-import { N_, translateMarked } from "@/i18n/marker";
-import { tNow } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
+import { N_, translateMarked, tNow } from "@/i18n/marker";
 
 export type OrdersRole = "customer" | "designer";
 export type OrdersFilter = "all" | "in_progress" | "completed";
@@ -62,6 +62,19 @@ export interface BannerCopy {
   line: string;
 }
 
+/** When a shipped order confirms itself: from the carrier's delivery when it reported one, else from shipping. */
+function releaseWhen(order: CommissionRequest): string {
+  if (order.shipping?.status === "delivered" && order.auto_release_at) {
+    return tNow("on {date}, 14 days after the carrier delivered it", {
+      date: new Intl.DateTimeFormat(pickLocale("en-US"), {
+        month: "short",
+        day: "numeric",
+      }).format(new Date(order.auto_release_at)),
+    });
+  }
+  return tNow("14 days after shipping");
+}
+
 export function bannerFor(
   order: CommissionRequest,
   role: OrdersRole,
@@ -106,8 +119,9 @@ export function bannerFor(
         return {
           icon: "bell",
           title: N_("On its way"),
-          line: N_(
-            "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself 14 days after shipping.",
+          line: tNow(
+            "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself {releaseWhen}.",
+            { releaseWhen: releaseWhen(order) },
           ),
         };
       case "delivered":
@@ -180,8 +194,8 @@ export function bannerFor(
         icon: "bell",
         title: N_("On its way"),
         line: tNow(
-          "Waiting for {customer} to confirm delivery. The held payment releases when they do, or 14 days after shipping.",
-          { customer: customer },
+          "Waiting for {customer} to confirm delivery. The held payment releases when they do, or {releaseWhen}.",
+          { customer: customer, releaseWhen: releaseWhen(order) },
         ),
       };
     case "delivered":
@@ -260,7 +274,7 @@ export function actionsFor(
       case "quoted": {
         const price =
           order.quote_cents !== null
-            ? ` ${formatMoney(order.quote_cents, order.currency)}`
+            ? ` ${formatMoney(order.quote_cents + (order.shipping?.selected ? rateTotal(order.shipping.selected) : 0), order.currency)}`
             : "";
         return [
           {

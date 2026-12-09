@@ -1,0 +1,151 @@
+"""Reads a garment's design off its pictures: a vision model, injected as a callable, answers GarmentCode settings; they are checked against GarmentCode's own parameter list.
+
+`Vision` takes the prompt and the pictures as (media type, bytes) and answers the model's text. `anthropic_vision` is the real one; tests pass a fake.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+from .config import VisionConfig
+
+Vision = Callable[[str, list[tuple[str, bytes]]], str]
+
+COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+WEARERS = ("female", "male")
+DEFAULT_HEM_GAP = 8.0
+MEDIA_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+NO_GARMENT = "No garment found in the picture."
+UNREADABLE = "The picture could not be read as a garment."
+
+
+class DesignError(ValueError):
+    """The reading is not a usable design; the text is plain words."""
+
+
+def flat_schema(design: dict) -> dict[str, dict]:
+    """GarmentCode's nested `design` tree (assets/design_params/default.yaml) to {"meta.upper": {type, range}}."""
+    flat: dict[str, dict] = {}
+
+    def walk(node: dict, prefix: str) -> None:
+        for name, child in node.items():
+            if isinstance(child, dict) and "v" in child and "type" in child:
+                flat[prefix + name] = {"type": child["type"], "range": child["range"], "default": child["v"]}
+            elif isinstance(child, dict):
+                walk(child, prefix + name + ".")
+
+    walk(design, "")
+    return flat
+
+
+def load_schema(garmentcode_dir: str | Path) -> dict[str, dict]:
+    import yaml
+
+    path = Path(garmentcode_dir) / "assets" / "design_params" / "default.yaml"
+    return flat_schema(yaml.safe_load(path.read_text())["design"])
+
+
+def build_prompt(schema: dict[str, dict], wearer_hint: str | None) -> str:
+    rows = "\n".join(f"{name}: {node['type']} {json.dumps(node['range'])} (default {json.dumps(node['default'])})" for name, node in schema.items())
+    hint = f"The garment is cut for a {wearer_hint}." if wearer_hint else "Say whom the garment is cut for."
+    return (
+        "You read the garment worn or drawn in the attached picture(s) into GarmentCode design settings, so a pattern can be drafted and draped.\n"
+        f"{hint}\n\n"
+        "Settings you may use (name: type range (default)). `meta.upper` is the top, `meta.bottom` the skirt or trousers, `meta.wb` the waistband; "
+        "set at least one of meta.upper and meta.bottom. Leave out what the default already says. A select takes one value of its range, a float or int a number inside it.\n"
+        f"{rows}\n\n"
+        "Answer with one JSON object and nothing else:\n"
+        '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour), "summary": "one plain sentence", '
+        '"settings": {"meta.upper": ..., ...}, '
+        '"floor_param": "<setting that sets the hem length>" or null for a hem that does not reach the floor, "hem_gap": cm above the floor (default 8)}\n'
+        'If the picture shows no garment, answer {"garment": false}.'
+    )
+
+
+def _json_object(text: str) -> dict:
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise DesignError(UNREADABLE)
+    try:
+        value = json.loads(text[start : end + 1])
+    except ValueError:
+        raise DesignError(UNREADABLE) from None
+    if not isinstance(value, dict):
+        raise DesignError(UNREADABLE)
+    return value
+
+
+def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None) -> dict:
+    """The model's answer to {design, wearer, base_colour, summary} as `post3d.run_job` takes it; raises DesignError with plain words."""
+    from tryon.post3d import check_design
+
+    answer = _json_object(text)
+    settings = answer.get("settings")
+    if answer.get("garment") is False or not isinstance(settings, dict) or not settings:
+        raise DesignError(NO_GARMENT)
+    problems = check_design(settings, schema)
+    if problems:
+        raise DesignError("The garment reading was not usable: " + "; ".join(problems[:3]))
+    wearer = wearer_hint or answer.get("wearer")
+    if wearer not in WEARERS:
+        raise DesignError("Could not tell whom the garment is cut for.")
+    colour = str(answer.get("base_colour", ""))
+    if not COLOUR.match(colour):
+        raise DesignError("Could not read the garment's colour.")
+    floor_param = answer.get("floor_param")
+    if floor_param is not None and (floor_param not in schema or schema[floor_param]["type"] != "float"):
+        raise DesignError("The hem length setting was not usable.")
+    gap = answer.get("hem_gap", DEFAULT_HEM_GAP)
+    if isinstance(gap, bool) or not isinstance(gap, (int, float)) or not 0 <= gap <= 40:
+        gap = DEFAULT_HEM_GAP
+    return {
+        "design": {"settings": settings, "floor_param": floor_param, "hem_gap": float(gap)},
+        "wearer": wearer,
+        "base_colour": colour.lower(),
+        "summary": " ".join(str(answer.get("summary", "")).split())[:200],
+    }
+
+
+def _media_type(path: Path, data: bytes) -> str:
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return MEDIA_TYPES.get(path.suffix.lower(), "image/jpeg")
+
+
+class DesignReader:
+    """The `read_design` adapter of `post3d.Adapters`."""
+
+    def __init__(self, vision: Vision, schema: dict[str, dict], max_images: int = 4):
+        self._vision = vision
+        self._schema = schema
+        self._max_images = max_images
+
+    def __call__(self, images: list[Path], wearer_hint: str | None) -> dict:
+        pictures = []
+        for path in images[: self._max_images]:
+            data = path.read_bytes()
+            pictures.append((_media_type(path, data), data))
+        return parse_reading(self._vision(build_prompt(self._schema, wearer_hint), pictures), self._schema, wearer_hint)
+
+
+def anthropic_vision(cfg: VisionConfig) -> Vision:
+    """The model call over the Anthropic SDK (ANTHROPIC_API_KEY from the environment)."""
+    import anthropic
+
+    client = anthropic.Anthropic(timeout=cfg.timeout, max_retries=2)
+
+    def call(prompt: str, pictures: list[tuple[str, bytes]]) -> str:
+        content: list[dict] = [{"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(data).decode()}} for mt, data in pictures]
+        content.append({"type": "text", "text": prompt})
+        reply = client.messages.create(model=cfg.model, max_tokens=cfg.max_tokens, messages=[{"role": "user", "content": content}])
+        return "".join(block.text for block in reply.content if block.type == "text")
+
+    return call

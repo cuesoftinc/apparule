@@ -21,10 +21,13 @@ import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
+import 'package:apparule/src/features/live_events/presentation/live_scale_widgets.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_video.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
@@ -71,6 +74,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   bool _playing = false;
   bool _reminded = false;
   bool _polling = false;
+  int _reads = 0;
+  DateTime _commentsAt = DateTime.fromMillisecondsSinceEpoch(0);
   Timer? _timer;
   Map<String, int> _seen = const <String, int>{};
   final List<_Floating> _floating = <_Floating>[];
@@ -129,9 +134,19 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       final repo = ref.read(liveRepositoryProvider);
       final stream = await repo.stream(widget.id);
       final live = stream.state == LiveState.live;
-      final comments = live || first && !_endedState(stream)
+      // A crowded room asks clients to read the chat less often.
+      final pollMs = _stream?.load.pollCommentsMs ?? 0;
+      final due =
+          first ||
+          pollMs <= 3000 ||
+          DateTime.now().difference(_commentsAt).inMilliseconds >= pollMs - 500;
+      final comments = due && (live || first && !_endedState(stream))
           ? await repo.comments(widget.id)
           : _comments;
+      if (due) _commentsAt = DateTime.now();
+      if (live && (_reads += 1) % 3 == 0) {
+        ref.invalidate(liveLooksProvider(widget.id));
+      }
       if (!mounted) return;
       final newHearts = _newReactions(stream);
       setState(() {
@@ -223,6 +238,21 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final error = _error;
+    if (error is LiveTicketRequired) {
+      return LivePage(
+        title: l10n.liveViewerTitle,
+        body: LiveStateView.noAccess(
+          title: l10n.liveTicketTitle,
+          body: l10n.liveTicketBody(error.title),
+          actionLabel: l10n.liveTicketGet,
+          onAction: () => unawaited(
+            error.eventId == null
+                ? const EventsRoute().push<void>(context)
+                : EventRoute(id: error.eventId!).push<void>(context),
+          ),
+        ),
+      );
+    }
     if (error != null) {
       return LivePage(
         title: l10n.liveViewerTitle,
@@ -287,6 +317,21 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       );
     }
     return _stage(context, stream);
+  }
+
+  /// The chat takes comments unless the host turned it off or the room is so
+  /// full that it is closed.
+  bool _chatOpen(LiveStream? stream) =>
+      (stream?.commentsEnabled ?? true) &&
+      (stream?.load.chat ?? LiveChatMode.open) != LiveChatMode.closed;
+
+  String _composerHint(AppLocalizations l10n, LiveStream? stream) {
+    if (!(stream?.commentsEnabled ?? true)) return l10n.liveViewerCommentsOff;
+    return switch (stream?.load.chat ?? LiveChatMode.open) {
+      LiveChatMode.closed => l10n.liveLoadChatClosedHint,
+      LiveChatMode.followers => l10n.liveLoadChatFollowersHint,
+      LiveChatMode.open => l10n.liveViewerComment,
+    };
   }
 
   Future<void> _remind(String eventId) async {
@@ -390,8 +435,15 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                           unawaited(const RunwaysRoute().push<void>(context)),
                     )
                   else ...<Widget>[
-                    if (stream?.lookPostId case final look?)
-                      _LookChip(postId: look),
+                    if (stream != null && stream.load.crowded)
+                      LiveLoadNotice(load: stream.load),
+                    if (stream != null)
+                      LiveLookRail(
+                        streamId: stream.id,
+                        fallback: stream.lookPostId == null
+                            ? null
+                            : _LookChip(postId: stream.lookPostId!),
+                      ),
                     _chat(context, shown),
                     const SizedBox(height: AppSpaceTokens.s12),
                     if (_loading)
@@ -399,10 +451,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                     else
                       LiveComposer(
                         controller: _composer,
-                        enabled: stream?.commentsEnabled ?? true,
-                        hint: (stream?.commentsEnabled ?? true)
-                            ? l10n.liveViewerComment
-                            : l10n.liveViewerCommentsOff,
+                        enabled: _chatOpen(stream),
+                        hint: _composerHint(l10n, stream),
                         onSend: (text) => unawaited(_send(text)),
                         onHeart: () => _react(LiveReactionKind.heart),
                       ),
@@ -482,10 +532,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ? const _ComposerSkeleton()
         : LiveComposer(
             controller: _composer,
-            enabled: stream?.commentsEnabled ?? true,
-            hint: (stream?.commentsEnabled ?? true)
-                ? l10n.liveViewerComment
-                : l10n.liveViewerCommentsOff,
+            enabled: _chatOpen(stream),
+            hint: _composerHint(l10n, stream),
             onSend: (text) => unawaited(_send(text)),
             onHeart: () => _react(LiveReactionKind.heart),
           );
@@ -495,8 +543,20 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       feed: ended ? const SizedBox.shrink() : _chat(context, shown),
       paneFeed: ended ? const SizedBox.shrink() : _chatList(context),
       foot: foot,
-      above: !ended && stream?.lookPostId != null
-          ? _LookChip(postId: stream!.lookPostId!)
+      above: !ended && stream != null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                LiveLoadNotice(load: stream.load),
+                LiveLookRail(
+                  streamId: stream.id,
+                  fallback: stream.lookPostId == null
+                      ? null
+                      : _LookChip(postId: stream.lookPostId!),
+                ),
+              ],
+            )
           : null,
       endedPane: ended
           ? _EndedPane(

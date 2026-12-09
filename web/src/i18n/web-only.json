@@ -10778,5 +10778,775 @@
     "pt": "Look sem título",
     "sw": "Vazi lisilo na jina",
     "ar": "إطلالة بلا عنوان"
+  },
+  "webText1525": {
+    "en": "Shipping Variance",
+    "fr": "Écart d’expédition",
+    "pt": "Variação de envio",
+    "sw": "Tofauti ya usafirishaji",
+    "ar": "فروقات الشحن"
+  },
+  "webText1526": {
+    "en": "Staff only",
+    "fr": "Réservé à l’équipe",
+    "pt": "Só para a equipa",
+    "sw": "Kwa wafanyakazi pekee",
+    "ar": "للفريق فقط"
+  },
+  "webText1527": {
+    "en": "Shipping reporting is for Apparule staff.",
+    "fr": "Les rapports d’expédition sont réservés à l’équipe Apparule.",
+    "pt": "Os relatórios de envio são para a equipa Apparule.",
+    "sw": "Ripoti za usafirishaji ni kwa wafanyakazi wa Apparule.",
+    "ar": "تقارير الشحن مخصصة لفريق Apparule."
+  },
+  "webText1528": {
+    "en": "Couldn’t load the report",
+    "fr": "Impossible de charger le rapport",
+    "pt": "Não foi possível carregar o relatório",
+    "sw": "Imeshindwa kupakia ripoti",
+    "ar": "تعذّر تحميل التقرير"
+  },
+  "webText1529": {
+    "en": "Try again in a moment.",
+    "fr": "Réessayez dans un instant.",
+    "pt": "Tenta novamente daqui a pouco.",
+    "sw": "Jaribu tena baada ya muda.",
+    "ar": "حاول مرة أخرى بعد قليل."
+  },
+  "webText1530": {
+    "en": "No variance",
+    "fr": "Aucun écart",
+    "pt": "Sem variação",
+    "sw": "Hakuna tofauti",
+    "ar": "لا فروقات"
+  },
+  "webText1531": {
+    "en": "Every label so far cost what the shopper paid for shipping.",
+    "fr": "Jusqu’ici, chaque étiquette a coûté ce que l’acheteur a payé pour l’expédition.",
+    "pt": "Até agora, cada etiqueta custou o que o comprador pagou pelo envio.",
+    "sw": "Hadi sasa kila lebo imegharimu kile mnunuzi alicholipia usafirishaji.",
+    "ar": "حتى الآن كلفت كل بطاقة ما دفعه المشتري مقابل الشحن."
+  },
+  "webText1532": {
+    "en": "Net cost, {currency}",
+    "fr": "Coût net, {currency}",
+    "pt": "Custo líquido, {currency}",
+    "sw": "Gharama halisi, {currency}",
+    "ar": "صافي التكلفة، {currency}"
+  },
+  "webText1533": {
+    "en": "Labels",
+    "fr": "Étiquettes",
+    "pt": "Etiquetas",
+    "sw": "Lebo",
+    "ar": "البطاقات"
+  },
+  "webText1534": {
+    "en": "· label",
+    "fr": "· étiquette",
+    "pt": "· etiqueta",
+    "sw": "· lebo",
+    "ar": "· بطاقة"
+  },
+  "webText1535": {
+    "en": "Fabric and Colour",
+    "fr": "Tissu et couleur",
+    "pt": "Tecido e cor",
+    "sw": "Kitambaa na rangi",
+    "ar": "القماش واللون"
+  },
+  "webText1536": {
+    "en": "Agbada or boubou",
+    "fr": "Agbada ou boubou",
+    "pt": "Agbada ou boubou",
+    "sw": "Agbada au boubou",
+    "ar": "أغبادا أو بوبو"
+  },
+  "webText1537": {
+    "en": "Kaftan",
+    "fr": "Kaftan",
+    "pt": "Cáftã",
+    "sw": "Kaftani",
+    "ar": "قفطان"
+  },
+  "webText1538": {
+    "en": "Suit",
+    "fr": "Costume",
+    "pt": "Fato",
+    "sw": "Suti",
+    "ar": "بدلة"
+  },
+  "webText1539": {
+    "en": "Skirt",
+    "fr": "Jupe",
+    "pt": "Saia",
+    "sw": "Sketi",
+    "ar": "تنورة"
+  },
+  "webText1540": {
+    "en": "Shirt",
+    "fr": "Chemise",
+    "pt": "Camisa",
+    "sw": "Shati",
+    "ar": "قميص"
+  },
+  "webText1541": {
+    "en": "{garmentType} · {value} kg",
+    "fr": "{garmentType} · {value} kg",
+    "pt": "{garmentType} · {value} kg",
+    "sw": "{garmentType} · {value} kg",
+    "ar": "{garmentType} · {value} كغ"
+  },
+  "webText1542": {
+    "en": "HS code picker",
+    "fr": "Sélecteur de code SH",
+    "pt": "Seletor de código SH",
+    "sw": "Kichagua msimbo wa HS",
+    "ar": "محدد رمز النظام المنسق"
+  },
+  "webText1543": {
+    "en": "Shipping options",
+    "fr": "Options d’expédition",
+    "pt": "Opções de envio",
+    "sw": "Chaguo za usafirishaji",
+    "ar": "خيارات الشحن"
+  },
+  "webText1544": {
+    "en": "days ·",
+    "fr": "jours ·",
+    "pt": "dias ·",
+    "sw": "siku ·",
+    "ar": "أيام ·"
+  },
+  "webText1545": {
+    "en": "Insured · + {money}",
+    "fr": "Assuré · + {money}",
+    "pt": "Segurado · + {money}",
+    "sw": "Imekatiwa bima · + {money}",
+    "ar": "مؤمَّن · + {money}"
+  },
+  "webText1546": {
+    "en": "Insured at",
+    "fr": "Assuré à hauteur de",
+    "pt": "Segurado em",
+    "sw": "Imekatiwa bima kwa",
+    "ar": "مؤمَّن بقيمة"
+  },
+  "webText1547": {
+    "en": "Tracking events",
+    "fr": "Événements de suivi",
+    "pt": "Eventos de seguimento",
+    "sw": "Matukio ya ufuatiliaji",
+    "ar": "أحداث التتبع"
+  },
+  "webText1548": {
+    "en": "14 days after shipping",
+    "fr": "14 jours après l’expédition",
+    "pt": "14 dias após o envio",
+    "sw": "siku 14 baada ya kusafirishwa",
+    "ar": "بعد 14 يومًا من الشحن"
+  },
+  "webText1549": {
+    "en": "Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself {releaseWhen}.",
+    "fr": "Votre paiement est retenu jusqu’à la réception de votre commande. Confirmez la livraison dès qu’elle arrive, ou elle se confirme d’elle-même {releaseWhen}.",
+    "pt": "O teu pagamento fica retido até receberes a encomenda. Confirma a entrega quando chegar, ou confirma-se sozinha {releaseWhen}.",
+    "sw": "Malipo yako yanashikiliwa hadi upokee oda yako. Thibitisha uwasilishaji ikifika, au inajithibitisha yenyewe {releaseWhen}.",
+    "ar": "دفعتك محتجزة حتى تستلم طلبك. أكّد التسليم عند وصوله، أو يتأكد تلقائيًا {releaseWhen}."
+  },
+  "webText1550": {
+    "en": "Waiting for {customer} to confirm delivery. The held payment releases when they do, or {releaseWhen}.",
+    "fr": "En attente de la confirmation de livraison par {customer}. Le paiement retenu est libéré à ce moment-là, ou {releaseWhen}.",
+    "pt": "À espera que {customer} confirme a entrega. O pagamento retido é libertado quando o fizer, ou {releaseWhen}.",
+    "sw": "Inasubiri {customer} athibitishe uwasilishaji. Malipo yaliyoshikiliwa hutolewa wakifanya hivyo, au {releaseWhen}.",
+    "ar": "بانتظار تأكيد {customer} للتسليم. تُفرج الدفعة المحتجزة عند ذلك، أو {releaseWhen}."
+  },
+  "webText1551": {
+    "en": "Sketch pad",
+    "fr": "Bloc de croquis",
+    "pt": "Bloco de esboços",
+    "sw": "Daftari la michoro",
+    "ar": "لوحة الرسم"
+  },
+  "webText1552": {
+    "en": "Woman",
+    "fr": "Femme",
+    "pt": "Mulher",
+    "sw": "Mwanamke",
+    "ar": "امرأة"
+  },
+  "webText1553": {
+    "en": "Man",
+    "fr": "Homme",
+    "pt": "Homem",
+    "sw": "Mwanamume",
+    "ar": "رجل"
+  },
+  "webText1554": {
+    "en": "Girl",
+    "fr": "Fille",
+    "pt": "Rapariga",
+    "sw": "Msichana",
+    "ar": "فتاة"
+  },
+  "webText1555": {
+    "en": "Boy",
+    "fr": "Garçon",
+    "pt": "Rapaz",
+    "sw": "Mvulana",
+    "ar": "ولد"
+  },
+  "webText1556": {
+    "en": "In Line",
+    "fr": "En file",
+    "pt": "Em fila",
+    "sw": "Kwenye foleni",
+    "ar": "في الطابور"
+  },
+  "webText1557": {
+    "en": "Preview 3D",
+    "fr": "Aperçu 3D",
+    "pt": "Pré-visualizar em 3D",
+    "sw": "Hakiki ya 3D",
+    "ar": "معاينة ثلاثية الأبعاد"
+  },
+  "webText1558": {
+    "en": "Attached. Try On is on for that post",
+    "fr": "Joint. L’essayage est activé pour cette publication",
+    "pt": "Anexado. A prova está ativa nessa publicação",
+    "sw": "Imeambatishwa. Jaribu Vazi limewashwa kwa chapisho hilo",
+    "ar": "تم الإرفاق. القياس الافتراضي مفعّل لذلك المنشور"
+  },
+  "webText1559": {
+    "en": "Couldn't attach the sketch",
+    "fr": "Impossible de joindre le croquis",
+    "pt": "Não foi possível anexar o esboço",
+    "sw": "Imeshindwa kuambatisha mchoro",
+    "ar": "تعذّر إرفاق الرسم"
+  },
+  "webText1560": {
+    "en": "3D preview",
+    "fr": "Aperçu 3D",
+    "pt": "Pré-visualização 3D",
+    "sw": "Hakiki ya 3D",
+    "ar": "معاينة ثلاثية الأبعاد"
+  },
+  "webText1561": {
+    "en": "Attach this garment to one of your posts so shoppers can try it on.",
+    "fr": "Joignez ce vêtement à l’une de vos publications pour que les acheteurs puissent l’essayer.",
+    "pt": "Anexa esta peça a uma das tuas publicações para os compradores a poderem provar.",
+    "sw": "Ambatisha vazi hili kwenye moja ya machapisho yako ili wanunuzi walijaribu.",
+    "ar": "أرفق هذه القطعة بأحد منشوراتك ليتمكن المتسوقون من تجربتها."
+  },
+  "webText1562": {
+    "en": "Post to attach to",
+    "fr": "Publication à laquelle joindre",
+    "pt": "Publicação a que anexar",
+    "sw": "Chapisho la kuambatisha",
+    "ar": "المنشور المراد الإرفاق به"
+  },
+  "webText1563": {
+    "en": "Loading your posts",
+    "fr": "Chargement de vos publications",
+    "pt": "A carregar as tuas publicações",
+    "sw": "Inapakia machapisho yako",
+    "ar": "جارٍ تحميل منشوراتك"
+  },
+  "webText1564": {
+    "en": "You have no posts yet",
+    "fr": "Vous n’avez pas encore de publication",
+    "pt": "Ainda não tens publicações",
+    "sw": "Bado huna machapisho",
+    "ar": "ليس لديك منشورات بعد"
+  },
+  "webText1565": {
+    "en": "Choose a post",
+    "fr": "Choisissez une publication",
+    "pt": "Escolhe uma publicação",
+    "sw": "Chagua chapisho",
+    "ar": "اختر منشورًا"
+  },
+  "webText1566": {
+    "en": "Sketch sent. We're making it 3D",
+    "fr": "Croquis envoyé. Nous le passons en 3D",
+    "pt": "Esboço enviado. Estamos a torná-lo 3D",
+    "sw": "Mchoro umetumwa. Tunautengeneza kuwa 3D",
+    "ar": "تم إرسال الرسم. نحوّله إلى ثلاثي الأبعاد"
+  },
+  "webText1567": {
+    "en": "Couldn't send the sketch",
+    "fr": "Impossible d’envoyer le croquis",
+    "pt": "Não foi possível enviar o esboço",
+    "sw": "Imeshindwa kutuma mchoro",
+    "ar": "تعذّر إرسال الرسم"
+  },
+  "webText1568": {
+    "en": "Sketch to 3D Is for Designers",
+    "fr": "Du croquis à la 3D est réservé aux stylistes",
+    "pt": "Do esboço ao 3D é para estilistas",
+    "sw": "Mchoro hadi 3D ni kwa wabunifu",
+    "ar": "من الرسم إلى ثلاثي الأبعاد للمصممين"
+  },
+  "webText1569": {
+    "en": "Become a designer to turn your sketches into 3D garments that shoppers can try on.",
+    "fr": "Devenez styliste pour transformer vos croquis en vêtements 3D que les acheteurs peuvent essayer.",
+    "pt": "Torna-te estilista para transformares os teus esboços em peças 3D que os compradores podem provar.",
+    "sw": "Kuwa mbunifu ili ubadilishe michoro yako kuwa mavazi ya 3D ambayo wanunuzi wanaweza kujaribu.",
+    "ar": "كن مصممًا لتحويل رسوماتك إلى قطع ثلاثية الأبعاد يمكن للمتسوقين تجربتها."
+  },
+  "webText1570": {
+    "en": "Your uploaded sketch",
+    "fr": "Votre croquis téléversé",
+    "pt": "O teu esboço carregado",
+    "sw": "Mchoro wako uliopakiwa",
+    "ar": "رسمك الذي رفعته"
+  },
+  "webText1571": {
+    "en": "Ink colour",
+    "fr": "Couleur de l’encre",
+    "pt": "Cor da tinta",
+    "sw": "Rangi ya wino",
+    "ar": "لون الحبر"
+  },
+  "webText1572": {
+    "en": "Ink {c}",
+    "fr": "Encre {c}",
+    "pt": "Tinta {c}",
+    "sw": "Wino {c}",
+    "ar": "حبر {c}"
+  },
+  "webText1573": {
+    "en": "Line width",
+    "fr": "Épaisseur du trait",
+    "pt": "Espessura da linha",
+    "sw": "Unene wa mstari",
+    "ar": "سماكة الخط"
+  },
+  "webText1574": {
+    "en": "Name this garment",
+    "fr": "Nommez ce vêtement",
+    "pt": "Dá um nome a esta peça",
+    "sw": "Pe vazi hili jina",
+    "ar": "سمِّ هذه القطعة"
+  },
+  "webText1575": {
+    "en": "Wearer",
+    "fr": "Porteur",
+    "pt": "Quem veste",
+    "sw": "Mvaaji",
+    "ar": "مرتدي القطعة"
+  },
+  "webText1576": {
+    "en": "Who wears it",
+    "fr": "Qui la porte",
+    "pt": "Quem a veste",
+    "sw": "Nani anayelivaa",
+    "ar": "من يرتديها"
+  },
+  "webText1577": {
+    "en": "Submit",
+    "fr": "Envoyer",
+    "pt": "Enviar",
+    "sw": "Wasilisha",
+    "ar": "إرسال"
+  },
+  "webText1578": {
+    "en": "Your sketches",
+    "fr": "Vos croquis",
+    "pt": "Os teus esboços",
+    "sw": "Michoro yako",
+    "ar": "رسوماتك"
+  },
+  "webText1579": {
+    "en": "Couldn't load your sketches",
+    "fr": "Impossible de charger vos croquis",
+    "pt": "Não foi possível carregar os teus esboços",
+    "sw": "Imeshindwa kupakia michoro yako",
+    "ar": "تعذّر تحميل رسوماتك"
+  },
+  "webText1580": {
+    "en": "Your sketches appear here once you submit one.",
+    "fr": "Vos croquis apparaissent ici une fois que vous en envoyez un.",
+    "pt": "Os teus esboços aparecem aqui depois de enviares um.",
+    "sw": "Michoro yako huonekana hapa ukishawasilisha mmoja.",
+    "ar": "تظهر رسوماتك هنا بعد أن ترسل واحدًا."
+  },
+  "webText1581": {
+    "en": "Making your sketch 3D. This page updates by itself.",
+    "fr": "Votre croquis passe en 3D. Cette page se met à jour toute seule.",
+    "pt": "A tornar o teu esboço 3D. Esta página atualiza-se sozinha.",
+    "sw": "Inabadilisha mchoro wako kuwa 3D. Ukurasa huu hujisasisha wenyewe.",
+    "ar": "جارٍ تحويل رسمك إلى ثلاثي الأبعاد. تتحدّث هذه الصفحة تلقائيًا."
+  },
+  "webText1582": {
+    "en": "View Post",
+    "fr": "Voir la publication",
+    "pt": "Ver publicação",
+    "sw": "Tazama chapisho",
+    "ar": "عرض المنشور"
+  },
+  "webText1583": {
+    "en": "Try again in a few minutes.",
+    "fr": "Réessayez dans quelques minutes.",
+    "pt": "Tenta novamente dentro de alguns minutos.",
+    "sw": "Jaribu tena baada ya dakika chache.",
+    "ar": "حاول مرة أخرى بعد دقائق."
+  },
+  "webText1584": {
+    "en": "Add Your Measurements",
+    "fr": "Ajoutez vos mensurations",
+    "pt": "Adiciona as tuas medidas",
+    "sw": "Ongeza vipimo vyako",
+    "ar": "أضف قياساتك"
+  },
+  "webText1585": {
+    "en": "To show you in this look we need your photo or your measurements. Add them once and every look fits you.",
+    "fr": "Pour vous montrer dans ce look, nous avons besoin de votre photo ou de vos mensurations. Ajoutez-les une fois et chaque look vous va.",
+    "pt": "Para te mostrar neste look precisamos da tua foto ou das tuas medidas. Adiciona-as uma vez e todos os looks ficam à tua medida.",
+    "sw": "Ili kukuonyesha kwenye vazi hili tunahitaji picha yako au vipimo vyako. Viongeze mara moja na kila vazi litakufaa.",
+    "ar": "لنُظهرك في هذه الإطلالة نحتاج صورتك أو قياساتك. أضفها مرة واحدة وستناسبك كل الإطلالات."
+  },
+  "webText1586": {
+    "en": "Use Your Photo?",
+    "fr": "Utiliser votre photo ?",
+    "pt": "Usar a tua foto?",
+    "sw": "Tumia picha yako?",
+    "ar": "استخدام صورتك؟"
+  },
+  "webText1587": {
+    "en": "We need your OK before your photo is sent to make this picture.",
+    "fr": "Nous avons besoin de votre accord avant d’envoyer votre photo pour créer cette image.",
+    "pt": "Precisamos do teu consentimento antes de enviar a tua foto para criar esta imagem.",
+    "sw": "Tunahitaji ruhusa yako kabla picha yako haijatumwa kutengeneza picha hii.",
+    "ar": "نحتاج موافقتك قبل إرسال صورتك لإنشاء هذه الصورة."
+  },
+  "webText1588": {
+    "en": "Too Many Pictures Just Now",
+    "fr": "Trop d’images pour le moment",
+    "pt": "Demasiadas imagens neste momento",
+    "sw": "Picha nyingi mno kwa sasa",
+    "ar": "صور كثيرة جدًا حاليًا"
+  },
+  "webText1589": {
+    "en": "Couldn’t Make Your Picture",
+    "fr": "Impossible de créer votre image",
+    "pt": "Não foi possível criar a tua imagem",
+    "sw": "Imeshindwa kutengeneza picha yako",
+    "ar": "تعذّر إنشاء صورتك"
+  },
+  "webText1590": {
+    "en": "It is taking longer than usual.",
+    "fr": "Cela prend plus de temps que d’habitude.",
+    "pt": "Está a demorar mais do que o habitual.",
+    "sw": "Inachukua muda mrefu kuliko kawaida.",
+    "ar": "يستغرق الأمر وقتًا أطول من المعتاد."
+  },
+  "webText1591": {
+    "en": "You look offline. Check your connection and try again.",
+    "fr": "Vous semblez hors ligne. Vérifiez votre connexion et réessayez.",
+    "pt": "Pareces estar offline. Verifica a ligação e tenta novamente.",
+    "sw": "Inaonekana uko nje ya mtandao. Angalia muunganisho wako na ujaribu tena.",
+    "ar": "يبدو أنك غير متصل. تحقق من اتصالك وحاول مرة أخرى."
+  },
+  "webText1592": {
+    "en": "Picture Deleted",
+    "fr": "Image supprimée",
+    "pt": "Imagem eliminada",
+    "sw": "Picha imefutwa",
+    "ar": "تم حذف الصورة"
+  },
+  "webText1593": {
+    "en": "Make Again",
+    "fr": "Refaire",
+    "pt": "Criar de novo",
+    "sw": "Tengeneza tena",
+    "ar": "أنشئ مجددًا"
+  },
+  "webText1594": {
+    "en": "Realistic preview",
+    "fr": "Aperçu réaliste",
+    "pt": "Pré-visualização realista",
+    "sw": "Hakiki halisi",
+    "ar": "معاينة واقعية"
+  },
+  "webText1595": {
+    "en": "Your photo is sent to our try-on provider to make this portrait. It is also used for your pictures in Try On. Only you can see it, and you can delete it any time.",
+    "fr": "Votre photo est envoyée à notre prestataire d’essayage pour créer ce portrait. Elle sert aussi à vos images dans l’essayage. Vous seul pouvez la voir, et vous pouvez la supprimer à tout moment.",
+    "pt": "A tua foto é enviada ao nosso fornecedor de prova para criar este retrato. Também é usada nas tuas imagens da prova. Só tu a podes ver e podes eliminá-la a qualquer momento.",
+    "sw": "Picha yako hutumwa kwa mtoa huduma wetu wa kujaribu ili kutengeneza picha hii. Pia hutumika kwa picha zako kwenye Jaribu Vazi. Wewe pekee unaweza kuiona, na unaweza kuifuta wakati wowote.",
+    "ar": "تُرسل صورتك إلى مزوّد التجربة لدينا لإنشاء هذه الصورة الشخصية. وتُستخدم أيضًا لصورك في التجربة. وحدك تراها ويمكنك حذفها في أي وقت."
+  },
+  "webText1596": {
+    "en": "Use Your Photo for Try On",
+    "fr": "Utiliser votre photo pour l’essayage",
+    "pt": "Usar a tua foto para a prova",
+    "sw": "Tumia picha yako kwa Jaribu Vazi",
+    "ar": "استخدم صورتك للتجربة"
+  },
+  "webText1597": {
+    "en": "Your pictures of this look are removed from our servers. You can make a new one any time.",
+    "fr": "Vos images de ce look sont supprimées de nos serveurs. Vous pouvez en créer une nouvelle à tout moment.",
+    "pt": "As tuas imagens deste look são removidas dos nossos servidores. Podes criar uma nova a qualquer momento.",
+    "sw": "Picha zako za vazi hili zimeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
+    "ar": "أُزيلت صورك لهذه الإطلالة من خوادمنا. يمكنك إنشاء واحدة جديدة في أي وقت."
+  },
+  "webText1598": {
+    "en": "Try On builds your 3D body from your measurements. Add them once and every look fits you.",
+    "fr": "L’essayage construit votre corps 3D à partir de vos mensurations. Ajoutez-les une fois et chaque look vous va.",
+    "pt": "A prova cria o teu corpo 3D a partir das tuas medidas. Adiciona-as uma vez e todos os looks ficam à tua medida.",
+    "sw": "Jaribu Vazi hujenga mwili wako wa 3D kutokana na vipimo vyako. Viongeze mara moja na kila vazi litakufaa.",
+    "ar": "تبني التجربة جسمك ثلاثي الأبعاد من قياساتك. أضفها مرة واحدة وستناسبك كل الإطلالات."
+  },
+  "webText1599": {
+    "en": "Making the 3D Dress",
+    "fr": "Création de la robe 3D",
+    "pt": "A criar o vestido 3D",
+    "sw": "Inatengeneza gauni la 3D",
+    "ar": "جارٍ إنشاء الفستان ثلاثي الأبعاد"
+  },
+  "webText1600": {
+    "en": "The designer's look is being turned into 3D. Try On turns on by itself when it is ready.",
+    "fr": "Le look du styliste est en cours de conversion en 3D. L’essayage s’active tout seul quand il est prêt.",
+    "pt": "O look do estilista está a ser convertido em 3D. A prova ativa-se sozinha quando estiver pronta.",
+    "sw": "Vazi la mbunifu linabadilishwa kuwa 3D. Jaribu Vazi hujiwasha lenyewe likiwa tayari.",
+    "ar": "يجري تحويل إطلالة المصمم إلى ثلاثية الأبعاد. تعمل التجربة تلقائيًا عندما تجهز."
+  },
+  "webText1601": {
+    "en": "Try On Isn't Ready",
+    "fr": "L’essayage n’est pas prêt",
+    "pt": "A prova não está pronta",
+    "sw": "Jaribu Vazi Halijawa Tayari",
+    "ar": "التجربة غير جاهزة"
+  },
+  "webText1602": {
+    "en": "The 3D dress could not be made from this look. You can still request it made to your measurements.",
+    "fr": "La robe 3D n’a pas pu être créée à partir de ce look. Vous pouvez quand même la demander sur mesure.",
+    "pt": "Não foi possível criar o vestido 3D a partir deste look. Podes na mesma pedi-lo feito à tua medida.",
+    "sw": "Gauni la 3D halikuweza kutengenezwa kutoka kwa vazi hili. Bado unaweza kuliomba lishonwe kwa vipimo vyako.",
+    "ar": "تعذّر إنشاء الفستان ثلاثي الأبعاد من هذه الإطلالة. لا يزال بإمكانك طلبه مفصّلًا على مقاسك."
+  },
+  "webText1603": {
+    "en": "This look has no 3D dress yet. You can still request it made to your measurements.",
+    "fr": "Ce look n’a pas encore de robe 3D. Vous pouvez quand même la demander sur mesure.",
+    "pt": "Este look ainda não tem vestido 3D. Podes na mesma pedi-lo feito à tua medida.",
+    "sw": "Vazi hili bado halina gauni la 3D. Bado unaweza kuliomba lishonwe kwa vipimo vyako.",
+    "ar": "ليس لهذه الإطلالة فستان ثلاثي الأبعاد بعد. لا يزال بإمكانك طلبه مفصّلًا على مقاسك."
+  },
+  "webText1604": {
+    "en": "Fitting Took Too Long",
+    "fr": "L’ajustement a pris trop de temps",
+    "pt": "O ajuste demorou demasiado",
+    "sw": "Kupima kumechukua muda mrefu mno",
+    "ar": "استغرق الملاءمة وقتًا طويلًا"
+  },
+  "webText1605": {
+    "en": "We couldn't fit this look to your body just now.",
+    "fr": "Nous n’avons pas pu ajuster ce look à votre corps pour le moment.",
+    "pt": "Não conseguimos ajustar este look ao teu corpo neste momento.",
+    "sw": "Hatukuweza kulifaa vazi hili kwa mwili wako sasa hivi.",
+    "ar": "تعذّر ملاءمة هذه الإطلالة لجسمك الآن."
+  },
+  "webText1606": {
+    "en": "This Look Isn't Available",
+    "fr": "Ce look n’est pas disponible",
+    "pt": "Este look não está disponível",
+    "sw": "Vazi Hili Halipatikani",
+    "ar": "هذه الإطلالة غير متاحة"
+  },
+  "webText1607": {
+    "en": "Couldn't Open Try On",
+    "fr": "Impossible d’ouvrir l’essayage",
+    "pt": "Não foi possível abrir a prova",
+    "sw": "Imeshindwa kufungua Jaribu Vazi",
+    "ar": "تعذّر فتح التجربة"
+  },
+  "webText1608": {
+    "en": "Add a ticket tier first",
+    "fr": "Ajoutez d’abord un tarif de billet",
+    "pt": "Adiciona primeiro um nível de bilhete",
+    "sw": "Ongeza daraja la tiketi kwanza",
+    "ar": "أضف فئة تذاكر أولًا"
+  },
+  "webText1609": {
+    "en": "A ticketed show needs at least one tier on its event.",
+    "fr": "Un spectacle payant a besoin d’au moins un tarif sur son événement.",
+    "pt": "Um espetáculo com bilhetes precisa de pelo menos um nível no evento.",
+    "sw": "Onyesho la tiketi linahitaji angalau daraja moja kwenye tukio lake.",
+    "ar": "يحتاج العرض المدفوع إلى فئة واحدة على الأقل في فعاليته."
+  },
+  "webText1610": {
+    "en": "Reading the ticket tiers",
+    "fr": "Lecture des tarifs de billets",
+    "pt": "A ler os níveis de bilhetes",
+    "sw": "Inasoma madaraja ya tiketi",
+    "ar": "جارٍ قراءة فئات التذاكر"
+  },
+  "webText1611": {
+    "en": "left",
+    "fr": "restants",
+    "pt": "restantes",
+    "sw": "zimebaki",
+    "ar": "متبقية"
+  },
+  "webText1612": {
+    "en": "Who can watch",
+    "fr": "Qui peut regarder",
+    "pt": "Quem pode ver",
+    "sw": "Nani anaweza kutazama",
+    "ar": "من يستطيع المشاهدة"
+  },
+  "webText1613": {
+    "en": "Anyone can watch",
+    "fr": "Tout le monde peut regarder",
+    "pt": "Qualquer pessoa pode ver",
+    "sw": "Mtu yeyote anaweza kutazama",
+    "ar": "يمكن لأي شخص المشاهدة"
+  },
+  "webText1614": {
+    "en": "Ticketed, through one of your events",
+    "fr": "Sur billet, via l’un de vos événements",
+    "pt": "Com bilhete, através de um dos teus eventos",
+    "sw": "Kwa tiketi, kupitia moja ya matukio yako",
+    "ar": "بتذكرة، عبر إحدى فعالياتك"
+  },
+  "webText1615": {
+    "en": "Reading your events",
+    "fr": "Lecture de vos événements",
+    "pt": "A ler os teus eventos",
+    "sw": "Inasoma matukio yako",
+    "ar": "جارٍ قراءة فعالياتك"
+  },
+  "webText1616": {
+    "en": "You have no published events. Publish one to sell tickets to a show.",
+    "fr": "Vous n’avez aucun événement publié. Publiez-en un pour vendre des billets pour un spectacle.",
+    "pt": "Não tens eventos publicados. Publica um para venderes bilhetes para um espetáculo.",
+    "sw": "Huna matukio yaliyochapishwa. Chapisha moja ili kuuza tiketi za onyesho.",
+    "ar": "ليس لديك فعاليات منشورة. انشر واحدة لبيع تذاكر عرض."
+  },
+  "webText1617": {
+    "en": "On the runway now",
+    "fr": "Sur le podium en ce moment",
+    "pt": "Na passerelle agora",
+    "sw": "Kwenye jukwaa sasa",
+    "ar": "على المنصة الآن"
+  },
+  "webText1618": {
+    "en": "Not for sale yet",
+    "fr": "Pas encore en vente",
+    "pt": "Ainda não está à venda",
+    "sw": "Bado haliuzwi",
+    "ar": "غير معروض للبيع بعد"
+  },
+  "webText1619": {
+    "en": "Close look",
+    "fr": "Fermer le look",
+    "pt": "Fechar look",
+    "sw": "Funga vazi",
+    "ar": "إغلاق الإطلالة"
+  },
+  "webText1620": {
+    "en": "Open Look",
+    "fr": "Ouvrir le look",
+    "pt": "Abrir look",
+    "sw": "Fungua vazi",
+    "ar": "فتح الإطلالة"
+  },
+  "webText1621": {
+    "en": "That didn’t work. Try again",
+    "fr": "Ça n’a pas marché. Réessayez",
+    "pt": "Não funcionou. Tenta novamente",
+    "sw": "Hilo halikufanya kazi. Jaribu tena",
+    "ar": "لم ينجح ذلك. حاول مرة أخرى"
+  },
+  "webText1622": {
+    "en": "Cutting",
+    "fr": "Découpe",
+    "pt": "A cortar",
+    "sw": "Inakata",
+    "ar": "جارٍ القص"
+  },
+  "webText1623": {
+    "en": "Posted as a Reel",
+    "fr": "Publié comme Reel",
+    "pt": "Publicado como Reel",
+    "sw": "Imechapishwa kama Reel",
+    "ar": "تم النشر كريل"
+  },
+  "webText1624": {
+    "en": "Couldn't cut",
+    "fr": "Impossible de découper",
+    "pt": "Não foi possível cortar",
+    "sw": "Imeshindwa kukata",
+    "ar": "تعذّر القص"
+  },
+  "webText1625": {
+    "en": "Highlights",
+    "fr": "Temps forts",
+    "pt": "Destaques",
+    "sw": "Vivutio",
+    "ar": "أبرز اللقطات"
+  },
+  "webText1626": {
+    "en": "That didn’t work. Try again.",
+    "fr": "Ça n’a pas marché. Réessayez.",
+    "pt": "Não funcionou. Tenta novamente.",
+    "sw": "Hilo halikufanya kazi. Jaribu tena.",
+    "ar": "لم ينجح ذلك. حاول مرة أخرى."
+  },
+  "webText1627": {
+    "en": "Picked for you",
+    "fr": "Choisi pour vous",
+    "pt": "Escolhido para ti",
+    "sw": "Imechaguliwa kwa ajili yako",
+    "ar": "مختار لك"
+  },
+  "webText1628": {
+    "en": "Clip",
+    "fr": "Extrait",
+    "pt": "Clipe",
+    "sw": "Klipu",
+    "ar": "مقطع"
+  },
+  "webText1629": {
+    "en": "{stamp} to {stamp2} · {value}",
+    "fr": "{stamp} à {stamp2} · {value}",
+    "pt": "{stamp} a {stamp2} · {value}",
+    "sw": "{stamp} hadi {stamp2} · {value}",
+    "ar": "{stamp} إلى {stamp2} · {value}"
+  },
+  "webText1630": {
+    "en": "Discard highlight {stamp}",
+    "fr": "Écarter le temps fort {stamp}",
+    "pt": "Descartar destaque {stamp}",
+    "sw": "Tupa kivutio {stamp}",
+    "ar": "تجاهل اللقطة {stamp}"
+  },
+  "webText1631": {
+    "en": "This show",
+    "fr": "Ce spectacle",
+    "pt": "Este espetáculo",
+    "sw": "Onyesho hili",
+    "ar": "هذا العرض"
+  },
+  "webText1632": {
+    "en": "on {date}, 14 days after the carrier delivered it",
+    "fr": "le {date}, 14 jours après la livraison par le transporteur",
+    "pt": "a {date}, 14 dias depois de o transportador a entregar",
+    "sw": "tarehe {date}, siku 14 baada ya msafirishaji kuiwasilisha",
+    "ar": "في {date}، بعد 14 يومًا من تسليم شركة الشحن لها"
+  },
+  "webText1633": {
+    "en": "{length} × {width} × {height} cm · tap to edit",
+    "fr": "{length} × {width} × {height} cm · touchez pour modifier",
+    "pt": "{length} × {width} × {height} cm · toca para editar",
+    "sw": "{length} × {width} × {height} cm · gusa ili kuhariri",
+    "ar": "{length} × {width} × {height} سم · اضغط للتعديل"
+  },
+  "webText1634": {
+    "en": "{length} × {width} × {height} cm (estimate)",
+    "fr": "{length} × {width} × {height} cm (estimation)",
+    "pt": "{length} × {width} × {height} cm (estimativa)",
+    "sw": "{length} × {width} × {height} cm (makadirio)",
+    "ar": "{length} × {width} × {height} سم (تقدير)"
   }
 }

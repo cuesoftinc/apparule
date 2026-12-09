@@ -90,7 +90,7 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 		"provider_event_id": events[0]["provider_event_id"], "reference": c.Reference, "provider_ref": "pi_" + session,
 		"amount": map[string]any{"amount": 1000, "currency": "NGN"}, "fee": map[string]any{"amount": 100, "currency": "NGN"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}, e.s.OnPaymentOutcome)
-	if _, err := e.s.SetStatus(ctx, designer, orderID, "in_progress", nil); err != nil {
+	if _, err := e.s.SetStatus(ctx, designer, orderID, "in_progress", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	var moved map[string]any

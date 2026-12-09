@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLiveLooks } from "@/controllers/use-live-scale";
 import { useAuth } from "@/auth/AuthContext";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
@@ -28,10 +29,11 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveViewer } from "@/controllers/use-live";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import type { LiveComment, LiveStream } from "@/models/entities/live";
+import type { LiveComment, LiveLook, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
 import { LiveBadge, ViewerCount } from "./live-parts";
+import { LoadNotice, LookCard, LookRail, TicketGate } from "./LiveScale";
 import { StatePage } from "./live-page";
 import {
   REACTIONS,
@@ -43,8 +45,7 @@ import {
   useHearts,
 } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
-import { tNow } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 const RUNWAYS = "/dashboard/live";
 const BACK = { label: N_("Back to runways"), href: RUNWAYS };
@@ -256,6 +257,9 @@ function LiveRoom({
     { kind: "stream" } | { kind: "comment"; comment: LiveComment } | null
   >(null);
   const own = viewerUsername === stream.host.username;
+  const looks = useLiveLooks(stream.id, true);
+  const [opened, setOpened] = useState<LiveLook | null>(null);
+  const chat = stream.load?.chat ?? "open";
 
   const send = async () => {
     const body = text.trim();
@@ -299,7 +303,8 @@ function LiveRoom({
           onMore={own ? undefined : () => setReporting({ kind: "stream" })}
           onClose={onClose}
         />
-        {reconnecting ? <RoomBanner>{t("Reconnecting…")}</RoomBanner> : null}
+        {reconnecting ? <RoomBanner>{tNow("Reconnecting…")}</RoomBanner> : null}
+        <LoadNotice load={stream.load} />
         <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
             <button
@@ -316,7 +321,9 @@ function LiveRoom({
             </button>
           ))}
         </div>
-        {look ? (
+        {looks.length > 0 ? (
+          <LookRail looks={looks} onOpen={setOpened} />
+        ) : look ? (
           <Link
             href={`/p/${look.post_id}`}
             data-testid="live-look"
@@ -364,7 +371,7 @@ function LiveRoom({
             </p>
           ) : null}
           <div className="flex items-center gap-3">
-            {stream.comments_enabled ? (
+            {stream.comments_enabled && (own || chat === "open") ? (
               <input
                 type="text"
                 aria-label={t("Add a comment")}
@@ -376,7 +383,11 @@ function LiveRoom({
               />
             ) : (
               <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
-                {t("Comments are off")}
+                {stream.comments_enabled
+                  ? chat === "closed"
+                    ? tNow("Chat is closed in this full room")
+                    : tNow("Chat is for followers in this full room")
+                  : tNow("Comments are off")}
               </p>
             )}
             <span className="relative">
@@ -404,7 +415,10 @@ function LiveRoom({
               type="submit"
               aria-label={t("Send comment")}
               disabled={
-                text.trim() === "" || sending || !stream.comments_enabled
+                text.trim() === "" ||
+                sending ||
+                !stream.comments_enabled ||
+                (!own && chat !== "open")
               }
               className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
             >
@@ -412,6 +426,9 @@ function LiveRoom({
             </button>
           </div>
         </form>
+        {opened ? (
+          <LookCard look={opened} onClose={() => setOpened(null)} />
+        ) : null}
       </RoomCard>
       {reporting ? (
         <ReportDialog
@@ -534,6 +551,15 @@ export function LiveViewerScreen({ id }: { id: string }) {
   }
   if (state.phase === "ended" && stream) {
     return <EndedRoom stream={stream} onClose={leave} />;
+  }
+  if (state.phase === "ticket") {
+    return (
+      <TicketGate
+        title={stream?.title ?? tNow("This show")}
+        eventId={state.ticketEventId ?? null}
+        back={BACK}
+      />
+    );
   }
   if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
   if (state.phase === "ended") {

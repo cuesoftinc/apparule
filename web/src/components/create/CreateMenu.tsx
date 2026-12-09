@@ -5,19 +5,27 @@
 // everyone; Look, Reel and Go Live for designers, as in the app's Create
 // sheet (a buyer sees one row).
 import * as RadixPopover from "@radix-ui/react-popover";
-import { Camera, Radio, Shirt, Video, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  PenTool,
+  Radio,
+  Shirt,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
-export type CreateChoice = "story" | "look" | "reel" | "live";
+export type CreateChoice = "story" | "look" | "reel" | "sketch" | "live";
 
 const ROWS: { key: CreateChoice; label: string; icon: LucideIcon }[] = [
   { key: "story", label: N_("Story"), icon: Camera },
   { key: "look", label: N_("Look"), icon: Shirt },
   { key: "reel", label: N_("Reel"), icon: Video },
+  { key: "sketch", label: N_("Sketch to 3D"), icon: PenTool },
   { key: "live", label: N_("Go Live"), icon: Radio },
 ];
 

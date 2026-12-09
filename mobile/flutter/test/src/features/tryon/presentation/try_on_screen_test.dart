@@ -1,23 +1,22 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/callout.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
-import 'package:apparule/src/core/ui/try_on_stage.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
-import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
+import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_stage_android.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/pump_component.dart' show colorsOf;
 import '../../../../helpers/pump_fit_screen.dart';
 
 class _PendingLook extends TryOnRepositoryFake {
@@ -37,14 +36,55 @@ class _BrokenLook extends TryOnRepositoryFake {
   }
 }
 
-class _FailingSave extends TryOnRepositoryFake {
+/// A look the designer described, with a garment in the given [status]. The
+/// picture is off unless photo is set, so these tests read the 3D view
+/// alone; the Photo view is in the photo test beside this one.
+class _Look extends TryOnRepositoryFake {
+  _Look({
+    this.status = Garment3dStatus.ready,
+    this.designerOptions = false,
+    bool photo = false,
+  }) {
+    renderUnavailable = !photo;
+  }
+
+  final Garment3dStatus status;
+  final bool designerOptions;
+
   @override
-  Future<void> saveLook({
-    required String postId,
-    String? fabricId,
-    String? colourId,
-  }) async => throw StateError('offline');
+  Future<TryOnLook> look(String postId) async {
+    final base = TryOnRepositoryFake.figmaLook(postId);
+    return TryOnLook(
+      id: base.id,
+      designer: base.designer,
+      city: base.city,
+      title: base.title,
+      fabrics: designerOptions ? base.fabrics : const <TryOnFabric>[],
+      colours: designerOptions ? base.colours : const <TryOnColour>[],
+      fitPoints: base.fitPoints,
+      sizeLabel: base.sizeLabel,
+      sizeNote: base.sizeNote,
+      leadDays: base.leadDays,
+      priceCents: base.priceCents,
+      currency: base.currency,
+      garment3d: Garment3d(
+        status: status,
+        kind: Garment3dKind.post,
+        glbUrl: status == Garment3dStatus.ready
+            ? 'https://example.test/garment.glb'
+            : null,
+        baseColour: '#8e9ab5',
+      ),
+    );
+  }
 }
+
+const TryOnPolling _fast = TryOnPolling(
+  every: Duration(milliseconds: 10),
+  timeout: Duration(milliseconds: 50),
+  renderTimeout: Duration(milliseconds: 50),
+  renderDebounce: Duration(milliseconds: 30),
+);
 
 List<Override> _with(
   TryOnRepository tryOn, {
@@ -52,29 +92,57 @@ List<Override> _with(
 }) => <Override>[
   tryOnRepositoryProvider.overrideWithValue(tryOn),
   bodyRepositoryProvider.overrideWithValue(body),
+  tryOnPollingProvider.overrideWithValue(_fast),
 ];
+
+/// What the stage was last asked to draw, in place of the web view.
+final List<TryOnStageSurfaceSpec> _drawn = <TryOnStageSurfaceSpec>[];
+
+Widget _surface(BuildContext context, TryOnStageSurfaceSpec spec) {
+  _drawn.add(spec);
+  return const SizedBox.expand();
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
 
 Future<void> _pump(
   WidgetTester tester, {
-  required Brightness brightness,
-  required TargetPlatform platform,
+  Brightness brightness = Brightness.light,
+  TargetPlatform platform = TargetPlatform.iOS,
   TryOnRepository? tryOn,
   BodyRepository body = const BodyRepositoryFake(),
-  VoidCallback? onBack,
-  VoidCallback? onOrder,
+  void Function(String?, String?)? onOrder,
   VoidCallback? onTakeMeasurements,
-}) => pumpFitScreen(
-  tester,
-  TryOnScreen(
-    postId: 'p1',
-    onBack: onBack ?? () {},
-    onOrder: onOrder ?? () {},
-    onTakeMeasurements: onTakeMeasurements ?? () {},
-  ),
-  brightness: brightness,
-  platform: platform,
-  overrides: _with(tryOn ?? TryOnRepositoryFake(), body: body),
-);
+  Size? size,
+  bool settle = true,
+}) async {
+  _drawn.clear();
+  await pumpFitScreen(
+    tester,
+    TryOnScreen(
+      postId: 'p1',
+      onBack: () {},
+      onOrder: onOrder ?? (_, _) {},
+      onTakeMeasurements: onTakeMeasurements ?? () {},
+      surfaceBuilder: _surface,
+    ),
+    brightness: brightness,
+    platform: platform,
+    // Taller than a phone, so the whole page is on screen to tap.
+    size: size ?? Size(platform == TargetPlatform.iOS ? 393 : 412, 1300),
+    overrides: _with(tryOn ?? _Look(), body: body),
+  );
+  if (settle) await _settle(tester);
+}
+
+int _swatches(WidgetTester tester, {required bool colour}) => tester
+    .widgetList<AppSwatch>(find.byType(AppSwatch))
+    .where((s) => (s.color != null) == colour)
+    .length;
 
 void main() {
   for (final platform in <TargetPlatform>[
@@ -82,177 +150,32 @@ void main() {
     TargetPlatform.android,
   ]) {
     for (final brightness in Brightness.values) {
-      final name = '${platform.name} ${brightness.name}';
-      final ios = platform == TargetPlatform.iOS;
-
-      group('TryOnScreen ($name)', () {
-        testWidgets('draws every line of the Figma frame', (tester) async {
+      group('TryOnScreen ${platform.name} ${brightness.name}', () {
+        testWidgets('ready: the 3D stage, the fit read and Order This', (
+          tester,
+        ) async {
           await _pump(tester, brightness: brightness, platform: platform);
           expect(tester.takeException(), isNull);
+          expect(find.byType(TryOnBodyStage), findsOneWidget);
+          expect(_drawn.last.glbUrl, 'https://example.test/fitted.glb');
           for (final text in <String>[
             'Ade Couture · Lagos',
             'Ankara Mermaid Dress',
-            'Save',
-            'Fit Preview',
-            'Bust · 36.5 in',
-            'Waist · 29.0 in',
-            'Hips · 41.0 in',
-            'Tight at Hips',
             'Size 12 · Custom Hips',
-            'Made to measure adds 1.0 in at the hips.',
             'Fabric',
-            'Ankara',
-            'Aso Oke',
-            'Lace',
             'Colour',
-            'Indigo Mist',
+            'Original',
             'Ready in 14 days',
             '₦148,000',
-            'Order Made to Measure',
+            'Order This',
           ]) {
             expect(find.text(text), findsOneWidget, reason: text);
           }
-          expect(find.text('Fits You'), findsNWidgets(2));
-          expect(find.text('Try On'), findsNothing);
-        });
-
-        testWidgets('is drawn on the ground colour', (tester) async {
-          await _pump(tester, brightness: brightness, platform: platform);
-          expect(
-            tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-            colorsOf(brightness).bgGround,
-          );
-        });
-
-        testWidgets('the stage follows the platform frame', (tester) async {
-          await _pump(tester, brightness: brightness, platform: platform);
-          if (ios) {
-            expect(
-              tester.getSize(find.byType(AppTryOnStage)),
-              const Size(353, 400),
-            );
-            expect(find.byType(TryOnStageAndroid), findsNothing);
-          } else {
-            expect(
-              tester.getSize(find.byType(TryOnStageAndroid)),
-              const Size(372, 500),
-            );
-            expect(find.byType(AppTryOnStage), findsNothing);
-          }
-        });
-
-        testWidgets('only the hips are tight, tinted and orange', (
-          tester,
-        ) async {
-          await _pump(tester, brightness: brightness, platform: platform);
-          final readouts = tester
-              .widgetList<AppFitReadout>(find.byType(AppFitReadout))
-              .toList();
-          expect(readouts.map((r) => r.fit), <AppFit>[
-            AppFit.fits,
-            AppFit.fits,
-            AppFit.tight,
-          ]);
-          final rings = tester
-              .widgetList<AppFitRing>(find.byType(AppFitRing))
-              .toList();
-          expect(rings.map((r) => r.tinted), <bool>[false, false, true]);
-        });
-
-        testWidgets('choosing a fabric and a colour updates the selection', (
-          tester,
-        ) async {
-          await _pump(tester, brightness: brightness, platform: platform);
-          bool selected(String label) => tester
-              .widget<AppSwatch>(
-                find.byWidgetPredicate(
-                  (w) => w is AppSwatch && w.semanticLabel == label,
-                ),
-              )
-              .selected;
-          expect(selected('Ankara'), isTrue);
-          expect(selected('Indigo Mist'), isTrue);
-          await tester.tap(find.text('Lace'));
-          await tester.tap(find.bySemanticsLabel('Rose Dust'));
-          await tester.pump();
-          expect(selected('Lace'), isTrue);
-          expect(selected('Ankara'), isFalse);
-          expect(selected('Rose Dust'), isTrue);
-          expect(find.text('Rose Dust'), findsOneWidget);
-          expect(find.text('Indigo Mist'), findsNothing);
-        });
-
-        testWidgets('Save keeps the choice and says so', (tester) async {
-          final repo = TryOnRepositoryFake();
-          await _pump(
-            tester,
-            brightness: brightness,
-            platform: platform,
-            tryOn: repo,
-          );
-          await tester.tap(find.text('Lace'));
-          await tester.tap(find.bySemanticsLabel('Sage Mist'));
-          await tester.tap(find.text('Save'));
-          await tester.pump();
-          await tester.pump();
-          expect(repo.saved.single, (
-            postId: 'p1',
-            fabricId: 'lace',
-            colourId: 'sage',
-          ));
-          expect(find.text('Look saved'), findsOneWidget);
-        });
-
-        testWidgets('a failed Save toasts and keeps the screen', (
-          tester,
-        ) async {
-          await _pump(
-            tester,
-            brightness: brightness,
-            platform: platform,
-            tryOn: _FailingSave(),
-          );
-          await tester.tap(find.text('Save'));
-          await tester.pump();
-          await tester.pump();
-          expect(find.text('Look saved'), findsNothing);
-          expect(find.byType(SnackBar), findsOneWidget);
-          expect(find.text('Order Made to Measure'), findsOneWidget);
-        });
-
-        testWidgets('Order and Back call out', (tester) async {
-          final calls = <String>[];
-          await _pump(
-            tester,
-            brightness: brightness,
-            platform: platform,
-            onBack: () => calls.add('back'),
-            onOrder: () => calls.add('order'),
-          );
-          await tester.tap(find.text('Order Made to Measure'));
-          await tester.tap(find.bySemanticsLabel('Back').first);
-          expect(calls, <String>['order', 'back']);
-        });
-
-        testWidgets('loading mirrors the loaded layout', (tester) async {
-          final pending = _PendingLook();
-          await _pump(
-            tester,
-            brightness: brightness,
-            platform: platform,
-            tryOn: pending,
-          );
-          expect(find.byType(FitBone), findsWidgets);
-          expect(find.text('Save'), findsNothing);
-          expect(find.byType(AppFitReadout), findsNothing);
-          pending.completer.complete(TryOnRepositoryFake.figmaLook('p1'));
-          await tester.pump();
-          await tester.pump();
-          expect(find.byType(FitBone), findsNothing);
           expect(find.byType(AppFitReadout), findsNWidgets(3));
+          expect(find.text('Save'), findsNothing);
         });
 
-        testWidgets('no body asks for measurements first', (tester) async {
+        testWidgets('no measurements hands off to Measure', (tester) async {
           final calls = <String>[];
           await _pump(
             tester,
@@ -262,91 +185,221 @@ void main() {
             onTakeMeasurements: () => calls.add('measure'),
           );
           expect(find.text('No 3D body yet'), findsOneWidget);
-          expect(
-            find.text('Build your 3D body first, then try looks on it.'),
-            findsOneWidget,
-          );
-          expect(find.byType(AppFitReadout), findsNothing);
+          expect(find.byType(TryOnBodyStage), findsNothing);
           await tester.tap(find.text('Take Measurements'));
           expect(calls, <String>['measure']);
-        });
-
-        testWidgets('a failed load shows Try Again, which reloads', (
-          tester,
-        ) async {
-          final repo = _BrokenLook();
-          await _pump(
-            tester,
-            brightness: brightness,
-            platform: platform,
-            tryOn: repo,
-          );
-          expect(find.text('This look could not be loaded.'), findsOneWidget);
-          await tester.tap(find.text('Try Again'));
-          await tester.pump();
-          await tester.pump();
-          expect(repo.calls, 2);
         });
       });
     }
   }
 
-  group('TryOnScreen reads the fit off the customer body', () {
-    testWidgets('a smaller body fits everywhere', (tester) async {
-      await _pump(
-        tester,
-        brightness: Brightness.light,
-        platform: TargetPlatform.iOS,
-        body: const BodyRepositoryFake(
-          body: BodyProfile(
-            heightCm: 165,
-            torsoCm: 88,
-            waistCm: 70,
-            hipCm: 96,
-            shoulderCm: 36,
-            trouserLengthCm: 98,
-          ),
-        ),
-      );
-      expect(find.text('Fits You'), findsNWidgets(3));
-      expect(find.text('Tight at Hips'), findsNothing);
-      expect(find.text('Hips · 37.8 in'), findsOneWidget);
+  testWidgets('the app offers six fabrics and nine colours, Original first', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(_swatches(tester, colour: false), kTryOnLoadingFabrics);
+    expect(_swatches(tester, colour: true), kTryOnLoadingColours);
+    for (final name in <String>[
+      'Plain Cotton',
+      'Satin',
+      'Velvet',
+      'Lace',
+      'Linen',
+      'Ankara-Style Matte',
+    ]) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    expect(
+      tester.widgetList<AppSwatch>(find.byType(AppSwatch)).last.semanticLabel,
+      'Lavender Mist',
+    );
+  });
+
+  testWidgets('a fabric and a colour re-material the garment in place', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final loaded = _drawn.last;
+    expect(loaded.appearance.fabric, isNull);
+    expect(loaded.appearance.colourHex, isNull);
+
+    await tester.tap(find.text('Satin'));
+    await tester.pump();
+    expect(_drawn.last.appearance.fabric!.id, 'satin');
+    expect(_drawn.last.glbUrl, loaded.glbUrl);
+
+    await tester.tap(find.bySemanticsLabel('Rose Dust').first);
+    await tester.pump();
+    expect(_drawn.last.appearance.colourHex, '#d9a7a8');
+    expect(_drawn.last.appearance.script, contains('setRoughnessFactor'));
+    expect(find.text('Rose Dust'), findsWidgets);
+
+    await tester.tap(find.bySemanticsLabel('Original').first);
+    await tester.pump();
+    expect(_drawn.last.appearance.colourHex, isNull);
+  });
+
+  testWidgets('Order This carries the chosen fabric and colour', (
+    tester,
+  ) async {
+    final orders = <(String?, String?)>[];
+    await _pump(tester, onOrder: (f, c) => orders.add((f, c)));
+    await tester.tap(find.text('Order This'));
+    await tester.tap(find.text('Velvet'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Sage Mist').first);
+    await tester.pump();
+    await tester.tap(find.text('Order This'));
+    expect(orders, <(String?, String?)>[(null, null), ('velvet', 'sage-mist')]);
+  });
+
+  testWidgets('a designer-described look offers its own, and Save keeps it', (
+    tester,
+  ) async {
+    final repo = _Look(designerOptions: true);
+    await _pump(tester, tryOn: repo);
+    expect(_swatches(tester, colour: false), 3);
+    // Original plus the designer's four colours.
+    expect(_swatches(tester, colour: true), 5);
+    expect(find.text('Ankara'), findsOneWidget);
+
+    await tester.tap(find.text('Lace'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Rose Dust').first);
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    expect(
+      (repo as TryOnRepositoryFake).saved.single,
+      (postId: 'p1', fabricId: 'lace', colourId: 'rose'),
+    );
+  });
+
+  group('loading', () {
+    testWidgets('the skeleton has the loaded layout, counts and places', (
+      tester,
+    ) async {
+      final pending = _PendingLook();
+      await _pump(tester, tryOn: pending, settle: false);
+      await tester.pump();
+      expect(find.byType(FitBone), findsWidgets);
+      expect(find.byType(TryOnBodyStage), findsNothing);
+      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
+      final bones = tester.widgetList<FitBone>(find.byType(FitBone)).toList();
+      final fabricBones = bones.where((b) => b.width == 88).length;
+      final colourBones = bones
+          .where((b) => b.width == 32 && b.height == 32)
+          .length;
+      expect(fabricBones, kTryOnLoadingFabrics);
+      expect(colourBones, kTryOnLoadingColours);
+
+      pending.completer.complete(await _Look().look('p1'));
+      await _settle(tester);
+      expect(find.byType(FitBone), findsNothing);
+      expect(tester.getRect(find.byType(TryOnPhotoFrame)), picture);
+      expect(_swatches(tester, colour: false), fabricBones);
+      expect(_swatches(tester, colour: true), colourBones);
     });
 
-    testWidgets('a men body reads the chest', (tester) async {
-      await _pump(
-        tester,
-        brightness: Brightness.light,
-        platform: TargetPlatform.iOS,
-        body: const BodyRepositoryFake(
-          body: BodyProfile(
-            heightCm: 180,
-            torsoCm: 101.6,
-            torsoRegion: BodyRegion.chest,
-            waistCm: 70,
-            hipCm: 96,
-            shoulderCm: 47,
-            trouserLengthCm: 104,
-          ),
-        ),
-      );
-      expect(find.text('Tight at Chest'), findsOneWidget);
-      expect(find.text('Chest · 40.0 in'), findsOneWidget);
-      expect(find.textContaining('Bust'), findsNothing);
+    testWidgets('fitting shows the stage skeleton and says so, then ready', (
+      tester,
+    ) async {
+      final repo = TryOnRepositoryFake()
+        ..renderUnavailable = true
+        ..fits.addAll(<TryOnFit>[
+          const TryOnFit.processing(),
+          const TryOnFit.processing(),
+        ]);
+      await _pump(tester, tryOn: repo, settle: false);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Fitting to your body'), findsOneWidget);
+      expect(find.byType(TryOnBodyStage), findsNothing);
+      await _settle(tester);
+      expect(find.text('Fitting to your body'), findsNothing);
+      expect(find.byType(TryOnBodyStage), findsOneWidget);
+      expect(repo.fitted.length, 3);
     });
   });
 
-  group('TryOnScreen on a small phone', () {
-    testWidgets('scrolls and scales without overflowing', (tester) async {
+  group('states with no 3D body', () {
+    testWidgets('a fit that answers no_measurements hands off to Measure', (
+      tester,
+    ) async {
+      final calls = <String>[];
       await _pump(
         tester,
-        brightness: Brightness.light,
-        platform: TargetPlatform.android,
+        tryOn: TryOnRepositoryFake()
+          ..renderUnavailable = true
+          ..noMeasurements = true,
+        onTakeMeasurements: () => calls.add('measure'),
       );
-      tester.view.physicalSize = const Size(320, 568);
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.text('Order Made to Measure'), findsOneWidget);
+      expect(find.text('No 3D body yet'), findsOneWidget);
+      await tester.tap(find.text('Take Measurements'));
+      expect(calls, <String>['measure']);
     });
+
+    testWidgets('a garment still being made is a plain message, order open', (
+      tester,
+    ) async {
+      final orders = <(String?, String?)>[];
+      final repo = _Look(status: Garment3dStatus.processing);
+      await _pump(tester, tryOn: repo, onOrder: (f, c) => orders.add((f, c)));
+      expect(find.text('3D try on isn’t ready yet'), findsOneWidget);
+      expect(find.byType(TryOnBodyStage), findsNothing);
+      await tester.tap(find.text('Order This'));
+      expect(orders, <(String?, String?)>[(null, null)]);
+    });
+
+    testWidgets('a fit that never finishes times out with Try Again', (
+      tester,
+    ) async {
+      final repo = TryOnRepositoryFake()..renderUnavailable = true;
+      for (var i = 0; i < 20; i++) {
+        repo.fits.add(const TryOnFit.processing());
+      }
+      await _pump(tester, tryOn: repo, settle: false);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text('Fitting is taking longer than usual.'), findsOneWidget);
+      repo.fits.clear();
+      await tester.tap(find.text('Try Again'));
+      await _settle(tester);
+      expect(find.byType(TryOnBodyStage), findsOneWidget);
+    });
+
+    testWidgets('a failed load shows Try Again, which reloads', (tester) async {
+      final repo = _BrokenLook();
+      await _pump(tester, tryOn: repo);
+      expect(find.text('This look could not be loaded.'), findsOneWidget);
+      await tester.tap(find.text('Try Again'));
+      await _settle(tester);
+      expect(repo.calls, 2);
+    });
+  });
+
+  testWidgets('on an iPad in landscape the stage sits beside the controls', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(1194, 834));
+    final stage = tester.getRect(find.byType(TryOnBodyStage));
+    final order = tester.getRect(find.text('Order This'));
+    final fabric = tester.getRect(find.text('Satin'));
+    expect(stage.right, lessThanOrEqualTo(order.left));
+    expect(stage.right, lessThanOrEqualTo(fabric.left));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on an iPad in portrait the stage is above the controls', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(744, 1133));
+    final stage = tester.getRect(find.byType(TryOnBodyStage));
+    expect(
+      stage.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('Satin')).top),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

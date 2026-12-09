@@ -72,6 +72,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     if (choice === "story") openStory();
     else if (choice === "reel") openReel();
+    else if (choice === "sketch") router.push("/dashboard/designer/studio");
     else if (choice === "live") router.push("/dashboard/live/go");
     else router.push("/dashboard/create");
   };

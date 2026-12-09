@@ -18,7 +18,7 @@ type ModelRow struct {
 	Held      bool
 }
 
-const modelCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
+const modelCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 	m.headline, m.bio, m.height_cm, m.sizes, m.city, m.bookable, m.rate_note, m.updated_at, coalesce(a.age_band, ''), (a.suspended_at IS NOT NULL OR a.parent_held IS TRUE),
 	(SELECT count(*) FROM model_portfolio_item i WHERE i.account_id = m.account_id AND i.kind = 'walk'),
 	(SELECT count(*) FROM model_portfolio_item i WHERE i.account_id = m.account_id AND i.kind = 'shoot'),
@@ -195,8 +195,8 @@ type BookingRow struct {
 
 const bookingCols = `b.id, b.state, to_char(b.starts_on, 'YYYY-MM-DD'), to_char(b.ends_on, 'YYYY-MM-DD'), b.note, b.rate_offer_minor, b.currency, b.created_at, b.responded_at,
 	b.model_account_id, b.requester_id,
-	ma.id, ma.username, coalesce(md.display_name, ma.display_name), ma.avatar_url, md.id IS NOT NULL, coalesce(md.verified, false),
-	ra.id, ra.username, coalesce(rd.display_name, ra.display_name), ra.avatar_url, rd.id IS NOT NULL, coalesce(rd.verified, false),
+	ma.id, ma.username, coalesce(md.display_name, ma.display_name), ma.avatar_url, (md.id IS NOT NULL AND md.kind = 'designer'), coalesce(md.verified, false),
+	ra.id, ra.username, coalesce(rd.display_name, ra.display_name), ra.avatar_url, (rd.id IS NOT NULL AND rd.kind = 'designer'), coalesce(rd.verified, false),
 	e.id, e.title, e.starts_at, cm.object_key`
 
 const bookingFrom = ` FROM model_booking b JOIN account ma ON ma.id = b.model_account_id LEFT JOIN designer_profile md ON md.account_id = ma.id

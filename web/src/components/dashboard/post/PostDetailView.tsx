@@ -17,7 +17,7 @@ import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Send, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Send, Shirt, X } from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { ModelChips } from "@/components/models/ModelChips";
@@ -44,7 +44,7 @@ import { CommentList, CommentsSkeleton } from "./CommentList";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -576,12 +576,26 @@ export function PostDetailView({
               {t("Fits You")}
             </span>
           ) : null}
+          {post.try_on_ready && !signedOut ? (
+            <Link
+              href={`/dashboard/try-on/${post.id}`}
+              data-testid="detail-try-on"
+              className="ms-auto flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill bg-accent-tint px-4 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            >
+              <Shirt size={14} aria-hidden />
+
+              {tNow("Try On")}
+            </Link>
+          ) : null}
           {onRequest && !signedOut ? (
             <button
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
-              className="ms-auto h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className={clsx(
+                post.try_on_ready ? "" : "ms-auto",
+                "h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+              )}
             >
               {t("Request This Outfit")}
             </button>

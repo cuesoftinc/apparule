@@ -155,7 +155,7 @@ final Map<String, _Pump> _screens = <String, _Pump>{
   ),
   'Try On': (tester) => pumpFitScreen(
     tester,
-    TryOnScreen(postId: 'p1', onBack: () {}, onOrder: () {}),
+    TryOnScreen(postId: 'p1', onBack: () {}, onOrder: (_, _) {}),
     brightness: Brightness.light,
     platform: TargetPlatform.iOS,
     overrides: <Override>[
