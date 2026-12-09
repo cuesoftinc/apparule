@@ -142,15 +142,15 @@ export const LENGTH_BUDGET = {
   tolerance: 0.05,
 };
 
-/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width. */
+/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width; a scene track is 170svh less the nav (its stage plus 70svh of scrub). */
 export const TRACKS: Record<
   string,
   (width: number, events: number) => number | null
 > = {
   "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
-  "scene-garment": (w) => (w >= 744 ? 130 : 120),
-  "scene-body": (w) => (w >= 744 ? 130 : 120),
-  "scene-runway": (w) => (w >= 744 ? 130 : 120),
+  "scene-garment": () => 170,
+  "scene-body": () => 170,
+  "scene-runway": () => 170,
   "fashion-weeks": (_w, n) => n * 30 + 60,
 };
 

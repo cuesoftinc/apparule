@@ -1,16 +1,16 @@
-// See It First stages (spec C85 P5a, §1.8). At 1440, 1180, 834, 744 and
-// 393, Light and Dark, in the edition the server was built for, every scene
-// stage stands on the page with no box (no border, fill, radius or shadow on
-// the track, the stage, its grid, the span or the canvas box), its track is
-// 130svh (120svh under 744), and its canvas box keeps its band's poster shape
-// at its spec size (cols 1 to 7 at desktop, 1 to 5 of 8 from 834, 1 to 4 of
-// 8 to 833, full width on phones), centred in its span and in the stage from
-// 744. The section lead sits one header gap above the first canvas and the
-// canvases one block gap apart. The text is centred on the canvas within
-// 8 px and fills at least 30% of its height from 744 up, starts below it on
-// phones, and no title or sentence ends on one word. The picture never shows
-// a hard edge: the outer ring of every canvas box is the page ground. At
-// non-design viewports the box keeps its poster's shape too.
+// See It First stages (Figma "Stage · …" frames, C85 P5a, §1.8). At 1440,
+// 1180, 834, 744 and 393, Light and Dark, in the edition the server was built
+// for, every scene stage is the site's own card (the raised fill, the hairline
+// border and the card radius, nothing on the track, the stage or the slot's
+// holder) holding a rounded picture slot (16 px, the page ground inside) and
+// the text; its track is the stage plus 70svh of scrub, and the slot keeps
+// its band's poster shape at its spec size (58% of the card's inside from
+// 1180, half of it from 744, the full inside on phones), centred in the card
+// and in the stage from 744. The section lead sits one header gap above the
+// first card and the cards one block gap apart. The text is centred on the
+// slot within 8 px and fills at least 30% of its height from 744 up, starts
+// below it on phones, and no title or sentence ends on one word. At
+// non-design viewports the slot keeps its poster's shape too.
 // With WebGL (the headless software renderer): each scene clears to the page
 // ground; a poster never changes while its stage is within a viewport of the
 // screen; the finished poster frames the figure as the live canvas does; and
@@ -44,7 +44,9 @@ interface StageRead {
   track: { top: number; height: number };
   stage: { top: number; height: number; stickyTop: number };
   span: { left: number; right: number };
+  card: { left: number; right: number; top: number; bottom: number };
   canvas: { left: number; right: number; top: number; bottom: number };
+  slot: string[];
   text: { top: number; bottom: number };
   poster: { natural: number } | null;
   boxed: string[];
@@ -96,6 +98,44 @@ function readStages(): StageRead[] {
     }
     return lines;
   };
+  // the card is the site's card, the slot a rounded picture on the page ground
+  const cardRead = (card: Element, slot: Element): string[] => {
+    const out: string[] = [];
+    const cs = getComputedStyle(card);
+    const probe = (name: string) => {
+      const el = document.createElement("span");
+      el.style.color = `var(${name})`;
+      document.querySelector(".landing")!.appendChild(el);
+      const color = getComputedStyle(el).color;
+      el.remove();
+      return color;
+    };
+    const radius = (name: string) => {
+      const el = document.createElement("span");
+      el.style.borderTopLeftRadius = `var(${name})`;
+      document.querySelector(".landing")!.appendChild(el);
+      const value = getComputedStyle(el).borderTopLeftRadius;
+      el.remove();
+      return value;
+    };
+    if (cs.backgroundColor !== probe("--ln-raised"))
+      out.push(`card fill ${cs.backgroundColor}, not the raised fill`);
+    if (
+      cs.borderTopColor !== probe("--ln-line") ||
+      parseFloat(cs.borderTopWidth) !== 1
+    )
+      out.push("card border is not the 1 px hairline");
+    if (cs.borderTopLeftRadius !== radius("--ln-radius-card"))
+      out.push(`card radius ${cs.borderTopLeftRadius}, not the card radius`);
+    const ss = getComputedStyle(slot);
+    if (ss.borderTopLeftRadius !== "16px")
+      out.push(`slot radius ${ss.borderTopLeftRadius}, not 16px`);
+    if (ss.backgroundColor !== probe("--ln-ground"))
+      out.push(`slot fill ${ss.backgroundColor}, not the page ground`);
+    if (ss.maskImage !== "none" && ss.maskImage !== "")
+      out.push("slot still fades its edges");
+    return out;
+  };
   return [
     ...document.querySelectorAll<HTMLElement>(
       ".landing [data-track^='scene-']",
@@ -110,6 +150,7 @@ function readStages(): StageRead[] {
     const s = stage.getBoundingClientRect();
     const sp = span.getBoundingClientRect();
     const c = box.getBoundingClientRect();
+    const cardRect = grid.getBoundingClientRect();
     const t = text.getBoundingClientRect();
     const img = [
       ...box.querySelectorAll<HTMLImageElement>("img[data-scene-poster]"),
@@ -131,15 +172,20 @@ function readStages(): StageRead[] {
         stickyTop: parseFloat(getComputedStyle(stage).top) || 0,
       },
       span: { left: sp.left, right: sp.right },
+      card: {
+        left: cardRect.left,
+        right: cardRect.right,
+        top: cardRect.top,
+        bottom: cardRect.bottom,
+      },
       canvas: { left: c.left, right: c.right, top: c.top, bottom: c.bottom },
+      slot: cardRead(grid, box),
       text: { top: t.top, bottom: t.bottom },
       poster: img ? { natural: img.naturalWidth / img.naturalHeight } : null,
       boxed: [
         ...boxOf(track, "track"),
         ...boxOf(stage, "stage"),
-        ...boxOf(grid, "grid"),
         ...boxOf(span, "span"),
-        ...boxOf(box, "canvas box"),
       ],
       lines,
       scrolled: scrollY,
@@ -147,41 +193,40 @@ function readStages(): StageRead[] {
   });
 }
 
-/** The spec's canvas box at a viewport: its span, its shape, and its size there (P5, §1.8). */
+/** The spec's slot at a viewport: its holder, its shape, and its size there (P5, §1.8). */
 function canvasSpec(width: number, height: number, flip: boolean) {
   const nav = width < 744 ? 56 : 64;
   const stage = height - nav;
+  const desktop = width >= 1180;
+  const margin = desktop
+    ? Math.max(40, (width - 1200) / 2)
+    : width < 744
+      ? 16
+      : 40;
+  const cardLeft = margin;
+  const cardW = desktop ? Math.min(1200, width - 80) : width - 2 * margin;
+  const pad = width < 744 ? 16 : 24;
+  const inside = cardW - 2 * pad - 2;
   if (width < 744) {
-    const spanW = width - 32;
-    const hmax = Math.min(451, Math.max(240, stage - 280));
-    const w = Math.min(spanW, hmax * ASPECT.phone);
+    const hmax = Math.min(451, Math.max(240, stage - 312));
+    const w = Math.min(inside, hmax * ASPECT.phone);
     return {
       band: "phone" as const,
-      spanLeft: 16,
-      spanW,
-      left: 16 + (spanW - w) / 2,
+      cardLeft,
+      cardW,
+      left: cardLeft + 1 + pad + (inside - w) / 2,
       width: w,
       height: w / ASPECT.phone,
     };
   }
-  const desktop = width >= 1180;
-  const margin = desktop ? Math.max(40, (width - 1200) / 2) : 40;
-  const cols = desktop ? 12 : 8;
-  const gutter = desktop ? 24 : 20;
-  const content = Math.min(1200, width - 80);
-  const col = (content - (cols - 1) * gutter) / cols;
-  const span = (k: number) => k * col + (k - 1) * gutter;
-  const at = (n: number) => margin + (n - 1) * (col + gutter);
-  const k = desktop ? 7 : width >= 834 ? 5 : 4;
-  const spanLeft = flip ? at(cols - k + 1) : at(1);
-  const spanW = span(k);
   const aspect = desktop ? ASPECT.desktop : ASPECT.tablet;
-  const w = Math.min(spanW, (stage - 96) * aspect);
+  const frac = desktop ? 0.58 : 0.5;
+  const w = Math.min(inside * frac, (stage - 74) * aspect);
   return {
     band: desktop ? ("desktop" as const) : ("tablet" as const),
-    spanLeft,
-    spanW,
-    left: spanLeft + (spanW - w) / 2,
+    cardLeft,
+    cardW,
+    left: flip ? cardLeft + cardW - 1 - pad - w : cardLeft + 1 + pad,
     width: w,
     height: w / aspect,
   };
@@ -243,47 +288,9 @@ async function settled(page: Page, id: string) {
   throw new Error(`scene-${id} never settled`);
 }
 
-/** The outer 1 px ring of a canvas box on screen: the pixels further than `tolerance` from the ground. */
-async function hardEdge(
-  page: Page,
-  id: string,
-  ground: number[],
-  tolerance = 10,
-): Promise<number> {
-  const box = page.locator(`[data-track="scene-${id}"] [data-scene-canvas]`);
-  const png = await box.screenshot({ animations: "disabled" });
-  return page.evaluate(
-    async ([data, g, tol]) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${data}`;
-      await img.decode();
-      const c = document.createElement("canvas");
-      c.width = img.width;
-      c.height = img.height;
-      const ctx = c.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
-      const { data: px } = ctx.getImageData(0, 0, c.width, c.height);
-      let off = 0;
-      for (let y = 0; y < c.height; y += 1)
-        for (let x = 0; x < c.width; x += 1) {
-          if (x >= 1 && y >= 1 && x < c.width - 1 && y < c.height - 1) continue;
-          const i = (y * c.width + x) * 4;
-          if (
-            Math.abs(px[i] - g[0]) > tol ||
-            Math.abs(px[i + 1] - g[1]) > tol ||
-            Math.abs(px[i + 2] - g[2]) > tol
-          )
-            off += 1;
-        }
-      return off;
-    },
-    [png.toString("base64"), ground, tolerance] as const,
-  );
-}
-
 for (const width of WIDTHS)
   for (const theme of THEMES)
-    test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages with no box, at the spec size and shape, text beside or below the canvas`, async ({
+    test(`See It First ${EDITION} ${VIEWS[width].name} ${theme}: stages as the site's framed card, the slot at the spec size and shape, text beside or below it`, async ({
       browser,
     }) => {
       test.setTimeout(3 * 60_000);
@@ -304,10 +311,8 @@ for (const width of WIDTHS)
         texts: 0,
         wraps: 0,
         gaps: 0,
-        edges: 0,
       };
       const svh = view.height / 100;
-      const ground = await groundOf(page);
       const nav = width < 744 ? 56 : 64;
       const reads: StageRead[] = [];
       for (const [index, id] of SCENE_IDS.entries()) {
@@ -330,9 +335,10 @@ for (const width of WIDTHS)
         counts.stages += 1;
         counts.boxes += 1;
         out.push(...s.boxed.map((b) => `scene-${id}: ${b}`));
+        out.push(...s.slot.map((b) => `scene-${id}: ${b}`));
         // the track
         counts.tracks += 1;
-        const track = (width < 744 ? 120 : 130) * svh;
+        const track = 170 * svh - nav;
         if (Math.abs(s.track.height - track) > 1)
           out.push(
             `scene-${id}: track ${s.track.height.toFixed(1)} px, not ${track.toFixed(1)}`,
@@ -352,11 +358,11 @@ for (const width of WIDTHS)
         const cw = s.canvas.right - s.canvas.left;
         const ch = s.canvas.bottom - s.canvas.top;
         if (
-          Math.abs(s.span.left - spec.spanLeft) > 1 ||
-          Math.abs(s.span.right - s.span.left - spec.spanW) > 1
+          Math.abs(s.card.left - spec.cardLeft) > 1 ||
+          Math.abs(s.card.right - s.card.left - spec.cardW) > 1
         )
           out.push(
-            `scene-${id}: span ${s.span.left.toFixed(1)} to ${s.span.right.toFixed(1)}, not ${spec.spanLeft.toFixed(1)} to ${(spec.spanLeft + spec.spanW).toFixed(1)}`,
+            `scene-${id}: card ${s.card.left.toFixed(1)} to ${s.card.right.toFixed(1)}, not ${spec.cardLeft.toFixed(1)} to ${(spec.cardLeft + spec.cardW).toFixed(1)}`,
           );
         if (Math.abs(s.canvas.left - spec.left) > 1)
           out.push(
@@ -415,13 +421,6 @@ for (const width of WIDTHS)
               `scene-${id}: its ${line.what} ends on "${line.last}" alone`,
             );
         }
-        // the outer ring of the picture is the page ground: no box edge
-        counts.edges += 1;
-        const off = await hardEdge(page, id, ground);
-        if (off > 0)
-          out.push(
-            `scene-${id}: ${off} pixels of its outer ring are not the ground: the picture shows a box edge`,
-          );
       }
       // the lead one header gap above the first canvas, the canvases one block gap apart
       const rhythm = await page.evaluate(() => {
@@ -435,7 +434,7 @@ for (const width of WIDTHS)
       });
       const doc = reads.map((s) => {
         // where the canvas sits in its stage, at the track's start and end
-        const inStage = s.canvas.top - s.stage.top;
+        const inStage = s.card.top - s.stage.top;
         const top = s.track.top + s.scrolled;
         return {
           first: top + inStage,
@@ -444,12 +443,12 @@ for (const width of WIDTHS)
             s.track.height -
             s.stage.height +
             inStage +
-            (s.canvas.bottom - s.canvas.top),
+            (s.card.bottom - s.card.top),
           textBottom:
             top +
             s.track.height -
             s.stage.height +
-            (s.text.bottom - s.stage.top),
+            (s.card.bottom - s.stage.top),
         };
       });
       if (doc.length === 3) {
@@ -457,7 +456,7 @@ for (const width of WIDTHS)
         const lead = doc[0].first - rhythm.header;
         if (Math.abs(lead - rhythm.headerGap) > 1)
           out.push(
-            `the first canvas is ${lead.toFixed(1)} under the section lead, not the header gap ${rhythm.headerGap}`,
+            `the first card is ${lead.toFixed(1)} under the section lead, not the header gap ${rhythm.headerGap}`,
           );
         for (let i = 1; i < doc.length; i += 1) {
           counts.gaps += 1;
@@ -470,7 +469,7 @@ for (const width of WIDTHS)
               : Math.abs(gap - rhythm.blockGap) <= 1;
           if (!ok)
             out.push(
-              `scene ${i + 1}'s canvas is ${gap.toFixed(1)} under scene ${i}, not the block gap ${rhythm.blockGap}`,
+              `scene ${i + 1}'s card is ${gap.toFixed(1)} under scene ${i}, not the block gap ${rhythm.blockGap}`,
             );
         }
       }

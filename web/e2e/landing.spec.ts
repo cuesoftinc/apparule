@@ -243,7 +243,7 @@ test.describe("Landing — states", () => {
     expect(transitions, "no transition runs under Reduce Motion").toBe(0);
   });
 
-  test("without Reduce Motion each scene is a 130svh scroll track with a pinned stage and one canvas", async ({
+  test("without Reduce Motion each scene is a pinned stage with 70svh of scrub and one canvas", async ({
     page,
   }) => {
     await open(page);
@@ -257,7 +257,10 @@ test.describe("Landing — states", () => {
           const stage = track.querySelector<HTMLElement>("[data-stage]")!;
           return {
             id: track.dataset.scene,
-            track: Math.round((track.offsetHeight / window.innerHeight) * 100),
+            scrub: Math.round(
+              ((track.offsetHeight - stage.offsetHeight) / window.innerHeight) *
+                100,
+            ),
             stage: getComputedStyle(stage).position,
             canvases: track.querySelectorAll("canvas").length,
           };
@@ -267,7 +270,7 @@ test.describe("Landing — states", () => {
     expect(scenes).toEqual(
       ["garment", "body", "runway"].map((id) => ({
         id,
-        track: 130,
+        scrub: 70,
         stage: "sticky",
         canvases: 1,
       })),
@@ -280,7 +283,7 @@ test.describe("Landing — states", () => {
     { name: "iPad portrait", width: 744, height: 1133 },
     { name: "phone", width: 390, height: 844 },
   ]) {
-    test(`${view.name}: the first canvas starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
+    test(`${view.name}: the first card starts one header gap under the subtitle, each stage pins under the nav and fits the window`, async ({
       page,
     }) => {
       await open(page, view.width, view.height);
@@ -294,10 +297,8 @@ test.describe("Landing — states", () => {
         const stage = first
           .querySelector("[data-stage]")!
           .getBoundingClientRect();
-        const box = first
-          .querySelector("[data-scene-canvas]")!
-          .getBoundingClientRect();
-        // the canvas where it starts: its place in the stage, from the track's top
+        const box = first.querySelector("[data-grid]")!.getBoundingClientRect();
+        // the card where it starts: its place in the stage, from the track's top
         return track.top + (box.top - stage.top) - sub.bottom;
       });
       // the header-to-content gap of the band: 64 from 1180, 48 from 744, 40 below
