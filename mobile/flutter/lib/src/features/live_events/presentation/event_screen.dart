@@ -216,7 +216,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
       onPressed: () => unawaited(
-        PublicProfileRoute(username: event.host).push<void>(context),
+        PublicProfileRoute(username: event.host).push<void>(
+          context,
+        ),
       ),
       onFollowTap: () => unawaited(
         runAction(
