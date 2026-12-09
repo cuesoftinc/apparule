@@ -218,6 +218,32 @@ class AppColors extends ThemeExtension<AppColors> {
   static AppColors of(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;
 
+  /// The type step of a window 600 wide or more (iPad, Android tablet):
+  /// body 17 pt as the iPad HIG sets it, the other steps lifted with it.
+  /// Display, bar title and the measure figure keep the phone size.
+  static final AppTypography tablet = AppTypography(
+    display: standard.display,
+    title: _step(standard.title, 28, 34),
+    heading: _step(standard.heading, 20, 24),
+    barTitle: standard.barTitle,
+    body: _step(standard.body, 17, 24),
+    bodyStrong: _step(standard.bodyStrong, 17, 22),
+    label: _step(standard.label, 13, 18),
+    caption: _step(standard.caption, 13, 18),
+    measureFigure: standard.measureFigure,
+    button: _step(standard.button, 17, 22),
+    name: _step(standard.name, 16, 22),
+    count: _step(standard.count, 13, 18),
+    countLarge: _step(standard.countLarge, 16, 22),
+    price: _step(standard.price, 18, 22),
+  );
+
+  static TextStyle _step(TextStyle style, double size, double line) =>
+      style.copyWith(fontSize: size, height: line / size);
+
+  /// The narrowest window that takes [tablet].
+  static const double tabletMinWidth = 600;
+
   // Compatibility names of the previous design. The gradient is gone: both
   // old accent stops are the one flat accent. Remove each getter once the
   // screens using it read the Figma names above.

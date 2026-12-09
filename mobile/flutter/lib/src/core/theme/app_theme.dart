@@ -30,18 +30,7 @@ abstract final class AppTheme {
       outline: colors.lineStrong,
       outlineVariant: colors.lineHairline,
     );
-    final textTheme = TextTheme(
-      displaySmall: typography.display,
-      headlineSmall: typography.title,
-      titleLarge: typography.heading,
-      titleMedium: typography.bodyStrong,
-      bodyLarge: typography.body,
-      bodyMedium: typography.body,
-      bodySmall: typography.caption,
-      labelLarge: typography.button,
-      labelMedium: typography.bodyStrong,
-      labelSmall: typography.label,
-    ).apply(bodyColor: colors.textPrimary, displayColor: colors.textPrimary);
+    final textTheme = _textTheme(colors, typography);
 
     return ThemeData(
       brightness: brightness,
@@ -90,4 +79,31 @@ abstract final class AppTheme {
       ],
     );
   }
+
+  /// [light] or [dark] with [typography] in every text slot.
+  static ThemeData themed(ThemeData base, AppTypography typography) {
+    final colors = base.extension<AppColors>()!;
+    return base.copyWith(
+      extensions: <ThemeExtension<dynamic>>[
+        for (final e in base.extensions.values)
+          if (e is! AppTypography) e,
+        typography,
+      ],
+      textTheme: _textTheme(colors, typography),
+    );
+  }
+
+  static TextTheme _textTheme(AppColors colors, AppTypography typography) =>
+      TextTheme(
+        displaySmall: typography.display,
+        headlineSmall: typography.title,
+        titleLarge: typography.heading,
+        titleMedium: typography.bodyStrong,
+        bodyLarge: typography.body,
+        bodyMedium: typography.body,
+        bodySmall: typography.caption,
+        labelLarge: typography.button,
+        labelMedium: typography.bodyStrong,
+        labelSmall: typography.label,
+      ).apply(bodyColor: colors.textPrimary, displayColor: colors.textPrimary);
 }
