@@ -1887,10 +1887,6 @@
   "@reelsFindDesigners": {
     "description": "Reels empty state button."
   },
-  "reelsFilterLabel": "Filter Reels",
-  "@reelsFilterLabel": {
-    "description": "Reels header filter button label."
-  },
   "reelsEmptyTitle": "Follow designers to see their Reels",
   "@reelsEmptyTitle": {
     "description": "Reels empty state title."

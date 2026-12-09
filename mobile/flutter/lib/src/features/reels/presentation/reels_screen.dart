@@ -523,14 +523,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         selected: _tab,
         onChanged: _select,
       ),
-      trailing: AppIconButton(
-        icon: AppIcons.filter,
-        size: AppIconButtonSize.l,
-        style: AppIconButtonStyle.bare,
-        iconColor: ink,
-        semanticLabel: l10n.reelsFilterLabel,
-        onPressed: () {},
-      ),
     );
   }
 
