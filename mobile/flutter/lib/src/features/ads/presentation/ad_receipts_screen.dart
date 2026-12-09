@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
@@ -84,7 +85,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         AppBone(height: 48),
       ],
     );
-    if (!isYouWide(context)) return list;
+    if (!_hasPanes(context)) return list;
     return _panes(
       context,
       list: list,
@@ -111,7 +112,12 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     );
   }
 
-  /// The list beside the open receipt on an iPad window (C84).
+  /// Two panes only in an expanded window (840 and up), where the receipt
+  /// is meaningful beside the list; a medium window keeps one list that
+  /// opens the receipt in a sheet.
+  bool _hasPanes(BuildContext context) => context.windowClass.isExpanded;
+
+  /// The list beside the open receipt on an expanded window (C84).
   Widget _panes(
     BuildContext context, {
     required Widget list,
@@ -141,7 +147,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         if (_currency == null || r.currency == _currency) r,
     ];
     final clash = currenciesClash(currencies);
-    final wide = isYouWide(context);
+    final wide = _hasPanes(context);
     final open = shown.contains(_open)
         ? _open
         : (shown.isEmpty ? null : shown.first);
