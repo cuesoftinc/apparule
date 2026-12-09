@@ -71,7 +71,7 @@ Future<bool> sharePostLink(
   String? authorAvatar,
   String? authorCity,
 }) async {
-  final engagement = ref.read(engagementActionsProvider.notifier);
+  final container = ProviderScope.containerOf(context);
   var designer = authorUsername == null
       ? null
       : MessagePerson(
@@ -100,6 +100,7 @@ Future<bool> sharePostLink(
     context,
     ref,
     ShareTarget(id: postId, link: postPermalink(postId), designer: designer),
-    onShared: () => engagement.countShare(postId),
+    onShared: () =>
+        container.read(engagementActionsProvider.notifier).countShare(postId),
   );
 }

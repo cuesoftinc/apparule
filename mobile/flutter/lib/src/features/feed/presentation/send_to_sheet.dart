@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -56,7 +57,19 @@ class ShareTarget {
 
   /// True when the chat message is a Shared Look card; false sends the link.
   final bool sendsCard;
+
+  /// The same share with nobody pinned (the viewer's own post).
+  ShareTarget withoutDesigner() => ShareTarget(
+    id: id,
+    link: link,
+    reportKind: reportKind,
+    sendsCard: sendsCard,
+  );
 }
+
+/// The people list scrolls inside this height so the links, or the note and
+/// Send, stay in view under it.
+const double _listMax = 300;
 
 enum _Outside { link, measurements, report }
 
@@ -83,7 +96,11 @@ Future<bool> showSendToSheet(
     title: l10n.sendToTitle,
     compactHead: true,
     bodyPadding: EdgeInsets.zero,
-    child: SendToBody(target: target, own: own, onShared: onShared),
+    child: SendToBody(
+      target: own ? target.withoutDesigner() : target,
+      own: own,
+      onShared: onShared,
+    ),
   );
   if (outside == null || !context.mounted) return false;
   switch (outside) {
@@ -167,6 +184,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
   final List<MessagePerson> _selected = <MessagePerson>[];
   bool _designersOnly = false;
   bool _sending = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -197,7 +215,10 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     final target = widget.target;
     final note = _note.text.trim();
     final chosen = List<MessagePerson>.of(_selected);
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _failed = false;
+    });
     final sent = <MessagePerson>[];
     for (final person in chosen) {
       try {
@@ -233,9 +254,9 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
     }
     setState(() {
       _sending = false;
+      _failed = true;
       _selected.removeWhere(sent.contains);
     });
-    showAppToastOn(messenger, l10n.sendToFailed, kind: ToastKind.error);
   }
 
   /// A text message that did not go out is a failure, not a quiet failed row.
@@ -259,6 +280,12 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (_failed)
+          AppBannerRow(
+            message: l10n.sendToFailed,
+            icon: LucideIcons.circleAlert,
+            tone: BannerTone.error,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpaceTokens.s16,
@@ -290,7 +317,14 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
               ],
             ),
           ),
-        ..._rows(context, people, searching),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: _listMax),
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: _rows(context, people, searching),
+          ),
+        ),
         ColoredBox(
           color: colors.lineHairline,
           child: const SizedBox(height: 1),
