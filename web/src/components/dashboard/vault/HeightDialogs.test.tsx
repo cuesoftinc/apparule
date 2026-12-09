@@ -8,7 +8,6 @@ function Step({
   onContinue = vi.fn(),
   initial = 172.7 as number | null,
   start = "imperial" as UnitSystem,
-  withWeight = false,
 }) {
   const [system, setSystem] = useState<UnitSystem>(start);
   return (
@@ -20,54 +19,50 @@ function Step({
       onSystemChange={setSystem}
       initialCm={initial}
       onContinue={onContinue}
-      withWeight={withWeight}
-      who={withWeight ? "Zainab" : undefined}
     />
   );
 }
 
 describe("HeightStepDialog weight (R38)", () => {
-  it("asks for no weight on a person's own capture", () => {
+  it("asks for an optional weight beside the height", () => {
     render(<Step />);
-    expect(screen.queryByTestId("weight-field")).toBeNull();
-    expect(screen.getByText("Your Height")).toBeInTheDocument();
+    expect(screen.getByText("Weight (Optional)")).toBeInTheDocument();
+    expect(
+      screen.getByText("Optional. Adds accuracy to your girth measures."),
+    ).toBeInTheDocument();
   });
 
-  it("asks for an optional weight on a client's, and hands it back in kg", () => {
+  it("hands back the typed weight in kg", () => {
     const onContinue = vi.fn();
-    render(<Step withWeight start="metric" onContinue={onContinue} />);
-    expect(screen.getByText("Zainab’s Height")).toBeInTheDocument();
-    expect(
-      screen.getByText("Without weight the result is a little less accurate."),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).toHaveBeenLastCalledWith(173, null);
-    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
+    render(<Step onContinue={onContinue} start="metric" />);
+    fireEvent.change(screen.getByTestId("weight-field-input"), {
       target: { value: "68.5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).toHaveBeenLastCalledWith(173, 68.5);
+    expect(onContinue).toHaveBeenCalledWith(173, 68.5);
   });
 
-  it("refuses a weight out of range and says the range", () => {
+  it("pounds are read into kg beside feet and inches", () => {
     const onContinue = vi.fn();
-    render(<Step withWeight start="metric" onContinue={onContinue} />);
-    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
-      target: { value: "12" },
-    });
-    expect(screen.getByText("Weight is 25 to 300 kg.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).not.toHaveBeenCalled();
-  });
-
-  it("reads pounds in the imperial system", () => {
-    const onContinue = vi.fn();
-    render(<Step withWeight onContinue={onContinue} />);
-    fireEvent.change(screen.getByLabelText("Weight (optional)"), {
+    render(<Step onContinue={onContinue} />);
+    fireEvent.change(screen.getByTestId("weight-field-input"), {
       target: { value: "150" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).toHaveBeenLastCalledWith(172.7, 68);
+    expect(onContinue).toHaveBeenCalledWith(172.7, 68);
+  });
+
+  it("a weight out of range blocks Continue and names the range", () => {
+    const onContinue = vi.fn();
+    render(<Step onContinue={onContinue} start="metric" />);
+    fireEvent.change(screen.getByTestId("weight-field-input"), {
+      target: { value: "10" },
+    });
+    expect(
+      screen.getByText("Enter a weight from 25 to 300 kg."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onContinue).not.toHaveBeenCalled();
   });
 });
 
@@ -87,7 +82,7 @@ describe("HeightStepDialog", () => {
     const onContinue = vi.fn();
     render(<Step onContinue={onContinue} />);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).toHaveBeenCalledWith(172.7);
+    expect(onContinue).toHaveBeenCalledWith(172.7, null);
   });
 
   it("an out-of-range height shows the range as an error and blocks Continue", () => {
@@ -120,7 +115,7 @@ describe("HeightStepDialog", () => {
       screen.getByText("Enter a height from 100 to 230 cm."),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(onContinue).toHaveBeenCalledWith(173);
+    expect(onContinue).toHaveBeenCalledWith(173, null);
   });
 
   it("starts empty when no height is on file and asks for one", () => {

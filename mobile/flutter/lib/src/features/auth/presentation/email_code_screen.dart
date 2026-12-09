@@ -92,7 +92,7 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
     if (draft == null) return;
     final sent = await ref
         .read(emailSignInViewModelProvider.notifier)
-        .requestCode(draft.address);
+        .requestCode(draft.address, phone: draft.phone);
     if (!sent || !mounted) return;
     _code.clear();
     _draft = ref.read(emailSignInDraftProvider) ?? draft;
@@ -129,7 +129,11 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
       ),
       lead: AppPageLead(
         eyebrow: l10n.emailCodeEyebrow,
-        subtitle: draft == null ? null : l10n.emailCodeSubtitle(draft.address),
+        subtitle: draft == null
+            ? null
+            : draft.phone
+            ? l10n.phoneCodeSubtitle(draft.address)
+            : l10n.emailCodeSubtitle(draft.address),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,8 +142,14 @@ class _EmailCodeScreenState extends ConsumerState<EmailCodeScreen> {
           AppCodeInput(
             label: l10n.emailCodeLabel,
             controller: _code,
-            helperText: l10n.emailCodeHelper,
-            errorText: wrongCode ? l10n.emailCodeError : null,
+            helperText: draft?.phone ?? false
+                ? l10n.phoneCodeHelper
+                : l10n.emailCodeHelper,
+            errorText: wrongCode
+                ? (draft?.phone ?? false
+                      ? l10n.phoneCodeError
+                      : l10n.emailCodeError)
+                : null,
             autofocus: true,
             onChanged: _onChanged,
           ),

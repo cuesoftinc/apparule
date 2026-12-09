@@ -62,7 +62,12 @@ beforeEach(() => providers.mockReset());
 
 describe("sign-in page providers", () => {
   it("shows Apple's button when the API reports Apple configured", async () => {
-    providers.mockResolvedValue({ google: true, apple: true, email: true });
+    providers.mockResolvedValue({
+      google: true,
+      apple: true,
+      email: true,
+      phone: false,
+    });
     await renderPage();
     expect(
       screen.getByRole("button", { name: /continue with apple/i }),
@@ -70,7 +75,12 @@ describe("sign-in page providers", () => {
   });
 
   it("leaves Google and email, and no Apple button, when Apple is off", async () => {
-    providers.mockResolvedValue({ google: true, apple: false, email: true });
+    providers.mockResolvedValue({
+      google: true,
+      apple: false,
+      email: true,
+      phone: false,
+    });
     await renderPage();
     expect(
       screen.queryByRole("button", { name: /continue with apple/i }),
@@ -93,7 +103,12 @@ describe("sign-in page return path", () => {
   ];
 
   beforeEach(() =>
-    providers.mockResolvedValue({ google: true, apple: true, email: true }),
+    providers.mockResolvedValue({
+      google: true,
+      apple: true,
+      email: true,
+      phone: false,
+    }),
   );
 
   it("sends every sign-in from Open Delete Account to the Delete Account pane", async () => {

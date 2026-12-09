@@ -686,8 +686,7 @@ mixin $MeasurementSharingRoute on GoRouteData {
       const MeasurementSharingRoute();
 
   @override
-  String get location =>
-      GoRouteData.$location('/settings/measurement-sharing');
+  String get location => GoRouteData.$location('/settings/measurement-sharing');
 
   @override
   void go(BuildContext context) => context.go(location);

@@ -146,12 +146,13 @@ void main() {
       uploadDio: uploads,
       pollInterval: Duration.zero,
       processingTimeout: const Duration(seconds: 5),
-      captureTarget: () => (clientId: 'c-1', weightKg: 68.5),
+      captureTarget: () => 'c-1',
     );
     await repo.submitCapture(
       front: _photo,
       side: _photo,
       userHeightCm: 170,
+      userWeightKg: 68.5,
       template: MeasurementTemplate.women,
     );
     final create = api.requests.firstWhere((r) => r.options.method == 'POST');
@@ -189,6 +190,24 @@ void main() {
         api.requests.where((r) => r.options.path == '/api/v1/sessions/s-1'),
         hasLength(3),
       );
+    },
+  );
+
+  test(
+    'a given weight rides the create call and an empty one does not',
+    () async {
+      final session = await build().submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        userWeightKg: 62.5,
+        template: MeasurementTemplate.women,
+      );
+      expect(session.weightMissing, isTrue, reason: 'the stub echoes none');
+      expect(jsonDecode(api.requests.first.body), {
+        'input_height_cm': 159.1,
+        'input_weight_kg': 62.5,
+      });
     },
   );
 

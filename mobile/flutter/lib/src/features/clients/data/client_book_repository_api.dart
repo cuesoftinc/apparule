@@ -25,17 +25,27 @@ class ClientBookRepositoryApi implements ClientBookRepository {
     String query = '',
     ClientSort sort = ClientSort.name,
   }) => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      _clients,
-      queryParameters: <String, Object?>{
-        'limit': 100,
-        if (query.trim().isNotEmpty) 'q': query.trim(),
-        'sort': ?sort.wire,
-      },
-    );
-    return <Client>[
-      for (final json in listOf(response.data?['items'])) clientFromJson(json),
-    ];
+    // The book arrives a page at a time; every page is read, up to the
+    // book's own limit of 500.
+    final clients = <Client>[];
+    String? cursor;
+    do {
+      final response = await _dio.get<Map<String, dynamic>>(
+        _clients,
+        queryParameters: <String, Object?>{
+          'limit': 100,
+          if (query.trim().isNotEmpty) 'q': query.trim(),
+          'sort': ?sort.wire,
+          'cursor': ?cursor,
+        },
+      );
+      clients.addAll(<Client>[
+        for (final json in listOf(response.data?['items']))
+          clientFromJson(json),
+      ]);
+      cursor = response.data?['next_cursor'] as String?;
+    } while (cursor != null && clients.length < 500);
+    return clients;
   });
 
   @override

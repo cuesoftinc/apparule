@@ -132,6 +132,15 @@ func TestClientBookValidationSearchAndSort(t *testing.T) {
 	if got := fmt.Sprint(names("/api/v1/designer/clients?q=%25")); got != "[]" {
 		t.Errorf("a percent sign is not a wildcard: %s", got)
 	}
+	first := e.call(t, ada, "GET", "/api/v1/designer/clients?limit=2", nil)
+	cursor, _ := first.json(t)["next_cursor"].(string)
+	if len(first.items(t)) != 2 || cursor == "" {
+		t.Fatalf("first page: %s", first.Raw)
+	}
+	second := e.call(t, ada, "GET", "/api/v1/designer/clients?limit=2&cursor="+cursor, nil)
+	if got := second.items(t); len(got) != 1 || got[0]["name"] != "Zed Tailor" || second.json(t)["next_cursor"] != nil {
+		t.Fatalf("second page: %s", second.Raw)
+	}
 	if r := e.call(t, ada, "GET", "/api/v1/designer/clients?sort=bogus", nil); r.Status != 422 {
 		t.Errorf("bad sort: %d", r.Status)
 	}
@@ -234,6 +243,9 @@ func TestSharedMeasurementsNeedConsentFollowReMeasuringAndStopOnRevoke(t *testin
 		t.Fatalf("a second link: %d", r.Status)
 	}
 
+	if n := e.scalar(t, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'measurement_share_request' AND payload_ref = $2`, kiki.AccountID, ada.Username); n != 1 {
+		t.Fatalf("the client got %d request notifications", n)
+	}
 	reqs := e.call(t, kiki, "GET", shares, nil).items(t)
 	if len(reqs) != 1 || reqs[0]["status"] != "pending" || reqs[0]["requested_by"] != "designer" || reqs[0]["username"] != ada.Username {
 		t.Fatalf("kiki's requests: %v", reqs)
@@ -301,9 +313,15 @@ func TestSharedMeasurementsNeedConsentFollowReMeasuringAndStopOnRevoke(t *testin
 	if got := latestWaist(t, detail()); got != 76.5 {
 		t.Fatalf("after sharing again: %v", got)
 	}
-	// The designer ends it from their side.
+	// The designer ends it from their side, and the client is told.
 	if r := e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id+"/share", nil); r.Status != 200 || len(r.json(t)["latest"].([]any)) != 0 {
 		t.Fatalf("designer ends it: %d %s", r.Status, r.Raw)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM notification WHERE account_id = $1 AND kind = 'measurement_share_revoked'`, kiki.AccountID); n != 1 {
+		t.Fatalf("the client got %d revoke notifications", n)
+	}
+	if r := e.call(t, kiki, "GET", "/api/v1/notifications", nil); r.Status != 200 {
+		t.Fatalf("notifications: %d", r.Status)
 	}
 }
 

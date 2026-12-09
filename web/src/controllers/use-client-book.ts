@@ -17,7 +17,8 @@ const SEARCH_DELAY_MS = 250;
 
 /**
  * The book for a search and a sort. Typing waits a beat before it asks; the
- * list is loading from the moment the question changes until its answer lands.
+ * first page is loading from the moment the question changes until its answer
+ * lands, and each next page is asked for by `loadMore`.
  */
 export function useClientList() {
   const [query, setQuery] = useState("");
@@ -26,6 +27,14 @@ export function useClientList() {
   const [answer, setAnswer] = useState<{
     key: string;
     items: Client[] | null;
+    next: string | null;
+  } | null>(null);
+  const [more, setMore] = useState<{
+    key: string;
+    items: Client[];
+    next: string | null;
+    loading: boolean;
+    failed: boolean;
   } | null>(null);
   const [nonce, setNonce] = useState(0);
 
@@ -39,10 +48,11 @@ export function useClientList() {
     let cancelled = false;
     clientsRepo.list(asked, sort).then(
       (page) => {
-        if (!cancelled) setAnswer({ key, items: page.items });
+        if (!cancelled)
+          setAnswer({ key, items: page.items, next: page.next_cursor });
       },
       () => {
-        if (!cancelled) setAnswer({ key, items: null });
+        if (!cancelled) setAnswer({ key, items: null, next: null });
       },
     );
     return () => {
@@ -51,17 +61,41 @@ export function useClientList() {
   }, [asked, sort, key]);
 
   const settled = answer?.key === key;
+  const extra = more?.key === key ? more : null;
+  const next = extra ? extra.next : settled ? (answer?.next ?? null) : null;
+
+  const loadMore = useCallback(() => {
+    if (!settled || !next || extra?.loading) return;
+    const base = extra?.items ?? [];
+    setMore({ key, items: base, next, loading: true, failed: false });
+    clientsRepo.list(asked, sort, next).then(
+      (page) =>
+        setMore({
+          key,
+          items: [...base, ...page.items],
+          next: page.next_cursor,
+          loading: false,
+          failed: false,
+        }),
+      () => setMore({ key, items: base, next, loading: false, failed: true }),
+    );
+  }, [settled, next, extra, key, asked, sort]);
+
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   return {
     query,
     setQuery,
     sort,
     setSort,
-    items: answer?.items ?? [],
+    items: [...(answer?.items ?? []), ...(extra?.items ?? [])],
     loading: answer === null,
     refreshing: !settled && answer !== null,
     error: settled && answer?.items === null,
     searching: asked.trim() !== "",
+    hasMore: next !== null,
+    loadingMore: extra?.loading ?? false,
+    loadMoreFailed: extra?.failed ?? false,
+    loadMore,
     reload,
   };
 }

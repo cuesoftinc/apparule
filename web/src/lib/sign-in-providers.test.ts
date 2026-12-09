@@ -13,7 +13,7 @@ describe("signInProviders", () => {
     const fetchImpl = answering({ google: true, apple: true, email: true });
     expect(
       await signInProviders({ testMode: false, apiUrl: API, fetchImpl }),
-    ).toEqual({ google: true, apple: true, email: true });
+    ).toEqual({ google: true, apple: true, email: true, phone: false });
     expect(fetchImpl.mock.calls[0][0]).toBe(`${API}/api/v1/auth/providers`);
   });
 
@@ -61,7 +61,7 @@ describe("signInProviders", () => {
           fetchImpl,
           timeoutMs: 20,
         }),
-      ).toEqual({ google: true, apple: false, email: true });
+      ).toEqual({ google: true, apple: false, email: true, phone: false });
     }
   });
 
@@ -83,7 +83,7 @@ describe("signInProviders", () => {
     const fetchImpl = answering({ apple: false });
     expect(
       await signInProviders({ testMode: true, apiUrl: API, fetchImpl }),
-    ).toEqual({ google: true, apple: true, email: true });
+    ).toEqual({ google: true, apple: true, email: true, phone: true });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

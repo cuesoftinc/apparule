@@ -36,13 +36,16 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -175,11 +178,17 @@ class _HomeList extends ConsumerWidget {
         )
         .toList();
 
-    Widget trayWidget(StoryTrayState state) => StoryTray(
-      items: items,
-      state: state,
-      emptyHint: l10n.homeStoriesEmptyHint,
-      onOpen: (item) => _openStory(context, tray, item),
+    Widget trayWidget(StoryTrayState state) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        StoryTray(
+          items: items,
+          state: state,
+          emptyHint: l10n.homeStoriesEmptyHint,
+          onOpen: (item) => _openStory(context, tray, item),
+        ),
+        const MeasureNudge(),
+      ],
     );
 
     if (!context.windowClass.isCompact) {
@@ -513,7 +522,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
                   ).push<void>(context),
                 );
               } else {
-                const ReelsRoute().go(context);
+                unawaited(context.push<void>(reelLocation(reel.id)));
               }
             },
       onSponsored: ad == null
@@ -552,7 +561,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
           onToggleSound: reel.videoAsset == null
               ? null
               : () => setState(() => _muted = !_muted),
-          onTap: () => const ReelsRoute().go(context),
+          onTap: () => context.push<void>(reelLocation(reel.id)),
         ),
       ),
       caption: reel.caption,
@@ -572,8 +581,8 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       onRepost: () => unawaited(
         runAction(context, () => _toggle((r) => r.toggleRepost(reel.id))),
       ),
-      onComment: () => const ReelsRoute().go(context),
-      onOpenComments: () => const ReelsRoute().go(context),
+      onComment: () => context.push<void>(reelLocation(reel.id)),
+      onOpenComments: () => context.push<void>(reelLocation(reel.id)),
     );
     return ad == null
         ? card

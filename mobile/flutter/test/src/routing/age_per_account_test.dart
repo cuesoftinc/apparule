@@ -49,6 +49,14 @@ class _Accounts implements AuthRepository {
       signInWithGoogle();
 
   @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) =>
+      requestEmailCode(phone);
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) =>
+      verifyEmailCode(phone, code);
+
+  @override
   Future<void> signOut() async {
     current = null;
     _changes.add(null);

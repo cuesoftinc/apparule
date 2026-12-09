@@ -15,6 +15,8 @@ vi.mock("@/models/repositories/orders-repo", () => ({
   ordersRepo: {
     list: (...a: unknown[]) => listOrders(...a),
     create: (...a: unknown[]) => createRequest(...a),
+    lookOptions: () =>
+      Promise.resolve({ fabrics: ["Aso Oke", "Ankara"], colours: ["Indigo"] }),
   },
 }));
 
@@ -141,10 +143,15 @@ describe("useRequestStepper", () => {
     createRequest.mockResolvedValue({ id: "req-1", order_number: "APR-1100" });
     const { result } = renderHook(() => useRequestStepper(post));
     await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    await waitFor(() => expect(result.current.details.fabric).toBe("Aso Oke"));
     act(() =>
       result.current.setDetails({ ...result.current.details, delivery }),
     );
     await act(() => result.current.submit());
+    expect(createRequest.mock.calls[0][1]).toMatchObject({
+      fabric: "Aso Oke",
+      colour: "Indigo",
+    });
     expect(result.current.createdOrder?.id).toBe("req-1");
     const key = createRequest.mock.calls[0][2];
     expect(typeof key).toBe("string");

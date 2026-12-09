@@ -36,6 +36,10 @@ GoRouteData notificationRoute(AppNotification notification) =>
       // A report decision opens Help and Support: the rules it was read
       // against and where to follow up.
       NotificationKind.reportUpdate => const HelpSupportRoute(),
+      // A designer's request or stop opens Measurement Sharing (R5).
+      NotificationKind.measurementShareRequest ||
+      NotificationKind.measurementShareRevoked =>
+        const MeasurementSharingRoute(),
       // The parent's answer, or an expired link, opens Parent Approval.
       NotificationKind.parentConsentApproved ||
       NotificationKind.parentConsentDeclined ||

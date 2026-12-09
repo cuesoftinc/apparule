@@ -56,9 +56,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Dio _dio;
   final Dio _uploadDio;
 
-  /// The client a designer is capturing for (R21, R38), read when a capture
-  /// starts: its session is created in that client's book with the weight.
-  final ({String clientId, double? weightKg})? Function()? captureTarget;
+  /// The client a designer is capturing for (R21), read when a capture
+  /// starts: its session is created in that client's book.
+  final String? Function()? captureTarget;
 
   /// How often a processing session is read; common re-sends a stuck one
   /// after 60 s and calls it `pipeline_busy` after 180 s, so
@@ -115,19 +115,16 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     String? idempotencyKey,
   }) async {
     final key = idempotencyKey ?? _key();
-    final target = body.containsKey('input_height_cm')
+    final client = body.containsKey('input_height_cm')
         ? captureTarget?.call()
         : null;
     Future<Map<String, dynamic>> post() async {
       final response = await _dio.post<Map<String, dynamic>>(
-        target == null
+        client == null
             ? _sessionsPath
-            : '/api/v1/designer/clients/${Uri.encodeComponent(target.clientId)}'
+            : '/api/v1/designer/clients/${Uri.encodeComponent(client)}'
                   '/sessions',
-        data: <String, Object?>{
-          ...body,
-          if (target?.weightKg != null) 'input_weight_kg': target!.weightKg,
-        },
+        data: body,
         options: Options(headers: <String, Object?>{'Idempotency-Key': key}),
       );
       return response.data!;
@@ -150,7 +147,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
               );
             }
           // A client's set is the client's own; the designer's profile stays.
-          case 'template_required' when template != null && target == null:
+          case 'template_required' when template != null && client == null:
             await _dio.patch<void>(
               _mePath,
               data: <String, Object?>{'measurement_template': template.name},
@@ -160,6 +157,13 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         }
       }
     }
+  }
+
+  static bool? _weightMissing(Map<String, dynamic> json) {
+    final meta = json['pipeline_meta'] ?? json['meta'];
+    return meta is Map<String, dynamic> && meta['weight_missing'] is bool
+        ? meta['weight_missing'] as bool
+        : null;
   }
 
   MeasurementSession _session(Map<String, dynamic> json) {
@@ -190,6 +194,8 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       method: json['method'] as String,
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
+      inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
+      weightMissingFlag: _weightMissing(json),
       createdAt: DateTime.parse(json['created_at'] as String),
       measurements: rows.values.toList(),
     );
@@ -256,6 +262,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -263,7 +270,10 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     for (var attempt = 0; ; attempt++) {
       try {
         final started = await _create(
-          <String, Object?>{'input_height_cm': userHeightCm},
+          <String, Object?>{
+            'input_height_cm': userHeightCm,
+            'input_weight_kg': ?userWeightKg,
+          },
           template: template,
           idempotencyKey: key,
         );

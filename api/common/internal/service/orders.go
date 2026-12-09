@@ -76,6 +76,8 @@ func (s *Services) Order(ctx context.Context, p *Principal, id string) (*model.O
 type RequestInput struct {
 	SessionID   string          `json:"session_id"`
 	Notes       string          `json:"notes"`
+	Fabric      string          `json:"fabric"`
+	Colour      string          `json:"colour"`
 	BudgetCents *int64          `json:"budget_cents"`
 	TargetDate  *string         `json:"target_date"`
 	Delivery    *model.Delivery `json:"delivery"`
@@ -94,9 +96,17 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 	if len([]rune(in.Notes)) > 1000 {
 		return nil, invalid("Notes are at most 1000 characters")
 	}
+	in.Fabric, in.Colour = strings.TrimSpace(in.Fabric), strings.TrimSpace(in.Colour)
+	if len([]rune(in.Fabric)) > 60 || len([]rune(in.Colour)) > 60 {
+		return nil, invalid("Fabric and colour are at most 60 characters")
+	}
 	if in.TargetDate != nil {
-		if _, err := time.Parse("2006-01-02", *in.TargetDate); err != nil {
+		needed, err := time.Parse("2006-01-02", *in.TargetDate)
+		if err != nil {
 			return nil, invalid("target_date must be YYYY-MM-DD")
+		}
+		if needed.Before(s.Now().UTC().Truncate(24 * time.Hour)) {
+			return nil, invalid("target_date can't be in the past")
 		}
 	}
 	var row *repository.OrderRow
@@ -135,6 +145,9 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if err != nil {
 			return err
 		}
+		if err := s.checkChoice(ctx, tx, p, postID, in.Fabric, in.Colour); err != nil {
+			return err
+		}
 		// Frozen copy: later vault changes never mutate an order (§5).
 		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Measurements)}
 		thumb := ""
@@ -143,7 +156,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: author.Caption, PostThumbKey: thumb, CustomerAccountID: p.AccountID,
-			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, BudgetCents: in.BudgetCents,
+			DesignerID: designer.ID, DesignerAccountID: designer.AccountID, Notes: in.Notes, Fabric: in.Fabric, Colour: in.Colour, BudgetCents: in.BudgetCents,
 			TargetDate: in.TargetDate, Delivery: *d, Snapshot: values, Currency: cur,
 		})
 		if err != nil {
@@ -155,6 +168,10 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		o, err := repository.GetOrder(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		// The thread opens with what was asked and the measurements attached (R5, R14).
+		if _, _, err := repository.InsertMessage(ctx, tx, id, p.AccountID, false, openingMessage(o, values), nil); err != nil {
 			return err
 		}
 		if err := s.publishTransition(ctx, tx, o, "", "requested", "customer", eventID, at); err != nil {
@@ -172,6 +189,55 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		return nil, err
 	}
 	return s.orderOut(ctx, row), nil
+}
+
+// checkChoice holds the fabric and colour a request names to the options the
+// post's designer described: a look with options takes one of them for each,
+// a look without takes any text or none.
+func (s *Services) checkChoice(ctx context.Context, tx pgx.Tx, p *Principal, postID, fabric, colour string) error {
+	facts, err := repository.GetTryOnFacts(ctx, tx, p.AccountID, postID)
+	if err != nil {
+		return err
+	}
+	if facts.Garment == nil {
+		return nil
+	}
+	if n := len(facts.Garment.Fabrics); n > 0 {
+		ok := false
+		for _, f := range facts.Garment.Fabrics {
+			ok = ok || strings.EqualFold(f.Name, fabric)
+		}
+		if !ok {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "choice_invalid", Message: "Pick one of the fabrics this look is made in"}
+		}
+	}
+	if n := len(facts.Garment.Colours); n > 0 {
+		ok := false
+		for _, c := range facts.Garment.Colours {
+			ok = ok || strings.EqualFold(c.Name, colour)
+		}
+		if !ok {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "choice_invalid", Message: "Pick one of the colours this look is made in"}
+		}
+	}
+	return nil
+}
+
+// openingMessage is the first line of an order thread: the choice, the date
+// needed and a note that the measurements travel with the request.
+func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
+	parts := []string{"Order requested."}
+	if o.Fabric != "" {
+		parts = append(parts, "Fabric: "+o.Fabric+".")
+	}
+	if o.Colour != "" {
+		parts = append(parts, "Colour: "+o.Colour+".")
+	}
+	if o.TargetDate != nil {
+		parts = append(parts, "Needed by "+*o.TargetDate+".")
+	}
+	parts = append(parts, fmt.Sprintf("My measurements (%d, taken %s) are attached.", len(v.Measurements), v.MeasuredAt.UTC().Format("2006-01-02")))
+	return strings.Join(parts, " ")
 }
 
 // errOrderCurrency refuses a request when neither the post nor its designer

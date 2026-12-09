@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -195,7 +196,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
   }
 
   Future<void> _share(BuildContext button) async {
-    final link = 'https://apparule.cuesoft.io/stories/${widget.group.username}';
+    final link = storyShareLink(widget.group.username);
     final origin = shareOrigin(button);
     try {
       await SharePlus.instance.share(

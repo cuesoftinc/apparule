@@ -45,6 +45,16 @@ func (f *fakeAuthService) SignInApple(_ context.Context, id *auth.AppleIdentity)
 	return uuid.NewString(), nil
 }
 
+func (f *fakeAuthService) RequestPhoneCode(context.Context, string, string, string) error {
+	return nil
+}
+
+func (f *fakeAuthService) VerifyPhoneCode(context.Context, string, string, string) (string, error) {
+	return "", auth.ErrEmailCodeInvalid
+}
+
+func (f *fakeAuthService) PhoneEnabled() bool { return false }
+
 func (f *fakeAuthService) RequestEmailCode(_ context.Context, email, binding, source string) error {
 	f.codeRequests = append(f.codeRequests, email)
 	f.codeBinding, f.codeSource = binding, source

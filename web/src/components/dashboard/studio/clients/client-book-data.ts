@@ -8,7 +8,6 @@ import type {
   ClientSort,
   MeasurementShare,
 } from "@/models/entities/client-book";
-import { weightText } from "@/lib/weight";
 import { measuredPhrase } from "@/components/dashboard/vault/vault-data";
 
 export const SORT_OPTIONS: { value: ClientSort; label: string }[] = [
@@ -67,6 +66,14 @@ export function sourceLabel(
 ): string {
   if (session.source === "shared") return "Shared by the client";
   return session.method === "manual" ? "Typed by you" : "Photos you took";
+}
+
+const LB_PER_KG = 2.20462;
+
+function weightText(kg: number, system: UnitSystem): string {
+  return system === "metric"
+    ? `${kg.toFixed(1)} kg`
+    : `${(kg * LB_PER_KG).toFixed(0)} lb`;
 }
 
 /** "170.0 cm · 68.0 kg" for a capture, empty for typed values. */

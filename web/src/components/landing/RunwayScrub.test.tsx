@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
 import { render } from "@testing-library/react";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunwayScrub } from "./RunwayScrub";
+import { RUNWAY_EVENTS } from "./runway-events";
+
+const EMERALD = RUNWAY_EVENTS.find((e) => e.id === "emerald")!.clip;
+
+// the scroll position: the clip's start, where the time it should be at is the time it is at
+vi.mock("./scenes/sceneManager", async (original) => ({
+  ...(await original<typeof import("./scenes/sceneManager")>()),
+  sceneProgress: () => 0,
+}));
 
 type Entry = { isIntersecting: boolean };
 let notify: (entries: Entry[]) => void = () => {};
@@ -23,7 +33,13 @@ describe("RunwayScrub", () => {
         unobserve() {}
       },
     );
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn() }));
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => "blob:clip"),
+        revokeObjectURL: vi.fn(),
+      }),
+    );
     HTMLMediaElement.prototype.load = vi.fn();
     HTMLMediaElement.prototype.canPlayType = () => "probably";
     vi.stubGlobal("requestAnimationFrame", () => 1);
@@ -35,6 +51,7 @@ describe("RunwayScrub", () => {
     const stage = { current: document.createElement("div") };
     const { container } = render(
       <RunwayScrub
+        clip={EMERALD}
         track={track}
         stage={stage}
         onFrame={() => {}}
@@ -54,5 +71,65 @@ describe("RunwayScrub", () => {
     );
     notify([{ isIntersecting: true }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a frame as soon as the file's data loads at the clip's start, where no seek ever fires", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(["x"])),
+    });
+    const onFrame = vi.fn();
+    const track = { current: document.createElement("section") };
+    const stage = { current: document.createElement("div") };
+    const { container } = render(
+      <RunwayScrub
+        clip={EMERALD}
+        track={track}
+        stage={stage}
+        onFrame={onFrame}
+        onFail={() => {}}
+      />,
+    );
+    const video = container.querySelector("video")!;
+    await act(async () => {
+      notify([{ isIntersecting: true }]);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(video.getAttribute("src")).toBe("blob:clip");
+    expect(onFrame).not.toHaveBeenCalled();
+    act(() => {
+      video.dispatchEvent(new Event("loadeddata"));
+    });
+    expect(onFrame).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts fetching a viewport and a half ahead", () => {
+    const margins: string[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (e: Entry[]) => void, init?: IntersectionObserverInit) {
+          notify = cb;
+          margins.push(init?.rootMargin ?? "");
+        }
+        observe() {}
+        disconnect() {}
+        unobserve() {}
+      },
+    );
+    const track = { current: document.createElement("section") };
+    const stage = { current: document.createElement("div") };
+    render(
+      <RunwayScrub
+        clip={EMERALD}
+        track={track}
+        stage={stage}
+        onFrame={() => {}}
+        onFail={() => {}}
+      />,
+    );
+    expect(margins).toEqual(["150% 0px 150% 0px"]);
   });
 });

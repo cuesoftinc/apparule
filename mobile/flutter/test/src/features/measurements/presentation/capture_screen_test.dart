@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
+import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
@@ -323,6 +324,74 @@ void main() {
 
       expect(find.byType(MeasurementsView), findsOneWidget);
       expect(repository.submits, 2);
+    });
+
+    testWidgets('weight is optional: empty says less accurate on the result, '
+        'a given weight does not', (tester) async {
+      Future<void> run(String? kg) async {
+        await bootToCapture(
+          tester,
+          overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+          measurementRepository: MeasurementRepositoryFake(
+            bundle: _NoVaultSeedBundle(),
+            processingDelay: Duration.zero,
+          ),
+        );
+        await shootPose(tester);
+        await shootPose(tester);
+        expect(find.text('Weight (Optional)'), findsOneWidget);
+        await tester.enterText(heightBox('Height, centimetres'), '173');
+        if (kg != null) {
+          await tester.enterText(
+            find.descendant(
+              of: find.byType(WeightField),
+              matching: find.byType(TextField),
+            ),
+            kg,
+          );
+        }
+        await tester.tap(find.text('Continue'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(MeasurementsView), findsOneWidget);
+      }
+
+      await run(null);
+      await tester.scrollUntilVisible(
+        find.text('Less accurate without weight'),
+        200,
+      );
+      expect(find.text('Less accurate without weight'), findsOneWidget);
+    });
+
+    testWidgets('a given weight leaves the result without the note', (
+      tester,
+    ) async {
+      await bootToCapture(
+        tester,
+        overrides: <Override>[deviceRegionProvider.overrideWithValue('FR')],
+        measurementRepository: MeasurementRepositoryFake(
+          bundle: _NoVaultSeedBundle(),
+          processingDelay: Duration.zero,
+        ),
+      );
+      await shootPose(tester);
+      await shootPose(tester);
+      await tester.enterText(heightBox('Height, centimetres'), '173');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(WeightField),
+          matching: find.byType(TextField),
+        ),
+        '68',
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(MeasurementsView), findsOneWidget);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+      await tester.pump();
+      expect(find.text('Less accurate without weight'), findsNothing);
     });
 
     testWidgets('a centimetre region starts on one cm box and submits', (
@@ -1019,6 +1088,7 @@ class _LateResultRepository extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
+    double? userWeightKg,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
@@ -1028,6 +1098,7 @@ class _LateResultRepository extends MeasurementRepositoryFake {
       front: front,
       side: side,
       userHeightCm: userHeightCm,
+      userWeightKg: userWeightKg,
       template: template,
     );
     throw const CaptureUnavailableException.kept('timeout', 's-late');
@@ -1051,6 +1122,7 @@ class _FailedFitRepository extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
+    double? userWeightKg,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
@@ -1065,6 +1137,7 @@ class _FailedFitRepository extends MeasurementRepositoryFake {
       front: front,
       side: side,
       userHeightCm: userHeightCm,
+      userWeightKg: userWeightKg,
       template: template,
     );
   }
@@ -1101,6 +1174,7 @@ class _Refusing extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
+    double? userWeightKg,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
@@ -1120,6 +1194,7 @@ class _Starting extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
+    double? userWeightKg,
     required MeasurementTemplate template,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,

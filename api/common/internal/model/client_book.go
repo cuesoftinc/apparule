@@ -46,6 +46,7 @@ type ClientSession struct {
 	Status        string        `json:"status"`
 	InputHeightCM *float64      `json:"input_height_cm"`
 	InputWeightKG *float64      `json:"input_weight_kg"`
+	WeightMissing bool          `json:"weight_missing"`
 	Measurements  []Measurement `json:"measurements"`
 	CreatedAt     time.Time     `json:"created_at"`
 }

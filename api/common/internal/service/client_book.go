@@ -25,6 +25,12 @@ import (
 
 const clientBookLimit = 500
 
+// The notification kinds of a measurement share: both open Measurement Sharing.
+const (
+	kindShareRequest = "measurement_share_request"
+	kindShareRevoked = "measurement_share_revoked"
+)
+
 // ClientInput is the body of POST /designer/clients.
 type ClientInput struct {
 	Name     string  `json:"name"`
@@ -112,12 +118,11 @@ func latestOf(sessions []model.ClientSession) []model.Measurement {
 	return out
 }
 
-func clientSession(r *repository.SessionRow, source string, weights map[string]float64) model.ClientSession {
+func clientSession(r *repository.SessionRow, source string) model.ClientSession {
 	out := model.ClientSession{ID: r.ID, Source: source, Method: r.Method, Status: r.Status, InputHeightCM: r.InputHeightCM,
 		Measurements: effectiveMeasurements(r.Measurements), CreatedAt: r.CreatedAt}
-	if w, ok := weights[r.ID]; ok {
-		out.InputWeightKG = &w
-	}
+	out.InputWeightKG = r.InputWeightKG
+	out.WeightMissing = weightMissing(r)
 	return out
 }
 
@@ -265,29 +270,21 @@ func (s *Services) Client(ctx context.Context, p *Principal, id string) (*model.
 			return err
 		}
 		var shared []*repository.SessionRow
-		sharedWeights := map[string]float64{}
 		if row.LinkedAccountID != "" {
 			if err := repository.Bypass(ctx, tx, func() error {
 				var err error
-				if shared, err = repository.SharedSessions(ctx, tx, row.LinkedAccountID); err != nil {
-					return err
-				}
-				sharedWeights, err = repository.SessionWeights(ctx, tx, sessionIDs(shared))
+				shared, err = repository.SharedSessions(ctx, tx, row.LinkedAccountID)
 				return err
 			}); err != nil {
 				return err
 			}
 		}
-		ownWeights, err := repository.SessionWeights(ctx, tx, sessionIDs(own))
-		if err != nil {
-			return err
-		}
 		out.Sessions = []model.ClientSession{}
 		for _, r := range own {
-			out.Sessions = append(out.Sessions, clientSession(r, "tailor", ownWeights))
+			out.Sessions = append(out.Sessions, clientSession(r, "tailor"))
 		}
 		for _, r := range shared {
-			out.Sessions = append(out.Sessions, clientSession(r, "shared", sharedWeights))
+			out.Sessions = append(out.Sessions, clientSession(r, "shared"))
 		}
 		sort.SliceStable(out.Sessions, func(i, j int) bool { return out.Sessions[i].CreatedAt.After(out.Sessions[j].CreatedAt) })
 		out.Latest = latestOf(out.Sessions)
@@ -310,14 +307,6 @@ func (s *Services) Client(ctx context.Context, p *Principal, id string) (*model.
 		return nil, err
 	}
 	return &out, nil
-}
-
-func sessionIDs(rows []*repository.SessionRow) []string {
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
-	}
-	return ids
 }
 
 // UpdateClient is PATCH /designer/clients/{id}.
@@ -445,7 +434,11 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
-		return repository.InsertShare(ctx, tx, clientID, p.AccountID, target, "pending", "designer")
+		if err := repository.InsertShare(ctx, tx, clientID, p.AccountID, target, "pending", "designer"); err != nil {
+			return err
+		}
+		return notify(ctx, tx, note{To: target, Kind: kindShareRequest, PayloadRef: p.Username, RefKind: "account",
+			Text: p.Username + " asked to see your measurements", Actor: s.actor(ctx, tx, p)})
 	})
 	if err != nil {
 		return nil, err
@@ -468,9 +461,15 @@ func (s *Services) StopShare(ctx context.Context, p *Principal, clientID string)
 			return err
 		}
 		if sh.Status == "active" || sh.Status == "pending" {
-			return repository.SetShareStatus(ctx, tx, sh.ID, "revoked")
+			if err := repository.SetShareStatus(ctx, tx, sh.ID, "revoked"); err != nil {
+				return err
+			}
 		}
-		return nil
+		if sh.Status != "active" {
+			return nil
+		}
+		return notify(ctx, tx, note{To: sh.ClientAccount, Kind: kindShareRevoked, PayloadRef: p.Username, RefKind: "account",
+			Text: p.Username + " stopped reading your measurements", Actor: s.actor(ctx, tx, p)})
 	})
 	if err != nil {
 		return nil, err

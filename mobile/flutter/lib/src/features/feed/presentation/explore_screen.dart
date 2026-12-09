@@ -12,7 +12,6 @@ import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
-import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -26,18 +25,20 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
+    show suggestedDesignersProvider;
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -538,6 +539,13 @@ class _Results extends ConsumerWidget {
 
     if (!searching) {
       if (posts.isEmpty) return empty();
+      final near = ref.watch(suggestedDesignersProvider).value;
+      final nearYou = near == null || near.isEmpty
+          ? const <Widget>[]
+          : <Widget>[
+              head(l10n.discoverNearYouTitle),
+              _designerList(context, near.take(4).toList()),
+            ];
       return scroll(<Widget>[
         // The rail closes up when nothing is on (no live on this
         // deployment and no event ahead).
@@ -545,6 +553,24 @@ class _Results extends ConsumerWidget {
           head(l10n.discoverRunwaysTitle, action: true),
           SliverToBoxAdapter(child: _Rail(cards: rail)),
         ],
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendar,
+            title: l10n.discoverEventsRow,
+            detail: l10n.discoverEventsMeta,
+            onPressed: () => unawaited(const EventsRoute().push<void>(context)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendarDays,
+            title: l10n.discoverFashionWeeksRow,
+            detail: l10n.discoverFashionWeeksMeta,
+            onPressed: () =>
+                unawaited(const FashionWeeksRoute().push<void>(context)),
+          ),
+        ),
+        ...nearYou,
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
@@ -594,8 +620,9 @@ class _Results extends ConsumerWidget {
                     image: seedMediaImage(value[index].posterAsset),
                     semanticLabel: value[index].caption,
                     views: formatCount(value[index].views),
-                    onPressed: () =>
-                        unawaited(const ReelsRoute().push<void>(context)),
+                    onPressed: () => unawaited(
+                      context.push<void>(reelLocation(value[index].id)),
+                    ),
                   ),
                 ),
               ),

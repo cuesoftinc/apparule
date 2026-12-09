@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -64,7 +65,7 @@ Future<void> copyPostPermalink(BuildContext context, String postId) =>
     _copyPermalink(context, postId);
 
 /// The public permalink (web-implementation.md §4 `/p/{post_id}`).
-String postPermalink(String postId) => 'https://apparule.cuesoft.io/p/$postId';
+String postPermalink(String postId) => postShareLink(postId);
 
 Future<void> _copyPermalink(BuildContext context, String postId) async {
   final messenger = ScaffoldMessenger.of(context);

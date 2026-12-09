@@ -38,19 +38,17 @@ abstract class ClientBookRepository {
 }
 
 /// A capture or typed entry a designer takes for a client: the capture flow
-/// reads it to send the session to the client's book (R21, R38).
+/// reads it to send the session to the client's book (R21).
 class ClientTarget {
   const ClientTarget({
     required this.clientId,
     required this.name,
     required this.template,
-    this.weightKg,
   });
 
   final String clientId;
   final String name;
   final MeasurementTemplate template;
-  final double? weightKg;
 }
 
 /// Set by the client's page while a capture or tape entry for them is open.

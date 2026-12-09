@@ -140,14 +140,11 @@ class _ClientBody extends ConsumerWidget {
         );
         await const ManualEntryRoute().push<void>(context);
       case _MeasureWay.photos:
-        final weight = await showWeightSheet(context, clientName: client.name);
-        if (weight == null || !context.mounted) return;
         target.set(
           ClientTarget(
             clientId: client.id,
             name: client.name,
             template: template,
-            weightKg: weight.weightKg,
           ),
         );
         final seen = await ref.read(captureGuideFlagProvider.future);

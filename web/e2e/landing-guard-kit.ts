@@ -52,16 +52,6 @@ export const VIEWS: Record<number, View> = {
 };
 
 export const PENDING: Record<string, string> = {
-  // G2: the Fashion Weeks slideshow's mirror, meter bar and floor shadows
-  // scale and blur by design until the 3D runway replaces it.
-  "g2.transforms.fashion-weeks": "P7",
-  // G4: the Fashion Weeks stage and its still.
-  "g4.stage.fashion-weeks": "P7",
-  "g4.fashion-weeks.still": "P7",
-  "g4.fashion-weeks.gallery-without-motion": "P7",
-  // See It First: the runway scene draws its own venue until candidate B's
-  // walk replaces it on the page ground.
-  "scenes.clear.runway": "P5b",
   // See It First D4: the finished body scene's figure boxes come from A3's
   // bounding-box file, rendered with candidate B's scene.
   "scenes.d4": "P5b",
@@ -142,16 +132,18 @@ export const LENGTH_BUDGET = {
   tolerance: 0.05,
 };
 
-/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width; a scene track is 170svh less the nav (its stage plus 70svh of scrub). */
+/** The sticky and pinned tracks (§1.11, P4, P5, P7): height in svh at a viewport width; a scene or show track is its stage (the card's own height) plus 70svh of scrub. */
 export const TRACKS: Record<
   string,
   (width: number, events: number) => number | null
 > = {
   "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
-  "scene-garment": () => 170,
-  "scene-body": () => 170,
-  "scene-runway": () => 170,
-  "fashion-weeks": (_w, n) => n * 30 + 60,
+  "scene-garment": () => 70,
+  "scene-body": () => 70,
+  "event-blue": () => 70,
+  "event-emerald": () => 70,
+  "event-agbada": () => 70,
+  "event-edo": () => 70,
 };
 
 export async function newView(

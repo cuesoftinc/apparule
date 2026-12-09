@@ -444,6 +444,8 @@ func Load() (*Config, error) {
 	}
 	cfg.Ticket = ticket
 
+	missing = append(missing, liveKeysRefused(cfg, os.Getenv("COMMERCIAL_LIVE") == "true")...)
+
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}
@@ -640,4 +642,23 @@ func atoi(v string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+// liveKeysRefused names every payment key that is a live key while the
+// COMMERCIAL_LIVE switch is off, so test mode is the only mode until the owner
+// turns it on.
+func liveKeysRefused(cfg *Config, live bool) []string {
+	if live {
+		return nil
+	}
+	var out []string
+	for _, k := range []struct{ name, key string }{
+		{"PAYSTACK_SECRET_KEY", cfg.Paystack.SecretKey}, {"PAYSTACK_PUBLIC_KEY", cfg.Paystack.PublicKey},
+		{"STRIPE_SECRET_KEY", cfg.Ads.Stripe.SecretKey}, {"STRIPE_PUBLIC_KEY", cfg.Ads.StripePublicKey},
+	} {
+		if strings.Contains(k.key, "_live_") {
+			out = append(out, k.name+" (a live key needs COMMERCIAL_LIVE=true)")
+		}
+	}
+	return out
 }

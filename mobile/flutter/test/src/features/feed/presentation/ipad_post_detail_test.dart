@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/no_share_sheet.dart';
 import '../../../adaptive/adaptive_helpers.dart';
 
 /// Post Detail, the comments card and the share card on the iPad windows:
@@ -18,6 +19,7 @@ void main() {
   const postId = 'post-iyabo-agbada-royal';
   const windows = <Size>[Size(744, 1133), Size(1133, 744), Size(834, 1194)];
 
+  useNoShareSheet();
   final copied = <String>[];
 
   Future<void> boot(WidgetTester tester, Size size) async {

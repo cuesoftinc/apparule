@@ -36,7 +36,7 @@ const TABS: PhoneTab[] = [
     href: "/dashboard/explore",
     icon: Compass,
   },
-  { key: "measure", label: "Measure", href: "/dashboard/vault", icon: Ruler },
+  { key: "measure", label: "Measure", href: "/dashboard/measure", icon: Ruler },
   { key: "reels", label: "Reels", href: "/dashboard/reels", icon: SquarePlay },
   { key: "profile", label: "You", href: "/dashboard/profile", icon: null },
 ];

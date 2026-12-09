@@ -54,6 +54,10 @@ const state = (over: Record<string, unknown> = {}) => ({
   refreshing: false,
   error: false,
   searching: false,
+  hasMore: false,
+  loadingMore: false,
+  loadMoreFailed: false,
+  loadMore: vi.fn(),
   reload: vi.fn(),
   ...over,
 });
@@ -157,6 +161,25 @@ describe("the book", () => {
     view();
     expect(screen.getByText("Designers Only")).toBeInTheDocument();
     expect(screen.queryByTestId("add-client")).toBeNull();
+  });
+});
+
+describe("more clients", () => {
+  it("offers Show More, and draws the next page's rows while it loads", () => {
+    const loadMore = vi.fn();
+    useClientList.mockReturnValue(
+      state({ items: [client({})], hasMore: true, loadMore }),
+    );
+    const { unmount } = view();
+    fireEvent.click(screen.getByTestId("clients-show-more"));
+    expect(loadMore).toHaveBeenCalled();
+    unmount();
+    useClientList.mockReturnValue(
+      state({ items: [client({})], hasMore: true, loadingMore: true }),
+    );
+    view();
+    expect(screen.getByTestId("clients-loading-more")).toBeInTheDocument();
+    expect(screen.queryByTestId("clients-show-more")).toBeNull();
   });
 });
 

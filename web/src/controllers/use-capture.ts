@@ -107,10 +107,7 @@ async function withNetworkRetries<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
-/**
- * `clientId` takes the capture on a client's behalf (R21): the session joins
- * that client's book and the weight (R38) rides with the height.
- */
+/** `clientId` takes the capture on a client's behalf (R21). */
 export function useCapture(
   onSaved: (session: MeasurementSession) => void,
   clientId?: string,
@@ -169,7 +166,8 @@ export function useCapture(
             heightCm,
             keyRef.current,
             () => setSafetyStarting(true),
-            ...(clientId ? [{ clientId, weightKg }] : []),
+            weightKg,
+            ...(clientId ? [{ clientId }] : []),
           ),
         ),
         delay(PROCESSING_MS),
@@ -214,7 +212,7 @@ export function useCapture(
       setPreviewUrl(null);
       return "qc";
     },
-    [clientId],
+    [],
   );
 
   const save = useCallback(async () => {

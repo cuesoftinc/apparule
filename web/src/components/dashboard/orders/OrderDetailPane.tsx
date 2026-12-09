@@ -5,6 +5,7 @@
 // timeline and the actions the lifecycle allows (order-lifecycle.md §2).
 // Quote, decline, ship and confirm open centred dialogs; dispute and the
 // thread are their own panes.
+import { OrderCurrencyNote } from "./OrderCurrencyNote";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CommissionRequest, OrderStatus } from "@/models";
@@ -184,6 +185,13 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         />
       </div>
       <NoticeRow {...banner} testId="order-banner" flush />
+      {(order.quote_cents ?? order.budget_cents) !== null ? (
+        <OrderCurrencyNote
+          cents={(order.quote_cents ?? order.budget_cents)!}
+          currency={order.currency}
+          showCharge={role === "customer" && order.status === "quoted"}
+        />
+      ) : null}
       <PaneSection>Progress</PaneSection>
       <ol
         className="px-4 md:px-0"

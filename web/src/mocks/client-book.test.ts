@@ -127,6 +127,13 @@ describe("a shared client", () => {
         .sessions.some((s) => s.source === "shared"),
     ).toBe(true);
     expect(book.stopShare("tunde.o", made.id).share?.status).toBe("revoked");
+    const kinds = store.notifications
+      .filter(
+        (n) => n.account_id === store.accountByUsername("kiki.adeyemi").id,
+      )
+      .map((n) => n.kind);
+    expect(kinds).toContain("measurement_share_request");
+    expect(kinds).toContain("measurement_share_revoked");
     expect(book.detail("tunde.o", made.id).sessions).toEqual([]);
   });
 

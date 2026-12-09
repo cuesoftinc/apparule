@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { LandingPage } from "./LandingPage";
-import { RUNWAY_SCENE_CLIP } from "./runway-clips";
 import {
   POSTER_BANDS,
   POSTER_FRAMES,
@@ -16,6 +15,7 @@ import {
   SCENE_GRID_FLIP,
   SCENE_LEAD_CLASS,
   SCENE_SPAN_CLASS,
+  SCENE_SCRUB_CLASS,
   SCENE_STAGE_CLASS,
   SCENE_TEXT_CLASS,
   SCENE_TITLE_CLASS,
@@ -56,17 +56,11 @@ import {
   PHONE_WIDTHS,
 } from "./landing-pictures";
 
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
-
 const PUBLIC = join(__dirname, "../../../public/landing");
 
 describe("LandingPage", () => {
   it("renders the frames' sections in order with one h1", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     const ids = [...container.querySelectorAll("main > section")].map(
       (s) => s.id,
@@ -84,7 +78,7 @@ describe("LandingPage", () => {
   });
 
   it("the motion layer adds only attributes: every section sits on the ground or the tint band, no progress hairline or glow, and nothing is hidden before script sets the mode", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const sections = [...container.querySelectorAll("main > section")].filter(
       (s) => s.id !== "fashion-weeks",
     );
@@ -112,7 +106,7 @@ describe("LandingPage", () => {
   });
 
   it("every in-page link lands on a section that exists", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const anchors = [
       ...container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
     ]
@@ -125,7 +119,7 @@ describe("LandingPage", () => {
   });
 
   it("carries the footer's three columns and the verbatim legal line", () => {
-    render(<LandingPage today="2026-12-06" />);
+    render(<LandingPage />);
     const footer = screen.getByRole("contentinfo");
     for (const column of FOOTER.columns) {
       const nav = within(footer).getByRole("navigation", {
@@ -150,7 +144,7 @@ describe("LandingPage", () => {
   });
 
   it("shows prices with the symbol, never a currency code (C60)", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(container.textContent).not.toMatch(/\b(NGN|GBP|USD|EUR)\b/);
     for (const look of [...Object.values(LOOKS), ...Object.values(SPONSORED)])
       expect(container.textContent).toContain(look.price);
@@ -158,7 +152,7 @@ describe("LandingPage", () => {
   });
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     // The Runway Walk clip's play button is the one real control until a
     // device carries a recording, whose control is the device's own; the
     // nav's Menu is the nav's own.
@@ -169,7 +163,7 @@ describe("LandingPage", () => {
   });
 
   it("draws every icon from the Figma set: no library icon, Save is the hanger, rings are solid", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     expect(container.querySelectorAll("svg.lucide")).toHaveLength(0);
     expect(
       container.querySelectorAll("svg[data-glyph]").length,
@@ -186,7 +180,7 @@ describe("LandingPage", () => {
   });
 
   it("no element carries two text colours: the role's own colour is the one drawn", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const clashes: string[] = [];
     let read = 0;
     for (const el of container.querySelectorAll("[class]")) {
@@ -201,15 +195,11 @@ describe("LandingPage", () => {
     expect(clashes).toEqual([]);
   });
 
-  it("renders three scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
-    expect(SCENES.map((scene) => scene.id)).toEqual([
-      "garment",
-      "body",
-      "runway",
-    ]);
+  it("renders two scenes with a title and one sentence each, the finished poster before script runs, and no canvas, chips or status text", () => {
+    const { container } = render(<LandingPage />);
+    expect(SCENES.map((scene) => scene.id)).toEqual(["garment", "body"]);
     const tracks = container.querySelectorAll("section[data-scene]");
-    expect(tracks).toHaveLength(3);
+    expect(tracks).toHaveLength(2);
     SCENES.forEach((scene, index) => {
       const track = tracks[index] as HTMLElement;
       expect(track.dataset.track).toBe(`scene-${scene.id}`);
@@ -223,14 +213,11 @@ describe("LandingPage", () => {
         scene.description,
       );
       const posters = [...track.querySelectorAll("img")];
-      // the runway's one poster is its clip's first frame; the others have one per theme
-      expect(posters.map((img) => img.dataset.scenePoster)).toEqual(
-        scene.id === "runway" ? ["end"] : ["end", "end"],
-      );
-      if (scene.id === "runway")
-        expect(posters[0].getAttribute("src")).toBe(
-          "/landing/runway/runway-first.avif",
-        );
+      // one poster per theme
+      expect(posters.map((img) => img.dataset.scenePoster)).toEqual([
+        "end",
+        "end",
+      ]);
       for (const img of posters) {
         expect(img.getAttribute("loading")).toBe("lazy");
         expect(img.getAttribute("alt")).toBe("");
@@ -239,7 +226,7 @@ describe("LandingPage", () => {
         [...track.querySelectorAll("picture")].map((p) =>
           p.getAttribute("data-ln-theme"),
         ),
-      ).toEqual(scene.id === "runway" ? [] : ["light", "dark"]);
+      ).toEqual(["light", "dark"]);
       expect(track.querySelector("canvas")).toBeNull();
       expect(track.querySelector("video")).toBeNull();
       expect(track).not.toHaveTextContent(/Loading|cannot draw/);
@@ -250,13 +237,13 @@ describe("LandingPage", () => {
   });
 
   it("frames each scene as the site's own card: a rounded picture slot and the text beside it from 744, under it on phones, Scene 2 mirrored", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const block = container.querySelector<HTMLElement>("[data-scenes]")!;
     expect(block.className).toBe(SCENES_BLOCK_CLASS);
     const tracks = container.querySelectorAll("section[data-scene]");
     tracks.forEach((track, index) => {
       expect(track.parentElement).toBe(block);
-      expect(track.className).toBe(sceneTrackClass(SCENES[index].id, index));
+      expect(track.className).toBe(sceneTrackClass(index));
       const stage = track.querySelector<HTMLElement>("[data-stage]")!;
       expect(stage.className).toBe(SCENE_STAGE_CLASS);
       const card = stage.firstElementChild as HTMLElement;
@@ -278,37 +265,48 @@ describe("LandingPage", () => {
       expect(text.querySelector("p")!.className).toContain(SCENE_LEAD_CLASS);
     });
     // a scene scrolls at the page's pace: the stage plus 70svh of scrub, never a short snap
-    expect(SCENE_TRACK_CLASS).toBe(
-      "relative motion-safe:h-[calc(170svh_-_var(--landing-nav-h))]",
-    );
-    expect(SCENE_STAGE_CLASS).toContain("sticky top-(--landing-nav-h)");
+    expect(SCENE_TRACK_CLASS).toBe("relative");
+    // the stage is the card's own height, then 70svh of scrub in a spacer that Reduce Motion drops
+    expect(SCENE_SCRUB_CLASS).toBe("motion-safe:h-[70svh]");
+    for (const track of Array.from(tracks)) {
+      const spacer = track.lastElementChild as HTMLElement;
+      expect(spacer.className).toBe(SCENE_SCRUB_CLASS);
+      expect(spacer.getAttribute("aria-hidden")).toBe("true");
+      expect(spacer.previousElementSibling).toBe(
+        track.querySelector("[data-stage]"),
+      );
+    }
     expect(SCENE_STAGE_CLASS).toContain(
-      "h-[calc(100svh-var(--landing-nav-h))]",
+      "sticky top-[calc(var(--landing-nav-h)",
     );
+    expect(SCENE_STAGE_CLASS).toContain("(var(--sc-stage)_-_var(--sc-card))");
+    expect(SCENE_STAGE_CLASS).not.toMatch(/\bh-\[/);
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
+    expect(SCENE_TRACK_FIRST).toBe("mt-(--ln-header-gap)");
+    expect(SCENE_TRACK_NEXT).toBe("mt-(--ln-block-gap)");
+    // the track is a size container, so the stage reads the card's width as 100cqw
+    expect(sceneTrackClass(1)).toContain("[container-type:inline-size]");
+    expect(sceneTrackClass(1)).not.toContain("--sc-e");
     // the slot keeps its band's poster shape: 722 × 902, 928 × 1160, 1380 × 1480
     expect(SCENE_ASPECT_POSTER).toContain("[--sc-aspect:0.800443]");
     expect(SCENE_ASPECT_POSTER).toContain("min-[744px]:[--sc-aspect:0.8]");
     expect(SCENE_ASPECT_POSTER).toContain(
       "min-[1180px]:[--sc-aspect:0.932432]",
     );
-    // the runway slot is the clip's own 9:16 at every width
+    // a runway show's slot is the clip's own 9:16 at every width
     expect(720 / 1280).toBeCloseTo(0.5625, 5);
     expect(SCENE_ASPECT_VIDEO.match(/\[--sc-aspect:0\.5625\]/g)).toHaveLength(
       3,
     );
-    expect(sceneTrackClass("runway", 2)).toContain(SCENE_ASPECT_VIDEO);
-    expect(sceneTrackClass("garment", 0)).toContain(SCENE_ASPECT_POSTER);
-    expect(sceneTrackClass("garment", 0)).toContain(SCENE_TRACK_FIRST);
-    expect(sceneTrackClass("body", 1)).toContain(SCENE_TRACK_NEXT);
+    expect(sceneTrackClass(0)).toContain(SCENE_ASPECT_POSTER);
+    expect(sceneTrackClass(0)).toContain(SCENE_TRACK_FIRST);
+    expect(sceneTrackClass(1)).toContain(SCENE_TRACK_NEXT);
     expect(722 / 902).toBeCloseTo(0.800443, 5);
     expect(928 / 1160).toBeCloseTo(0.8, 5);
     expect(1380 / 1480).toBeCloseTo(0.932432, 5);
     expect(SCENE_CANVAS_CLASS).toContain("aspect-(--sc-aspect)");
     // the slot's share of the card: Figma's 668 of 1152 from 1180
-    expect(sceneTrackClass("garment", 0)).toContain(
-      "min-[1180px]:[--sc-frac:0.58]",
-    );
+    expect(sceneTrackClass(0)).toContain("min-[1180px]:[--sc-frac:0.58]");
     expect(668 / 1152).toBeCloseTo(0.58, 2);
     // framed like the site's other pictures: the card radius and hairline on the card, a rounded slot on the page ground
     expect(SCENE_GRID_CLASS).toContain("rounded-(--ln-radius-card)");
@@ -322,7 +320,7 @@ describe("LandingPage", () => {
     // nothing else on the stage is boxed
     for (const cls of [
       SCENES_BLOCK_CLASS,
-      sceneTrackClass("runway", 2),
+      sceneTrackClass(1),
       SCENE_STAGE_CLASS,
       SCENE_SPAN_CLASS,
       SCENE_TEXT_CLASS,
@@ -331,7 +329,7 @@ describe("LandingPage", () => {
   });
 
   it("How It Works carries its five steps and only app screens, no scene stills", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const how = container.querySelector("#how-it-works") as HTMLElement;
     expect(how.querySelectorAll("ol > li")).toHaveLength(5);
     for (const img of how.querySelectorAll("img"))
@@ -341,7 +339,7 @@ describe("LandingPage", () => {
   });
 
   it("Get the App reads header, badges, then the iPhone and the Android, with Page Dots", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const get = container.querySelector("#get-the-app") as HTMLElement;
     const header = get.querySelector("header[data-header='centred']")!;
     const badges = get.querySelector("[data-get-badges]")!;
@@ -380,8 +378,7 @@ describe("LandingPage", () => {
 describe("See It First posters", () => {
   const SCENES_DIR = join(PUBLIC, "scenes");
   const bands = Object.keys(POSTER_BANDS) as PosterBand[];
-  // the runway scene plays a video: its one poster is the clip's first frame
-  const POSTERED = SCENES.filter((scene) => scene.id !== "runway");
+  const POSTERED = SCENES;
 
   it("every posted scene has a start and a finished poster per theme and band, AVIF of 150 KB or less at twice its band's canvas box", () => {
     let read = 0;
@@ -412,17 +409,6 @@ describe("See It First posters", () => {
             read += 1;
           }
     expect(read).toBe(24);
-  });
-
-  it("the runway scene's poster is its clip's first frame, an AVIF on disk", () => {
-    const file = join(
-      PUBLIC,
-      RUNWAY_SCENE_CLIP.poster.replace(/^\/landing\//, ""),
-    );
-    expect(existsSync(file), file).toBe(true);
-    expect(readFileSync(file).subarray(4, 12).toString("latin1")).toBe(
-      "ftypavif",
-    );
   });
 
   it("the posters folder holds only the posters", () => {
@@ -520,7 +506,7 @@ describe("landing pictures", () => {
   });
 
   it("the Figma pictures are in the page: no picture file is left unused", () => {
-    const { container } = render(<LandingPage today="2026-12-06" />);
+    const { container } = render(<LandingPage />);
     const html = container.innerHTML;
     // the mock Reels and live screens use these outside the landing
     const outside = new Set([

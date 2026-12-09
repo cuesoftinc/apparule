@@ -126,6 +126,8 @@ export interface CommissionRequest {
   designer: { id: string; username: string; avatar_url: string | null };
   status: OrderStatus;
   notes: string;
+  fabric?: string;
+  colour?: string;
   budget_cents: number | null;
   quote_cents: number | null;
   /** ISO 4217: the post's own, else its designer's (fixed when placed). */

@@ -11,9 +11,9 @@ import {
   type HeightText,
   type UnitSystem,
 } from "@/lib/height";
-import { weightKgFromText, WEIGHT_MAX_KG, WEIGHT_MIN_KG } from "@/lib/weight";
+import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
 import { DialogAction } from "./DialogAction";
-import { HeightField, UnderlineField, UnitSwitch } from "./fields";
+import { HeightField, UnitSwitch, WeightField } from "./fields";
 import { VaultDialog } from "./VaultDialog";
 
 interface HeightFormProps {
@@ -21,9 +21,9 @@ interface HeightFormProps {
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
   actionLabel: string;
-  onSubmit: (cm: number, weightKg?: number | null) => void;
+  onSubmit: (cm: number, weightKg: number | null) => void;
   intro?: string;
-  /** R38: an optional weight beside the height, for a capture on a client's behalf. */
+  /** R38: asks for the optional weight beside the height. */
   withWeight?: boolean;
 }
 
@@ -39,16 +39,19 @@ function HeightForm({
   const [text, setText] = useState<HeightText>(() =>
     heightTextFromCm(initialCm),
   );
-  const [weight, setWeight] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const weightKg = weightKgFromText(weight, system);
-  const weightInvalid = withWeight && weight.trim() !== "" && weightKg === null;
+  const [weightText, setWeightText] = useState("");
   const cm = heightCmFromText(text, system);
   const invalid = cm === null && (attempted || heightTextTouched(text, system));
+
+  const weightKg = withWeight ? weightKgFromText(weightText, system) : null;
+  const weightInvalid =
+    withWeight && weightText.trim() !== "" && weightKg === null;
 
   const switchSystem = (next: UnitSystem) => {
     // The same physical height reads in the other unit.
     if (cm !== null) setText(heightTextFromCm(cm));
+    if (weightKg !== null) setWeightText(weightTextFromKg(weightKg, next));
     onSystemChange(next);
   };
 
@@ -61,8 +64,7 @@ function HeightForm({
           setAttempted(true);
           return;
         }
-        if (withWeight) onSubmit(cm, weightKg);
-        else onSubmit(cm);
+        onSubmit(cm, weightKg);
       }}
     >
       {intro ? <p className="text-body text-text-2">{intro}</p> : null}
@@ -74,28 +76,12 @@ function HeightForm({
         invalid={invalid}
       />
       {withWeight ? (
-        <div className="flex flex-col gap-1">
-          <UnderlineField
-            label="Weight (optional)"
-            unit={system === "metric" ? "kg" : "lb"}
-            value={weight}
-            onChange={setWeight}
-            invalid={weightInvalid && attempted}
-            inputMode="numeric"
-            testId="weight-field"
-          />
-          <p
-            className={
-              weightInvalid
-                ? "text-caption text-error"
-                : "text-caption text-text-2"
-            }
-          >
-            {weightInvalid
-              ? `Weight is ${WEIGHT_MIN_KG} to ${WEIGHT_MAX_KG} kg.`
-              : "Without weight the result is a little less accurate."}
-          </p>
-        </div>
+        <WeightField
+          system={system}
+          text={weightText}
+          onTextChange={setWeightText}
+          invalid={weightInvalid}
+        />
       ) : null}
       <DialogAction kind="primary" type="submit" size="lg" className="w-full">
         {actionLabel}
@@ -112,19 +98,17 @@ export function HeightStepDialog({
   onSystemChange,
   initialCm,
   onContinue,
-  withWeight = false,
   who,
 }: {
+  /** The client's name when a designer takes the height for them. */
+  who?: string;
   open: boolean;
   onBack: () => void;
   onOpenChange: (open: boolean) => void;
   system: UnitSystem;
   onSystemChange: (system: UnitSystem) => void;
   initialCm: number | null;
-  onContinue: (cm: number, weightKg?: number | null) => void;
-  withWeight?: boolean;
-  /** Whose height it is when a designer takes it for a client. */
-  who?: string;
+  onContinue: (cm: number, weightKg: number | null) => void;
 }) {
   return (
     <VaultDialog
@@ -142,8 +126,12 @@ export function HeightStepDialog({
         initialCm={initialCm}
         actionLabel="Continue"
         onSubmit={onContinue}
-        withWeight={withWeight}
-        intro="Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+        withWeight
+        intro={
+          who
+            ? "Height turns their photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+            : "Height turns your photos’ pixels into real measurements — it’s collected once per capture and frozen into the session."
+        }
       />
     </VaultDialog>
   );

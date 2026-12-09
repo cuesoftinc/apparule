@@ -70,7 +70,12 @@ export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
     href: "/dashboard/explore",
     icon: Compass,
   },
-  { key: "measure", label: "Measure", href: "/dashboard/vault", icon: Ruler },
+  {
+    key: "measure",
+    label: "Measure",
+    href: "/dashboard/measure",
+    icon: Ruler,
+  },
   {
     key: "reels",
     label: "Reels",

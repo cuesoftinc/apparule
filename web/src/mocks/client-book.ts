@@ -12,7 +12,7 @@ import type {
   ShareStatus,
 } from "@/models/entities/client-book";
 import type { MeasurementSession } from "@/models/entities/measurement";
-import type { Account, CommissionRequest } from "@/models";
+import type { Account, CommissionRequest, Notification } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { MockApiError } from "./http";
 import { daysAgo } from "./seed";
@@ -49,6 +49,7 @@ export interface BookHost {
   sessions: MeasurementSession[];
   orders: CommissionRequest[];
   accounts: Account[];
+  notifications: Notification[];
 }
 
 const id = (prefix: string) => `${prefix}-${uuid().slice(0, 8)}`;
@@ -473,6 +474,26 @@ export class ClientBook {
     this.weights.set(sessionId, Math.round(kg * 10) / 10);
   }
 
+  /** The client's notification of a designer's request or stop (R5). */
+  private tell(
+    to: Account,
+    designer: string,
+    kind: Notification["kind"],
+    text: string,
+  ) {
+    this.host.notifications.unshift({
+      id: id("ntf"),
+      account_id: to.id,
+      kind,
+      payload_ref: designer,
+      text,
+      actor: { username: designer, avatar_url: null },
+      thumb_url: null,
+      read_at: null,
+      created_at: new Date().toISOString(),
+    });
+  }
+
   requestShare(designer: string, clientId: string, username: string) {
     this.requireDesigner(designer);
     const c = this.mine(designer, clientId);
@@ -522,6 +543,12 @@ export class ClientBook {
       revoked_at: null,
       created_at: new Date().toISOString(),
     });
+    this.tell(
+      target,
+      designer,
+      "measurement_share_request",
+      `${designer} asked to see your measurements`,
+    );
     return this.detail(designer, c.id);
   }
 
@@ -530,9 +557,18 @@ export class ClientBook {
     const c = this.mine(designer, clientId);
     const sh = this.shareOf(c.id);
     if (!sh) throw new MockApiError("not_found", "Not found", 404);
+    const wasActive = sh.status === "active";
     if (sh.status === "active" || sh.status === "pending") {
       sh.status = "revoked";
       sh.revoked_at = new Date().toISOString();
+    }
+    if (wasActive) {
+      this.tell(
+        this.host.accountByUsername(sh.account),
+        designer,
+        "measurement_share_revoked",
+        `${designer} stopped reading your measurements`,
+      );
     }
     return this.detail(designer, clientId);
   }

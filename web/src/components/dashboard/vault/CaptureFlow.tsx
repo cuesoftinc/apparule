@@ -28,6 +28,8 @@ export function CaptureFlow({
   onEnterManually,
   clientName,
 }: {
+  /** A designer capturing for a client: the cards name the client. */
+  clientName?: string;
   stage: CaptureStage;
   onStageChange: (stage: CaptureStage) => void;
   capture: ReturnType<typeof useCapture>;
@@ -37,15 +39,16 @@ export function CaptureFlow({
   onHeightChosen: (cm: number) => void;
   /** Leaves the photos for tape entry, the way past a state that cannot be retried. */
   onEnterManually: () => void;
-  /** A designer capturing for a client: the height card names them and asks for weight (R38). */
-  clientName?: string;
 }) {
   const [photos, setPhotos] = useState<Photos>(NONE);
   const [rejected, setRejected] = useState<Record<CapturePose, boolean>>({
     front: false,
     side: false,
   });
-  const lastHeight = useRef<{ cm: number; kg: number | null } | null>(null);
+  const lastHeight = useRef<{
+    heightCm: number;
+    weightKg: number | null;
+  } | null>(null);
 
   const clearPhotos = useCallback(() => {
     setPhotos((prev) => {
@@ -91,7 +94,7 @@ export function CaptureFlow({
   const measure = (heightCm: number, weightKg: number | null) => {
     const { front, side } = photos;
     if (!front || !side) return;
-    lastHeight.current = { cm: heightCm, kg: weightKg };
+    lastHeight.current = { heightCm, weightKg };
     onStageChange("checking");
     void capture
       .upload(front.file, side.file, heightCm, weightKg)
@@ -116,6 +119,7 @@ export function CaptureFlow({
   return (
     <>
       <UploadPhotosDialog
+        clientName={clientName}
         open={stage === "photos"}
         onOpenChange={(open) => (open ? undefined : close())}
         photos={shown}
@@ -126,17 +130,16 @@ export function CaptureFlow({
         onMeasure={() => onStageChange("height")}
       />
       <HeightStepDialog
+        who={clientName}
         open={stage === "height"}
         onBack={() => onStageChange("photos")}
         onOpenChange={(open) => (open ? undefined : close())}
         system={system}
         onSystemChange={onSystemChange}
         initialCm={initialHeightCm}
-        withWeight={clientName !== undefined}
-        who={clientName}
-        onContinue={(cm, kg) => {
+        onContinue={(cm, weightKg) => {
           onHeightChosen(cm);
-          measure(cm, kg ?? null);
+          measure(cm, weightKg);
         }}
       />
       <CheckingDialog
@@ -155,7 +158,7 @@ export function CaptureFlow({
         }}
         onRetry={() => {
           if (lastHeight.current !== null)
-            measure(lastHeight.current.cm, lastHeight.current.kg);
+            measure(lastHeight.current.heightCm, lastHeight.current.weightKg);
           else onStageChange("photos");
         }}
       />

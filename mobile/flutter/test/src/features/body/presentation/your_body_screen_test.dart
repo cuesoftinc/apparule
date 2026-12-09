@@ -363,6 +363,31 @@ void main() {
       expect(specs.last.angle, BodyViewAngle.back);
     });
 
+    testWidgets('Reset View appears once loaded and frames the front again', (
+      tester,
+    ) async {
+      final specs = <BodyViewerSurfaceSpec>[];
+      await _pump(
+        tester,
+        brightness: Brightness.light,
+        platform: TargetPlatform.iOS,
+        repo: const BodyRepositoryFake(body: live),
+        surfaceBuilder: (context, spec) {
+          specs.add(spec);
+          return const SizedBox.expand(key: Key('live-surface'));
+        },
+      );
+      expect(find.text('Reset View'), findsNothing);
+      specs.last.onLoaded();
+      await tester.pump();
+      await tester.tap(find.text('Back').last);
+      await tester.pump();
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(specs.last.angle, BodyViewAngle.front);
+      expect(specs.last.resetCount, 1);
+    });
+
     testWidgets('a failed viewer falls back to the render with a Retry', (
       tester,
     ) async {

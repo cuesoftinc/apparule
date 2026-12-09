@@ -1771,6 +1771,7 @@ export class MockStore {
     username: string,
     input: {
       input_height_cm: number;
+      input_weight_kg?: number | null;
       filenameFront: string;
       filenameSide: string;
     },
@@ -1825,6 +1826,7 @@ export class MockStore {
       customer_id: client?.id ?? account.id,
       method: "mediapipe_2d_v2",
       input_height_cm: input.input_height_cm,
+      input_weight_kg: input.input_weight_kg ?? null,
       status: "pending_save",
       measurements: seededResults.map(([mName, value, confidence], i) => ({
         id: `${sessionId}-m${i}`,
@@ -1834,7 +1836,11 @@ export class MockStore {
         source: "pipeline",
         confidence,
       })),
-      pipeline_meta: { model_version: "mp2d-v2.3", qc: "pass" },
+      pipeline_meta: {
+        model_version: "mp2d-v2.3",
+        qc: "pass",
+        weight_missing: input.input_weight_kg == null,
+      },
       created_at: new Date().toISOString(),
     };
     this.sessions.unshift(session);
@@ -2029,6 +2035,8 @@ export class MockStore {
     input: {
       session_id: string;
       notes?: string;
+      fabric?: string;
+      colour?: string;
       budget_cents?: number;
       target_date?: string;
       delivery: CommissionRequest["delivery"];
@@ -2119,6 +2127,8 @@ export class MockStore {
       },
       status: "requested",
       notes: input.notes ?? "",
+      fabric: input.fabric ?? "",
+      colour: input.colour ?? "",
       budget_cents: input.budget_cents ?? null,
       quote_cents: null,
       currency: "NGN",

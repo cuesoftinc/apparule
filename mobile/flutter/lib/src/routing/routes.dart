@@ -42,6 +42,7 @@ import 'package:apparule/src/features/measurements/presentation/capture_screen.d
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
@@ -194,14 +195,13 @@ class MeasureBranch extends StatefulShellBranchData {
   const MeasureBranch();
 }
 
-/// The Measure tab (R6, R13). Until the Measure tab's own screen lands, the
-/// closest existing page, the measurement vault, stands in.
+/// The Measure tab (R6, R13): the centre of the bar.
 class MeasureRoute extends GoRouteData with $MeasureRoute {
   const MeasureRoute();
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const VaultScreen(asTab: true);
+      const MeasureTabScreen();
 }
 
 /// Discover (the old Explore). The class keeps its name for its callers.

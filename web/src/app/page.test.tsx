@@ -14,11 +14,6 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
     await importOriginal<typeof import("@/models/repositories/github-repo")>();
   return { ...original, githubRepo: { stars: () => Promise.resolve(null) } };
 });
-vi.mock("@/components/home/FashionCalendar", () => ({
-  FashionCalendar: () => (
-    <section id="fashion-weeks" aria-label="Fashion weeks" />
-  ),
-}));
 
 afterEach(() => vi.unstubAllEnvs());
 

@@ -36,6 +36,7 @@ func view(s *repository.SessionRow) model.Session {
 	if out.Measurements == nil {
 		out.Measurements = []model.Measurement{}
 	}
+	out.WeightMissing = weightMissing(s)
 	if s.Status == "failed_qc" && s.QCCode != nil && s.QCPose != nil {
 		copyText := qcCopy(*s.QCCode, *s.QCPose)
 		out.QC = &model.QCFailure{Code: *s.QCCode, Pose: *s.QCPose, Message: copyText, Guidance: copyText}
@@ -166,18 +167,18 @@ func (s *Services) createManual(ctx context.Context, p *Principal, customerID st
 // authorized here, before a byte is stored: consent, template, account
 // state, rate limits, the daily upload quota, and the upload gate the two
 // photos pass for safety (flows/upload-gate.md).
-func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, key string) (*model.CaptureStarted, error) {
-	return s.createCapture(ctx, p, p.SelfCustomerID, heightCM, nil, key)
+func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, weightKG *float64, key string) (*model.CaptureStarted, error) {
+	return s.createCapture(ctx, p, p.SelfCustomerID, heightCM, weightKG, key)
 }
 
 // createCapture starts a capture for customerID, the caller's own vault or one
 // of their clients, with the optional weight (R38).
 func (s *Services) createCapture(ctx context.Context, p *Principal, customerID string, heightCM float64, weightKG *float64, key string) (*model.CaptureStarted, error) {
-	if weightKG != nil && (math.IsNaN(*weightKG) || *weightKG < 25 || *weightKG > 300) {
-		return nil, invalid("Weight must be 25-300 kg")
-	}
 	if math.IsNaN(heightCM) || heightCM < 100 || heightCM > 230 {
 		return nil, invalid("Height must be 100-230 cm")
+	}
+	if err := validWeight(weightKG); err != nil {
+		return nil, err
 	}
 	if err := active(p); err != nil {
 		return nil, err
@@ -233,17 +234,17 @@ func (s *Services) createCapture(ctx context.Context, p *Principal, customerID s
 			return s.replayCapture(ctx, tx, p, replayID, &out)
 		}
 		h := round1(heightCM)
+		var w *float64
+		if weightKG != nil {
+			rw := round1(*weightKG)
+			w = &rw
+		}
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "mediapipe_2d_v2", HeightCM: &h,
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "mediapipe_2d_v2", HeightCM: &h, WeightKG: w,
 			Status: "awaiting_upload", Template: template, IdempotencyKey: optional(key),
 		})
 		if err != nil {
 			return err
-		}
-		if weightKG != nil {
-			if err := repository.SetSessionWeight(ctx, tx, id, round1(*weightKG)); err != nil {
-				return err
-			}
 		}
 		return s.captureTicket(ctx, tx, p, id, poses, &out)
 	})
@@ -673,10 +674,47 @@ func (s *Services) sendCaptureReady(ctx context.Context, tx pgx.Tx, row *reposit
 	}); err != nil {
 		return err
 	}
-	return repository.EnqueueRequest(ctx, tx, kafka.EventCaptureReady, row.ID, captureRequestID(row.ID, attempt), map[string]any{
+	return repository.EnqueueRequest(ctx, tx, kafka.EventCaptureReady, row.ID, captureRequestID(row.ID, attempt),
+		captureReadyPayload(row, attempt, template, posesOut))
+}
+
+// captureReadyPayload is the capture.ready event: weight_kg rides only when
+// the person gave one (R38).
+func captureReadyPayload(row *repository.SessionRow, attempt int, template string, poses map[string]any) map[string]any {
+	payload := map[string]any{
 		"session_id": row.ID, "attempt": attempt, "method": "mediapipe_2d_v2", "height_cm": *row.InputHeightCM,
-		"template": template, "measures": Templates[template], "poses": posesOut,
-	})
+		"template": template, "measures": Templates[template], "poses": poses,
+	}
+	if row.InputWeightKG != nil {
+		payload["weight_kg"] = *row.InputWeightKG
+	}
+	return payload
+}
+
+// validWeight is the optional weight gate: absent, or 25 to 300 kg (R38).
+func validWeight(kg *float64) error {
+	if kg == nil {
+		return nil
+	}
+	if math.IsNaN(*kg) || *kg < 25 || *kg > 300 {
+		return invalid("Weight must be 25-300 kg")
+	}
+	return nil
+}
+
+// weightMissing is true for a scan measured without a weight. The result's
+// own meta.weight_missing wins; a tape entry is never asked for one.
+func weightMissing(s *repository.SessionRow) bool {
+	if s.Method == "manual" {
+		return false
+	}
+	var meta struct {
+		WeightMissing *bool `json:"weight_missing"`
+	}
+	if len(s.PipelineMeta) > 0 && json.Unmarshal(s.PipelineMeta, &meta) == nil && meta.WeightMissing != nil {
+		return *meta.WeightMissing
+	}
+	return s.InputWeightKG == nil
 }
 
 // captureRequestID names one attempt's work; a re-send keeps it.

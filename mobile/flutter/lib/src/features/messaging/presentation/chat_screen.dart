@@ -519,6 +519,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               controller: _controller,
               onSend: _send,
               onCamera: null,
+              showCamera: false,
               todayLabel: l10n.chatToday,
               yesterdayLabel: l10n.chatYesterday,
               showComposer: false,
@@ -545,7 +546,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       controller: _controller,
       onSend: _send,
       composerFocus: _focus,
-      onCamera: () => showAppToast(context, l10n.chatPhotosLater),
+      onCamera: null,
+      showCamera: false,
       onRetry: (id) => unawaited(_retry(id)),
       deliveryLabels: <ui.MessageDelivery, String>{
         ui.MessageDelivery.sending: l10n.chatSending,
@@ -720,8 +722,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       case MessageAction.react:
         await _repo.react(widget.id, message.id, result.emoji ?? '');
         await _load();
-      case MessageAction.reply:
-        _focus.requestFocus();
       case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
         if (!mounted) return;

@@ -231,34 +231,6 @@ func ClientOrders(ctx context.Context, tx pgx.Tx, designerAccountID, clientAccou
 	})
 }
 
-// SessionWeights reads the optional weight each session carries (R38).
-func SessionWeights(ctx context.Context, tx pgx.Tx, ids []string) (map[string]float64, error) {
-	out := map[string]float64{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	rows, err := tx.Query(ctx, `SELECT id::text, input_weight_kg::float8 FROM measurement_session WHERE id = ANY($1::uuid[]) AND input_weight_kg IS NOT NULL`, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		var w float64
-		if err := rows.Scan(&id, &w); err != nil {
-			return nil, err
-		}
-		out[id] = w
-	}
-	return out, rows.Err()
-}
-
-// SetSessionWeight stores the weight a capture was asked with.
-func SetSessionWeight(ctx context.Context, tx pgx.Tx, id string, kg float64) error {
-	_, err := tx.Exec(ctx, `UPDATE measurement_session SET input_weight_kg = $2 WHERE id = $1`, id, kg)
-	return err
-}
-
 // ── Shares ──────────────────────────────────────────────────────────────
 
 // ShareRow is a share with both accounts.

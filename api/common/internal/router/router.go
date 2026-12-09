@@ -72,6 +72,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
 		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
 		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
+		root.HandleFunc("POST /api/v1/auth/phone/code", sso.PhoneCodeRequest)
+		root.HandleFunc("POST /api/v1/auth/phone/verify", sso.PhoneCodeVerify)
 		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
 		root.HandleFunc("GET /api/v1/auth/providers", sso.Providers)
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
@@ -215,6 +217,10 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
 		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
 		"GET /api/v1/designer/banks":                   h.PayoutBanks,
+		"GET /api/v1/designer/cueprise-store":          h.MyCuepriseStore,
+		"PUT /api/v1/designer/cueprise-store":          h.ConnectCuepriseStore,
+		"DELETE /api/v1/designer/cueprise-store":       h.DisconnectCuepriseStore,
+		"GET /api/v1/profiles/{username}/shop":         h.Shop,
 
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,

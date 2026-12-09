@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -199,8 +200,7 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
 }
 
 /// The link a shared profile carries.
-String profileLink(String username) =>
-    'https://apparule.cuesoft.io/profile/$username';
+String profileLink(String username) => profileShareLink(username);
 
 /// Share Profile: the system share sheet, the link copied when none opens.
 Future<void> shareProfile(BuildContext context, String username) async {

@@ -1,8 +1,9 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
-
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -16,7 +17,6 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
-import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -39,6 +39,8 @@ import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +63,12 @@ const double _portraitPanel = 380;
 double playerInset(double windowHeight) =>
     math.max<double>(24, (24 + (windowHeight - 744) / 28).roundToDouble());
 
+/// The Reel a link or a tile named, read alone so it can lead the feed.
+// ignore: specify_nonobvious_property_types
+final reelByIdProvider = FutureProvider.autoDispose.family<Reel, String>(
+  (ref, id) => ref.watch(reelRepositoryProvider).reel(id),
+);
+
 /// The two Reels tabs in the header.
 enum ReelsTab { reels, following }
 
@@ -79,7 +87,13 @@ final reelsListProvider = FutureProvider.autoDispose
 /// audio line, and the comments sheet; Loading, Empty and Error. The tab is
 /// always drawn on its dark immersive ground, in Light too.
 class ReelsScreen extends ConsumerStatefulWidget {
-  const ReelsScreen({super.key});
+  const ReelsScreen({this.initialReelId, this.standalone = false, super.key});
+
+  /// Opened over the shell by a link or a tile: the header offers Back.
+  final bool standalone;
+
+  /// A shared or tapped Reel plays first, the feed follows it.
+  final String? initialReelId;
 
   @override
   ConsumerState<ReelsScreen> createState() => _ReelsScreenState();
@@ -295,7 +309,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     ref,
     ShareTarget(
       id: reel.id,
-      link: 'https://apparule.cuesoft.io/reels/${reel.id}',
+      link: reelShareLink(reel.id),
       designer: MessagePerson(
         username: reel.designer,
         displayName: reel.displayName,
@@ -315,7 +329,23 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
         : dark.extension<AppColors>()!.bgImmersive;
-    final feed = ref.watch(reelsListProvider(_tab));
+    final listed = ref.watch(reelsListProvider(_tab));
+    final firstId = widget.initialReelId;
+    final first = firstId == null || _tab != ReelsTab.reels
+        ? null
+        : ref.watch(reelByIdProvider(firstId));
+    // The named Reel leads; one that cannot be read leaves the feed as is.
+    final lead = first?.value;
+    final rest = listed.value;
+    final feed = lead != null && rest != null
+        ? AsyncData<List<Reel>>(<Reel>[
+            lead,
+            for (final r in rest)
+              if (r.id != lead.id) r,
+          ])
+        : first != null && first.isLoading && rest != null
+        ? const AsyncLoading<List<Reel>>()
+        : listed;
     // The video, its scrims and the rail follow the app's theme (Figma
     // Light and Dark rows differ in the scrim); the header and the states
     // are always on the dark immersive ground.
@@ -516,7 +546,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     return AppHeader(
       style: AppHeaderStyle.reels,
       // The rail carries Create from medium windows up.
-      leading: context.windowClass.hasRail
+      leading: widget.standalone
+          ? AppIconButton(
+              icon: AppIcons.arrowBack,
+              size: AppIconButtonSize.l,
+              style: AppIconButtonStyle.bare,
+              iconColor: ink,
+              semanticLabel: l10n.screenBackLabel,
+              onPressed: () => leaveScreen(context),
+            )
+          : context.windowClass.hasRail
           ? null
           : AppIconButton(
               icon: AppIcons.plus,
@@ -689,6 +728,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               PublicProfileRoute(username: reel.designer).push<void>(context),
             ),
             onFollow: () => unawaited(runAction(context, () => _follow(reel))),
+            tryOnLabel: l10n.tryOnTitle,
+            onTryOn: reel.tryOnReady
+                ? () => unawaited(
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TryOnScreen(postId: reel.id),
+                      ),
+                    ),
+                  )
+                : null,
             onLook: () {
               final post = reel.lookPostId;
               if (post != null) {

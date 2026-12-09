@@ -61,3 +61,34 @@ func (h *Handlers) BodyModel(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.BodyModel(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+// MyCuepriseStore is GET /designer/cueprise-store.
+func (h *Handlers) MyCuepriseStore(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.MyCuepriseStore(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// ConnectCuepriseStore is PUT /designer/cueprise-store.
+func (h *Handlers) ConnectCuepriseStore(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		APIURL        string `json:"api_url"`
+		StorefrontURL string `json:"storefront_url"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.ConnectCuepriseStore(r.Context(), principal(r), in.APIURL, in.StorefrontURL)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// DisconnectCuepriseStore is DELETE /designer/cueprise-store.
+func (h *Handlers) DisconnectCuepriseStore(w http.ResponseWriter, r *http.Request) {
+	err := h.S.DisconnectCuepriseStore(r.Context(), principal(r))
+	h.respond(w, r, http.StatusNoContent, nil, err)
+}
+
+// Shop is GET /profiles/{username}/shop.
+func (h *Handlers) Shop(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.Shop(r.Context(), principal(r), r.PathValue("username"))
+	h.respond(w, r, http.StatusOK, out, err)
+}

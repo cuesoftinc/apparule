@@ -31,14 +31,14 @@ const HOVER_CHIP = {
   selected: "enabled:hover:bg-text/85 enabled:active:bg-text/70",
 };
 
-// Dark: deep skin or hair on near-black loses its outline, so the figure stands in a lit studio backdrop (the text token fading
-// into the card); lighter skin keeps the dark card and gets only a lit patch of floor for the shadow to fall on. Light stays the
-// plain card. light-dark() follows the colour scheme the tokens set.
-const lit = (share: number) =>
-  `light-dark(transparent, color-mix(in srgb, var(--ap-text) ${share}%, var(--ap-bg-elev)))`;
+// Both themes stand the figure in a soft studio surface that fades into the card. Dark: the text token fading into the card, so deep skin
+// or hair on near-black keeps its outline. Light: the border token, a gentle tint from the card. Lighter skin gets only a patch of floor
+// for the shadow to fall on. light-dark() follows the colour scheme the tokens set.
+const lit = (dark: number, light: number) =>
+  `light-dark(color-mix(in srgb, var(--ap-border) ${light}%, var(--ap-bg-elev)), color-mix(in srgb, var(--ap-text) ${dark}%, var(--ap-bg-elev)))`;
 export const STAGE_BACKDROP: Record<FigureTone, string> = {
-  deep: `radial-gradient(ellipse 80% 84% at 50% 52%, ${lit(78)} 0%, ${lit(78)} 50%, ${lit(60)} 66%, ${lit(30)} 84%, ${lit(0)} 100%)`,
-  light: `radial-gradient(ellipse 44% 14% at 50% 91%, ${lit(30)} 0%, ${lit(16)} 55%, ${lit(0)} 100%)`,
+  deep: `radial-gradient(ellipse 80% 84% at 50% 52%, ${lit(78, 55)} 0%, ${lit(78, 55)} 50%, ${lit(60, 40)} 66%, ${lit(30, 18)} 84%, ${lit(0, 0)} 100%)`,
+  light: `radial-gradient(ellipse 44% 14% at 50% 91%, ${lit(30, 45)} 0%, ${lit(16, 25)} 55%, ${lit(0, 0)} 100%)`,
 };
 
 const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [

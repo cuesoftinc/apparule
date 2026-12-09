@@ -64,12 +64,19 @@ export function ClientRow({ client }: { client: Client }) {
 }
 
 /** The loading rows: the loaded row's circle, two lines and the right-hand pair. */
-export function ClientRowsSkeleton({ count = 7 }: { count?: number }) {
+export function ClientRowsSkeleton({
+  count = 7,
+  next = false,
+}: {
+  count?: number;
+  /** The rows a next page will be, under the loaded ones. */
+  next?: boolean;
+}) {
   return (
     <ul
       aria-busy="true"
       aria-label="Loading clients"
-      data-testid="clients-loading"
+      data-testid={next ? "clients-loading-more" : "clients-loading"}
     >
       {Array.from({ length: count }, (_, i) => (
         <li key={i} aria-hidden className={ROW}>

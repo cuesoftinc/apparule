@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
@@ -27,9 +25,9 @@ import 'package:apparule/src/features/live_events/presentation/runways_screen.da
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
-import 'package:apparule/src/features/messaging/presentation/messages_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/new_message_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_thread_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
@@ -45,7 +43,8 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
 import '../../helpers/open_create_chooser.dart';
@@ -211,6 +210,11 @@ void main() {
       reducedMotion: true,
       authRepository: _signedIn(),
       preferences: <String, Object>{'capture_guide_seen': true},
+      overrides: <Override>[
+        measureBodySurfaceProvider.overrideWithValue(
+          (context, spec) => const SizedBox.expand(),
+        ),
+      ],
     );
 
     // Home is the initial branch.
@@ -229,7 +233,7 @@ void main() {
 
     await tester.tap(tab('Measure'));
     await tester.pumpAndSettle();
-    expect(find.byType(VaultScreen), findsOneWidget);
+    expect(find.byType(MeasureTabScreen), findsOneWidget);
 
     await tester.tap(tab('Reels'));
     // The Reels track repeats while the tab shows, so it never settles.

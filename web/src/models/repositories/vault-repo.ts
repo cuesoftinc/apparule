@@ -59,10 +59,9 @@ function discardQuietly(id: string): void {
   );
 }
 
-/** A capture a designer takes on a client's behalf (R21, R38). */
+/** A designer capturing on a client's behalf (R21): the session joins that client's book. */
 export interface CaptureTarget {
   clientId: string;
-  weightKg: number | null;
 }
 
 async function captureOnBackend(
@@ -71,6 +70,7 @@ async function captureOnBackend(
   inputHeightCm: number,
   idempotencyKey: string,
   onSafetyCheckStarting?: () => void,
+  inputWeightKg: number | null = null,
   target?: CaptureTarget,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
@@ -100,8 +100,8 @@ async function captureOnBackend(
           json: {
             method: "capture",
             input_height_cm: inputHeightCm,
-            ...(target?.weightKg != null
-              ? { input_weight_kg: target.weightKg }
+            ...(inputWeightKg !== null
+              ? { input_weight_kg: inputWeightKg }
               : {}),
           },
           headers: { "Idempotency-Key": idempotencyKey },
@@ -240,6 +240,7 @@ export const vaultRepo = {
     inputHeightCm: number,
     idempotencyKey: string,
     onSafetyCheckStarting?: () => void,
+    inputWeightKg: number | null = null,
     target?: CaptureTarget,
   ) => {
     if (!env.testMode) {
@@ -249,6 +250,7 @@ export const vaultRepo = {
         inputHeightCm,
         idempotencyKey,
         onSafetyCheckStarting,
+        inputWeightKg,
         target,
       );
     }
@@ -256,8 +258,8 @@ export const vaultRepo = {
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
-    if (target?.weightKg != null)
-      form.set("input_weight_kg", String(target.weightKg));
+    if (inputWeightKg !== null)
+      form.set("input_weight_kg", String(inputWeightKg));
     return throughColdStart(
       () =>
         afterConsent(() =>

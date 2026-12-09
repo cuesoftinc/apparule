@@ -79,6 +79,9 @@ export default async function SignInPage({
           </div>
 
           <EmailCodeForm redirectTo={redirectTo} />
+          {providers.phone ? (
+            <EmailCodeForm redirectTo={redirectTo} channel="phone" />
+          ) : null}
 
           {/* Inline links in a text block carry a persistent underline —
             color alone can't distinguish them (WCAG 1.4.1; axe

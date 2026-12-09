@@ -7,6 +7,7 @@ import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
@@ -86,7 +87,7 @@ GoRouter router(Ref ref) {
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
   return GoRouter(
-    routes: $appRoutes,
+    routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
       ModalDepthObserver(ref.read(modalDepthProvider)),
