@@ -41,6 +41,8 @@ export interface Post {
   share_count?: number;
   /** The post fits the viewer's latest measurements (Fits You badge). */
   fits_you?: boolean;
+  /** The post's 3D garment is ready: Try On shows (R10, R16). */
+  try_on_ready?: boolean;
   /** Following tab: reposted by a followed account (api.md §2.3, C43). */
   reposted_by?: {
     account: { username: string; display_name: string };

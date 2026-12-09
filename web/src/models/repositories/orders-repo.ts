@@ -63,6 +63,9 @@ export interface RequestCreate {
   budget_cents?: number;
   currency?: string;
   target_date?: string;
+  /** Try On: the fabric and colour picked, when they are the designer's own (R14). */
+  fabric_id?: string;
+  colour_id?: string;
   delivery: DeliveryAddress;
 }
 

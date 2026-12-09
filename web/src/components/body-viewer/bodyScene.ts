@@ -28,6 +28,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { applyGarmentLook, type GarmentLook } from "./garmentLook";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
@@ -49,6 +50,8 @@ export interface BodySceneOptions {
   hdriUrl: string;
   showRings?: boolean;
   view?: BodyView;
+  /** The garment material's look when the model loads (see setGarmentLook). */
+  garment?: GarmentLook | null;
   /** Called once when the model and lighting are ready. */
   onReady?: () => void;
   onError?: (error: Error) => void;
@@ -78,6 +81,8 @@ export interface BodyScene {
   tone: FigureTone;
   setView(view: Exclude<BodyView, "free">): void;
   setRings(visible: boolean): void;
+  /** Retints and re-surfaces the glb's "garment" material live; returns the materials changed. */
+  setGarmentLook(look: GarmentLook): number;
   ringLabels(): { name: string; label: string; circumferenceCm: number }[];
   /** True when the loaded glb carries measurement-ring nodes. */
   hasRings(): boolean;
@@ -460,6 +465,7 @@ export async function createBodyScene(
       });
       mesh.material = next.length === 1 ? next[0] : next;
     });
+    if (options.garment) applyGarmentLook(model, options.garment);
     scene.add(model);
 
     const box = new Box3().setFromObject(model);
@@ -611,6 +617,9 @@ export async function createBodyScene(
   return {
     tone: figureTone((body?.userData ?? {}) as Record<string, unknown>),
     setView,
+    setGarmentLook(look: GarmentLook) {
+      return body ? applyGarmentLook(body, look) : 0;
+    },
     setRings(visible: boolean) {
       ringsVisible = visible;
       rings.forEach((r) => {

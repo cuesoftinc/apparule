@@ -18,7 +18,7 @@ import {
   Shirt,
   StickyNote,
 } from "lucide-react";
-import type { DeliveryAddress, Post } from "@/models";
+import type { DeliveryAddress, OrderChoice, Post } from "@/models";
 import {
   currencySymbol,
   formatMoney,
@@ -26,6 +26,7 @@ import {
   inputToMinor,
   minorToInput,
 } from "@/lib/format";
+import { choiceLine } from "@/lib/order-choice";
 import {
   useRequestStepper,
   type StepperDetails,
@@ -61,6 +62,8 @@ const EXTRA_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
 
 export interface RequestStepperSheetProps {
   post: Post | null;
+  /** From Try On: the fabric and colour the order carries (R14). */
+  choice?: OrderChoice;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -91,20 +94,25 @@ function ConfettiBurst() {
 
 export function RequestStepperSheet({
   post,
+  choice,
   onOpenChange,
 }: RequestStepperSheetProps) {
   const { account } = useAuth();
   const location = account?.profile_location;
-  const stepper = useRequestStepper(post, {
-    ...(account ? { recipient_name: account.display_name } : {}),
-    ...(location
-      ? {
-          city: location.city,
-          state: location.state,
-          country: location.country,
-        }
-      : {}),
-  });
+  const stepper = useRequestStepper(
+    post,
+    {
+      ...(account ? { recipient_name: account.display_name } : {}),
+      ...(location
+        ? {
+            city: location.city,
+            state: location.state,
+            country: location.country,
+          }
+        : {}),
+    },
+    choice,
+  );
   const router = useRouter();
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
@@ -346,6 +354,13 @@ export function RequestStepperSheet({
                     .filter(Boolean)
                     .join(", ")}
                 />
+                {choiceLine(choice) ? (
+                  <SettingsRow
+                    icon={Shirt}
+                    title="Fabric and Colour"
+                    subtitle={choiceLine(choice)}
+                  />
+                ) : null}
                 {details.notes ? (
                   <SettingsRow
                     icon={StickyNote}

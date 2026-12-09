@@ -53,6 +53,7 @@ export default function BodyViewerCanvas({
   fallbackSrc,
   initialView = "front",
   showRings = false,
+  garment = null,
   className,
 }: BodyViewerProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -73,7 +74,7 @@ export default function BodyViewerCanvas({
     ? failure
     : "3D preview needs WebGL, which this browser does not offer.";
   // What a rebuilt scene starts with: the viewer's view and rings choice, not the props.
-  const latest = useRef({ view: initialView, rings: showRings });
+  const latest = useRef({ view: initialView, rings: showRings, garment });
 
   useEffect(() => {
     const container = host.current;
@@ -92,6 +93,7 @@ export default function BodyViewerCanvas({
       hdriUrl,
       view: latest.current.view,
       showRings: latest.current.rings,
+      garment: latest.current.garment,
       onViewChange: (next) => {
         latest.current.view = next;
         setView(next);
@@ -144,6 +146,12 @@ export default function BodyViewerCanvas({
       scene?.dispose();
     };
   }, [modelUrl, hdriUrl, supported, loadKey]);
+
+  // A new garment look reaches the loaded scene; a scene built later starts from it.
+  useEffect(() => {
+    latest.current.garment = garment;
+    if (garment) sceneRef.current?.setGarmentLook(garment);
+  }, [garment, status]);
 
   if (!supported || status === "error") {
     return (

@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Post } from "@/models";
+import type { OrderChoice, Post } from "@/models";
 import { fixturePost, fixtureSession, daysAgo } from "@/components/ui/fixtures";
 import { orderAt } from "../orders/pane-test-utils";
 
@@ -69,9 +69,11 @@ function stepper(extra = {}) {
   };
 }
 
-function show(state = stepper()) {
+function show(state = stepper(), choice?: OrderChoice) {
   useStepperMock.mockReturnValue(state);
-  render(<RequestStepperSheet post={post} onOpenChange={vi.fn()} />);
+  render(
+    <RequestStepperSheet post={post} choice={choice} onOpenChange={vi.fn()} />,
+  );
   return state;
 }
 
@@ -255,12 +257,27 @@ describe("RequestStepperSheet", () => {
 
   it("the stepper starts from what the account holds", () => {
     show();
-    expect(useStepperMock).toHaveBeenCalledWith(post, {
-      recipient_name: "Kiki Adeyemi",
-      city: "Lagos",
-      state: "Lagos",
-      country: "NG",
+    expect(useStepperMock).toHaveBeenCalledWith(
+      post,
+      {
+        recipient_name: "Kiki Adeyemi",
+        city: "Lagos",
+        state: "Lagos",
+        country: "NG",
+      },
+      undefined,
+    );
+  });
+
+  it("a Try On choice shows on the review step as Fabric and Colour", () => {
+    show(stepper({ step: 2 }), {
+      fabric: { id: null, name: "Satin" },
+      colour: { id: "rose", name: "Rose", hex: "#DB93A3" },
     });
+    expect(screen.getByText("Fabric and Colour")).toBeInTheDocument();
+    expect(
+      screen.getByText("Fabric: Satin. Colour: Rose."),
+    ).toBeInTheDocument();
   });
 
   it("a sent request links to the new order", () => {
