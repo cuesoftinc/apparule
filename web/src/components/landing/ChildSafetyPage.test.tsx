@@ -800,7 +800,7 @@ describe("Apparule Child Safety Standards", () => {
       "title: l10n.settingsAccountDataRow,",
     );
     expect(APP(`${lib}/profile/presentation/account_data_screen.dart`)).toMatch(
-      /title: l10n\.settingsPrivacyRow,[\s\S]*?PrivacySettingsRoute\(\)\.push<void>\(context\)/,
+      /title: l10n\.settingsPrivacyRow,[\s\S]*?SettingsPage\.privacy,\s+const PrivacySettingsRoute\(\),/,
     );
     expect(
       APP(`${lib}/profile/presentation/privacy_settings_screen.dart`),
