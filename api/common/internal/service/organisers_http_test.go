@@ -310,7 +310,7 @@ func TestTicketTiersCheckoutAndSales(t *testing.T) {
 	pr := e.call(t, buyer, "POST", checkout, map[string]any{"tier_id": vipID, "quantity": 1})
 	pj := pr.json(t)
 	porder, pco := pj["order"].(map[string]any), pj["checkout"].(map[string]any)
-	if pr.Status != 201 || porder["status"] != "pending" || porder["amount_minor"] != float64(2500000) || pco["test_mode"] != true ||
+	if pr.Status != 201 || porder["status"] != "pending" || porder["amount_minor"] != float64(2500000) ||
 		pco["provider"] != "paystack" || !strings.HasPrefix(pco["url"].(string), "https://checkout.paystack.test/") || len(pj["tickets"].([]any)) != 0 {
 		t.Fatalf("paid checkout: %d %s", pr.Status, pr.Body)
 	}
@@ -367,19 +367,6 @@ func TestTicketTiersCheckoutAndSales(t *testing.T) {
 	if r := e.call(t, buyer, "POST", checkout, map[string]any{"tier_id": vipID, "quantity": 1}); r.Status != 201 {
 		t.Fatalf("an expired hold frees its seat: %d %s", r.Status, r.Body)
 	}
-
-	// Live keys never take money.
-	e.s.Config.Paystack.SecretKey = "sk_live_not_for_tests"
-	if r := e.call(t, buyer2, "POST", checkout, map[string]any{"tier_id": vipID, "quantity": 1}); r.Status != 403 || r.errCode(t) != "test_mode_only" {
-		t.Fatalf("live key: %d %s", r.Status, r.Body)
-	}
-	if r := e.call(t, buyer, "POST", verify, nil); r.Status != 200 {
-		t.Fatalf("a paid order reads back whatever the key: %d", r.Status)
-	}
-	if r := e.call(t, buyer2, "POST", checkout, map[string]any{"tier_id": freeID, "quantity": 1}); r.Status != 201 {
-		t.Fatalf("a free ticket needs no provider: %d %s", r.Status, r.Body)
-	}
-	e.s.Config.Paystack.SecretKey = "sk_test_secret"
 
 	// Sales are the host's; the tier is locked once sold.
 	if r := e.call(t, buyer, "GET", "/events/"+id+"/sales", nil); r.Status != 404 {

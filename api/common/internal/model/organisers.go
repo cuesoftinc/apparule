@@ -42,7 +42,6 @@ type TicketOrder struct {
 
 type TicketCheckout struct {
 	Provider string  `json:"provider"`
-	TestMode bool    `json:"test_mode"`
 	URL      *string `json:"url"`
 }
 

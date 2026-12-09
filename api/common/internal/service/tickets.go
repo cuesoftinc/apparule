@@ -26,16 +26,6 @@ const (
 	maxTicketsPerOrder = 6
 )
 
-// testModeOnly is the refusal of a paid checkout when the provider key is not a test key.
-func testModeOnly() *Error {
-	return newErr(http.StatusForbidden, "test_mode_only", "Ticket payments run in test mode only")
-}
-
-// providerInTestMode reports a Paystack key that only moves test money.
-func (s *Services) providerInTestMode() bool {
-	return strings.HasPrefix(s.Config.Paystack.SecretKey, "sk_test_")
-}
-
 // hostedEvent reads an event the caller may see and checks they host it (or are staff).
 func (s *Services) hostedEvent(ctx context.Context, tx pgx.Tx, p *Principal, id string, lock bool) (*model.Event, error) {
 	e, err := s.loadEvent(ctx, tx, p, id, lock)
@@ -257,9 +247,6 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		if t.EventID != e.ID {
 			return invalid("tier_id must be a ticket tier of this event")
 		}
-		if t.PriceMinor > 0 && !s.providerInTestMode() {
-			return testModeOnly()
-		}
 		if err := repository.ReleaseStaleTicketOrders(ctx, tx, t.ID, s.Now().Add(-ticketHold)); err != nil {
 			return err
 		}
@@ -295,7 +282,7 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 	if err != nil {
 		return nil, err
 	}
-	out := &model.TicketCheckoutResult{Order: order.TicketOrder, Checkout: model.TicketCheckout{Provider: order.Provider, TestMode: true}, Tickets: []model.TicketCode{}}
+	out := &model.TicketCheckoutResult{Order: order.TicketOrder, Checkout: model.TicketCheckout{Provider: order.Provider}, Tickets: []model.TicketCode{}}
 	out.Order.Tier = tier
 	if order.Provider == "free" {
 		out.Tickets = tickets
@@ -342,8 +329,8 @@ func orderWithTier(ctx context.Context, tx pgx.Tx, o *repository.TicketOrderRow)
 }
 
 // settleTicketPayment marks a verified charge's order paid and issues its tickets, once. The amount and
-// currency must be the order's and the charge must be a test charge.
-func (s *Services) settleTicketPayment(ctx context.Context, tx pgx.Tx, reference string, amount int64, cur, domain string) ([]model.TicketCode, *repository.TicketOrderRow, error) {
+// currency must be the order's.
+func (s *Services) settleTicketPayment(ctx context.Context, tx pgx.Tx, reference string, amount int64, cur string) ([]model.TicketCode, *repository.TicketOrderRow, error) {
 	o, err := repository.TicketOrderByReference(ctx, tx, reference, true)
 	if err != nil {
 		return nil, nil, err
@@ -354,9 +341,6 @@ func (s *Services) settleTicketPayment(ctx context.Context, tx pgx.Tx, reference
 	}
 	if o.Status != "pending" {
 		return nil, nil, conflict("payment_not_pending", "This payment is not pending")
-	}
-	if domain != "test" {
-		return nil, nil, testModeOnly()
 	}
 	if amount != o.AmountMinor || !strings.EqualFold(cur, o.Currency) {
 		return nil, nil, conflict("payment_amount_mismatch", "Payment amount did not match")
@@ -423,9 +407,6 @@ func (s *Services) VerifyTicketPayment(ctx context.Context, p *Principal, id, re
 	if o.Provider != "paystack" {
 		return finish(o, nil)
 	}
-	if !s.providerInTestMode() {
-		return nil, testModeOnly()
-	}
 	data, err := s.verifyReference(ctx, o.Reference)
 	if err != nil {
 		slog.WarnContext(ctx, "ticket payment verification failed", "reference", o.Reference, "error", err)
@@ -444,7 +425,7 @@ func (s *Services) VerifyTicketPayment(ctx context.Context, p *Principal, id, re
 	var tickets []model.TicketCode
 	var settled *repository.TicketOrderRow
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		tickets, settled, err = s.settleTicketPayment(ctx, tx, o.Reference, amount, data.Currency, data.Domain)
+		tickets, settled, err = s.settleTicketPayment(ctx, tx, o.Reference, amount, data.Currency)
 		return err
 	})
 	if err != nil {
@@ -488,7 +469,6 @@ func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.
 		Reference string      `json:"reference"`
 		Amount    json.Number `json:"amount"`
 		Currency  string      `json:"currency"`
-		Domain    string      `json:"domain"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return nil
@@ -497,7 +477,7 @@ func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.
 	if err != nil {
 		return nil
 	}
-	if _, _, err := s.settleTicketPayment(ctx, tx, d.Reference, amount, d.Currency, d.Domain); err != nil {
+	if _, _, err := s.settleTicketPayment(ctx, tx, d.Reference, amount, d.Currency); err != nil {
 		var refused *Error
 		if errors.Is(err, repository.ErrNotFound) || errors.As(err, &refused) {
 			slog.WarnContext(ctx, "ticket charge not settled", "reference", d.Reference, "error", err)
