@@ -1,0 +1,334 @@
+import 'dart:convert';
+
+import 'package:apparule/src/features/orders/data/order_repository_api.dart';
+import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/stub_dio.dart';
+
+const _usa = DeliveryAddress(
+  recipientName: 'Temi Adeyemi',
+  phone: '+14155550100',
+  line1: '1 Market St',
+  city: 'San Francisco',
+  state: 'CA',
+  postalCode: '94107',
+  country: 'US',
+);
+
+const _lagos = ShippingAddress(
+  name: 'Maison Adaora',
+  phone: '+234 803 111 2222',
+  line1: '5 Marina',
+  city: 'Lagos',
+  state: 'Lagos',
+  postalCode: '100001',
+  country: 'NG',
+);
+
+Map<String, dynamic> _orderJson({Map<String, dynamic>? shipping}) => {
+  'id': 'r-1',
+  'order_number': 'APR-1042',
+  'status': 'shipped',
+  'created_at': '2026-12-01T10:00:00Z',
+  'quote_cents': 7000000,
+  'currency': 'NGN',
+  'post': {'id': 'p-1', 'caption': 'Agbada set', 'thumb_url': ''},
+  'customer': {'id': 'u-customer', 'username': 'temi'},
+  'designer': {'id': 'u-designer', 'username': 'maisonadaora'},
+  'snapshot': {
+    'values': {'measurements': <Object>[]},
+  },
+  'events': <Object>[],
+  'payment': {
+    'state': 'held',
+    'amount_cents': 7800000,
+    'platform_fee_cents': 700000,
+    'shipping_cents': 800000,
+  },
+  'shipping': ?shipping,
+};
+
+void main() {
+  group('the API order carries its shipping', () {
+    test('rates, customs, duties and the tracking timeline map across', () {
+      final order = orderFromJson(
+        _orderJson(
+          shipping: {
+            'international': true,
+            'currency': 'NGN',
+            'duties_payer': 'buyer_at_delivery',
+            'duties_note': 'Import duties are not in this price.',
+            'carrier': 'fake',
+            'tracking_number': 'FK1',
+            'status': 'in_transit',
+            'parcel': {
+              'garment_type': 'agbada',
+              'weight_g': 1700,
+              'length_cm': 50,
+              'width_cm': 40,
+              'height_cm': 12,
+            },
+            'customs': [
+              {
+                'description': 'Agbada set',
+                'hs_code': '621139',
+                'origin_country': 'NG',
+                'quantity': 1,
+                'declared_cents': 7000000,
+              },
+            ],
+            'rates': [
+              {
+                'id': 'r1',
+                'carrier': 'fake',
+                'service': 'Standard',
+                'amount_cents': 800000,
+                'currency': 'NGN',
+                'eta_min_days': 3,
+                'eta_max_days': 7,
+                'duties_included': false,
+                'expires_at': '2026-12-10T10:00:00Z',
+              },
+            ],
+            'selected': {
+              'id': 'r1',
+              'carrier': 'fake',
+              'service': 'Standard',
+              'amount_cents': 800000,
+              'currency': 'NGN',
+              'expires_at': '2026-12-10T10:00:00Z',
+            },
+            'events': [
+              {
+                'key': 'e1',
+                'status': 'in_transit',
+                'description': 'Left Lagos',
+                'location': 'Lagos',
+                'occurred_at': '2026-12-02T08:00:00Z',
+              },
+            ],
+          },
+        ),
+        OrderRole.customer,
+      );
+      final shipping = order.shipping!;
+      expect(shipping.dutiesPayer, DutiesPayer.buyerAtDelivery);
+      expect(shipping.selected?.amountCents, 800000);
+      expect(shipping.rates.single.etaMaxDays, 7);
+      expect(shipping.customs.single.hsCode, '621139');
+      expect(shipping.parcel?.weightG, 1700);
+      expect(shipping.trackingNumber, 'FK1');
+      expect(shipping.events.single.status, ShipmentStatus.inTransit);
+      expect(order.payment?.shippingCents, 800000);
+    });
+
+    test('an order with no shipping reads as none', () {
+      expect(orderFromJson(_orderJson(), OrderRole.customer).shipping, isNull);
+    });
+  });
+
+  group('the API says why shipping was refused', () {
+    late Dio dio;
+
+    OrderRepositoryApi reply(int status, Object body) {
+      dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'))
+        ..httpClientAdapter = StubAdapter((options, _) {
+          if (options.path == '/api/v1/me') {
+            return stubJson(200, {'id': 'u-customer'});
+          }
+          return stubJson(status, body);
+        });
+      return OrderRepositoryApi(dio: dio);
+    }
+
+    Future<OrderException> refused(Future<Object?> call) async {
+      try {
+        await call;
+      } on OrderException catch (error) {
+        return error;
+      }
+      fail('expected an OrderException');
+    }
+
+    test('no carrier, no pickup address, a bad address, no rates', () async {
+      Map<String, Object?> err(String code, [Object? details]) => {
+        'error': {'code': code, 'message': code, 'details': ?details},
+      };
+      final off = await refused(
+        reply(404, err('shipping_unavailable')).quoteShipping('r-1'),
+      );
+      expect(off.code, OrderErrorCode.shippingUnavailable);
+      final pickup = await refused(
+        reply(409, err('ship_from_missing')).quoteShipping('r-1'),
+      );
+      expect(pickup.code, OrderErrorCode.shipFromMissing);
+      final address = await refused(
+        reply(
+          422,
+          err('address_invalid', {
+            'fields': [
+              {'field': 'postal_code', 'message': 'Required'},
+            ],
+          }),
+        ).quoteShipping('r-1'),
+      );
+      expect(address.code, OrderErrorCode.addressInvalid);
+      expect(address.fields, {'postal_code': 'Required'});
+      final none = await refused(
+        reply(422, err('no_rates')).quoteShipping('r-1'),
+      );
+      expect(none.code, OrderErrorCode.shippingFailed);
+    });
+
+    test('selecting a rate and the pickup address use their routes', () async {
+      final repo = reply(200, _orderJson());
+      await repo.selectShipping('r-1', 'rate-7');
+      final selected = (dio.httpClientAdapter as StubAdapter).requests.last;
+      expect(selected.options.path, '/api/v1/requests/r-1/shipping/select');
+      expect(jsonDecode(selected.body), {'rate_id': 'rate-7'});
+
+      final saver = reply(200, {
+        'ship_from': {
+          'name': 'Maison Adaora',
+          'phone': '+234 803 111 2222',
+          'line1': '5 Marina',
+          'city': 'Lagos',
+          'state': 'Lagos',
+          'postal_code': '100001',
+          'country': 'NG',
+        },
+      });
+      final saved = await saver.saveShipFrom(_lagos);
+      expect(saved.postalCode, '100001');
+      final put = (dio.httpClientAdapter as StubAdapter).requests.last;
+      expect(put.options.method, 'PUT');
+      expect(put.options.path, '/api/v1/me/ship-from');
+      expect((await saver.shipFrom())?.country, 'NG');
+    });
+  });
+
+  group('the fake carrier walks an order from quote to delivered', () {
+    OrderRepositoryFake fake() => OrderRepositoryFake(
+      now: () => DateTime.utc(2026, 12, 9, 12),
+      shippingEnabled: true,
+    );
+
+    Future<T> asCustomer<T>(OrderRepositoryFake f, Future<T> Function() run) {
+      f.viewer = 'temi.adeyemi';
+      return run();
+    }
+
+    Future<T> asDesigner<T>(OrderRepositoryFake f, Future<T> Function() run) {
+      f.viewer = 'maisonadaora';
+      return run();
+    }
+
+    test('off by default: quoting answers shippingUnavailable', () async {
+      final f = OrderRepositoryFake();
+      await expectLater(
+        f.quoteShipping('req-apr-1033'),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            OrderErrorCode.shippingUnavailable,
+          ),
+        ),
+      );
+    });
+
+    test('quote, choose, pay quote plus shipping, label, deliver', () async {
+      final f = fake();
+      const id = 'req-apr-1033'; // quoted, 4 000 000 kobo
+      await expectLater(
+        asCustomer(f, () => f.quoteShipping(id)),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.code,
+            'code',
+            OrderErrorCode.shipFromMissing,
+          ),
+        ),
+      );
+      await expectLater(
+        asDesigner(f, () => f.saveShipFrom(_lagos.copyWith(postalCode: '12'))),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.fields.keys,
+            'fields',
+            contains('postal_code'),
+          ),
+        ),
+      );
+      await asDesigner(f, () => f.saveShipFrom(_lagos));
+
+      // The seeded address has no postcode: a country that needs one refuses.
+      await expectLater(
+        asCustomer(f, () => f.quoteShipping(id)),
+        throwsA(
+          isA<OrderException>().having(
+            (e) => e.fields.keys,
+            'fields',
+            contains('postal_code'),
+          ),
+        ),
+      );
+      await asCustomer(f, () => f.updateDelivery(id, _usa));
+      final quoted = await asCustomer(f, () => f.quoteShipping(id));
+      final shipping = quoted.shipping!;
+      expect(shipping.international, isTrue);
+      expect(shipping.dutiesPayer, DutiesPayer.buyerAtDelivery);
+      expect(shipping.dutiesNote, contains('not in this price'));
+      expect(shipping.customs.single.declaredCents, 4000000);
+
+      await expectLater(
+        asCustomer(f, () => f.pay(id)),
+        throwsA(isA<StateError>()),
+      );
+      final rate = shipping.rates.last;
+      await asCustomer(f, () => f.selectShipping(id, rate.id));
+      final paid = await asCustomer(f, () => f.pay(id));
+      expect(paid.payment!.amountCents, 4000000 + rate.amountCents);
+      expect(paid.payment!.shippingCents, rate.amountCents);
+      expect(paid.payment!.platformFeeCents, 400000);
+
+      await asDesigner(f, () => f.startProgress(id));
+      final shipped = await asDesigner(f, () => f.ship(id));
+      expect(shipped.tracking, startsWith('FK'));
+      expect(shipped.shipping!.status, ShipmentStatus.labelCreated);
+
+      for (var i = 0; i < 3; i++) {
+        await f.advanceTracking(id);
+      }
+      expect(
+        (await asCustomer(f, () => f.order(id))).status,
+        OrderStatus.shipped,
+      );
+      final done = await f.advanceTracking(id);
+      expect(done.status, OrderStatus.delivered);
+      expect(done.payment!.state, PaymentState.released);
+      expect(done.shipping!.events, hasLength(4));
+    });
+
+    test('a new address drops the quote', () async {
+      final f = fake();
+      await asDesigner(f, () => f.saveShipFrom(_lagos));
+      await asCustomer(f, () => f.updateDelivery('req-apr-1033', _usa));
+      final quoted = await asCustomer(f, () => f.quoteShipping('req-apr-1033'));
+      expect(quoted.shipping, isNotNull);
+      final moved = await asCustomer(
+        f,
+        () => f.updateDelivery(
+          'req-apr-1033',
+          _usa.copyWith(postalCode: '94108'),
+        ),
+      );
+      expect(moved.shipping, isNull);
+    });
+  });
+}

@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -67,11 +68,17 @@ Future<(DeclineReason, String?)?> showDeclineSheet(BuildContext context) {
 /// C8 ship sheet (designer) — resolves with the optional tracking number
 /// (D10 — web `ShipSheet` parity; a null record field means "shipped
 /// without tracking", a null result means dismissed).
-Future<({String? tracking})?> showShipSheet(BuildContext context) {
+///
+/// [labelAuto]: the shopper paid for carrier shipping, so the label and
+/// its tracking number come from the carrier and there is nothing to type.
+Future<({String? tracking})?> showShipSheet(
+  BuildContext context, {
+  bool labelAuto = false,
+}) {
   return Sheet.show<({String? tracking})>(
     context,
     title: context.l10n.shipSheetTitle,
-    child: const _ShipForm(),
+    child: _ShipForm(labelAuto: labelAuto),
   );
 }
 
@@ -377,7 +384,9 @@ class _QuoteFormState extends State<_QuoteForm> {
 /// `ShipSheet` parity; the CTA is primary, not destructive, since shipping
 /// is the happy path).
 class _ShipForm extends StatefulWidget {
-  const _ShipForm();
+  const _ShipForm({this.labelAuto = false});
+
+  final bool labelAuto;
 
   @override
   State<_ShipForm> createState() => _ShipFormState();
@@ -401,11 +410,20 @@ class _ShipFormState extends State<_ShipForm> {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        AppTextField(
-          label: l10n.shipTrackingLabel,
-          controller: _tracking,
-          hintText: 'GIG-0000-LAG',
-        ),
+        if (widget.labelAuto)
+          Text(
+            l10n.shipLabelAutoNote,
+            key: const ValueKey<String>('ship-label-note'),
+            style: context.appType.body.copyWith(
+              color: context.appColors.textSecondary,
+            ),
+          )
+        else
+          AppTextField(
+            label: l10n.shipTrackingLabel,
+            controller: _tracking,
+            hintText: 'GIG-0000-LAG',
+          ),
         Button(
           label: l10n.shipSubmit,
           expand: true,

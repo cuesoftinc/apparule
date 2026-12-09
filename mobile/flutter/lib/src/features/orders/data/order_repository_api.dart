@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,6 +30,7 @@ class OrderRepositoryApi implements OrderRepository {
 
   static const String _mePath = '/api/v1/me';
   static const String _requestsPath = '/api/v1/requests';
+  static const String _shipFromPath = '/api/v1/me/ship-from';
 
   final Dio _dio;
   final Future<bool> Function(Uri url) _openCheckout;
@@ -112,15 +114,19 @@ class OrderRepositoryApi implements OrderRepository {
     String action, [
     Map<String, Object?>? body,
   ]) async {
-    final viewer = await _viewer();
     final response = await _dio.post<Map<String, dynamic>>(
       '$_requestsPath/$id/$action',
       data: body ?? const <String, Object?>{},
     );
     final json = response.data!;
-    final isCustomer =
-        (json['customer'] as Map<String, dynamic>)['id'] == viewer;
-    return _order(json, isCustomer ? OrderRole.customer : OrderRole.designer);
+    return _order(json, await _roleOf(json));
+  }
+
+  Future<OrderRole> _roleOf(Map<String, dynamic> json) async {
+    final viewer = await _viewer();
+    return (json['customer'] as Map<String, dynamic>)['id'] == viewer
+        ? OrderRole.customer
+        : OrderRole.designer;
   }
 
   @override
@@ -194,6 +200,7 @@ class OrderRepositoryApi implements OrderRepository {
             'line1': delivery.line1,
             'city': delivery.city,
             'state': delivery.state,
+            'postal_code': delivery.postalCode,
             'country': delivery.country,
           },
         },
@@ -332,6 +339,115 @@ class OrderRepositoryApi implements OrderRepository {
     <String, Object?>{'status': 'shipped', 'tracking': tracking},
   );
 
+  @override
+  Future<Order> quoteShipping(String id) =>
+      _shipping(() => _act(id, 'shipping/quotes'));
+
+  @override
+  Future<Order> selectShipping(String id, String rateId) => _shipping(
+    () => _act(id, 'shipping/select', <String, Object?>{'rate_id': rateId}),
+  );
+
+  @override
+  Future<Order> updateDelivery(String id, DeliveryAddress delivery) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        '$_requestsPath/$id/delivery',
+        data: <String, Object?>{
+          'recipient_name': delivery.recipientName,
+          'phone': delivery.phone,
+          'line1': delivery.line1,
+          'city': delivery.city,
+          'state': delivery.state,
+          'postal_code': delivery.postalCode,
+          'country': delivery.country,
+        },
+      );
+      return _order(response.data!, await _roleOf(response.data!));
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  @override
+  Future<ShippingAddress?> shipFrom() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(_shipFromPath);
+      final raw = response.data!['ship_from'];
+      return raw is Map<String, dynamic> ? shippingAddressFromJson(raw) : null;
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  @override
+  Future<ShippingAddress> saveShipFrom(ShippingAddress address) async {
+    try {
+      final response = await _dio.put<Map<String, dynamic>>(
+        _shipFromPath,
+        data: <String, Object?>{
+          'name': address.name,
+          'phone': address.phone,
+          'line1': address.line1,
+          'line2': address.line2,
+          'city': address.city,
+          'state': address.state,
+          'postal_code': address.postalCode,
+          'country': address.country,
+        },
+      );
+      return shippingAddressFromJson(
+        response.data!['ship_from'] as Map<String, dynamic>,
+      );
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  Future<Order> _shipping(Future<Order> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (error) {
+      throw _shippingError(error);
+    }
+  }
+
+  /// The API's shipping refusals as the codes the screens handle.
+  OrderException _shippingError(DioException error) {
+    final body = error.response?.data;
+    final inner = body is Map<String, dynamic>
+        ? body['error'] as Map<String, dynamic>?
+        : null;
+    final code = inner?['code'] as String?;
+    final fields = <String, String>{};
+    final details = inner?['details'];
+    if (details is Map<String, dynamic>) {
+      for (final field
+          in (details['fields'] as List<dynamic>? ?? <dynamic>[])
+              .cast<Map<String, dynamic>>()) {
+        fields[field['field'] as String] = field['message'] as String;
+      }
+    }
+    return switch (code) {
+      'shipping_unavailable' when error.response?.statusCode == 404 =>
+        OrderException(OrderErrorCode.shippingUnavailable, error.message),
+      'ship_from_missing' => OrderException(
+        OrderErrorCode.shipFromMissing,
+        error.message,
+      ),
+      'address_invalid' || 'ship_from_invalid' => OrderException(
+        OrderErrorCode.addressInvalid,
+        inner?['message'] as String?,
+        fields,
+      ),
+      'no_rates' || 'shipping_unavailable' => OrderException(
+        OrderErrorCode.shippingFailed,
+        error.message,
+      ),
+      _ => OrderException(OrderErrorCode.networkFailed, error.message),
+    };
+  }
+
   static Future<bool> _openExternal(Uri url) =>
       launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -351,7 +467,85 @@ DeliveryAddress? _delivery(Object? raw) {
     line1: raw['line1'] as String? ?? '',
     city: raw['city'] as String? ?? '',
     state: raw['state'] as String? ?? '',
+    postalCode: raw['postal_code'] as String? ?? '',
     country: raw['country'] as String? ?? '',
+  );
+}
+
+/// A shipping address as the API writes it.
+ShippingAddress shippingAddressFromJson(Map<String, dynamic> raw) =>
+    ShippingAddress(
+      name: raw['name'] as String? ?? '',
+      phone: raw['phone'] as String? ?? '',
+      line1: raw['line1'] as String? ?? '',
+      line2: raw['line2'] as String?,
+      city: raw['city'] as String? ?? '',
+      state: raw['state'] as String? ?? '',
+      postalCode: raw['postal_code'] as String? ?? '',
+      country: raw['country'] as String? ?? '',
+    );
+
+ShippingRate _rate(Map<String, dynamic> raw) => ShippingRate(
+  id: raw['id'] as String,
+  carrier: raw['carrier'] as String? ?? '',
+  service: raw['service'] as String? ?? '',
+  amountCents: (raw['amount_cents'] as num).toInt(),
+  currency: raw['currency'] as String,
+  etaMinDays: (raw['eta_min_days'] as num?)?.toInt() ?? 0,
+  etaMaxDays: (raw['eta_max_days'] as num?)?.toInt() ?? 0,
+  dutiesIncluded: raw['duties_included'] as bool? ?? false,
+  expiresAt: DateTime.parse(raw['expires_at'] as String),
+);
+
+/// An order's shipping from the API's `shipping` object; null when absent.
+OrderShipping? shippingFromJson(Object? raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  final selected = raw['selected'];
+  final parcel = raw['parcel'];
+  return OrderShipping(
+    international: raw['international'] as bool? ?? false,
+    currency: raw['currency'] as String? ?? '',
+    rates: <ShippingRate>[
+      for (final rate in (raw['rates'] as List<dynamic>? ?? <dynamic>[]))
+        _rate(rate as Map<String, dynamic>),
+    ],
+    selected: selected is Map<String, dynamic> ? _rate(selected) : null,
+    dutiesPayer: DutiesPayer.fromWireName(
+      raw['duties_payer'] as String? ?? 'none',
+    ),
+    dutiesNote: raw['duties_note'] as String? ?? '',
+    carrier: raw['carrier'] as String?,
+    trackingNumber: raw['tracking_number'] as String?,
+    status: ShipmentStatus.fromWireName(raw['status'] as String? ?? 'quoted'),
+    parcel: parcel is Map<String, dynamic>
+        ? ShippingParcel(
+            garmentType: parcel['garment_type'] as String? ?? '',
+            weightG: (parcel['weight_g'] as num?)?.toInt() ?? 0,
+            lengthCm: (parcel['length_cm'] as num?)?.toInt() ?? 0,
+            widthCm: (parcel['width_cm'] as num?)?.toInt() ?? 0,
+            heightCm: (parcel['height_cm'] as num?)?.toInt() ?? 0,
+          )
+        : null,
+    customs: <CustomsItem>[
+      for (final item in (raw['customs'] as List<dynamic>? ?? <dynamic>[]))
+        CustomsItem(
+          description: (item as Map<String, dynamic>)['description'] as String,
+          hsCode: item['hs_code'] as String,
+          originCountry: item['origin_country'] as String? ?? '',
+          quantity: (item['quantity'] as num?)?.toInt() ?? 1,
+          declaredCents: (item['declared_cents'] as num).toInt(),
+        ),
+    ],
+    events: <TrackingEvent>[
+      for (final event in (raw['events'] as List<dynamic>? ?? <dynamic>[]))
+        TrackingEvent(
+          key: (event as Map<String, dynamic>)['key'] as String,
+          status: ShipmentStatus.fromWireName(event['status'] as String),
+          description: event['description'] as String? ?? '',
+          location: event['location'] as String? ?? '',
+          occurredAt: DateTime.parse(event['occurred_at'] as String),
+        ),
+    ],
   );
 }
 
@@ -438,6 +632,8 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             state: PaymentState.fromWireName(payment['state'] as String),
             amountCents: (payment['amount_cents'] as num).toInt(),
             platformFeeCents: (payment['platform_fee_cents'] as num).toInt(),
+            shippingCents: (payment['shipping_cents'] as num?)?.toInt() ?? 0,
           ),
+    shipping: shippingFromJson(json['shipping']),
   );
 }

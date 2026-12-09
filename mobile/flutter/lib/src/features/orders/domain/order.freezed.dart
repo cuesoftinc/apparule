@@ -541,7 +541,8 @@ as String,
 /// @nodoc
 mixin _$DeliveryAddress {
 
- String get recipientName; String get phone; String get line1; String get city; String get state; String get country;
+ String get recipientName; String get phone; String get line1; String get city; String get state; String get country;/// Checked per country before shipping can be quoted (R48).
+ String get postalCode;
 /// Create a copy of DeliveryAddress
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -552,16 +553,16 @@ $DeliveryAddressCopyWith<DeliveryAddress> get copyWith => _$DeliveryAddressCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeliveryAddress&&(identical(other.recipientName, recipientName) || other.recipientName == recipientName)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.line1, line1) || other.line1 == line1)&&(identical(other.city, city) || other.city == city)&&(identical(other.state, state) || other.state == state)&&(identical(other.country, country) || other.country == country));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DeliveryAddress&&(identical(other.recipientName, recipientName) || other.recipientName == recipientName)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.line1, line1) || other.line1 == line1)&&(identical(other.city, city) || other.city == city)&&(identical(other.state, state) || other.state == state)&&(identical(other.country, country) || other.country == country)&&(identical(other.postalCode, postalCode) || other.postalCode == postalCode));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,recipientName,phone,line1,city,state,country);
+int get hashCode => Object.hash(runtimeType,recipientName,phone,line1,city,state,country,postalCode);
 
 @override
 String toString() {
-  return 'DeliveryAddress(recipientName: $recipientName, phone: $phone, line1: $line1, city: $city, state: $state, country: $country)';
+  return 'DeliveryAddress(recipientName: $recipientName, phone: $phone, line1: $line1, city: $city, state: $state, country: $country, postalCode: $postalCode)';
 }
 
 
@@ -572,7 +573,7 @@ abstract mixin class $DeliveryAddressCopyWith<$Res>  {
   factory $DeliveryAddressCopyWith(DeliveryAddress value, $Res Function(DeliveryAddress) _then) = _$DeliveryAddressCopyWithImpl;
 @useResult
 $Res call({
- String recipientName, String phone, String line1, String city, String state, String country
+ String recipientName, String phone, String line1, String city, String state, String country, String postalCode
 });
 
 
@@ -589,7 +590,7 @@ class _$DeliveryAddressCopyWithImpl<$Res>
 
 /// Create a copy of DeliveryAddress
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? recipientName = null,Object? phone = null,Object? line1 = null,Object? city = null,Object? state = null,Object? country = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? recipientName = null,Object? phone = null,Object? line1 = null,Object? city = null,Object? state = null,Object? country = null,Object? postalCode = null,}) {
   return _then(DeliveryAddress(
 recipientName: null == recipientName ? _self.recipientName : recipientName // ignore: cast_nullable_to_non_nullable
 as String,phone: null == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
@@ -597,6 +598,7 @@ as String,line1: null == line1 ? _self.line1 : line1 // ignore: cast_nullable_to
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as String,country: null == country ? _self.country : country // ignore: cast_nullable_to_non_nullable
+as String,postalCode: null == postalCode ? _self.postalCode : postalCode // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -682,10 +684,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country,  String postalCode)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DeliveryAddress() when $default != null:
-return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country);case _:
+return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country,_that.postalCode);case _:
   return orElse();
 
 }
@@ -703,10 +705,10 @@ return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.sta
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country,  String postalCode)  $default,) {final _that = this;
 switch (_that) {
 case _DeliveryAddress():
-return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country);case _:
+return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country,_that.postalCode);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -723,10 +725,10 @@ return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.sta
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String recipientName,  String phone,  String line1,  String city,  String state,  String country,  String postalCode)?  $default,) {final _that = this;
 switch (_that) {
 case _DeliveryAddress() when $default != null:
-return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country);case _:
+return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.state,_that.country,_that.postalCode);case _:
   return null;
 
 }
@@ -738,7 +740,7 @@ return $default(_that.recipientName,_that.phone,_that.line1,_that.city,_that.sta
 
 
 class _DeliveryAddress implements DeliveryAddress {
-  const _DeliveryAddress({required this.recipientName, required this.phone, required this.line1, required this.city, required this.state, required this.country});
+  const _DeliveryAddress({required this.recipientName, required this.phone, required this.line1, required this.city, required this.state, required this.country, this.postalCode = ''});
   
 
 @override final  String recipientName;
@@ -747,6 +749,8 @@ class _DeliveryAddress implements DeliveryAddress {
 @override final  String city;
 @override final  String state;
 @override final  String country;
+/// Checked per country before shipping can be quoted (R48).
+@override@JsonKey() final  String postalCode;
 
 /// Create a copy of DeliveryAddress
 /// with the given fields replaced by the non-null parameter values.
@@ -758,16 +762,16 @@ _$DeliveryAddressCopyWith<_DeliveryAddress> get copyWith => __$DeliveryAddressCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DeliveryAddress&&(identical(other.recipientName, recipientName) || other.recipientName == recipientName)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.line1, line1) || other.line1 == line1)&&(identical(other.city, city) || other.city == city)&&(identical(other.state, state) || other.state == state)&&(identical(other.country, country) || other.country == country));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DeliveryAddress&&(identical(other.recipientName, recipientName) || other.recipientName == recipientName)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.line1, line1) || other.line1 == line1)&&(identical(other.city, city) || other.city == city)&&(identical(other.state, state) || other.state == state)&&(identical(other.country, country) || other.country == country)&&(identical(other.postalCode, postalCode) || other.postalCode == postalCode));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,recipientName,phone,line1,city,state,country);
+int get hashCode => Object.hash(runtimeType,recipientName,phone,line1,city,state,country,postalCode);
 
 @override
 String toString() {
-  return 'DeliveryAddress(recipientName: $recipientName, phone: $phone, line1: $line1, city: $city, state: $state, country: $country)';
+  return 'DeliveryAddress(recipientName: $recipientName, phone: $phone, line1: $line1, city: $city, state: $state, country: $country, postalCode: $postalCode)';
 }
 
 
@@ -778,7 +782,7 @@ abstract mixin class _$DeliveryAddressCopyWith<$Res> implements $DeliveryAddress
   factory _$DeliveryAddressCopyWith(_DeliveryAddress value, $Res Function(_DeliveryAddress) _then) = __$DeliveryAddressCopyWithImpl;
 @override @useResult
 $Res call({
- String recipientName, String phone, String line1, String city, String state, String country
+ String recipientName, String phone, String line1, String city, String state, String country, String postalCode
 });
 
 
@@ -795,7 +799,7 @@ class __$DeliveryAddressCopyWithImpl<$Res>
 
 /// Create a copy of DeliveryAddress
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? recipientName = null,Object? phone = null,Object? line1 = null,Object? city = null,Object? state = null,Object? country = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? recipientName = null,Object? phone = null,Object? line1 = null,Object? city = null,Object? state = null,Object? country = null,Object? postalCode = null,}) {
   return _then(_DeliveryAddress(
 recipientName: null == recipientName ? _self.recipientName : recipientName // ignore: cast_nullable_to_non_nullable
 as String,phone: null == phone ? _self.phone : phone // ignore: cast_nullable_to_non_nullable
@@ -803,6 +807,7 @@ as String,line1: null == line1 ? _self.line1 : line1 // ignore: cast_nullable_to
 as String,city: null == city ? _self.city : city // ignore: cast_nullable_to_non_nullable
 as String,state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as String,country: null == country ? _self.country : country // ignore: cast_nullable_to_non_nullable
+as String,postalCode: null == postalCode ? _self.postalCode : postalCode // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -1865,7 +1870,8 @@ as String?,
 /// @nodoc
 mixin _$OrderPayment {
 
- PaymentState get state; int get amountCents; int get platformFeeCents;
+ PaymentState get state; int get amountCents; int get platformFeeCents;/// The part of [amountCents] that paid shipping; fee and payout leave it out.
+ int get shippingCents;
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1876,16 +1882,16 @@ $OrderPaymentCopyWith<OrderPayment> get copyWith => _$OrderPaymentCopyWithImpl<O
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents);
+int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents);
 
 @override
 String toString() {
-  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents)';
+  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents)';
 }
 
 
@@ -1896,7 +1902,7 @@ abstract mixin class $OrderPaymentCopyWith<$Res>  {
   factory $OrderPaymentCopyWith(OrderPayment value, $Res Function(OrderPayment) _then) = _$OrderPaymentCopyWithImpl;
 @useResult
 $Res call({
- PaymentState state, int amountCents, int platformFeeCents
+ PaymentState state, int amountCents, int platformFeeCents, int shippingCents
 });
 
 
@@ -1913,11 +1919,12 @@ class _$OrderPaymentCopyWithImpl<$Res>
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,}) {
   return _then(OrderPayment(
 state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PaymentState,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as int,platformFeeCents: null == platformFeeCents ? _self.platformFeeCents : platformFeeCents // ignore: cast_nullable_to_non_nullable
+as int,shippingCents: null == shippingCents ? _self.shippingCents : shippingCents // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -2003,10 +2010,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OrderPayment() when $default != null:
-return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
   return orElse();
 
 }
@@ -2024,10 +2031,10 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)  $default,) {final _that = this;
 switch (_that) {
 case _OrderPayment():
-return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2044,10 +2051,10 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PaymentState state,  int amountCents,  int platformFeeCents)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( PaymentState state,  int amountCents,  int platformFeeCents,  int shippingCents)?  $default,) {final _that = this;
 switch (_that) {
 case _OrderPayment() when $default != null:
-return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
+return $default(_that.state,_that.amountCents,_that.platformFeeCents,_that.shippingCents);case _:
   return null;
 
 }
@@ -2059,12 +2066,14 @@ return $default(_that.state,_that.amountCents,_that.platformFeeCents);case _:
 
 
 class _OrderPayment implements OrderPayment {
-  const _OrderPayment({required this.state, required this.amountCents, required this.platformFeeCents});
+  const _OrderPayment({required this.state, required this.amountCents, required this.platformFeeCents, this.shippingCents = 0});
   
 
 @override final  PaymentState state;
 @override final  int amountCents;
 @override final  int platformFeeCents;
+/// The part of [amountCents] that paid shipping; fee and payout leave it out.
+@override@JsonKey() final  int shippingCents;
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
@@ -2076,16 +2085,16 @@ _$OrderPaymentCopyWith<_OrderPayment> get copyWith => __$OrderPaymentCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OrderPayment&&(identical(other.state, state) || other.state == state)&&(identical(other.amountCents, amountCents) || other.amountCents == amountCents)&&(identical(other.platformFeeCents, platformFeeCents) || other.platformFeeCents == platformFeeCents)&&(identical(other.shippingCents, shippingCents) || other.shippingCents == shippingCents));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents);
+int get hashCode => Object.hash(runtimeType,state,amountCents,platformFeeCents,shippingCents);
 
 @override
 String toString() {
-  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents)';
+  return 'OrderPayment(state: $state, amountCents: $amountCents, platformFeeCents: $platformFeeCents, shippingCents: $shippingCents)';
 }
 
 
@@ -2096,7 +2105,7 @@ abstract mixin class _$OrderPaymentCopyWith<$Res> implements $OrderPaymentCopyWi
   factory _$OrderPaymentCopyWith(_OrderPayment value, $Res Function(_OrderPayment) _then) = __$OrderPaymentCopyWithImpl;
 @override @useResult
 $Res call({
- PaymentState state, int amountCents, int platformFeeCents
+ PaymentState state, int amountCents, int platformFeeCents, int shippingCents
 });
 
 
@@ -2113,11 +2122,12 @@ class __$OrderPaymentCopyWithImpl<$Res>
 
 /// Create a copy of OrderPayment
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? state = null,Object? amountCents = null,Object? platformFeeCents = null,Object? shippingCents = null,}) {
   return _then(_OrderPayment(
 state: null == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as PaymentState,amountCents: null == amountCents ? _self.amountCents : amountCents // ignore: cast_nullable_to_non_nullable
 as int,platformFeeCents: null == platformFeeCents ? _self.platformFeeCents : platformFeeCents // ignore: cast_nullable_to_non_nullable
+as int,shippingCents: null == shippingCents ? _self.shippingCents : shippingCents // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -2132,7 +2142,8 @@ mixin _$Order {
  OrderRole get viewerRole; String get currency; String get notes;/// What the shopper picked (the look's own options) and the date needed.
  String get fabric; String get colour; DateTime? get targetDate; int? get budgetCents; int? get quoteCents; DateTime? get dueAt; String? get tracking; DeclineReason? get declineReason;/// The optional note the designer attached when declining (D04 —
 /// pages.md B3 "reason enum + optional note").
- String? get declineNote; OrderDispute? get dispute; DeliveryAddress? get delivery; OrderPayment? get payment;
+ String? get declineNote; OrderDispute? get dispute; DeliveryAddress? get delivery; OrderPayment? get payment;/// Set once shipping was quoted for the order (R48).
+ OrderShipping? get shipping;
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2143,16 +2154,16 @@ $OrderCopyWith<Order> get copyWith => _$OrderCopyWithImpl<Order>(this as Order, 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other.events, events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other.events, events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment]);
+int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping]);
 
 @override
 String toString() {
-  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment)';
+  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping)';
 }
 
 
@@ -2163,11 +2174,11 @@ abstract mixin class $OrderCopyWith<$Res>  {
   factory $OrderCopyWith(Order value, $Res Function(Order) _then) = _$OrderCopyWithImpl;
 @useResult
 $Res call({
- String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment
+ String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping
 });
 
 
-$OrderPostSummaryCopyWith<$Res> get post;$OrderPartyCopyWith<$Res> get customer;$OrderPartyCopyWith<$Res> get designer;$OrderSnapshotCopyWith<$Res> get snapshot;$OrderDisputeCopyWith<$Res>? get dispute;$DeliveryAddressCopyWith<$Res>? get delivery;$OrderPaymentCopyWith<$Res>? get payment;
+$OrderPostSummaryCopyWith<$Res> get post;$OrderPartyCopyWith<$Res> get customer;$OrderPartyCopyWith<$Res> get designer;$OrderSnapshotCopyWith<$Res> get snapshot;$OrderDisputeCopyWith<$Res>? get dispute;$DeliveryAddressCopyWith<$Res>? get delivery;$OrderPaymentCopyWith<$Res>? get payment;$OrderShippingCopyWith<$Res>? get shipping;
 
 }
 /// @nodoc
@@ -2180,7 +2191,7 @@ class _$OrderCopyWithImpl<$Res>
 
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,}) {
   return _then(Order(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderNumber: null == orderNumber ? _self.orderNumber : orderNumber // ignore: cast_nullable_to_non_nullable
@@ -2206,7 +2217,8 @@ as DeclineReason?,declineNote: freezed == declineNote ? _self.declineNote : decl
 as String?,dispute: freezed == dispute ? _self.dispute : dispute // ignore: cast_nullable_to_non_nullable
 as OrderDispute?,delivery: freezed == delivery ? _self.delivery : delivery // ignore: cast_nullable_to_non_nullable
 as DeliveryAddress?,payment: freezed == payment ? _self.payment : payment // ignore: cast_nullable_to_non_nullable
-as OrderPayment?,
+as OrderPayment?,shipping: freezed == shipping ? _self.shipping : shipping // ignore: cast_nullable_to_non_nullable
+as OrderShipping?,
   ));
 }
 /// Create a copy of Order
@@ -2280,6 +2292,18 @@ $OrderPaymentCopyWith<$Res>? get payment {
 
   return $OrderPaymentCopyWith<$Res>(_self.payment!, (value) {
     return _then(_self.copyWith(payment: value));
+  });
+}/// Create a copy of Order
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$OrderShippingCopyWith<$Res>? get shipping {
+    if (_self.shipping == null) {
+    return null;
+  }
+
+  return $OrderShippingCopyWith<$Res>(_self.shipping!, (value) {
+    return _then(_self.copyWith(shipping: value));
   });
 }
 }
@@ -2363,10 +2387,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Order() when $default != null:
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping);case _:
   return orElse();
 
 }
@@ -2384,10 +2408,10 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping)  $default,) {final _that = this;
 switch (_that) {
 case _Order():
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2404,10 +2428,10 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping)?  $default,) {final _that = this;
 switch (_that) {
 case _Order() when $default != null:
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping);case _:
   return null;
 
 }
@@ -2419,7 +2443,7 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 
 
 class _Order extends Order {
-  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, required this.currency, this.notes = '', this.fabric = '', this.colour = '', this.targetDate, this.budgetCents, this.quoteCents, this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment}): _events = events,super._();
+  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, required this.currency, this.notes = '', this.fabric = '', this.colour = '', this.targetDate, this.budgetCents, this.quoteCents, this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment, this.shipping}): _events = events,super._();
   
 
 @override final  String id;
@@ -2456,6 +2480,8 @@ class _Order extends Order {
 @override final  OrderDispute? dispute;
 @override final  DeliveryAddress? delivery;
 @override final  OrderPayment? payment;
+/// Set once shipping was quoted for the order (R48).
+@override final  OrderShipping? shipping;
 
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
@@ -2467,16 +2493,16 @@ _$OrderCopyWith<_Order> get copyWith => __$OrderCopyWithImpl<_Order>(this, _$ide
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other._events, _events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other._events, _events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(_events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment]);
+int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(_events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping]);
 
 @override
 String toString() {
-  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment)';
+  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping)';
 }
 
 
@@ -2487,11 +2513,11 @@ abstract mixin class _$OrderCopyWith<$Res> implements $OrderCopyWith<$Res> {
   factory _$OrderCopyWith(_Order value, $Res Function(_Order) _then) = __$OrderCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment
+ String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping
 });
 
 
-@override $OrderPostSummaryCopyWith<$Res> get post;@override $OrderPartyCopyWith<$Res> get customer;@override $OrderPartyCopyWith<$Res> get designer;@override $OrderSnapshotCopyWith<$Res> get snapshot;@override $OrderDisputeCopyWith<$Res>? get dispute;@override $DeliveryAddressCopyWith<$Res>? get delivery;@override $OrderPaymentCopyWith<$Res>? get payment;
+@override $OrderPostSummaryCopyWith<$Res> get post;@override $OrderPartyCopyWith<$Res> get customer;@override $OrderPartyCopyWith<$Res> get designer;@override $OrderSnapshotCopyWith<$Res> get snapshot;@override $OrderDisputeCopyWith<$Res>? get dispute;@override $DeliveryAddressCopyWith<$Res>? get delivery;@override $OrderPaymentCopyWith<$Res>? get payment;@override $OrderShippingCopyWith<$Res>? get shipping;
 
 }
 /// @nodoc
@@ -2504,7 +2530,7 @@ class __$OrderCopyWithImpl<$Res>
 
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,}) {
   return _then(_Order(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderNumber: null == orderNumber ? _self.orderNumber : orderNumber // ignore: cast_nullable_to_non_nullable
@@ -2530,7 +2556,8 @@ as DeclineReason?,declineNote: freezed == declineNote ? _self.declineNote : decl
 as String?,dispute: freezed == dispute ? _self.dispute : dispute // ignore: cast_nullable_to_non_nullable
 as OrderDispute?,delivery: freezed == delivery ? _self.delivery : delivery // ignore: cast_nullable_to_non_nullable
 as DeliveryAddress?,payment: freezed == payment ? _self.payment : payment // ignore: cast_nullable_to_non_nullable
-as OrderPayment?,
+as OrderPayment?,shipping: freezed == shipping ? _self.shipping : shipping // ignore: cast_nullable_to_non_nullable
+as OrderShipping?,
   ));
 }
 
@@ -2605,6 +2632,18 @@ $OrderPaymentCopyWith<$Res>? get payment {
 
   return $OrderPaymentCopyWith<$Res>(_self.payment!, (value) {
     return _then(_self.copyWith(payment: value));
+  });
+}/// Create a copy of Order
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$OrderShippingCopyWith<$Res>? get shipping {
+    if (_self.shipping == null) {
+    return null;
+  }
+
+  return $OrderShippingCopyWith<$Res>(_self.shipping!, (value) {
+    return _then(_self.copyWith(shipping: value));
   });
 }
 }

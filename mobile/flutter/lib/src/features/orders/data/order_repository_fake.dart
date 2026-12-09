@@ -3,6 +3,8 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:flutter/services.dart';
 
@@ -24,6 +26,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     AssetBundle? bundle,
     DateTime Function()? now,
     this.viewer = 'temi.adeyemi',
+    this.shippingEnabled = false,
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -37,7 +40,13 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   final DateTime Function() _now;
 
   /// The signed-in username the §2 permissions matrix evaluates against.
-  final String viewer;
+  String viewer;
+
+  /// True when the fake carrier is on: quotes, labels and tracking work as
+  /// the API's fake carrier does; off, shipping answers `shippingUnavailable`.
+  final bool shippingEnabled;
+
+  ShippingAddress? _shipFrom;
 
   /// The one in-flight load — concurrent first callers (two providers
   /// watching one keepAlive fake) must all await the SAME parse instead
@@ -374,13 +383,26 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     final order = _orderAs(id, OrderRole.customer);
     final quote = order.quoteCents;
     if (quote == null) throw StateError('Order has no quote to pay');
+    var shippingCents = 0;
+    if (order.shipping case final shipping?) {
+      final rate = shipping.selected;
+      if (rate == null) {
+        throw StateError('Choose how your order ships before paying');
+      }
+      if (!_now().isBefore(rate.expiresAt)) {
+        throw StateError('That shipping price has expired');
+      }
+      shippingCents = rate.amountCents;
+    }
     // charge.success lands directly in held (Paystack capture model);
     // 10% platform fee (A-1, ratified).
     final updated = _transition(order, OrderStatus.paid, 'customer').copyWith(
       payment: OrderPayment(
         state: PaymentState.held,
-        amountCents: quote,
+        amountCents: quote + shippingCents,
+        // A share of the goods: shipping pays the carrier.
         platformFeeCents: (quote * 0.1).round(),
+        shippingCents: shippingCents,
       ),
     );
     _replace(updated);
@@ -483,12 +505,276 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     await _ensureLoaded();
     maybeFailNext();
     final order = _orderAs(id, OrderRole.designer);
+    var number = tracking ?? order.tracking;
+    var shipping = order.shipping;
+    if (shipping != null && shipping.selected != null) {
+      // The label is bought with the rate the shopper paid for.
+      number = 'FK${order.orderNumber.replaceAll(RegExp(r'\D'), '')}';
+      shipping = shipping.copyWith(
+        carrier: 'fake',
+        trackingNumber: number,
+        status: ShipmentStatus.labelCreated,
+      );
+    }
     final updated = _transition(
       order,
       OrderStatus.shipped,
       'designer',
-    ).copyWith(tracking: tracking ?? order.tracking);
+    ).copyWith(tracking: number, shipping: shipping);
     _replace(updated);
     return updated;
+  }
+
+  @override
+  Future<ShippingAddress?> shipFrom() async => _shipFrom;
+
+  @override
+  Future<ShippingAddress> saveShipFrom(ShippingAddress address) async {
+    maybeFailNext();
+    final fields = _addressProblems(
+      name: address.name,
+      phone: address.phone,
+      line1: address.line1,
+      city: address.city,
+      state: address.state,
+      postalCode: address.postalCode,
+      country: address.country,
+    );
+    if (fields.isNotEmpty) {
+      throw OrderException(OrderErrorCode.addressInvalid, null, fields);
+    }
+    return _shipFrom = address;
+  }
+
+  @override
+  Future<Order> updateDelivery(String id, DeliveryAddress delivery) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderAs(id, OrderRole.customer);
+    final fields = _addressProblems(
+      name: delivery.recipientName,
+      phone: delivery.phone,
+      line1: delivery.line1,
+      city: delivery.city,
+      state: delivery.state,
+      postalCode: delivery.postalCode,
+      country: delivery.country,
+    );
+    if (fields.isNotEmpty) {
+      throw OrderException(OrderErrorCode.addressInvalid, null, fields);
+    }
+    if (order.status != OrderStatus.requested &&
+        order.status != OrderStatus.quoted) {
+      throw StateError("The delivery address can't change after payment");
+    }
+    final updated = order.copyWith(delivery: delivery, shipping: null);
+    _replace(updated);
+    return updated;
+  }
+
+  @override
+  Future<Order> quoteShipping(String id) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    if (!shippingEnabled) {
+      throw const OrderException(OrderErrorCode.shippingUnavailable);
+    }
+    final order = _orderAs(id, OrderRole.customer);
+    final quote = order.quoteCents;
+    if (order.status != OrderStatus.quoted || quote == null) {
+      throw StateError('Shipping is quoted once the designer has priced it');
+    }
+    final from = _shipFrom;
+    if (from == null) {
+      throw const OrderException(OrderErrorCode.shipFromMissing);
+    }
+    final to = order.delivery;
+    final fields = to == null
+        ? const <String, String>{'line1': 'Required'}
+        : _addressProblems(
+            name: to.recipientName,
+            phone: to.phone,
+            line1: to.line1,
+            city: to.city,
+            state: to.state,
+            postalCode: to.postalCode,
+            country: to.country,
+          );
+    if (fields.isNotEmpty) {
+      throw OrderException(OrderErrorCode.addressInvalid, null, fields);
+    }
+    final international = from.country != to!.country;
+    final base = !international ? 800 : 5200;
+    final usd = base + base ~/ 4;
+    final mult =
+        const <String, double>{
+          'USD': 1,
+          'EUR': 0.92,
+          'GBP': 0.79,
+          'NGN': 1500,
+          'GHS': 15,
+          'KES': 130,
+          'ZAR': 18,
+        }[order.currency] ??
+        1;
+    final expires = _now().add(const Duration(hours: 24));
+    ShippingRate rate(String service, double factor, int lo, int hi) =>
+        ShippingRate(
+          id: 'fake-${service.toLowerCase()}',
+          carrier: 'fake',
+          service: service,
+          amountCents: (usd * factor * mult).round(),
+          currency: order.currency,
+          etaMinDays: lo,
+          etaMaxDays: hi,
+          dutiesIncluded: false,
+          expiresAt: expires,
+        );
+    final updated = order.copyWith(
+      shipping: OrderShipping(
+        international: international,
+        currency: order.currency,
+        rates: <ShippingRate>[
+          rate('Express', 1.6, international ? 1 : 1, international ? 4 : 2),
+          rate('Standard', 1, international ? 3 : 1, international ? 7 : 3),
+        ],
+        dutiesPayer: international
+            ? DutiesPayer.buyerAtDelivery
+            : DutiesPayer.none,
+        dutiesNote: international
+            ? 'Import duties and taxes are set by ${to.country} customs and '
+                  'are not in this price. The carrier collects them from you '
+                  'when the parcel is delivered.'
+            : '',
+        status: ShipmentStatus.quoted,
+        events: const <TrackingEvent>[],
+        customs: international
+            ? <CustomsItem>[
+                CustomsItem(
+                  description: order.post.caption.split(' — ').first,
+                  hsCode: '621139',
+                  originCountry: from.country,
+                  quantity: 1,
+                  declaredCents: quote,
+                ),
+              ]
+            : const <CustomsItem>[],
+      ),
+    );
+    _replace(updated);
+    return updated;
+  }
+
+  @override
+  Future<Order> selectShipping(String id, String rateId) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderAs(id, OrderRole.customer);
+    final shipping = order.shipping;
+    if (order.status != OrderStatus.quoted || shipping == null) {
+      throw StateError('Ask for shipping quotes first');
+    }
+    final rate = shipping.rates.where((r) => r.id == rateId).firstOrNull;
+    if (rate == null) throw StateError('Unknown shipping rate');
+    final updated = order.copyWith(
+      shipping: shipping.copyWith(
+        selected: rate,
+        status: ShipmentStatus.selected,
+      ),
+    );
+    _replace(updated);
+    return updated;
+  }
+
+  /// Test seam: the carrier reports the parcel's next step (the API takes
+  /// the same events by webhook or polling); a delivered report moves a
+  /// shipped order to delivered.
+  Future<Order> advanceTracking(String id) async {
+    await _ensureLoaded();
+    final order = _orderById(id);
+    final shipping = order.shipping;
+    if (shipping?.trackingNumber == null) {
+      throw StateError('No parcel to track');
+    }
+    const steps = <(ShipmentStatus, String, String)>[
+      (ShipmentStatus.inTransit, 'Picked up and on its way', 'Origin hub'),
+      (ShipmentStatus.inTransit, 'Cleared customs', 'Destination country'),
+      (ShipmentStatus.outForDelivery, 'Out for delivery', 'Destination city'),
+      (ShipmentStatus.delivered, 'Delivered', 'Destination city'),
+    ];
+    final n = shipping!.events.length;
+    if (n >= steps.length) return order;
+    final (status, description, location) = steps[n];
+    var updated = order.copyWith(
+      shipping: shipping.copyWith(
+        status: status,
+        events: <TrackingEvent>[
+          ...shipping.events,
+          TrackingEvent(
+            key: 'fake-${n + 1}',
+            status: status,
+            description: description,
+            location: location,
+            occurredAt: _now(),
+          ),
+        ],
+      ),
+    );
+    if (status == ShipmentStatus.delivered &&
+        order.status == OrderStatus.shipped) {
+      updated = _transition(updated, OrderStatus.delivered, 'system');
+      if (updated.payment case final payment?) {
+        updated = updated.copyWith(
+          payment: payment.copyWith(state: PaymentState.released),
+        );
+      }
+    }
+    _replace(updated);
+    return updated;
+  }
+
+  /// The rules the API applies per country, for the fields the fake knows.
+  static Map<String, String> _addressProblems({
+    required String name,
+    required String phone,
+    required String line1,
+    required String city,
+    required String state,
+    required String postalCode,
+    required String country,
+  }) {
+    const postcodes = <String, (String, String)>{
+      'US': (r'^\d{5}(-\d{4})?$', '94107'),
+      'GB': (r'^[A-Za-z]{1,2}\d[A-Za-z\d]? ?\d[A-Za-z]{2}$', 'SW1A 1AA'),
+      'NG': (r'^\d{6}$', '100001'),
+      'KE': (r'^\d{5}$', '00100'),
+      'ZA': (r'^\d{4}$', '2196'),
+      'DE': (r'^\d{5}$', '10115'),
+    };
+    final out = <String, String>{};
+    for (final (field, value) in <(String, String)>[
+      ('name', name),
+      ('line1', line1),
+      ('city', city),
+      ('state', state),
+    ]) {
+      if (value.trim().isEmpty) out[field] = 'Required';
+    }
+    if (!RegExp(r'^\+?[0-9][0-9 ()-]{5,18}[0-9]$').hasMatch(phone.trim())) {
+      out['phone'] = 'Enter a phone number with the country code';
+    }
+    if (!RegExp(r'^[A-Z]{2}$').hasMatch(country)) {
+      out['country'] = 'Use a two letter country code';
+      return out;
+    }
+    if (postcodes[country] case (final pattern, final example)) {
+      final code = postalCode.trim();
+      if (code.isEmpty) {
+        out['postal_code'] = 'Required, for example $example';
+      } else if (!RegExp(pattern).hasMatch(code)) {
+        out['postal_code'] = 'Not a $country postcode, for example $example';
+      }
+    }
+    return out;
   }
 }

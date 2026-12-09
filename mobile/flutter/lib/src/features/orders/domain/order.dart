@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'order.freezed.dart';
@@ -129,6 +130,9 @@ abstract class DeliveryAddress with _$DeliveryAddress {
     required String city,
     required String state,
     required String country,
+
+    /// Checked per country before shipping can be quoted (R48).
+    @Default('') String postalCode,
   }) = _DeliveryAddress;
 }
 
@@ -191,6 +195,10 @@ abstract class OrderPayment with _$OrderPayment {
     required PaymentState state,
     required int amountCents,
     required int platformFeeCents,
+
+    /// The part of [amountCents] that paid shipping; the fee and the
+    /// payout leave it out.
+    @Default(0) int shippingCents,
   }) = _OrderPayment;
 }
 
@@ -230,6 +238,9 @@ abstract class Order with _$Order {
     OrderDispute? dispute,
     DeliveryAddress? delivery,
     OrderPayment? payment,
+
+    /// Set once shipping was quoted for the order (R48).
+    OrderShipping? shipping,
   }) = _Order;
 
   const Order._();

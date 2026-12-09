@@ -1,0 +1,123 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'shipping.freezed.dart';
+
+/// Where a parcel is collected or delivered (R48; web `ShippingAddress`).
+@freezed
+abstract class ShippingAddress with _$ShippingAddress {
+  const factory ShippingAddress({
+    required String name,
+    required String phone,
+    required String line1,
+    required String city,
+    required String state,
+    required String postalCode,
+    required String country,
+    String? line2,
+  }) = _ShippingAddress;
+}
+
+/// The parcel an order packs into: an estimate from the garment until the
+/// designer weighs the real piece.
+@freezed
+abstract class ShippingParcel with _$ShippingParcel {
+  const factory ShippingParcel({
+    required String garmentType,
+    required int weightG,
+    required int lengthCm,
+    required int widthCm,
+    required int heightCm,
+  }) = _ShippingParcel;
+}
+
+/// One line of the customs declaration.
+@freezed
+abstract class CustomsItem with _$CustomsItem {
+  const factory CustomsItem({
+    required String description,
+    required String hsCode,
+    required String originCountry,
+    required int quantity,
+    required int declaredCents,
+  }) = _CustomsItem;
+}
+
+/// A live carrier rate in the order's currency; it holds for 24 hours.
+@freezed
+abstract class ShippingRate with _$ShippingRate {
+  const factory ShippingRate({
+    required String id,
+    required String carrier,
+    required String service,
+    required int amountCents,
+    required String currency,
+    required int etaMinDays,
+    required int etaMaxDays,
+    required bool dutiesIncluded,
+    required DateTime expiresAt,
+  }) = _ShippingRate;
+}
+
+/// Where a parcel is, in the carrier's words mapped onto ours.
+enum ShipmentStatus {
+  quoted('quoted'),
+  selected('selected'),
+  labelCreated('label_created'),
+  inTransit('in_transit'),
+  outForDelivery('out_for_delivery'),
+  delivered('delivered'),
+  exception('exception'),
+  returned('returned');
+
+  const ShipmentStatus(this.wireName);
+
+  final String wireName;
+
+  static ShipmentStatus fromWireName(String name) =>
+      values.firstWhere((status) => status.wireName == name);
+}
+
+/// One step the carrier reported.
+@freezed
+abstract class TrackingEvent with _$TrackingEvent {
+  const factory TrackingEvent({
+    required String key,
+    required ShipmentStatus status,
+    required String description,
+    required String location,
+    required DateTime occurredAt,
+  }) = _TrackingEvent;
+}
+
+/// Who pays import duties and taxes.
+enum DutiesPayer {
+  none('none'),
+  buyerAtDelivery('buyer_at_delivery'),
+  included('included');
+
+  const DutiesPayer(this.wireName);
+
+  final String wireName;
+
+  static DutiesPayer fromWireName(String name) =>
+      values.firstWhere((payer) => payer.wireName == name);
+}
+
+/// An order's cross-border shipping: rates, customs, label and tracking.
+@freezed
+abstract class OrderShipping with _$OrderShipping {
+  const factory OrderShipping({
+    required bool international,
+    required String currency,
+    required List<ShippingRate> rates,
+    required DutiesPayer dutiesPayer,
+    required String dutiesNote,
+    required ShipmentStatus status,
+    required List<TrackingEvent> events,
+    required List<CustomsItem> customs,
+    ShippingRate? selected,
+    ShippingParcel? parcel,
+    String? carrier,
+    String? trackingNumber,
+  }) = _OrderShipping;
+}
