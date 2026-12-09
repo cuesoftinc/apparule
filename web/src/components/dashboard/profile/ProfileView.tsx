@@ -46,6 +46,7 @@ import {
 import { useToasts } from "../toast-context";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
+import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
@@ -362,6 +363,16 @@ export function ProfileView({ username }: { username: string }) {
       {shell(
         <>
           <div className="flex flex-col md:mt-6">{header}</div>
+          {self ? (
+            profile ? (
+              <YouShortcuts
+                designer={Boolean(designer)}
+                onSaved={() => setTab("looks")}
+              />
+            ) : (
+              <YouShortcutsSkeleton />
+            )
+          ) : null}
           <ProfileTabs
             selected={tab}
             onSelect={setTab}
