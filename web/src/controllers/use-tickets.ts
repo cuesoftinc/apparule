@@ -1,7 +1,7 @@
 "use client";
 
 // Event tickets (R23): the host's tier editor and sales, the buyer's checkout
-// and My Tickets. Payments are test mode only.
+// and My Tickets.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { currencyExponent } from "@/lib/format";
@@ -229,9 +229,7 @@ export function useTicketCheckout(event: EventItem | null) {
               ? "Not enough tickets left"
               : code === "event_ended"
                 ? "This event has ended"
-                : code === "test_mode_only"
-                  ? "Payments are in test mode only"
-                  : "Couldn't buy these tickets",
+                : "Couldn't buy these tickets",
         });
       }
     },

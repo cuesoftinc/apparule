@@ -34,7 +34,7 @@ export interface TicketOrder {
 
 export interface TicketCheckout {
   order: TicketOrder;
-  checkout: { provider: string; test_mode: boolean; url: string | null };
+  checkout: { provider: string; url: string | null };
 }
 
 export interface IssuedTicket {

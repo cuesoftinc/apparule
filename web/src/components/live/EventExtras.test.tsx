@@ -77,10 +77,10 @@ beforeEach(() => {
 });
 
 describe("TicketPanel", () => {
-  it("shows the tiers, a visible Test Mode note, and the total", async () => {
+  it("shows the tiers and the total, with no test-mode note", async () => {
     const user = userEvent.setup();
     render(<TicketPanel event={event()} />);
-    expect(screen.getByTestId("test-mode-note")).toHaveTextContent("Test mode");
+    expect(screen.queryByTestId("test-mode-note")).toBeNull();
     expect(screen.getByTestId("ticket-panel-skeleton")).toBeInTheDocument();
     const rows = await screen.findAllByTestId("ticket-tier");
     expect(rows).toHaveLength(2);
@@ -111,7 +111,7 @@ describe("TicketPanel", () => {
     const user = userEvent.setup();
     checkout.mockResolvedValue({
       order: order("pending", 2),
-      checkout: { provider: "test", test_mode: true, url: null },
+      checkout: { provider: "paystack", url: null },
     });
     verify.mockResolvedValue({
       order: order("paid", 2),
@@ -143,7 +143,7 @@ describe("TicketPanel", () => {
     const user = userEvent.setup();
     checkout.mockResolvedValue({
       order: order("pending"),
-      checkout: { provider: "test", test_mode: true, url: null },
+      checkout: { provider: "paystack", url: null },
     });
     verify
       .mockResolvedValueOnce({ order: order("pending"), tickets: [] })
@@ -167,7 +167,7 @@ describe("TicketPanel", () => {
     });
     checkout.mockResolvedValue({
       order: order("paid", 1, { amount_minor: 0 }),
-      checkout: { provider: "free", test_mode: true, url: null },
+      checkout: { provider: "free", url: null },
     });
     verify.mockResolvedValue({
       order: order("paid", 1, { amount_minor: 0 }),

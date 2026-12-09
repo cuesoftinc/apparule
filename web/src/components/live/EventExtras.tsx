@@ -1,7 +1,7 @@
 "use client";
 
 // What the organiser work adds to an event page (R23): the buyer's tickets
-// with a visible Test Mode note, the line-up of accepted designers, the
+// the line-up of accepted designers, the
 // designer's own invite, and the host's tools. All parts are designed ones.
 import clsx from "clsx";
 import { Minus, Plus, Ticket } from "lucide-react";
@@ -29,19 +29,6 @@ const price = (tier: TicketTier) =>
   tier.price_minor === 0
     ? "Free"
     : formatMoney(tier.price_minor, tier.currency);
-
-/** The test-mode note that sits over every checkout. */
-export function TestModeNote() {
-  return (
-    <p
-      data-testid="test-mode-note"
-      className="inline-flex items-center gap-2 rounded-pill bg-accent-tint px-3 py-1 text-caption font-semibold text-text"
-    >
-      Test mode
-      <span className="font-normal text-text-2">No real money is taken.</span>
-    </p>
-  );
-}
 
 /** The ticket rows while the tiers load: the rows, the quantity line, the total and the button. */
 export function TicketPanelSkeleton() {
@@ -110,7 +97,7 @@ function Quantity({
   );
 }
 
-/** Buying tickets on the event page: tier, quantity, total, Test Mode, then the checkout. */
+/** Buying tickets on the event page: tier, quantity, total, then the checkout. */
 export function TicketPanel({ event }: { event: EventItem }) {
   const tiers = useEventTiers(event.id, true);
   const checkout = useTicketCheckout(event);
@@ -174,12 +161,9 @@ export function TicketPanel({ event }: { event: EventItem }) {
       aria-labelledby="tickets-heading"
       className="mt-8"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="tickets-heading" className="text-body font-semibold text-text">
-          Tickets
-        </h2>
-        <TestModeNote />
-      </div>
+      <h2 id="tickets-heading" className="text-body font-semibold text-text">
+        Tickets
+      </h2>
       {tiers.state.status === "loading" ? <TicketPanelSkeleton /> : null}
       {tiers.state.status === "error" || tiers.state.status === "denied" ? (
         <div role="alert" className="mt-4 text-body text-text-2">

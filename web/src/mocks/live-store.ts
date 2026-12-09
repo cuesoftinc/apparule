@@ -1131,7 +1131,7 @@ export class LiveStore {
     return { items: JSON.parse(JSON.stringify(items)), next_cursor: null };
   }
 
-  // -- tickets (test mode only) --------------------------------------------
+  // -- tickets --------------------------------------------------------------
 
   private tierView(t: TicketTier): TicketTier {
     return { ...t, remaining: Math.max(0, t.quantity - t.sold) };
@@ -1364,8 +1364,7 @@ export class LiveStore {
     const out: TicketCheckout = {
       order: this.orderView(order),
       checkout: {
-        provider: free ? "free" : "test",
-        test_mode: true,
+        provider: free ? "free" : "paystack",
         url: null,
       },
     };

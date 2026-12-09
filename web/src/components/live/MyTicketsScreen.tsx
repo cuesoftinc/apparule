@@ -1,7 +1,7 @@
 "use client";
 
 // My Tickets (R23): every ticket the viewer bought, a 3:4 card each with its
-// code. Test mode only.
+// code.
 import { Ticket } from "lucide-react";
 import clsx from "clsx";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";

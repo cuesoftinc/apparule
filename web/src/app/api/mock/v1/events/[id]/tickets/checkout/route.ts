@@ -1,4 +1,4 @@
-// Mock: POST /api/v1/events/{id}/tickets/checkout (test mode only).
+// Mock: POST /api/v1/events/{id}/tickets/checkout.
 import { actorUsername, handle, jsonResponse, readJson } from "@/mocks/http";
 import { getLiveStore } from "@/mocks/live-store";
 

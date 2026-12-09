@@ -234,7 +234,7 @@ describe("tickets", () => {
       tier_id: tier.id,
       quantity: 2,
     });
-    expect(out.checkout.test_mode).toBe(true);
+    expect(out.checkout).toEqual({ provider: "paystack", url: null });
     expect(out.order).toMatchObject({ status: "pending", amount_minor: 3000 });
     expect(store.myTickets("kiki.adeyemi").items).toEqual([]);
     expect(code(() => store.verifyPayment("funmi.b", out.order.id))).toBe(

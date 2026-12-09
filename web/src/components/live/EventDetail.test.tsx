@@ -250,7 +250,7 @@ describe("EventDetail", () => {
     fireEvent.focus(back);
   });
 
-  it("an event on sale offers its tickets with the Test Mode note, an event without tiers does not", async () => {
+  it("an event on sale offers its tickets, an event without tiers does not", async () => {
     tiers.mockResolvedValue({
       items: [
         {
@@ -286,7 +286,7 @@ describe("EventDetail", () => {
       </ToastProvider>,
     );
     expect(await screen.findByTestId("ticket-panel")).toBeInTheDocument();
-    expect(screen.getByTestId("test-mode-note")).toBeVisible();
+    expect(screen.queryByTestId("test-mode-note")).toBeNull();
     unmount();
     setup(ready(event({ ticketing: null })));
     expect(screen.queryByTestId("ticket-panel")).toBeNull();

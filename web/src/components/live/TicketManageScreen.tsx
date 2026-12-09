@@ -1,7 +1,7 @@
 "use client";
 
 // Event tickets for the host (R23): the tier editor (name, price, quantity)
-// and the sales summary. Payments are test mode only. Each row is a designed
+// and the sales summary. Each row is a designed
 // part, with the currency chosen in a dialog, never a native select.
 import { Lock, Ticket } from "lucide-react";
 import { useState } from "react";
@@ -29,7 +29,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { formatMoney } from "@/lib/format";
 import type { TicketTier } from "@/models/entities/ticketing";
-import { TestModeNote } from "./EventExtras";
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 
@@ -317,8 +316,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           }
         />
         <div className="px-4 pb-10 pt-3 md:px-0 md:pt-6">
-          <TestModeNote />
-          <h2 className="mb-3 mt-6 text-body font-semibold text-text">Sales</h2>
+          <h2 className="mb-3 text-body font-semibold text-text">Sales</h2>
           {sales.state.status === "loading" ? <SalesSkeleton /> : null}
           {s ? (
             <div data-testid="sales-summary" className="grid grid-cols-2 gap-3">

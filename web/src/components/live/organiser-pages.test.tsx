@@ -123,14 +123,14 @@ beforeEach(() => {
 });
 
 describe("TicketManageScreen", () => {
-  it("shows the Test Mode note, the sales summary and every tier", async () => {
+  it("shows the sales summary and every tier", async () => {
     render(<TicketManageScreen eventId="evt-1" />);
     const rows = await screen.findAllByTestId("tier-row");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("General");
     expect(rows[0]).toHaveTextContent("£15 · 4 of 10 sold");
     expect(rows[1]).toHaveTextContent("Free · 0 of 10 sold");
-    expect(screen.getByTestId("test-mode-note")).toBeVisible();
+    expect(screen.queryByTestId("test-mode-note")).toBeNull();
     const summary = await screen.findByTestId("sales-summary");
     expect(summary).toHaveTextContent("Tickets Sold");
     expect(summary).toHaveTextContent("4");

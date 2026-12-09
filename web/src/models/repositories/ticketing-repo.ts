@@ -1,5 +1,4 @@
-// Event tickets and designer invites — the organiser contract (R23). Tickets
-// are test mode only: a checkout never takes live money.
+// Event tickets and designer invites — the organiser contract (R23).
 import { apiFetch, type Page } from "@/lib/api";
 import type {
   EventInvite,
