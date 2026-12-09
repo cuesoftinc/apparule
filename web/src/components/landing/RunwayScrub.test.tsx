@@ -3,6 +3,9 @@ import { render } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunwayScrub } from "./RunwayScrub";
+import { RUNWAY_EVENTS } from "./runway-events";
+
+const EMERALD = RUNWAY_EVENTS.find((e) => e.id === "emerald")!.clip;
 
 // the scroll position: the clip's start, where the time it should be at is the time it is at
 vi.mock("./scenes/sceneManager", async (original) => ({
@@ -48,6 +51,7 @@ describe("RunwayScrub", () => {
     const stage = { current: document.createElement("div") };
     const { container } = render(
       <RunwayScrub
+        clip={EMERALD}
         track={track}
         stage={stage}
         onFrame={() => {}}
@@ -79,6 +83,7 @@ describe("RunwayScrub", () => {
     const stage = { current: document.createElement("div") };
     const { container } = render(
       <RunwayScrub
+        clip={EMERALD}
         track={track}
         stage={stage}
         onFrame={onFrame}
@@ -118,6 +123,7 @@ describe("RunwayScrub", () => {
     const stage = { current: document.createElement("div") };
     render(
       <RunwayScrub
+        clip={EMERALD}
         track={track}
         stage={stage}
         onFrame={() => {}}

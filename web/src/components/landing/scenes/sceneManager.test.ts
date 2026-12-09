@@ -6,7 +6,7 @@ import { SCENE_WINDOWS, SMOOTHING_S, damp, sceneTime } from "./sceneManager";
 // of each scene that moves, then critically damped smoothing with a 100 ms
 // time constant.
 describe("scene scroll mapping", () => {
-  const IDS = ["garment", "body", "runway"] as const;
+  const IDS = ["garment", "body"] as const;
 
   it("scene time holds in the first and last 4% and eases across each scene's window", () => {
     for (const id of IDS) {
@@ -30,7 +30,6 @@ describe("scene scroll mapping", () => {
     expect(SCENE_WINDOWS).toEqual({
       garment: [0.19, 0.99],
       body: [0, 0.95],
-      runway: [0, 1],
     });
   });
 
@@ -48,7 +47,7 @@ describe("scene scroll mapping", () => {
         steps += 1;
       }
     }
-    expect(steps).toBe(30);
+    expect(steps).toBe(20);
   });
 
   it("the smoothing is critically damped with a 100 ms time constant: no overshoot, no oscillation", () => {

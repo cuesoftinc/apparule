@@ -1,9 +1,8 @@
-// The Runway Walk clips of See It First: the one place a walk is named. Each
-// is a silent, AI human model walking one fashion week's runway, scrubbed by
-// the scroll. To add a walk, run `make runway-scrub RUNWAY_SRC=<clip>
-// RUNWAY_OUT=public/landing/runway/<id>` (it writes the four scrub files and
-// `<id>-first.avif`, the poster), add one entry here, and point
-// RUNWAY_SCENE_CLIP at it.
+// The shape of a runway walk clip and its files. Each walk is a silent, AI
+// human model walking one fashion week's runway, scrubbed by the scroll. To add
+// a walk, run `make runway-scrub RUNWAY_SRC=<clip>
+// RUNWAY_OUT=public/landing/events/<id>-walk` (it writes the four scrub files
+// and `<id>-walk-first.avif`, the poster) and add its show in runway-events.ts.
 
 export interface RunwayClip {
   /** The files' prefix: `<id>-<720|480>.<mp4|webm>` under `dir`. */
@@ -18,20 +17,6 @@ export interface RunwayClip {
   /** The clip's length in seconds, the scrub's range until the file reports its own. */
   seconds: number;
 }
-
-export const RUNWAY_CLIPS: readonly RunwayClip[] = [
-  {
-    id: "runway-scrub",
-    dir: "/landing/runway",
-    fashionWeek: "Fashion Week",
-    poster: "/landing/runway/runway-scrub-first.avif",
-    aspect: 720 / 1280,
-    seconds: 10,
-  },
-];
-
-/** The clip the Runway Walk scene scrubs. */
-export const RUNWAY_SCENE_CLIP: RunwayClip = RUNWAY_CLIPS[0];
 
 /** A video at or under this many device pixels wide takes the 480p files. */
 export const SCRUB_SMALL_PX = 480;
