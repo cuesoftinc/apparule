@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -93,76 +93,30 @@ class _OptionsMenu extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (canRequest)
-          _MenuRow(
+          MenuItem(
             label: l10n.postRequestCta,
             icon: LucideIcons.ruler,
-            onTap: () => Navigator.of(context).pop(_PostOption.request),
+            onPressed: () => Navigator.of(context).pop(_PostOption.request),
           ),
         if (canBoost)
-          _MenuRow(
-            label: 'Boost Post',
+          MenuItem(
+            label: l10n.postOptionsBoost,
             icon: LucideIcons.megaphone,
-            onTap: () => Navigator.of(context).pop(_PostOption.boost),
+            onPressed: () => Navigator.of(context).pop(_PostOption.boost),
           ),
-        _MenuRow(
+        MenuItem(
           label: l10n.postOptionsCopyLink,
           icon: LucideIcons.copy,
-          onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
+          onPressed: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
         if (canReport)
-          _MenuRow(
+          MenuItem(
             label: l10n.postOptionsReport,
             icon: LucideIcons.flag,
-            destructive: true,
-            onTap: () => Navigator.of(context).pop(_PostOption.report),
+            kind: MenuItemKind.destructive,
+            onPressed: () => Navigator.of(context).pop(_PostOption.report),
           ),
       ],
-    );
-  }
-}
-
-/// MenuItem's mobile rows-in-Sheet variant (design.md §8.2b Popover /
-/// MenuItem: "desktop popover / mobile rows-in-Sheet").
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.destructive = false,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final tint = destructive ? colors.error : colors.text;
-
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-          child: Row(
-            children: <Widget>[
-              Icon(icon, size: 20, color: tint),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: typography.body14.copyWith(color: tint),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
