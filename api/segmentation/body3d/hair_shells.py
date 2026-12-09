@@ -64,9 +64,10 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
             rough /= rough.std()
             tone = tone * (0.45 + 0.75 * rope) * (0.85 + 0.15 * rough)
             alpha = np.clip(alpha * (0.5 + 0.5 * smoothstep(0.04, 0.2, local * (1 - local))), 0.0, 1.0)
-    # on pale hair the clump contrast reads as a plaid where the layers cross: it is shallower the lighter the hair
+    # where the layers cross, deep clump contrast reads as a plaid: it is shallower on straight and hanging hair, and shallower still the lighter the hair
     luma = float(base @ np.array([0.2126, 0.7152, 0.0722]))
-    tone = 1.0 + (tone - 1.0) * (1.0 - 0.6 * float(smoothstep(0.12, 0.45, luma)))
+    keep = 1.0 if kind == "afro" else 0.5 - 0.2 * float(smoothstep(0.12, 0.45, luma))
+    tone = 1.0 + (tone - 1.0) * keep
     streak = 0.85 + 0.15 * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
     rgb = np.clip(base[None, None, :] * (tone * streak)[..., None] * 1.25, 0.0, 1.0)
     out = np.dstack([rgb, alpha])

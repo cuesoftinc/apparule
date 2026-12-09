@@ -210,4 +210,14 @@ def test_pale_hair_has_a_shallower_clump_contrast_than_dark_hair() -> None:
         rgb = hair_texture("bob", colour)[..., :3].astype(np.float64)
         return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
 
-    assert spread((176, 136, 82)) < 0.8 * spread((78, 52, 34))
+    assert spread((176, 136, 82)) < 0.9 * spread((78, 52, 34))
+
+
+def test_straight_hair_has_a_shallower_clump_contrast_than_an_afro_so_layers_do_not_read_as_plaid() -> None:
+    from body3d.hair_shells import hair_texture
+
+    def spread(kind: str) -> float:
+        rgb = hair_texture(kind, (104, 48, 28))[..., :3].astype(np.float64)
+        return float(np.mean(np.std(rgb, axis=(0, 1)) / (np.mean(rgb, axis=(0, 1)) + 1e-9)))
+
+    assert spread("side") < 0.75 * spread("afro")
