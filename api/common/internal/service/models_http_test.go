@@ -357,3 +357,16 @@ func TestModelTagsInLooks(t *testing.T) {
 		t.Fatalf("clear: %d %v", st, post)
 	}
 }
+
+func TestPortfolioPictureTicketIsForModels(t *testing.T) {
+	e := socialSetup(t)
+	ada := e.modelPerson(t, "ada", "18_plus")
+	plain := e.shopper(t, "plain")
+	body := map[string]any{"kind": "event_cover", "count": 1}
+	if r := e.call(t, plain, "POST", "/media/tickets", body); r.Status != 403 {
+		t.Fatalf("shopper ticket: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, ada, "POST", "/media/tickets", body); r.Status != 201 {
+		t.Fatalf("model ticket: %d %s", r.Status, r.Body)
+	}
+}
