@@ -23,5 +23,6 @@
  },
  "floor_lo": 1.0,
  "floor_hi": 3.5,
- "hem_gap": 40.0
+ "hem_gap": 40.0,
+ "fabric": "linen"
 }

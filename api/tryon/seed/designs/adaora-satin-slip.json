@@ -19,5 +19,6 @@
   "sleeve.sleeveless": true,
   "meta.bottom": "PencilSkirt",
   "pencil-skirt.flare": 1.2
- }
+ },
+ "fabric": "satin"
 }

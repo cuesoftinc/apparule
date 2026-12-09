@@ -22,5 +22,6 @@
   "sleeve.length": 0.7,
   "sleeve.connecting_width": 0.6,
   "sleeve.end_width": 1.9
- }
+ },
+ "fabric": "linen"
 }

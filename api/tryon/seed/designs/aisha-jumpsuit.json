@@ -26,5 +26,6 @@
   "pants.width": 1.3,
   "pants.flare": 1.2,
   "pants.rise": 1.0
- }
+ },
+ "fabric": "plain-cotton"
 }

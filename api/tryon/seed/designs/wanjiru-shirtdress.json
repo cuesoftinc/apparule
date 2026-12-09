@@ -22,5 +22,6 @@
   "sleeve.length": 0.65,
   "sleeve.end_width": 1.0,
   "sleeve.connecting_width": 0.5
- }
+ },
+ "fabric": "plain-cotton"
 }

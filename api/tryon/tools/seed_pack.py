@@ -9,6 +9,11 @@ import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tryon import post3d  # noqa: E402
+
 work, seed, store = (Path(a) for a in sys.argv[1:4])
 designs = Path(__file__).resolve().parent.parent / "seed" / "designs"
 seed.mkdir(parents=True, exist_ok=True)
@@ -19,7 +24,8 @@ for f in sorted(designs.glob("*.json")):
     glb, cloth = work / "out" / f"{f.stem}.glb", work / "out" / f"{f.stem}.cloth.npz"
     if not glb.exists() or not cloth.exists():
         continue
-    shutil.copy(glb, seed / f"{f.stem}.glb")
+    z = np.load(cloth)
+    post3d.write_glb(seed / f"{f.stem}.glb", z["v"].astype(float), z["f"], z["ref"].astype(float), z["bf"], d["colour"], {"summary": d["summary"]}, d.get("fabric", "plain-cotton"))
     (seed / f"{f.stem}.json").write_text(json.dumps({"wearer": d["wearer"], "colour": d["colour"]}))
     shutil.copy(cloth, store / f"{f.stem}.cloth.npz")
     (store / f"{f.stem}.design.json").write_text(json.dumps({"base_colour": d["colour"], "wearer": d["wearer"], "summary": d["summary"]}))
