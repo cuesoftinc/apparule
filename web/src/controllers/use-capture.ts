@@ -107,7 +107,11 @@ async function withNetworkRetries<T>(send: () => Promise<T>): Promise<T> {
   }
 }
 
-export function useCapture(onSaved: (session: MeasurementSession) => void) {
+/** `clientId` takes the capture on a client's behalf (R21). */
+export function useCapture(
+  onSaved: (session: MeasurementSession) => void,
+  clientId?: string,
+) {
   const [phase, setPhase] = useState<CapturePhase>("idle");
   const [pending, setPending] = useState<MeasurementSession | null>(null);
   const [qcFailure, setQcFailure] = useState<QcFailure | null>(null);
@@ -163,6 +167,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
             keyRef.current,
             () => setSafetyStarting(true),
             weightKg,
+            ...(clientId ? [{ clientId }] : []),
           ),
         ),
         delay(PROCESSING_MS),
@@ -207,7 +212,7 @@ export function useCapture(onSaved: (session: MeasurementSession) => void) {
       setPreviewUrl(null);
       return "qc";
     },
-    [],
+    [clientId],
   );
 
   const save = useCallback(async () => {

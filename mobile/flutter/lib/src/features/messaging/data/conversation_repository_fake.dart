@@ -154,7 +154,11 @@ class ConversationRepositoryFake implements ConversationRepository {
   }
 
   @override
-  Future<Message> send(String conversationId, String text) async {
+  Future<Message> send(
+    String conversationId,
+    String text, {
+    String? replyToId,
+  }) async {
     final list = _threads[conversationId]!;
     final failed = failNextSendIn.remove(conversationId);
     final message = Message(
@@ -165,9 +169,56 @@ class ConversationRepositoryFake implements ConversationRepository {
       text: text,
       mine: true,
       state: failed ? MessageState.failed : MessageState.sent,
+      quote: _quote(list, replyToId),
     );
     list.add(message);
     return message;
+  }
+
+  @override
+  Future<Message> sendPhotos(
+    String conversationId,
+    List<String> paths, {
+    String? text,
+    String? replyToId,
+  }) async {
+    final list = _threads[conversationId]!;
+    if (failNextSendIn.remove(conversationId)) {
+      throw StateError('Send failed');
+    }
+    final caption = text?.trim() ?? '';
+    final message = Message(
+      id: '$conversationId-m${list.length + 1}',
+      author: viewer,
+      kind: MessageKind.photo,
+      at: sampleNow,
+      text: caption.isEmpty ? null : caption,
+      mine: true,
+      photos: List<String>.of(paths),
+      quote: _quote(list, replyToId),
+    );
+    list.add(message);
+    return message;
+  }
+
+  /// The quote on the newest message of [conversationId], for tests.
+  MessageQuote? sentQuoteFor(String conversationId) =>
+      _threads[conversationId]?.lastOrNull?.quote;
+
+  MessageQuote? _quote(List<Message> list, String? id) {
+    if (id == null) return null;
+    final original = list.where((m) => m.id == id).firstOrNull;
+    if (original == null) return null;
+    return MessageQuote(
+      id: original.id,
+      author: sampleOf(original.author).displayName,
+      preview: original.kind == MessageKind.deleted
+          ? ''
+          : original.kind == MessageKind.photo && original.text == null
+          ? 'Photo'
+          : original.text ?? '',
+      deleted: original.kind == MessageKind.deleted,
+    );
   }
 
   @override

@@ -39,14 +39,12 @@ func (s *Services) removeMessages(ctx context.Context, tx pgx.Tx, conv string, i
 		if err := repository.Tombstone(ctx, tx, m.ConversationID, m.ID); err != nil {
 			return err
 		}
-		if m.MediaID != nil {
-			if err := repository.DropMedia(ctx, tx, *m.MediaID); err != nil {
+		for _, id := range m.AttachIDs {
+			if err := repository.DropMedia(ctx, tx, id); err != nil {
 				return err
 			}
-			if m.MediaKey != nil {
-				after.keys = append(after.keys, *m.MediaKey)
-			}
 		}
+		after.keys = append(after.keys, m.AttachKeys...)
 		members, err := repository.MembersOf(ctx, tx, m.ConversationID)
 		if err != nil {
 			return err

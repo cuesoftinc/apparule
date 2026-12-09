@@ -59,6 +59,11 @@ function discardQuietly(id: string): void {
   );
 }
 
+/** A designer capturing on a client's behalf (R21): the session joins that client's book. */
+export interface CaptureTarget {
+  clientId: string;
+}
+
 async function captureOnBackend(
   imageFront: File,
   imageSide: File,
@@ -66,6 +71,7 @@ async function captureOnBackend(
   idempotencyKey: string,
   onSafetyCheckStarting?: () => void,
   inputWeightKg: number | null = null,
+  target?: CaptureTarget,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -85,15 +91,22 @@ async function captureOnBackend(
   retake = null;
   if (!started) {
     started = await afterConsent(() =>
-      apiFetch<CaptureStarted>("/v1/me/sessions", {
-        method: "POST",
-        json: {
-          method: "capture",
-          input_height_cm: inputHeightCm,
-          ...(inputWeightKg !== null ? { input_weight_kg: inputWeightKg } : {}),
+      apiFetch<CaptureStarted>(
+        target
+          ? `/v1/designer/clients/${target.clientId}/sessions`
+          : "/v1/me/sessions",
+        {
+          method: "POST",
+          json: {
+            method: "capture",
+            input_height_cm: inputHeightCm,
+            ...(inputWeightKg !== null
+              ? { input_weight_kg: inputWeightKg }
+              : {}),
+          },
+          headers: { "Idempotency-Key": idempotencyKey },
         },
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
+      ),
     );
   }
   // A retried create of a session already past its upload has no ticket:
@@ -228,6 +241,7 @@ export const vaultRepo = {
     idempotencyKey: string,
     onSafetyCheckStarting?: () => void,
     inputWeightKg: number | null = null,
+    target?: CaptureTarget,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -237,6 +251,7 @@ export const vaultRepo = {
         idempotencyKey,
         onSafetyCheckStarting,
         inputWeightKg,
+        target,
       );
     }
     const form = new FormData();
@@ -248,11 +263,16 @@ export const vaultRepo = {
     return throughColdStart(
       () =>
         afterConsent(() =>
-          apiFetch<MeasurementSession>("/v1/me/sessions", {
-            method: "POST",
-            body: form,
-            headers: { "Idempotency-Key": idempotencyKey },
-          }),
+          apiFetch<MeasurementSession>(
+            target
+              ? `/v1/designer/clients/${target.clientId}/sessions`
+              : "/v1/me/sessions",
+            {
+              method: "POST",
+              body: form,
+              headers: { "Idempotency-Key": idempotencyKey },
+            },
+          ),
         ),
       onSafetyCheckStarting,
     );

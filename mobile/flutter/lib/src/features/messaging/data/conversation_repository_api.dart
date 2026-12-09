@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/messaging/data/conversation_json.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 
 /// The real messaging calls over `/api/v1` (api.md §2.8): the inbox and its
@@ -15,9 +16,14 @@ import 'package:dio/dio.dart';
 /// A reaction is saved by `PUT`/`DELETE .../messages/{id}/reaction` and read
 /// back as the message's `my_reaction`.
 class ConversationRepositoryApi implements ConversationRepository {
-  ConversationRepositoryApi({required this._dio, required this._viewer});
+  ConversationRepositoryApi({
+    required this._dio,
+    required this._viewer,
+    MediaUploader? uploader,
+  }) : _uploader = uploader ?? MediaUploader(_dio);
 
   final Dio _dio;
+  final MediaUploader _uploader;
   final ApiViewer _viewer;
 
   final Map<String, String> _accountIds = <String, String>{};
@@ -25,6 +31,7 @@ class ConversationRepositoryApi implements ConversationRepository {
   final Set<String> _requestFolder = <String>{};
   final Set<String> _hidden = <String>{};
   final Map<String, String> _failedText = <String, String>{};
+  final Map<String, String> _failedReply = <String, String>{};
   final Map<String, String> _reactions = <String, String>{};
   int _localCount = 0;
 
@@ -175,16 +182,21 @@ class ConversationRepositoryApi implements ConversationRepository {
   }
 
   @override
-  Future<Message> send(String conversationId, String text) async {
+  Future<Message> send(
+    String conversationId,
+    String text, {
+    String? replyToId,
+  }) async {
     final me = await _viewer.me();
     try {
-      return await _post(conversationId, text, me);
+      return await _post(conversationId, text, me, replyToId: replyToId);
     } on Object catch (error) {
       // A refusal the person can act on is thrown; a dropped connection
       // leaves a failed row they can retry.
       if (error is StateError) rethrow;
       final id = 'local-${_localCount++}';
       _failedText[id] = text;
+      if (replyToId != null) _failedReply[id] = replyToId;
       return Message(
         id: id,
         author: me.username,
@@ -197,29 +209,64 @@ class ConversationRepositoryApi implements ConversationRepository {
     }
   }
 
-  Future<Message> _post(String conversationId, String text, AccountRef me) =>
-      mapApiErrors(() async {
-        if (_orderThreads.contains(conversationId)) {
-          final response = await _dio.post<Map<String, dynamic>>(
-            '/api/v1/requests/$conversationId/messages',
-            data: <String, Object?>{'body': text},
-          );
-          final json = response.data!;
-          return Message(
-            id: json['id'] as String,
-            author: me.username,
-            kind: MessageKind.text,
-            at: timeOf(json['created_at']),
-            text: json['body'] as String? ?? text,
-            mine: true,
-          );
-        }
-        final response = await _dio.post<Map<String, dynamic>>(
-          '/api/v1/conversations/$conversationId/messages',
-          data: <String, Object?>{'kind': 'text', 'body': text},
-        );
-        return messageFromJson(response.data!, viewerId: me.id);
-      });
+  Future<Message> _post(
+    String conversationId,
+    String text,
+    AccountRef me, {
+    String? replyToId,
+  }) => mapApiErrors(() async {
+    if (_orderThreads.contains(conversationId)) {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/requests/$conversationId/messages',
+        data: <String, Object?>{'body': text},
+      );
+      final json = response.data!;
+      return Message(
+        id: json['id'] as String,
+        author: me.username,
+        kind: MessageKind.text,
+        at: timeOf(json['created_at']),
+        text: json['body'] as String? ?? text,
+        mine: true,
+      );
+    }
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/conversations/$conversationId/messages',
+      data: <String, Object?>{
+        'kind': 'text',
+        'body': text,
+        'reply_to_id': ?replyToId,
+      },
+    );
+    return messageFromJson(response.data!, viewerId: me.id);
+  });
+
+  @override
+  Future<Message> sendPhotos(
+    String conversationId,
+    List<String> paths, {
+    String? text,
+    String? replyToId,
+  }) async {
+    final me = await _viewer.me();
+    return mapApiErrors(() async {
+      final ids = await _uploader.uploadAll(
+        <UploadSource>[for (final path in paths) UploadSource(path)],
+        ticketPath: '/api/v1/conversations/$conversationId/attachments/tickets',
+      );
+      final caption = text?.trim() ?? '';
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/conversations/$conversationId/messages',
+        data: <String, Object?>{
+          'kind': 'image',
+          'media_ids': ids,
+          if (caption.isNotEmpty) 'body': caption,
+          'reply_to_id': ?replyToId,
+        },
+      );
+      return messageFromJson(response.data!, viewerId: me.id);
+    });
+  }
 
   @override
   Future<Message> sendPost(String conversationId, String postId) async {
@@ -241,7 +288,12 @@ class ConversationRepositoryApi implements ConversationRepository {
     final text = _failedText[messageId];
     if (text == null) throw NotFoundError('No failed message $messageId');
     final me = await _viewer.me();
-    final sent = await _post(conversationId, text, me);
+    final sent = await _post(
+      conversationId,
+      text,
+      me,
+      replyToId: _failedReply.remove(messageId),
+    );
     _failedText.remove(messageId);
     return sent;
   }

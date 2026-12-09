@@ -37,6 +37,10 @@ abstract class MediaPickerService {
   /// platform sheet can't always cap), so the composer re-gates count.
   Future<List<PickedMedia>> pickImages({required int limit});
 
+  /// Opens the camera for one photo; resolves to it, or null when the user
+  /// cancels (or the camera is not allowed).
+  Future<PickedMedia?> takePhoto();
+
   /// Opens the photo and video picker for a story; resolves to the one item,
   /// or null when the user cancels.
   Future<PickedMedia?> pickMedia();

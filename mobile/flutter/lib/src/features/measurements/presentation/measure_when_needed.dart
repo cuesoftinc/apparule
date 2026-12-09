@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -54,6 +55,11 @@ void whenMeasured(
 /// After a capture or a manual entry saves: back to where Try On or Order sent
 /// the person (R7), else the vault.
 void goAfterSave(BuildContext context, WidgetRef ref) {
+  // A designer measuring a client goes back to the client's page (R21).
+  if (ref.read(clientTargetProvider) != null) {
+    if (context.canPop()) context.pop();
+    return;
+  }
   final back = ref.read(captureReturnToProvider);
   if (back == null) {
     const VaultRoute().go(context);

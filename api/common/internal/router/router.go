@@ -158,6 +158,20 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
 		"POST /api/v1/media/appeals":                h.AskForReview,
 
+		// Client book (R21) and measurement shares (R5).
+		"GET /api/v1/designer/clients":                   h.Clients,
+		"POST /api/v1/designer/clients":                  h.CreateClient,
+		"GET /api/v1/designer/clients/{id}":              h.Client,
+		"PATCH /api/v1/designer/clients/{id}":            h.UpdateClient,
+		"DELETE /api/v1/designer/clients/{id}":           h.DeleteClient,
+		"POST /api/v1/designer/clients/{id}/sessions":    h.CreateClientSession,
+		"POST /api/v1/designer/clients/{id}/share":       h.RequestClientShare,
+		"DELETE /api/v1/designer/clients/{id}/share":     h.StopClientShare,
+		"GET /api/v1/me/measurement-shares":              h.MyShares,
+		"POST /api/v1/me/measurement-shares":             h.ShareWith,
+		"POST /api/v1/me/measurement-shares/{id}/accept": h.AcceptShare,
+		"DELETE /api/v1/me/measurement-shares/{id}":      h.RevokeShare,
+
 		// Try On (docs/api.md §2.12).
 		"GET /api/v1/posts/{id}/try-on":        h.TryOn,
 		"PUT /api/v1/posts/{id}/try-on":        h.SetTryOnGarment,
@@ -202,6 +216,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/designer/payout-account":          h.PayoutAccount,
 		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
 		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/connect": h.StartConnectOnboarding,
 		"GET /api/v1/designer/banks":                   h.PayoutBanks,
 		"GET /api/v1/designer/cueprise-store":          h.MyCuepriseStore,
 		"PUT /api/v1/designer/cueprise-store":          h.ConnectCuepriseStore,

@@ -26,7 +26,10 @@ export function CaptureFlow({
   initialHeightCm,
   onHeightChosen,
   onEnterManually,
+  clientName,
 }: {
+  /** A designer capturing for a client: the cards name the client. */
+  clientName?: string;
   stage: CaptureStage;
   onStageChange: (stage: CaptureStage) => void;
   capture: ReturnType<typeof useCapture>;
@@ -116,6 +119,7 @@ export function CaptureFlow({
   return (
     <>
       <UploadPhotosDialog
+        clientName={clientName}
         open={stage === "photos"}
         onOpenChange={(open) => (open ? undefined : close())}
         photos={shown}
@@ -126,6 +130,7 @@ export function CaptureFlow({
         onMeasure={() => onStageChange("height")}
       />
       <HeightStepDialog
+        who={clientName}
         open={stage === "height"}
         onBack={() => onStageChange("photos")}
         onOpenChange={(open) => (open ? undefined : close())}

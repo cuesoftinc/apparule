@@ -9,9 +9,10 @@
 import clsx from "clsx";
 import Image from "next/image";
 import { Ban, CircleAlert, Ellipsis } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { ChatMessage } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
+import { PhotoLightbox } from "./PhotoLightbox";
 import { Face } from "./parts";
 import { SharedLookCard } from "./SharedLookCard";
 
@@ -27,30 +28,133 @@ export interface ChatBubbleProps {
   reaction?: string;
   onActions: (entry: ChatEntry, anchor: DOMRect) => void;
   onRetry: (key: string) => void;
+  /** A tap on the quote scrolls the thread to the original. */
+  onJumpTo?: (messageId: string) => void;
 }
 
-function Body({ entry, replyTo }: { entry: ChatEntry; replyTo?: ChatMessage }) {
-  const { message, mine } = entry;
-  const quote = replyTo?.deleted ? null : (replyTo?.body ?? null);
+interface Quote {
+  id: string;
+  author: string | null;
+  text: string;
+  deleted: boolean;
+}
+
+/** The quote a reply carries: the server's copy, else the loaded original. */
+function quoteOf(message: ChatMessage, replyTo?: ChatMessage): Quote | null {
+  const q = message.reply_to;
+  if (q) {
+    return {
+      id: q.id,
+      author: q.sender?.display_name ?? null,
+      text: q.preview,
+      deleted: q.deleted,
+    };
+  }
+  if (!message.reply_to_id || !replyTo) return null;
+  return {
+    id: replyTo.id,
+    author: replyTo.sender?.display_name ?? null,
+    text: replyTo.body ?? (replyTo.kind === "image" ? "Photo" : ""),
+    deleted: replyTo.deleted,
+  };
+}
+
+function QuoteChip({
+  quote,
+  mine,
+  onJumpTo,
+}: {
+  quote: Quote;
+  mine: boolean;
+  onJumpTo?: (id: string) => void;
+}) {
   return (
-    <>
-      {quote ? (
-        <span
-          data-testid="reply-quote"
-          className={clsx(
-            "mb-1 block max-w-[232px] truncate border-l-2 pl-2 text-micro",
-            mine
-              ? "border-on-accent/60 text-on-accent/80"
-              : "border-accent text-text-2",
-          )}
-        >
-          {quote}
+    <button
+      type="button"
+      data-testid="reply-quote"
+      aria-label={`Go to the message you replied to: ${quote.deleted ? "Message deleted" : quote.text}`}
+      onClick={() => onJumpTo?.(quote.id)}
+      className={clsx(
+        "block max-w-[232px] rounded-card border-l-[3px] bg-raised px-2.5 py-1.5 text-left text-micro transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        "border-accent",
+        mine ? "self-end" : "self-start",
+      )}
+    >
+      {quote.author ? (
+        <span className="block truncate font-semibold text-text">
+          {quote.author}
         </span>
       ) : null}
-      <span className="block max-w-[232px] whitespace-pre-wrap break-words text-body">
-        {message.body}
+      <span className="block truncate text-text-2">
+        {quote.deleted ? "Message deleted" : quote.text}
       </span>
-    </>
+    </button>
+  );
+}
+
+function Body({ entry }: { entry: ChatEntry }) {
+  return (
+    <span className="block max-w-[232px] whitespace-pre-wrap break-words text-body">
+      {entry.message.body}
+    </span>
+  );
+}
+
+/** The photos of an image message: one wide, two side by side, a grid of up to four. */
+function PhotoGrid({
+  photos,
+  mine,
+  failed,
+  onOpen,
+}: {
+  photos: { id: string; url: string }[];
+  mine: boolean;
+  failed: boolean;
+  onOpen: (index: number) => void;
+}) {
+  const shown = photos.slice(0, 4);
+  const extra = photos.length - shown.length;
+  return (
+    <span
+      data-testid="photo-grid"
+      data-count={photos.length}
+      className={clsx(
+        "grid w-60 max-w-full gap-0.5 overflow-hidden",
+        shown.length === 1 ? "grid-cols-1" : "grid-cols-2",
+        mine ? SENT_SHAPE : RECEIVED_SHAPE,
+        failed && "outline outline-1 outline-error",
+      )}
+    >
+      {shown.map((photo, i) => (
+        <button
+          key={photo.id}
+          type="button"
+          aria-label={`Open photo ${i + 1} of ${photos.length}`}
+          onClick={() => onOpen(i)}
+          className={clsx(
+            "relative block cursor-pointer overflow-hidden bg-border",
+            shown.length === 1
+              ? "h-72"
+              : shown.length === 2
+                ? "h-44"
+                : "h-[119px]",
+            shown.length === 3 && i === 0 && "col-span-2 h-40",
+          )}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a signed or local preview at its own size */}
+          <img
+            src={photo.url}
+            alt=""
+            className="absolute inset-0 size-full object-cover"
+          />
+          {extra > 0 && i === shown.length - 1 ? (
+            <span className="absolute inset-0 grid place-items-center bg-scrim/50 font-display text-body-lg font-bold text-white">
+              +{extra}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </span>
   );
 }
 
@@ -60,11 +164,20 @@ export function ChatBubble({
   reaction,
   onActions,
   onRetry,
+  onJumpTo,
 }: ChatBubbleProps) {
   const { message, mine, state } = entry;
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holder = useRef<HTMLDivElement | null>(null);
   const side = mine ? "sent" : "received";
+  const [viewing, setViewing] = useState<number | null>(null);
+  const photos =
+    message.attachments && message.attachments.length > 0
+      ? message.attachments
+      : message.image_url
+        ? [{ id: `${message.id}-0`, url: message.image_url }]
+        : [];
+  const quote = message.deleted ? null : quoteOf(message, replyTo);
   const actionable = state !== "failed" && state !== "sending";
 
   const open = () => {
@@ -105,21 +218,33 @@ export function ChatBubble({
     );
   } else if (shared) {
     content = <SharedLookCard postId={shared.id} side={side} />;
-  } else if (message.kind === "image" && message.image_url) {
+  } else if (message.kind === "image" && photos.length > 0) {
     content = (
       <span
         className={clsx(
-          "relative block h-48 w-56 max-w-full overflow-hidden",
-          mine ? SENT_SHAPE : RECEIVED_SHAPE,
+          "flex flex-col gap-1",
+          mine ? "items-end" : "items-start",
+          state === "sending" && "opacity-70",
         )}
       >
-        <Image
-          src={message.image_url}
-          alt="Photo in the chat"
-          fill
-          sizes="224px"
-          className="object-cover"
+        <PhotoGrid
+          photos={photos}
+          mine={mine}
+          failed={state === "failed"}
+          onOpen={setViewing}
         />
+        {message.body ? (
+          <span
+            className={clsx(
+              "px-3.5 py-2.5",
+              mine
+                ? `${SENT_SHAPE} bg-accent text-on-accent`
+                : `${RECEIVED_SHAPE} bg-border text-text`,
+            )}
+          >
+            <Body entry={entry} />
+          </span>
+        ) : null}
       </span>
     );
   } else {
@@ -133,7 +258,7 @@ export function ChatBubble({
           state === "sending" && "opacity-70",
         )}
       >
-        <Body entry={entry} replyTo={replyTo} />
+        <Body entry={entry} />
       </span>
     );
   }
@@ -195,6 +320,9 @@ export function ChatBubble({
               ) : null}
             </>
           ) : null}
+          {quote ? (
+            <QuoteChip quote={quote} mine={mine} onJumpTo={onJumpTo} />
+          ) : null}
           {content}
         </div>
         {actionable ? (
@@ -232,6 +360,13 @@ export function ChatBubble({
             {state === "sending" ? "Sending…" : "Sent"}
           </span>
         )
+      ) : null}
+      {photos.length > 0 ? (
+        <PhotoLightbox
+          photos={photos}
+          index={viewing}
+          onClose={() => setViewing(null)}
+        />
       ) : null}
     </div>
   );

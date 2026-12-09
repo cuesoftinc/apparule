@@ -66,16 +66,16 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 
 // ownedObjects lists every stored file the account ($1) or its designer
 // profile ($2) owns, read before the rows that point at them go: capture
-// photos and exports of its vault, its posts' images, posters and Reel
+// photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
 // upload gate held for its appeal, and an avatar kept in the store.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT se.object_key FROM session_export se
 		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
 	UNION SELECT j.source_object_key FROM media_job j
@@ -145,6 +145,9 @@ var AnonymousDesigner = map[string]string{
 	"account_last4":     `NULL`,
 	"account_name":      `NULL`,
 	"payout_attempt_id": `NULL`,
+	"stripe_account_id": `NULL`,
+	"stripe_state":      `'none'`,
+	"stripe_due":        `'{}'`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.
@@ -307,6 +310,7 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 		name, sql string
 		args      []any
 	}{
+		{"message photos", `DELETE FROM message_attachment WHERE message_id IN (SELECT id FROM message WHERE sender_id = $1::uuid)`, []any{id}},
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		// Reports others made about it are marked before what they name goes; ScrubErasedReports

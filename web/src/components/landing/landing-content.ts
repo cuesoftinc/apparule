@@ -258,9 +258,8 @@ export interface Scene {
   description: string;
 }
 
-// The three scenes in the order a person meets the product: a garment from a
-// sketch, a body from two photos, a runway walk. Each shows its title and one
-// sentence.
+// The two scenes in the order a person meets the product: a garment from a
+// sketch, a body from two photos. Each shows its title and one sentence.
 export const SCENES: readonly Scene[] = [
   {
     id: "garment",
@@ -273,12 +272,6 @@ export const SCENES: readonly Scene[] = [
     title: "A Body Forming from 2 Photos",
     description:
       "Your front and side photos become a 3D body you can see from the front, side and back, with your measurements drawn on.",
-  },
-  {
-    id: "runway",
-    title: "A Runway Walk",
-    description:
-      "One model walks a look down the runway so you see how the cloth moves.",
   },
 ];
 

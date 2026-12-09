@@ -33,6 +33,9 @@ export interface ChatEntry {
 interface Pending {
   key: string;
   body: string;
+  /** The photos going with it; their previews show while it sends. */
+  files: File[];
+  previews: string[];
   reply_to_id: string | null;
   created_at: string;
   state: "sending" | "failed";
@@ -42,6 +45,12 @@ function refreshInbox() {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
   }
+}
+
+function previewOf(file: File): string {
+  return typeof URL.createObjectURL === "function"
+    ? URL.createObjectURL(file)
+    : "";
 }
 
 function newKey(): string {
@@ -133,15 +142,21 @@ export function useConversation(id: string, viewerId: string | null) {
   const submit = useCallback(
     async (entry: Pending): Promise<SendResult> => {
       try {
+        const photos = entry.files.length > 0;
+        const mediaIds = photos
+          ? await messagesRepo.uploadPhotos(id, entry.files)
+          : [];
         const sent = await messagesRepo.send(
           id,
           {
-            kind: "text",
-            body: entry.body,
+            kind: photos ? "image" : "text",
+            ...(entry.body ? { body: entry.body } : {}),
+            ...(photos ? { media_ids: mediaIds } : {}),
             ...(entry.reply_to_id ? { reply_to_id: entry.reply_to_id } : {}),
           },
           entry.key,
         );
+        entry.previews.forEach((url) => url && URL.revokeObjectURL(url));
         setPending((prev) => prev.filter((p) => p.key !== entry.key));
         setLatest((prev) =>
           prev.some((m) => m.id === sent.id) ? prev : [...prev, sent],
@@ -172,12 +187,19 @@ export function useConversation(id: string, viewerId: string | null) {
   );
 
   const send = useCallback(
-    (body: string, replyToId?: string | null): Promise<SendResult> => {
+    (
+      body: string,
+      replyToId?: string | null,
+      files: File[] = [],
+    ): Promise<SendResult> => {
       const text = body.trim();
-      if (!text) return Promise.resolve("failed" as const);
+      if (!text && files.length === 0)
+        return Promise.resolve("failed" as const);
       const entry: Pending = {
         key: newKey(),
         body: text,
+        files,
+        previews: files.map(previewOf),
         reply_to_id: replyToId ?? null,
         created_at: new Date().toISOString(),
         state: "sending",
@@ -209,6 +231,8 @@ export function useConversation(id: string, viewerId: string | null) {
               deleted: true,
               body: null,
               image_url: undefined,
+              attachments: undefined,
+              reply_to: undefined,
               shared_ref: undefined,
             }
           : m;
@@ -287,8 +311,17 @@ export function useConversation(id: string, viewerId: string | null) {
       message: {
         id: p.key,
         conversation_id: id,
-        kind: "text" as const,
-        body: p.body,
+        kind: p.files.length > 0 ? ("image" as const) : ("text" as const),
+        body: p.body || null,
+        ...(p.previews.length > 0 && p.previews[0]
+          ? {
+              image_url: p.previews[0],
+              attachments: p.previews.map((url, i) => ({
+                id: `${p.key}-${i}`,
+                url,
+              })),
+            }
+          : {}),
         reply_to_id: p.reply_to_id,
         created_at: p.created_at,
         deleted: false,

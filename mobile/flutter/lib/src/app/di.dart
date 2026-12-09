@@ -19,6 +19,9 @@ import 'package:apparule/src/features/auth/data/auth_repository_api.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/native_apple_sign_in.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository_api.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_api.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -208,6 +211,7 @@ List<Override> fakeRepositoryOverrides({
   AdsRepository? adsRepository,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
+  ClientBookRepository? clientBookRepository,
   ReferenceRepository? referenceRepository,
   ViewerPersona? viewerPersona,
   SignedInViewer? signedInViewer,
@@ -276,8 +280,18 @@ List<Override> fakeRepositoryOverrides({
     (ref) =>
         measurementRepository ??
         (apiMeasurements
-            ? MeasurementRepositoryApi(dio: ref.watch(apiClientProvider))
+            ? MeasurementRepositoryApi(
+                dio: ref.watch(apiClientProvider),
+                captureTarget: () => ref.read(clientTargetProvider)?.clientId,
+              )
             : MeasurementRepositoryFake()),
+  ),
+  clientBookRepositoryProvider.overrideWith(
+    (ref) =>
+        clientBookRepository ??
+        (apiMeasurements
+            ? ClientBookRepositoryApi(ref.watch(apiClientProvider))
+            : ClientBookRepositoryFake()),
   ),
   orderRepositoryProvider.overrideWith(
     (ref) =>

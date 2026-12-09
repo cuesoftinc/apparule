@@ -17,7 +17,7 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
 import 'package:material_ui/material_ui.dart';
 
 /// What the viewer chose in the message actions overlay.
-enum MessageAction { react, copy, report, delete }
+enum MessageAction { react, reply, copy, report, delete }
 
 /// The choice and, for a reaction, the emoji.
 class MessageActionResult {
@@ -132,6 +132,8 @@ Widget _overlayBubble(ChatThreadItem item, bool sent) => MessageBubble(
   avatarName: item.authorName,
   avatarImage: item.authorImage,
   reaction: item.reaction,
+  photos: item.photos,
+  quote: item.quote,
   deliveryLabels: const <MessageDelivery, String>{MessageDelivery.sent: 'Sent'},
 );
 
@@ -145,6 +147,12 @@ List<Widget> _messageMenuItems(
 }) {
   final l10n = context.l10n;
   return <Widget>[
+    MenuItem(
+      dense: true,
+      icon: AppIcons.comment,
+      label: l10n.chatActionReply,
+      onPressed: () => pop(const MessageActionResult(MessageAction.reply)),
+    ),
     if (canCopy)
       MenuItem(
         dense: true,

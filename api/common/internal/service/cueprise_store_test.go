@@ -3,10 +3,15 @@ package service_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -111,5 +116,68 @@ func TestShopReadsAreCachedPerStore(t *testing.T) {
 	}
 	if n := calls.Load(); n != 1 {
 		t.Fatalf("Cueprise was called %d times for 5 profile views, want 1", n)
+	}
+}
+
+// limitedGlue gives the service a real limiter on an in-memory Redis.
+func limitedGlue(t *testing.T) *glue {
+	t.Helper()
+	g := glueSetup(t)
+	mr := miniredis.RunT(t)
+	g.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
+	g.s.Cueprise = fakeCueprise{}
+	return g
+}
+
+func TestConnectingACuepriseStoreIsLimitedPerAccount(t *testing.T) {
+	g := limitedGlue(t)
+	ada, bea := g.maker(t, "adal"), g.maker(t, "beal")
+	body := map[string]any{"api_url": "https://api.limit.example.com"}
+	for i := 1; i <= 6; i++ {
+		if st, out := g.call(t, ada, "PUT", "/designer/cueprise-store", body); st != 200 {
+			t.Fatalf("connect %d of 6: %d %v", i, st, out)
+		}
+	}
+	st, out := g.call(t, ada, "PUT", "/designer/cueprise-store", body)
+	if st != 429 || errCode(out) != "rate_limited" {
+		t.Fatalf("the 7th connect in a minute: %d %v", st, out)
+	}
+	if st, out := g.call(t, bea, "PUT", "/designer/cueprise-store", map[string]any{"api_url": "https://api.other.example.com"}); st != 200 {
+		t.Fatalf("another designer shares the limit: %d %v", st, out)
+	}
+}
+
+func TestOneCuepriseStoreTakesTwentyConnectsAMinuteFromAnyone(t *testing.T) {
+	g := limitedGlue(t)
+	body := map[string]any{"api_url": "https://api.busy.example.com"}
+	for i := 1; i <= 21; i++ {
+		designer := g.maker(t, fmt.Sprintf("busy%02d", i))
+		st, out := g.call(t, designer, "PUT", "/designer/cueprise-store", body)
+		switch {
+		case i <= 20 && st != 200:
+			t.Fatalf("connect %d to one store: %d %v", i, st, out)
+		case i == 21 && st != 429:
+			t.Fatalf("the 21st connect to one store in a minute: %d %v", st, out)
+		}
+	}
+}
+
+func TestReadingShopsIsLimitedPerAccount(t *testing.T) {
+	g := limitedGlue(t)
+	ada, viewer, other := g.maker(t, "adar"), g.person(t, "viewerr"), g.person(t, "otherr")
+	if st, _ := g.call(t, ada, "PUT", "/designer/cueprise-store", map[string]any{"api_url": "https://api.reads.example.com"}); st != 200 {
+		t.Fatalf("connect: %d", st)
+	}
+	for i := 1; i <= 120; i++ {
+		if st, out := g.call(t, viewer, "GET", "/profiles/"+ada.Username+"/shop", nil); st != 200 {
+			t.Fatalf("read %d of 120: %d %v", i, st, out)
+		}
+	}
+	st, out := g.call(t, viewer, "GET", "/profiles/"+ada.Username+"/shop", nil)
+	if st != 429 || errCode(out) != "rate_limited" {
+		t.Fatalf("the 121st shop read in a minute: %d %v", st, out)
+	}
+	if st, _ := g.call(t, other, "GET", "/profiles/"+ada.Username+"/shop", nil); st != 200 {
+		t.Fatalf("another account shares the limit: %d", st)
 	}
 }

@@ -65,7 +65,6 @@ const PHONE_QUERY = "(width < 744px)";
 export const SCENE_WINDOWS: Record<SceneId, readonly [number, number]> = {
   garment: [0.19, 0.99],
   body: [0, 0.95],
-  runway: [0, 1],
 };
 
 /**

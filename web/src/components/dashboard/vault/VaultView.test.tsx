@@ -243,7 +243,7 @@ describe("VaultView page", () => {
     expect(await screen.findByText("Measurements copied")).toBeInTheDocument();
   });
 
-  it("Copy for Swaves copies the Swaves paste text with its unit and confirms", async () => {
+  it("Copy Measurements copies the paste text with its unit and confirms", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -256,7 +256,7 @@ describe("VaultView page", () => {
     expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);
     expect(text).not.toContain("Hip");
     expect(
-      await screen.findByText("Copied. Paste it into Swaves."),
+      await screen.findByText("Measurements copied."),
     ).toBeInTheDocument();
   });
 

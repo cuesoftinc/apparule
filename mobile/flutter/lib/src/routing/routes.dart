@@ -18,6 +18,9 @@ import 'package:apparule/src/features/auth/presentation/parent_consent_screen.da
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/clients/presentation/client_book_screen.dart';
+import 'package:apparule/src/features/clients/presentation/client_screen.dart';
+import 'package:apparule/src/features/clients/presentation/measurement_sharing_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
@@ -384,6 +387,42 @@ class EarningsRoute extends GoRouteData with $EarningsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const EarningsScreen();
+}
+
+/// The tailor's client book, opened from the Designer Studio (R21).
+@TypedGoRoute<ClientBookRoute>(
+  path: '/studio/clients',
+  routes: <TypedRoute<RouteData>>[TypedGoRoute<ClientRoute>(path: ':id')],
+)
+class ClientBookRoute extends GoRouteData with $ClientBookRoute {
+  const ClientBookRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const ClientBookScreen();
+}
+
+/// One client of the book, with their measurements, history and orders.
+class ClientRoute extends GoRouteData with $ClientRoute {
+  const ClientRoute({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      ClientScreen(clientId: id);
+}
+
+/// Measurement Sharing, a client's consent to the designers that read their
+/// measurements (R5).
+@TypedGoRoute<MeasurementSharingRoute>(path: '/settings/measurement-sharing')
+class MeasurementSharingRoute extends GoRouteData
+    with $MeasurementSharingRoute {
+  const MeasurementSharingRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const MeasurementSharingScreen();
 }
 
 /// C4 — post detail, full-screen over the shell; the app-link target for

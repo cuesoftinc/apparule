@@ -7,7 +7,8 @@ import 'package:dio/dio.dart';
 /// The real designer-money repository over the API:
 ///
 ///   `POST /designer-profile` · `GET /designer/earnings` ·
-///   `GET|POST /designer/payout-account` · `POST /designer/payout-account/resolve`
+///   `GET|POST /designer/payout-account` · `POST /designer/payout-account/resolve` ·
+///   `POST /designer/payout-account/connect`
 ///
 /// The viewer's designer state and names come from `GET /me`. Verification is
 /// asynchronous server-side (the account reads `pending` until commerce
@@ -107,6 +108,11 @@ class EarningsRepositoryApi implements EarningsRepository {
     return PayoutBanks(
       country: country.isEmpty ? null : country,
       available: json['available'] == true,
+      route: switch (json['route']) {
+        'stripe' => PayoutRoute.stripe,
+        'none' => PayoutRoute.none,
+        _ => PayoutRoute.paystack,
+      },
       banks: <BankOption>[
         for (final bank
             in (json['items'] as List<dynamic>? ?? <dynamic>[])
@@ -118,6 +124,36 @@ class EarningsRepositoryApi implements EarningsRepository {
             BankOption(code: code, name: name),
       ],
     );
+  }
+
+  @override
+  Future<ConnectStatus> connectStatus() async {
+    final json = (await _dio.get<Map<String, dynamic>>(_payoutPath)).data!;
+    final connect = json['connect'];
+    if (connect is! Map<String, dynamic>) {
+      return const ConnectStatus(state: ConnectState.none);
+    }
+    return ConnectStatus(
+      state: switch (connect['state']) {
+        'pending' => ConnectState.pending,
+        'needs_info' => ConnectState.needsInfo,
+        'active' => ConnectState.active,
+        _ => ConnectState.none,
+      },
+      due: <String>[
+        for (final item in connect['due'] as List<dynamic>? ?? <dynamic>[])
+          if (item is String) item,
+      ],
+    );
+  }
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    final json = (await _dio.post<Map<String, dynamic>>(
+      '$_payoutPath/connect',
+      data: <String, Object?>{},
+    )).data!;
+    return Uri.parse(json['url'] as String);
   }
 
   /// Polls the payout account until it leaves `pending` or carries a

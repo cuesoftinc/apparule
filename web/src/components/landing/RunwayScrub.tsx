@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import clsx from "clsx";
-import {
-  RUNWAY_SCENE_CLIP,
-  SCRUB_SMALL_PX,
-  scrubSrc,
-  type RunwayClip,
-} from "./runway-clips";
+import { SCRUB_SMALL_PX, scrubSrc, type RunwayClip } from "./runway-clips";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 
 /** The video's time moves this far (in frames' worth of seconds) before a new seek is asked for. */
@@ -26,15 +21,15 @@ const FOLLOW_S = 0.12;
  * `onFail` when the file cannot be played.
  */
 export function RunwayScrub({
-  clip = RUNWAY_SCENE_CLIP,
+  clip,
   track,
   stage,
   className,
   onFrame,
   onFail,
 }: {
-  /** The walk to scrub; the Runway Walk scene's by default. */
-  clip?: RunwayClip;
+  /** The walk to scrub. */
+  clip: RunwayClip;
   track: RefObject<HTMLElement | null>;
   stage: RefObject<HTMLElement | null>;
   className?: string;

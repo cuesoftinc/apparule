@@ -21,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -346,8 +347,10 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		}
 		msg["payment"] = pay
 	}
-	if to == "delivered" && o.RecipientCode != nil {
-		msg["payout_recipient"] = map[string]string{"recipient_code": *o.RecipientCode}
+	if to == "delivered" {
+		if rec := payoutRecipient(o); rec != nil {
+			msg["payout_recipient"] = rec
+		}
 	}
 	return repository.Enqueue(ctx, tx, kafka.EventOrdersTransition, o.ID, msg)
 }
@@ -442,7 +445,7 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 // configured when only one is. Empty means payments are not configured.
 func (s *Services) orderProvider(cur string) string {
 	paystack := s.Config.Paystack.PublicKey != ""
-	stripe := s.Config.Ads.Stripe.SecretKey != ""
+	stripe := s.Config.Ads.Stripe.Enabled()
 	switch {
 	case paystack && s.Config.Ads.PaystackTakes(cur):
 		return "paystack"
@@ -830,15 +833,24 @@ func (s *Services) PayoutAccount(ctx context.Context, p *Principal) (*model.Payo
 	if err != nil {
 		return nil, err
 	}
-	var out *model.PayoutAccount
+	var d *repository.DesignerRow
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
-		d, err := repository.DesignerByID(ctx, tx, designerID)
-		if err == nil {
-			out = &d.PayoutAccount
-		}
+		var err error
+		d, err = repository.DesignerByID(ctx, tx, designerID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	code, err := s.payoutCountryCode(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	if payroute.For(code) == payroute.Stripe {
+		s.refreshConnect(ctx, d)
+	}
+	out := withRoute(d, code)
+	return &out, nil
 }
 
 // ── Paystack webhooks (S-12) ────────────────────────────────────────────

@@ -330,6 +330,28 @@ type PayoutAccount struct {
 	// Set while pending or after a failed attempt (B8 resolution states).
 	AccountName *string `json:"account_name,omitempty"`
 	Reason      *string `json:"reason,omitempty"`
+	// Route is how this designer is paid, by the country of the profile:
+	// paystack (a bank account), stripe (a Connect account) or none.
+	Route string `json:"route,omitempty"`
+	// Country is the profile's country (ISO 3166 alpha-2), null when it names none.
+	Country *string `json:"country,omitempty"`
+	// Connect is the Stripe Connect status; null unless the route is stripe.
+	Connect *ConnectStatus `json:"connect,omitempty"`
+}
+
+// ConnectStatus is a designer's Stripe Connect Express account as Stripe last
+// reported it: none (not started), pending (onboarding not finished or
+// Stripe still checking), needs_info (Stripe asks for more) or active.
+type ConnectStatus struct {
+	State string `json:"state"`
+	// Due names what Stripe still needs, as Stripe names it; empty unless needs_info.
+	Due []string `json:"due"`
+}
+
+// ConnectLink is a one-time Stripe-hosted onboarding page.
+type ConnectLink struct {
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type DesignerProfile struct {
