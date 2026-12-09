@@ -94,3 +94,12 @@ def test_refit_writes_a_glb_with_the_new_body(tmp_path):
     post3d.refit(tmp_path / "c.npz", new, bf, "#112233", tmp_path / "o.glb")
     g = GLTF2().load_binary(str(tmp_path / "o.glb"))
     assert [m.name for m in g.meshes] == ["body", "garment"]
+
+
+def test_lift_off_skin_clears_a_cloth_that_sinks_into_the_body():
+    body, bf = tube(15)
+    cloth, cf = tube(14.5)
+    out = post3d.lift_off_skin(cloth, cf, body, bf, 0.5)
+    assert np.hypot(out[:, 0], out[:, 2]).min() > 15.3
+    far, _ = tube(20)
+    assert np.allclose(post3d.lift_off_skin(far, cf, body, bf, 0.5), far, atol=1e-6)

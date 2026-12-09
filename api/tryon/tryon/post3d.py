@@ -93,17 +93,23 @@ def transfer(
     w = 1.0 / np.maximum(d, 1.0) ** 2
     w /= w.sum(1, keepdims=True)
     out = garment_v + _smooth(np.einsum("nk,nkc->nc", w, (new_body_v - ref_body_v)[idx]), garment_f, 2)
-    bn = vertex_normals(new_body_v, new_body_f)
-    radial = new_body_v - new_body_v.mean(0)
+    return lift_off_skin(out, garment_f, new_body_v, new_body_f, gap_cm)
+
+
+def lift_off_skin(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, gap_cm: float = 0.5) -> np.ndarray:
+    """Cloth vertices closer than `gap_cm` to (or inside) the skin are lifted along the skin's normal by what is missing; the lift is smoothed."""
+    bn = vertex_normals(body_v, body_f)
+    radial = body_v - body_v.mean(0)
     radial[:, 1] = 0.0
     if np.einsum("nc,nc->n", bn, radial).mean() < 0:
         bn = -bn
-    tree = cKDTree(new_body_v)
+    tree = cKDTree(body_v)
+    out = cloth_v
     for _ in range(3):
         _, near = tree.query(out)
-        signed = np.einsum("nc,nc->n", out - new_body_v[near], bn[near])
+        signed = np.einsum("nc,nc->n", out - body_v[near], bn[near])
         lift = np.where(signed < gap_cm, gap_cm - signed, 0.0)
-        out = out + _smooth(bn[near] * lift[:, None], garment_f, 3)
+        out = out + _smooth(bn[near] * lift[:, None], cloth_f, 3)
     return out
 
 
@@ -202,6 +208,7 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
         reading = ad.read_design(images, job.get("wearer_hint"))
         cloth_v, cloth_f, ref_v = ad.drape(reading, job["job_id"])
         _, body_f = ad.body(reading["wearer"])
+        cloth_v = lift_off_skin(cloth_v, cloth_f, ref_v, body_f)
         out_dir.mkdir(parents=True, exist_ok=True)
         glb = out_dir / f"{job['job_id']}.glb"
         write_glb(glb, cloth_v, cloth_f, ref_v, body_f, reading["base_colour"], {"summary": reading.get("summary", "")})
