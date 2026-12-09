@@ -482,20 +482,18 @@ class TicketOrder {
 }
 
 /// What starting a purchase answers: the order and, for a priced tier, the
-/// provider's hosted page (always a test checkout).
+/// provider's hosted page (Paystack or Stripe).
 @immutable
 class TicketCheckout {
   const TicketCheckout({
     required this.order,
     this.provider = '',
-    this.testMode = true,
     this.url,
     this.tickets = const <Ticket>[],
   });
 
   final TicketOrder order;
   final String provider;
-  final bool testMode;
   final String? url;
 
   /// The tickets a free tier made at once; empty for a priced tier.

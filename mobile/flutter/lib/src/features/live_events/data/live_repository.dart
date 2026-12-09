@@ -124,7 +124,7 @@ abstract class EventRepository {
   /// What an event's tickets sold (the host only).
   Future<TicketSales> sales(String eventId);
 
-  /// Starts buying [quantity] tickets of [tierId]; test mode only. A free
+  /// Starts buying [quantity] tickets of [tierId]. A free
   /// tier answers an order already paid.
   Future<TicketCheckout> checkout(
     String eventId, {

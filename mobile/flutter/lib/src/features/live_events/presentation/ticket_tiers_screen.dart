@@ -84,12 +84,6 @@ class _TiersList extends ConsumerWidget {
         ),
       ),
       children: <Widget>[
-        AppBannerRow(
-          icon: AppIcons.alertCircle,
-          title: l10n.ticketTestMode,
-          message: l10n.ticketTestModeBody,
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
         Text(
           l10n.ticketSalesTitle,
           style: type.bodyStrong.copyWith(color: colors.textPrimary),

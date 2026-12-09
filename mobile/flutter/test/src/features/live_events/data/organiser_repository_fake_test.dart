@@ -154,7 +154,6 @@ void main() {
           quantity: 2,
         );
         expect(free.settled, isTrue);
-        expect(free.testMode, isTrue);
         expect(await repo.myTickets(), hasLength(2));
 
         final priced = await repo.checkout(

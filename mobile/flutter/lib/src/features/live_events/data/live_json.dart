@@ -223,7 +223,6 @@ TicketCheckout ticketCheckoutFromJson(Map<String, dynamic> json) {
   return TicketCheckout(
     order: ticketOrderFromJson(mapOf(json['order'])),
     provider: checkout['provider'] as String? ?? '',
-    testMode: checkout['test_mode'] as bool? ?? true,
     url: checkout['url'] as String?,
     tickets: <Ticket>[
       for (final ticket in listOf(json['tickets'])) ticketFromJson(ticket),

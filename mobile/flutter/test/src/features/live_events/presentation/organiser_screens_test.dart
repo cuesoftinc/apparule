@@ -218,8 +218,7 @@ void main() {
       expect(find.text('From £25'), findsOneWidget);
       await tester.tap(find.widgetWithText(Button, 'Get Tickets'));
       await tester.pumpAndSettle();
-      expect(find.text('Test mode'), findsOneWidget);
-      expect(find.textContaining('No real money is taken'), findsOneWidget);
+      expect(find.text('Test mode'), findsNothing);
       expect(find.text('General'), findsOneWidget);
       expect(find.text('Front Row'), findsOneWidget);
       expect(find.text('Total'), findsOneWidget);
@@ -337,7 +336,7 @@ void main() {
         events,
       );
       expect(find.text('Ticket Tiers'), findsOneWidget);
-      expect(find.text('Test mode'), findsOneWidget);
+      expect(find.text('Test mode'), findsNothing);
       expect(find.text('0 sold · £0 taken'), findsOneWidget);
       expect(find.text('General'), findsOneWidget);
       expect(find.textContaining('0 of 100 sold'), findsOneWidget);

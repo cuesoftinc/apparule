@@ -99,7 +99,6 @@ void main() {
         'order': _order('pending'),
         'checkout': {
           'provider': 'stripe',
-          'test_mode': true,
           'url': 'https://pay.example.com/c',
         },
         'tickets': [
@@ -108,6 +107,7 @@ void main() {
       });
       expect(checkout.settled, isFalse);
       expect(checkout.tickets.single.code, 'APP-9');
+      expect(checkout.provider, 'stripe');
       expect(checkout.url, 'https://pay.example.com/c');
       expect(checkout.order.tier?.name, 'General');
       final mine = myTicketFromJson({
@@ -162,7 +162,7 @@ void main() {
           expect(sent(), {'tier_id': 't1', 'quantity': 2});
           return jsonReply(201, {
             'order': _order('pending'),
-            'checkout': {'provider': 'stripe', 'test_mode': true, 'url': null},
+            'checkout': {'provider': 'paystack', 'url': null},
           });
         case 'POST /api/v1/ticket-orders/o1/verify-payment':
           expect(sent(), {'reference': 'ref-1'});
@@ -275,7 +275,7 @@ void main() {
 
     test('checkout then verify-payment answers the tickets', () async {
       final checkout = await repo.checkout('e1', tierId: 't1', quantity: 2);
-      expect(checkout.testMode, isTrue);
+      expect(checkout.provider, 'paystack');
       expect(checkout.url, isNull);
       final verified = await repo.verifyPayment(
         checkout.order.id,

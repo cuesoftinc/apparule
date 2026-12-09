@@ -135,11 +135,6 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        AppBannerRow(
-          icon: AppIcons.alertCircle,
-          title: l10n.ticketTestMode,
-          message: l10n.ticketTestModeBody,
-        ),
         if (_phase == _Phase.failed || _problem != null)
           AppBannerRow(
             tone: BannerTone.error,
