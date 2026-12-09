@@ -42,7 +42,7 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         drift = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), (24.0, 1.0), mode="wrap")
         drift /= drift.std()
         wander = 0.55 * clump[None, :] + 0.65 * fibre[None, :] + 0.5 * drift
-        alpha = smoothstep(-2.3, 0.2, wander) * 0.38 + 0.62
+        alpha = smoothstep(-2.3, 0.2, wander) * 0.12 + 0.88  # nearly solid: a see-through layer shows the darker one under it, offset, as a plaid
         band = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 14.0, axis=1, mode="wrap")[0]
         band /= band.std()
         tone = 0.62 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.12 * band[None, :])
