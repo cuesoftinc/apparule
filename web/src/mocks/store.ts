@@ -35,7 +35,7 @@ import type {
   ThreadMessage,
   UserSummary,
 } from "@/models";
-import { PARENT_CONSENT_NOTICES, canTransition } from "@/models";
+import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
 import { currencyExponent } from "@/lib/format";
@@ -53,6 +53,7 @@ import {
   nextEvent,
   quoteRates,
   validateAddress,
+  declaredTotal,
   validateCustoms,
   validateParcel,
 } from "./shipping";
@@ -2333,7 +2334,7 @@ export class MockStore {
       const estimate = defaultParcel(
         order.shipping.parcel.garment_type,
       ).weight_g;
-      const paid = order.shipping.selected.amount_cents;
+      const paid = rateTotal(order.shipping.selected);
       order.shipping.label_cents = Math.round(
         (paid * Math.max(order.shipping.parcel.weight_g, estimate)) / estimate,
       );
@@ -2363,6 +2364,7 @@ export class MockStore {
     }
     // Once shipping was quoted the shopper pays the quote plus the chosen rate.
     let shippingCents = 0;
+    let insuranceCents = 0;
     if (order.shipping) {
       const rate = order.shipping.selected;
       if (!rate) {
@@ -2379,7 +2381,8 @@ export class MockStore {
           409,
         );
       }
-      shippingCents = rate.amount_cents;
+      shippingCents = rateTotal(rate);
+      insuranceCents = rate.insurance_cents;
     }
     this.transition(order, "paid", "customer");
     // charge.success lands directly in held (Paystack capture model)
@@ -2393,6 +2396,7 @@ export class MockStore {
       // 10% of the goods (A-1): shipping pays the carrier
       platform_fee_cents: Math.round(order.quote_cents * 0.1),
       shipping_cents: shippingCents,
+      insurance_cents: insuranceCents,
     };
     return this.shippingView(order, customerUsername);
   }
@@ -2476,21 +2480,28 @@ export class MockStore {
     const international = from.country !== to.country;
     const garment = guessGarment(order.post.caption);
     const parcel = order.shipping?.parcel ?? defaultParcel(garment);
+    const customsFor = international
+      ? order.shipping?.customs.length
+        ? order.shipping.customs
+        : defaultCustoms(
+            order.post.caption,
+            garment,
+            order.fabric ?? "",
+            from.country,
+            order.quote_cents,
+          )
+      : [];
+    // Every parcel is insured at its declared value, never above the order's price (R58).
+    const declared = declaredTotal(customsFor);
+    const insured =
+      international && declared !== null && declared < order.quote_cents
+        ? declared
+        : order.quote_cents;
     order.shipping = {
       ship_from: from,
       ship_to: to,
       parcel,
-      customs: international
-        ? order.shipping?.customs.length
-          ? order.shipping.customs
-          : defaultCustoms(
-              order.post.caption,
-              garment,
-              order.fabric ?? "",
-              from.country,
-              order.quote_cents,
-            )
-        : [],
+      customs: customsFor,
       international,
       currency: order.currency,
       rates: quoteRates(
@@ -2499,6 +2510,7 @@ export class MockStore {
         parcel,
         order.currency,
         new Date(),
+        insured,
       ),
       selected: null,
       ...(() => {
@@ -2597,6 +2609,15 @@ export class MockStore {
     return { items, totals };
   }
 
+  /** What a quote was priced for changed: the rates and the shopper's choice are dropped so they are quoted again. */
+  private requote(order: CommissionRequest): void {
+    if (order.status === "quoted" && order.shipping) {
+      order.shipping.rates = [];
+      order.shipping.selected = null;
+      order.shipping.status = "quoted";
+    }
+  }
+
   /** The designer corrects the parcel estimate. */
   setShippingParcel(
     orderId: string,
@@ -2615,6 +2636,7 @@ export class MockStore {
         409,
       );
     }
+    this.requote(order);
     order.shipping.parcel = deepClone(parcel);
     return this.shippingView(order, designerUsername);
   }
@@ -2626,7 +2648,7 @@ export class MockStore {
     items: CustomsItem[],
   ): CommissionRequest {
     const order = this.orderAsDesigner(orderId, designerUsername);
-    const checked = validateCustoms(items);
+    const checked = validateCustoms(items, order.quote_cents ?? 0);
     if (checked.errors.length) {
       throw addressError(
         "The customs declaration needs fixing",
@@ -2641,6 +2663,7 @@ export class MockStore {
         409,
       );
     }
+    this.requote(order);
     order.shipping.customs = checked.items;
     return this.shippingView(order, designerUsername);
   }

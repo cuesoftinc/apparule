@@ -1,7 +1,7 @@
 // Order copy and rules the Orders panes share (Figma Web 06): filters, the
 // status banner per state and role, the actions per state and role, and the
 // timeline labels.
-import type { CommissionRequest, OrderStatus } from "@/models";
+import { rateTotal, type CommissionRequest, type OrderStatus } from "@/models";
 import { formatMoney } from "@/lib/format";
 
 export type OrdersRole = "customer" | "designer";
@@ -220,7 +220,7 @@ export function actionsFor(
       case "quoted": {
         const price =
           order.quote_cents !== null
-            ? ` ${formatMoney(order.quote_cents + (order.shipping?.selected?.amount_cents ?? 0), order.currency)}`
+            ? ` ${formatMoney(order.quote_cents + (order.shipping?.selected ? rateTotal(order.shipping.selected) : 0), order.currency)}`
             : "";
         return [
           { key: "pay", label: `Pay${price}`, primary: true },

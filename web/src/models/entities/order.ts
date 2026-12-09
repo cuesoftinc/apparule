@@ -103,8 +103,10 @@ export interface Payment {
   amount_cents: number;
   /** 10% of quote (A-1, ratified). */
   platform_fee_cents: number;
-  /** The part of amount_cents that paid shipping; fee and payout leave it out. */
+  /** The part of amount_cents that paid shipping and its insurance; fee and payout leave it out. */
   shipping_cents?: number;
+  /** The insurance inside shipping_cents (R58). */
+  insurance_cents?: number;
 }
 
 /** A pickup or drop-off address as the carrier reads it (R48). */
@@ -170,7 +172,11 @@ export interface ShippingRate {
   id: string;
   carrier: string;
   service: string;
+  /** The carrier's rate exactly: no margin is added (R57). */
   amount_cents: number;
+  /** The carrier's price to insure the parcel at insured_cents (R58). */
+  insurance_cents: number;
+  insured_cents: number;
   currency: string;
   eta_min_days: number;
   eta_max_days: number;
@@ -263,3 +269,8 @@ export interface CommissionRequest {
   shipping?: Shipment | null;
   created_at: string;
 }
+
+/** What a shopper pays the carrier for a rate: transport and insurance. */
+export const rateTotal = (
+  rate: Pick<ShippingRate, "amount_cents" | "insurance_cents">,
+) => rate.amount_cents + rate.insurance_cents;

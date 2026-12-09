@@ -12,6 +12,8 @@ const rates = [
     carrier: "mock",
     service: "Express",
     amount_cents: 12_000,
+    insurance_cents: 600,
+    insured_cents: 40_000,
     currency: "NGN",
     eta_min_days: 1,
     eta_max_days: 4,
@@ -23,6 +25,8 @@ const rates = [
     carrier: "mock",
     service: "Standard",
     amount_cents: 8_000,
+    insurance_cents: 600,
+    insured_cents: 40_000,
     currency: "NGN",
     eta_min_days: 3,
     eta_max_days: 7,
@@ -108,6 +112,9 @@ describe("ShippingSection", () => {
     );
     const total = await screen.findByTestId("shipping-total");
     expect(total).toHaveTextContent("Total");
+    expect(screen.getByTestId("shipping-insured")).toHaveTextContent(
+      "Insured at",
+    );
     expect(screen.getByRole("radio", { name: /Standard/ })).toHaveAttribute(
       "aria-checked",
       "true",

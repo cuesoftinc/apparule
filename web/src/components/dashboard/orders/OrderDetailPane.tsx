@@ -8,7 +8,7 @@
 import { OrderCurrencyNote } from "./OrderCurrencyNote";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CommissionRequest, OrderStatus } from "@/models";
+import { rateTotal, type CommissionRequest, type OrderStatus } from "@/models";
 import { useOrder } from "@/controllers/use-orders";
 import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
@@ -201,7 +201,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
           cents={
             (order.quote_cents ?? order.budget_cents)! +
             (role === "customer" && order.status === "quoted"
-              ? (order.shipping?.selected?.amount_cents ?? 0)
+              ? order.shipping?.selected
+                ? rateTotal(order.shipping.selected)
+                : 0
               : 0)
           }
           currency={order.currency}

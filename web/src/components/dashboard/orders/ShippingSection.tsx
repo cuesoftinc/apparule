@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
-import type { CommissionRequest } from "@/models";
+import { rateTotal, type CommissionRequest } from "@/models";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
@@ -67,7 +67,9 @@ export function ShippingSection({
   /** The deployment has no carrier: pay without shipping. */
   onOff: () => void;
 }) {
-  const [asking, setAsking] = useState(!order.shipping);
+  const [asking, setAsking] = useState(
+    !order.shipping || order.shipping.rates.length === 0,
+  );
   const [problem, setProblem] = useState<Problem | null>(null);
   const [editing, setEditing] = useState(false);
   const [busyRate, setBusyRate] = useState<string | null>(null);
@@ -105,7 +107,9 @@ export function ShippingSection({
   };
 
   useEffect(() => {
-    if (asked.current || order.shipping) return;
+    if (asked.current || (order.shipping && order.shipping.rates.length > 0)) {
+      return;
+    }
     asked.current = true;
     ask();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,6 +208,10 @@ export function ShippingSection({
                       {rate.eta_min_days}–{rate.eta_max_days} days ·{" "}
                       {rate.carrier}
                     </span>
+                    <span className="text-caption text-text-2">
+                      Insured · +
+                      {formatMoney(rate.insurance_cents, rate.currency)}
+                    </span>
                   </span>
                   <span className="tnum text-body font-semibold text-text">
                     {formatMoney(rate.amount_cents, rate.currency)}
@@ -232,10 +240,22 @@ export function ShippingSection({
                   {formatMoney(selected.amount_cents, selected.currency)}
                 </dd>
               </div>
+              <div
+                className="flex justify-between text-text-2"
+                data-testid="shipping-insured"
+              >
+                <dt>
+                  Insured at{" "}
+                  {formatMoney(selected.insured_cents, selected.currency)}
+                </dt>
+                <dd className="tnum">
+                  {formatMoney(selected.insurance_cents, selected.currency)}
+                </dd>
+              </div>
               <div className="flex justify-between font-semibold text-text">
                 <dt>Total</dt>
                 <dd className="tnum">
-                  {formatMoney(goods + selected.amount_cents, order.currency)}
+                  {formatMoney(goods + rateTotal(selected), order.currency)}
                 </dd>
               </div>
             </dl>

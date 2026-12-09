@@ -222,6 +222,7 @@ export function quoteRates(
   parcel: ShippingParcel,
   currency: string,
   now: Date,
+  insuredCents: number,
 ): ShippingRate[] {
   let cls = "international";
   let lo = 3;
@@ -242,6 +243,9 @@ export function quoteRates(
     carrier: "mock",
     service,
     amount_cents: Math.round(usd * factor * mult),
+    // The mock carrier insures at 1.5 % of the declared value, as the API's fake does.
+    insurance_cents: Math.floor((insuredCents * 15) / 1000),
+    insured_cents: insuredCents,
     currency,
     eta_min_days: a,
     eta_max_days: b,
@@ -318,15 +322,24 @@ export function normalizeHs(code: string): string | null {
   return /^\d{6}(\d{2}|\d{4})?$/.test(c) ? c : null;
 }
 
-export function validateCustoms(items: CustomsItem[]): {
+export function validateCustoms(
+  items: CustomsItem[],
+  maxTotalCents: number,
+): {
   items: CustomsItem[];
   errors: FieldError[];
 } {
   const errors: FieldError[] = [];
-  if (items.length === 0) {
+  if (items.length === 0 || items.length > 20) {
     return {
       items,
-      errors: [{ field: "customs", message: "At least one item" }],
+      errors: [
+        {
+          field: "customs",
+          message:
+            items.length === 0 ? "At least one item" : "At most 20 lines",
+        },
+      ],
     };
   }
   const out = items.map((it, i) => {
@@ -345,10 +358,14 @@ export function validateCustoms(items: CustomsItem[]): {
       });
     if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99)
       errors.push({ field: f("quantity"), message: "Between 1 and 99" });
-    if (!Number.isInteger(it.declared_cents) || it.declared_cents <= 0)
+    if (
+      !Number.isInteger(it.declared_cents) ||
+      it.declared_cents <= 0 ||
+      it.declared_cents > MAX_DECLARED_CENTS
+    )
       errors.push({
         field: f("declared_cents"),
-        message: "Declared value must be above zero",
+        message: "Declared value must be above zero and a realistic price",
       });
     if (!/^[A-Z]{2}$/.test(it.origin_country))
       errors.push({
@@ -357,5 +374,31 @@ export function validateCustoms(items: CustomsItem[]): {
       });
     return { ...it, hs_code: hs ?? it.hs_code, description: d };
   });
+  // The total is never more than the price of the order: a parcel is not
+  // declared, or insured, for more than it was bought for.
+  if (errors.length === 0) {
+    const total = declaredTotal(out);
+    if (total === null || total > maxTotalCents) {
+      errors.push({
+        field: "customs",
+        message: "The declared total can't be more than the price of the order",
+      });
+    }
+  }
   return { items: out, errors };
+}
+
+/** The most one piece may be declared at, in minor units (the API's cap). */
+export const MAX_DECLARED_CENTS = 100_000_000_000;
+
+/** Declared value of every line, quantity included; null if it does not fit safely. */
+export function declaredTotal(items: CustomsItem[]): number | null {
+  let total = 0;
+  for (const it of items) {
+    const line = it.declared_cents * it.quantity;
+    if (!Number.isSafeInteger(line) || line < 0) return null;
+    total += line;
+    if (!Number.isSafeInteger(total)) return null;
+  }
+  return total;
 }

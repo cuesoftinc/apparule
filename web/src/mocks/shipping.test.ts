@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { resetStore } from "./store";
 import type { MockStore } from "./store";
 import {
+  declaredTotal,
   defaultParcel,
   duties,
   guessGarment,
   hsCode,
+  MAX_DECLARED_CENTS,
   quoteRates,
   validateAddress,
+  validateCustoms,
 } from "./shipping";
 
 const lagos = {
@@ -65,14 +68,15 @@ describe("customs and duties", () => {
   it("prices by route, weight and currency", () => {
     const now = new Date("2026-12-09T10:00:00Z");
     const parcel = defaultParcel("dress");
-    const dom = quoteRates("NG", "NG", parcel, "USD", now)[1]!;
-    const intl = quoteRates("NG", "US", parcel, "USD", now)[1]!;
+    const dom = quoteRates("NG", "NG", parcel, "USD", now, 70_000)[1]!;
+    const intl = quoteRates("NG", "US", parcel, "USD", now, 70_000)[1]!;
     const heavy = quoteRates(
       "NG",
       "US",
       { ...parcel, weight_g: 6000 },
       "USD",
       now,
+      70_000,
     )[1]!;
     const ngn = quoteRates(
       "NG",
@@ -80,6 +84,7 @@ describe("customs and duties", () => {
       { ...parcel, weight_g: 6000 },
       "NGN",
       now,
+      70_000,
     )[1]!;
     expect(dom.amount_cents).toBeLessThan(intl.amount_cents);
     expect(heavy.amount_cents).toBeGreaterThan(intl.amount_cents);
@@ -130,9 +135,17 @@ describe("an order from quote to delivered in the mock", () => {
     store.selectShipping(id, "kiki.adeyemi", rate.id);
     const paid = store.pay(id, "kiki.adeyemi");
     expect(paid.payment!.amount_cents).toBe(
-      quoted.quote_cents! + rate.amount_cents,
+      quoted.quote_cents! + rate.amount_cents + rate.insurance_cents,
     );
-    expect(paid.payment!.shipping_cents).toBe(rate.amount_cents);
+    expect(paid.payment!.shipping_cents).toBe(
+      rate.amount_cents + rate.insurance_cents,
+    );
+    // Insured at the declared value (the quote here), at the carrier's price, nothing added (R57, R58).
+    expect(rate.insured_cents).toBe(quoted.quote_cents);
+    expect(rate.insurance_cents).toBe(
+      Math.floor((quoted.quote_cents! * 15) / 1000),
+    );
+    expect(paid.payment!.insurance_cents).toBe(rate.insurance_cents);
     expect(paid.payment!.platform_fee_cents).toBe(
       Math.round(quoted.quote_cents! * 0.1),
     );
@@ -236,7 +249,7 @@ describe("the designer corrects the parcel and the customs lines", () => {
       hs_code: "6204.42",
       origin_country: "NG",
       quantity: 1,
-      declared_cents: 5_000_000,
+      declared_cents: 3_000_000,
     };
     const saved = store.setShippingCustoms("req-apr-1033", "amara.designs", [
       line,
@@ -310,5 +323,85 @@ describe("staff reporting of label cost against shipping paid", () => {
     expect(
       store.orderFor(id, "kiki.adeyemi").shipping!.label_cents,
     ).toBeUndefined();
+  });
+});
+
+describe("the declared value is never more than the order is worth", () => {
+  const line = {
+    description: "Cotton dress",
+    hs_code: "620442",
+    origin_country: "NG",
+    quantity: 1,
+    declared_cents: 1000,
+  };
+
+  it("refuses a declaration above the price, absurd values and too many lines", () => {
+    const fields = (items: (typeof line)[], max = 5000) =>
+      validateCustoms(items, max).errors.map((e) => e.field);
+    expect(fields([{ ...line, declared_cents: 5000 }])).toEqual([]);
+    expect(fields([{ ...line, declared_cents: 3000, quantity: 2 }])).toEqual([
+      "customs",
+    ]);
+    expect(
+      fields(
+        [{ ...line, declared_cents: MAX_DECLARED_CENTS + 1 }],
+        Number.MAX_SAFE_INTEGER,
+      ),
+    ).toEqual(["customs[0].declared_cents"]);
+    expect(
+      fields(
+        Array.from({ length: 21 }, () => line),
+        Number.MAX_SAFE_INTEGER,
+      ),
+    ).toEqual(["customs"]);
+    expect(fields([{ ...line, declared_cents: 1000 }], 0)).toEqual(["customs"]);
+  });
+
+  it("sums without overflowing", () => {
+    expect(
+      declaredTotal([{ ...line, declared_cents: 100, quantity: 3 }, line]),
+    ).toBe(1300);
+    expect(
+      declaredTotal([
+        { ...line, declared_cents: Number.MAX_SAFE_INTEGER, quantity: 99 },
+      ]),
+    ).toBeNull();
+    expect(
+      declaredTotal([
+        { ...line, declared_cents: Number.MAX_SAFE_INTEGER - 5 },
+        { ...line, declared_cents: 10 },
+      ]),
+    ).toBeNull();
+  });
+
+  it("insures at the declared value and re-quotes when the designer changes it", () => {
+    const store = resetStore();
+    const id = "req-apr-1033";
+    store.setShipFrom("amara.designs", lagos);
+    store.updateDelivery(id, "kiki.adeyemi", {
+      recipient_name: "Kiki",
+      phone: "+14155550100",
+      line1: "1 Market St",
+      city: "San Francisco",
+      state: "CA",
+      postal_code: "94107",
+      country: "US",
+    });
+    const q = store.quoteShipping(id, "kiki.adeyemi");
+    store.selectShipping(id, "kiki.adeyemi", q.shipping!.rates[1]!.id);
+    const price = q.quote_cents!;
+    expect(() =>
+      store.setShippingCustoms(id, "amara.designs", [
+        { ...line, declared_cents: price + 1 },
+      ]),
+    ).toThrow(expect.objectContaining({ code: "customs_invalid" }));
+    const lowered = store.setShippingCustoms(id, "amara.designs", [
+      { ...line, declared_cents: 1_000_000 },
+    ]);
+    expect(lowered.shipping!.rates).toEqual([]);
+    expect(lowered.shipping!.selected).toBeNull();
+    const again = store.quoteShipping(id, "kiki.adeyemi");
+    expect(again.shipping!.rates[1]!.insured_cents).toBe(1_000_000);
+    expect(again.shipping!.rates[1]!.insurance_cents).toBe(15_000);
   });
 });

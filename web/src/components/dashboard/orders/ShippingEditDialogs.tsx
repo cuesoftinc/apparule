@@ -324,7 +324,7 @@ export function CustomsDialog({
               </LineField>
               <LineField
                 label={`Declared value (${currency})`}
-                helper="What the pieces are worth in total. It starts at the price you quoted."
+                helper="What the pieces are worth in total. It starts at the price you quoted and can’t be more than the price of the order; the parcel is insured at this value."
                 error={errors[key("declared_cents")]}
               >
                 {({ id, describedBy }) => (
