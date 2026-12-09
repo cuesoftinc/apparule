@@ -236,6 +236,7 @@ Settled where the contract was silent: [social-contract.md](social-contract.md) 
 | `POST /live/{id}/join` | counts the viewer once and answers `{playback {manifest_url}}`; any signed-in account may watch, a blocked one gets `404 not_found` |
 | `GET /live/{id}/comments?after=&limit` · `POST /live/{id}/comments` | `{body ≤ 200}`; slow mode default 3 s a person; `429 rate_limited` |
 | `POST /live/{id}/pin` · `POST /live/{id}/slow-mode` | host: `{comment_id}`; `{seconds: 0..30}` |
+| `GET /events?mine=1&cursor` | the caller's own events (`mine=true` also works): those they host as organiser or designer, or made as staff, in every status (draft, published, cancelled, past), latest start first; one hidden by moderation shows to staff only; the same page shape |
 | `GET /events?from&to&fashion_week&city&q&cursor` | published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (§2.3); its page still opens by link |
 | `POST /events` | host or staff: `{kind, title, description, starts_at, ends_at, timezone, venue?, online, fashion_week?, cover_media_id?}` → `201` draft; `PATCH /events/{id}` (`status: published \| cancelled` included); `DELETE /events/{id}` while a draft (`409 event_not_draft` after); `422 event_in_past`; `venue` is refused for a minor (D72) |
 | `GET /events/{id}` · `GET /events/{id}.ics` | the page (counts, the caller's RSVP, the stream if any); a calendar file. A draft is `404` to everyone but its host |

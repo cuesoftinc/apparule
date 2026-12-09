@@ -931,9 +931,9 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
+      summary: "Published events (or, with mine=1, the caller's own in every status), soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
-      parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      parameters: [{"name": "mine", "in": "query", "description": "1 or true: the caller's own events in every status, latest start first; hidden by moderation only for staff", "schema": {"type": "string", "enum": ["1", "true"]}}, {"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
         "200": {"description": "Events page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventPage"}}}}
     post:

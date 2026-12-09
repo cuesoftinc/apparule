@@ -125,6 +125,17 @@ func EventList(ctx context.Context, tx pgx.Tx, viewerID string, now time.Time, f
 	return collect(rows, scanEvent)
 }
 
+// EventsMine lists the events the viewer hosts or made, in every status, latest start first; hidden ones only for staff.
+func EventsMine(ctx context.Context, tx pgx.Tx, viewerID string, staff bool, offset, limit int) ([]model.Event, error) {
+	rows, err := tx.Query(ctx, `SELECT `+eventCols+eventFrom+` WHERE (coalesce(d.account_id, e.organiser_id) = $1
+			OR (coalesce(d.account_id, e.organiser_id) IS NULL AND e.created_by = $1)) AND (NOT e.hidden_by_moderation OR $2)
+		ORDER BY e.starts_at DESC, e.id OFFSET $3 LIMIT $4`, viewerID, staff, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, scanEvent)
+}
+
 // EventsOfWeek is a fashion week's published events, soonest first.
 func EventsOfWeek(ctx context.Context, tx pgx.Tx, viewerID, weekID string) ([]model.Event, error) {
 	rows, err := tx.Query(ctx, `SELECT `+eventCols+eventFrom+` WHERE`+eventListed+` AND e.fashion_week_id = $2 ORDER BY e.starts_at, e.id`,

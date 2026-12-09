@@ -70,7 +70,7 @@ func decodeEvent(w http.ResponseWriter, r *http.Request) (service.EventInput, bo
 
 func (h *Handlers) Events(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	query := service.EventQuery{FashionWeek: q.Get("fashion_week"), City: q.Get("city"), Q: q.Get("q")}
+	query := service.EventQuery{FashionWeek: q.Get("fashion_week"), City: q.Get("city"), Q: q.Get("q"), Mine: q.Get("mine") == "1" || q.Get("mine") == "true"}
 	for key, dst := range map[string]**time.Time{"from": &query.From, "to": &query.To} {
 		if v := q.Get(key); v != "" {
 			t, err := time.Parse(time.RFC3339, v)

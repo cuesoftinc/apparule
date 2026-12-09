@@ -170,11 +170,19 @@ type EventQuery struct {
 	FashionWeek string
 	City        string
 	Q           string
+	// Mine lists the caller's own events in every status.
+	Mine bool
 }
 
 func (s *Services) Events(ctx context.Context, p *Principal, q EventQuery, pg Paging) (any, error) {
 	var list []model.Event
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		if q.Mine {
+			if list, err = repository.EventsMine(ctx, tx, p.AccountID, p.IsStaff, pg.Offset, pg.Limit+1); err != nil {
+				return err
+			}
+			return decorateList(ctx, s, tx, p, list)
+		}
 		list, err = repository.EventList(ctx, tx, p.AccountID, s.Now(), repository.EventFilter{From: q.From, To: q.To,
 			FashionWeek: strings.TrimSpace(q.FashionWeek), City: strings.TrimSpace(q.City), Q: strings.TrimSpace(q.Q)}, pg.Offset, pg.Limit+1)
 		if err != nil {

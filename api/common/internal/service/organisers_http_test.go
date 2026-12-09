@@ -538,3 +538,64 @@ func TestEventInvitesAndLineup(t *testing.T) {
 		t.Fatalf("accept for a cancelled event: %d %s", r.Status, r.Body)
 	}
 }
+
+func TestEventsMineListsEveryStatusOfTheCallersEvents(t *testing.T) {
+	e := socialSetup(t)
+	start := e.clock.now().Add(72 * time.Hour)
+	org := e.organiser(t, "mineorg", true)
+	des := e.designer(t, "minedes", true)
+	other := e.organiser(t, "otherorg", true)
+	staff := e.shopper(t, "minestaff")
+	e.makeStaff(t, staff)
+
+	draft := e.newEvent(t, org, start, map[string]any{"title": "Draft night"})
+	pub := e.publishedEvent(t, org, start.Add(24*time.Hour), map[string]any{"title": "Published night"})
+	cancelled := e.publishedEvent(t, org, start.Add(48*time.Hour), map[string]any{"title": "Cancelled night"})
+	e.call(t, org, "PATCH", "/events/"+cancelled, map[string]any{"status": "cancelled"})
+	past := e.publishedEvent(t, org, start.Add(72*time.Hour), map[string]any{"title": "Past night"})
+	e.exec(t, `UPDATE event SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' WHERE id = $1`, past)
+	hidden := e.publishedEvent(t, org, start.Add(96*time.Hour), map[string]any{"title": "Hidden night"})
+	e.exec(t, `UPDATE event SET hidden_by_moderation = true WHERE id = $1`, hidden)
+	theirs := e.publishedEvent(t, other, start, map[string]any{"title": "Someone else's"})
+	desEvent := e.newEvent(t, des, start, map[string]any{"title": "Designer draft"})
+	staffEvent := e.newEvent(t, staff, start, map[string]any{"title": "Staff draft"})
+
+	ids := func(r reply) []string {
+		var out []string
+		for _, m := range list(t, r) {
+			out = append(out, m["id"].(string))
+		}
+		return out
+	}
+	if r := e.call(t, nil, "GET", "/events?mine=1", nil); r.Status != 401 {
+		t.Fatalf("signed out: %d", r.Status)
+	}
+	got := ids(e.call(t, org, "GET", "/events?mine=1", nil))
+	want := []string{cancelled, pub, draft, past}
+	if len(got) != 4 || got[0] != cancelled || got[1] != pub || got[2] != draft || got[3] != past {
+		t.Fatalf("organiser's own events, latest start first (want %v): %v", want, got)
+	}
+	if g := ids(e.call(t, org, "GET", "/events?mine=true", nil)); len(g) != 4 {
+		t.Fatalf("mine=true: %v", g)
+	}
+	if g := ids(e.call(t, des, "GET", "/events?mine=1", nil)); len(g) != 1 || g[0] != desEvent {
+		t.Fatalf("designer host: %v", g)
+	}
+	if g := ids(e.call(t, other, "GET", "/events?mine=1", nil)); len(g) != 1 || g[0] != theirs {
+		t.Fatalf("another organiser: %v", g)
+	}
+	if g := ids(e.call(t, staff, "GET", "/events?mine=1", nil)); len(g) != 1 || g[0] != staffEvent {
+		t.Fatalf("staff's own: %v", g)
+	}
+	if g := ids(e.call(t, e.shopper(t, "nobody"), "GET", "/events?mine=1", nil)); len(g) != 0 {
+		t.Fatalf("a plain account owns nothing: %v", g)
+	}
+	// Hidden events show to staff who made them only.
+	e.exec(t, `UPDATE event SET hidden_by_moderation = true WHERE id = $1`, staffEvent)
+	if g := ids(e.call(t, staff, "GET", "/events?mine=1", nil)); len(g) != 1 {
+		t.Fatalf("staff see their hidden event: %v", g)
+	}
+	if page := e.call(t, org, "GET", "/events?mine=1&limit=2", nil).json(t); len(page["items"].([]any)) != 2 || page["next_cursor"] == nil {
+		t.Fatalf("paging: %v", page)
+	}
+}
