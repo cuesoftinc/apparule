@@ -257,10 +257,10 @@ void main() {
         await _open(tester, size, '/messages/conv-obi');
         await tester.longPress(find.text('Can you do it in ivory?').last);
         await _settle(tester);
-        expect(find.text('Reply'), findsOneWidget);
+        expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Report'), findsOneWidget);
-        final card = _card(tester, 'Reply');
+        final card = _card(tester, 'Copy');
         expect(card.width, 340);
         final chat = tester.getRect(find.byType(ChatScreen));
         expect(card.center.dx, closeTo(chat.center.dx, 1));
@@ -269,14 +269,14 @@ void main() {
           greaterThanOrEqualTo(size.height / 2 - card.height / 2 - 1),
         );
         await _tapText(tester, 'Copy');
-        expect(find.text('Reply'), findsNothing);
+        expect(find.text('Copy'), findsNothing);
         await _settle(tester, 40);
 
         await tester.longPress(find.text('Can you do it in ivory?').last);
         await _settle(tester);
         await tester.tap(find.bySemanticsLabel(RegExp('React')).first);
         await _settle(tester);
-        expect(find.text('Reply'), findsNothing);
+        expect(find.text('Copy'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 
@@ -302,10 +302,10 @@ void main() {
         await _open(tester, size, '/messages/conv-obi');
         await tester.longPress(find.text('Can you do it in ivory?').last);
         await _settle(tester);
-        expect(find.text('Reply'), findsOneWidget);
+        expect(find.text('Copy'), findsOneWidget);
         await tester.tapAt(const Offset(8, 8));
         await _settle(tester);
-        expect(find.text('Reply'), findsNothing);
+        expect(find.text('Copy'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

@@ -270,7 +270,7 @@ class _PublicBody extends ConsumerWidget {
           ].whereType<String>().join(' · ')
         : profile.locality;
 
-    // The ring and its tap only where this person has a story up.
+    // The ring is the designer's (Figma); a tap opens the story when one is up.
     final hasStory =
         (ref.watch(homeStoryTrayProvider).value ?? const <StoryTrayEntry>[])
             .any((e) => e.username == profile.username);
@@ -281,7 +281,7 @@ class _PublicBody extends ConsumerWidget {
       bio: profile.bio,
       meta: meta,
       metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
-      hasStory: hasStory,
+      hasStory: profile.isDesigner,
       onAvatar: hasStory
           ? () => unawaited(
               StoryViewerRoute(username: profile.username).push<void>(context),

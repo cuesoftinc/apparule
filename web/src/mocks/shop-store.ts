@@ -3,7 +3,10 @@
 import type { Shop } from "@/models/entities/shop";
 import { MockApiError } from "./http";
 
-const stores = new Map<string, { api: string; front: string }>();
+const holder = globalThis as unknown as {
+  __apparuleShops?: Map<string, { api: string; front: string }>;
+};
+const stores = (holder.__apparuleShops ??= new Map());
 
 export function mockShop(username: string): Shop {
   const store = stores.get(username.toLowerCase());
