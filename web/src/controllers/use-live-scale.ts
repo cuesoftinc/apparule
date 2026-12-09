@@ -34,8 +34,12 @@ export function useLiveLooks(id: string, enabled: boolean) {
 export type RunwayNote = "look" | "clip" | "failed" | null;
 
 /** The host's two live controls: the next look, and a clip of the last seconds. */
-export function useHostRunway(id: string, startedAt: string | null) {
-  const looks = useLiveLooks(id, true);
+export function useHostRunway(
+  id: string,
+  startedAt: string | null,
+  enabled = true,
+) {
+  const looks = useLiveLooks(id, enabled);
   const [note, setNote] = useState<RunwayNote>(null);
 
   const showNext = useCallback(async () => {

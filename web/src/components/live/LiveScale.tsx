@@ -158,7 +158,7 @@ export function LoadNotice({ load }: { load: LiveLoad | undefined }) {
     <p
       role="status"
       data-testid="live-load-notice"
-      className="absolute inset-x-4 top-[72px] z-20 flex items-center gap-2 rounded-xl bg-immersive-card/95 px-3 py-2 text-caption text-on-media"
+      className="absolute left-4 right-[64px] top-[72px] z-20 flex items-center gap-2 rounded-xl bg-immersive-card/95 px-3 py-2 text-caption text-on-media"
     >
       <Users size={16} aria-hidden className="shrink-0" />
       {text}
@@ -195,14 +195,11 @@ export function TicketGate({
 
 /** The host's runway controls over the broadcast: the next look, a clip. */
 export function RunwayControls({
-  id,
-  startedAt,
+  runway,
 }: {
-  id: string;
-  startedAt: string | null;
+  runway: ReturnType<typeof useHostRunway>;
 }) {
-  const { looks, note, showNext, clipLast } = useHostRunway(id, startedAt);
-  const current = looks.find((l) => l.current);
+  const { looks, showNext, clipLast } = runway;
   return (
     <>
       <button
@@ -222,22 +219,36 @@ export function RunwayControls({
       >
         <Scissors size={22} aria-hidden />
       </button>
-      <p
-        role="status"
-        data-testid="runway-note"
-        className="absolute inset-x-4 bottom-[76px] z-20 text-caption text-on-media"
-      >
-        {note === "look"
-          ? "Look shown to viewers"
-          : note === "clip"
-            ? "Clipping the last 30 seconds"
-            : note === "failed"
-              ? "That didn't work. Try again"
-              : current
-                ? `On the runway: ${current.caption}`
-                : ""}
-      </p>
     </>
+  );
+}
+
+/** What the host last did on the runway, or the look on now, under the header. */
+export function RunwayNote({
+  runway,
+}: {
+  runway: ReturnType<typeof useHostRunway>;
+}) {
+  const { looks, note } = runway;
+  const current = looks.find((l) => l.current);
+  const text =
+    note === "look"
+      ? "Look shown to viewers"
+      : note === "clip"
+        ? "Clipping the last 30 seconds"
+        : note === "failed"
+          ? "That didn\u2019t work. Try again"
+          : current
+            ? `On the runway: ${current.caption}`
+            : "";
+  return (
+    <p
+      role="status"
+      data-testid="runway-note"
+      className="absolute inset-x-4 top-[60px] z-20 text-caption text-on-media md:top-[84px]"
+    >
+      {text}
+    </p>
   );
 }
 

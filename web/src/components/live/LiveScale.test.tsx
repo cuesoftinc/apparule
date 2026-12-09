@@ -25,14 +25,26 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }),
 }));
 
+import { useHostRunway } from "@/controllers/use-live-scale";
 import {
   HighlightsPanel,
   LoadNotice,
   LookCard,
   LookRail,
   RunwayControls,
+  RunwayNote,
   TicketGate,
 } from "./LiveScale";
+
+function Runway({ startedAt }: { startedAt: string | null }) {
+  const runway = useHostRunway("live-1", startedAt);
+  return (
+    <>
+      <RunwayControls runway={runway} />
+      <RunwayNote runway={runway} />
+    </>
+  );
+}
 
 const look = (n: number, patch: Partial<LiveLook> = {}): LiveLook => ({
   id: `look-${n}`,
@@ -185,7 +197,7 @@ describe("TicketGate", () => {
 describe("RunwayControls", () => {
   it("shows the look after the current one and wraps round", async () => {
     looksRead.mockResolvedValue([look(1), look(2, { current: true }), look(3)]);
-    render(<RunwayControls id="live-1" startedAt={null} />);
+    render(<Runway startedAt={null} />);
     await waitFor(() =>
       expect(screen.getByTestId("runway-note")).toHaveTextContent(
         "On the runway: Look 2",
@@ -203,7 +215,7 @@ describe("RunwayControls", () => {
   });
 
   it("has nothing to show when the show lists no looks", () => {
-    render(<RunwayControls id="live-1" startedAt={null} />);
+    render(<Runway startedAt={null} />);
     expect(
       screen.getByRole("button", { name: "Show next look" }),
     ).toBeDisabled();
@@ -213,7 +225,7 @@ describe("RunwayControls", () => {
     vi.spyOn(Date, "now").mockReturnValue(
       Date.parse("2026-12-09T12:01:00.000Z"),
     );
-    render(<RunwayControls id="live-1" startedAt="2026-12-09T12:00:00.000Z" />);
+    render(<Runway startedAt="2026-12-09T12:00:00.000Z" />);
     await userEvent.click(
       screen.getByRole("button", { name: "Clip the last 30 seconds" }),
     );
@@ -228,7 +240,7 @@ describe("RunwayControls", () => {
 
   it("says so when a clip fails", async () => {
     clip.mockRejectedValue(new Error("no"));
-    render(<RunwayControls id="live-1" startedAt={null} />);
+    render(<Runway startedAt={null} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Clip the last 30 seconds" }),
     );
