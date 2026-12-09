@@ -412,11 +412,12 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 		if err != nil {
 			return err
 		}
-		answered, err := repository.AgeBandRead(ctx, tx, target)
+		band, consent, err := repository.ShareTargetState(ctx, tx, target)
 		if err != nil {
 			return err
 		}
-		if target == p.AccountID || answered == "" {
+		// A teen whose parent declined reads as no account at all.
+		if target == p.AccountID || band == "" || (band == repository.AgeBand13to17 && consent == repository.ParentConsentDeclined) {
 			return invalid("No Apparule account has that username")
 		}
 		if cur, err := repository.ShareByCustomer(ctx, tx, clientID); err == nil {
@@ -436,6 +437,10 @@ func (s *Services) RequestShare(ctx context.Context, p *Principal, clientID, use
 		}
 		if err := repository.InsertShare(ctx, tx, clientID, p.AccountID, target, "pending", "designer"); err != nil {
 			return err
+		}
+		if band == repository.AgeBand13to17 && consent != repository.ParentConsentApproved {
+			// R51: held for the parent; the teen is told once it approves.
+			return nil
 		}
 		return notify(ctx, tx, note{To: target, Kind: kindShareRequest, PayloadRef: p.Username, RefKind: "account",
 			Text: p.Username + " asked to see your measurements", Actor: s.actor(ctx, tx, p)})

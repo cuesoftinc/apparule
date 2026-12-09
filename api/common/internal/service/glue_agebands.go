@@ -90,7 +90,10 @@ func (s *Services) SetAgeBand(ctx context.Context, p *Principal, in AgeBandInput
 				return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, s.Now())
 			}
 			send, err = s.queueParentConsent(ctx, tx, p.AccountID, parent, true)
-			return err
+			if err != nil {
+				return err
+			}
+			return repository.EndSharesOfHeldClient(ctx, tx, p.AccountID)
 		})
 	})
 	if err != nil {
@@ -509,6 +512,18 @@ func (s *Services) DecideParentConsent(ctx context.Context, viewer *Principal, t
 				return err
 			}
 		}
+		if decision == repository.ParentConsentApproved {
+			held, err := repository.PendingDesignerRequests(ctx, tx, req.AccountID)
+			if err != nil {
+				return err
+			}
+			for _, h := range held {
+				if err := notify(ctx, tx, note{To: req.AccountID, Kind: kindShareRequest, PayloadRef: h.DesignerUsername, RefKind: "account",
+					Text: h.DesignerUsername + " asked to see your measurements"}); err != nil {
+					return err
+				}
+			}
+		}
 		text := "Your parent or guardian approved your account. You can now post, message, measure and order."
 		if decision == repository.ParentConsentDeclined {
 			text = "Your parent or guardian declined your account. You can ask them again from Parent Approval."
@@ -617,6 +632,9 @@ func (s *Services) ParentConsentSweep(ctx context.Context) error {
 		}
 		for _, req := range gone {
 			if err := repository.DecideConsentRequest(ctx, tx, req.ID, "expired", now); err != nil {
+				return err
+			}
+			if err := repository.EndSharesOfHeldClient(ctx, tx, req.AccountID); err != nil {
 				return err
 			}
 			if err := notify(ctx, tx, note{To: req.AccountID, Kind: "parent_consent_expired", PayloadRef: req.Username, RefKind: "account",

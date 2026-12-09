@@ -19,7 +19,7 @@ type ClientRow struct {
 }
 
 const clientCols = `c.id, c.display_name, coalesce(c.contact, ''), c.notes, c.measurement_template, c.origin, c.created_at, c.updated_at,
-	sh.id, sh.status, sh.requested_by, ca.username, ca.display_name, ca.avatar_url, sh.consented_at, sh.revoked_at, sh.client_account_id::text,
+	sh.id, sh.status, sh.requested_by, ca.username, ca.display_name, ca.avatar_url, sh.consented_at, sh.revoked_at, sh.client_account_id::text, coalesce(ca.parent_held, false),
 	(SELECT count(*) FROM measurement_session s WHERE s.customer_id = c.id AND s.status IN ('pending_save', 'complete')),
 	(SELECT max(s.created_at) FROM measurement_session s WHERE s.customer_id = c.id AND s.status IN ('pending_save', 'complete'))`
 
@@ -31,9 +31,10 @@ func scanClient(r pgx.Row) (*ClientRow, error) {
 	var c ClientRow
 	var shareID, status, requestedBy, username, display, linked *string
 	var avatar *string
+	var held bool
 	var consented, revoked *time.Time
 	err := r.Scan(&c.ID, &c.Name, &c.Contact, &c.Notes, &c.Template, &c.Origin, &c.CreatedAt, &c.UpdatedAt,
-		&shareID, &status, &requestedBy, &username, &display, &avatar, &consented, &revoked, &linked,
+		&shareID, &status, &requestedBy, &username, &display, &avatar, &consented, &revoked, &linked, &held,
 		&c.SessionCount, &c.MeasuredAt)
 	if err != nil {
 		return nil, translate(err)
@@ -41,7 +42,11 @@ func scanClient(r pgx.Row) (*ClientRow, error) {
 	if shareID != nil {
 		c.Share = &model.ClientShare{ID: *shareID, Status: *status, RequestedBy: *requestedBy, Username: *username,
 			DisplayName: *display, AvatarURL: avatar, ConsentedAt: consented, RevokedAt: revoked}
-		if *status == "active" {
+		if held {
+			// A held 13 to 17 account shows the designer nothing of itself
+			// until its parent approves, and nothing of it is read.
+			c.Share.Username, c.Share.DisplayName, c.Share.AvatarURL = "", "", nil
+		} else if *status == "active" {
 			c.LinkedAccountID = *linked
 		}
 	}
@@ -318,19 +323,6 @@ func DeleteShare(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-// AgeBandRead reads the stored band without locking the row, "" until the
-// account answers.
-func AgeBandRead(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
-	var band *string
-	if err := tx.QueryRow(ctx, `SELECT age_band FROM account WHERE id = $1`, accountID).Scan(&band); err != nil {
-		return "", translate(err)
-	}
-	if band == nil {
-		return "", nil
-	}
-	return *band, nil
-}
-
 // EndSharesOfClient ends every open share the account is the client of: a
 // request waiting for a parent reads declined, a running share reads revoked.
 // A parent's decline or withdrawal calls it.
@@ -338,4 +330,40 @@ func EndSharesOfClient(ctx context.Context, tx pgx.Tx, clientAccountID string) e
 	_, err := tx.Exec(ctx, `UPDATE client_share SET status = CASE status WHEN 'pending' THEN 'declined' ELSE 'revoked' END, revoked_at = now()
 		WHERE client_account_id = $1 AND status IN ('pending', 'active')`, clientAccountID)
 	return err
+}
+
+// EndSharesOfHeldClient ends the open shares of an account that is held for
+// its parent (parent_held): a request waiting reads declined, a running share
+// revoked. It does nothing for an account that is not held.
+func EndSharesOfHeldClient(ctx context.Context, tx pgx.Tx, clientAccountID string) error {
+	_, err := tx.Exec(ctx, `UPDATE client_share SET status = CASE status WHEN 'pending' THEN 'declined' ELSE 'revoked' END, revoked_at = now()
+		WHERE client_account_id = $1 AND status IN ('pending', 'active')
+			AND EXISTS (SELECT 1 FROM account WHERE id = $1 AND parent_held)`, clientAccountID)
+	return err
+}
+
+// ShareTargetState reads the age band and the parent consent state of an
+// account a designer asks to share, "" for each that is unset.
+func ShareTargetState(ctx context.Context, tx pgx.Tx, accountID string) (band, consent string, err error) {
+	err = tx.QueryRow(ctx, `SELECT coalesce(age_band, ''), coalesce(parent_consent_state, '') FROM account WHERE id = $1`, accountID).Scan(&band, &consent)
+	return band, consent, translate(err)
+}
+
+// HeldShareRequest is a designer's request that waited for a parent.
+type HeldShareRequest struct {
+	DesignerUsername string
+}
+
+// PendingDesignerRequests lists the designers whose request to the account
+// is still pending.
+func PendingDesignerRequests(ctx context.Context, tx pgx.Tx, clientAccountID string) ([]HeldShareRequest, error) {
+	rows, err := tx.Query(ctx, `SELECT da.username FROM client_share sh JOIN account da ON da.id = sh.designer_account_id
+		WHERE sh.client_account_id = $1 AND sh.status = 'pending' AND sh.requested_by = 'designer' ORDER BY sh.created_at`, clientAccountID)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*HeldShareRequest, error) {
+		var h HeldShareRequest
+		return &h, r.Scan(&h.DesignerUsername)
+	})
 }
