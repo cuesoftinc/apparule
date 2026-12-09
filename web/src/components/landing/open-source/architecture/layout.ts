@@ -41,7 +41,7 @@ const PLATE_PAD = 0.5;
 /** Strip along the back of a plate inside the Cloud that carries its group name. */
 export const PLATE_LABEL = 1.0;
 /** Bands only: a lane under a group's caption, so arrows coming down into the band's first row pass under the name. */
-const BAND_LANE = 1.2;
+const BAND_LANE = 2.2;
 const ZONE_PAD = 0.55;
 /** Strip along the back of a zone that carries its name. */
 export const ZONE_LABEL = 0.95;
@@ -373,6 +373,8 @@ const OVERLAP = 6;
 const CROSS = 1.5;
 /** A step beside another arrow's lane (one grid cell over, the same way). */
 const NEAR = 0.5;
+/** Rounds of rip-up and reroute after the first pass. */
+const REROUTE_ROUNDS = 3;
 
 const DIRS: readonly Point[] = [
   [1, 0],
@@ -1015,13 +1017,53 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
       }
     }
   }
-  for (const link of order) {
-    if (routes.has(link.id)) continue;
-    const s = sides.get(link.id)!;
+  const ownOf = (link: ArchLink) => {
     const bundle = bundleOf.get(link.id)?.key;
     if (bundle && !bundleUsage.has(bundle))
       bundleUsage.set(bundle, new Uint16Array(grid.nx * grid.nz * 2));
-    const own = bundle ? bundleUsage.get(bundle)! : null;
+    return { bundle, own: bundle ? bundleUsage.get(bundle)! : null };
+  };
+  const walked = new Map<string, [number, number][]>();
+  // Lay a path's lanes down (sign 1) or take them up (sign -1).
+  const paint = (link: ArchLink, cells: [number, number][], sign: 1 | -1) => {
+    const { own } = ownOf(link);
+    for (let k = 1; k < cells.length; k++) {
+      const [i0, j0] = cells[k - 1];
+      const [i1, j1] = cells[k];
+      const axis = j0 === j1 ? 0 : 1;
+      for (const [i, j] of [
+        [i0, j0],
+        [i1, j1],
+      ]) {
+        usage[(j * grid.nx + i) * 2 + axis] += sign;
+        if (own) own[(j * grid.nx + i) * 2 + axis] += sign;
+      }
+    }
+  };
+  // What a path costs in lanes other arrows (outside its own bundle) already hold: the same lane, and the lane beside.
+  const crowding = (link: ArchLink, cells: [number, number][]) => {
+    const { own } = ownOf(link);
+    let shared = 0;
+    let near = 0;
+    for (let k = 1; k < cells.length; k++) {
+      const [i1, j1] = cells[k];
+      const axis = cells[k - 1][1] === j1 ? 0 : 1;
+      const at = (i: number, j: number) =>
+        i < 0 || j < 0 || i >= grid.nx || j >= grid.nz
+          ? 0
+          : usage[(j * grid.nx + i) * 2 + axis] -
+            (own ? own[(j * grid.nx + i) * 2 + axis] : 0);
+      shared += at(i1, j1);
+      near +=
+        axis === 0
+          ? at(i1, j1 - 1) + at(i1, j1 + 1)
+          : at(i1 - 1, j1) + at(i1 + 1, j1);
+    }
+    return [shared, near] as const;
+  };
+  const routeOne = (link: ArchLink) => {
+    const s = sides.get(link.id)!;
+    const { own } = ownOf(link);
     const attempt = (spread: boolean, t: (typeof tries)[number]) => {
       const a = portOf(
         layout,
@@ -1072,25 +1114,47 @@ function routeAll(layout: Layout, keep?: Map<string, Route>): Route[] {
     }
     if (!done) throw new Error(`No route for ${link.id}`);
     const { a, b, found } = done;
-    for (let k = 1; k < found.cells.length; k++) {
-      const [i0, j0] = found.cells[k - 1];
-      const [i1, j1] = found.cells[k];
-      const axis = j0 === j1 ? 0 : 1;
-      for (const [i, j] of [
-        [i0, j0],
-        [i1, j1],
-      ]) {
-        usage[(j * grid.nx + i) * 2 + axis] += 1;
-        if (own) own[(j * grid.nx + i) * 2 + axis] += 1;
+    return {
+      cells: found.cells,
+      route: {
+        link,
+        fromSide: s.from,
+        toSide: s.to,
+        bundle: bundleOf.get(link.id)?.key,
+        points: corners([a.edge, ...found.cells.map(toPoint), b.edge]),
+      } as Route,
+    };
+  };
+  for (const link of order) {
+    if (routes.has(link.id)) continue;
+    const { route, cells } = routeOne(link);
+    paint(link, cells, 1);
+    walked.set(link.id, cells);
+    routes.set(link.id, route);
+  }
+  // Rip up and reroute: an arrow laid early could not see the lanes later ones would take. Each, taken up in turn and
+  // laid again among all the others, stays on its new path only when that leaves it in fewer shared lanes.
+  for (let round = 0; round < REROUTE_ROUNDS; round++) {
+    let changed = false;
+    for (const link of [...order].reverse()) {
+      const before = walked.get(link.id);
+      if (!before) continue;
+      paint(link, before, -1);
+      const [s0, n0] = crowding(link, before);
+      const again = routeOne(link);
+      const [s1, n1] = crowding(link, again.cells);
+      const better = s1 < s0 || (s1 === s0 && n1 < n0);
+      const kept = better
+        ? again
+        : { cells: before, route: routes.get(link.id)! };
+      paint(link, kept.cells, 1);
+      if (better) {
+        walked.set(link.id, again.cells);
+        routes.set(link.id, again.route);
+        changed = true;
       }
     }
-    routes.set(link.id, {
-      link,
-      fromSide: s.from,
-      toSide: s.to,
-      bundle,
-      points: corners([a.edge, ...found.cells.map(toPoint), b.edge]),
-    });
+    if (!changed) break;
   }
   return LINKS.map((l) => routes.get(l.id)!);
 }
