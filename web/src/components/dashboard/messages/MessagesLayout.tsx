@@ -15,7 +15,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useInbox } from "@/controllers/use-inbox";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { InboxPane } from "./InboxPane";
-import { MESSAGES_FRAME } from "./messages-frame";
+import { MESSAGES_FRAME, MESSAGES_SINGLE_PANE } from "./messages-frame";
 import { MessagesContext } from "./messages-context";
 import { PeopleDialog } from "./PeopleDialog";
 
@@ -95,7 +95,14 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
         )}
       >
         {bare ? (
-          <div className="flex min-w-0 flex-1 flex-col">{inboxPane}</div>
+          <div
+            className={clsx(
+              "flex min-w-0 flex-1 flex-col",
+              MESSAGES_SINGLE_PANE,
+            )}
+          >
+            {inboxPane}
+          </div>
         ) : (
           <>
             <div
@@ -103,6 +110,7 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
               className={clsx(
                 "min-w-0 flex-col",
                 MESSAGES_FRAME.list,
+                MESSAGES_SINGLE_PANE,
                 selectedId === null
                   ? "flex flex-1 min-[880px]:flex-none"
                   : "hidden min-[880px]:flex",
@@ -114,6 +122,7 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
               data-messages-detail=""
               className={clsx(
                 "min-w-0 flex-1 flex-col",
+                MESSAGES_SINGLE_PANE,
                 selectedId === null ? "hidden min-[880px]:flex" : "flex",
               )}
             >
