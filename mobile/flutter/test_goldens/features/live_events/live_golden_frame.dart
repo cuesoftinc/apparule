@@ -62,9 +62,10 @@ Widget liveFrame(
       delegates: appLocalizationsDelegates,
       child: Builder(
         builder: (context) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(size: size, disableAnimations: true),
+          data: MediaQuery.of(context).copyWith(
+            size: size,
+            disableAnimations: true,
+          ),
           child: WindowInfo(
             size: size,
             child: SizedBox(

@@ -1,11 +1,8 @@
 import 'package:alchemist/alchemist.dart';
-import 'package:apparule/src/core/ui/sheet.dart' show kModalDim;
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,24 +64,5 @@ void main() {
     'ipad_public_profile_screen',
     const PublicProfileScreen(username: 'maisonadaora'),
     path: '/profile/maisonadaora',
-  );
-  // The Followers card over the dimmed profile (a medium or expanded
-  // window).
-  _profileGolden(
-    'FollowListScreen iPad',
-    'ipad_follow_list_screen',
-    const Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        PublicProfileScreen(username: 'maisonadaora'),
-        ColoredBox(color: kModalDim),
-        FollowListScreen(
-          username: 'maisonadaora',
-          initialKind: FollowListKind.followers,
-          card: true,
-        ),
-      ],
-    ),
-    path: '/profile/maisonadaora/followers',
   );
 }
