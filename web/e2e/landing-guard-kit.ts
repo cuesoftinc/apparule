@@ -52,9 +52,6 @@ export const VIEWS: Record<number, View> = {
 };
 
 export const PENDING: Record<string, string> = {
-  // See It First: the runway scene draws its own venue until candidate B's
-  // walk replaces it on the page ground.
-  "scenes.clear.runway": "P5b",
   // See It First D4: the finished body scene's figure boxes come from A3's
   // bounding-box file, rendered with candidate B's scene.
   "scenes.d4": "P5b",
@@ -143,7 +140,6 @@ export const TRACKS: Record<
   "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
   "scene-garment": () => 70,
   "scene-body": () => 70,
-  "scene-runway": () => 70,
   "event-blue": () => 70,
   "event-emerald": () => 70,
   "event-agbada": () => 70,

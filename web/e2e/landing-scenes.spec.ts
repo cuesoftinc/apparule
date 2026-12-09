@@ -34,11 +34,9 @@ import {
 import { IPAD_UA, IPHONE_UA, noWebGL } from "./slideshow-helpers";
 
 const WIDTHS = [1440, 1180, 834, 744, 393] as const;
-const SCENE_IDS = ["garment", "body", "runway"] as const;
-/** The scenes drawn on a canvas; the runway is a video the scroll scrubs. */
-const CANVAS_IDS = ["garment", "body"] as const;
-/** The runway clip's shape: 720 × 1280. */
-const VIDEO_ASPECT = 720 / 1280;
+const SCENE_IDS = ["garment", "body"] as const;
+/** The scenes drawn on a canvas. */
+const CANVAS_IDS = SCENE_IDS;
 
 /** The band's canvas shape: the poster's width over its height (§1.8, A3). */
 const ASPECT = { phone: 722 / 902, tablet: 928 / 1160, desktop: 1380 / 1480 };
@@ -198,12 +196,7 @@ function readStages(): StageRead[] {
 }
 
 /** The spec's slot at a viewport: its holder, its shape, and its size there (P5, §1.8). */
-function canvasSpec(
-  width: number,
-  height: number,
-  flip: boolean,
-  video = false,
-) {
+function canvasSpec(width: number, height: number, flip: boolean) {
   const nav = width < 744 ? 56 : 64;
   const stage = height - nav;
   const desktop = width >= 1180;
@@ -218,7 +211,7 @@ function canvasSpec(
   const inside = cardW - 2 * pad - 2;
   if (width < 744) {
     const hmax = Math.min(451, Math.max(240, stage - 312));
-    const aspect = video ? VIDEO_ASPECT : ASPECT.phone;
+    const aspect = ASPECT.phone;
     const w = Math.min(inside, hmax * aspect);
     return {
       band: "phone" as const,
@@ -229,11 +222,7 @@ function canvasSpec(
       height: w / aspect,
     };
   }
-  const aspect = video
-    ? VIDEO_ASPECT
-    : desktop
-      ? ASPECT.desktop
-      : ASPECT.tablet;
+  const aspect = desktop ? ASPECT.desktop : ASPECT.tablet;
   const frac = desktop ? 0.58 : 0.5;
   const w = Math.min(inside * frac, (stage - 74) * aspect);
   return {
@@ -373,12 +362,7 @@ for (const width of WIDTHS)
           );
         // the canvas box at its spec size, centred in its span and, from 744, in the stage
         counts.sizes += 1;
-        const spec = canvasSpec(
-          width,
-          view.height,
-          index === 1,
-          id === "runway",
-        );
+        const spec = canvasSpec(width, view.height, index === 1);
         const cw = s.canvas.right - s.canvas.left;
         const ch = s.canvas.bottom - s.canvas.top;
         if (
@@ -404,8 +388,7 @@ for (const width of WIDTHS)
             out.push(
               `scene-${id}: canvas shape ${shape.toFixed(4)}, its poster ${s.poster.natural.toFixed(4)}`,
             );
-          const posterShape =
-            id === "runway" ? VIDEO_ASPECT : ASPECT[spec.band];
+          const posterShape = ASPECT[spec.band];
           if (Math.abs(s.poster.natural - posterShape) > 0.005)
             out.push(
               `scene-${id}: the ${spec.band} poster is ${s.poster.natural.toFixed(4)}, not ${posterShape.toFixed(4)}`,
@@ -504,7 +487,7 @@ for (const width of WIDTHS)
       console.info(
         `See It First ${EDITION} ${view.name} ${theme}: read ${JSON.stringify(counts)}; ${out.length} findings`,
       );
-      expect(counts.stages, "stages read").toBe(3);
+      expect(counts.stages, "stages read").toBe(2);
       expect(out).toEqual([]);
       await context.close();
     });
@@ -555,12 +538,7 @@ for (const view of ODD_VIEWS)
         continue;
       }
       read += 1;
-      const spec = canvasSpec(
-        view.width,
-        view.height,
-        index === 1,
-        id === "runway",
-      );
+      const spec = canvasSpec(view.width, view.height, index === 1);
       const cw = s.canvas.right - s.canvas.left;
       const ch = s.canvas.bottom - s.canvas.top;
       if (Math.abs(cw / ch / s.poster.natural - 1) > 0.005)
@@ -583,7 +561,7 @@ for (const view of ODD_VIEWS)
     console.info(
       `See It First shapes ${EDITION} ${view.name}: read ${read} canvases; ${out.length} findings`,
     );
-    expect(read, "canvases read").toBe(3);
+    expect(read, "canvases read").toBe(2);
     expect(out).toEqual([]);
     await context.close();
   });
@@ -730,7 +708,7 @@ for (const width of [1440, 834, 393] as const)
       console.info(
         `See It First clear ${EDITION} ${view.name} ${theme}: read ${read} scenes; ${out.length} findings`,
       );
-      expect(read, "scenes read").toBe(3);
+      expect(read, "scenes read").toBe(2);
       expect(out).toEqual([]);
       await context.close();
     });
@@ -982,7 +960,7 @@ for (const view of FRAMING_VIEWS)
     console.info(
       `See It First framing ${EDITION} ${view.name}: read ${read} scenes; ${out.length} findings`,
     );
-    expect(read, "scenes read").toBe(3);
+    expect(read, "scenes read").toBe(2);
     expect(out).toEqual([]);
     await context.close();
   });
@@ -1050,92 +1028,7 @@ for (const width of [1440, 393] as const)
     console.info(
       `See It First steps ${EDITION} ${view.name}: read ${steps} tenths; ${out.length} findings`,
     );
-    expect(steps, "tenths read").toBe(30);
+    expect(steps, "tenths read").toBe(20);
     expect(out).toEqual([]);
     await context.close();
   });
-
-// The runway scene is a video the scroll scrubs (C126): the track's progress
-// is the video's time, so scrolling down walks her forward and up walks her
-// back, one frame at a time, with the poster under it until a frame shows.
-for (const width of [1440, 393] as const)
-  test(`See It First ${EDITION} ${VIEWS[width].name}: the runway video's time follows the scroll forward and back, over its poster`, async ({
-    browser,
-  }) => {
-    test.setTimeout(2 * 60_000);
-    const { context, page } = await newView(browser, VIEWS[width], "light", {
-      motionOff: true,
-    });
-    await openLanding(page);
-    const video = page.locator("[data-scene='runway'] video[data-scene-video]");
-    await expect(video).toHaveCount(1);
-    await toProgress(page, "runway", 0.02);
-    await page
-      .locator("[data-stage='scene-runway'][data-phase='drawn']")
-      .waitFor({ state: "attached", timeout: 60_000 });
-    const read = async (progress: number) => {
-      await toProgress(page, "runway", progress);
-      // the follow settles within a second; the time is the progress of the clip
-      await page.waitForTimeout(1200);
-      return video.evaluate((el: HTMLVideoElement) => ({
-        time: el.currentTime,
-        duration: el.duration,
-      }));
-    };
-    const forward = [await read(0.1), await read(0.5), await read(0.9)];
-    const at = forward.map((r) => r.time);
-    const back = await read(0.3);
-    const duration = forward[0].duration;
-    const out: string[] = [];
-    if (!(duration > 1)) out.push(`the clip reports ${duration} s`);
-    if (!(at[0] < at[1] && at[1] < at[2]))
-      out.push(`scrolling down gave times ${at.join(", ")}, not rising`);
-    if (!(back.time < at[2]))
-      out.push(`scrolling back to 30% gave ${back.time}, not under ${at[2]}`);
-    for (const [p, t] of [
-      [0.1, at[0]],
-      [0.5, at[1]],
-      [0.9, at[2]],
-      [0.3, back.time],
-    ] as const)
-      if (Math.abs(t / duration - p) > 0.06)
-        out.push(`at ${p * 100}% of the track the clip is at ${t / duration}`);
-    console.info(
-      `runway scrub ${VIEWS[width].name}: times ${at.join(", ")}, back ${back.time}, of ${duration}; ${out.length} findings`,
-    );
-    expect(out).toEqual([]);
-    await context.close();
-  });
-
-// A scene that waits at 0% past the first-frame clock still scrubs: the
-// video shows its first frame there (no seek happens at the start) and
-// follows the scroll when it moves on.
-test(`See It First ${EDITION}: the runway video arrived at 0% for 10 s still follows the scroll to 50%`, async ({
-  browser,
-}) => {
-  test.setTimeout(2 * 60_000);
-  const { context, page } = await newView(browser, VIEWS[1440], "light", {
-    motionOff: true,
-  });
-  await openLanding(page);
-  const video = page.locator("[data-scene='runway'] video[data-scene-video]");
-  await expect(video).toHaveCount(1);
-  await toProgress(page, "runway", 0);
-  await page.waitForTimeout(10_000);
-  const stage = page.locator("[data-stage='scene-runway']");
-  expect(await stage.getAttribute("data-phase")).toBe("drawn");
-  expect(
-    await video.evaluate((el: HTMLVideoElement) => el.readyState),
-  ).toBeGreaterThanOrEqual(2);
-  await toProgress(page, "runway", 0.5);
-  await page.waitForTimeout(1500);
-  const read = await video.evaluate((el: HTMLVideoElement) => ({
-    time: el.currentTime,
-    duration: el.duration,
-    opacity: getComputedStyle(el).opacity,
-  }));
-  console.info(`runway at 0% then 50%: ${JSON.stringify(read)}`);
-  expect(Math.abs(read.time / read.duration - 0.5)).toBeLessThan(0.06);
-  expect(read.opacity).toBe("1");
-  await context.close();
-});

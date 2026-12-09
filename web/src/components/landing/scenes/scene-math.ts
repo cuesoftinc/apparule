@@ -1,6 +1,6 @@
 // Pure helpers of the scroll scenes: progress maths and the caption lookup.
 
-export type SceneId = "body" | "garment" | "runway";
+export type SceneId = "body" | "garment";
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
