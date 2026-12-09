@@ -78,7 +78,8 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
   @override
   Widget build(BuildContext context) {
     // A tab the deployment does not run falls back to Looks.
-    final tab = ref.watch(profileTabsProvider).contains(_tab)
+    final tab =
+        ref.watch(profileTabsForProvider(widget.username)).contains(_tab)
         ? _tab
         : ProfileTab.looks;
     final l10n = context.l10n;
@@ -308,7 +309,7 @@ class _PublicBody extends ConsumerWidget {
     final tabs = ProfileTabs(
       selected: tab,
       onSelect: onTab,
-      tabs: ref.watch(profileTabsProvider),
+      tabs: ref.watch(profileTabsForProvider(profile.username)),
     );
     final grid = ProfileTabSliver(
       username: profile.username,

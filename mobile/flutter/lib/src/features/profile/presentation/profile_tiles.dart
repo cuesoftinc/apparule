@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -10,12 +12,14 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// One tile of a profile grid: a look, a Reel, or a repost.
 @immutable
@@ -84,6 +88,7 @@ profileTilesProvider = FutureProvider.autoDispose
         case ProfileTab.tagged:
           return profileLookTiles(await posts.taggedIn(key.username));
         case ProfileTab.looks:
+        case ProfileTab.shop:
           return const <ProfileTileData>[];
       }
     });
@@ -135,6 +140,7 @@ class ProfileTabSliver extends ConsumerWidget {
     if (tab == ProfileTab.looks) {
       return _loaded(context, profileLookTiles(looks));
     }
+    if (tab == ProfileTab.shop) return _shop(context, ref);
     final key = (username: username, tab: tab);
     return switch (ref.watch(profileTilesProvider(key))) {
       AsyncData(:final value) => _loaded(context, value),
@@ -153,11 +159,56 @@ class ProfileTabSliver extends ConsumerWidget {
     };
   }
 
+  Widget _shop(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(shopProvider(username))) {
+      AsyncData(:final value) when value.items.isEmpty => _Centered(
+        aboveTabBar: aboveTabBar,
+        const EmptyState(kind: EmptyStateKind.looks),
+      ),
+      AsyncData(:final value) => SliverPadding(
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        sliver: SliverGrid(
+          gridDelegate: photoGridDelegate(columns: _columns),
+          delegate: SliverChildBuilderDelegate(childCount: value.items.length, (
+            context,
+            index,
+          ) {
+            final item = value.items[index];
+            return ReelGridTile(
+              image: item.imageUrl.isEmpty ? null : NetworkImage(item.imageUrl),
+              semanticLabel: item.name,
+              kind: ReelGridKind.post,
+              onPressed: () => unawaited(
+                launchUrl(
+                  Uri.parse(item.url),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+      AsyncError() => _Centered(
+        aboveTabBar: aboveTabBar,
+        StateMessage(
+          kind: StateMessageKind.error,
+          icon: AppIcons.alertCircle,
+          title: 'Couldn’t load the Shop',
+          body: 'Check your connection and try again.',
+          actionLabel: 'Try Again',
+          onAction: () => ref.invalidate(shopProvider(username)),
+        ),
+      ),
+      _ => const ProfileTilesSkeleton(),
+    };
+  }
+
   static String _errorName(ProfileTab tab) => switch (tab) {
     ProfileTab.looks => 'Looks',
     ProfileTab.reels => 'Reels',
     ProfileTab.reposts => 'Reposts',
     ProfileTab.tagged => 'Tagged Looks',
+    ProfileTab.shop => 'the Shop',
   };
 
   Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
@@ -196,6 +247,7 @@ class ProfileTabSliver extends ConsumerWidget {
       kind: EmptyStateKind.reposts,
       body: own ? null : 'Looks and Reels they repost show up here.',
     ),
+    ProfileTab.shop => const EmptyState(kind: EmptyStateKind.looks),
     ProfileTab.tagged => EmptyState(
       kind: EmptyStateKind.tagged,
       body: own ? null : 'Looks that tag them show up here.',

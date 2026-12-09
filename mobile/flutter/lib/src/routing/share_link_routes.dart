@@ -1,12 +1,14 @@
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/shop/presentation/shop_connect_screen.dart';
 import 'package:go_router/go_router.dart';
 
 /// The shared links (R32): `/p/{id}`, `/reels/{id}`, `/u/{username}` and
 /// `/e/{id}` open the screen they name; `/stories/{username}` and the
 /// profile path are routes of their own. Declared after the typed routes.
 final List<RouteBase> shareLinkRoutes = <RouteBase>[
+  GoRoute(path: '/designer/shop', builder: (_, _) => const ShopConnectScreen()),
   GoRoute(
     path: '/p/:id',
     redirect: (_, state) => '/post/${state.pathParameters['id']}',
