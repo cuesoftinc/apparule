@@ -17,6 +17,8 @@ typedef RequestContext = ({
   Post post,
   List<MeasurementSession> sessions,
   DeliveryAddress? lastDelivery,
+  List<String> fabrics,
+  List<String> colours,
   String fabric,
   String colour,
 });
@@ -39,8 +41,12 @@ class RequestViewModel extends _$RequestViewModel {
     // The fabric and colour the shopper chose in Try On, else the look's first.
     var fabric = '';
     var colour = '';
+    var fabrics = <String>[];
+    var colours = <String>[];
     try {
       final look = await ref.watch(tryOnRepositoryProvider).look(postId);
+      fabrics = <String>[for (final f in look.fabrics) f.name];
+      colours = <String>[for (final c in look.colours) c.name];
       fabric =
           look.fabrics
               .where((f) => f.id == look.initialFabricId)
@@ -60,6 +66,8 @@ class RequestViewModel extends _$RequestViewModel {
       post: post,
       sessions: sessions,
       lastDelivery: lastDelivery,
+      fabrics: fabrics,
+      colours: colours,
       fabric: fabric,
       colour: colour,
     );
@@ -70,6 +78,8 @@ class RequestViewModel extends _$RequestViewModel {
   Future<Order> submit({
     required MeasurementSession session,
     required DeliveryAddress delivery,
+    String? fabric,
+    String? colour,
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
@@ -106,8 +116,8 @@ class RequestViewModel extends _$RequestViewModel {
           ),
           delivery: delivery,
           sessionId: session.id,
-          fabric: context.fabric,
-          colour: context.colour,
+          fabric: fabric ?? context.fabric,
+          colour: colour ?? context.colour,
           notes: notes,
           budgetCents: budgetCents,
           targetDate: targetDate,

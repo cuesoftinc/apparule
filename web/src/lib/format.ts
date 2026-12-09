@@ -118,6 +118,30 @@ export function approxIn(
   return `about ${symbol}${Math.round(amount)}`;
 }
 
+/**
+ * The amount in `to`, written by `locale` ("₦45,000", "£28"), as an estimate
+ * at `rates`; null where [approxIn] is. The caller labels it as an estimate.
+ */
+export function approxByLocale(
+  minor: number,
+  from: string,
+  to: string | null,
+  rates: FxTable | null,
+  locale?: string,
+): string | null {
+  if (!to || !rates) return null;
+  const source = normalize(from);
+  const target = normalize(to);
+  if (source === target) return null;
+  const fromRate = rates.perUnit[source];
+  const toRate = rates.perUnit[target];
+  if (!fromRate || !toRate) return null;
+  const amount = ((minor / 10 ** currencyExponent(source)) * fromRate) / toRate;
+  let symbol = currencySymbol(target);
+  if (/\p{L}$/u.test(symbol)) symbol += NBSP;
+  return `${symbol}${Math.round(amount).toLocaleString(locale)}`;
+}
+
 /** Minor units → the text of an amount field ("45000", "42.5"); "" for null. */
 export function minorToInput(minor: number | null, currency: string): string {
   return minor === null ? "" : String(minor / 10 ** currencyExponent(currency));

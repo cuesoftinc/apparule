@@ -411,6 +411,11 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
     createdAt: DateTime.parse(json['created_at'] as String),
     viewerRole: role,
     notes: json['notes'] as String? ?? '',
+    fabric: json['fabric'] as String? ?? '',
+    colour: json['colour'] as String? ?? '',
+    targetDate: json['target_date'] == null
+        ? null
+        : DateTime.parse(json['target_date'] as String),
     budgetCents: (json['budget_cents'] as num?)?.toInt(),
     quoteCents: (json['quote_cents'] as num?)?.toInt(),
     currency: json['currency'] as String? ?? '',
