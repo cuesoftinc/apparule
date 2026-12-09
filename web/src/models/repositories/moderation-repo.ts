@@ -90,6 +90,10 @@ export const moderationRepo = {
       json: { action, ...input },
     }),
 
+  /** POST /api/v1/me/restriction/review — Ask for Review of a messaging restriction. */
+  askRestrictionReview: () =>
+    apiFetch<void>("/v1/me/restriction/review", { method: "POST" }),
+
   /** GET /api/v1/me/under-review: the caller's own items held for a check. */
   underReview: () => apiFetch<Page<UnderReviewItem>>("/v1/me/under-review"),
 

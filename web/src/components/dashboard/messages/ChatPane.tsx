@@ -21,6 +21,12 @@ import {
 } from "@/controllers/use-conversation";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
+import {
+  isMessagingRestricted,
+  MessagingRestrictedBanner,
+  RestrictedComposer,
+} from "../safety/MessagingRestricted";
+import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
@@ -113,6 +119,21 @@ export function ChatPane({ id }: { id: string }) {
       toast("Couldn’t do that. Try again.", "error");
     } finally {
       setWorking(false);
+    }
+  };
+
+  // Staff restricted this account: the composer is replaced, reading stays.
+  const restrictedUntil = isMessagingRestricted(
+    account?.messaging_restricted_until,
+  )
+    ? account!.messaging_restricted_until!
+    : null;
+  const askForReview = async () => {
+    try {
+      await moderationRepo.askRestrictionReview();
+      toast(tNow("We will take another look and tell you what we decide."));
+    } catch {
+      toast(tNow("Couldn’t send the request. Try again."), "error");
     }
   };
 
@@ -339,6 +360,14 @@ export function ChatPane({ id }: { id: string }) {
               })
             }
           />
+        ) : restrictedUntil ? (
+          <div className="flex flex-col gap-3 px-4 pb-3">
+            <MessagingRestrictedBanner
+              until={restrictedUntil}
+              onAskForReview={() => void askForReview()}
+            />
+            <RestrictedComposer />
+          </div>
         ) : (
           <Composer
             key={id}
