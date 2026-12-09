@@ -325,19 +325,19 @@ void main() {
   test(
     'the body read carries the sex and the look, neutral before either',
     () async {
-      final dio = Dio(BaseOptions(baseUrl: 'http://x'));
-      dio.httpClientAdapter = _StubAdapter(<String, dynamic>{
-        'status': 'ready',
-        'model_url': 'https://x/b.glb',
-        'key': 'k',
-        'sex': 'men',
-        'look': <String, dynamic>{
-          'hair': 'fade',
-          'hair_colour': 'brown',
-          'skin_tone': 'deep',
-          'skin_tone_chosen': true,
-        },
-      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = _StubAdapter(<String, dynamic>{
+          'status': 'ready',
+          'model_url': 'https://x/b.glb',
+          'key': 'k',
+          'sex': 'men',
+          'look': <String, dynamic>{
+            'hair': 'fade',
+            'hair_colour': 'brown',
+            'skin_tone': 'deep',
+            'skin_tone_chosen': true,
+          },
+        });
       final model = await BodyRepositoryApi(dio).body3d();
       expect(model!.sex, 'men');
       expect(model.look.hair, 'fade');

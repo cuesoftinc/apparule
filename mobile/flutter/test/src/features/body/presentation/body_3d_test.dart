@@ -63,12 +63,7 @@ class _Following extends BodyRepositoryFake {
   @override
   Future<Body3DModel?> body3d() async {
     reads++;
-    var look = const BodyLook(
-      hair: 'crop',
-      hairColour: 'black',
-      skinTone: 'medium',
-      skinToneChosen: false,
-    );
+    var look = BodyLook.neutral;
     for (final change in looks.saved) {
       look = BodyLook(
         hair: change.hair ?? look.hair,
