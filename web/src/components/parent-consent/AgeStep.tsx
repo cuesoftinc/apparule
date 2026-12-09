@@ -8,6 +8,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
+import { AuthFrame } from "@/components/auth/AuthFrame";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -43,13 +44,8 @@ export function AgeStep() {
   const fieldError = (teen && (formatError ?? step.fieldError)) || undefined;
 
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="flex min-h-screen flex-col items-center justify-center bg-bg px-6 py-16"
-      data-testid="age-step"
-    >
-      <div className="flex w-full max-w-md flex-col gap-8">
+    <AuthFrame testId="age-step">
+      <div className="flex w-full flex-col gap-8">
         <header className="flex flex-col items-center gap-6 text-center">
           <BrandWordmark className="block h-8 w-auto" />
           <div className="flex flex-col gap-2">
@@ -162,6 +158,6 @@ export function AgeStep() {
           </div>
         </form>
       </div>
-    </main>
+    </AuthFrame>
   );
 }
