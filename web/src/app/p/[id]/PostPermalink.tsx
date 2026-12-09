@@ -18,6 +18,7 @@ import {
   landingBody,
   landingDisplay,
 } from "@/components/landing/landing-fonts";
+import { GetTheAppBanner } from "@/components/ui/GetTheAppBanner";
 import { Spinner } from "@/components/ui/Spinner";
 
 function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
@@ -85,6 +86,7 @@ export function PostPermalink({ postId }: { postId: string }) {
     <ToastProvider>
       <PermalinkNav />
       <main id="main" tabIndex={-1} className="pt-6">
+        <GetTheAppBanner />
         <PostBody postId={postId} signedIn={false} />
       </main>
     </ToastProvider>
