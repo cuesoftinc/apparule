@@ -616,14 +616,13 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 }
 
 // SuggestedDesigners are designers the viewer doesn't follow yet.
-func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
+func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY (coalesce(a.profile_location->>'city', '') <> '' AND lower(a.profile_location->>'city') =
-				(SELECT lower(coalesce(v.profile_location->>'city', '')) FROM account v WHERE v.id = $1)) DESC,
-			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		ORDER BY ($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
+			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit, homeCity)
 	if err != nil {
 		return nil, err
 	}
