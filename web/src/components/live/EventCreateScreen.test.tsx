@@ -48,10 +48,12 @@ beforeEach(() => {
 });
 
 describe("EventCreateScreen", () => {
-  it("is for designers: another account gets one way forward", () => {
+  it("is for organisers and designers: another account gets one way forward", () => {
     account.current = { designer: { enabled: false } };
     renderScreen();
-    expect(screen.getByText("Events are for designers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Events are for organisers and designers"),
+    ).toBeInTheDocument();
     expectGlyph(document.body, Calendar);
     expect(screen.getByRole("link", { name: "Browse Events" })).toHaveAttribute(
       "href",

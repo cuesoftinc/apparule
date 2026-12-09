@@ -13,7 +13,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { useCreatorFlow } from "@/controllers/use-creator-flow";
+import { hostingAccess } from "@/controllers/use-events";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
@@ -49,6 +51,7 @@ export function useCreators(): Creators {
 export function CreatorsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { showToast } = useToasts();
+  const { account } = useAuth();
   const flow = useCreatorFlow({ showToast });
   const capabilities = useCapabilities();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -275,6 +278,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
         anchor={menuAnchor}
         open={menuOpen}
         designer={flow.designer}
+        organiser={hostingAccess(account) === "allowed"}
         onChoose={choose}
         onClose={() => setMenuOpen(false)}
       />

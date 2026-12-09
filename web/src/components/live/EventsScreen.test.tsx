@@ -21,6 +21,16 @@ vi.mock("@/models/repositories/live-repo", () => ({
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
 
+const account = vi.hoisted(() => ({
+  current: { designer: { enabled: false }, roles: [] } as Record<
+    string,
+    unknown
+  >,
+}));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ status: "signed_in", account: account.current }),
+}));
+
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
