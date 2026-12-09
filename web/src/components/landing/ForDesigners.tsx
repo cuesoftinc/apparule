@@ -8,9 +8,13 @@ import {
   SECTION_COPY,
   SPONSORED,
 } from "./landing-content";
+import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { Feature, LandingButton, Section, SectionHeader } from "./parts";
 import { SnapRow } from "./SnapRow";
+
+/** How far the phones drift against the scroll across the section (they move together). */
+const DRIFT_PX = 20;
 
 /** A Sponsored tile: 260 in the phone snap row, a third of cols 4 to 12 (282) at desktop, a third of the content on tablets. */
 const SPONSORED_SIZES =
@@ -45,7 +49,8 @@ export function ForDesigners() {
               {cta}
             </LandingButton>
           </div>
-          <div
+          <Parallax
+            amplitude={DRIFT_PX}
             data-centred=""
             className="col-span-full min-[1180px]:col-[6/13]"
           >
@@ -61,7 +66,7 @@ export function ForDesigners() {
                 </Reveal>
               ))}
             </DeviceRow>
-          </div>
+          </Parallax>
         </div>
         <ul
           data-grid="features"
@@ -102,6 +107,7 @@ export function ForDesigners() {
                   <LookCard
                     look={SPONSORED[key]}
                     sponsored
+                    count
                     photo="portrait"
                     sizes={SPONSORED_SIZES}
                   />

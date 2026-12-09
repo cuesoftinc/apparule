@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Glyph, type GlyphName } from "./landing-glyphs";
 import { LandingImage } from "./LandingImage";
 import { ty } from "./landing-type";
+import { Counter } from "./motion/Counter";
 import { FitsYou, Pill } from "./parts";
 import type {
   DesignerContent,
@@ -11,8 +12,8 @@ import type {
 } from "./landing-content";
 
 // The app's cards as samples (Figma Feed Post, Look Card, Designer Card):
-// display only, nothing to tap, hover or press; numbers render their final
-// values. They keep the Figma components' own type: the cards grow, their
+// display only, nothing to tap, hover or press; numbers are their final text
+// (a card asked to `count` counts its price or followers up once, when reached). They keep the Figma components' own type: the cards grow, their
 // text does not.
 /** The one card frame (§1.4): surface, a 1 px hairline, radius 20, the picture flush and clipped by the card. */
 export const CARD =
@@ -71,6 +72,7 @@ export function FeedPost({
   className,
   peek = false,
   stretch = false,
+  count = false,
   ...marks
 }: Omit<HTMLAttributes<HTMLElement>, "className" | "children"> & {
   post: FeedPostContent;
@@ -81,6 +83,8 @@ export function FeedPost({
   peek?: boolean;
   /** From 744 to 833 the picture takes the height the post is given beyond its text (it stands beside 4:5 tiles there). */
   stretch?: boolean;
+  /** The price counts up once when reached. */
+  count?: boolean;
 }) {
   return (
     <article
@@ -124,12 +128,18 @@ export function FeedPost({
           position={post.position}
         />
       </div>
-      {peek ? null : <PostFooter post={post} />}
+      {peek ? null : <PostFooter post={post} count={count} />}
     </article>
   );
 }
 
-function PostFooter({ post }: { post: FeedPostContent }) {
+function PostFooter({
+  post,
+  count,
+}: {
+  post: FeedPostContent;
+  count: boolean;
+}) {
   return (
     <>
       <div aria-hidden="true" className="flex items-center px-1.5">
@@ -141,7 +151,11 @@ function PostFooter({ post }: { post: FeedPostContent }) {
         <Action glyph="hanger" />
       </div>
       <div className="flex items-center gap-2 px-4 pt-1 pb-2">
-        <span className={ty("price")}>{post.price}</span>
+        {count ? (
+          <Counter text={post.price} className={ty("price")} />
+        ) : (
+          <span className={ty("price")}>{post.price}</span>
+        )}
         <span className={clsx(ty("cardCaption"), "whitespace-nowrap")}>
           {post.aboutPrice}
         </span>
@@ -234,12 +248,15 @@ export function LookCard({
   imageHeight = 124,
   photo = "fill",
   sizes,
+  count = false,
 }: {
   look: LookContent;
   sponsored?: boolean;
   imageHeight?: number;
   photo?: CardPhotoShape;
   sizes: string;
+  /** The price counts up once when reached. */
+  count?: boolean;
 }) {
   return (
     <article
@@ -264,7 +281,11 @@ export function LookCard({
         <h3 className={clsx(ty("bodyStrong"), CARD_TITLE)}>{look.name}</h3>
         <CardCaption parts={[look.designer, look.city]} />
         <div className="flex flex-col items-start gap-1">
-          <p className={ty("money")}>{look.price}</p>
+          {count ? (
+            <Counter as="p" text={look.price} className={ty("money")} />
+          ) : (
+            <p className={ty("money")}>{look.price}</p>
+          )}
           <FitsYou />
         </div>
       </div>
@@ -278,11 +299,14 @@ export function DesignerCard({
   imageHeight = 124,
   photo = "fill",
   sizes,
+  count = false,
 }: {
   designer: DesignerContent;
   imageHeight?: number;
   photo?: CardPhotoShape;
   sizes: string;
+  /** The follower figure counts up once when reached. */
+  count?: boolean;
 }) {
   return (
     <article
@@ -302,9 +326,17 @@ export function DesignerCard({
         <h3 className={clsx(ty("name"), CARD_TITLE)}>{designer.name}</h3>
         <CardCaption parts={[designer.city, designer.speciality]} />
         <div className="flex w-full flex-col items-start gap-0.5">
-          <p className={clsx(ty("captionPrimary"), "w-full truncate")}>
-            {designer.followers}
-          </p>
+          {count ? (
+            <Counter
+              as="p"
+              text={designer.followers}
+              className={clsx(ty("captionPrimary"), "w-full truncate")}
+            />
+          ) : (
+            <p className={clsx(ty("captionPrimary"), "w-full truncate")}>
+              {designer.followers}
+            </p>
+          )}
           <span
             data-display=""
             className={clsx(

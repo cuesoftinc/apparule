@@ -2,6 +2,7 @@ import { DeviceRow } from "./device/DeviceRow";
 import { Device } from "./device/Recording";
 import { GET_PHONES } from "./landing-clips";
 import { SECTION_COPY } from "./landing-content";
+import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { StoreBadges } from "./StoreBadge";
 import { Section, SectionHeader } from "./parts";
@@ -29,7 +30,7 @@ export function GetTheApp() {
         >
           <StoreBadges className="justify-center" />
         </Reveal>
-        <div className="mt-(--ln-header-gap) self-stretch">
+        <Parallax amplitude={20} className="mt-(--ln-header-gap) self-stretch">
           <DeviceRow labelledBy="get-heading">
             {GET_PHONES.map((clip, index) => (
               <Reveal key={clip.alt} media step={index}>
@@ -42,7 +43,7 @@ export function GetTheApp() {
               </Reveal>
             ))}
           </DeviceRow>
-        </div>
+        </Parallax>
       </div>
     </Section>
   );

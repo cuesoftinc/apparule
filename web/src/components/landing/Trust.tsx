@@ -4,6 +4,7 @@ import { TRUST_PHONES } from "./landing-clips";
 import { CheckMark } from "./landing-glyphs";
 import { SECTION_COPY, TRUST_CHECKS } from "./landing-content";
 import { ty } from "./landing-type";
+import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { Section, SectionHeader } from "./parts";
 
@@ -72,7 +73,8 @@ export function Trust() {
             ))}
           </ul>
         </div>
-        <div
+        <Parallax
+          amplitude={20}
           data-centred=""
           className={clsx(
             "col-span-full flex justify-center min-[744px]:col-[5/9] min-[1180px]:col-[8/12]",
@@ -87,7 +89,7 @@ export function Trust() {
               <Device clip={clip} size="single" />
             </Reveal>
           ))}
-        </div>
+        </Parallax>
       </div>
     </Section>
   );
