@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -28,7 +30,7 @@ class AdaptiveFormPage extends StatelessWidget {
     required this.lead,
     required this.body,
     required this.actions,
-    this.portraitMediaShare = 0.5,
+    this.portraitMediaShare = 0.62,
     this.paneWidth = AdaptiveMetrics.sidePaneWidth,
     this.ground,
     super.key,
@@ -181,6 +183,7 @@ class AdaptiveFormPage extends StatelessWidget {
   Widget _landscape(BuildContext context, Size window) {
     final pane = paneWidth(window.width);
     final margin = AdaptiveMetrics.pageMargin(window.width);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Row(
       children: <Widget>[
         Expanded(child: _media(context)),
@@ -194,46 +197,73 @@ class AdaptiveFormPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: margin - partInset,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: margin - partInset),
                   child: header,
                 ),
                 Expanded(
                   child: _dismissKeyboard(
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        margin - partInset,
-                        AppSpaceTokens.s8,
-                        margin,
-                        AppSpaceTokens.s16,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          lead,
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: partInset,
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        // Like Welcome: the lead, the form and the actions
+                        // stand together, centred in the pane; the actions
+                        // pin to the foot only while the keyboard is up.
+                        final pinned = keyboard;
+                        final inset = EdgeInsetsDirectional.fromSTEB(
+                          margin - partInset,
+                          AppSpaceTokens.s8,
+                          margin,
+                          AppSpaceTokens.s16,
+                        );
+                        final content = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            lead,
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: partInset,
+                              ),
+                              child: body,
                             ),
-                            child: body,
+                            if (!pinned) ...<Widget>[
+                              const SizedBox(height: AppSpaceTokens.s24),
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: partInset,
+                                ),
+                                child: actions,
+                              ),
+                            ],
+                          ],
+                        );
+                        return SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: inset,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(
+                                0,
+                                box.maxHeight - inset.vertical,
+                              ),
+                            ),
+                            child: Center(child: content),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    margin,
-                    AppSpaceTokens.s8,
-                    margin,
-                    0,
+                if (keyboard)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      AppSpaceTokens.s8,
+                      margin,
+                      0,
+                    ),
+                    child: actions,
                   ),
-                  child: actions,
-                ),
               ],
             ),
           ),
