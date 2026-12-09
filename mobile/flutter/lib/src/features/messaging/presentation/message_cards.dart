@@ -84,6 +84,73 @@ class SharedLookMessageCard extends ConsumerWidget {
   }
 }
 
+/// The look Message Designer attached, above the composer (Figma `Chat ·
+/// Message Designer`): the Shared Look card with a close button that removes
+/// the attachment.
+class AttachedLookCard extends StatelessWidget {
+  const AttachedLookCard({
+    required this.postId,
+    required this.removeLabel,
+    required this.onRemove,
+    super.key,
+  });
+
+  final String postId;
+  final String removeLabel;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s8,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s8,
+        ),
+        child: Stack(
+          children: <Widget>[
+            SharedLookMessageCard(postId: postId),
+            Positioned(
+              top: AppSpaceTokens.s8,
+              right: AppSpaceTokens.s8,
+              child: AppTapArea(
+                onPressed: onRemove,
+                radius: BorderRadius.circular(context.appRadii.full),
+                semanticLabel: removeLabel,
+                builder: (context, state) => ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: colors.bgSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        AppIcons.close,
+                        size: 16,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The outlined line a Shared Look bubble shows when the look is gone.
 class _Unavailable extends StatelessWidget {
   const _Unavailable({required this.label});

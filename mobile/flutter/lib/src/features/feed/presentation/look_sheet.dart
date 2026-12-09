@@ -21,6 +21,7 @@ import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dar
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
+import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
@@ -81,13 +82,16 @@ class _LookSheetState extends ConsumerState<LookSheet> {
   );
 
   /// Message Designer (C80): the card closes and the chat with the look's
-  /// designer opens.
+  /// designer opens with the look attached above the composer.
   void _message(String username) {
     final conversations = ref.read(conversationRepositoryProvider);
+    final attach = ref.read(attachedLookProvider.notifier);
+    final postId = widget.postId;
     _go(
       () => unawaited(
         runAction(widget.outer, () async {
           final summary = await conversations.create(<String>[username]);
+          attach.attach(summary.id, postId);
           if (widget.outer.mounted) {
             await ChatRoute(id: summary.id).push<void>(widget.outer);
           }
