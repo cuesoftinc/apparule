@@ -168,6 +168,38 @@ jobs:
       - name: Build
         run: npm run build
 
+  realtime:
+    name: api/realtime · typecheck + lint + test + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/realtime
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/realtime/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   uploads-video-sandbox:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
     needs: changes

@@ -4,12 +4,12 @@
 # release commit or an ancestor of it (a push to main or a manual run of release.yml) whose api/ tree is the release's, downloads the digests that run read back from
 # its Cloud Run services (artifact staging-digests, record-staging-digests.sh) and prints version=, tested=, run= and
 # <service>=<digest> lines. It reads no registry and falls back to no older run. Messages go to stderr.
-# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs, each required); OPTIONAL_SERVICES (media, live-provider and tryon,
+# Env: GITHUB_SHA, REPO, GH_TOKEN; SERVICES (the five APIs, each required); OPTIONAL_SERVICES (media, realtime, live-provider and tryon,
 # printed only when staging ran them).
 set -euo pipefail
 tag=${1:-}
 services=${SERVICES:-common moderation uploads segmentation commerce}
-optional=${OPTIONAL_SERVICES:-media live-provider tryon}
+optional=${OPTIONAL_SERVICES:-media realtime live-provider tryon}
 fail() { echo "::error::$*" >&2; exit 1; }
 
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "release tag '$tag' is not vX.Y.Z"

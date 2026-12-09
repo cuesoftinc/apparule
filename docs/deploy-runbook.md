@@ -41,6 +41,7 @@ node and `/llms.txt` link names, and apparule.com refuses every crawler in
 | `apparule-api-segmentation`                               | Cloud Run service                                         | `cuesoft/apparule-api-segmentation` | Python, MediaPipe. Kafka only; reached only by settle calls                                                                                               |
 | `apparule-api-commerce`                                   | Cloud Run service                                         | `cuesoft/apparule-api-commerce`     | Python. Paystack, FCM, Brevo. Kafka only                                                                                                                  |
 | `apparule-api-moderation`                                 | Cloud Run service                                         | `cuesoft/apparule-api-moderation`   | Python. The upload gate (docs/flows/upload-gate.md). No Kafka, no database; called only by uploads. Refuses to start without a classifier                 |
+| `apparule-api-realtime` | Cloud Run service (flag `realtime`) | `cuesoft/apparule-api-realtime` | Node WebSocket gateway on 8086 (`/v1/socket`, `/health`, `/ready`). No database; reads Redis pub/sub. See §6.2 |
 | `apparule-{captures,orders,payments,reconcile,retention}` | Cloud Scheduler jobs                                      | n/a                                 | `POST /internal/jobs/<name>` on `apparule-api-common` with an OIDC token; created paused until the handlers are deployed                                  |
 | Postgres, Valkey                                          | a managed Postgres instance and a managed Valkey instance | n/a                                 | database `apparule`; keys `apparule:*`                                                                                                                    |
 | Kafka                                                     | a shared managed Kafka service                            | n/a                                 | shared with the sibling products (X-11); SASL user `apparule` with topic ACLs                                                                             |
@@ -476,6 +477,26 @@ three refusals in one day send three alerts. A second error for a revision alrea
 sees logs only while the export job runs, so a refusal from Friday 20:00Z to about Saturday 08:00Z is missed,
 and a failed build is not covered. Applied before the capped rollout, it alerts at once for each refusal of the
 last 2 days.
+
+### 6.2 api/realtime (WebSocket gateway)
+
+Declared in the stack behind the `realtime` flag; the release workflows deploy it only once the stack has created the service
+(`deploy-if-exists.sh`). Port 8086, request timeout 3600 s (the app reconnects with a new ticket before 55 minutes), `maxInstances` 2,
+512 Mi, session affinity on. It scales on connections, so a connection cap per instance (`MAX_CONNECTIONS`, default 1000) answers 503 and the app polls.
+
+| Variable | Where | Meaning |
+| --- | --- | --- |
+| `WS_TICKET_PUBLIC_KEYS` | realtime | the same `kid:<base64url key>` list as `UPLOAD_TICKET_PUBLIC_KEYS` (the `ws1` ticket is signed with the upload key) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_TLS`, `REDIS_KEY_PREFIX` | realtime | the same Redis and prefix (`apparule`) as common; also holds each ticket's single-use mark for its life |
+| `ALLOWED_ORIGINS` | realtime | the web origins that may open a socket (a request with no Origin, the app, passes on its ticket alone) |
+| `COMMON_URL` | realtime | common's `run.app` URL; empty turns typing off |
+| `REALTIME_URL` | common | the public `wss://<realtime run.app>/v1/socket`; empty means no sockets |
+| `REALTIME_INVOKER` | common | `apparule-realtime@<project-id>.iam.gserviceaccount.com`, the only caller of `POST /internal/realtime/audience` (never in `SETTLE_INVOKERS`) |
+
+Checks: `GET /health` is liveness, `GET /ready` is 200 only while Redis answers. A socket is refused with 401 (ticket missing, forged, expired or already used),
+403 (origin), 503 (Redis cannot mark the ticket used, the instance is full or stopping). Limits: frames of at most 1024 bytes, 4 frames a second, 5 sockets
+per account (the oldest gets `goodbye: replaced`), 5 live rooms per socket. If Redis or realtime is down messages and live comments still save and the apps poll.
+Local: `docker compose up realtime`; typing is off there because common's internal route needs a Google ID token.
 
 ## 7. Cloud Run resources (infrastructure-as-code stack)
 
