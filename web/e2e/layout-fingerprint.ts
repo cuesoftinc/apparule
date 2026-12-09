@@ -3,11 +3,23 @@
 // shadow) with its box, type and colours. Wrappers that paint nothing are
 // left out, so moving markup around without changing what is drawn keeps the
 // fingerprint; any moved, resized or recoloured paint changes it. Digits and
-// relative-time words are masked so the seed's "2h ago" does not drift it.
+// relative-time words are masked so the seed's "2h ago" does not drift it,
+// and every run of digits is drawn as one "0" before the boxes are read, so
+// a stamp relative to the clock ("9 Dec 2026, 03:20") keeps its width.
 import type { Page } from "@playwright/test";
 
 export const fingerprint = (page: Page) =>
   page.evaluate(() => {
+    const texts = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+      const t = n.textContent ?? "";
+      if (n.parentElement?.closest("script, style, noscript, textarea"))
+        continue;
+      if (/\d/.test(t)) n.textContent = t.replace(/\d+/g, "0");
+    }
     const mask = (s: string) =>
       s
         .replace(/\s+/g, " ")
@@ -85,8 +97,7 @@ export function compare(expected: string[], actual: string[]) {
   for (const [k, n] of e)
     for (let i = a.get(k) ?? 0; i < n; i++) missing.push(k);
   for (const [k, n] of a) for (let i = e.get(k) ?? 0; i < n; i++) extra.push(k);
-  // A box within 1 px of its baseline is the same paint: a masked date's
-  // digits (the seed is relative to today) set its text's width by a pixel.
+  // A box within 1 px of its baseline is the same paint (sub-pixel rounding).
   const BOX = [2, 3, 4, 5];
   const near = (x: string, y: string) => {
     const p = x.split(" | ");
