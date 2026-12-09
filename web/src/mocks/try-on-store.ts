@@ -42,6 +42,9 @@ interface State {
   renders: Map<string, { image_url: string; person_kind: PersonKind }>;
   /** Absent until the shopper answers the one-time question. */
   consent: Map<string, boolean>;
+  /** The Measure portrait: asks so far, and the latest picture, per viewer. */
+  portraitCalls: Map<string, number>;
+  portraits: Map<string, { image_url: string; person_kind: PersonKind }>;
 }
 
 const g = globalThis as { __apparuleTryOn?: State };
@@ -54,6 +57,8 @@ function state(): State {
     renderCalls: new Map(),
     renders: new Map(),
     consent: new Map(),
+    portraitCalls: new Map(),
+    portraits: new Map(),
   });
 }
 
@@ -193,6 +198,49 @@ export function deleteRender(postId: string, viewer: string): void {
   for (const key of [...state().renderCalls.keys()]) {
     if (key.startsWith(`${viewer}:${postId}:`)) state().renderCalls.delete(key);
   }
+}
+
+/**
+ * POST /me/measure/portrait (R60): 409 no_person without a complete vault
+ * session, 409 consent_required until the shopper answers, then 202 and 200
+ * with the stand-in picture (their photo; always a photo, never the body).
+ */
+export function renderPortrait(viewer: string): RenderAnswer {
+  const hasPhoto = getStore()
+    .sessionsFor(viewer)
+    .some((s) => s.status === "complete");
+  if (!hasPhoto) {
+    throw new MockApiError(
+      "no_person",
+      "No front photo to make a portrait from",
+      409,
+    );
+  }
+  if (state().consent.get(viewer) !== true) {
+    throw new MockApiError(
+      "consent_required",
+      "Your OK is needed before your photo is sent",
+      409,
+    );
+  }
+  const calls = state().portraitCalls.get(viewer) ?? 0;
+  state().portraitCalls.set(viewer, calls + 1);
+  if (calls === 0) return { status: "rendering" };
+  const picture = { image_url: MOCK_RENDER, person_kind: "photo" as const };
+  state().portraits.set(viewer, picture);
+  return { status: "ready", ...picture };
+}
+
+/** GET /me/measure/portrait: the latest picture or null. */
+export function latestPortrait(viewer: string) {
+  const picture = state().portraits.get(viewer);
+  return picture ? { status: "ready" as const, ...picture } : null;
+}
+
+/** DELETE /me/measure/portrait. */
+export function deletePortrait(viewer: string): void {
+  state().portraits.delete(viewer);
+  state().portraitCalls.delete(viewer);
 }
 
 export function setTryOnConsent(viewer: string, allowed: boolean) {

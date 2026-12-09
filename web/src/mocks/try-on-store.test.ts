@@ -14,6 +14,9 @@ import {
   MOCK_GLB,
   MOCK_RENDER,
   deleteRender,
+  deletePortrait,
+  latestPortrait,
+  renderPortrait,
   listSketches,
   renderPicture,
   setTryOnConsent,
@@ -210,6 +213,29 @@ describe("try-on mock", () => {
       );
       expect(svg).toContain("STAND-IN PICTURE");
       expect(svg).toContain("Not a real try-on");
+    });
+  });
+
+  describe("portrait (R60)", () => {
+    it("409 no_person without a vault session, 409 consent_required until allowed", () => {
+      expect(code(() => renderPortrait("mod.sarah"))).toBe("no_person");
+      expect(code(() => renderPortrait(SHOPPER))).toBe("consent_required");
+      setTryOnConsent(SHOPPER, false);
+      expect(code(() => renderPortrait(SHOPPER))).toBe("consent_required");
+    });
+
+    it("202 then 200 with the stand-in, kept as the latest until deleted", () => {
+      setTryOnConsent(SHOPPER, true);
+      expect(latestPortrait(SHOPPER)).toBeNull();
+      expect(renderPortrait(SHOPPER)).toEqual({ status: "rendering" });
+      expect(renderPortrait(SHOPPER)).toEqual({
+        status: "ready",
+        image_url: MOCK_RENDER,
+        person_kind: "photo",
+      });
+      expect(latestPortrait(SHOPPER)).toMatchObject({ status: "ready" });
+      deletePortrait(SHOPPER);
+      expect(latestPortrait(SHOPPER)).toBeNull();
     });
   });
 });
