@@ -8,8 +8,10 @@
 # ---- deps ----
 FROM node:24-slim AS deps
 WORKDIR /app/web
-COPY web/package*.json ./
-RUN npm ci
+COPY web/package*.json web/.npmrc ./
+# @cuesoftinc packages come from GitHub Packages: docker build --secret id=node_auth_token,env=NODE_AUTH_TOKEN
+RUN --mount=type=secret,id=node_auth_token \
+    NODE_AUTH_TOKEN="$(cat /run/secrets/node_auth_token 2>/dev/null)" npm ci
 
 # ---- builder ----
 FROM node:24-slim AS builder
@@ -34,7 +36,17 @@ ENV NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
 # too; unset takes the edition's own host.
 ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# Datadog browser RUM and logs (public ids, inlined at build); unset keeps both off.
+ARG NEXT_PUBLIC_DD_APPLICATION_ID
+ENV NEXT_PUBLIC_DD_APPLICATION_ID=$NEXT_PUBLIC_DD_APPLICATION_ID
+ARG NEXT_PUBLIC_DD_CLIENT_TOKEN
+ENV NEXT_PUBLIC_DD_CLIENT_TOKEN=$NEXT_PUBLIC_DD_CLIENT_TOKEN
+ARG NEXT_PUBLIC_DD_ENV
+ENV NEXT_PUBLIC_DD_ENV=$NEXT_PUBLIC_DD_ENV
+ARG NEXT_PUBLIC_LOG_LEVEL
+ENV NEXT_PUBLIC_LOG_LEVEL=$NEXT_PUBLIC_LOG_LEVEL
 RUN mkdir -p public
+# DD_API_KEY and DD_UPLOAD_SOURCEMAPS=true reach this step only from App Hosting; the image path uploads nothing and removes the maps.
 RUN npm run build
 
 # ---- runner ----

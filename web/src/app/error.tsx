@@ -8,9 +8,11 @@ import { AlertTriangle } from "lucide-react";
 import { AppHomeLink } from "@/components/auth/AppHomeLink";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
+import ReportNextjsError from "@/components/templates/observability/report-nextjs-error";
 import { useT } from "@/i18n/I18nProvider";
 
 export default function ErrorPage({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -23,6 +25,7 @@ export default function ErrorPage({
       tabIndex={-1}
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg px-6 text-center"
     >
+      <ReportNextjsError error={error} />
       <BrandWordmark className="block h-7 w-auto" />
       <span className="grid size-14 place-items-center rounded-pill border border-border text-warn">
         <AlertTriangle size={28} aria-hidden />
