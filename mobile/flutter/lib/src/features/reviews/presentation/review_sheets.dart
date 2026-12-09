@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -53,9 +54,14 @@ class ReviewsList extends ConsumerWidget {
       ref.invalidate(reviewsProvider(scope));
     } on Object {
       if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(context.l10n.reviewReplyFailed)),
-        );
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) {
+          showAppToastOn(
+            messenger,
+            context.l10n.reviewReplyFailed,
+            kind: ToastKind.error,
+          );
+        }
       }
     }
   }
@@ -164,11 +170,15 @@ class ReviewsEntry extends ConsumerWidget {
                     style: type.bodyStrong.copyWith(color: colors.textPrimary),
                   ),
                 ],
-                Text(
-                  value.summary.count > 0
-                      ? '· ${l10n.reviewsCount(value.summary.count)}'
-                      : l10n.reviewsCount(0),
-                  style: type.body.copyWith(color: colors.textSecondary),
+                Flexible(
+                  child: Text(
+                    value.summary.count > 0
+                        ? '· ${l10n.reviewsCount(value.summary.count)}'
+                        : l10n.reviewsCount(0),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: type.body.copyWith(color: colors.textSecondary),
+                  ),
                 ),
               ],
             ),
@@ -294,17 +304,40 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
           l10n.reviewPhotos(reviewMaxPhotos),
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
-        Wrap(
-          spacing: AppSpaceTokens.s8,
-          runSpacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            for (final (i, path) in _photos.indexed)
-              Stack(
+        SizedBox(
+          height: 80,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount:
+                _photos.length + (_photos.length < reviewMaxPhotos ? 1 : 0),
+            separatorBuilder: (context, index) =>
+                const SizedBox(width: AppSpaceTokens.s8),
+            itemBuilder: (context, i) {
+              if (i >= _photos.length) {
+                return AppTapArea(
+                  onPressed: () => unawaited(_addPhotos()),
+                  radius: BorderRadius.circular(context.appRadii.md),
+                  semanticLabel: l10n.reviewAddPhoto,
+                  builder: (context, state) => Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: colors.lineStrong),
+                      borderRadius: BorderRadius.circular(context.appRadii.md),
+                    ),
+                    child: Icon(
+                      LucideIcons.imagePlus,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                );
+              }
+              return Stack(
                 children: <Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(context.appRadii.md),
                     child: Image(
-                      image: seedMediaImage(path),
+                      image: seedMediaImage(_photos[i]),
                       width: 80,
                       height: 80,
                       fit: BoxFit.cover,
@@ -329,26 +362,9 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                     ),
                   ),
                 ],
-              ),
-            if (_photos.length < reviewMaxPhotos)
-              AppTapArea(
-                onPressed: () => unawaited(_addPhotos()),
-                radius: BorderRadius.circular(context.appRadii.md),
-                semanticLabel: l10n.reviewAddPhoto,
-                builder: (context, state) => Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: colors.lineStrong),
-                    borderRadius: BorderRadius.circular(context.appRadii.md),
-                  ),
-                  child: Icon(
-                    LucideIcons.imagePlus,
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-          ],
+              );
+            },
+          ),
         ),
         if (_failed)
           Text(

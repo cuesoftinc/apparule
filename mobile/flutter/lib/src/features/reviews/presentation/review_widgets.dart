@@ -179,26 +179,28 @@ class ReviewCard extends StatelessWidget {
             style: type.body.copyWith(color: colors.textPrimary),
           ),
           if (review.photos.isNotEmpty)
-            Wrap(
-              spacing: AppSpaceTokens.s8,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                for (final photo in review.photos)
-                  Semantics(
-                    label: l10n.reviewPhotoLabel,
-                    image: true,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(context.appRadii.md),
-                      child: Image(
-                        image: seedMediaImage(photo.url),
-                        width: 80,
-                        height: 80,
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                      ),
+            SizedBox(
+              height: 80,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: review.photos.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(width: AppSpaceTokens.s8),
+                itemBuilder: (context, index) => Semantics(
+                  label: l10n.reviewPhotoLabel,
+                  image: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(context.appRadii.md),
+                    child: Image(
+                      image: seedMediaImage(review.photos[index].url),
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
           if (review.reply case final reply?)
             Container(
