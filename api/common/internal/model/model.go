@@ -694,6 +694,8 @@ type StaffDispute struct {
 	Chargeback   string    `json:"chargeback,omitempty"`
 	OpenedAt     time.Time `json:"opened_at"`
 	PostCaption  string    `json:"post_caption"`
-	PostThumbURL *string   `json:"post_thumb_url"`
-	PostThumbKey *string   `json:"-"`
+	// OrderStatus tells a dispute support can settle (disputed) from a card dispute alone.
+	OrderStatus  string  `json:"order_status"`
+	PostThumbURL *string `json:"post_thumb_url"`
+	PostThumbKey *string `json:"-"`
 }

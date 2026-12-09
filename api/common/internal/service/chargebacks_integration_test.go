@@ -6,6 +6,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -208,5 +209,53 @@ func TestADisputeOnAPaymentWeNeverHeldIsIgnored(t *testing.T) {
 	}
 	if _, cb := r.payment(t); cb != "" {
 		t.Fatalf("an unrelated dispute froze this payment: %q", cb)
+	}
+}
+
+func TestPaystackResolutionsOutsideTheDocsLeaveTheDisputeOpenForStaff(t *testing.T) {
+	r := heldOrder(t, "cb7", "shipped")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment SET provider_ref = '9001' WHERE request_id = $1`, r.id)
+		return err
+	})
+	r.paystack(t, "charge.dispute.create", "81", "")
+	r.paystack(t, "charge.dispute.remind", "81", "")
+	if _, cb := r.payment(t); cb != "open" {
+		t.Fatalf("a reminder changes nothing: %q", cb)
+	}
+	r.paystack(t, "charge.dispute.resolve", "81", "something-new")
+	if _, cb := r.payment(t); cb != "open" {
+		t.Fatalf("an unknown resolution must not move the money: %q", cb)
+	}
+	var flagged int
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM payment_outcome WHERE request_id = $1 AND attention = 'not_applied'`, r.id).Scan(&flagged)
+	})
+	if flagged != 1 {
+		t.Fatalf("the unknown resolution is flagged for staff: %d", flagged)
+	}
+	if r.escrowBalance(t) != 0 {
+		t.Fatalf("nothing was booked")
+	}
+}
+
+func TestACardDisputeAloneIsListedForStaffButCannotBeSettledAsADispute(t *testing.T) {
+	r := heldOrder(t, "cb8", "shipped")
+	ctx := context.Background()
+	r.stripe(t, "charge.dispute.created", "dp_8", "needs_response")
+	got, err := r.e.s.Disputes(ctx, r.staff, service.Paging{Limit: 10})
+	raw := toJSON(got)
+	for _, want := range []string{r.id, `"chargeback":"open"`, `"order_status":"shipped"`, `"reason":"card_dispute"`, `"disputed_by":"card issuer"`} {
+		if err != nil || !strings.Contains(raw, want) {
+			t.Fatalf("%s missing from %v %s", want, err, raw)
+		}
+	}
+	if _, err := r.e.s.ResolveDispute(ctx, r.staff, r.id, "delivered"); code(err) != "invalid_transition" {
+		t.Fatalf("support settles an order dispute, not the card issuer's: %v", err)
+	}
+	r.stripe(t, "charge.dispute.closed", "dp_8", "won")
+	after, _ := r.e.s.Disputes(ctx, r.staff, service.Paging{Limit: 10})
+	if strings.Contains(toJSON(after), r.id) {
+		t.Fatalf("a closed card dispute leaves the list")
 	}
 }

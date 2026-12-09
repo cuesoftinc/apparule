@@ -198,26 +198,45 @@ function DisputeRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-body font-semibold text-text">
           {dispute.order_number} · {dispute.post_caption}
+          {dispute.chargeback === "open" ? (
+            <span
+              data-testid="card-dispute-label"
+              className="ml-2 inline-flex h-6 items-center rounded-pill bg-warn/15 px-2 align-middle text-micro font-semibold text-text"
+            >
+              Card dispute
+            </span>
+          ) : null}
         </span>
         <span className="text-caption text-text-2">
           {dispute.customer} bought from {dispute.designer} · opened by{" "}
           {dispute.disputed_by} {formatAgoPhrase(dispute.opened_at)}
         </span>
-        <span className="text-body text-text">{reason}</span>
+        <span className="text-body text-text">
+          {dispute.reason === "card_dispute"
+            ? "The card issuer disputed this payment"
+            : reason}
+        </span>
         {dispute.detail ? (
           <span className="text-body text-text-2">“{dispute.detail}”</span>
         ) : null}
         <span className="tnum text-caption text-text-2">
           Held {formatMoney(dispute.amount_cents, dispute.currency)} · fee{" "}
           {formatMoney(dispute.fee_cents, dispute.currency)}
-          {dispute.chargeback === "open"
+          {dispute.chargeback === "open" && dispute.order_status === "disputed"
             ? " · the card issuer also disputes this payment"
             : ""}
         </span>
       </div>
-      <Button kind="tonal" onClick={onSettle} className="md:shrink-0">
-        Settle
-      </Button>
+      {dispute.order_status === undefined ||
+      dispute.order_status === "disputed" ? (
+        <Button kind="tonal" onClick={onSettle} className="md:shrink-0">
+          Settle
+        </Button>
+      ) : (
+        <span className="text-caption text-text-2 md:max-w-40 md:shrink-0">
+          The card issuer decides this one
+        </span>
+      )}
     </li>
   );
 }

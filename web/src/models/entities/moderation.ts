@@ -155,6 +155,8 @@ export interface StaffDispute {
   opened_at: string;
   post_caption: string;
   post_thumb_url: string | null;
+  /** disputed: support can settle it; any other status is a card dispute alone. */
+  order_status?: string;
 }
 
 /** How support settles a dispute: pay the designer, refund in full, or split. */

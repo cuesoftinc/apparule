@@ -57,6 +57,11 @@ func (s *Services) onChargeback(ctx context.Context, tx pgx.Tx, c chargeback) er
 		return nil
 	}
 	switch c.Kind {
+	case "review":
+		// The dispute stays as it was; the stored outcome is flagged for a human.
+		slog.ErrorContext(ctx, "dispute resolved with a resolution this ledger does not know", "step", "payments.chargeback",
+			"request_id", requestID, "dispute", c.DisputeID)
+		return repository.FlagOutcome(ctx, tx, outcome, "not_applied", "unknown_dispute_resolution")
 	case "opened":
 		if o.Payment.Chargeback == "lost" {
 			return nil
@@ -165,8 +170,20 @@ func stripeChargeback(eventType string, object json.RawMessage) (chargeback, boo
 	return c, true
 }
 
-// paystackChargeback reads a Paystack dispute event. A dispute the merchant
-// accepted is lost; one Paystack declined is won.
+// paystackChargeback reads a Paystack dispute event.
+//
+// Source: Paystack's dispute API reference, https://paystack.com/docs/api/dispute/,
+// published from github.com/PaystackOSS/openapi (paths/dispute.yaml and
+// components/schemas/DisputeResolve.yaml). It names the statuses
+// awaiting-merchant-feedback, awaiting-bank-feedback, pending and resolved, and
+// the resolutions a merchant submits, merchant-accepted and declined.
+// The webhook page, https://paystack.com/docs/payments/webhooks/, is behind a
+// bot check that could not be read, so the event names charge.dispute.create,
+// charge.dispute.remind and charge.dispute.resolve and the resolution a
+// resolve event carries are not confirmed there. The code therefore settles
+// money only on the two documented resolutions (merchant-accepted is lost,
+// declined is won) and leaves any other resolution open, flagged for staff.
+// charge.dispute.remind changes nothing.
 func paystackChargeback(eventType string, data json.RawMessage) (chargeback, bool) {
 	var d struct {
 		ID          json.Number `json:"id"`
@@ -184,10 +201,13 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 	case "charge.dispute.create":
 		c.Kind = "opened"
 	case "charge.dispute.resolve":
-		if strings.Contains(strings.ToLower(d.Resolution), "accept") {
+		switch strings.ToLower(d.Resolution) {
+		case "merchant-accepted":
 			c.Kind = "lost"
-		} else {
+		case "declined":
 			c.Kind = "won"
+		default:
+			c.Kind = "review" // a resolution the docs do not name: staff decide
 		}
 	default:
 		return chargeback{}, false

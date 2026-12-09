@@ -89,6 +89,39 @@ describe("DisputesView", () => {
     expect(rows[1]).toHaveTextContent("card issuer also disputes");
   });
 
+  it("a card dispute alone is listed with its label and has no Settle", async () => {
+    repo.disputes.mockResolvedValue({
+      items: [
+        dispute({
+          order_id: "req-9",
+          order_number: "APR-1090",
+          chargeback: "open",
+          order_status: "shipped",
+          reason: "card_dispute",
+          detail: null,
+          disputed_by: "card issuer",
+        }),
+        dispute({ order_status: "disputed" }),
+      ],
+      next_cursor: null,
+    });
+    render(<DisputesView />);
+    const rows = await screen.findAllByTestId("dispute-row");
+    expect(
+      within(rows[0]!).getByTestId("card-dispute-label"),
+    ).toHaveTextContent("Card dispute");
+    expect(rows[0]).toHaveTextContent("The card issuer disputed this payment");
+    expect(
+      within(rows[0]!).queryByRole("button", { name: "Settle" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(rows[1]!).getByRole("button", { name: "Settle" }),
+    ).toBeInTheDocument();
+    expect(
+      within(rows[1]!).queryByTestId("card-dispute-label"),
+    ).not.toBeInTheDocument();
+  });
+
   it("an empty list, a refusal and a failure each have their own panel", async () => {
     repo.disputes.mockResolvedValueOnce({ items: [], next_cursor: null });
     const { unmount } = render(<DisputesView />);

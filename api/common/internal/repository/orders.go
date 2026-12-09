@@ -356,14 +356,14 @@ func PruneThreads(ctx context.Context, tx pgx.Tx, age time.Duration) (int64, err
 // DisputedOrders lists orders under dispute, longest waiting first, for support.
 func DisputedOrders(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.StaffDispute, error) {
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, ca.username, da.username,
-			coalesce((SELECT e.actor FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed' ORDER BY e.created_at DESC LIMIT 1), ''),
-			coalesce(r.dispute_reason, ''), r.dispute_detail, r.currency, coalesce(p.amount_cents, 0), coalesce(p.platform_fee_cents, 0),
+			coalesce((SELECT e.actor FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed' ORDER BY e.created_at DESC LIMIT 1), 'card issuer'),
+			coalesce(r.dispute_reason, 'card_dispute'), r.dispute_detail, r.currency, coalesce(p.amount_cents, 0), coalesce(p.platform_fee_cents, 0),
 			coalesce(p.state, ''), coalesce(p.chargeback, ''),
-			coalesce((SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed'), r.created_at),
-			r.post_caption, r.post_thumb_key
+			coalesce((SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed'), p.chargeback_at, r.created_at),
+			r.post_caption, r.post_thumb_key, r.status
 		FROM request r JOIN account ca ON ca.id = r.customer_account_id JOIN account da ON da.id = r.designer_account_id
 		LEFT JOIN payment p ON p.request_id = r.id
-		WHERE r.status = 'disputed' ORDER BY 13, r.id OFFSET $1 LIMIT $2`, offset, limit)
+		WHERE r.status = 'disputed' OR p.chargeback = 'open' ORDER BY 13, r.id OFFSET $1 LIMIT $2`, offset, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func DisputedOrders(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.
 		var d model.StaffDispute
 		var thumb string
 		err := r.Scan(&d.OrderID, &d.OrderNumber, &d.Customer, &d.Designer, &d.DisputedBy, &d.Reason, &d.Detail, &d.Currency,
-			&d.AmountCents, &d.FeeCents, &d.PaymentState, &d.Chargeback, &d.OpenedAt, &d.PostCaption, &thumb)
+			&d.AmountCents, &d.FeeCents, &d.PaymentState, &d.Chargeback, &d.OpenedAt, &d.PostCaption, &thumb, &d.OrderStatus)
 		if thumb != "" {
 			d.PostThumbKey = &thumb
 		}
