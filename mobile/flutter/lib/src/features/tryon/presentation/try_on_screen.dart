@@ -23,6 +23,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
@@ -97,12 +98,16 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     final fabric = state.fabric?.id;
     final colour = state.colour?.isOriginal ?? true ? null : state.colour?.id;
     if (widget.onOrder != null) return widget.onOrder!(fabric, colour);
-    unawaited(
-      RequestRoute(
-        postId: widget.postId,
-        fabricId: fabric,
-        colourId: colour,
-      ).push<void>(context),
+    whenMeasured(
+      context,
+      ref,
+      () => unawaited(
+        RequestRoute(
+          postId: widget.postId,
+          fabricId: fabric,
+          colourId: colour,
+        ).push<void>(context),
+      ),
     );
   }
 

@@ -9,6 +9,61 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final rates = kSampleFxRates;
 
+  group('convertedByLocale', () {
+    test('writes the converted amount by the viewer locale', () {
+      final en = convertedByLocale(
+        72000,
+        from: 'GBP',
+        to: 'NGN',
+        rates: rates,
+        locale: 'en',
+      );
+      expect(en, '₦1,188,000');
+      final de = convertedByLocale(
+        72000,
+        from: 'GBP',
+        to: 'NGN',
+        rates: rates,
+        locale: 'de',
+      );
+      expect(de, contains('.'));
+      expect(de, isNot(contains(',')));
+    });
+
+    test('is null for the same currency or a missing rate', () {
+      expect(
+        convertedByLocale(
+          100,
+          from: 'NGN',
+          to: 'NGN',
+          rates: rates,
+          locale: 'en',
+        ),
+        isNull,
+      );
+      expect(
+        convertedByLocale(
+          100,
+          from: 'GBP',
+          to: null,
+          rates: rates,
+          locale: 'en',
+        ),
+        isNull,
+      );
+      expect(
+        convertedByLocale(
+          100,
+          from: 'XXX',
+          to: 'NGN',
+          rates: rates,
+          locale: 'en',
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('convertedCompact', () {
     test('pounds read as about naira in millions', () {
       expect(

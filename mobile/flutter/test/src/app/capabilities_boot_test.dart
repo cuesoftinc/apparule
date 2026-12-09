@@ -27,7 +27,7 @@ void main() {
       reducedMotion: true,
       persistenceService: InMemoryPersistenceService()
         ..sessionToken = AuthRepositoryFake.fakeSessionToken,
-      preferences: <String, Object>{'first_action_seen': true},
+      preferences: <String, Object>{},
       overrides: [capabilitiesFromSource(source)],
     );
     return source;

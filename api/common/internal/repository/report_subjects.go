@@ -195,7 +195,7 @@ func evidenceLines(ctx context.Context, tx pgx.Tx, conversationID string, anchor
 			(SELECT m.* FROM message m, anchor a WHERE m.conversation_id = $1 AND m.id::text <> $2 AND (m.created_at, m.id) > (a.created_at, a.id)
 				ORDER BY m.created_at, m.id LIMIT $4)
 		)
-		SELECT w.id, u.username, w.kind, w.body, w.id::text = $2, w.created_at, (SELECT object_key FROM media WHERE id = w.media_id), w.shared_ref
+		SELECT w.id, u.username, w.kind, w.body, w.id::text = $2, w.created_at, (SELECT array_agg(am.object_key ORDER BY a.position) FROM message_attachment a JOIN media am ON am.id = a.media_id WHERE a.message_id = w.id), w.shared_ref
 		FROM w LEFT JOIN account u ON u.id = w.sender_id WHERE w.deleted_at IS NULL ORDER BY w.created_at, w.id`,
 		conversationID, anchorID, before, after)
 	if err != nil {
@@ -210,9 +210,9 @@ func scanEvidence(rows pgx.Rows) ([]model.EvidenceLine, []string, error) {
 	var keys []string
 	for rows.Next() {
 		var l model.EvidenceLine
-		var key *string
+		var photos []string
 		var ref []byte
-		if err := rows.Scan(&l.ID, &l.Sender, &l.Kind, &l.Body, &l.Reported, &l.CreatedAt, &key, &ref); err != nil {
+		if err := rows.Scan(&l.ID, &l.Sender, &l.Kind, &l.Body, &l.Reported, &l.CreatedAt, &photos, &ref); err != nil {
 			return nil, nil, err
 		}
 		if len(ref) > 0 {
@@ -222,9 +222,7 @@ func scanEvidence(rows pgx.Rows) ([]model.EvidenceLine, []string, error) {
 			}
 		}
 		out = append(out, l)
-		if key != nil {
-			keys = append(keys, *key)
-		}
+		keys = append(keys, photos...)
 	}
 	return out, keys, rows.Err()
 }
@@ -266,7 +264,7 @@ func conversationTarget(ctx context.Context, tx pgx.Tx, viewerID, id string) (*R
 		return nil, translate(err)
 	}
 	t.Preview.Text = "Conversation held as evidence (" + kind + ")"
-	rows, err := tx.Query(ctx, `SELECT m.id, u.username, m.kind, m.body, false, m.created_at, (SELECT object_key FROM media WHERE id = m.media_id), m.shared_ref
+	rows, err := tx.Query(ctx, `SELECT m.id, u.username, m.kind, m.body, false, m.created_at, (SELECT array_agg(am.object_key ORDER BY a.position) FROM message_attachment a JOIN media am ON am.id = a.media_id WHERE a.message_id = m.id), m.shared_ref
 		FROM (SELECT * FROM message WHERE conversation_id = $1 AND deleted_at IS NULL AND kind <> 'system'
 			ORDER BY created_at DESC, id DESC LIMIT 20) m LEFT JOIN account u ON u.id = m.sender_id ORDER BY m.created_at, m.id`, id)
 	if err != nil {

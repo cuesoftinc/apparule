@@ -51,51 +51,72 @@ class CaptureStatePage extends StatelessWidget {
     VoidCallback? onRetry,
     String? message,
     Uint8List? photo,
+    String? clientName,
     Key? key,
   }) {
     final l10n = context.l10n;
+    final name = clientName;
     final given = message != null && message.isNotEmpty ? message : null;
     final (kind, icon, title, body, canRetry) = switch (problem) {
       CaptureProblem.network => (
         StateMessageKind.error,
         AppIcons.alertCircle,
-        l10n.captureNetworkTitle,
-        l10n.captureNetworkBody,
+        name == null
+            ? l10n.captureNetworkTitle
+            : l10n.clientCaptureNetworkTitle(name),
+        name == null
+            ? l10n.captureNetworkBody
+            : l10n.clientCaptureNetworkBody(name),
         true,
       ),
       CaptureProblem.measuring => (
         StateMessageKind.error,
         AppIcons.ruler,
-        l10n.captureMeasuringFailedTitle,
-        l10n.captureMeasuringFailedBody,
+        name == null
+            ? l10n.captureMeasuringFailedTitle
+            : l10n.clientCaptureMeasuringFailedTitle(name),
+        name == null
+            ? l10n.captureMeasuringFailedBody
+            : l10n.clientCaptureMeasuringFailedBody(name),
         true,
       ),
       CaptureProblem.resultsUnreachable => (
         StateMessageKind.error,
         AppIcons.cloudOff,
-        l10n.captureResultsUnreachableTitle,
-        l10n.captureResultsUnreachableBody,
+        name == null
+            ? l10n.captureResultsUnreachableTitle
+            : l10n.clientCaptureResultsUnreachableTitle(name),
+        name == null
+            ? l10n.captureResultsUnreachableBody
+            : l10n.clientCaptureResultsUnreachableBody(name),
         true,
       ),
       CaptureProblem.server => (
         StateMessageKind.error,
         AppIcons.alertCircle,
         l10n.captureServerErrorTitle,
-        l10n.captureServerErrorBody,
+        name == null
+            ? l10n.captureServerErrorBody
+            : l10n.clientCaptureServerErrorBody(name),
         true,
       ),
       CaptureProblem.safetyUnavailable => (
         StateMessageKind.error,
         AppIcons.alert,
         l10n.captureSafetyUnavailableTitle,
-        l10n.captureSafetyUnavailableBody,
+        name == null
+            ? l10n.captureSafetyUnavailableBody
+            : l10n.clientCaptureSafetyUnavailableBody(name),
         true,
       ),
       CaptureProblem.uploadsPaused => (
         StateMessageKind.error,
         AppIcons.pause,
         l10n.capturePausedTitle,
-        given ?? l10n.capturePausedBody,
+        given ??
+            (name == null
+                ? l10n.capturePausedBody
+                : l10n.clientCapturePausedBody(name)),
         false,
       ),
       CaptureProblem.limited => (

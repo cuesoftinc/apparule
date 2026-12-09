@@ -107,3 +107,28 @@ type GarmentSketch struct {
 	PreviewKey *string `json:"-"`
 	GLBKey     *string `json:"-"`
 }
+
+// CuepriseStore is a designer's connected Cueprise store.
+type CuepriseStore struct {
+	Name          string `json:"name"`
+	LogoURL       string `json:"logo_url"`
+	StorefrontURL string `json:"storefront_url"`
+	APIURL        string `json:"api_url,omitempty"`
+}
+
+// ShopItem is one ready-made item of a connected store; URL opens it on the
+// store's own storefront.
+type ShopItem struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	ImageURL string    `json:"image_url"`
+	Price    *MoneyAny `json:"price,omitempty"`
+	URL      string    `json:"url"`
+}
+
+// Shop is a profile's Shop tab: the connected store and its items.
+type Shop struct {
+	Connected bool           `json:"connected"`
+	Store     *CuepriseStore `json:"store,omitempty"`
+	Items     []ShopItem     `json:"items"`
+}

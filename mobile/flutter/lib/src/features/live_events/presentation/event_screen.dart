@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -25,6 +26,9 @@ import 'package:apparule/src/features/live_events/presentation/live_format.dart'
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
+import 'package:apparule/src/features/live_events/presentation/ticket_checkout_sheet.dart';
+import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
+    show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -131,6 +135,11 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         title: l10n.eventCancelledBannerTitle,
         message: l10n.eventCancelledBannerBody(event.hostName),
       ),
+      EventStatus.draft => AppBannerRow(
+        icon: AppIcons.lock,
+        title: l10n.organiserDraftBannerTitle,
+        message: l10n.organiserDraftBannerBody,
+      ),
       EventStatus.upcoming => const SizedBox.shrink(),
     };
     final (
@@ -157,12 +166,21 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       EventStatus.ended => (
         l10n.eventWatchReplay,
         ButtonKind.primary,
-        () => unawaited(const RunwaysRoute().push<void>(context)),
+        () => unawaited(
+          event.liveId == null
+              ? const RunwaysRoute().push<void>(context)
+              : LiveViewerRoute(id: event.liveId!).push<void>(context),
+        ),
       ),
       EventStatus.cancelled => (
         l10n.eventFindOthers,
         ButtonKind.secondary,
         () => unawaited(const EventsRoute().push<void>(context)),
+      ),
+      EventStatus.draft => (
+        l10n.organiserPublishEvent,
+        ButtonKind.primary,
+        _busy ? null : () => unawaited(_publish(event)),
       ),
       EventStatus.upcoming => (
         l10n.eventAddToCalendar,
@@ -179,21 +197,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             ),
           )
         : banner;
-    final Widget seeAttendees = Button(
-      label: l10n.eventViewAttendees,
-      kind: ButtonKind.tonal,
-      size: ButtonSize.sm,
-      onPressed: () =>
-          unawaited(EventAttendeesRoute(id: event.id).push<void>(context)),
-    );
-    // The small button hugs its label on the iPad; the phone row keeps its
-    // drawing.
-    final Widget attendees = Align(
-      alignment: Alignment.centerLeft,
-      child: LiveLayout.wide(context)
-          ? IntrinsicWidth(child: seeAttendees)
-          : seeAttendees,
-    );
+    final tools = _tools(context, event);
     final Widget about = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -208,6 +212,19 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         ),
       ],
     );
+    final Widget? aboutBlock = event.description.isEmpty && event.lineup.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (event.description.isNotEmpty) about,
+              if (event.lineup.isNotEmpty) ...<Widget>[
+                if (event.description.isNotEmpty)
+                  const SizedBox(height: AppSpaceTokens.s24),
+                _Lineup(people: event.lineup),
+              ],
+            ],
+          );
     final Widget host = PersonRow(
       name: event.hostName,
       meta: l10n.eventHostRole(event.city),
@@ -255,10 +272,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           goingLabel: goingLabel,
         ),
         answer: answer,
-        attendees: event.isHost && status == EventStatus.upcoming
-            ? attendees
-            : null,
-        about: event.description.isNotEmpty ? about : null,
+        attendees: tools,
+        about: aboutBlock,
         host: event.host.isNotEmpty ? host : null,
         action: button,
       );
@@ -293,7 +308,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 ),
                 child: answer,
               ),
-              if (event.isHost && status == EventStatus.upcoming)
+              if (tools != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s16,
@@ -301,9 +316,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     AppSpaceTokens.s16,
                     0,
                   ),
-                  child: attendees,
+                  child: tools,
                 ),
-              if (event.description.isNotEmpty)
+              if (aboutBlock != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpaceTokens.s16,
@@ -311,7 +326,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                     AppSpaceTokens.s16,
                     0,
                   ),
-                  child: about,
+                  child: aboutBlock,
                 ),
               if (event.host.isNotEmpty)
                 Padding(
@@ -342,6 +357,166 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         ),
       ],
     );
+  }
+
+  /// What sits under the answer: the viewer's invite, the ticket sale for a
+  /// guest, and the host's own tools; null when none applies.
+  Widget? _tools(BuildContext context, Event event) {
+    final l10n = context.l10n;
+    final status = event.status;
+    final open = status == EventStatus.upcoming || status == EventStatus.live;
+    final editable =
+        status == EventStatus.draft || status == EventStatus.upcoming;
+    // The small buttons hug their labels on the iPad; the phone keeps its
+    // drawing.
+    Widget hug(Widget button) =>
+        LiveLayout.wide(context) ? IntrinsicWidth(child: button) : button;
+    final parts = <Widget>[
+      if (!event.isHost && event.myInvite?.state == InviteState.pending)
+        _InviteCard(
+          event: event,
+          onAnswer: (accept) => _answerInvite(event, accept),
+        ),
+      if (!event.isHost && open && event.ticketing != null)
+        _TicketBlock(event: event, onGet: () => unawaited(_buy(event))),
+      if (event.isHost)
+        Wrap(
+          spacing: AppSpaceTokens.s8,
+          runSpacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            if (open)
+              Button(
+                label: l10n.eventViewAttendees,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  EventAttendeesRoute(id: event.id).push<void>(context),
+                ),
+              ),
+            if (editable)
+              Button(
+                label: l10n.organiserEditEvent,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () =>
+                    unawaited(EventEditRoute(id: event.id).push<void>(context)),
+              ),
+            if (status != EventStatus.cancelled)
+              Button(
+                label: l10n.ticketTitle,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  EventTicketsRoute(id: event.id).push<void>(context),
+                ),
+              ),
+            if (editable)
+              Button(
+                label: l10n.inviteTitle,
+                kind: ButtonKind.tonal,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  EventInvitesRoute(id: event.id).push<void>(context),
+                ),
+              ),
+            if (editable)
+              Button(
+                label: status == EventStatus.draft
+                    ? l10n.organiserDeleteDraft
+                    : l10n.organiserCancelEvent,
+                kind: ButtonKind.quietDanger,
+                size: ButtonSize.sm,
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(
+                        status == EventStatus.draft
+                            ? _delete(event)
+                            : _cancel(event),
+                      ),
+              ),
+          ].map(hug).toList(),
+        ),
+    ];
+    if (parts.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: parts,
+    );
+  }
+
+  void _refresh(String id) => ref
+    ..invalidate(eventDetailProvider(id))
+    ..invalidate(eventsListProvider)
+    ..invalidate(myEventsProvider);
+
+  Future<void> _publish(Event event) async {
+    setState(() => _busy = true);
+    await runAction(context, () async {
+      await ref.read(eventRepositoryProvider).publish(event.id);
+      _refresh(event.id);
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _cancel(Event event) async {
+    final l10n = context.l10n;
+    final sure = await showOrderConfirmSheet(
+      context,
+      title: l10n.organiserCancelTitle,
+      body: l10n.organiserCancelBody,
+      confirmLabel: l10n.organiserCancelEvent,
+      destructive: true,
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _busy = true);
+    await runAction(context, () async {
+      await ref.read(eventRepositoryProvider).cancel(event.id);
+      _refresh(event.id);
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _delete(Event event) async {
+    final l10n = context.l10n;
+    final sure = await showOrderConfirmSheet(
+      context,
+      title: l10n.organiserDeleteTitle,
+      body: l10n.organiserDeleteBody,
+      confirmLabel: l10n.organiserDeleteDraft,
+      destructive: true,
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _busy = true);
+    final done = await runAction(context, () async {
+      await ref.read(eventRepositoryProvider).deleteDraft(event.id);
+      ref
+        ..invalidate(eventsListProvider)
+        ..invalidate(myEventsProvider);
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (done) leaveScreen(context);
+  }
+
+  Future<void> _buy(Event event) async {
+    await showTicketCheckoutSheet(context, event);
+    if (mounted) _refresh(event.id);
+  }
+
+  Future<void> _answerInvite(Event event, bool accept) async {
+    final invite = event.myInvite;
+    if (invite == null) return;
+    final repo = ref.read(eventRepositoryProvider);
+    await runAction(context, () async {
+      if (accept) {
+        await repo.acceptInvite(invite.id);
+      } else {
+        await repo.declineInvite(invite.id);
+      }
+      ref.invalidate(myInvitesProvider);
+      _refresh(event.id);
+    });
   }
 
   // A blocked host's event reads as unavailable, so the page leaves, as after
@@ -386,6 +561,127 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       ),
     );
     if (mounted) setState(() => _busy = false);
+  }
+}
+
+/// The sale line of an event: what it costs and the Get Tickets button.
+class _TicketBlock extends StatelessWidget {
+  const _TicketBlock({required this.event, required this.onGet});
+
+  final Event event;
+  final VoidCallback onGet;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final ticketing = event.ticketing!;
+    final soldOut = ticketing.soldOut;
+    final price = ticketing.isFree
+        ? l10n.ticketFree
+        : l10n.ticketFrom(
+            formatMoney(ticketing.fromMinor, currency: ticketing.currency),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Text(
+          l10n.ticketTitle,
+          style: type.bodyStrong.copyWith(color: colors.textPrimary),
+        ),
+        Text(
+          soldOut ? l10n.ticketSoldOutLabel : price,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+        LiveButtonBox(
+          child: Button(
+            label: soldOut ? l10n.ticketSoldOutButton : l10n.ticketGet,
+            kind: ButtonKind.tonal,
+            expand: true,
+            onPressed: soldOut ? null : onGet,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The viewer's invite to the event's line-up with Accept and Decline.
+class _InviteCard extends StatelessWidget {
+  const _InviteCard({required this.event, required this.onAnswer});
+
+  final Event event;
+  final ValueChanged<bool> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        AppBannerRow(
+          icon: AppIcons.bell,
+          title: l10n.inviteBannerTitle,
+          message: l10n.inviteBannerBody(event.hostName),
+        ),
+        Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Button(
+              label: l10n.inviteAccept,
+              size: ButtonSize.sm,
+              onPressed: () => onAnswer(true),
+            ),
+            Button(
+              label: l10n.inviteDecline,
+              kind: ButtonKind.secondary,
+              size: ButtonSize.sm,
+              onPressed: () => onAnswer(false),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The designers who accepted an invite, as people rows.
+class _Lineup extends StatelessWidget {
+  const _Lineup({required this.people});
+
+  final List<EventPerson> people;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          l10n.inviteLineupTitle,
+          style: context.appType.bodyStrong.copyWith(
+            color: context.appColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s8),
+        for (final person in people)
+          PersonRow(
+            name: person.displayName,
+            meta: l10n.inviteLineupMeta,
+            image: livePicture(person.avatarAsset),
+            followLabel: l10n.eventFollow,
+            followingLabel: l10n.eventFollowing,
+            onPressed: () => unawaited(
+              PublicProfileRoute(
+                username: person.username,
+              ).push<void>(context),
+            ),
+          ),
+      ],
+    );
   }
 }
 

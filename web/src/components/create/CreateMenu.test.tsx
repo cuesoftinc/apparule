@@ -103,4 +103,22 @@ describe("CreateMenu", () => {
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("shows Story and Go Live to an organiser who is not a designer", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    render(
+      <CreateMenu
+        anchor={anchor}
+        open
+        designer={false}
+        organiser
+        onChoose={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Story", "Go Live"]);
+  });
 });

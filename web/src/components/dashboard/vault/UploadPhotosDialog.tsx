@@ -25,6 +25,8 @@ export interface UploadPhotosDialogProps {
   onFile: (pose: CapturePose, file: File) => void;
   onRemove: (pose: CapturePose) => void;
   onMeasure: () => void;
+  /** A designer capturing for a client: the copy names the client. */
+  clientName?: string;
 }
 
 export function UploadPhotosDialog({
@@ -36,6 +38,7 @@ export function UploadPhotosDialog({
   onFile,
   onRemove,
   onMeasure,
+  clientName,
 }: UploadPhotosDialogProps) {
   const failedPoses = qcFailure?.poses ?? [];
   const ready =
@@ -44,7 +47,7 @@ export function UploadPhotosDialog({
     !rejected.front &&
     !rejected.side &&
     failedPoses.length === 0;
-  const rows = qcFailure ? qcRows(qcFailure) : [];
+  const rows = qcFailure ? qcRows(qcFailure, clientName) : [];
 
   return (
     <VaultDialog
@@ -57,10 +60,9 @@ export function UploadPhotosDialog({
       <div className="flex flex-col gap-4 p-4">
         {rows.length === 0 ? (
           <p className="text-body text-text-2">
-            Stand 2 to 3 metres from the camera in fitted clothes, arms slightly
-            away from your body. Upload one photo from the front and one from
-            the side. Keep your clothes on — a photo that shows nudity
-            can&apos;t be used.
+            {clientName
+              ? `Have ${clientName} stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from their body. Upload one photo from the front and one from the side. They keep their clothes on — a photo that shows nudity can't be used.`
+              : "Stand 2 to 3 metres from the camera in fitted clothes, arms slightly away from your body. Upload one photo from the front and one from the side. Keep your clothes on — a photo that shows nudity can't be used."}
           </p>
         ) : null}
         <div className="grid grid-cols-2 gap-4">

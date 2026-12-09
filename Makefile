@@ -28,7 +28,7 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release caption-boxes og og-check web-glyph runway-poster runway-scrub ankara-print \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub ankara-print \
         test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
@@ -150,17 +150,11 @@ run-commerce: api/commerce/.env ## Run api/commerce natively on :8083
 run-web: ## Run the web app natively on :3000
 	cd web && npm install && npm run dev
 
-caption-boxes: ## Re-measure the landing caption boxes (web app on BASE, default :3311), then record their hash
-	cd web && node scripts/measure-caption-boxes.mjs && UPDATE_CAPTION_BOXES=1 npx vitest run src/data/caption-boxes.test.ts
-
 og: ## Render both link cards (public/og-image*.png) with the design system pinned in web/tools/og-card; NODE_AUTH_TOKEN needs read:packages on the cuesoftinc registry
 	cd web/tools/og-card && npm ci && npm run og
 
 og-check: ## Fail when a link card is not what the pinned design system renders from its config; same token as og
 	cd web/tools/og-card && npm ci && npm run og:check
-
-web-glyph: ## Pixel measurements of the landing slideshow (caption glyph contrast, walker grain and light) in Chromium and WebKit, once per integration batch (web app on PW_PORT, default :3311)
-	cd web && GLYPH=1 npx playwright test --workers=6
 
 WALKER_PY   ?= python
 
@@ -169,8 +163,8 @@ WALKER_SRC  ?= $(CURDIR)/web/public/landing/runway/runway-720p.mp4
 runway-poster: ## Write the hero film's poster, the runway clip's first frame as an AV1 still (ffmpeg with libsvtav1)
 	ffmpeg -v error -y -i $(WALKER_SRC) -frames:v 1 -c:v libsvtav1 -crf 16 -preset 2 -pix_fmt yuv420p web/public/landing/runway/runway-first.avif
 
-runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, 720p and 480p, mp4 and webm) from RUNWAY_SRC (default the red gown clip; needs ffmpeg)
-	sh web/scripts/runway-scrub.sh $(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4) $(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)
+runway-scrub: ## Build the Runway Walk scrub copies (every frame a keyframe, 720p and 480p, mp4 and webm) and its poster from RUNWAY_SRC into RUNWAY_OUT (needs ffmpeg and libsvtav1)
+	sh web/scripts/runway-scrub.sh '$(or $(RUNWAY_SRC),web/public/landing/runway/runway-720p.mp4)' '$(or $(RUNWAY_OUT),web/public/landing/runway/runway-scrub)'
 
 ankara-print: ## Redraw the blue and orange Ankara fan print on the garment scene dress (WALKER_PY with numpy and cv2)
 	$(WALKER_PY) web/scripts/ankara-print/make_print.py web/public/landing/models/ankara-print.webp

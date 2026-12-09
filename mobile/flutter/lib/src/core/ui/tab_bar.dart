@@ -10,13 +10,14 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Tab Bar` Active axis (17:269): Home, Reels, Messages,
-/// Discover, You (C43). Orders is no longer a tab.
+/// The bar's tabs (R6): Home, Discover, Measure in the centre, Reels, You.
+/// Messages, Orders and Notifications are not tabs: Messages and
+/// Notifications open from the top of Home, Orders from You.
 enum AppTab {
   home(AppIcons.home, 'Home'),
-  reels(AppIcons.reels, 'Reels'),
-  messages(AppIcons.messages, 'Messages'),
   discover(AppIcons.discover, 'Discover'),
+  measure(AppIcons.ruler, 'Measure'),
+  reels(AppIcons.reels, 'Reels'),
   you(AppIcons.user, 'You');
 
   const AppTab(this.icon, this.label);
@@ -31,14 +32,12 @@ enum AppTab {
 /// over the content, which shows through and around it (C61), the active tab
 /// in a 64 x 42 accent-tint capsule; native Liquid Glass on iOS 26 and
 /// later (C62). Android: a flat docked bar with a 56 x 32 accent-tint
-/// indicator. The Messages icon carries a violet
-/// dot when [messagesUnread]; the You tab shows the viewer's avatar.
+/// indicator. The You tab shows the viewer's avatar.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     required this.active,
     required this.onSelect,
     this.tabs = AppTab.values,
-    this.messagesUnread = false,
     this.youImage,
     this.youName = 'You',
     this.onMedia = false,
@@ -55,7 +54,6 @@ class AppTabBar extends StatelessWidget {
   /// Tab tap handler (re-tapping the active tab is the consumer's
   /// pop-to-root concern).
   final ValueChanged<AppTab> onSelect;
-  final bool messagesUnread;
   final ImageProvider<Object>? youImage;
   final String youName;
 
@@ -219,7 +217,6 @@ class _TabItem extends StatelessWidget {
         : Icon(tab.icon, size: 24, color: ink);
     return Semantics(
       label: tab.label,
-      value: tab == AppTab.messages && bar.messagesUnread ? 'unread' : null,
       selected: active,
       button: true,
       excludeSemantics: true,
@@ -246,24 +243,6 @@ class _TabItem extends StatelessWidget {
                   ),
                   child: glyph,
                 ),
-                if (tab == AppTab.messages && bar.messagesUnread)
-                  Transform.translate(
-                    offset: const Offset(8, -9),
-                    child: ExcludeSemantics(
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: colors.accentDefault,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: ios ? colors.glassBar : colors.bgSurface,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

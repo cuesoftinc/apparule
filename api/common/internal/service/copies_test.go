@@ -17,7 +17,7 @@ import (
 func pendingSave(t *testing.T, e *env, p *service.Principal) string {
 	ctx := context.Background()
 	ready(e, t, p)
-	started, err := e.s.CreateCapture(ctx, p, 168, "")
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

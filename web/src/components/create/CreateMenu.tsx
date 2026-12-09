@@ -31,6 +31,7 @@ export function CreateMenu({
   anchor,
   open,
   designer,
+  organiser = false,
   onChoose,
   onClose,
 }: {
@@ -38,6 +39,8 @@ export function CreateMenu({
   anchor: HTMLElement | null;
   open: boolean;
   designer: boolean;
+  /** An organiser aged 18 and over: Story and Go Live. */
+  organiser?: boolean;
   onChoose: (choice: CreateChoice) => void;
   onClose: () => void;
 }) {
@@ -56,7 +59,9 @@ export function CreateMenu({
   );
   const rows = designer
     ? offered
-    : offered.filter(({ key }) => key === "story");
+    : offered.filter(
+        ({ key }) => key === "story" || (organiser && key === "live"),
+      );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
@@ -25,7 +25,6 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 enum _CameraState { starting, ready, denied, failed }
 
@@ -217,13 +216,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     unawaited(const ReelDetailsRoute().push<void>(context));
   }
 
-  Future<void> _openSettings() async {
-    try {
-      await launchUrl(Uri.parse('app-settings:'));
-    } on Object {
-      return;
-    }
-  }
+  Future<void> _openSettings() => openAppSettings();
 
   static String _clock(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -499,16 +492,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
           semanticLabel: l10n.reelShutterLabel,
         ),
       ),
-      tools: const <CreatorToolSpec>[
-        CreatorToolSpec(icon: AppIcons.flash, label: 'Flash', onPressed: null),
-        CreatorToolSpec(icon: AppIcons.timer, label: 'Timer', onPressed: null),
-        CreatorToolSpec(
-          icon: AppIcons.sparkles,
-          label: 'Effects',
-          onPressed: null,
-        ),
-        CreatorToolSpec(icon: AppIcons.shirt, label: 'Look', onPressed: null),
-      ],
+      tools: const <CreatorToolSpec>[],
       modes: <String>[l10n.storyModeStory, l10n.storyModeReel],
       selectedMode: 1,
       onMode: (i) {

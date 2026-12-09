@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 // that starts at N is `max-[Npx]`; in CSS and matchMedia it is
 // `(width < Npx)`, since `max-width: 743px` still leaves 743 to 744 to a
 // zoomed or fractional window. Over every .css, .ts and .tsx of the landing,
-// its tokens and the Fashion Weeks section, this fails on any max rule that
+// and its tokens, this fails on any max rule that
 // ends one pixel or less short of a band edge the same files start.
 
 const WEB = join(__dirname, "../../..");

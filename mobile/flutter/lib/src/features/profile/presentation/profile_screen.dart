@@ -16,7 +16,9 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -26,6 +28,7 @@ import 'package:apparule/src/features/stories/presentation/story_providers.dart'
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The You tab: the signed-in account's own profile (Figma `Profile · Own
@@ -45,13 +48,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     // A tab the deployment does not run falls back to Looks.
-    final tab = ref.watch(profileTabsProvider).contains(_tab)
+    final tab =
+        ref
+            .watch(
+              profileTabsForProvider(
+                ref.watch(profileViewModelProvider).value?.profile.username ??
+                    '',
+              ),
+            )
+            .contains(_tab)
         ? _tab
         : ProfileTab.looks;
     final l10n = context.l10n;
     final colors = context.appColors;
     final state = ref.watch(profileViewModelProvider);
     final own = state.value;
+    final hostAccess = ref.watch(hostAccessProvider);
+    final viewer = ref.watch(signedInViewerProvider).value;
 
     final appHeader = AppHeader(
       style: AppHeaderStyle.profile,
@@ -76,8 +89,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(AppIcons.chevronDown, size: 16, color: colors.textPrimary),
               ],
             ),
       trailing: ProfileMoreButton(
@@ -97,6 +108,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             AppIcons.bag,
             'Orders',
             () => const OrdersRoute().go(context),
+          ),
+          ProfileMenuEntry(
+            AppIcons.calendar,
+            l10n.organiserEventsTitle,
+            () => unawaited(const EventsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
+            LucideIcons.ticket,
+            l10n.ticketMineTitle,
+            () => unawaited(const TicketsRoute().push<void>(context)),
+          ),
+          if (hostAccess != null && hostAccess.events)
+            ProfileMenuEntry(
+              AppIcons.calendar,
+              l10n.organiserMyEventsTitle,
+              () => unawaited(const MyEventsRoute().push<void>(context)),
+            ),
+          if (viewer?.isDesigner ?? false)
+            ProfileMenuEntry(
+              AppIcons.bell,
+              l10n.inviteInboxTitle,
+              () => unawaited(
+                const EventInviteInboxRoute().push<void>(context),
+              ),
+            ),
+          ProfileMenuEntry(
+            LucideIcons.users,
+            l10n.modelsTitle,
+            () => unawaited(const ModelsRoute().push<void>(context)),
+          ),
+          ProfileMenuEntry(
+            AppIcons.calendar,
+            l10n.bookingInboxTitle,
+            () => unawaited(const BookingsRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
             AppIcons.settings,
@@ -145,7 +190,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(profileViewModelProvider),
                   ),
-                  _ => const ProfileHeaderSkeleton(),
+                  _ => const ProfileHeaderSkeleton(shortcuts: true),
                 },
               ),
             ],
@@ -188,10 +233,16 @@ class _OwnBody extends ConsumerWidget {
           ),
         SliverToBoxAdapter(child: _ownHeader(context, ref, state)),
         SliverToBoxAdapter(
+          child: YouShortcuts(
+            designer: state.designerEnabled,
+            onSaved: () => onTab(ProfileTab.looks),
+          ),
+        ),
+        SliverToBoxAdapter(
           child: ProfileTabs(
             selected: tab,
             onSelect: onTab,
-            tabs: ref.watch(profileTabsProvider),
+            tabs: ref.watch(profileTabsForProvider(profile.username)),
           ),
         ),
         ProfileTabSliver(
@@ -227,12 +278,26 @@ class _OwnPanes extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final own = state;
     return ProfilePanes(
+      shortcuts: true,
       header: header,
-      block: own == null ? null : _ownHeader(context, ref, own),
+      block: own == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _ownHeader(context, ref, own),
+                YouShortcuts(
+                  designer: own.designerEnabled,
+                  onSaved: () => onTab(ProfileTab.looks),
+                ),
+              ],
+            ),
       tabs: ProfileTabs(
         selected: tab,
         onSelect: onTab,
-        tabs: ref.watch(profileTabsProvider),
+        tabs: ref.watch(
+          profileTabsForProvider(own?.profile.username ?? ''),
+        ),
       ),
       grid: own == null
           ? null

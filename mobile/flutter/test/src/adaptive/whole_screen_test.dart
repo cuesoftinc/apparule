@@ -78,7 +78,6 @@ final List<WholeScreenPage> wholeScreenPages = <WholeScreenPage>[
     ],
   ),
   const WholeScreenPage('age consent', '/onboarding/age'),
-  const WholeScreenPage('first action', '/onboarding/first-action'),
 ];
 
 Future<void> _open(

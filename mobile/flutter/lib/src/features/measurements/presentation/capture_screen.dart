@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -32,20 +33,24 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/weight_field.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
+import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
-import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/weight_accuracy_note.dart';
 import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/semantics.dart';
@@ -53,7 +58,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// C6 — measurement capture (mobile-implementation.md §10; pages.md C6;
 /// M-10 two-pose), in the Figma `Capture · Front` / `Capture · Checking` /
@@ -71,11 +75,13 @@ class CaptureScreen extends ConsumerWidget {
     final colors = Theme.of(context).extension<AppColors>()!;
     final state = ref.watch(captureViewModelProvider);
     final viewModel = ref.read(captureViewModelProvider.notifier);
+    // A designer capturing for a client: the steps name the client (R21).
+    final clientName = ref.watch(clientTargetProvider)?.firstName;
 
     ref.listen(captureViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
         // Save landed → the vault lists it (C7).
-        const VaultRoute().go(context);
+        goAfterSave(context, ref);
       }
       if (next.step == CaptureStep.qcFail &&
           previous?.step != CaptureStep.qcFail) {
@@ -111,7 +117,9 @@ class CaptureScreen extends ConsumerWidget {
         unawaited(
           SemanticsService.sendAnnouncement(
             View.of(context),
-            l10n.capturePoseSideA11y,
+            clientName == null
+                ? l10n.capturePoseSideA11y
+                : l10n.clientCapturePoseSideA11y(clientName),
             Directionality.of(context),
           ),
         );
@@ -142,20 +150,27 @@ class CaptureScreen extends ConsumerWidget {
         viewModel: viewModel,
         onBack: back,
         onHelp: help,
+        clientName: clientName,
       ),
       CaptureStep.height => _HeightStep(
         state: state,
         viewModel: viewModel,
         onBack: back,
+        clientName: clientName,
       ),
-      CaptureStep.processing => _ProcessingStep(state: state),
+      CaptureStep.processing => _ProcessingStep(
+        state: state,
+        clientName: clientName,
+      ),
       CaptureStep.qcFail => _QcFailStep(
         state: state,
         viewModel: viewModel,
         onBack: back,
         onHelp: help,
+        clientName: clientName,
       ),
       CaptureStep.results => _ResultsStep(
+        clientName: clientName,
         state: state,
         viewModel: viewModel,
         onBack: back,
@@ -165,6 +180,7 @@ class CaptureScreen extends ConsumerWidget {
         state: state,
         viewModel: viewModel,
         onBack: back,
+        clientName: clientName,
       ),
       CaptureStep.permission when framed => AdaptiveMediaPage(
         ground: colors.bgGround,
@@ -332,12 +348,7 @@ class CaptureScreen extends ConsumerWidget {
   }
 
   /// Settings deep-link (flows/vault.md §1 camera-permission edge case).
-  /// iOS resolves `app-settings:`; platforms that can't are a silent
-  /// no-op until a settings plugin is ratified into the pin ledger.
-  static Future<void> _openSystemSettings() async {
-    final uri = Uri.parse('app-settings:');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
+  static Future<void> _openSystemSettings() => openAppSettings();
 }
 
 /// Tape entry instead of the photos: the capture's draft goes with it, then
@@ -390,6 +401,7 @@ class _CameraStep extends StatelessWidget {
     required this.viewModel,
     required this.onBack,
     required this.onHelp,
+    this.clientName,
   });
 
   final CaptureState state;
@@ -397,6 +409,7 @@ class _CameraStep extends StatelessWidget {
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
   final VoidCallback onHelp;
+  final String? clientName;
 
   /// The shortest the screen draws before it scrolls: the chrome of Figma's
   /// frame around a 260 px camera card (iOS, Android).
@@ -457,6 +470,9 @@ class _CameraStep extends StatelessWidget {
         heightCm: state.heightCm,
         radius: radii.md,
         onPressed: () => _editHeight(context),
+        label: clientName == null
+            ? l10n.captureHeightLabel
+            : l10n.clientCaptureHeightLabel(clientName!),
       ),
     );
     final shutter = AppShutterButton(
@@ -474,7 +490,14 @@ class _CameraStep extends StatelessWidget {
     );
     final tips = <Widget>[
       AppTip(number: '1', text: l10n.captureTip1),
-      AppTip(number: '2', text: side ? l10n.captureTip2Side : l10n.captureTip2),
+      AppTip(
+        number: '2',
+        text: !side
+            ? l10n.captureTip2
+            : clientName == null
+            ? l10n.captureTip2Side
+            : l10n.clientCaptureTip2Side,
+      ),
       AppTip(number: '3', text: l10n.captureTip3),
       AppTip(number: '4', text: l10n.captureTip4),
     ];
@@ -755,7 +778,9 @@ class _CameraStep extends StatelessWidget {
   Future<void> _editHeight(BuildContext context) {
     return Sheet.show<void>(
       context,
-      title: context.l10n.captureHeightLabel,
+      title: clientName == null
+          ? context.l10n.captureHeightLabel
+          : context.l10n.clientCaptureHeightLabel(clientName!),
       bodyPadding: EdgeInsets.zero,
       child: _HeightSheet(viewModel: viewModel),
     );
@@ -790,6 +815,13 @@ class _HeightEntry extends ConsumerWidget {
           valueCm: state.heightCm,
           onChanged: viewModel.setHeight,
           invalid: state.heightInvalid,
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        WeightField(
+          label: l10n.weightFieldLabel,
+          unit: unit,
+          valueKg: state.weightKg,
+          onChanged: viewModel.setWeight,
         ),
       ],
     );
@@ -847,7 +879,10 @@ class _HeightStep extends StatelessWidget {
     required this.state,
     required this.viewModel,
     required this.onBack,
+    this.clientName,
   });
+
+  final String? clientName;
 
   final CaptureState state;
   final CaptureViewModel viewModel;
@@ -858,10 +893,22 @@ class _HeightStep extends StatelessWidget {
     final l10n = context.l10n;
     // Why the height step shows again after a submit, else its explainer.
     final notice = switch (state.notice) {
-      CaptureNotice.stillMeasuring => l10n.captureStillMeasuring,
-      CaptureNotice.notMeasured => l10n.captureNotMeasured,
-      null => l10n.captureHeightBody,
+      CaptureNotice.stillMeasuring =>
+        clientName == null
+            ? l10n.captureStillMeasuring
+            : l10n.clientCaptureStillMeasuring(clientName!),
+      CaptureNotice.notMeasured =>
+        clientName == null
+            ? l10n.captureNotMeasured
+            : l10n.clientCaptureNotMeasured(clientName!),
+      null =>
+        clientName == null
+            ? l10n.captureHeightBody
+            : l10n.clientCaptureHeightBody,
     };
+    final heightTitle = clientName == null
+        ? l10n.captureHeightTitle
+        : l10n.clientCaptureHeightTitle(clientName!);
     if (!context.windowClass.isCompact) {
       // C84: the photo just taken beside or above the height form.
       final colors = context.appColors;
@@ -898,7 +945,7 @@ class _HeightStep extends StatelessWidget {
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
               Text(
-                l10n.captureHeightTitle,
+                heightTitle,
                 style: type.display.copyWith(color: colors.textPrimary),
               ),
               Text(
@@ -922,7 +969,7 @@ class _HeightStep extends StatelessWidget {
         AppHeader(
           style: AppHeaderStyle.largeTitle,
           title: l10n.captureHeaderTitle,
-          heading: l10n.captureHeightTitle,
+          heading: heightTitle,
           subtitle: notice,
           onBack: onBack,
           backLabel: l10n.captureBack,
@@ -958,9 +1005,23 @@ class _HeightStep extends StatelessWidget {
 /// landmark detail line beneath it; not escapable mid-flight (the fake
 /// pipeline resolves on its own).
 class _ProcessingStep extends StatelessWidget {
-  const _ProcessingStep({required this.state});
+  const _ProcessingStep({required this.state, this.clientName});
 
   final CaptureState state;
+  final String? clientName;
+
+  String _body(BuildContext context) {
+    final l10n = context.l10n;
+    final name = clientName;
+    if (state.safetyStarting) {
+      return name == null
+          ? l10n.captureSafetyStartingBody
+          : l10n.clientCaptureSafetyStartingBody(name);
+    }
+    return name == null
+        ? l10n.captureProcessingBody
+        : l10n.clientCaptureProcessingBody(name);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1025,9 +1086,7 @@ class _ProcessingStep extends StatelessWidget {
               ),
             ),
             Text(
-              state.safetyStarting
-                  ? l10n.captureSafetyStartingBody
-                  : l10n.captureProcessingBody,
+              _body(context),
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
             // The two photos being measured, under the line.
@@ -1117,9 +1176,7 @@ class _ProcessingStep extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 Text(
-                  state.safetyStarting
-                      ? l10n.captureSafetyStartingBody
-                      : l10n.captureProcessingBody,
+                  _body(context),
                   textAlign: TextAlign.center,
                   style: typography.body.copyWith(color: colors.textSecondary),
                 ),
@@ -1141,12 +1198,14 @@ class _QcFailStep extends StatelessWidget {
     required this.viewModel,
     required this.onBack,
     required this.onHelp,
+    this.clientName,
   });
 
   final CaptureState state;
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
   final VoidCallback onHelp;
+  final String? clientName;
 
   @override
   Widget build(BuildContext context) {
@@ -1164,6 +1223,7 @@ class _QcFailStep extends StatelessWidget {
       onHelp: onHelp,
       onRetake: viewModel.retakeFailedPose,
       onEnterManually: () => _enterManually(context, viewModel),
+      clientName: clientName,
     );
   }
 }
@@ -1176,11 +1236,13 @@ class _UnavailableStep extends StatelessWidget {
     required this.state,
     required this.viewModel,
     required this.onBack,
+    this.clientName,
   });
 
   final CaptureState state;
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
+  final String? clientName;
 
   @override
   Widget build(BuildContext context) => CaptureStatePage.problem(
@@ -1191,6 +1253,7 @@ class _UnavailableStep extends StatelessWidget {
     onRetry: () => unawaited(viewModel.retrySubmit()),
     onEnterManually: () => _enterManually(context, viewModel),
     onBack: onBack,
+    clientName: clientName,
   );
 }
 
@@ -1206,8 +1269,10 @@ class _ResultsStep extends StatelessWidget {
     required this.viewModel,
     required this.onBack,
     required this.onHelp,
+    this.clientName,
   });
 
+  final String? clientName;
   final CaptureState state;
   final CaptureViewModel viewModel;
   final VoidCallback onBack;
@@ -1225,8 +1290,12 @@ class _ResultsStep extends StatelessWidget {
 
     return MeasurementsView(
       title: l10n.vaultTitle,
-      eyebrow: l10n.resultsEyebrow,
-      heading: l10n.resultsHeading,
+      eyebrow: clientName == null
+          ? l10n.resultsEyebrow
+          : l10n.clientResultsEyebrow,
+      heading: clientName == null
+          ? l10n.resultsHeading
+          : l10n.clientResultsHeading(clientName!),
       onBack: onBack,
       trailingLabel: ios ? l10n.captureHelp : l10n.resultsHistory,
       onTrailing: ios
@@ -1270,6 +1339,7 @@ class _ResultsStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
+          WeightAccuracyNote(session: session),
           Text(
             l10n.captureResultsPrivacyNote,
             style: typography.caption.copyWith(color: colors.textSecondary),

@@ -90,7 +90,9 @@ void main() {
     uploads = Dio();
     api = StubAdapter((options, body) {
       final path = options.path;
-      if (path == '/api/v1/me/sessions' && options.method == 'POST') {
+      if ((path == '/api/v1/me/sessions' ||
+              path == '/api/v1/designer/clients/c-1/sessions') &&
+          options.method == 'POST') {
         if (createError != null) {
           final error = createError!;
           createError = null;
@@ -137,6 +139,30 @@ void main() {
     uploads.httpClientAdapter = uploadAdapter;
   });
 
+  test('a designer capturing for a client creates it in their book, with the '
+      'weight (R21, R38)', () async {
+    final repo = MeasurementRepositoryApi(
+      dio: dio,
+      uploadDio: uploads,
+      pollInterval: Duration.zero,
+      processingTimeout: const Duration(seconds: 5),
+      captureTarget: () => 'c-1',
+    );
+    await repo.submitCapture(
+      front: _photo,
+      side: _photo,
+      userHeightCm: 170,
+      userWeightKg: 68.5,
+      template: MeasurementTemplate.women,
+    );
+    final create = api.requests.firstWhere((r) => r.options.method == 'POST');
+    expect(create.options.path, '/api/v1/designer/clients/c-1/sessions');
+    expect(jsonDecode(create.body), <String, Object?>{
+      'input_height_cm': 170.0,
+      'input_weight_kg': 68.5,
+    });
+  });
+
   Future<MeasurementSession> submit() => build().submitCapture(
     front: _photo,
     side: _photo,
@@ -164,6 +190,24 @@ void main() {
         api.requests.where((r) => r.options.path == '/api/v1/sessions/s-1'),
         hasLength(3),
       );
+    },
+  );
+
+  test(
+    'a given weight rides the create call and an empty one does not',
+    () async {
+      final session = await build().submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        userWeightKg: 62.5,
+        template: MeasurementTemplate.women,
+      );
+      expect(session.weightMissing, isTrue, reason: 'the stub echoes none');
+      expect(jsonDecode(api.requests.first.body), {
+        'input_height_cm': 159.1,
+        'input_weight_kg': 62.5,
+      });
     },
   );
 

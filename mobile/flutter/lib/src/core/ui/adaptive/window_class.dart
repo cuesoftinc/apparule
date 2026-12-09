@@ -70,10 +70,10 @@ extension WindowContext on BuildContext {
 
 /// Content measures from the iPad frames.
 abstract final class AdaptiveMetrics {
-  /// The iOS side rail: a floating 72 by 408 glass pill, 23 from the left
-  /// edge and centred top to bottom, holding seven 58 items 56 apart.
+  /// The iOS side rail: a floating 72 by 464 glass pill, 23 from the left
+  /// edge and centred top to bottom, holding up to eight 58 items 56 apart.
   static const double railWidth = 72;
-  static const double railHeight = 408;
+  static const double railHeight = 464;
   static const double railInset = 23;
   static const double railItem = 58;
   static const double railPitch = 56;

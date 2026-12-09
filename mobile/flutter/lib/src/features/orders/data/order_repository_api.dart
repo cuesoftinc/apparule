@@ -159,6 +159,8 @@ class OrderRepositoryApi implements OrderRepository {
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
     String? sessionId,
+    String fabric = '',
+    String colour = '',
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
@@ -184,6 +186,8 @@ class OrderRepositoryApi implements OrderRepository {
         data: <String, Object?>{
           'session_id': sessionId,
           'notes': notes,
+          'fabric': fabric,
+          'colour': colour,
           'budget_cents': budgetCents,
           'target_date': targetDate == null ? null : _day(targetDate),
           'fabric_id': ?fabricId,
@@ -411,6 +415,11 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
     createdAt: DateTime.parse(json['created_at'] as String),
     viewerRole: role,
     notes: json['notes'] as String? ?? '',
+    fabric: json['fabric'] as String? ?? '',
+    colour: json['colour'] as String? ?? '',
+    targetDate: json['target_date'] == null
+        ? null
+        : DateTime.parse(json['target_date'] as String),
     budgetCents: (json['budget_cents'] as num?)?.toInt(),
     quoteCents: (json['quote_cents'] as num?)?.toInt(),
     currency: json['currency'] as String? ?? '',

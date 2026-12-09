@@ -7,7 +7,8 @@ enum ProfileTab {
   looks(AppIcons.tryOn, 'Looks'),
   reels(AppIcons.play, 'Reels'),
   reposts(AppIcons.repost, 'Reposts'),
-  tagged(AppIcons.user, 'Tagged');
+  tagged(AppIcons.user, 'Tagged'),
+  shop(AppIcons.bag, 'Shop');
 
   const ProfileTab(this.icon, this.label);
 

@@ -39,6 +39,14 @@ abstract class EarningsRepository {
     String accountNumber,
   );
 
+  /// The Stripe Connect payout status where the designer's country is paid
+  /// through Stripe (`route` stripe of [banks]).
+  Future<ConnectStatus> connectStatus();
+
+  /// Opens (or reopens) the designer's Stripe onboarding: a one-time Stripe
+  /// page to open in the browser, which returns to the web app when done.
+  Future<Uri> startConnectOnboarding();
+
   /// The C14 summary + ledger. Throws `designer_profile_required` for
   /// non-designers (web 403 parity — C14 renders the become-a-designer
   /// empty state).

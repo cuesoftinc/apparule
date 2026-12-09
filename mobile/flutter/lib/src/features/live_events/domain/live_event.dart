@@ -98,7 +98,11 @@ class LiveComment {
 enum Rsvp { notGoing, interested, going }
 
 /// Where an event stands on its day.
-enum EventStatus { upcoming, live, ended, cancelled }
+enum EventStatus { draft, upcoming, live, ended, cancelled }
+
+/// The time zone an event without one is read in: the one the API stores for
+/// an event made with none.
+const String eventDefaultTimezone = 'UTC';
 
 /// A social event.
 @immutable
@@ -127,6 +131,10 @@ class Event {
     this.liveId,
     this.shareUrl = '',
     this.isHost = false,
+    this.ticketing,
+    this.lineup = const <EventPerson>[],
+    this.myInvite,
+    this.timezone = eventDefaultTimezone,
   });
 
   final String id;
@@ -157,6 +165,18 @@ class Event {
   /// The viewer hosts this event.
   final bool isHost;
 
+  /// What the event sells; null when it sells no tickets.
+  final EventTicketing? ticketing;
+
+  /// The designers who accepted an invite to the event.
+  final List<EventPerson> lineup;
+
+  /// The viewer's own invite to the event, when a host invited them.
+  final EventInviteRef? myInvite;
+
+  /// The IANA zone the host set.
+  final String timezone;
+
   /// `Landmark Centre, Lagos`, or `Online` for an event with no venue.
   String get place {
     if (online && venue.isEmpty) return 'Online';
@@ -169,6 +189,12 @@ class Event {
     int? going,
     int? interested,
     bool? hostFollowed,
+    EventInviteRef? myInvite,
+    bool clearInvite = false,
+    List<EventPerson>? lineup,
+    EventStatus? status,
+    EventTicketing? ticketing,
+    bool clearTicketing = false,
   }) => Event(
     id: id,
     title: title,
@@ -183,7 +209,7 @@ class Event {
     rsvp: rsvp ?? this.rsvp,
     description: description,
     interested: interested ?? this.interested,
-    status: status,
+    status: status ?? this.status,
     endsAt: endsAt,
     online: online,
     hostId: hostId,
@@ -193,6 +219,10 @@ class Event {
     liveId: liveId,
     shareUrl: shareUrl,
     isHost: isHost,
+    ticketing: clearTicketing ? null : ticketing ?? this.ticketing,
+    lineup: lineup ?? this.lineup,
+    myInvite: clearInvite ? null : myInvite ?? this.myInvite,
+    timezone: timezone,
   );
 }
 
@@ -294,4 +324,252 @@ class EventAttendee {
 
   /// Where the person says they live; empty when they did not say.
   final String city;
+}
+
+/// A person as an event names them: its host, a line-up member or an invitee.
+@immutable
+class EventPerson {
+  const EventPerson({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    this.avatarAsset = '',
+    this.isDesigner = false,
+  });
+
+  final String id;
+  final String username;
+  final String displayName;
+  final String avatarAsset;
+  final bool isDesigner;
+}
+
+/// What an event sells: the cheapest tier's price and whether every tier is
+/// gone (`ticketing` on an event payload).
+@immutable
+class EventTicketing {
+  const EventTicketing({
+    required this.fromMinor,
+    required this.currency,
+    this.soldOut = false,
+    this.hasTiers = true,
+  });
+
+  final int fromMinor;
+  final String currency;
+  final bool soldOut;
+  final bool hasTiers;
+
+  bool get isFree => fromMinor == 0;
+}
+
+/// Where an invite stands.
+enum InviteState { pending, accepted, declined, withdrawn }
+
+/// The viewer's own invite to an event (`my_invite` on an event payload).
+@immutable
+class EventInviteRef {
+  const EventInviteRef({required this.id, required this.state});
+
+  final String id;
+  final InviteState state;
+}
+
+/// An event as another record names it: an invite or a ticket.
+@immutable
+class EventSummary {
+  const EventSummary({
+    required this.id,
+    required this.title,
+    required this.startsAt,
+    this.coverAsset = '',
+    this.venue = '',
+    this.city = '',
+    this.host,
+  });
+
+  final String id;
+  final String title;
+  final DateTime startsAt;
+  final String coverAsset;
+  final String venue;
+  final String city;
+  final EventPerson? host;
+
+  String get place =>
+      venue.isEmpty ? city : (city.isEmpty ? venue : '$venue, $city');
+}
+
+/// An invite of a designer to an event: the host reads it with its
+/// [invitee], the invitee reads it with its [event].
+@immutable
+class EventInvite {
+  const EventInvite({
+    required this.id,
+    required this.state,
+    this.message = '',
+    this.createdAt,
+    this.invitee,
+    this.event,
+  });
+
+  final String id;
+  final InviteState state;
+  final String message;
+  final DateTime? createdAt;
+  final EventPerson? invitee;
+  final EventSummary? event;
+
+  EventInvite withState(InviteState state) => EventInvite(
+    id: id,
+    state: state,
+    message: message,
+    createdAt: createdAt,
+    invitee: invitee,
+    event: event,
+  );
+}
+
+/// One ticket tier of an event.
+@immutable
+class TicketTier {
+  const TicketTier({
+    required this.id,
+    required this.eventId,
+    required this.name,
+    required this.priceMinor,
+    required this.currency,
+    required this.quantity,
+    this.sold = 0,
+    int? remaining,
+  }) : remaining = remaining ?? quantity - sold;
+
+  final String id;
+  final String eventId;
+  final String name;
+  final int priceMinor;
+  final String currency;
+  final int quantity;
+  final int sold;
+  final int remaining;
+
+  bool get isFree => priceMinor == 0;
+  bool get soldOut => remaining <= 0;
+
+  /// A tier with a sale is kept: the host cannot delete it.
+  bool get hasSales => sold > 0;
+}
+
+/// Where a ticket order stands.
+enum TicketOrderStatus { pending, paid, failed, refunded }
+
+/// One purchase of tickets of one tier.
+@immutable
+class TicketOrder {
+  const TicketOrder({
+    required this.id,
+    required this.status,
+    required this.quantity,
+    required this.amountMinor,
+    required this.currency,
+    this.reference = '',
+    this.tier,
+  });
+
+  final String id;
+  final TicketOrderStatus status;
+  final int quantity;
+  final int amountMinor;
+  final String currency;
+  final String reference;
+  final TicketTier? tier;
+}
+
+/// What starting a purchase answers: the order and, for a priced tier, the
+/// provider's hosted page (Paystack or Stripe).
+@immutable
+class TicketCheckout {
+  const TicketCheckout({
+    required this.order,
+    this.provider = '',
+    this.url,
+    this.tickets = const <Ticket>[],
+  });
+
+  final TicketOrder order;
+  final String provider;
+  final String? url;
+
+  /// The tickets a free tier made at once; empty for a priced tier.
+  final List<Ticket> tickets;
+
+  /// A free tier is paid at once and has no page to open.
+  bool get settled => order.status == TicketOrderStatus.paid;
+}
+
+/// One ticket and its entry code.
+@immutable
+class Ticket {
+  const Ticket({required this.id, required this.code});
+
+  final String id;
+  final String code;
+}
+
+/// A verified purchase: its order and the tickets it made once paid.
+@immutable
+class TicketVerification {
+  const TicketVerification({
+    required this.order,
+    this.tickets = const <Ticket>[],
+  });
+
+  final TicketOrder order;
+  final List<Ticket> tickets;
+}
+
+/// One of the viewer's tickets with its order and event.
+@immutable
+class MyTicket {
+  const MyTicket({
+    required this.ticket,
+    required this.order,
+    required this.event,
+  });
+
+  final Ticket ticket;
+  final TicketOrder order;
+  final EventSummary event;
+}
+
+/// What one tier sold.
+@immutable
+class TierSales {
+  const TierSales({
+    required this.tierId,
+    required this.name,
+    required this.sold,
+    required this.grossMinor,
+  });
+
+  final String tierId;
+  final String name;
+  final int sold;
+  final int grossMinor;
+}
+
+/// What an event's tickets sold, for its host.
+@immutable
+class TicketSales {
+  const TicketSales({
+    required this.sold,
+    required this.grossMinor,
+    required this.currency,
+    this.byTier = const <TierSales>[],
+  });
+
+  final int sold;
+  final int grossMinor;
+  final String currency;
+  final List<TierSales> byTier;
 }

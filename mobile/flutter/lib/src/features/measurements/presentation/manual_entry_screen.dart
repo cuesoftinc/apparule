@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,7 +57,7 @@ class ManualEntryScreen extends ConsumerWidget {
 
     ref.listen(manualEntryViewModelProvider, (previous, next) {
       if (next.saved && previous?.saved != true) {
-        const VaultRoute().go(context);
+        goAfterSave(context, ref);
       }
     });
 

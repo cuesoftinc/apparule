@@ -15,7 +15,10 @@ import type {
 } from "@/models";
 import { freshnessOf } from "@/models";
 import { ApiError } from "@/lib/api";
-import { ordersRepo } from "@/models/repositories/orders-repo";
+import {
+  ordersRepo,
+  type LookOptions,
+} from "@/models/repositories/orders-repo";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { choiceLine } from "@/lib/order-choice";
 import { uuid } from "@/lib/uuid";
@@ -24,6 +27,8 @@ export type StepperStep = 0 | 1 | 2;
 
 export interface StepperDetails {
   notes: string;
+  fabric: string;
+  colour: string;
   budgetCents: number | null;
   targetDate: string | null;
   delivery: Partial<DeliveryAddress>;
@@ -72,10 +77,13 @@ export function useRequestStepper(
   );
   const [details, setDetails] = useState<StepperDetails>({
     notes: "",
+    fabric: "",
+    colour: "",
     budgetCents: null,
     targetDate: null,
     delivery: {},
   });
+  const [look, setLook] = useState<LookOptions>({ fabrics: [], colours: [] });
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<StepperFailure | null>(null);
   const [createdOrder, setCreatedOrder] = useState<CommissionRequest | null>(
@@ -85,6 +93,7 @@ export function useRequestStepper(
   const [idempotencyKey, setIdempotencyKey] = useState(() => uuid());
 
   const active = post !== null;
+  const postId = post?.id;
 
   // Loading is derived (react-hooks/set-state-in-effect): the sheet is open
   // while a post is set and data settles only in promise callbacks.
@@ -93,7 +102,7 @@ export function useRequestStepper(
   // Step 1 data: complete vault sessions, latest preselected; step 2
   // delivery pre-fills from the most recent order (pages.md C5 note).
   useEffect(() => {
-    if (!active) return;
+    if (!active || !postId) return;
     let cancelled = false;
     vaultRepo.sessions().then(
       (page) => {
@@ -109,6 +118,18 @@ export function useRequestStepper(
         setSessionsError(true);
         setSessionsLoaded(true);
       },
+    );
+    ordersRepo.lookOptions(postId).then(
+      (options) => {
+        if (cancelled) return;
+        setLook(options);
+        setDetails((d) => ({
+          ...d,
+          fabric: d.fabric || options.fabrics[0] || "",
+          colour: d.colour || options.colours[0] || "",
+        }));
+      },
+      () => {},
     );
     ordersRepo.list("customer").then(
       (page) => {
@@ -132,7 +153,7 @@ export function useRequestStepper(
     return () => {
       cancelled = true;
     };
-  }, [active, sessionsAttempt, accountDelivery]);
+  }, [active, postId, sessionsAttempt, accountDelivery]);
 
   /** Read the vault again after a failed read of the snapshots. */
   const reloadSessions = useCallback(() => {
@@ -204,6 +225,8 @@ export function useRequestStepper(
             undefined,
           ...(choice?.fabric?.id ? { fabric_id: choice.fabric.id } : {}),
           ...(choice?.colour?.id ? { colour_id: choice.colour.id } : {}),
+          fabric: details.fabric || undefined,
+          colour: details.colour || undefined,
           budget_cents: details.budgetCents ?? undefined,
           target_date: details.targetDate ?? undefined,
           delivery: details.delivery as DeliveryAddress,
@@ -248,6 +271,7 @@ export function useRequestStepper(
     selectedSession,
     details,
     setDetails,
+    look,
     staleWarning,
     budgetWarning,
     turnaroundWarning,

@@ -22,13 +22,17 @@ type MediaURL func(key string) string
 type DesignerRow struct {
 	model.DesignerProfile
 	PayoutAttemptID *string
+	// The Stripe Connect account, once one is opened.
+	StripeAccountID *string
+	StripeState     string
+	StripeDue       []string
 }
 
 // designerCols reads a designer profile with its account, and derives the
 // social counts from the graph at read time (pages.md B6).
 const designerCols = `d.id, d.account_id, a.username, d.display_name, d.bio, a.avatar_url, d.verified,
 	d.kyc_state, d.kyc_reason, d.recipient_code, d.bank_code, d.bank_name, d.account_last4, d.account_name,
-	d.payout_attempt_id, a.profile_location,
+	d.payout_attempt_id, d.stripe_account_id, d.stripe_state, d.stripe_due, a.profile_location,
 	(SELECT count(*) FROM follow f WHERE f.designer_id = d.id),
 	(SELECT count(*) FROM follow f WHERE f.follower_id = d.account_id),
 	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = 'image')`
@@ -39,7 +43,7 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	pa := &d.PayoutAccount
 	err := r.Scan(&d.ID, &d.AccountID, &d.Username, &d.DisplayName, &d.Bio, &d.AvatarURL, &d.Verified,
 		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &pa.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
-		&d.PayoutAttemptID, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
+		&d.PayoutAttemptID, &d.StripeAccountID, &d.StripeState, &d.StripeDue, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -95,13 +99,36 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 	return tag.RowsAffected() > 0, err
 }
 
+// SetStripeAccount records the Connect account opened for a designer; false
+// when the designer already has one.
+func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = $2, stripe_state = 'pending',
+			kyc_state = CASE WHEN kyc_state = 'verified' THEN kyc_state ELSE 'pending' END
+		WHERE id = $1 AND stripe_account_id IS NULL`, designerID, accountID)
+	return tag.RowsAffected() > 0, err
+}
+
+// ApplyStripeState stores what Stripe says of a designer's account and keeps
+// kyc_state, the one flag orders read, in step: active is verified, an
+// account that was verified and is not any more is lapsed, any other is
+// pending. A designer on the Paystack route is never touched (no account).
+func ApplyStripeState(ctx context.Context, tx pgx.Tx, accountID, state string, due []string) (bool, error) {
+	if due == nil {
+		due = []string{}
+	}
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_state = $2, stripe_due = $3,
+			kyc_state = CASE WHEN $2 = 'active' THEN 'verified' WHEN kyc_state = 'verified' THEN 'lapsed' ELSE 'pending' END
+		WHERE stripe_account_id = $1`, accountID, state, due)
+	return tag.RowsAffected() > 0, err
+}
+
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
 	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
-	p.created_at, EXISTS (SELECT 1 FROM post_garment3d g WHERE g.post_id = p.id AND g.status = 'ready')`
+	p.created_at, ` + tryOnReadyCol
 
 const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id`
 
@@ -145,6 +172,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		ids[i] = posts[i].ID
 		index[posts[i].ID] = i
 		posts[i].Media = []model.PostMedia{}
+		posts[i].ModelTags = []model.PersonRef{}
 		if posts[i].StyleTags == nil {
 			posts[i].StyleTags = []string{}
 		}
@@ -172,6 +200,13 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 	for _, m := range media {
 		p := &posts[index[m.PostID]]
 		p.Media = append(p.Media, m)
+	}
+	tags, err := ModelTagsOf(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, list := range tags {
+		posts[index[id]].ModelTags = list
 	}
 	return posts, nil
 }
@@ -616,12 +651,13 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 }
 
 // SuggestedDesigners are designers the viewer doesn't follow yet.
-func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
+func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		ORDER BY ($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
+			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit, homeCity)
 	if err != nil {
 		return nil, err
 	}

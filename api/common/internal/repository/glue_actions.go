@@ -71,7 +71,7 @@ func SubjectOwner(ctx context.Context, tx pgx.Tx, kind, subjectID string) (strin
 	case "story":
 		sql = `SELECT author_id::text FROM story_item WHERE id::text = $1`
 	case "live":
-		sql = `SELECT d.account_id::text FROM live_stream l JOIN designer_profile d ON d.id = l.host_id WHERE l.id::text = $1`
+		sql = `SELECT coalesce(d.account_id, l.organiser_id)::text FROM live_stream l LEFT JOIN designer_profile d ON d.id = l.host_id WHERE l.id::text = $1`
 	case "live_comment":
 		sql = `SELECT author_id::text FROM live_comment WHERE id::text = $1`
 		arg = strings.TrimPrefix(subjectID, "live_comment:")
@@ -101,8 +101,8 @@ func SubjectOwner(ctx context.Context, tx pgx.Tx, kind, subjectID string) (strin
 // host's account id; cut is false when the stream had already ended.
 func CutLive(ctx context.Context, tx pgx.Tx, streamID, reason string) (hostAccount string, cut bool, err error) {
 	err = tx.QueryRow(ctx, `UPDATE live_stream l SET status = 'cut', ended_at = now(), ended_reason = 'cut', cut_reason = $2
-		FROM designer_profile d WHERE l.id::text = $1 AND d.id = l.host_id AND l.status IN ('scheduled', 'preparing', 'live')
-		RETURNING d.account_id::text`, streamID, reason).Scan(&hostAccount)
+		WHERE l.id::text = $1 AND l.status IN ('scheduled', 'preparing', 'live')
+		RETURNING coalesce((SELECT d.account_id FROM designer_profile d WHERE d.id = l.host_id), l.organiser_id)::text`, streamID, reason).Scan(&hostAccount)
 	if translate(err) == ErrNotFound {
 		return "", false, nil
 	}

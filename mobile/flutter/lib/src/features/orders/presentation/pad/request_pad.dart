@@ -206,6 +206,7 @@ class PadSnapshotStep extends StatelessWidget {
 /// Step 2: who it goes to, the budget and the notes, as underlined fields.
 class PadDetailsStep extends StatelessWidget {
   const PadDetailsStep({
+    required this.choices,
     required this.notes,
     required this.budget,
     required this.recipient,
@@ -224,6 +225,7 @@ class PadDetailsStep extends StatelessWidget {
     super.key,
   });
 
+  final List<Widget> choices;
   final TextEditingController notes;
   final TextEditingController budget;
   final TextEditingController recipient;
@@ -272,6 +274,7 @@ class PadDetailsStep extends StatelessWidget {
       padding: _stepPadding,
       children: <Widget>[
         _StepHeading(l10n.padRequestStep2Heading),
+        ...choices,
         field(
           l10n.requestRecipientName,
           recipient,

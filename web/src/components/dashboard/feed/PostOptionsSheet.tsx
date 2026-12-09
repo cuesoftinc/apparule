@@ -8,9 +8,33 @@ import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
+import { TagModelsDialog } from "@/components/models/TagModelsDialog";
+import { announceModelTags } from "@/controllers/model-tag-events";
+import type { ModelSummary } from "@/models/entities/modelling";
+import { modelTagsRepo } from "@/models/repositories/models-repo";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
+
+/** A tagged person as the picker lists them (the post carries no headline or city). */
+export function summaryOfTag(
+  tag: NonNullable<Post["model_tags"]>[number],
+): ModelSummary {
+  return {
+    person: {
+      id: tag.id,
+      username: tag.username,
+      display_name: tag.display_name,
+      avatar_url: tag.avatar_url,
+      is_designer: tag.is_designer,
+    },
+    headline: "",
+    city: null,
+    height_cm: null,
+    bookable: true,
+    cover_url: null,
+  };
+}
 
 export interface PostOptionsSheetProps {
   post: Post | null;
@@ -36,6 +60,20 @@ export function PostOptionsSheet({
   const { showToast } = useToasts();
   const { account } = useAuth();
   const [reportPost, setReportPost] = useState<Post | null>(null);
+  const [tagPost, setTagPost] = useState<Post | null>(null);
+
+  const saveTags = async (target: Post, picked: ModelSummary[]) => {
+    try {
+      const saved = await modelTagsRepo.set(
+        target.id,
+        picked.map((m) => m.person.username),
+      );
+      announceModelTags({ postId: target.id, modelTags: saved.model_tags });
+      showToast({ kind: "success", message: "Tags updated" });
+    } catch {
+      showToast({ kind: "error", message: "Couldn't update the tags" });
+    }
+  };
 
   const copyLink = async () => {
     if (!post) return;
@@ -54,6 +92,10 @@ export function PostOptionsSheet({
   // A person never sees Report on their own post.
   const canReport =
     post !== null && post.designer.username !== account?.username;
+  const canEditTags =
+    post !== null &&
+    account != null &&
+    post.designer.username === account.username;
 
   return (
     <>
@@ -74,6 +116,15 @@ export function PostOptionsSheet({
               }}
             />
           ) : null}
+          {canEditTags ? (
+            <MenuItem
+              label="Edit Tags"
+              onSelect={() => {
+                setTagPost(post);
+                onOpenChange(false);
+              }}
+            />
+          ) : null}
           <MenuItem label="Copy Link" onSelect={() => void copyLink()} />
           {canReport ? (
             <MenuItem
@@ -87,6 +138,14 @@ export function PostOptionsSheet({
           ) : null}
         </div>
       </Sheet>
+      <TagModelsDialog
+        open={tagPost !== null}
+        onOpenChange={(open) => {
+          if (!open) setTagPost(null);
+        }}
+        value={(tagPost?.model_tags ?? []).map(summaryOfTag)}
+        onDone={(picked) => tagPost && void saveTags(tagPost, picked)}
+      />
       {reportPost ? (
         <ReportDialog
           open

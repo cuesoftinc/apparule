@@ -594,8 +594,16 @@ func (s *Services) Following(ctx context.Context, p *Principal, username string,
 func (s *Services) SuggestedDesigners(ctx context.Context, p *Principal, pg Paging) (any, error) {
 	var list []model.UserSummary
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		var err error
-		list, err = repository.SuggestedDesigners(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1)
+		a, err := repository.GetAccount(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		// The "Use My City for Nearby Recommendations" switch gates the city.
+		city := ""
+		if a.PrivacyPrefs.NearbyRecommendations && a.ProfileLocation != nil {
+			city = a.ProfileLocation.City
+		}
+		list, err = repository.SuggestedDesigners(ctx, tx, p.AccountID, city, pg.Offset, pg.Limit+1)
 		return err
 	})
 	return page(list, pg), err

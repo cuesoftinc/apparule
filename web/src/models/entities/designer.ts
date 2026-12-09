@@ -14,6 +14,11 @@ export interface DesignerProfile {
     bank_name: string | null;
     account_last4: string | null;
     kyc_state: "none" | "pending" | "verified" | "lapsed";
+    /** How this designer is paid, by the profile's country (own account only). */
+    route?: PayoutRoute;
+    country?: string;
+    /** Stripe Connect status; only on the stripe route. */
+    connect?: ConnectStatus;
   };
   verified: boolean;
   location: { city: string; state: string; country: string } | null;
@@ -64,8 +69,19 @@ export interface Earnings {
  * "" when the profile names none), whether a payout account can be added
  * there today, and the provider's banks when it can.
  */
+export type PayoutRoute = "paystack" | "stripe" | "none";
+
+/** Stripe Connect Express account as Stripe last reported it. */
+export interface ConnectStatus {
+  state: "none" | "pending" | "needs_info" | "active";
+  /** What Stripe still asks for, as Stripe names it. */
+  due: string[];
+}
+
 export interface PayoutBanks {
   country: string;
   available: boolean;
+  /** How a designer in this country is paid; banks are listed for paystack only. */
+  route?: PayoutRoute;
   items: { code: string; name: string; country: string }[];
 }

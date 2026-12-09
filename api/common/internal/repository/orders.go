@@ -21,6 +21,10 @@ type OrderRow struct {
 	Reference         *string
 	ProviderRef       *string
 	RecipientCode     *string
+	// The designer's Connect account and the country of their profile, which picks the payout route.
+	StripeAccountID *string
+	StripeState     string
+	DesignerCountry string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
 }
@@ -32,7 +36,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.tracking, r.decline_reason, r.dispute_reason, r.dispute_detail, r.delivery, r.snapshot, r.snapshot_id,
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
-	d.recipient_code`
+	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', '')`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -56,7 +60,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.Tracking, &o.DeclineReason, &disputeReason, &disputeDetail, &delivery, &snapshot, &snapshotID,
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
-		&o.RecipientCode)
+		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -159,6 +163,8 @@ type NewOrder struct {
 	DesignerID        string
 	DesignerAccountID string
 	Notes             string
+	Fabric            string
+	Colour            string
 	BudgetCents       *int64
 	TargetDate        *string
 	Delivery          model.Delivery
@@ -179,10 +185,10 @@ func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, d
 func InsertOrder(ctx context.Context, tx pgx.Tx, o NewOrder) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO request (post_id, post_caption, post_thumb_key, customer_account_id, designer_id,
-			designer_account_id, notes, budget_cents, target_date, delivery, snapshot, currency)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12) RETURNING id`,
+			designer_account_id, notes, budget_cents, target_date, delivery, snapshot, currency, fabric, colour)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13, $14) RETURNING id`,
 		o.PostID, o.PostCaption, o.PostThumbKey, o.CustomerAccountID, o.DesignerID, o.DesignerAccountID,
-		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot), o.Currency).Scan(&id)
+		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot), o.Currency, o.Fabric, o.Colour).Scan(&id)
 	return id, err
 }
 

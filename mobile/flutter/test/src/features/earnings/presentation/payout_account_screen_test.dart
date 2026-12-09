@@ -86,6 +86,32 @@ void main() {
     expect(find.text('Payouts aren’t available in Ghana yet'), findsOneWidget);
   });
 
+  for (final (state, badge, action) in <(ConnectState, String, String)>[
+    (ConnectState.none, 'Not set up', 'Set Up Payouts'),
+    (ConnectState.pending, 'Pending', 'Continue Setup'),
+    (ConnectState.needsInfo, 'Needs info', 'Update Details'),
+    (ConnectState.active, 'Active', 'Done'),
+  ]) {
+    testWidgets('a country paid through Stripe shows its Connect status '
+        '($badge) and action, never a bank form', (tester) async {
+      final earnings = _Where(
+        const PayoutBanks(
+          country: 'US',
+          available: false,
+          banks: <BankOption>[],
+          route: PayoutRoute.stripe,
+        ),
+      )..connectState = state;
+      await pumpWith(tester, earnings);
+      expectNoForm();
+      expect(find.text(badge), findsOneWidget);
+      expect(find.text(action), findsOneWidget);
+      if (state == ConnectState.active) {
+        expect(find.text('Set Up Payouts'), findsNothing);
+      }
+    });
+  }
+
   testWidgets('a list that failed to load offers Try Again, which reads it '
       'again', (tester) async {
     final earnings = _Where(

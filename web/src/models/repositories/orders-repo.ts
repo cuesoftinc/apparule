@@ -60,6 +60,8 @@ async function payOnBackend(
 export interface RequestCreate {
   session_id: string;
   notes?: string;
+  fabric?: string;
+  colour?: string;
   budget_cents?: number;
   currency?: string;
   target_date?: string;
@@ -69,7 +71,25 @@ export interface RequestCreate {
   delivery: DeliveryAddress;
 }
 
+/** The fabrics and colours a look is made in (GET /posts/{id}/try-on). */
+export interface LookOptions {
+  fabrics: string[];
+  colours: string[];
+}
+
 export const ordersRepo = {
+  /** The look's fabric and colour names; empty lists when it names none. */
+  lookOptions: async (postId: string): Promise<LookOptions> => {
+    const look = await apiFetch<{
+      fabrics: { name: string }[];
+      colours: { name: string }[];
+    }>(`/v1/posts/${postId}/try-on`);
+    return {
+      fabrics: look.fabrics?.map((f) => f.name) ?? [],
+      colours: look.colours?.map((c) => c.name) ?? [],
+    };
+  },
+
   /** POST /api/v1/posts/{id}/requests — snapshot frozen server-side. */
   create: (postId: string, input: RequestCreate, idempotencyKey: string) =>
     apiFetch<CommissionRequest>(`/v1/posts/${postId}/requests`, {

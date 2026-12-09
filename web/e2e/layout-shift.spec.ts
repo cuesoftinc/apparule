@@ -39,7 +39,7 @@ for (const view of VIEWS) {
       const page = await on.newPage();
       await page.goto("/", { waitUntil: "load" });
       await page.addStyleTag({ content: HIDE_BADGE });
-      await page.getByTestId("fashion-track").waitFor();
+      await page.locator("[data-events]").waitFor();
       await page.waitForTimeout(2500);
       const hydrated = (await page.evaluate(`(${SNAPSHOT})()`)) as [
         string,

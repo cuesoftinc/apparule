@@ -64,6 +64,9 @@ class _PendingResolve extends EarningsRepositoryFake {
 class _PendingBody implements BodyRepository {
   @override
   Future<BodyProfile?> currentBody() => Completer<BodyProfile?>().future;
+
+  @override
+  Future<Body3DModel?> body3d() => Completer<Body3DModel?>().future;
 }
 
 class _PendingLook extends TryOnRepositoryFake {

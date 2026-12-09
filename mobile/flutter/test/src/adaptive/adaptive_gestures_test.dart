@@ -80,9 +80,10 @@ void main() {
         final h = await _pump(tester, size);
         const labels = <String>[
           'Home',
+          'Discover',
+          'Measure',
           'Reels',
           'Messages',
-          'Discover',
           'Notifications',
           'Create',
           'You',

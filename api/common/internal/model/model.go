@@ -107,17 +107,19 @@ func SignInMethodFor(googleSub string, hasAppleSub bool) string {
 }
 
 type Account struct {
-	ID                  string            `json:"id"`
-	GoogleSub           string            `json:"google_sub"`
-	Email               string            `json:"email"`
-	Username            string            `json:"username"`
-	DisplayName         string            `json:"display_name"`
-	SignInMethod        string            `json:"sign_in_method"`
-	AvatarURL           *string           `json:"avatar_url"`
-	ProfileLocation     *Location         `json:"profile_location"`
-	Bio                 string            `json:"bio"`
-	DeletionState       string            `json:"deletion_state"`
-	Designer            DesignerFlags     `json:"designer"`
+	ID              string        `json:"id"`
+	GoogleSub       string        `json:"google_sub"`
+	Email           string        `json:"email"`
+	Username        string        `json:"username"`
+	DisplayName     string        `json:"display_name"`
+	SignInMethod    string        `json:"sign_in_method"`
+	AvatarURL       *string       `json:"avatar_url"`
+	ProfileLocation *Location     `json:"profile_location"`
+	Bio             string        `json:"bio"`
+	DeletionState   string        `json:"deletion_state"`
+	Designer        DesignerFlags `json:"designer"`
+	// Roles lists the extra roles the account holds: organiser and model.
+	Roles               []string          `json:"roles"`
 	IsStaff             bool              `json:"is_staff"`
 	MeasurementTemplate *string           `json:"measurement_template"`
 	NotificationPrefs   NotificationPrefs `json:"notification_prefs"`
@@ -172,10 +174,14 @@ type QCFailure struct {
 }
 
 type Session struct {
-	ID            string          `json:"id"`
-	CustomerID    string          `json:"customer_id"`
-	Method        string          `json:"method"`
-	InputHeightCM *float64        `json:"input_height_cm"`
+	ID            string   `json:"id"`
+	CustomerID    string   `json:"customer_id"`
+	Method        string   `json:"method"`
+	InputHeightCM *float64 `json:"input_height_cm"`
+	// R38: the optional weight typed beside the height; null without one.
+	InputWeightKG *float64 `json:"input_weight_kg"`
+	// WeightMissing is true for a scan measured without a weight: its girths are less accurate.
+	WeightMissing bool            `json:"weight_missing"`
 	Status        string          `json:"status"`
 	Measurements  []Measurement   `json:"measurements"`
 	PipelineMeta  json.RawMessage `json:"pipeline_meta"`
@@ -201,6 +207,16 @@ type UploadTicket struct {
 	MaxFiles  int       `json:"max_files"`
 	MaxBytes  int64     `json:"max_bytes"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// BodyModel is the caller's 3D body: status is ready (model_url is a signed
+// .glb, key names its measurement set) or no_measurements.
+type BodyModel struct {
+	Status     string     `json:"status"`
+	ModelURL   string     `json:"model_url,omitempty"`
+	Key        string     `json:"key,omitempty"`
+	SessionID  string     `json:"session_id,omitempty"`
+	MeasuredAt *time.Time `json:"measured_at,omitempty"`
 }
 
 type Export struct {
@@ -282,6 +298,8 @@ type Post struct {
 	// TryOnReady is true once the post's 3D garment is ready: Try On is on.
 	TryOnReady bool      `json:"try_on_ready"`
 	CreatedAt  time.Time `json:"created_at"`
+	// ModelTags are the models the designer tagged as wearing the look.
+	ModelTags []PersonRef `json:"model_tags"`
 }
 
 type CommentAuthor struct {
@@ -314,6 +332,28 @@ type PayoutAccount struct {
 	// Set while pending or after a failed attempt (B8 resolution states).
 	AccountName *string `json:"account_name,omitempty"`
 	Reason      *string `json:"reason,omitempty"`
+	// Route is how this designer is paid, by the country of the profile:
+	// paystack (a bank account), stripe (a Connect account) or none.
+	Route string `json:"route,omitempty"`
+	// Country is the profile's country (ISO 3166 alpha-2), null when it names none.
+	Country *string `json:"country,omitempty"`
+	// Connect is the Stripe Connect status; null unless the route is stripe.
+	Connect *ConnectStatus `json:"connect,omitempty"`
+}
+
+// ConnectStatus is a designer's Stripe Connect Express account as Stripe last
+// reported it: none (not started), pending (onboarding not finished or
+// Stripe still checking), needs_info (Stripe asks for more) or active.
+type ConnectStatus struct {
+	State string `json:"state"`
+	// Due names what Stripe still needs, as Stripe names it; empty unless needs_info.
+	Due []string `json:"due"`
+}
+
+// ConnectLink is a one-time Stripe-hosted onboarding page.
+type ConnectLink struct {
+	URL       string    `json:"url"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type DesignerProfile struct {
@@ -441,6 +481,8 @@ type Order struct {
 	Designer      Party        `json:"designer"`
 	Status        string       `json:"status"`
 	Notes         string       `json:"notes"`
+	Fabric        string       `json:"fabric"`
+	Colour        string       `json:"colour"`
 	BudgetCents   *int64       `json:"budget_cents"`
 	QuoteCents    *int64       `json:"quote_cents"`
 	Currency      string       `json:"currency"`

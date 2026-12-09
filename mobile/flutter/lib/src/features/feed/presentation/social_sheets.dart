@@ -11,6 +11,7 @@ import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +41,8 @@ Future<void> showCreateMenu(BuildContext context) {
     final photos = ref.capabilityAllows(Capability.uploadsImages);
     final reels = ref.capabilityAllows(Capability.reels);
     final live =
-        ref.capabilityAllows(Capability.live) && (viewer?.canHostLive ?? false);
+        ref.capabilityAllows(Capability.live) &&
+        (ref.watch(hostAccessProvider)?.live ?? false);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));
@@ -82,18 +84,18 @@ Future<void> showCreateMenu(BuildContext context) {
               dense: card,
               onPressed: () => go(const ReelRecordRoute()),
             ),
-          if (live)
-            MenuItem(
-              icon: AppIcons.radio,
-              label: 'Go Live',
-              detail: card ? null : 'Broadcast to your followers',
-              dense: card,
-              onPressed: () => go(const GoLiveRoute()),
-            ),
         ],
+        if (live)
+          MenuItem(
+            icon: AppIcons.radio,
+            label: 'Go Live',
+            detail: card ? null : 'Broadcast to your followers',
+            dense: card,
+            onPressed: () => go(const GoLiveRoute()),
+          ),
         // Nothing here can be made on this deployment: say so, not an
         // empty sheet.
-        if (!photos && (!designer || (!reels && !live)))
+        if (!photos && !live && (!designer || !reels))
           const CapabilityUnavailable(
             capability: Capability.uploadsImages,
             surface: CapabilitySurface.sheet,

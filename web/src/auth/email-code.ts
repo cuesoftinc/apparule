@@ -12,10 +12,14 @@ export interface EmailCodeSent {
 }
 
 const BINDING_KEY_PREFIX = "apparule.email-binding:";
+const PHONE_BINDING_KEY_PREFIX = "apparule.phone-binding:";
 const bindings = new Map<string, string>();
 
 function bindingKey(email: string): string {
-  return BINDING_KEY_PREFIX + email.trim().toLowerCase();
+  const id = email.trim().toLowerCase();
+  return (
+    (id.startsWith("+") ? PHONE_BINDING_KEY_PREFIX : BINDING_KEY_PREFIX) + id
+  );
 }
 
 function newBinding(): string {
@@ -95,4 +99,39 @@ export const EMAIL_CODE_PATTERN = /^\d{6}$/;
 export function looksLikeEmail(value: string): boolean {
   const v = value.trim();
   return v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+}
+
+/** Asks for a texted code. A resend for the same number keeps its binding. */
+export function postPhoneCode(
+  phone: string,
+  proof?: HumanProof,
+): Promise<EmailCodeSent> {
+  const binding = readBinding(phone) || newBinding();
+  keepBinding(phone, binding);
+  return apiFetch<EmailCodeSent>("/v1/auth/phone/code", {
+    method: "POST",
+    json: proof ? { phone, binding, proof } : { phone, binding },
+    credentials: "include",
+  });
+}
+
+export async function postPhoneVerify(
+  phone: string,
+  code: string,
+): Promise<string> {
+  const binding = readBinding(phone);
+  const response = await apiFetch<{ access_token?: string }>(
+    "/v1/auth/phone/verify",
+    { method: "POST", json: { phone, code, binding }, credentials: "include" },
+  );
+  if (!response?.access_token) {
+    throw new Error("Sign-in did not return a session token.");
+  }
+  dropBinding(phone);
+  return response.access_token;
+}
+
+/** A number with its country code, as the API accepts it. */
+export function looksLikePhone(value: string): boolean {
+  return /^\+[1-9][\d\s().-]{7,20}$/.test(value.trim());
 }

@@ -32,7 +32,7 @@ func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, co
 		return s.startVideoBatch(ctx, p, kind)
 	case "event_cover", "live_cover":
 		if kind == "event_cover" {
-			if err := eventStaffOrDesigner(p); err != nil {
+			if err := eventCoverUploader(p); err != nil {
 				return nil, err
 			}
 		} else if _, err := requireDesigner(p, "Live streams are for designer accounts"); err != nil {
@@ -52,6 +52,14 @@ func (s *Services) StartMedia(ctx context.Context, p *Principal, kind string, co
 		return s.startBatch(ctx, p, kind, nil, 1)
 	}
 	return nil, invalid("kind must be post, story, reel, ad_creative, event_cover, live_cover or sketch")
+}
+
+// eventCoverUploader adds the model role to the event hosts: a model's portfolio pictures use the same kind.
+func eventCoverUploader(p *Principal) error {
+	if p.IsModel() {
+		return nil
+	}
+	return eventStaffOrDesigner(p)
 }
 
 // startVideoBatch reserves a one-item batch of a social kind; its ticket

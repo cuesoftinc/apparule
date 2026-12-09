@@ -27,7 +27,7 @@ export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
 const PILL =
   "h-9 min-w-12 cursor-pointer rounded-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none";
 
-function Pill({
+export function Pill({
   selected,
   onClick,
   children,
@@ -107,6 +107,8 @@ export interface MeasurementsPanelProps {
   values: Map<string, Measurement>;
   /** Confidence read of the scan on show, null for tape values. */
   confidence: { lowCount: number } | null;
+  /** R38: the scan on show was measured without a weight. */
+  lessAccurate?: boolean;
   onRowClick: () => void;
   canSave: boolean;
   saving: boolean;
@@ -120,6 +122,7 @@ export function MeasurementsPanel({
   onSystemChange,
   values,
   confidence,
+  lessAccurate = false,
   onRowClick,
   canSave,
   saving,
@@ -178,6 +181,15 @@ export function MeasurementsPanel({
             </span>
           </div>
         </div>
+      ) : null}
+
+      {lessAccurate ? (
+        <p
+          data-testid="less-accurate"
+          className="rounded-card border border-border bg-bg-elev px-3 py-2 text-caption text-text-2"
+        >
+          Less accurate without weight
+        </p>
       ) : null}
 
       <div className="flex items-center justify-between gap-2">

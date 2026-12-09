@@ -101,3 +101,14 @@ describe("postsRepo.uploadMedia", () => {
     expect(sends).toBe(1);
   });
 });
+
+describe("postsRepo.uploadMedia kinds", () => {
+  it("reserves a ticket of the event_cover kind for a portfolio picture", async () => {
+    backend([() => Promise.resolve({})]);
+    await postsRepo.uploadMedia(image(), { kind: "event_cover" });
+    expect(apiFetch.mock.calls[0]).toEqual([
+      "/v1/media/tickets",
+      expect.objectContaining({ json: { kind: "event_cover", count: 1 } }),
+    ]);
+  });
+});

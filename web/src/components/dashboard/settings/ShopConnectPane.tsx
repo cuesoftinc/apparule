@@ -1,0 +1,159 @@
+"use client";
+
+// Cueprise Store: a designer connects the https address of their store's API,
+// and its ready-made items show on their profile as a Shop tab (R33).
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ShoppingBag } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { ApiError } from "@/lib/api";
+import type { Shop } from "@/models";
+import { shopRepo } from "@/models/repositories/shop-repo";
+import { Button } from "@/components/ui/Button";
+import { useToasts } from "../toast-context";
+import {
+  DesignerOnlyState,
+  LineField,
+  lineInputClass,
+  PANE_FORM,
+  PaneHeader,
+} from "./PaneParts";
+import { SETTINGS_HOME } from "./settings-nav";
+
+export function ShopConnectPane() {
+  const router = useRouter();
+  const { account } = useAuth();
+  const { showToast } = useToasts();
+  const designer = account?.designer.enabled === true;
+  const [mine, setMine] = useState<Shop | null>(null);
+  const [apiUrl, setApiUrl] = useState("");
+  const [storefront, setStorefront] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    shopRepo.mine().then(setMine, () => setError("Couldn’t read your store."));
+  }, []);
+  useEffect(() => {
+    if (designer) load();
+  }, [designer, load]);
+
+  async function connect() {
+    setBusy(true);
+    setError(null);
+    try {
+      await shopRepo.connect(apiUrl.trim(), storefront.trim() || undefined);
+      showToast({ kind: "success", message: "Store connected" });
+      load();
+    } catch (e) {
+      setError(
+        e instanceof ApiError ? e.message : "Something went wrong. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    try {
+      await shopRepo.disconnect();
+      setMine({ connected: false, items: [] });
+      showToast({ message: "Store disconnected" });
+    } catch {
+      setError("Couldn’t disconnect the store. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-label="Cueprise Store"
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="shop-pane"
+    >
+      <PaneHeader
+        title="Cueprise Store"
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      {!designer ? (
+        <DesignerOnlyState
+          icon={ShoppingBag}
+          line="Connect a Cueprise store from a designer profile."
+          onBecome={() => router.push("/dashboard/settings/designer")}
+        />
+      ) : mine?.connected ? (
+        <div className={`flex flex-col gap-4 px-4 py-6 ${PANE_FORM}`}>
+          <p className="text-body-lg font-semibold text-text">
+            {mine.store?.name}
+          </p>
+          <p className="text-body text-text-2">
+            Your ready-made items show on your profile in the Shop tab.
+          </p>
+          <Button
+            kind="tonal"
+            disabled={busy}
+            onClick={() => void disconnect()}
+          >
+            Disconnect Store
+          </Button>
+        </div>
+      ) : (
+        <form
+          className={`flex flex-col gap-4 px-4 py-6 ${PANE_FORM}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void connect();
+          }}
+        >
+          <p className="text-body text-text-2">
+            Add the https address of your store’s API. Your ready-made items
+            then show on your profile.
+          </p>
+          <LineField label="Store API address">
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                className={lineInputClass(false)}
+                type="url"
+                inputMode="url"
+                placeholder="https://api.yourstore.com"
+                value={apiUrl}
+                onChange={(e) => setApiUrl(e.target.value)}
+              />
+            )}
+          </LineField>
+          <LineField label="Storefront address (optional)">
+            {({ id, describedBy }) => (
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                className={lineInputClass(false)}
+                type="url"
+                inputMode="url"
+                placeholder="https://yourstore.com"
+                value={storefront}
+                onChange={(e) => setStorefront(e.target.value)}
+              />
+            )}
+          </LineField>
+          {error ? (
+            <p role="alert" className="text-body text-error">
+              {error}
+            </p>
+          ) : null}
+          <Button
+            kind="gradient-primary"
+            type="submit"
+            disabled={busy || apiUrl.trim() === ""}
+          >
+            Connect Store
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}

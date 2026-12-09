@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -316,7 +317,9 @@ void main() {
     });
 
     test('the QCHintChip enum maps every catalog fail code 1:1', () async {
-      final catalog = await CaptureSampleCatalog.load();
+      final catalog = await CaptureSampleCatalog.load(
+        asset: captureSamplesAsset,
+      );
       final wires = <String>{...frontCodes.values, ...sideCodes.values};
 
       for (final wire in wires) {

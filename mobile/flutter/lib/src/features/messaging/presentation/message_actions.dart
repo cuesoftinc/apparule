@@ -132,6 +132,8 @@ Widget _overlayBubble(ChatThreadItem item, bool sent) => MessageBubble(
   avatarName: item.authorName,
   avatarImage: item.authorImage,
   reaction: item.reaction,
+  photos: item.photos,
+  quote: item.quote,
   deliveryLabels: const <MessageDelivery, String>{MessageDelivery.sent: 'Sent'},
 );
 

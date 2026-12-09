@@ -8,8 +8,8 @@
 // and the footer sits at the bottom; opening the rail moves no icon and not
 // the mark (the lettering fades in beside it). Escape closes the panel and
 // it stays closed until the pointer leaves the rail or keyboard focus moves.
-// Items: Home · Explore · Reels · Messages · Notifications · Create · Orders
-// · Vault · Profile; footer: Settings · Appearance (theme cycle) · Help and
+// Items: Home · Discover · Measure · Reels · Messages · Notifications · Create
+// · You (Orders live in You); footer: Settings · Appearance (theme cycle) · Help and
 // Support. State default / active / hover / pressed / focus.
 "use client";
 
@@ -31,7 +31,6 @@ import {
   Ruler,
   Send,
   Settings,
-  ShoppingBag,
   SquarePlay,
   User,
   type LucideIcon,
@@ -67,9 +66,15 @@ export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
   { key: "home", label: "Home", href: "/dashboard", icon: Home },
   {
     key: "explore",
-    label: "Explore",
+    label: "Discover",
     href: "/dashboard/explore",
     icon: Compass,
+  },
+  {
+    key: "measure",
+    label: "Measure",
+    href: "/dashboard/measure",
+    icon: Ruler,
   },
   {
     key: "reels",
@@ -90,14 +95,7 @@ export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
     icon: Bell,
   },
   { key: "create", label: "Create", href: "/dashboard/create", icon: Plus },
-  {
-    key: "orders",
-    label: "Orders",
-    href: "/dashboard/orders",
-    icon: ShoppingBag,
-  },
-  { key: "vault", label: "Vault", href: "/dashboard/vault", icon: Ruler },
-  { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
+  { key: "profile", label: "You", href: "/dashboard/profile", icon: User },
 ];
 
 const SETTINGS_ITEM: NavRailItemSpec = {

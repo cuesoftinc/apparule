@@ -39,8 +39,11 @@ function stepper(extra = {}) {
     selectedSessionId: fixtureSession.id,
     setSelectedSessionId: vi.fn(),
     selectedSession: fixtureSession,
+    look: { fabrics: [], colours: [] },
     details: {
       notes: "",
+      fabric: "",
+      colour: "",
       budgetCents: null,
       targetDate: null,
       delivery: {
@@ -136,10 +139,21 @@ describe("RequestStepperSheet", () => {
     expect(state.reloadSessions).toHaveBeenCalledOnce();
   });
 
-  it("step 1 empty leads to the vault", async () => {
-    show(stepper({ sessions: [], selectedSession: null, canContinue: false }));
-    await userEvent.click(screen.getByRole("button", { name: "Go to Vault" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/vault");
+  it("with no measurements the request opens the capture and comes back (R7)", () => {
+    useStepperMock.mockReturnValue(
+      stepper({ sessions: [], selectedSession: null, canContinue: false }),
+    );
+    const onOpenChange = vi.fn();
+    render(<RequestStepperSheet post={post} onOpenChange={onOpenChange} />);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(push).toHaveBeenCalledWith(
+      `/dashboard/measure?capture=1&next=${encodeURIComponent(window.location.pathname)}`,
+    );
+  });
+
+  it("with measurements the request does not leave the page", () => {
+    show();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("step 2 draws underline fields, and Continue waits for the details", () => {

@@ -19,6 +19,9 @@ class ChatComposer extends StatelessWidget {
     this.state = ChatComposerState.empty,
     this.hint = 'Message',
     this.disabledHint = 'You can’t message this account',
+    this.showCamera = true,
+    this.onLibrary,
+    this.hasAttachment = false,
     this.focusNode,
     this.platform,
     this.ground,
@@ -31,6 +34,15 @@ class ChatComposer extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback? onCamera;
+
+  /// The photo button; off where chats carry no photos.
+  final bool showCamera;
+
+  /// The photo-library button beside the camera; off when null.
+  final VoidCallback? onLibrary;
+
+  /// Photos are waiting to be sent: the send button shows without text.
+  final bool hasAttachment;
   final ChatComposerState state;
   final String hint;
   final String disabledHint;
@@ -62,7 +74,8 @@ class ChatComposer extends StatelessWidget {
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) {
-              final hasText = controller.text.trim().isNotEmpty;
+              final hasText =
+                  controller.text.trim().isNotEmpty || hasAttachment;
               return Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
@@ -81,29 +94,37 @@ class ChatComposer extends StatelessWidget {
                     : null,
                 child: Row(
                   children: <Widget>[
-                    AppTapArea(
-                      onPressed: disabled ? null : onCamera,
-                      radius: radius,
-                      semanticLabel: 'Camera',
-                      builder: (context, s) => Container(
-                        width: 48,
-                        height: 48,
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: colors.accentTint,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            AppIcons.camera,
-                            size: 20,
-                            color: colors.accentPressed,
+                    if (onLibrary != null)
+                      _AttachButton(
+                        icon: AppIcons.image,
+                        label: 'Photos',
+                        onPressed: disabled ? null : onLibrary,
+                        radius: radius,
+                      ),
+                    if (showCamera)
+                      AppTapArea(
+                        onPressed: disabled ? null : onCamera,
+                        radius: radius,
+                        semanticLabel: 'Camera',
+                        builder: (context, s) => Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colors.accentTint,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              AppIcons.camera,
+                              size: 20,
+                              color: colors.accentPressed,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     Expanded(
                       child: TextField(
                         controller: controller,
@@ -113,7 +134,8 @@ class ChatComposer extends StatelessWidget {
                         maxLines: 4,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (value) {
-                          if (value.trim().isNotEmpty && !sending) {
+                          if ((value.trim().isNotEmpty || hasAttachment) &&
+                              !sending) {
                             onSend(value.trim());
                           }
                         },
@@ -163,6 +185,44 @@ class ChatComposer extends StatelessWidget {
               );
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AttachButton extends StatelessWidget {
+  const _AttachButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    required this.radius,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final BorderRadius radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: radius,
+      semanticLabel: label,
+      builder: (context, s) => Container(
+        width: 48,
+        height: 48,
+        alignment: Alignment.center,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: colors.accentTint,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 20, color: colors.accentPressed),
         ),
       ),
     );

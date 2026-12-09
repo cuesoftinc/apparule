@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -157,6 +158,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Method        string                `json:"method"`
 		InputHeightCM *float64              `json:"input_height_cm"`
+		InputWeightKG *float64              `json:"input_weight_kg"`
 		Measurements  []service.ManualInput `json:"measurements"`
 	}
 	if !decode(w, r, &in) {
@@ -172,7 +174,7 @@ func (h *Handlers) CreateSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "input_height_cm (capture) or measurements (manual) is required", nil)
 		return
 	}
-	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, key)
+	s, err := h.S.CreateCapture(r.Context(), principal(r), *in.InputHeightCM, in.InputWeightKG, key)
 	h.respond(w, r, http.StatusCreated, s, err)
 }
 
@@ -553,6 +555,25 @@ func (h *Handlers) Earnings(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) PayoutAccount(w http.ResponseWriter, r *http.Request) {
 	a, err := h.S.PayoutAccount(r.Context(), principal(r))
 	h.respond(w, r, http.StatusOK, a, err)
+}
+
+// StartConnectOnboarding is POST /designer/payout-account/connect: a one-time
+// Stripe onboarding link for the designer's Connect account. The body is
+// optional: return_url and refresh_url, pages of the web app.
+func (h *Handlers) StartConnectOnboarding(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ReturnURL  string `json:"return_url"`
+		RefreshURL string `json:"refresh_url"`
+	}
+	body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+	if len(bytes.TrimSpace(body)) > 0 {
+		if err := json.Unmarshal(body, &in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid_body", "Invalid body", nil)
+			return
+		}
+	}
+	out, err := h.S.StartConnectOnboarding(r.Context(), principal(r), in.ReturnURL, in.RefreshURL)
+	h.respond(w, r, http.StatusOK, out, err)
 }
 
 // SubmitPayoutAccount backs both B8 calls (resolve, attach): verification is

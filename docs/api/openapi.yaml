@@ -163,6 +163,32 @@ paths:
         "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited: this source has too many calls this hour that did not redeem a code (counted when a call arrives, so parallel calls are counted too), or the service took too many verify calls (right or wrong) this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "email_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/phone/code:
+    post:
+      tags: [auth]
+      summary: Text a six-digit sign-in code to a phone number (10 minutes, single use); answers the same for any number and account state
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [phone, binding], properties: { phone: { type: string, description: "E.164 with the country code, like +2348012345678; spaces, dots, dashes and brackets are dropped" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "a secret the client makes (32 random bytes, base64url) and sends again with the code; reuse it on a resend" }, proof: { $ref: "#/components/schemas/HumanProof" } } } } } }
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { type: object, properties: { expires_in: { type: integer, description: seconds }, resend_after: { type: integer, description: seconds } } } } } }
+        "400": { description: "invalid_body | invalid_binding", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "csrf_rejected | human_proof_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (not a number with its country code) | phone_rejected (Brevo refused the number)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: a resend inside the gap, too many codes for the number or from the source this hour; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "phone_unavailable (no text-message provider is wired, Brevo has no credits or refused the key, or the text could not be sent) | human_proof_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/auth/phone/verify:
+    post:
+      tags: [auth]
+      summary: Trade a texted code for the session; a first sign-in creates the account; also sets the session cookie
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [phone, code, binding], properties: { phone: { type: string, description: "E.164 with the country code" }, code: { type: string, pattern: "^[0-9]{6}$" }, binding: { type: string, pattern: "^[A-Za-z0-9_-]{43}$", description: "the binding sent with the request for the code; any other binding is code_invalid" } } } } } }
+      responses:
+        "200": { description: Session, content: { application/json: { schema: { type: object, properties: { access_token: { type: string }, expires_in: { type: integer } } } } } }
+        "400": { description: invalid_body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "code_invalid (wrong, expired, used, or sent with another binding; a wrong guess with the right binding counts against the code)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "account_disabled | csrf_rejected", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited: the same per-source and overall verify limits as the email verify; Retry-After set", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "phone_unavailable: the call limits cannot be read, so the call is refused", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/auth/client-address:
     get:
       tags: [auth]
@@ -178,7 +204,7 @@ paths:
       summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
       security: []
       responses:
-        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean } } } } } }
+        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" } } } } } }
   /api/v1/capabilities:
     get:
       tags: [system]
@@ -262,7 +288,7 @@ paths:
             schema:
               oneOf:
                 - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } } } }
-                - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 } } }
+                - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R38): sent to the measuring service as weight_kg. Without it the result is marked weight_missing." } } }
       responses:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
         "403": { description: consent_required }
@@ -456,13 +482,132 @@ paths:
 
   /api/v1/designer-profile:
     post: { tags: [designer], summary: Enable designer profile (username required; starts Paystack KYC), responses: { "201": { description: Profile } } }
+  /api/v1/designer/cueprise-store:
+    get: { tags: [designer], summary: "The caller's connected Cueprise store (connected false before one is)", responses: { "200": { description: Shop } } }
+    put: { tags: [designer], summary: "Connect a Cueprise store by the https address of its storefront API (api_url, optional storefront_url); the store's /store/config is read once", responses: { "200": { description: Store }, "422": { description: validation_failed or store_unreachable } } }
+    delete: { tags: [designer], summary: Disconnect the Cueprise store, responses: { "204": { description: Disconnected } } }
+  /api/v1/profiles/{username}/shop:
+    get: { tags: [social], summary: "A designer's Shop tab: the ready-made items of their connected Cueprise store; each item's url opens it on the store's storefront", responses: { "200": { description: Shop } } }
   /api/v1/designer/payout-account:
     post: { tags: [designer], summary: "Submit a bank account; api/commerce resolves the name and creates the Paystack recipient (poll GET until verified, or a reason)", requestBody: { content: { application/json: { schema: { type: object, required: [bank_code, account_number], properties: { bank_code: { type: string }, account_number: { type: string, pattern: "^[0-9]{10}$" } } } } } }, responses: { "202": { description: "Payout account, kyc_state pending" } } }
-    get: { tags: [designer], summary: "Payout account: kyc_state none | pending | verified | lapsed, with account_name or reason", responses: { "200": { description: Payout account } } }
+    get: { tags: [designer], summary: "Payout account: kyc_state none | pending | verified | lapsed, with account_name or reason; route (paystack | stripe | none, chosen by the profile's country), country, and for the stripe route connect {state none | pending | needs_info | active, due[]}, read from Stripe while the account is not active", responses: { "200": { description: Payout account } } }
+  /api/v1/designer/payout-account/connect:
+    post:
+      tags: [designer]
+      summary: "Stripe Connect Express onboarding (R39) for a designer whose country is paid through Stripe: opens the account if there is none and returns a one-time Stripe-hosted link; Stripe returns the designer to return_url when done and to refresh_url when the link expired or was opened twice (both default to the web app's /dashboard/settings/payout and must be pages of the web origin)"
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { return_url: { type: string, format: uri }, refresh_url: { type: string, format: uri } } } } } }
+      responses:
+        "200": { description: "One-time onboarding link", content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        "403": { description: "designer_profile_required | payouts_unavailable (the store review account)" }
+        "422": { description: "payout_country_missing | payout_route_not_stripe (details.route is paystack or none) | validation_failed (a return address off the web app)" }
+        "502": { description: "provider_unavailable: Stripe could not be reached" }
+        "503": { description: "payouts_unavailable: Stripe is not switched on (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)" }
   /api/v1/designer/payout-account/resolve:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:
     get: { tags: [designer], summary: Balance + payout history, responses: { "200": { description: Earnings } } }
+  /api/v1/designer/clients:
+    get:
+      tags: [designer]
+      summary: "The caller's client book (R21), a designer only; q matches name or contact, sort is name (default), measured, orders or added"
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { enum: [name, measured, orders, added] } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: "Clients page; each has session_count, measured_at and order_count (shared sessions and orders count only while the share is active)" }
+        "403": { description: designer_profile_required, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    post:
+      tags: [designer]
+      summary: "Add a client by hand: name, contact, notes and the measurement set (women | men)"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClientInput" } } } }
+      responses:
+        "201": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "409": { description: client_book_full }
+        "422": { description: validation_failed }
+  /api/v1/designer/clients/{id}:
+    get:
+      tags: [designer]
+      summary: "A client with their newest measurements, history and orders with the caller; another designer's client is 404"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [designer]
+      summary: "Change a client's name, contact, notes or measurement set; absent fields stay"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ClientInput" } } } }
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [designer]
+      summary: "Remove a client with their sessions and photos; the client's own account and measurements are untouched"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/designer/clients/{id}/sessions:
+    post:
+      tags: [designer, vault]
+      summary: "Measure a client: {method: manual, measurements} stores tape values at once; {input_height_cm, input_weight_kg?} starts the two-photo capture on the client's behalf and answers an upload ticket (R38). Save, retake, correct and delete use /sessions/{id}"
+      description: "Same checks as POST /me/sessions (consent, photo-processing switch, the client's template, quotas); Idempotency-Key is per client. input_weight_kg is optional, 25 to 300; a result without it is less accurate."
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300 } } } } } }
+      responses:
+        "201": { description: "MeasurementSession (manual) or CaptureStarted", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "template_required | ai_processing_off" }
+  /api/v1/designer/clients/{id}/share:
+    post:
+      tags: [designer]
+      summary: "Ask the owner of an Apparule account (adult) to share their measurements; nothing is read until they agree"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [username], properties: { username: { type: string } } } } } }
+      responses:
+        "200": { description: ClientDetail with share.status pending, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "409": { description: already_linked }
+        "422": { description: "validation_failed (no such account)" }
+    delete:
+      tags: [designer]
+      summary: "End or withdraw the link; the entry stays and the client's measurements stop showing"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: ClientDetail, content: { application/json: { schema: { $ref: "#/components/schemas/ClientDetail" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/me/measurement-shares:
+    get:
+      tags: [vault]
+      summary: "The designers that asked the caller to share, or that the caller shares with or stopped sharing with"
+      responses:
+        "200": { description: "Page of MeasurementShare", content: { application/json: { schema: { type: object } } } }
+    post:
+      tags: [vault]
+      summary: "Agree to let a designer read the caller's saved measurements (R5); it adds the caller to the designer's client book and follows every re-measure. 18 and over, or 13 to 17 once the parent approved (R51)"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [designer], properties: { designer: { type: string, description: "the designer's username" } } } } } }
+      responses:
+        "201": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
+        "403": { description: "minor_cannot_share (age not answered) or parent_consent_pending" }
+        "422": { description: "validation_failed (no such designer)" }
+  /api/v1/me/measurement-shares/{id}/accept:
+    post:
+      tags: [vault]
+      summary: "Agree to a designer's request"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: MeasurementShare, content: { application/json: { schema: { $ref: "#/components/schemas/MeasurementShare" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: invalid_transition }
+  /api/v1/me/measurement-shares/{id}:
+    delete:
+      tags: [vault]
+      summary: "Decline a request or revoke a share; the designer's reads end at once"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/v1/reports:
     post:
@@ -518,7 +663,7 @@ paths:
   /webhooks/payments:
     post:
       tags: [webhooks]
-      summary: Paystack webhook — signature-auth only (never bearer); unverified => 401 + ops alert
+      summary: "Paystack (X-Paystack-Signature) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
 
@@ -759,10 +904,10 @@ paths:
   /api/v1/conversations/{id}/attachments/tickets:
     post:
       tags: ["messages"]
-      summary: "Reserve one image upload for a message through the attachment gate kind (safety only)"
+      summary: "Reserve up to ten image uploads for one message through the attachment gate kind (safety only)"
       x-domain: "messaging"
       parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
-      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"count": {"type": "integer", "const": 1}}}}}}
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"count": {"type": "integer", "minimum": 1, "maximum": 10, "default": 1}}}}}}
       responses:
         "201": {"description": "Media batch with an upload ticket"}
         "429": {"description": "rate_limited (Retry-After)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
@@ -932,9 +1077,9 @@ paths:
   /api/v1/events:
     get:
       tags: ["events"]
-      summary: "Published events, soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
+      summary: "Published events (or, with mine=1, the caller's own in every status), soonest first; an event whose host the D72 discovery rule does not let the viewer find is left out (api.md §2.3)"
       x-domain: "live-events"
-      parameters: [{"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      parameters: [{"name": "mine", "in": "query", "description": "1 or true: the caller's own events in every status, latest start first; hidden by moderation only for staff", "schema": {"type": "string", "enum": ["1", "true"]}}, {"name": "from", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "to", "in": "query", "schema": {"type": "string", "format": "date-time"}}, {"name": "fashion_week", "in": "query", "schema": {"type": "string"}, "description": "slug"}, {"name": "city", "in": "query", "schema": {"type": "string"}}, {"name": "q", "in": "query", "schema": {"type": "string"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
       responses:
         "200": {"description": "Events page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventPage"}}}}
     post:
@@ -1480,6 +1625,7 @@ components:
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }
         messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
         designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" } } }
+        roles: { type: array, items: { enum: [organiser, model] }, description: "the extra roles the account holds; set by PUT and DELETE /me/roles/{role}" }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
       type: object
@@ -1491,10 +1637,52 @@ components:
         poses: { type: object, description: "capture only: front/side -> accepted | failed | uploaded", additionalProperties: { enum: [accepted, failed, uploaded] } }
         error_code: { type: string, description: "failed only, e.g. pipeline_busy" }
         input_height_cm: { type: [number, "null"], description: "nullable; null for method: manual (data-model §2)" }
+        input_weight_kg: { type: [number, "null"], description: "the optional weight typed beside the height; null without one" }
+        weight_missing: { type: boolean, description: "true for a scan measured without a weight: its girths are less accurate. The result's meta.weight_missing wins; always false for manual" }
         measurements:
           type: array
           items: { type: object, properties: { name: { type: string }, value_cm: { type: number }, source: { enum: [pipeline, manual_correction] }, confidence: { type: number } } }
         pipeline_meta: { type: object }
+    ClientInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        contact: { type: string, maxLength: 80 }
+        notes: { type: string, maxLength: 2000 }
+        template: { enum: [women, men] }
+    ClientShare:
+      type: object
+      properties:
+        id: { type: string }
+        status: { enum: [pending, active, revoked, declined] }
+        requested_by: { enum: [designer, client] }
+        username: { type: string }
+        display_name: { type: string }
+        avatar_url: { type: [string, "null"] }
+        consented_at: { type: [string, "null"], format: date-time }
+        revoked_at: { type: [string, "null"], format: date-time }
+    MeasurementShare:
+      allOf:
+        - { $ref: "#/components/schemas/ClientShare" }
+        - { type: object, properties: { created_at: { type: string, format: date-time } } }
+    ClientDetail:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        contact: { type: string }
+        notes: { type: string }
+        template: { enum: [women, men, null] }
+        origin: { enum: [manual, shared] }
+        share: { oneOf: [{ $ref: "#/components/schemas/ClientShare" }, { type: "null" }] }
+        measured_at: { type: [string, "null"], format: date-time }
+        session_count: { type: integer }
+        order_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        latest: { type: array, items: { type: object, properties: { name: { type: string }, value_cm: { type: number } } }, description: "newest value of each measure across tailor and shared sessions" }
+        sessions: { type: array, items: { type: object, properties: { id: { type: string }, source: { enum: [tailor, shared] }, method: { type: string }, status: { enum: [pending_save, complete] }, input_height_cm: { type: [number, "null"] }, input_weight_kg: { type: [number, "null"] }, measurements: { type: array, items: { type: object } }, created_at: { type: string, format: date-time } } } }
+        orders: { type: array, items: { type: object, properties: { id: { type: string }, order_number: { type: string }, caption: { type: string }, status: { type: string }, quote_cents: { type: [integer, "null"] }, currency: { type: string }, created_at: { type: string, format: date-time } } } }
     CaptureStarted:
       allOf:
         - { $ref: "#/components/schemas/MeasurementSession" }
@@ -1544,15 +1732,17 @@ components:
     StoryViewer: {"type": "object", "required": ["account", "viewed_at", "replied"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "viewed_at": {"type": "string", "format": "date-time"}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad", null], "description": "the quick reaction the viewer sent (six names, a dated default)"}, "replied": {"type": "boolean"}}}
     StoryReplyCreate: {"type": "object", "description": "A reply or one quick reaction, never both empty", "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 1000}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}}, "minProperties": 1}
     StoryViewsCreate: {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 50}}}
-    Reel: {"type": "object", "description": "A post of kind reel or replay. Likes, saves, comments, shares, reports and Request this look are the post endpoints.", "required": ["id", "kind", "designer", "duration_ms", "playback"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["reel", "replay"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/Playback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "save_count": {"type": "integer", "description": "accounts that saved it"}, "share_count": {"type": "integer", "description": "accounts that shared it"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}, "created_at": {"type": "string", "format": "date-time"}}}
+    Reel: {"type": "object", "description": "A post of kind reel or replay. Likes, saves, comments, shares, reports and Request this look are the post endpoints.", "required": ["id", "kind", "designer", "duration_ms", "playback"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["reel", "replay"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "price": {"$ref": "#/components/schemas/Money"}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/Playback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "save_count": {"type": "integer", "description": "accounts that saved it"}, "share_count": {"type": "integer", "description": "accounts that shared it"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}, "created_at": {"type": "string", "format": "date-time"}, "try_on_ready": {"type": "boolean", "description": "the look has a garment to try on: the Try On pill"}}}
     ReelPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Reel"}}, "next_cursor": {"type": ["string", "null"]}}}
     ReelViewsCreate: {"type": "object", "description": "Batched by the client; a qualifying view is 3 s or half the clip, once per account per 24 h; the answer is always 204 so the rule is never learned (D68).", "required": ["views"], "properties": {"views": {"type": "array", "maxItems": 20, "items": {"type": "object", "required": ["post_id", "watched_ms"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "watched_ms": {"type": "integer", "minimum": 0}}}}}}
     PostCreateMedia: {"type": "object", "required": ["media_id", "alt_text"], "properties": {"media_id": {"type": "string", "format": "uuid"}, "alt_text": {"type": "string"}}}
     OrderCard: {"type": "object", "description": "The card an order thread shows (garment thumbnail, status badge, price, View Order). It exists only on kind order Inbox rows and in the order thread; money and status never appear in a direct conversation (D71).", "required": ["request_id", "order_number", "status"], "properties": {"request_id": {"type": "string", "format": "uuid"}, "order_number": {"type": "string"}, "thumb_url": {"type": "string"}, "status": {"enum": ["requested", "quoted", "paid", "in_progress", "shipped", "delivered", "refunded", "declined", "disputed", "cancelled"]}, "status_label": {"type": "string"}, "price": {"$ref": "#/components/schemas/Money"}}}
     InboxItem: {"type": "object", "required": ["kind", "id", "title", "unread", "muted"], "properties": {"kind": {"enum": ["direct", "group", "order"]}, "id": {"type": "string", "description": "the conversation id, or the request id for an order thread (it opens the order)"}, "title": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "participants": {"type": "array", "items": {"$ref": "#/components/schemas/AccountRef"}}, "last_message": {"type": "object", "required": ["preview", "at"], "properties": {"preview": {"type": "string"}, "at": {"type": "string", "format": "date-time"}, "sender_id": {"type": "string", "format": "uuid"}, "kind": {"type": "string"}}}, "unread": {"type": "integer", "minimum": 0}, "muted": {"type": "boolean"}, "order": {"$ref": "#/components/schemas/OrderCard"}}}
     InboxPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/InboxItem"}}, "next_cursor": {"type": ["string", "null"]}}}
-    Message: {"type": "object", "required": ["id", "conversation_id", "kind", "created_at", "deleted"], "properties": {"id": {"type": "string", "format": "uuid"}, "conversation_id": {"type": "string", "format": "uuid"}, "sender": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story", "story_reply", "system"]}, "body": {"type": ["string", "null"]}, "image_url": {"type": "string", "description": "signed; absent while the message is in the Requests folder and not accepted (D71)"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}, "available": {"type": "boolean", "description": "false for an expired story: Story no longer available"}}}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}, "reply_to_id": {"type": ["string", "null"]}, "created_at": {"type": "string", "format": "date-time"}, "deleted": {"type": "boolean", "description": "a tombstone: body and image erased"}}}
-    MessageCreate: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story"]}, "body": {"type": "string", "minLength": 1, "maxLength": 1000}, "media_id": {"type": "string", "format": "uuid", "description": "kind image: an item of a message attachment batch the gate allowed"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}}}, "reply_to_id": {"type": "string", "format": "uuid"}}}
+    Message: {"type": "object", "required": ["id", "conversation_id", "kind", "created_at", "deleted"], "properties": {"id": {"type": "string", "format": "uuid"}, "conversation_id": {"type": "string", "format": "uuid"}, "sender": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story", "story_reply", "system"]}, "body": {"type": ["string", "null"]}, "image_url": {"type": "string", "description": "signed; the first photo; absent while the message is in the Requests folder and not accepted (D71)"}, "attachments": {"type": "array", "description": "every photo of an image message in order, signed; absent in the Requests folder until accepted", "items": {"$ref": "#/components/schemas/MessageAttachment"}}, "reply_to": {"$ref": "#/components/schemas/ReplyQuote"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}, "available": {"type": "boolean", "description": "false for an expired story: Story no longer available"}}}, "reaction": {"enum": ["love", "fire", "clap", "laugh", "wow", "sad"]}, "reply_to_id": {"type": ["string", "null"]}, "created_at": {"type": "string", "format": "date-time"}, "deleted": {"type": "boolean", "description": "a tombstone: body and image erased"}}}
+    MessageCreate: {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story"]}, "body": {"type": "string", "minLength": 1, "maxLength": 1000}, "media_id": {"type": "string", "format": "uuid", "description": "kind image: an item of a message attachment batch the gate allowed"}, "media_ids": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"type": "string", "format": "uuid"}, "description": "kind image: up to ten photos in order, each once, from batches the gate allowed for this conversation"}, "shared_ref": {"type": "object", "required": ["type", "id"], "properties": {"type": {"enum": ["post", "reel", "story"]}, "id": {"type": "string", "format": "uuid"}}}, "reply_to_id": {"type": "string", "format": "uuid"}}}
+    MessageAttachment: {"type": "object", "required": ["id", "url"], "properties": {"id": {"type": "string", "format": "uuid"}, "url": {"type": "string", "description": "signed"}}}
+    ReplyQuote: {"type": "object", "description": "A short copy of the message a reply answers, read for the reader; absent when the original is outside the reader's window", "required": ["id", "kind", "preview", "deleted"], "properties": {"id": {"type": "string", "format": "uuid"}, "sender": {"$ref": "#/components/schemas/AccountRef"}, "kind": {"enum": ["text", "image", "shared_post", "shared_reel", "shared_story", "story_reply", "system"]}, "preview": {"type": "string", "description": "the first 120 characters, or Photo, 3 photos, Shared a look; empty when deleted"}, "deleted": {"type": "boolean"}}}
     MessagePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Message"}}, "next_cursor": {"type": ["string", "null"]}}}
     Conversation: {"type": "object", "required": ["id", "kind", "members", "locked"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["direct", "group"]}, "title": {"type": ["string", "null"]}, "members": {"type": "array", "items": {"type": "object", "required": ["account", "role", "state"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "role": {"enum": ["owner", "member"]}, "state": {"enum": ["active", "requested", "left", "removed"]}}}}, "muted_until": {"type": ["string", "null"]}, "request": {"type": "object", "description": "Present when the caller is the recipient of a request", "required": ["from", "state"], "properties": {"from": {"$ref": "#/components/schemas/AccountRef"}, "state": {"enum": ["pending", "accepted", "declined"]}}}, "locked": {"type": "boolean", "description": "the composer is replaced by You can't message this account / You're no longer in this group"}, "created_at": {"type": "string", "format": "date-time"}}}
     ConversationCreate: {"type": "object", "required": ["members"], "properties": {"members": {"type": "array", "items": {"type": "string", "format": "uuid"}, "minItems": 1, "maxItems": 31, "description": "one other member is direct (idempotent by pair), two to thirty-one is a group"}, "title": {"type": "string", "maxLength": 60}, "message": {"$ref": "#/components/schemas/MessageCreate"}}}

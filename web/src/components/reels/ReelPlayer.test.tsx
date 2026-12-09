@@ -86,6 +86,27 @@ describe("ReelPlayer", () => {
     expect(props.onToggleMuted).toHaveBeenCalledOnce();
   });
 
+  it("with a rail the Sound Toggle sits in the rail's column above it, never at a fixed height", () => {
+    setup({ rail: <div data-testid="rail-actions">Like 1.2K</div> });
+    const toggle = screen.getByRole("button", { name: "Sound off" });
+    const column = screen.getByTestId("reel-rail");
+    expect(column).toContainElement(toggle);
+    expect(column).toContainElement(screen.getByTestId("rail-actions"));
+    expect(
+      toggle.compareDocumentPosition(screen.getByTestId("rail-actions")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(toggle.className.split(" ")).not.toContain("absolute");
+    expect(toggle.className).not.toContain("top-[40%]");
+  });
+
+  it("without a rail the Sound Toggle keeps its place on the stage", () => {
+    setup();
+    expect(
+      screen.getByRole("button", { name: "Sound off" }).className,
+    ).toContain("top-[40%]");
+  });
+
   it("a single tap on the surface toggles sound after the double-tap window", () => {
     vi.useFakeTimers();
     const props = setup();
@@ -223,7 +244,9 @@ describe("ReelHeader", () => {
   it("the plus opens the Create chooser through the shell", async () => {
     const openCreate = vi.fn();
     render(
-      <ShellChromeProvider value={{ openCreate, unread: false }}>
+      <ShellChromeProvider
+        value={{ openCreate, unread: false, messagesUnread: false }}
+      >
         <ReelHeader tab="reels" onTab={() => {}} showCreate />
       </ShellChromeProvider>,
     );

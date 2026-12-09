@@ -38,6 +38,13 @@ abstract class AuthRepository {
   /// (`codeInvalid`, `userDisabled`, `rateLimited`, ...).
   Future<AuthSession> verifyEmailCode(String email, String code);
 
+  /// Texts a six-digit code to [phone] (E.164); the API answers the same
+  /// for any number. Throws `AuthException` like [requestEmailCode].
+  Future<EmailCodeSent> requestPhoneCode(String phone);
+
+  /// Redeems the texted [code] for a session.
+  Future<AuthSession> verifyPhoneCode(String phone, String code);
+
   /// SDK sign-out + purge of locally persisted tokens (flows/auth.md §2).
   Future<void> signOut();
 

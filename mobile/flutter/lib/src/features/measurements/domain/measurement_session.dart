@@ -60,12 +60,25 @@ abstract class MeasurementSession with _$MeasurementSession {
     /// `POST /measure`); changing your height never retro-scales old
     /// sessions (flows/vault.md §1). Manual sessions may omit it.
     double? inputHeightCm,
+
+    /// The optional weight typed beside the height (R38); null when the scan
+    /// was measured without one.
+    double? inputWeightKg,
+
+    /// The result's own flag (`meta.weight_missing`) when the API sends one;
+    /// it wins over the echoed weight.
+    bool? weightMissingFlag,
   }) = _MeasurementSession;
 
   const MeasurementSession._();
 
   /// The manual-entry method (MI-13) — drives the scan/manual card axis.
   bool get isManual => isManualMethod(method);
+
+  /// R38: a scan measured without a weight reads its girths less accurately.
+  /// A manual entry is tape truth and never asks.
+  bool get weightMissing =>
+      !isManual && (weightMissingFlag ?? inputWeightKg == null);
 }
 
 /// Whether a wire method identifier is a manual entry; any other method is

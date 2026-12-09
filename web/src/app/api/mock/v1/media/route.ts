@@ -33,19 +33,18 @@ export async function POST(request: Request) {
       );
     }
     const kind = String(form.get("kind") ?? "post");
-    if (!["post", "story", "reel", "sketch"].includes(kind)) {
+    if (!["post", "story", "reel", "sketch", "event_cover"].includes(kind)) {
       throw new MockApiError("validation_failed", "Unknown media kind", 422);
     }
     // The browser reports "video/webm;codecs=vp9" for a recording.
     const type = file.type.split(";")[0]!;
     const isVideo = VIDEOS.includes(type);
-    if (
-      !IMAGES.includes(type) &&
-      !(isVideo && kind !== "post" && kind !== "sketch")
-    ) {
+    const imageOnly =
+      kind === "post" || kind === "sketch" || kind === "event_cover";
+    if (!IMAGES.includes(type) && !(isVideo && !imageOnly)) {
       throw new MockApiError(
         "validation_failed",
-        kind === "post" || kind === "sketch"
+        imageOnly
           ? "Images must be JPEG, PNG, or WebP"
           : "Use a JPEG, PNG, WebP, MP4 or MOV file",
         422,

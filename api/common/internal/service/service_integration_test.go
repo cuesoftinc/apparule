@@ -389,7 +389,7 @@ func TestCaptureFlow(t *testing.T) {
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 
 	// Consent and the template gate come first (flows/vault.md).
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); code(err) != "consent_required" {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "consent_required" {
 		t.Fatalf("want consent_required, got %v", err)
 	}
 	for _, d := range []string{"tos", "privacy"} {
@@ -397,7 +397,7 @@ func TestCaptureFlow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, ""); code(err) != "template_required" {
+	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "template_required" {
 		t.Fatalf("want template_required, got %v", err)
 	}
 	tmpl := "women"
@@ -405,11 +405,11 @@ func TestCaptureFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-1")
+	started, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := e.s.CreateCapture(ctx, kiki, 168, "key-1")
+	again, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-1")
 	if err != nil || again.ID != started.ID {
 		t.Fatalf("retried create must return the same session: %v %s %s", err, again.ID, started.ID)
 	}
@@ -544,7 +544,7 @@ func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {
 	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
 		t.Fatal(err)
 	}
-	started, err := e.s.CreateCapture(ctx, kiki, 168, "key-unreadable")
+	started, err := e.s.CreateCapture(ctx, kiki, 168, nil, "key-unreadable")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +595,7 @@ func TestCaptureSweeps(t *testing.T) {
 	ctx := context.Background()
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 	ready(e, t, kiki)
-	started, err := e.s.CreateCapture(ctx, kiki, 170, "")
+	started, err := e.s.CreateCapture(ctx, kiki, 170, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +654,7 @@ func TestFirstResultWins(t *testing.T) {
 	ctx := context.Background()
 	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
 	ready(e, t, kiki)
-	started, err := e.s.CreateCapture(ctx, kiki, 170, "")
+	started, err := e.s.CreateCapture(ctx, kiki, 170, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

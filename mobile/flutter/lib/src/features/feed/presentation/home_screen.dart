@@ -36,16 +36,22 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
+import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Home: the Figma `Feed` frames. The header (create plus, wordmark, bell
-/// with its unread dot, Following and For You tabs), the story tray and the
+/// Home: the Figma `Feed` frames. The header (R16: create plus on the left,
+/// the wordmark centred, the notifications heart and the messages icon on
+/// the right, each with its unread dot; then Following and For You tabs), the story tray and the
 /// list of posts, Reels and sponsored cards, in Default, Loading, Empty and
 /// Error. On iOS the list runs on behind the floating glass tab bar.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -74,6 +80,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final unread = ref.watch(homeUnreadNotificationsProvider).value ?? false;
+    final ordersBadge = ref.watch(ordersTabBadgeProvider).value ?? 0;
+    final unreadChats = ref.watch(messagesUnreadCountProvider).value ?? 0;
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
       body: SafeArea(
@@ -82,6 +90,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: <Widget>[
             AppHeader(
               style: AppHeaderStyle.home,
+              sideSlot: 88,
               leading: context.windowClass.hasRail
                   ? null
                   : AppIconButton(
@@ -94,14 +103,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               center: const BrandWordmark(height: 20),
               trailing: context.windowClass.hasRail
                   ? null
-                  : AppIconButton(
-                      icon: AppIcons.bell,
-                      size: AppIconButtonSize.l,
-                      style: AppIconButtonStyle.bare,
-                      unreadDot: unread,
-                      semanticLabel: l10n.feedNotificationsLabel,
-                      onPressed: () =>
-                          const NotificationsRoute().push<void>(context),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        AppIconButton(
+                          icon: AppIcons.heart,
+                          size: AppIconButtonSize.l,
+                          style: AppIconButtonStyle.bare,
+                          unreadDot: unread,
+                          semanticLabel: l10n.feedNotificationsLabel,
+                          onPressed: () =>
+                              const NotificationsRoute().push<void>(context),
+                        ),
+                        AppIconButton(
+                          icon: AppIcons.messages,
+                          size: AppIconButtonSize.l,
+                          style: AppIconButtonStyle.bare,
+                          unreadDot: ordersBadge > 0 || unreadChats > 0,
+                          semanticLabel: ordersBadge > 0 || unreadChats > 0
+                              ? l10n.homeMessagesUnreadLabel
+                              : l10n.homeMessagesLabel,
+                          onPressed: () =>
+                              const MessagesRoute().push<void>(context),
+                        ),
+                      ],
                     ),
               bottom: AppFeedTabs<FeedTab>(
                 tabs: <(FeedTab, String)>[
@@ -153,11 +178,17 @@ class _HomeList extends ConsumerWidget {
         )
         .toList();
 
-    Widget trayWidget(StoryTrayState state) => StoryTray(
-      items: items,
-      state: state,
-      emptyHint: l10n.homeStoriesEmptyHint,
-      onOpen: (item) => _openStory(context, tray, item),
+    Widget trayWidget(StoryTrayState state) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        StoryTray(
+          items: items,
+          state: state,
+          emptyHint: l10n.homeStoriesEmptyHint,
+          onOpen: (item) => _openStory(context, tray, item),
+        ),
+        const MeasureNudge(),
+      ],
     );
 
     if (!context.windowClass.isCompact) {
@@ -491,7 +522,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
                   ).push<void>(context),
                 );
               } else {
-                const ReelsRoute().go(context);
+                unawaited(context.push<void>(reelLocation(reel.id)));
               }
             },
       onSponsored: ad == null
@@ -530,7 +561,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
           onToggleSound: reel.videoAsset == null
               ? null
               : () => setState(() => _muted = !_muted),
-          onTap: () => const ReelsRoute().go(context),
+          onTap: () => context.push<void>(reelLocation(reel.id)),
         ),
       ),
       caption: reel.caption,
@@ -550,8 +581,8 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       onRepost: () => unawaited(
         runAction(context, () => _toggle((r) => r.toggleRepost(reel.id))),
       ),
-      onComment: () => const ReelsRoute().go(context),
-      onOpenComments: () => const ReelsRoute().go(context),
+      onComment: () => context.push<void>(reelLocation(reel.id)),
+      onOpenComments: () => context.push<void>(reelLocation(reel.id)),
     );
     return ad == null
         ? card

@@ -39,5 +39,8 @@ type Bank struct {
 type PayoutBanks struct {
 	Country   string `json:"country"`
 	Available bool   `json:"available"`
-	Items     []Bank `json:"items"`
+	// Route is how a designer in Country is paid: paystack, stripe or none.
+	// Banks are listed only for paystack.
+	Route string `json:"route"`
+	Items []Bank `json:"items"`
 }

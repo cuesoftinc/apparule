@@ -28,27 +28,21 @@ void main() {
 
   patrolWidgetTest(
     'sign-in: cold start signed out boots to C1, the fake Google sign-in '
-    'meets the age step, hands off to C1b first-action, and skipping lands '
-    'the seeded home feed',
+    'meets the age step, and the answer lands the seeded home feed (R3)',
     config: journeyConfig,
     ($) async {
-      await bootJourneyApp($, signedIn: false, firstActionSeen: false);
+      await bootJourneyApp($, signedIn: false, ageAnswered: false);
 
       // C1 — the single Google CTA (flows/auth.md §5).
       await $('Continue with Google').waitUntilVisible();
 
       // The fake sign-in resolves instantly; a FIRST sign-in redirects
-      // through the age step to the C1b interstitial (pages.md C1b).
+      // through the age step, then lands on the home feed (R3), telling the
+      // seeded §6 story: temi's followed designers on the story rail and
+      // their posts in the column.
       await $('Continue with Google').tap();
       await $('I am 18 or older').tap();
       await $('Continue').tap();
-      await $('Welcome, Temitope 👋').waitUntilVisible();
-      await $('Take Your First Measurement').waitUntilVisible();
-
-      // Skip for now → the home feed, telling the seeded §6 story:
-      // temi's followed designers on the story rail and their posts in
-      // the column.
-      await $('Skip for Now').tap();
       await $('maisonadaora').waitUntilVisible();
       await $(PostCard).waitUntilVisible();
     },

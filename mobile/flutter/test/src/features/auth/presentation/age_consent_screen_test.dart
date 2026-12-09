@@ -6,7 +6,7 @@ import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
-import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
+import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -106,7 +106,7 @@ void main() {
     }
   }
 
-  testWidgets('18 or older enables Continue and goes to the first action', (
+  testWidgets('18 or older enables Continue and lands on the feed', (
     tester,
   ) async {
     await _bootToAge(tester);
@@ -117,7 +117,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(FirstActionScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(_repositoryOf(tester).parentRequests, isEmpty);
     expect(await _repositoryOf(tester).isDone(), isTrue);
   });
@@ -144,7 +144,7 @@ void main() {
 
     // Held until a parent approves: the Parent Approval screen, not the app.
     expect(find.byType(ParentConsentScreen), findsOneWidget);
-    expect(find.byType(FirstActionScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsNothing);
     expect(_repositoryOf(tester).parentRequests, <String>[
       'parent@example.com',
     ]);

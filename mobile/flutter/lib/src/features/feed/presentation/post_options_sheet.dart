@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -23,6 +24,7 @@ Future<bool> showPostOptionsSheet(
   String? authorName,
   VoidCallback? onRequest,
   VoidCallback? onBoost,
+  VoidCallback? onEditTags,
 }) async {
   final l10n = context.l10n;
   final own =
@@ -35,6 +37,7 @@ Future<bool> showPostOptionsSheet(
     child: _OptionsMenu(
       canRequest: onRequest != null,
       canBoost: onBoost != null,
+      canEditTags: own && onEditTags != null,
       canReport: !own,
     ),
   );
@@ -44,6 +47,8 @@ Future<bool> showPostOptionsSheet(
       onRequest?.call();
     case _PostOption.boost:
       onBoost?.call();
+    case _PostOption.editTags:
+      onEditTags?.call();
     case _PostOption.copyLink:
       await _copyPermalink(context, postId);
     case _PostOption.report:
@@ -64,7 +69,7 @@ Future<void> copyPostPermalink(BuildContext context, String postId) =>
     _copyPermalink(context, postId);
 
 /// The public permalink (web-implementation.md §4 `/p/{post_id}`).
-String postPermalink(String postId) => 'https://apparule.cuesoft.io/p/$postId';
+String postPermalink(String postId) => postShareLink(postId);
 
 Future<void> _copyPermalink(BuildContext context, String postId) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -73,17 +78,19 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   showAppToastOn(messenger, copied, kind: ToastKind.success);
 }
 
-enum _PostOption { request, boost, copyLink, report }
+enum _PostOption { request, boost, editTags, copyLink, report }
 
 class _OptionsMenu extends StatelessWidget {
   const _OptionsMenu({
     required this.canRequest,
     required this.canBoost,
+    required this.canEditTags,
     required this.canReport,
   });
 
   final bool canRequest;
   final bool canBoost;
+  final bool canEditTags;
   final bool canReport;
 
   @override
@@ -103,6 +110,12 @@ class _OptionsMenu extends StatelessWidget {
             label: 'Boost Post',
             icon: LucideIcons.megaphone,
             onTap: () => Navigator.of(context).pop(_PostOption.boost),
+          ),
+        if (canEditTags)
+          _MenuRow(
+            label: l10n.modelTagsEdit,
+            icon: LucideIcons.userPlus,
+            onTap: () => Navigator.of(context).pop(_PostOption.editTags),
           ),
         _MenuRow(
           label: l10n.postOptionsCopyLink,

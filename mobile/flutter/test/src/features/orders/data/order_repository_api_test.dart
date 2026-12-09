@@ -448,6 +448,8 @@ void main() {
         country: 'NG',
       ),
       sessionId: sessionId,
+      fabric: 'Aso Oke',
+      colour: 'Indigo',
       notes: 'Hem',
       budgetCents: 4000000,
       targetDate: DateTime(2026, 12, 20),
@@ -468,6 +470,8 @@ void main() {
         expect(body['session_id'], 'vault-1');
         expect(body['target_date'], '2026-12-20');
         expect(body['budget_cents'], 4000000);
+        expect(body['fabric'], 'Aso Oke');
+        expect(body['colour'], 'Indigo');
         expect((body['delivery'] as Map)['recipient_name'], 'Temitope Adeyemi');
       },
     );

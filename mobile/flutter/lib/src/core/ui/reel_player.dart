@@ -316,6 +316,7 @@ class ReelPlayer extends StatelessWidget {
                     padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         if (lookLabel != null)
                           LookTagChip(label: lookLabel!, onPressed: onLook),

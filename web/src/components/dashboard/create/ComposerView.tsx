@@ -8,7 +8,7 @@
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
 import clsx from "clsx";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleAlert, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,10 @@ import {
   ComposerMedia,
   type ComposerMediaHandle,
 } from "@/components/create/ComposerMedia";
+import {
+  TagModelsDialog,
+  TaggedModelsField,
+} from "@/components/models/TagModelsDialog";
 import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
@@ -121,7 +125,10 @@ export function ComposerView() {
     currency,
     onPublished: () =>
       showToast({ kind: "success", message: "Outfit published" }),
+    onModelTagsFailed: () =>
+      showToast({ kind: "error", message: "Couldn't tag the models" }),
   });
+  const [tagging, setTagging] = useState(false);
   const { details, update } = composer;
   const media = useRef<ComposerMediaHandle>(null);
   const paid = payoutsAvailable(account);
@@ -325,6 +332,12 @@ export function ComposerView() {
               </div>
             ) : null}
 
+            <TaggedModelsField
+              value={composer.modelTags}
+              onChange={composer.setModelTags}
+              onOpen={() => setTagging(true)}
+            />
+
             <LineInput
               label="Turnaround"
               suffix="days"
@@ -379,6 +392,13 @@ export function ComposerView() {
           </div>
         </form>
       </PageBody>
+
+      <TagModelsDialog
+        open={tagging}
+        onOpenChange={setTagging}
+        value={composer.modelTags}
+        onDone={composer.setModelTags}
+      />
 
       <CreatorDialog
         open={uploading}

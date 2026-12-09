@@ -90,7 +90,11 @@ void main() {
       final on = _container(Capabilities.all);
       expect(on.read(shellTabsProvider), AppTab.values);
       expect(on.read(railDestinationsProvider), AdaptiveDestination.values);
-      expect(on.read(profileTabsProvider), ProfileTab.values);
+      // Shop joins only a profile whose designer has a store connected.
+      expect(
+        on.read(profileTabsProvider),
+        ProfileTab.values.where((tab) => tab != ProfileTab.shop),
+      );
     });
 
     testWidgets('the iOS pill closes up around four tabs and stays centred', (
@@ -106,8 +110,8 @@ void main() {
             active: AppTab.home,
             tabs: const <AppTab>[
               AppTab.home,
-              AppTab.messages,
               AppTab.discover,
+              AppTab.measure,
               AppTab.you,
             ],
             onSelect: (_) {},
@@ -116,7 +120,7 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel('Reels'), findsNothing);
-      expect(find.bySemanticsLabel('Messages'), findsOneWidget);
+      expect(find.bySemanticsLabel('Measure'), findsOneWidget);
       final pill = tester.getRect(
         find
             .ancestor(
@@ -129,7 +133,7 @@ void main() {
       expect(pill.center.dx, closeTo(393 / 2, 0.5));
     });
 
-    testWidgets('the iPad rail closes up around six items', (tester) async {
+    testWidgets('the iPad rail closes up around seven items', (tester) async {
       tester.view.physicalSize = const Size(744, 1133);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -148,8 +152,8 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel('Reels'), findsNothing);
-      expect(AppSideRail.heightFor(7), AppSideRail.height);
-      expect(AppSideRail.heightFor(6), AppSideRail.height - 56);
+      expect(AppSideRail.heightFor(8), AppSideRail.height);
+      expect(AppSideRail.heightFor(7), AppSideRail.height - 56);
     });
   });
 

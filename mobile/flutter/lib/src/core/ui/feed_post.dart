@@ -68,6 +68,7 @@ class FeedPost extends StatefulWidget {
     this.onCta,
     this.onSponsored,
     this.onOpenComments,
+    this.onOpen,
     super.key,
   });
 
@@ -122,6 +123,9 @@ class FeedPost extends StatefulWidget {
   final VoidCallback? onCta;
   final VoidCallback? onSponsored;
   final VoidCallback? onOpenComments;
+
+  /// A single tap on the media (opens Post Detail from a list).
+  final VoidCallback? onOpen;
 
   /// Below this width (an iPad grid card, C84) the action row draws each
   /// count under its glyph, so the four actions keep one line.
@@ -186,6 +190,7 @@ class _FeedPostState extends State<FeedPost> {
                           widget.onLike != null,
                       liked: widget.liked,
                       onLike: widget.onLike,
+                      onTap: widget.onOpen,
                       child: widget.media,
                     ),
                   ),

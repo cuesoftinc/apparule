@@ -1,0 +1,108 @@
+"use client";
+
+// The Designer Studio (R15), as the app's: what a designer makes (looks,
+// Reels, Go Live) and runs (earnings, shows and events), each row an
+// existing screen. A shopper is offered Become a Designer instead.
+import { useRouter } from "next/navigation";
+import {
+  Calendar,
+  Radio,
+  Shirt,
+  Sparkles,
+  SquarePlay,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { useCapability } from "@/controllers/use-capabilities";
+import { useCreators } from "@/components/create/CreatorsProvider";
+import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
+import { AppPage, PageBody, PageHeader } from "../page-scaffold";
+
+function Section({ title }: { title: string }) {
+  return (
+    <h2 className="px-4 py-3 text-body font-semibold text-text md:px-0">
+      {title}
+    </h2>
+  );
+}
+
+export function StudioView() {
+  const router = useRouter();
+  const { account, status } = useAuth();
+  const creators = useCreators();
+  const photos = useCapability("uploads_images");
+  const reels = useCapability("reels");
+  const live = useCapability("live");
+  const back = {
+    label: "Back",
+    onBack: () =>
+      router.push(account ? `/dashboard/${account.username}` : "/dashboard"),
+  };
+
+  return (
+    <AppPage>
+      <PageHeader title="Designer Studio" back={back} />
+      <PageBody>
+        {status === "loading" || !account ? (
+          <RowsSkeleton sections={[3, 3]} />
+        ) : !account.designer.enabled ? (
+          <SettingsRow
+            icon={Sparkles}
+            title="Become a Designer"
+            subtitle="Become a designer to post looks, take orders and go live."
+            href="/dashboard/settings/designer"
+          />
+        ) : (
+          <>
+            <Section title="Create" />
+            {photos ? (
+              <SettingsRow
+                icon={Shirt}
+                title="Post a Look"
+                subtitle="Upload photos of a new look"
+                href="/dashboard/create"
+              />
+            ) : null}
+            {reels ? (
+              <SettingsRow
+                icon={SquarePlay}
+                title="Post a Reel"
+                subtitle="Record or upload a short video"
+                onClick={creators.openReel}
+              />
+            ) : null}
+            {live ? (
+              <SettingsRow
+                icon={Radio}
+                title="Go Live"
+                subtitle="Show a look on a live runway"
+                href="/dashboard/live/go"
+              />
+            ) : null}
+            <Section title="Business" />
+            <SettingsRow
+              icon={Users}
+              title="Client Book"
+              subtitle="Your clients, their measurements and orders"
+              href="/dashboard/studio/clients"
+            />
+            <SettingsRow
+              icon={Wallet}
+              title="Earnings & Payouts"
+              subtitle="Payouts and what is in escrow"
+              href="/dashboard/earnings"
+            />
+            <SettingsRow
+              icon={Calendar}
+              title="Shows and Events"
+              subtitle="Runways, fashion weeks and events"
+              href="/dashboard/events"
+            />
+          </>
+        )}
+      </PageBody>
+    </AppPage>
+  );
+}

@@ -23,6 +23,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
@@ -63,13 +64,17 @@ type Principal = repository.Principal
 
 // Services is every domain service, sharing one set of dependencies.
 type Services struct {
-	DB      *repository.DB
-	Store   storage.Store
+	DB    *repository.DB
+	Store storage.Store
+	// Mesher fits the 3D body (GET /me/body); nil where segmentation is not reachable.
+	Mesher  BodyMesher
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config
 	// Mailer sends the sign-in code; nil where no sender is configured.
 	Mailer mail.Sender
+	// SMS texts the phone sign-in code; nil until a provider is chosen.
+	SMS sms.Sender
 	// Apple revokes Apple authorizations on account deletion; nil where Apple
 	// sign-in is off.
 	Apple AppleRevoker
@@ -88,6 +93,8 @@ type Services struct {
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// Connect is the Stripe Connect seam of designer payouts; nil uses Stripe's own API.
+	Connect ConnectAPI
 	// StripeHTTPClient is the same seam for Stripe.
 	StripeHTTPClient *http.Client
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
@@ -98,6 +105,9 @@ type Services struct {
 	// TryOnFitter fits a shopper's body to a 3D garment; nil where TRYON_URL is
 	// not set (POST /posts/{id}/try-on/fit then answers capability_unavailable).
 	TryOnFitter tryon.Client
+
+	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
+	Cueprise CuepriseClient
 
 	// pace is how long sign-in emails take to send, which a review code
 	// request waits out (review_signin.go).

@@ -24,13 +24,13 @@ type SessionRow struct {
 	ResentAt    *time.Time
 }
 
-const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.status, s.template,
+const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.input_weight_kg::float8, s.status, s.template,
 	s.qc_code, s.qc_pose, s.error_code, s.attempt, s.pipeline_meta, s.processing_since, s.resent_at, s.created_at`
 
 func scanSession(r pgx.Row) (*SessionRow, error) {
 	var s SessionRow
 	var meta []byte
-	err := r.Scan(&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.Status, &s.Template,
+	err := r.Scan(&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.InputWeightKG, &s.Status, &s.Template,
 		&s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt)
 	if err != nil {
 		return nil, translate(err)
@@ -136,6 +136,7 @@ type NewSession struct {
 	CustomerID     string
 	Method         string
 	HeightCM       *float64
+	WeightKG       *float64
 	Status         string
 	Template       *string
 	IdempotencyKey *string
@@ -143,9 +144,9 @@ type NewSession struct {
 
 func InsertSession(ctx context.Context, tx pgx.Tx, s NewSession) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, input_height_cm, status, template, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		s.WorkspaceID, s.CustomerID, s.Method, s.HeightCM, s.Status, s.Template, s.IdempotencyKey).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, input_height_cm, input_weight_kg, status, template, idempotency_key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		s.WorkspaceID, s.CustomerID, s.Method, s.HeightCM, s.WeightKG, s.Status, s.Template, s.IdempotencyKey).Scan(&id)
 	return id, translate(err)
 }
 

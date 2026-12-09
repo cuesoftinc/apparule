@@ -213,6 +213,11 @@ abstract class Order with _$Order {
     required OrderRole viewerRole,
     required String currency,
     @Default('') String notes,
+
+    /// What the shopper picked (the look's own options) and the date needed.
+    @Default('') String fabric,
+    @Default('') String colour,
+    DateTime? targetDate,
     int? budgetCents,
     int? quoteCents,
     DateTime? dueAt,

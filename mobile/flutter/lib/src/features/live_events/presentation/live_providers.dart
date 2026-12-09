@@ -4,6 +4,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -105,6 +106,85 @@ final guestListProvider = FutureProvider.autoDispose
     .family<List<EventAttendee>, GuestListKey>(
       (ref, key) =>
           ref.watch(eventRepositoryProvider).guests(key.id, going: key.going),
+    );
+
+/// The viewer's own events: drafts, published, cancelled and past.
+final FutureProvider<List<Event>> myEventsProvider =
+    FutureProvider.autoDispose<List<Event>>(
+      (ref) => ref.watch(eventRepositoryProvider).myEvents(),
+    );
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final ticketTiersProvider = FutureProvider.autoDispose
+    .family<List<TicketTier>, String>(
+      (ref, id) => ref.watch(eventRepositoryProvider).ticketTiers(id),
+    );
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final ticketSalesProvider = FutureProvider.autoDispose
+    .family<TicketSales, String>(
+      (ref, id) => ref.watch(eventRepositoryProvider).sales(id),
+    );
+
+final FutureProvider<List<MyTicket>> myTicketsProvider =
+    FutureProvider.autoDispose<List<MyTicket>>(
+      (ref) => ref.watch(eventRepositoryProvider).myTickets(),
+    );
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final eventInvitesProvider = FutureProvider.autoDispose
+    .family<List<EventInvite>, String>(
+      (ref, id) => ref.watch(eventRepositoryProvider).eventInvites(id),
+    );
+
+final FutureProvider<List<EventInvite>> myInvitesProvider =
+    FutureProvider.autoDispose<List<EventInvite>>(
+      (ref) => ref.watch(eventRepositoryProvider).myInvites(),
+    );
+
+/// What the signed-in account may host: events (designers, staff and
+/// organisers) and lives (designers and organisers aged 18 and over).
+class HostAccess {
+  const HostAccess({
+    required this.events,
+    required this.live,
+    required this.venue,
+    required this.adult,
+    required this.organiser,
+  });
+
+  final bool events;
+  final bool live;
+
+  /// An event may name a venue; otherwise it is online.
+  final bool venue;
+  final bool adult;
+  final bool organiser;
+}
+
+/// [HostAccess] of the signed-in account, null while it is read. A roles
+/// read that fails counts as no organiser role.
+final Provider<HostAccess?> hostAccessProvider =
+    Provider.autoDispose<HostAccess?>(
+      (ref) {
+        final viewer = ref.watch(signedInViewerProvider).value;
+        if (viewer == null) return null;
+        final organiser =
+            (ref.watch(myRolesProvider).value ?? const <String>{}).contains(
+              organiserRole,
+            ) &&
+            viewer.isAdult;
+        return HostAccess(
+          events: viewer.canHostEvents || organiser,
+          live: viewer.canHostLive || organiser,
+          venue: viewer.canSetEventVenue || organiser,
+          adult: viewer.isAdult,
+          organiser: organiser,
+        );
+      },
     );
 
 /// How often a live room is read until the realtime service exists.

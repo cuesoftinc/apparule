@@ -212,7 +212,7 @@ func AgeBandOf(ctx context.Context, tx pgx.Tx, accountID string) (string, error)
 }
 
 func SetAgeBand(ctx context.Context, tx pgx.Tx, accountID, band string) error {
-	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now() WHERE id = $1`, accountID, band)
+	_, err := tx.Exec(ctx, `UPDATE account SET age_band = $2, age_checked_at = now(), is_private = is_private OR $2 = '13_17' WHERE id = $1`, accountID, band)
 	return err
 }
 
@@ -235,14 +235,23 @@ func UntagSelf(ctx context.Context, tx pgx.Tx, postID, account string) (bool, er
 // TaggedIDs lists the posts an account is tagged in that the viewer may see,
 // newest tag first, after the cursor.
 func TaggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int) ([]string, []time.Time, error) {
+	return taggedIDs(ctx, tx, viewerID, accountID, after, limit, false)
+}
+
+// TaggedModelIDs is TaggedIDs for the looks that tag the account as a model.
+func TaggedModelIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int) ([]string, []time.Time, error) {
+	return taggedIDs(ctx, tx, viewerID, accountID, after, limit, true)
+}
+
+func taggedIDs(ctx context.Context, tx pgx.Tx, viewerID, accountID string, after *RepostCursor, limit int, modelOnly bool) ([]string, []time.Time, error) {
 	at, id := time.Now().Add(24*time.Hour), "ffffffff-ffff-ffff-ffff-ffffffffffff"
 	if after != nil {
 		at, id = after.At, after.PostID
 	}
 	rows, err := tx.Query(ctx, `SELECT p.id::text, t.created_at FROM post_tag t
 		JOIN post p ON p.id = t.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE t.account_id = $2 AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (t.created_at, p.id) < ($3, $4::uuid)
-		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit)
+		WHERE t.account_id = $2 AND ($6 OR t.model) AND `+visiblePost+` AND ($2::uuid = $1::uuid OR`+discoverable+`) AND (t.created_at, p.id) < ($3, $4::uuid)
+		ORDER BY t.created_at DESC, p.id DESC LIMIT $5`, viewerID, accountID, at, id, limit, !modelOnly)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
@@ -56,7 +57,7 @@ const hasKeptRecords = `(EXISTS (SELECT 1 FROM request r WHERE r.customer_accoun
 const aboutAccount = `r.reporter_id IS DISTINCT FROM a.id AND (r.subject_account_id = a.id
 	OR (r.subject_kind = 'account' AND r.subject_id = a.id::text)
 	OR (r.subject_kind = 'event' AND r.subject_id IN (SELECT e.id::text FROM event e LEFT JOIN designer_profile d ON d.id = e.host_id
-		WHERE e.created_by = a.id OR d.account_id = a.id))
+		WHERE e.created_by = a.id OR d.account_id = a.id OR e.organiser_id = a.id))
 	OR (r.subject_account_id IS NULL AND lower(r.subject_preview->>'author_username') = lower(a.username)))`
 
 // soleWorkspaces are the workspaces whose only member is the account ($1).
@@ -65,16 +66,16 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 
 // ownedObjects lists every stored file the account ($1) or its designer
 // profile ($2) owns, read before the rows that point at them go: capture
-// photos and exports of its vault, its posts' images, posters and Reel
+// photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
 // upload gate held for its appeal, and an avatar kept in the store.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT se.object_key FROM session_export se
 		LEFT JOIN measurement_session ms ON ms.id = se.session_id LEFT JOIN customer c ON c.id = ms.customer_id
-		WHERE c.account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
+		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
 	UNION SELECT k FROM post_garment3d g JOIN post p ON p.id = g.post_id, unnest(ARRAY[g.glb_key, g.preview_key]) k
@@ -85,7 +86,7 @@ const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
 	UNION SELECT k FROM media m, unnest(ARRAY[m.object_key, m.poster_object_key]) k WHERE m.account_id = $1::uuid AND k IS NOT NULL
-	UNION SELECT l.recording_object_key FROM live_stream l WHERE l.host_id = $2::uuid AND l.recording_object_key IS NOT NULL
+	UNION SELECT l.recording_object_key FROM live_stream l WHERE (l.host_id = $2::uuid OR l.organiser_id = $1::uuid) AND l.recording_object_key IS NOT NULL
 	UNION SELECT i->>'key' FROM upload_moderation u, jsonb_array_elements(CASE jsonb_typeof(u.appeal_images) WHEN 'array' THEN u.appeal_images ELSE '[]' END) i
 		WHERE u.account_id = $1::uuid AND i->>'key' IS NOT NULL
 	UNION SELECT a.avatar_url FROM account a WHERE a.id = $1::uuid AND a.avatar_url NOT LIKE '%://%'`
@@ -103,6 +104,7 @@ var AnonymousAccount = map[string]string{
 	"email":                      `'deleted+' || a.id || '@invalid'`,
 	"google_sub":                 `'deleted:' || a.id`,
 	"apple_sub":                  `NULL`,
+	"phone":                      `NULL`,
 	"apple_refresh_ciphertext":   `NULL`,
 	"username":                   `'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12)`,
 	"username_changed_at":        `NULL`,
@@ -148,6 +150,9 @@ var AnonymousDesigner = map[string]string{
 	"account_last4":     `NULL`,
 	"account_name":      `NULL`,
 	"payout_attempt_id": `NULL`,
+	"stripe_account_id": `NULL`,
+	"stripe_state":      `'none'`,
+	"stripe_due":        `'{}'`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.
@@ -174,6 +179,8 @@ var KeptOrderColumns = map[string]string{
 	"id":                  "the key the payment, payout and ledger point at",
 	"order_number":        "the number on the transaction record",
 	"post_id":             "the look bought, cleared when its post goes",
+	"fabric":              "the fabric picked from the designer's list, part of what was bought",
+	"colour":              "the colour picked from the designer's list, part of what was bought",
 	"post_caption":        "the designer's description of what was bought",
 	"post_thumb_key":      "the designer's picture of what was bought",
 	"customer_account_id": "the kept, anonymous account",
@@ -299,10 +306,18 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	for _, post := range reels {
 		ladders = append(ladders, reelLadder(s.Store, post))
 	}
+	customers, err := idList(ctx, tx, `SELECT id::text FROM customer WHERE account_id = $1::uuid`, id)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("customers: %w", err)
+	}
+	for _, c := range customers {
+		ladders = append(ladders, service.BodyPrefix(s.Store, c))
+	}
 	steps := []struct {
 		name, sql string
 		args      []any
 	}{
+		{"message photos", `DELETE FROM message_attachment WHERE message_id IN (SELECT id FROM message WHERE sender_id = $1::uuid)`, []any{id}},
 		{"messages", `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 			WHERE sender_id = $1::uuid AND deleted_at IS NULL`, []any{id}},
 		// Reports others made about it are marked before what they name goes; ScrubErasedReports

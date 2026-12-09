@@ -36,6 +36,7 @@ func view(s *repository.SessionRow) model.Session {
 	if out.Measurements == nil {
 		out.Measurements = []model.Measurement{}
 	}
+	out.WeightMissing = weightMissing(s)
 	if s.Status == "failed_qc" && s.QCCode != nil && s.QCPose != nil {
 		copyText := qcCopy(*s.QCCode, *s.QCPose)
 		out.QC = &model.QCFailure{Code: *s.QCCode, Pose: *s.QCPose, Message: copyText, Guidance: copyText}
@@ -116,6 +117,12 @@ func validMeasurements(ms []ManualInput) error {
 
 // CreateManualSession stores tape values (MI-13): complete at once, no height.
 func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []ManualInput, key string) (*model.Session, error) {
+	return s.createManual(ctx, p, p.SelfCustomerID, ms, key)
+}
+
+// createManual stores tape values for customerID, the caller's own vault or
+// one of their clients.
+func (s *Services) createManual(ctx context.Context, p *Principal, customerID string, ms []ManualInput, key string) (*model.Session, error) {
 	if err := validMeasurements(ms); err != nil {
 		return nil, err
 	}
@@ -125,7 +132,7 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 			return err
 		}
 		if key != "" {
-			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
+			if id, err := repository.SessionByIdempotencyKey(ctx, tx, customerID, key); err == nil {
 				row, err := repository.GetSession(ctx, tx, id)
 				if err == nil {
 					out = view(row)
@@ -134,7 +141,7 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 			}
 		}
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID, Method: "manual", Status: "complete", IdempotencyKey: optional(key),
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "manual", Status: "complete", IdempotencyKey: optional(key),
 		})
 		if err != nil {
 			return err
@@ -160,9 +167,18 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 // authorized here, before a byte is stored: consent, template, account
 // state, rate limits, the daily upload quota, and the upload gate the two
 // photos pass for safety (flows/upload-gate.md).
-func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, key string) (*model.CaptureStarted, error) {
+func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM float64, weightKG *float64, key string) (*model.CaptureStarted, error) {
+	return s.createCapture(ctx, p, p.SelfCustomerID, heightCM, weightKG, key)
+}
+
+// createCapture starts a capture for customerID, the caller's own vault or one
+// of their clients, with the optional weight (R38).
+func (s *Services) createCapture(ctx context.Context, p *Principal, customerID string, heightCM float64, weightKG *float64, key string) (*model.CaptureStarted, error) {
 	if math.IsNaN(heightCM) || heightCM < 100 || heightCM > 230 {
 		return nil, invalid("Height must be 100-230 cm")
+	}
+	if err := validWeight(weightKG); err != nil {
+		return nil, err
 	}
 	if err := active(p); err != nil {
 		return nil, err
@@ -181,7 +197,7 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 			return err
 		}
 		var err error
-		template, err = repository.CustomerTemplate(ctx, tx, p.SelfCustomerID)
+		template, err = repository.CustomerTemplate(ctx, tx, customerID)
 		if err != nil {
 			return err
 		}
@@ -190,7 +206,7 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 			return conflict("template_required", "Choose a measurement set first")
 		}
 		if key != "" {
-			if id, err := repository.SessionByIdempotencyKey(ctx, tx, p.SelfCustomerID, key); err == nil {
+			if id, err := repository.SessionByIdempotencyKey(ctx, tx, customerID, key); err == nil {
 				replayID = id
 			}
 		}
@@ -218,8 +234,13 @@ func (s *Services) CreateCapture(ctx context.Context, p *Principal, heightCM flo
 			return s.replayCapture(ctx, tx, p, replayID, &out)
 		}
 		h := round1(heightCM)
+		var w *float64
+		if weightKG != nil {
+			rw := round1(*weightKG)
+			w = &rw
+		}
 		id, err := repository.InsertSession(ctx, tx, repository.NewSession{
-			WorkspaceID: p.WorkspaceID, CustomerID: p.SelfCustomerID, Method: "mediapipe_2d_v2", HeightCM: &h,
+			WorkspaceID: p.WorkspaceID, CustomerID: customerID, Method: "mediapipe_2d_v2", HeightCM: &h, WeightKG: w,
 			Status: "awaiting_upload", Template: template, IdempotencyKey: optional(key),
 		})
 		if err != nil {
@@ -453,18 +474,30 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 // "Retake" discarding unsaved results).
 func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) error {
 	var keys []string
+	var gone *repository.SessionRow
+	var left []*repository.SessionRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		assets, err := repository.ListAssets(ctx, tx, id)
 		if err != nil {
 			return err
 		}
+		if gone, err = repository.GetSession(ctx, tx, id); err != nil {
+			return err
+		}
 		for _, a := range assets {
 			keys = append(keys, a.Key)
 		}
-		return repository.DeleteSession(ctx, tx, id)
+		if err := repository.DeleteSession(ctx, tx, id); err != nil {
+			return err
+		}
+		left, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
+		return err
 	})
 	if err != nil {
 		return err
+	}
+	if gone.CustomerID == p.SelfCustomerID {
+		s.dropBodyMesh(ctx, p, gone, left)
 	}
 	for _, k := range keys {
 		if err := s.Store.Delete(ctx, k); err != nil {
@@ -641,10 +674,47 @@ func (s *Services) sendCaptureReady(ctx context.Context, tx pgx.Tx, row *reposit
 	}); err != nil {
 		return err
 	}
-	return repository.EnqueueRequest(ctx, tx, kafka.EventCaptureReady, row.ID, captureRequestID(row.ID, attempt), map[string]any{
+	return repository.EnqueueRequest(ctx, tx, kafka.EventCaptureReady, row.ID, captureRequestID(row.ID, attempt),
+		captureReadyPayload(row, attempt, template, posesOut))
+}
+
+// captureReadyPayload is the capture.ready event: weight_kg rides only when
+// the person gave one (R38).
+func captureReadyPayload(row *repository.SessionRow, attempt int, template string, poses map[string]any) map[string]any {
+	payload := map[string]any{
 		"session_id": row.ID, "attempt": attempt, "method": "mediapipe_2d_v2", "height_cm": *row.InputHeightCM,
-		"template": template, "measures": Templates[template], "poses": posesOut,
-	})
+		"template": template, "measures": Templates[template], "poses": poses,
+	}
+	if row.InputWeightKG != nil {
+		payload["weight_kg"] = *row.InputWeightKG
+	}
+	return payload
+}
+
+// validWeight is the optional weight gate: absent, or 25 to 300 kg (R38).
+func validWeight(kg *float64) error {
+	if kg == nil {
+		return nil
+	}
+	if math.IsNaN(*kg) || *kg < 25 || *kg > 300 {
+		return invalid("Weight must be 25-300 kg")
+	}
+	return nil
+}
+
+// weightMissing is true for a scan measured without a weight. The result's
+// own meta.weight_missing wins; a tape entry is never asked for one.
+func weightMissing(s *repository.SessionRow) bool {
+	if s.Method == "manual" {
+		return false
+	}
+	var meta struct {
+		WeightMissing *bool `json:"weight_missing"`
+	}
+	if len(s.PipelineMeta) > 0 && json.Unmarshal(s.PipelineMeta, &meta) == nil && meta.WeightMissing != nil {
+		return *meta.WeightMissing
+	}
+	return s.InputWeightKG == nil
 }
 
 // captureRequestID names one attempt's work; a re-send keeps it.

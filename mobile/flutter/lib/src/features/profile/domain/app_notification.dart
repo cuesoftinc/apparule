@@ -22,6 +22,11 @@ enum NotificationKind {
   parentConsentDeclined('parent_consent_declined'),
   parentConsentExpired('parent_consent_expired'),
 
+  /// A designer asked to see the person's measurements, or stopped reading
+  /// them: the row opens Measurement Sharing (R5).
+  measurementShareRequest('measurement_share_request'),
+  measurementShareRevoked('measurement_share_revoked'),
+
   /// What staff decided on a report the person filed (Report Sent's "let
   /// you know what we decide").
   reportUpdate('report_update');
@@ -53,6 +58,8 @@ enum NotificationKind {
     NotificationKind.parentConsentApproved ||
     NotificationKind.parentConsentDeclined ||
     NotificationKind.parentConsentExpired ||
+    NotificationKind.measurementShareRequest ||
+    NotificationKind.measurementShareRevoked ||
     NotificationKind.reportUpdate => false,
   };
 

@@ -151,3 +151,79 @@ func (h *AuthHandler) EmailCodeVerify(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, h.cookie(a.SessionCookieName, token, int(ttl/time.Second)))
 	writeJSON(w, http.StatusOK, loginResponse{AccessToken: token, ExpiresIn: int(ttl / time.Second)})
 }
+
+type phoneCodeRequest struct {
+	Phone   string      `json:"phone"`
+	Binding string      `json:"binding"`
+	Proof   *humanProof `json:"proof"`
+}
+
+type phoneVerifyRequest struct {
+	Phone   string `json:"phone"`
+	Code    string `json:"code"`
+	Binding string `json:"binding"`
+}
+
+// PhoneCodeRequest texts a one-time sign-in code: POST /api/v1/auth/phone/code
+// with {phone, binding, proof}. It answers 202 whether or not the number has
+// an account.
+func (h *AuthHandler) PhoneCodeRequest(w http.ResponseWriter, r *http.Request) {
+	var req phoneCodeRequest
+	if !h.readJSONBodyLimit(w, r, &req, maxCodeRequestBody) {
+		return
+	}
+	if !h.checkProof(w, r, req.Proof, req.Binding) {
+		return
+	}
+	if err := h.svc.RequestPhoneCode(r.Context(), req.Phone, req.Binding, h.sourceHash(r)); err != nil {
+		fail(w, r, err)
+		return
+	}
+	a := h.cfg.Auth
+	writeJSON(w, http.StatusAccepted, emailCodeSent{ExpiresIn: int(a.EmailCodeTTL / time.Second), ResendAfter: int(a.EmailCodeResendGap / time.Second)})
+}
+
+// PhoneCodeVerify signs in with a texted code: POST /api/v1/auth/phone/verify
+// with {phone, code, binding}; it answers as the email verify does.
+func (h *AuthHandler) PhoneCodeVerify(w http.ResponseWriter, r *http.Request) {
+	var req phoneVerifyRequest
+	if !h.readJSONBody(w, r, &req) {
+		return
+	}
+	a := h.cfg.Auth
+	now := time.Now()
+	source := h.sourceHash(r)
+	limits := ratelimit.VerifyLimits{Window: verifyWindow, SourceMax: a.EmailVerifySourceHour, GlobalMax: a.EmailVerifyGlobalHour}
+	allowed, err := h.store.AllowVerify(r.Context(), source, now, limits)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "phone code verify: count call", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "phone_unavailable", "Phone sign-in is not available right now", nil)
+		return
+	}
+	if !allowed {
+		wait := verifyWindow - time.Duration(now.UnixNano())%verifyWindow
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		writeError(w, http.StatusTooManyRequests, "rate_limited", descRateLimited, nil)
+		return
+	}
+	token, err := h.svc.VerifyPhoneCode(r.Context(), req.Phone, req.Code, req.Binding)
+	if !errors.Is(err, auth.ErrEmailCodeInvalid) {
+		if refundErr := h.store.RefundVerify(context.WithoutCancel(r.Context()), source, now, limits); refundErr != nil {
+			slog.ErrorContext(r.Context(), "phone code verify: refund call", "error", refundErr)
+		}
+	}
+	switch {
+	case errors.Is(err, auth.ErrEmailCodeInvalid):
+		writeError(w, http.StatusUnauthorized, "code_invalid", "That code is wrong or has expired. Ask for a new one.", nil)
+		return
+	case errors.Is(err, auth.ErrAccountDisabled):
+		writeError(w, http.StatusForbidden, "account_disabled", "This account has been disabled. Contact support if this is unexpected.", nil)
+		return
+	case err != nil:
+		fail(w, r, err)
+		return
+	}
+	ttl := a.JWTAccessTTL
+	http.SetCookie(w, h.cookie(a.SessionCookieName, token, int(ttl/time.Second)))
+	writeJSON(w, http.StatusOK, loginResponse{AccessToken: token, ExpiresIn: int(ttl / time.Second)})
+}

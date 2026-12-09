@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
-import 'package:apparule/src/features/auth/data/first_action_flag.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/onboarding/data/onboarding_flag.dart';
 import 'package:apparule/src/features/stories/data/story_proof.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
@@ -41,10 +41,6 @@ GoRouter router(Ref ref) {
     ..listen(authSessionProvider, (previous, next) {
       sessionRefresh.value++;
     })
-    // Prime the C1b flag at boot (SharedPreferences read) so the
-    // synchronous redirect below has a resolved value by the time a
-    // sign-in lands — the redirect itself must not await.
-    ..listen(firstActionFlagProvider, (previous, next) {})
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {
@@ -88,11 +84,10 @@ GoRouter router(Ref ref) {
   };
   final ageLocation = const AgeConsentRoute().location;
   final homeLocation = const HomeRoute().location;
-  final firstActionLocation = const FirstActionRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
   return GoRouter(
-    routes: $appRoutes,
+    routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
       ModalDepthObserver(ref.read(modalDepthProvider)),
@@ -136,11 +131,8 @@ GoRouter router(Ref ref) {
         // A sign-in waits while this account's answer loads (a previous
         // account's answer may still be held).
         if (age.isLoading) return null;
-        // First sign-in hands off to the C1b interstitial (pages.md
-        // C1b); an unresolved flag reads as seen — never strand a
-        // sign-in on an extra screen it may already have dismissed.
-        final firstActionSeen = ref.read(firstActionFlagProvider).value ?? true;
-        return firstActionSeen ? homeLocation : firstActionLocation;
+        // A shopper lands on the feed after sign-up (R3).
+        return homeLocation;
       }
       return null;
     },

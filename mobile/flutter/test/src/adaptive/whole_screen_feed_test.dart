@@ -20,6 +20,8 @@ import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -309,7 +311,14 @@ void _expectCentredState(WidgetTester tester, String name) {
     reason: '$name: the page ends at ${page.right} of ${window.width}',
   );
   final centre = tester.getRect(state).center.dx;
-  final regionCentre = (start + window.width) / 2;
+  var regionCentre = (start + window.width) / 2;
+  // Home's side column (R26, panes where they help) stands beside the feed
+  // from 1024: the state is centred in the feed's pane, the pair centred in
+  // the region.
+  if (find.byType(HomeSideColumn).evaluate().isNotEmpty) {
+    regionCentre -=
+        (FeedPageLayout.sideWidth + FeedPageLayout.sideGap(window.width)) / 2;
+  }
   expect(
     (centre - regionCentre).abs(),
     lessThanOrEqualTo(2),
@@ -326,6 +335,7 @@ class _SheetCase {
     this.page,
     this.open, {
     this.clear = false,
+    this.reveal,
   });
 
   final String name;
@@ -334,6 +344,10 @@ class _SheetCase {
 
   /// The scrim is clear (the Create Menu card): nothing dims.
   final bool clear;
+
+  /// The control [open] taps, scrolled into view before the page is read: a
+  /// post at the web card width stands taller than a landscape window.
+  final Finder Function()? reveal;
 
   /// The narrowest a card is (the Create Menu's).
   static const double minWidth = 320;
@@ -357,16 +371,12 @@ const ServedAd _ad = ServedAd(
 
 const _Page _home = _Page('home', '/');
 
+Finder _shareAction() => find.byWidgetPredicate(
+  (w) => w is MediaAction && w.kind == MediaActionKind.share,
+);
+
 final List<_SheetCase> _sheets = <_SheetCase>[
-  _SheetCase(
-    'share look',
-    _home,
-    _tap(
-      find.byWidgetPredicate(
-        (w) => w is MediaAction && w.kind == MediaActionKind.share,
-      ),
-    ),
-  ),
+  _SheetCase('share look', _home, _tap(_shareAction()), reveal: _shareAction),
   _SheetCase('create chooser', _home, _show(showCreateChooser)),
   _SheetCase(
     'create menu (buyer)',
@@ -785,6 +795,10 @@ void main() {
         testWidgets('${sheet.name} opens as a centred card', (tester) async {
           await _open(tester, sheet.page, size.size, runBefore: false);
           final railEnd = _railEnd(tester);
+          if (sheet.reveal?.call() case final control?) {
+            await tester.ensureVisible(control.first);
+            await tester.pumpAndSettle();
+          }
           await expectWholeScreen(tester, reason: '${sheet.name}: the page');
           // The page's pictures decode first: a deep link rebuilds the page
           // under the sheet with them drawn, so the shot to compare with must

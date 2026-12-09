@@ -2,6 +2,7 @@
 // data-model §6.1: the vault IS the self-customer's sessions).
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
+import type { BodyModel } from "../entities/body-model";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
 import { afterConsent } from "./consent";
 import {
@@ -58,12 +59,19 @@ function discardQuietly(id: string): void {
   );
 }
 
+/** A designer capturing on a client's behalf (R21): the session joins that client's book. */
+export interface CaptureTarget {
+  clientId: string;
+}
+
 async function captureOnBackend(
   imageFront: File,
   imageSide: File,
   inputHeightCm: number,
   idempotencyKey: string,
   onSafetyCheckStarting?: () => void,
+  inputWeightKg: number | null = null,
+  target?: CaptureTarget,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -83,11 +91,22 @@ async function captureOnBackend(
   retake = null;
   if (!started) {
     started = await afterConsent(() =>
-      apiFetch<CaptureStarted>("/v1/me/sessions", {
-        method: "POST",
-        json: { method: "capture", input_height_cm: inputHeightCm },
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
+      apiFetch<CaptureStarted>(
+        target
+          ? `/v1/designer/clients/${target.clientId}/sessions`
+          : "/v1/me/sessions",
+        {
+          method: "POST",
+          json: {
+            method: "capture",
+            input_height_cm: inputHeightCm,
+            ...(inputWeightKg !== null
+              ? { input_weight_kg: inputWeightKg }
+              : {}),
+          },
+          headers: { "Idempotency-Key": idempotencyKey },
+        },
+      ),
     );
   }
   // A retried create of a session already past its upload has no ticket:
@@ -161,6 +180,9 @@ export interface ManualSessionCreate {
 }
 
 export const vaultRepo = {
+  /** GET /api/v1/me/body — the 3D body fitted to the newest saved measurements. */
+  body: () => apiFetch<BodyModel>("/v1/me/body"),
+
   /** GET /api/v1/me/sessions — own measurement history. */
   sessions: (cursor?: string) =>
     apiFetch<Page<MeasurementSession>>(
@@ -218,6 +240,8 @@ export const vaultRepo = {
     inputHeightCm: number,
     idempotencyKey: string,
     onSafetyCheckStarting?: () => void,
+    inputWeightKg: number | null = null,
+    target?: CaptureTarget,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -226,20 +250,29 @@ export const vaultRepo = {
         inputHeightCm,
         idempotencyKey,
         onSafetyCheckStarting,
+        inputWeightKg,
+        target,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
+    if (inputWeightKg !== null)
+      form.set("input_weight_kg", String(inputWeightKg));
     return throughColdStart(
       () =>
         afterConsent(() =>
-          apiFetch<MeasurementSession>("/v1/me/sessions", {
-            method: "POST",
-            body: form,
-            headers: { "Idempotency-Key": idempotencyKey },
-          }),
+          apiFetch<MeasurementSession>(
+            target
+              ? `/v1/designer/clients/${target.clientId}/sessions`
+              : "/v1/me/sessions",
+            {
+              method: "POST",
+              body: form,
+              headers: { "Idempotency-Key": idempotencyKey },
+            },
+          ),
         ),
       onSafetyCheckStarting,
     );

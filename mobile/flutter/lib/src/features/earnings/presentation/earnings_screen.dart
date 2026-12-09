@@ -20,6 +20,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,6 +152,9 @@ class _EarningsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final account = status?.payoutAccount;
+    final viaStripe =
+        ref.watch(payoutBanksProvider).value?.route == PayoutRoute.stripe;
+    final connect = viaStripe ? ref.watch(connectStatusProvider).value : null;
     final now = ref.watch(clockProvider)();
     // Two currencies sharing a symbol on this screen read US$ and CA$ (C60).
     final disambiguate = currenciesClash(<String>[
@@ -191,7 +195,9 @@ class _EarningsBody extends ConsumerWidget {
                   disambiguate: disambiguate,
                 ),
                 const SizedBox(height: AppSpaceTokens.s16),
-                if (account != null)
+                if (viaStripe)
+                  _ConnectSurface(status: connect)
+                else if (account != null)
                   AppSurface(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,6 +361,74 @@ class _RequestPayoutConfirm extends ConsumerWidget {
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
+    );
+  }
+}
+
+/// The payout-account surface of a designer paid through Stripe Connect: the
+/// status Stripe last reported and the way to Stripe's onboarding. While the
+/// status loads it keeps its shape.
+class _ConnectSurface extends StatelessWidget {
+  const _ConnectSurface({required this.status});
+
+  final ConnectStatus? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = status?.state;
+    final (label, action) = switch (state) {
+      null => ('', null),
+      ConnectState.none => (l10n.connectStateNone, l10n.connectActionSetUp),
+      ConnectState.pending => (
+        l10n.connectStatePending,
+        l10n.connectActionContinue,
+      ),
+      ConnectState.needsInfo => (
+        l10n.connectStateNeedsInfo,
+        l10n.connectActionUpdate,
+      ),
+      ConnectState.active => (l10n.connectStateActive, null),
+    };
+    return AppSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          AppInfoRow(
+            icon: LucideIcons.landmark,
+            title: l10n.payoutTitle,
+            detail: switch (state) {
+              null => ' ',
+              ConnectState.none => l10n.connectLineNone,
+              ConnectState.pending => l10n.connectLinePending,
+              ConnectState.needsInfo => l10n.connectLineNeedsInfo,
+              ConnectState.active => l10n.connectLineActive,
+            },
+          ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              if (state != null)
+                AppBadge(
+                  label: label,
+                  kind: state == ConnectState.active
+                      ? AppBadgeKind.fitsYou
+                      : AppBadgeKind.tight,
+                ),
+              if (action != null)
+                Button(
+                  label: action,
+                  kind: ButtonKind.ghost,
+                  size: ButtonSize.sm,
+                  onPressed: () =>
+                      const PayoutAccountRoute().push<void>(context),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

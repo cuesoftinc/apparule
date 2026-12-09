@@ -1,3 +1,4 @@
+import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'post.freezed.dart';
@@ -67,5 +68,8 @@ abstract class Post with _$Post {
     /// The post's 3D garment is ready, so Try On is offered on it (the API's
     /// `try_on_ready`).
     @Default(false) bool tryOnReady,
+
+    /// The models tagged in this look.
+    @Default(<ModelRef>[]) List<ModelRef> modelTags,
   }) = _Post;
 }

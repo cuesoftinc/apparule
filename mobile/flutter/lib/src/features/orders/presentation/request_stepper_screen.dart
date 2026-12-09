@@ -27,9 +27,10 @@ import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
-import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/orders/presentation/look_choice_row.dart';
+import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
@@ -87,6 +88,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   String? _sessionId;
   bool _sessionPreselected = false;
   DateTime? _needBy;
+  String? _fabric;
+  String? _colour;
   Order? _submitted;
   bool _submitting = false;
 
@@ -181,6 +184,8 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               state: _state.text.trim(),
               country: _country.text.trim(),
             ),
+            fabric: _fabric,
+            colour: _colour,
             notes: _notes.text.trim(),
             // CLASS 8: the one shared money parser (with the C8 quote
             // sheet) — grouping/symbols never invalidate a budget.
@@ -367,6 +372,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
             basePrice != null && budgetKobo != null && budgetKobo < basePrice;
         body = pad
             ? PadDetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: (v) => setState(() => _fabric = v),
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: (v) => setState(() => _colour = v),
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -385,6 +404,20 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 cta: cta,
               )
             : _DetailsStep(
+                choices: <Widget>[
+                  LookChoiceRow(
+                    label: l10n.requestFabricLabel,
+                    options: requestContext.fabrics,
+                    value: _fabric ?? requestContext.fabric,
+                    onPick: (v) => setState(() => _fabric = v),
+                  ),
+                  LookChoiceRow(
+                    label: l10n.requestColourLabel,
+                    options: requestContext.colours,
+                    value: _colour ?? requestContext.colour,
+                    onPick: (v) => setState(() => _colour = v),
+                  ),
+                ],
                 notes: _notes,
                 budget: _budget,
                 recipient: _recipient,
@@ -579,7 +612,7 @@ class _SnapshotStep extends ConsumerWidget {
     if (sessions.isEmpty) {
       return EmptyStateBody(
         kind: EmptyStateKind.measurements,
-        onCta: () => launchCaptureFlow(context, ref),
+        onCta: () => openMeasure(context),
         padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
       );
     }
@@ -641,6 +674,7 @@ class _SnapshotStep extends ConsumerWidget {
 /// D44 soft-warning banners and the D14 gating callback.
 class _DetailsStep extends StatelessWidget {
   const _DetailsStep({
+    required this.choices,
     required this.notes,
     required this.budget,
     required this.recipient,
@@ -657,6 +691,7 @@ class _DetailsStep extends StatelessWidget {
     required this.currency,
   });
 
+  final List<Widget> choices;
   final TextEditingController notes;
   final TextEditingController budget;
   final TextEditingController recipient;
@@ -706,6 +741,7 @@ class _DetailsStep extends StatelessWidget {
     return ListView(
       padding: appScrollPadding(context, _stepPadding),
       children: <Widget>[
+        ...choices,
         AppTextField(
           label: l10n.requestNotesLabel,
           controller: notes,

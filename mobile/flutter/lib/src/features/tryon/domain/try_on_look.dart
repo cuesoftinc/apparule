@@ -99,6 +99,17 @@ class TryOnLook {
   /// The 3D garment, null until the API has started making one.
   final Garment3d? garment3d;
 
+  /// The fabric the order request starts from: the saved one while the look
+  /// still offers it, else the first.
+  String? get initialFabricId => fabrics.any((f) => f.id == savedFabricId)
+      ? savedFabricId
+      : fabrics.firstOrNull?.id;
+
+  /// The colour the order request starts from, on the same rule.
+  String? get initialColourId => colours.any((c) => c.id == savedColourId)
+      ? savedColourId
+      : colours.firstOrNull?.id;
+
   /// Whether the 3D garment is ready, which is when Try On is on.
   bool get isTryable => garment3d?.isReady ?? false;
 }

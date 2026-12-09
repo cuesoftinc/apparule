@@ -76,19 +76,38 @@ type SharedRef struct {
 }
 
 type ChatMessage struct {
-	ID             string          `json:"id"`
-	ConversationID string          `json:"conversation_id"`
-	Sender         *AccountRef     `json:"sender,omitempty"`
-	Kind           string          `json:"kind"`
-	Body           *string         `json:"body"`
-	ImageURL       *string         `json:"image_url,omitempty"`
-	SharedRef      *SharedRef      `json:"shared_ref,omitempty"`
-	Reaction       *string         `json:"reaction,omitempty"`
-	Reactions      []ReactionCount `json:"reactions,omitempty"`
-	MyReaction     *string         `json:"my_reaction,omitempty"`
-	ReplyToID      *string         `json:"reply_to_id"`
-	CreatedAt      time.Time       `json:"created_at"`
-	Deleted        bool            `json:"deleted"`
+	ID             string      `json:"id"`
+	ConversationID string      `json:"conversation_id"`
+	Sender         *AccountRef `json:"sender,omitempty"`
+	Kind           string      `json:"kind"`
+	Body           *string     `json:"body"`
+	ImageURL       *string     `json:"image_url,omitempty"`
+	// Attachments are the message's photos in order; ImageURL is the first.
+	Attachments []MessageAttachment `json:"attachments,omitempty"`
+	SharedRef   *SharedRef          `json:"shared_ref,omitempty"`
+	Reaction    *string             `json:"reaction,omitempty"`
+	Reactions   []ReactionCount     `json:"reactions,omitempty"`
+	MyReaction  *string             `json:"my_reaction,omitempty"`
+	ReplyToID   *string             `json:"reply_to_id"`
+	// ReplyTo is the quoted message, read for the viewer at the time of reading.
+	ReplyTo   *ReplyQuote `json:"reply_to,omitempty"`
+	CreatedAt time.Time   `json:"created_at"`
+	Deleted   bool        `json:"deleted"`
+}
+
+// MessageAttachment is one photo of a message, with a signed URL.
+type MessageAttachment struct {
+	ID  string `json:"id"`
+	URL string `json:"url"`
+}
+
+// ReplyQuote is a short copy of the message a reply answers.
+type ReplyQuote struct {
+	ID      string      `json:"id"`
+	Sender  *AccountRef `json:"sender,omitempty"`
+	Kind    string      `json:"kind"`
+	Preview string      `json:"preview"`
+	Deleted bool        `json:"deleted"`
 }
 
 // ReactionCount is one emoji and how many members left it on a message.

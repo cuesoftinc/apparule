@@ -143,7 +143,7 @@ func TestProvidersRouteIsPublic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true}` {
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"google":true,"apple":false,"email":true,"phone":false}` {
 		t.Fatalf("body = %s", got)
 	}
 }

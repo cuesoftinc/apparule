@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // G1, calm motion (spec C85 §1.9, §1.6): over every .css, .ts and .tsx of the
-// landing, its tokens and the Fashion Weeks section, nothing loops,
+// landing and its tokens, nothing loops,
 // overshoots, tilts, scales, skews, blurs or springs; no transition outlasts
 // 700 ms, no hover, press or focus outlasts 200 ms; no hover, press or focus
 // moves, shadows or filters anything (a Tailwind state variant on a
@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 
 const WEB = join(__dirname, "../../..");
 const LANDING = join(WEB, "src/components/landing");
-const HOME = join(WEB, "src/components/home");
 const TOKENS = join(WEB, "src/design/landing-tokens.css");
 
 /** Properties a transition or keyframe may move (§1.5). */
@@ -72,12 +71,6 @@ export const REMOVED_MODULES = [
   "motion/no-wobble.test",
   "PhoneScreen",
 ] as const;
-/**
- * Removed by a later piece, added to REMOVED_MODULES when it lands: the
- * Fashion Weeks slideshow's walker (P7).
- */
-export const REMOVED_LATER = ["home/walker-paint"] as const;
-
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -89,13 +82,7 @@ function walk(dir: string): string[] {
 }
 
 export function scannedFiles(): string[] {
-  return [
-    ...walk(LANDING),
-    ...readdirSync(HOME)
-      .filter((n) => /^FashionCalendar/.test(n) && !/\.test\./.test(n))
-      .map((n) => join(HOME, n)),
-    TOKENS,
-  ];
+  return [...walk(LANDING), TOKENS];
 }
 
 /** The text with comments blanked, so prose in a comment is never read as a class. */

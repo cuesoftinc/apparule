@@ -18,7 +18,7 @@ import (
 // 17 account gets its parent approval notices (ParentConsentKinds).
 var VisibleKinds = append([]string{"like", "follow", "comment", "quote", "status_change", "payout",
 	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended",
-	"report_update"},
+	"report_update", "measurement_share_request", "measurement_share_revoked"},
 	ParentConsentKinds...)
 
 // ParentConsentKinds are the notices a parent's answer or an expired link
