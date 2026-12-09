@@ -138,6 +138,23 @@ export function ChatPane({ id }: { id: string }) {
       ? entries.find((e) => e.message.id === entry.message.reply_to_id)?.message
       : undefined;
 
+  const jumpTo = (messageId: string) => {
+    const target = listRef.current?.querySelector<HTMLElement>(
+      `[id=${JSON.stringify(`message-${messageId}`)}]`,
+    );
+    if (!target) return;
+    target.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+        ? "auto"
+        : "smooth",
+    });
+    target.animate?.(
+      [{ backgroundColor: "var(--color-hover, rgba(0,0,0,0.06))" }, {}],
+      { duration: 900 },
+    );
+  };
+
   const header = (
     <ChatHeader
       title={title}
@@ -180,11 +197,7 @@ export function ChatPane({ id }: { id: string }) {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer
-          onSend={() => undefined}
-          onPhoto={() => undefined}
-          lockedReason="Message"
-        />
+        <Composer onSend={() => undefined} lockedReason="Message" />
       </>
     );
   } else if (chat.failed || !conversation) {
@@ -255,13 +268,18 @@ export function ChatPane({ id }: { id: string }) {
                 !previous ||
                 dayKey(new Date(previous.message.created_at)) !== day;
               return (
-                <div key={entry.message.id} className="flex flex-col">
+                <div
+                  key={entry.message.id}
+                  id={`message-${entry.message.id}`}
+                  className="flex flex-col"
+                >
                   {divider ? (
                     <DateDivider label={dayLabel(entry.message.created_at)} />
                   ) : null}
                   <ChatBubble
                     entry={entry}
                     replyTo={replyOf(entry)}
+                    onJumpTo={jumpTo}
                     reaction={chat.reactions[entry.message.id]}
                     onActions={(e, anchor) => setActions({ entry: e, anchor })}
                     onRetry={(key) => afterSend(chat.retry(key))}
@@ -311,16 +329,16 @@ export function ChatPane({ id }: { id: string }) {
                     name: replyTarget.mine
                       ? "yourself"
                       : (replyTarget.message.sender?.display_name ?? title),
-                    preview: replyTarget.message.body ?? "",
+                    preview:
+                      replyTarget.message.body ??
+                      (replyTarget.message.kind === "image" ? "Photo" : ""),
                   }
                 : null
             }
             onCancelReply={() => setReplyTarget(null)}
-            onPhoto={() =>
-              toast("Photos in chats are coming in a later update.")
-            }
-            onSend={(text) => {
-              afterSend(chat.send(text, replyTarget?.message.id));
+            onPhotoRejected={(reason) => toast(reason, "error")}
+            onSend={(text, photos) => {
+              afterSend(chat.send(text, replyTarget?.message.id, photos));
               setReplyTarget(null);
             }}
           />

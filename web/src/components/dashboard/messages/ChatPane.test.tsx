@@ -132,7 +132,7 @@ describe("ChatPane", () => {
       screen.getByRole("textbox", { name: "Message" }),
       "On my way{Enter}",
     );
-    expect(c.send).toHaveBeenCalledWith("On my way", undefined);
+    expect(c.send).toHaveBeenCalledWith("On my way", undefined, []);
   });
 
   it("Loading shows skeleton bubbles and no thread", () => {
@@ -290,7 +290,7 @@ describe("ChatPane", () => {
       screen.getByRole("textbox", { name: "Message" }),
       "Yes{Enter}",
     );
-    expect(c.send).toHaveBeenCalledWith("Yes", "1");
+    expect(c.send).toHaveBeenCalledWith("Yes", "1", []);
   });
 
   it("Delete for Everyone on your own message calls the controller", async () => {
@@ -350,13 +350,27 @@ describe("ChatPane", () => {
     );
   });
 
-  it("the camera control says photos come later", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Add a photo" }));
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: "Photos in chats are coming in a later update.",
-      }),
-    );
+  it("chosen photos and the reply target go to send", async () => {
+    const c = show();
+    const file = new File([new Uint8Array(8)], "fabric.jpg", {
+      type: "image/jpeg",
+    });
+    await userEvent.upload(screen.getByLabelText("Choose photos"), file);
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(c.send).toHaveBeenCalledWith("", undefined, [file]);
+  });
+
+  it("a tap on the quote scrolls to the original", async () => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    show({
+      entries: [
+        msg("1", "Can you make it in ivory?", false),
+        msg("2", "Yes, in five days.", true, { reply_to_id: "1" }),
+      ],
+    });
+    await userEvent.click(screen.getByTestId("reply-quote"));
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(scroll.mock.contexts[0]).toHaveAttribute("id", "message-1");
   });
 });
