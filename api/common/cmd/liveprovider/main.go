@@ -68,18 +68,41 @@ func run() error {
 		return err
 	}
 	defer producer.Close()
+	var pollers []*liveprovider.Provider
 
-	provider := liveprovider.New(liveprovider.Config{
-		PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
-		RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
-		HLSPort:    envInt("LIVE_HLS_PORT", 8888),
-		// MediaMTX writes each stream here; empty turns replays off.
-		RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
-	}, store, liveprovider.NewMediaMTX(envOr("MEDIAMTX_API", "http://mediamtx:9997")), liveprovider.KafkaEmitter{Producer: producer})
+	mux := http.NewServeMux()
+	var handle kafka.Handler
+	switch envOr("LIVE_PROVIDER", "mediamtx") {
+	case "cloudflare", "fake":
+		var be liveprovider.Backend = liveprovider.NewFake()
+		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
+			be = liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
+		}
+		gw := liveprovider.NewGateway(liveprovider.GatewayConfig{}, be, store, liveprovider.KafkaEmitter{Producer: producer})
+		handle = func(ctx context.Context, data json.RawMessage) error {
+			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
+		}
+		if secret := os.Getenv("CLOUDFLARE_WEBHOOK_SECRET"); secret != "" {
+			mux.Handle("POST /webhook", liveprovider.WebhookHandler(gw, secret, nil))
+		}
+	default:
+		provider := liveprovider.New(liveprovider.Config{
+			PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
+			RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
+			HLSPort:    envInt("LIVE_HLS_PORT", 8888),
+			// MediaMTX writes each stream here; empty turns replays off.
+			RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
+		}, store, liveprovider.NewMediaMTX(envOr("MEDIAMTX_API", "http://mediamtx:9997")), liveprovider.KafkaEmitter{Producer: producer})
+		handle = func(ctx context.Context, data json.RawMessage) error {
+			return provider.OnRequest(ctx, kafka.RequestID(ctx), data)
+		}
+		mux.Handle("POST /auth", liveprovider.AuthHandler(provider))
+		pollers = append(pollers, provider)
+	}
 
 	handlers := map[string]kafka.Handler{
 		kafka.EventLiveRequested: func(ctx context.Context, data json.RawMessage) error {
-			return provider.OnRequest(ctx, kafka.RequestID(ctx), data)
+			return handle(ctx, data)
 		},
 	}
 	consumer, err := kafka.NewConsumer(cfg.Kafka, "apparule-live-provider", kafka.TopicRequests, handlers, nil, contract, store)
@@ -87,8 +110,6 @@ func run() error {
 		return err
 	}
 
-	mux := http.NewServeMux()
-	mux.Handle("POST /auth", liveprovider.AuthHandler(provider))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		if !consumer.Running() {
 			http.Error(w, "consumer stopped", http.StatusServiceUnavailable)
@@ -101,7 +122,9 @@ func run() error {
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return consumer.Run(gctx) })
 	g.Go(func() error {
-		provider.Run(gctx, time.Second, func(err error) { slog.WarnContext(gctx, "live poll failed", "error", err) })
+		for _, p := range pollers {
+			go p.Run(gctx, time.Second, func(err error) { slog.WarnContext(gctx, "live poll failed", "error", err) })
+		}
 		return nil
 	})
 	g.Go(func() error {

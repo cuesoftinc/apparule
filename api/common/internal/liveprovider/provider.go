@@ -51,9 +51,11 @@ type StateMessage struct {
 	Ingest           *Ingest `json:"ingest,omitempty"`
 	PlaybackManifest string  `json:"playback_manifest,omitempty"`
 	Reason           string  `json:"reason,omitempty"`
-	// Recording and DurationS ride recording_ready.
-	Recording *ObjectRef `json:"recording,omitempty"`
-	DurationS int        `json:"duration_s,omitempty"`
+	// Recording and DurationS ride recording_ready; Recording and HighlightID ride clip_ready.
+	Recording    *ObjectRef `json:"recording,omitempty"`
+	DurationS    int        `json:"duration_s,omitempty"`
+	PlaybackKind string     `json:"playback_kind,omitempty"`
+	HighlightID  string     `json:"highlight_id,omitempty"`
 }
 
 // ObjectRef is an object in storage (defs.schema.json object_ref).
@@ -69,6 +71,8 @@ type ObjectRef struct {
 type Ingest struct {
 	URL       string `json:"url"`
 	StreamKey string `json:"stream_key"`
+	SRTURL    string `json:"srt_url,omitempty"`
+	WebRTCURL string `json:"webrtc_url,omitempty"`
 }
 
 // Config is where the provider is reached from outside the compose network.
@@ -128,9 +132,12 @@ func New(cfg Config, blobs Blobs, media Media, out Emitter) *Provider {
 
 // Request is the payload of apparule.live.requested.
 type Request struct {
-	StreamID string `json:"stream_id"`
-	Action   string `json:"action"`
-	Reason   string `json:"reason"`
+	StreamID    string `json:"stream_id"`
+	Action      string `json:"action"`
+	Reason      string `json:"reason"`
+	HighlightID string `json:"highlight_id,omitempty"`
+	StartS      int    `json:"start_s,omitempty"`
+	EndS        int    `json:"end_s,omitempty"`
 }
 
 var streamIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
