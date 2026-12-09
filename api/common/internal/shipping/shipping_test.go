@@ -1,0 +1,155 @@
+package shipping
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+)
+
+func addr(country, postal string) Address {
+	return Address{Name: "Ada Obi", Phone: "+234 803 123 4567", Line1: "1 Marina", City: "Lagos", State: "Lagos", PostalCode: postal, Country: country}
+}
+
+func fields(errs []FieldError) map[string]bool {
+	m := map[string]bool{}
+	for _, e := range errs {
+		m[e.Field] = true
+	}
+	return m
+}
+
+func TestPostcodesPerCountry(t *testing.T) {
+	good := map[string]string{"US": "94107", "GB": "SW1A 1AA", "NG": "100001", "GH": "GA-123-4567", "NL": "1012 AB", "CA": "M5V 2T6", "ZA": "2196", "AE": ""}
+	for c, p := range good {
+		if errs := Validate(addr(c, p)); len(errs) != 0 {
+			t.Errorf("%s %q: %v", c, p, errs)
+		}
+	}
+	bad := map[string]string{"US": "9410", "GB": "12345", "NG": "1000", "NL": "12345", "CA": "12345", "KE": ""}
+	for c, p := range bad {
+		if !fields(Validate(addr(c, p)))["postal_code"] {
+			t.Errorf("%s %q should fail", c, p)
+		}
+	}
+}
+
+func TestAddressRequiresRealCountryPhoneAndFields(t *testing.T) {
+	a := addr("XX", "")
+	a.Phone, a.Name, a.Line1 = "abc", "", ""
+	f := fields(Validate(a))
+	for _, want := range []string{"country", "phone", "name", "line1"} {
+		if !f[want] {
+			t.Errorf("missing error for %s: %v", want, f)
+		}
+	}
+}
+
+func TestHSCodeFollowsGarmentAndFibre(t *testing.T) {
+	cases := []struct{ g, fabric, want string }{
+		{"dress", "Ankara cotton", "620442"}, {"dress", "satin", "620443"}, {"dress", "silk", "620449"},
+		{"agbada", "cotton", "621132"}, {"headwear", "", "650500"}, {"nonsense", "", "620449"},
+	}
+	for _, c := range cases {
+		if got := HSCode(c.g, c.fabric); got != c.want {
+			t.Errorf("%s/%s: %s want %s", c.g, c.fabric, got, c.want)
+		}
+	}
+	if GuessGarment("Agbada set — royal blue") != "agbada" || GuessGarment("Wrap thing") != "dress" {
+		t.Error("caption guess")
+	}
+}
+
+func TestCustomsValidation(t *testing.T) {
+	ok := []Item{{Description: "Cotton dress", HSCode: "6204.42", OriginCountry: "NG", Quantity: 1, DeclaredCents: 5000}}
+	out, errs := ValidateCustoms(ok)
+	if len(errs) != 0 || out[0].HSCode != "620442" {
+		t.Fatalf("%v %v", out, errs)
+	}
+	bad := []Item{{Description: "x", HSCode: "12", OriginCountry: "ZZ", Quantity: 0, DeclaredCents: 0}}
+	_, errs = ValidateCustoms(bad)
+	if len(errs) != 5 {
+		t.Fatalf("want 5 errors, got %v", errs)
+	}
+	if _, errs := ValidateCustoms(nil); len(errs) != 1 {
+		t.Fatal("empty declaration must fail")
+	}
+}
+
+func TestDutiesNoteIsHonest(t *testing.T) {
+	if p, n := Duties(false, "NG", false); p != DutiesNone || n != "" {
+		t.Error("domestic has no duties")
+	}
+	p, n := Duties(true, "US", false)
+	if p != DutiesBuyerPay || n == "" {
+		t.Error("international default is buyer at delivery")
+	}
+	if p, _ := Duties(true, "US", true); p != DutiesIncluded {
+		t.Error("included only when the carrier says so")
+	}
+}
+
+func TestFakeQuoteScalesWithRouteWeightAndCurrency(t *testing.T) {
+	f := NewFake("s")
+	q := QuoteRequest{From: addr("NG", "100001"), To: addr("US", "94107"), Parcel: DefaultParcel("dress"), Currency: "USD", International: true}
+	intl, err := f.Quote(context.Background(), q)
+	if err != nil || len(intl) != 2 {
+		t.Fatal(err, intl)
+	}
+	q.To = addr("NG", "100001")
+	dom, _ := f.Quote(context.Background(), q)
+	if dom[1].AmountCents >= intl[1].AmountCents {
+		t.Errorf("domestic %d should cost less than international %d", dom[1].AmountCents, intl[1].AmountCents)
+	}
+	q.Parcel.WeightG = 6000
+	heavy, _ := f.Quote(context.Background(), q)
+	if heavy[1].AmountCents <= dom[1].AmountCents {
+		t.Error("heavier costs more")
+	}
+	q.Currency = "NGN"
+	ngn, _ := f.Quote(context.Background(), q)
+	if ngn[1].AmountCents != heavy[1].AmountCents*1500 || ngn[1].Currency != "NGN" {
+		t.Errorf("currency scaling: %d vs %d", ngn[1].AmountCents, heavy[1].AmountCents)
+	}
+	q.Parcel.WeightG = 0
+	if _, err := f.Quote(context.Background(), q); !errors.Is(err, ErrNoRates) {
+		t.Error("no weight, no rate")
+	}
+}
+
+func TestFakeLabelIsIdempotentPerOrder(t *testing.T) {
+	f := NewFake("s")
+	a, _ := f.BuyLabel(context.Background(), LabelRequest{Reference: "o1", Rate: Rate{AmountCents: 10}})
+	b, _ := f.BuyLabel(context.Background(), LabelRequest{Reference: "o1", Rate: Rate{AmountCents: 10}})
+	c, _ := f.BuyLabel(context.Background(), LabelRequest{Reference: "o2"})
+	if a.TrackingNumber != b.TrackingNumber || a.TrackingNumber == c.TrackingNumber || a.TrackingNumber == "" {
+		t.Fatal(a, b, c)
+	}
+}
+
+func TestFakeWebhookNeedsASignature(t *testing.T) {
+	f := NewFake("secret")
+	body := []byte(`{"tracking_number":"FK1","events":[{"id":"e1","status":"delivered","description":"Delivered","location":"Lagos","occurred_at":"2026-12-09T10:00:00Z"}]}`)
+	if _, _, err := f.ParseWebhook(body, "bad"); !errors.Is(err, ErrBadSignature) {
+		t.Fatal("bad signature must fail")
+	}
+	tn, ev, err := f.ParseWebhook(body, Sign("secret", body))
+	if err != nil || tn != "FK1" || len(ev) != 1 || ev[0].Status != StatusDelivered || !ev[0].OccurredAt.Equal(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)) {
+		t.Fatal(tn, ev, err)
+	}
+	if _, _, err := NewFake("").ParseWebhook(body, Sign("", body)); !errors.Is(err, ErrBadSignature) {
+		t.Fatal("no secret fails closed")
+	}
+}
+
+func TestNewPicksTheCarrier(t *testing.T) {
+	if New("", "") != nil {
+		t.Error("off")
+	}
+	if New("fake", "s").Name() != "fake" {
+		t.Error("fake")
+	}
+	if _, err := New("dhl", "").Quote(context.Background(), QuoteRequest{}); !errors.Is(err, ErrUnavailable) {
+		t.Error("an unbuilt live carrier says unavailable")
+	}
+}
