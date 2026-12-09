@@ -30,8 +30,8 @@ const DRIFT_MS = 400;
 const HOVER_MS = 220;
 const PRESS_MS = 120;
 
-/** Subtrees whose transforms a later piece removes (PENDING). */
-const EXEMPT = pending("g2.transforms.fashion-weeks") ? ["#fashion-weeks"] : [];
+/** Subtrees the calm scan skips: none. */
+const EXEMPT: string[] = [];
 
 interface Box {
   key: string;

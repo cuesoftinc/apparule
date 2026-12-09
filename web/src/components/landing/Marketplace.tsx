@@ -7,6 +7,7 @@ import {
   SECTION_COPY,
 } from "./landing-content";
 import { Reveal } from "./motion/Reveal";
+import { ReelsRow } from "./ReelsRow";
 import { Section, SectionHeader } from "./parts";
 
 const POST_SIZES =
@@ -107,6 +108,7 @@ export function Marketplace() {
           </div>
         </div>
       </div>
+      <ReelsRow className="mt-(--ln-block-gap)" />
     </Section>
   );
 }
