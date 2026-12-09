@@ -35,6 +35,9 @@ abstract class MeasurementRepository {
     required CapturePhoto side,
     required double userHeightCm,
 
+    /// R38: the optional weight beside the height, sent only when given.
+    double? userWeightKg,
+
     /// A-10b: a scan maps the customer's FULL tailor template — the fake
     /// speaks the recalibrated-pipeline contract ahead of the backend.
     required MeasurementTemplate template,

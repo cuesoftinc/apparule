@@ -167,6 +167,24 @@ void main() {
     },
   );
 
+  test(
+    'a given weight rides the create call and an empty one does not',
+    () async {
+      final session = await build().submitCapture(
+        front: _photo,
+        side: _photo,
+        userHeightCm: 159.1,
+        userWeightKg: 62.5,
+        template: MeasurementTemplate.women,
+      );
+      expect(session.weightMissing, isTrue, reason: 'the stub echoes none');
+      expect(jsonDecode(api.requests.first.body), {
+        'input_height_cm': 159.1,
+        'input_weight_kg': 62.5,
+      });
+    },
+  );
+
   test('a relative ticket url resolves against the API origin', () async {
     api = StubAdapter((options, body) {
       if (options.method == 'POST') {
