@@ -19,7 +19,7 @@ const VIEWS = [
   { name: "iPad 834", width: 834, height: 1112, ua: IPAD, budget: 20 },
   { name: "iPhone 393", width: 393, height: 852, ua: IPHONE, budget: 40 },
 ];
-const SCENES = ["garment", "body", "runway"];
+const SCENES = ["garment", "body"];
 const ARGS =
   process.platform === "darwin"
     ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"]
@@ -27,7 +27,7 @@ const ARGS =
 
 const findings = [];
 console.info(
-  "See It First GPU gate: pending the runway clear colour (P5b: its venue until candidate B's walk)",
+  "See It First GPU gate: the garment and body canvases (the runway scene is a scrubbed video)",
 );
 const counts = { clears: 0, tenths: 0, scrolls: 0 };
 
@@ -136,10 +136,7 @@ try {
           );
         }, id);
         counts.clears += 1;
-        if (
-          id !== "runway" &&
-          corner.some((v, i) => Math.abs(v - ground[i]) > 2)
-        )
+        if (corner.some((v, i) => Math.abs(v - ground[i]) > 2))
           findings.push(
             `${where} ${id}: clears to rgb(${corner.join(", ")}), not the ground rgb(${ground.join(", ")})`,
           );
