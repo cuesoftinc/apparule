@@ -46,6 +46,8 @@ type Config struct {
 	RealtimeURL string
 
 	Paystack Paystack
+	// Shipping picks the carrier of cross-border orders; empty turns shipping quotes off.
+	Shipping Shipping
 
 	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
 	Ads Ads
@@ -213,6 +215,12 @@ type Ticket struct {
 	TTL        time.Duration
 }
 
+// Shipping: SHIPPING_CARRIER is fake or a live carrier's name; the webhook secret signs its tracking events.
+type Shipping struct {
+	Carrier       string
+	WebhookSecret string
+}
+
 // Paystack: common verifies webhook signatures with the secret key and
 // hands the public key to clients for checkout (§8 "Money").
 type Paystack struct {
@@ -344,6 +352,10 @@ func Load() (*Config, error) {
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
+		},
+		Shipping: Shipping{
+			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
+			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),

@@ -23,6 +23,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
 
 // transitions is order-lifecycle.md §1; web/src/models/entities/order.ts
@@ -65,13 +66,22 @@ func (s *Services) Orders(ctx context.Context, p *Principal, role string, pg Pag
 func (s *Services) Order(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	var row *repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		row, err = repository.GetOrder(ctx, tx, id)
-		return err
+		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.attachShipment(ctx, tx, row, p.AccountID)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return s.orderOut(ctx, row), nil
+}
+
+// attachShipment adds the order's shipping, as the viewer may see it.
+func (s *Services) attachShipment(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, viewer string) error {
+	sh, err := repository.GetShipment(ctx, tx, o.ID)
+	shipView(o, sh, viewer)
+	return err
 }
 
 type RequestInput struct {
@@ -93,6 +103,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 	d := in.Delivery
 	if d == nil || d.RecipientName == "" || d.Phone == "" || d.Line1 == "" || d.City == "" || d.State == "" || d.Country == "" {
 		return nil, invalid("Delivery address is incomplete")
+	}
+	if s.Shipping != nil {
+		d.Country = strings.ToUpper(strings.TrimSpace(d.Country))
+		if errs := shipping.Validate(addressOf(*d)); len(errs) > 0 {
+			return nil, fieldsInvalid("address_invalid", "The delivery address needs fixing", errs)
+		}
 	}
 	if len([]rune(in.Notes)) > 1000 {
 		return nil, invalid("Notes are at most 1000 characters")
@@ -299,8 +315,10 @@ func (s *Services) orderAction(ctx context.Context, p *Principal, id, role strin
 		if err := fn(tx, o); err != nil {
 			return err
 		}
-		row, err = repository.GetOrder(ctx, tx, id)
-		return err
+		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		return s.attachShipment(ctx, tx, row, p.AccountID)
 	})
 	if err != nil {
 		return nil, err
@@ -346,6 +364,9 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 			pay["provider_transaction_id"] = *o.ProviderRef
 		}
 		msg["payment"] = pay
+	}
+	if o.Payment != nil && o.Payment.ShippingCents > 0 {
+		msg["shipping"] = money{Amount: o.Payment.ShippingCents, Currency: o.Currency}
 	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
@@ -417,9 +438,19 @@ func (s *Services) Decline(ctx context.Context, p *Principal, id, reason string)
 	})
 }
 
-func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status string, tracking *string) (*model.Order, error) {
+func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status string, tracking *string, parcel *shipping.Parcel) (*model.Order, error) {
 	if status != "in_progress" && status != "shipped" {
 		return nil, invalid("status must be in_progress or shipped")
+	}
+	if status == "shipped" {
+		// The label is bought before the order moves, so a failed purchase leaves it in progress.
+		label, err := s.buyLabel(ctx, p, id, parcel)
+		if err != nil {
+			return nil, err
+		}
+		if label != nil {
+			tracking = &label.TrackingNumber
+		}
 	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		change := repository.OrderChange{}
@@ -471,18 +502,36 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		if provider == "" {
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
+		var shipCents int64
+		if s.Shipping != nil {
+			sh, err := repository.GetShipment(ctx, tx, o.ID)
+			if err != nil {
+				return err
+			}
+			if sh == nil || sh.Selected == nil {
+				return conflict("shipping_required", "Choose how your order ships before paying")
+			}
+			if !s.Now().Before(sh.Selected.ExpiresAt) || sh.Selected.Currency != o.Currency {
+				return conflict("shipping_expired", "That shipping price has expired; get new quotes")
+			}
+			shipCents = sh.Selected.AmountCents
+		}
+		total := *o.QuoteCents + shipCents
 		attempts, err := repository.CountPaymentAttempts(ctx, tx, o.ID)
 		if err != nil {
 			return err
 		}
 		// A new reference per checkout: a provider never sees one twice.
 		reference := fmt.Sprintf("apr_%s_%d", strings.ReplaceAll(o.ID, "-", ""), attempts+1)
-		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, *o.QuoteCents, provider)
+		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, total, provider)
 		if err != nil {
 			return err
 		}
+		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents); err != nil {
+			return err
+		}
 		orderNumber = o.OrderNumber
-		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: *o.QuoteCents, Currency: o.Currency, Email: p.Email}
+		checkout := &model.Checkout{Provider: provider, Reference: ref, AmountCents: total, ShippingCents: shipCents, Currency: o.Currency, Email: p.Email}
 		if provider == "paystack" {
 			checkout.PublicKey = s.Config.Paystack.PublicKey
 		}
@@ -896,14 +945,7 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 				adCharge = c
 			}
 		} else if data.Reference != "" {
-			if o, err := repository.OrderByReference(ctx, tx, data.Reference); err == nil && o.QuoteCents != nil {
-				amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, data.Reference)
-				if err != nil {
-					return err
-				}
-				order = map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
-					"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}
-			} else if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			if order, err = orderLookup(ctx, tx, data.Reference); err != nil {
 				return err
 			}
 		}

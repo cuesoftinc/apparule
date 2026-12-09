@@ -13,6 +13,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
 
 type Handlers struct {
@@ -476,11 +477,13 @@ func (h *Handlers) SetStatus(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Status   string  `json:"status"`
 		Tracking *string `json:"tracking"`
+		// Parcel is the piece as weighed at packing, for the label.
+		Parcel *shipping.Parcel `json:"parcel"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.SetStatus(r.Context(), principal(r), r.PathValue("id"), in.Status, in.Tracking)
+	o, err := h.S.SetStatus(r.Context(), principal(r), r.PathValue("id"), in.Status, in.Tracking, in.Parcel)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 

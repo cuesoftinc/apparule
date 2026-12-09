@@ -45,6 +45,7 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"retention":       s.Retention,
 		"reconcile":       s.Reconcile,
 		"payments":        s.Payments,
+		"shipping_poll":   s.Services.ShippingPoll,
 		"stories":         s.Stories,
 		"media":           s.Media,
 		"live_reaper":     s.Services.LiveReaper,

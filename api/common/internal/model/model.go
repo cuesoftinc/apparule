@@ -5,6 +5,7 @@ package model
 
 import (
 	"encoding/json"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"time"
 )
 
@@ -410,6 +411,7 @@ type Delivery struct {
 	Line2         *string `json:"line2,omitempty"`
 	City          string  `json:"city"`
 	State         string  `json:"state"`
+	PostalCode    string  `json:"postal_code,omitempty"`
 	Country       string  `json:"country"`
 }
 
@@ -448,6 +450,8 @@ type Payment struct {
 	Currency         string `json:"currency"`
 	AmountCents      int64  `json:"amount_cents"`
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
+	// ShippingCents is the part of AmountCents that paid shipping; the designer's fee and payout never touch it.
+	ShippingCents int64 `json:"shipping_cents"`
 }
 
 type Party struct {
@@ -489,7 +493,9 @@ type Order struct {
 	Snapshot      Snapshot     `json:"snapshot"`
 	Events        []OrderEvent `json:"events"`
 	Payment       *Payment     `json:"payment"`
-	CreatedAt     time.Time    `json:"created_at"`
+	// Shipping is set once a shipping quote was asked for (R48); the carrier is off when absent.
+	Shipping  *Shipment `json:"shipping,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
@@ -503,9 +509,11 @@ type Checkout struct {
 	Reference   string `json:"reference"`
 	AmountCents int64  `json:"amount_cents"`
 	Currency    string `json:"currency"`
-	Email       string `json:"email"`
-	PublicKey   string `json:"public_key"`
-	URL         string `json:"url,omitempty"`
+	// ShippingCents is the part of AmountCents that pays shipping.
+	ShippingCents int64  `json:"shipping_cents"`
+	Email         string `json:"email"`
+	PublicKey     string `json:"public_key"`
+	URL           string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {
@@ -600,4 +608,25 @@ type InstanceRequest struct {
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Shipment is an order's cross-border shipping view (R48): the quote the
+// shopper chose, the customs declaration, the label and the tracking timeline.
+type Shipment struct {
+	ShipFrom      shipping.Address `json:"ship_from"`
+	ShipTo        shipping.Address `json:"ship_to"`
+	Parcel        shipping.Parcel  `json:"parcel"`
+	Customs       []shipping.Item  `json:"customs"`
+	International bool             `json:"international"`
+	Currency      string           `json:"currency"`
+	Rates         []shipping.Rate  `json:"rates"`
+	Selected      *shipping.Rate   `json:"selected"`
+	// DutiesPayer is none, buyer_at_delivery or included; DutiesNote is the sentence the shopper reads before paying.
+	DutiesPayer    string           `json:"duties_payer"`
+	DutiesNote     string           `json:"duties_note"`
+	Carrier        *string          `json:"carrier"`
+	TrackingNumber *string          `json:"tracking_number"`
+	LabelURL       *string          `json:"label_url,omitempty"`
+	Status         string           `json:"status"`
+	Events         []shipping.Event `json:"events"`
 }

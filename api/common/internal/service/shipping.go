@@ -1,0 +1,414 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
+)
+
+// Cross-border shipping (R48): the shopper chooses a carrier rate before
+// paying, the designer's label is bought when the order ships, and tracking
+// moves the order to delivered, which releases the payout.
+
+func fieldsInvalid(code, message string, errs []shipping.FieldError) *Error {
+	return &Error{Status: http.StatusUnprocessableEntity, Code: code, Message: message, Details: map[string]any{"fields": errs}}
+}
+
+var errShippingOff = newErr(http.StatusNotFound, "shipping_unavailable", "Shipping quotes are not available yet")
+
+func addressOf(d model.Delivery) shipping.Address {
+	return shipping.Address{Name: d.RecipientName, Phone: d.Phone, Line1: d.Line1, Line2: d.Line2, City: d.City, State: d.State, PostalCode: d.PostalCode, Country: d.Country}
+}
+
+// ShipFrom is the designer's pickup address.
+func (s *Services) ShipFrom(ctx context.Context, p *Principal) (*shipping.Address, error) {
+	if p.DesignerID == nil {
+		return nil, ErrForbidden
+	}
+	var a *shipping.Address
+	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		a, err = repository.ShipFrom(ctx, tx, *p.DesignerID)
+		return err
+	})
+	return a, err
+}
+
+func (s *Services) SetShipFrom(ctx context.Context, p *Principal, a shipping.Address) (*shipping.Address, error) {
+	if p.DesignerID == nil {
+		return nil, ErrForbidden
+	}
+	a.Name, a.City, a.State, a.Line1, a.Country = strings.TrimSpace(a.Name), strings.TrimSpace(a.City), strings.TrimSpace(a.State), strings.TrimSpace(a.Line1), strings.ToUpper(strings.TrimSpace(a.Country))
+	if errs := shipping.Validate(a); len(errs) > 0 {
+		return nil, fieldsInvalid("address_invalid", "The ship-from address needs fixing", errs)
+	}
+	return &a, s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetShipFrom(ctx, tx, p.AccountID, a) })
+}
+
+// UpdateDelivery changes where an order ships until it is paid; a quote made
+// for the old address is dropped.
+func (s *Services) UpdateDelivery(ctx context.Context, p *Principal, id string, d model.Delivery) (*model.Order, error) {
+	d.Country = strings.ToUpper(strings.TrimSpace(d.Country))
+	if errs := shipping.Validate(addressOf(d)); len(errs) > 0 {
+		return nil, fieldsInvalid("address_invalid", "The delivery address needs fixing", errs)
+	}
+	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		if o.Status != "requested" && o.Status != "quoted" {
+			return conflict("invalid_transition", "The delivery address can't change after payment")
+		}
+		if o.Payment != nil && o.Payment.State == "pending" {
+			return conflict("payment_in_progress", "You have started paying this order, so the address can't change now")
+		}
+		if err := repository.UpdateDelivery(ctx, tx, o.ID, d); err != nil {
+			return err
+		}
+		return repository.ResetShipment(ctx, tx, o.ID)
+	})
+}
+
+// customerOrder reads an order the caller placed.
+func (s *Services) customerOrder(ctx context.Context, p *Principal, id string) (*repository.OrderRow, *model.Shipment, *shipping.Address, error) {
+	var row *repository.OrderRow
+	var sh *model.Shipment
+	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		if row.CustomerAccountID != p.AccountID {
+			return repository.ErrNotFound
+		}
+		sh, err = repository.GetShipment(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var from *shipping.Address
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		from, err = repository.ShipFromOfOrder(ctx, tx, id)
+		return err
+	})
+	return row, sh, from, err
+}
+
+// defaultCustoms is the declaration made from the order: one line, the look,
+// at the price the shopper pays the designer.
+func defaultCustoms(o *repository.OrderRow, garment, originCountry string) []shipping.Item {
+	title, _, _ := strings.Cut(o.Post.Caption, " — ")
+	if t := strings.TrimSpace(title); t != "" {
+		title = t
+	} else {
+		title = "Made to measure garment"
+	}
+	declared := int64(0)
+	if o.QuoteCents != nil {
+		declared = *o.QuoteCents
+	}
+	return []shipping.Item{{Description: title, HSCode: shipping.HSCode(garment, o.Fabric), OriginCountry: originCountry, Quantity: 1, DeclaredCents: declared}}
+}
+
+// ShippingQuotes asks the carrier for rates for a quoted order, in the
+// order's currency, and keeps them for the shopper to choose from.
+func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) (*model.Order, error) {
+	if s.Shipping == nil {
+		return nil, errShippingOff
+	}
+	o, existing, from, err := s.customerOrder(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if o.Status != "quoted" || o.QuoteCents == nil {
+		return nil, conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
+	}
+	if from == nil {
+		return nil, conflict("ship_from_missing", "The designer hasn't added a ship-from address yet")
+	}
+	if errs := shipping.Validate(*from); len(errs) > 0 {
+		return nil, fieldsInvalid("ship_from_invalid", "The designer's ship-from address needs fixing", errs)
+	}
+	to := addressOf(o.Delivery)
+	if errs := shipping.Validate(to); len(errs) > 0 {
+		return nil, fieldsInvalid("address_invalid", "Your delivery address needs fixing before shipping can be quoted", errs)
+	}
+	international := from.Country != to.Country
+	parcel := shipping.DefaultParcel(shipping.GuessGarment(o.Post.Caption))
+	var customs []shipping.Item
+	if existing != nil {
+		parcel = existing.Parcel
+		customs = existing.Customs
+	}
+	if international && len(customs) == 0 {
+		customs = defaultCustoms(o, parcel.GarmentType, from.Country)
+	}
+	if !international {
+		customs = []shipping.Item{}
+	}
+	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international})
+	if err != nil {
+		return nil, shippingFailure(ctx, "quote", err)
+	}
+	usable := rates[:0]
+	for _, r := range rates {
+		if r.Currency == o.Currency && r.AmountCents > 0 {
+			usable = append(usable, r)
+		}
+	}
+	if len(usable) == 0 {
+		return nil, shippingFailure(ctx, "quote", shipping.ErrNoRates)
+	}
+	sh := &model.Shipment{ShipFrom: *from, ShipTo: to, Parcel: parcel, Customs: customs, International: international, Currency: o.Currency, Rates: usable}
+	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		if o.Status != "quoted" {
+			return conflict("invalid_transition", "Shipping is quoted once the designer has priced the order")
+		}
+		if err := repository.QuoteShipment(ctx, tx, o.ID, sh); err != nil {
+			if errors.Is(err, repository.ErrConflict) {
+				return conflict("shipping_locked", "This order's label is already bought")
+			}
+			return err
+		}
+		return nil
+	})
+}
+
+func shippingFailure(ctx context.Context, step string, err error) *Error {
+	if errors.Is(err, shipping.ErrNoRates) {
+		return &Error{Status: http.StatusUnprocessableEntity, Code: "no_rates", Message: "No carrier ships this parcel on this route"}
+	}
+	slog.WarnContext(ctx, "carrier call failed", "step", "shipping."+step, "error", err)
+	return newErr(http.StatusBadGateway, "shipping_unavailable", "The carrier could not be reached; try again shortly")
+}
+
+// SelectShipping fixes the rate the shopper pays with their order.
+func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID string) (*model.Order, error) {
+	if s.Shipping == nil {
+		return nil, errShippingOff
+	}
+	return s.orderAction(ctx, p, id, "customer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		if o.Status != "quoted" {
+			return conflict("invalid_transition", "Shipping can be chosen while the order is quoted")
+		}
+		sh, err := repository.GetShipment(ctx, tx, o.ID)
+		if err != nil {
+			return err
+		}
+		if sh == nil {
+			return conflict("shipping_not_quoted", "Ask for shipping quotes first")
+		}
+		for _, r := range sh.Rates {
+			if r.ID != rateID {
+				continue
+			}
+			if !s.Now().Before(r.ExpiresAt) {
+				return conflict("shipping_expired", "That shipping price has expired; get new quotes")
+			}
+			return repository.SelectRate(ctx, tx, o.ID, r)
+		}
+		return invalid("Unknown shipping rate")
+	})
+}
+
+// SetShippingParcel lets the designer correct the parcel the estimate guessed.
+func (s *Services) SetShippingParcel(ctx context.Context, p *Principal, id string, parcel shipping.Parcel) (*model.Order, error) {
+	if errs := shipping.ValidateParcel(parcel); len(errs) > 0 {
+		return nil, fieldsInvalid("parcel_invalid", "The parcel needs fixing", errs)
+	}
+	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		return repository.SetParcel(ctx, tx, o.ID, parcel)
+	})
+}
+
+// SetShippingCustoms lets the designer confirm the HS code, description and
+// declared value of what ships.
+func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id string, items []shipping.Item) (*model.Order, error) {
+	items, errs := shipping.ValidateCustoms(items)
+	if len(errs) > 0 {
+		return nil, fieldsInvalid("customs_invalid", "The customs declaration needs fixing", errs)
+	}
+	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		sh, err := repository.GetShipment(ctx, tx, o.ID)
+		if err != nil {
+			return err
+		}
+		if sh == nil {
+			return conflict("shipping_not_quoted", "The shopper has not asked for shipping yet")
+		}
+		return repository.SetCustoms(ctx, tx, o.ID, items)
+	})
+}
+
+// shippedWithLabel buys the label for an order about to ship and returns the
+// tracking number; an order with no chosen rate ships as before.
+func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel *shipping.Parcel) (*shipping.Label, error) {
+	if s.Shipping == nil {
+		return nil, nil
+	}
+	var o *repository.OrderRow
+	var sh *model.Shipment
+	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		if o, err = repository.GetOrder(ctx, tx, id); err != nil {
+			return err
+		}
+		if o.DesignerAccountID != p.AccountID {
+			return repository.ErrNotFound
+		}
+		sh, err = repository.GetShipment(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if sh == nil || sh.Selected == nil {
+		return nil, nil
+	}
+	if !canTransition(o.Status, "shipped") {
+		return nil, invalidTransition(o.Status, "shipped")
+	}
+	if sh.TrackingNumber != nil { // a label bought on an earlier try
+		return &shipping.Label{Carrier: deref(sh.Carrier), TrackingNumber: *sh.TrackingNumber}, nil
+	}
+	if parcel != nil {
+		if errs := shipping.ValidateParcel(*parcel); len(errs) > 0 {
+			return nil, fieldsInvalid("parcel_invalid", "The parcel needs fixing", errs)
+		}
+		sh.Parcel = *parcel
+	}
+	label, err := s.Shipping.BuyLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: sh.ShipTo,
+		Parcel: sh.Parcel, Customs: sh.Customs, International: sh.International})
+	if err != nil {
+		return nil, shippingFailure(ctx, "label", err)
+	}
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		if parcel != nil {
+			if err := repository.SetParcel(ctx, tx, id, *parcel); err != nil {
+				return err
+			}
+		}
+		return repository.RecordLabel(ctx, tx, id, label)
+	})
+	return &label, err
+}
+
+// ApplyTracking stores carrier events for a tracking number and acts on them:
+// the shopper hears of each step, and a delivery moves a shipped order to
+// delivered, which releases the payout.
+func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []shipping.Event) error {
+	if len(events) == 0 {
+		return nil
+	}
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		id, err := repository.RequestByTracking(ctx, tx, tracking)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil // not ours
+		}
+		if err != nil {
+			return err
+		}
+		o, err := repository.LockOrder(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		status, changed, err := repository.AddShipmentEvents(ctx, tx, id, events)
+		if err != nil || !changed {
+			return err
+		}
+		text := trackingText(o.OrderNumber, status)
+		if text != "" {
+			if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, nil); err != nil {
+				return err
+			}
+			if status == shipping.StatusException || status == shipping.StatusReturned {
+				if err := s.partyNote(ctx, tx, o, o.DesignerAccountID, "status_change", text, nil); err != nil {
+					return err
+				}
+			}
+		}
+		if status == shipping.StatusDelivered && o.Status == "shipped" {
+			return s.deliver(ctx, tx, o, "system")
+		}
+		return nil
+	})
+}
+
+func trackingText(number, status string) string {
+	switch status {
+	case shipping.StatusInTransit:
+		return fmt.Sprintf("Order #%s is on its way", number)
+	case shipping.StatusOutForDelivery:
+		return fmt.Sprintf("Order #%s is out for delivery", number)
+	case shipping.StatusDelivered:
+		return fmt.Sprintf("Order #%s was delivered", number)
+	case shipping.StatusException:
+		return fmt.Sprintf("Order #%s has a delivery problem; the carrier is working on it", number)
+	case shipping.StatusReturned:
+		return fmt.Sprintf("Order #%s is on its way back to the designer", number)
+	}
+	return ""
+}
+
+// ReceiveShippingWebhook verifies a carrier webhook and applies its events.
+func (s *Services) ReceiveShippingWebhook(ctx context.Context, body []byte, signature string) error {
+	if s.Shipping == nil {
+		return ErrBadSignature
+	}
+	tracking, events, err := s.Shipping.ParseWebhook(body, signature)
+	if errors.Is(err, shipping.ErrBadSignature) {
+		return ErrBadSignature
+	}
+	if err != nil {
+		return invalid("Unreadable shipping event")
+	}
+	return s.ApplyTracking(ctx, tracking, events)
+}
+
+// ShippingPoll asks the carrier about shipments still travelling, the backstop
+// for a webhook that never came.
+func (s *Services) ShippingPoll(ctx context.Context) error {
+	if s.Shipping == nil {
+		return nil
+	}
+	var open []repository.TrackedShipment
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		open, err = repository.OpenShipments(ctx, tx, 50, 20*time.Minute)
+		return err
+	}); err != nil {
+		return err
+	}
+	var failed int
+	for _, t := range open {
+		events, err := s.Shipping.Track(ctx, t.Tracking)
+		if err == nil {
+			err = s.ApplyTracking(ctx, t.Tracking, events)
+		}
+		if err != nil {
+			failed++
+			slog.WarnContext(ctx, "tracking poll failed", "step", "shipping.poll", "request_id", t.RequestID, "error", err)
+		}
+		_ = s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.TouchShipment(ctx, tx, t.RequestID) })
+	}
+	slog.InfoContext(ctx, "shipping poll", "step", "shipping.poll", "open", len(open), "failed", failed)
+	return nil
+}
+
+// shipView attaches the order's shipment for the viewer: a shopper never gets
+// the label or the designer's street.
+func shipView(o *repository.OrderRow, sh *model.Shipment, viewer string) {
+	if sh == nil {
+		return
+	}
+	if viewer == o.CustomerAccountID {
+		sh.LabelURL = nil
+		sh.ShipFrom = shipping.Address{City: sh.ShipFrom.City, State: sh.ShipFrom.State, Country: sh.ShipFrom.Country}
+	}
+	sh.DutiesPayer, sh.DutiesNote = shipping.Duties(sh.International, sh.ShipTo.Country, sh.Selected != nil && sh.Selected.DutiesIncluded)
+	o.Shipping = sh
+}

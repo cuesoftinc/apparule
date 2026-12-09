@@ -15,6 +15,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
@@ -62,6 +63,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
 	}
+	services.Shipping = shipping.New(cfg.Shipping.Carrier, cfg.Shipping.WebhookSecret)
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
