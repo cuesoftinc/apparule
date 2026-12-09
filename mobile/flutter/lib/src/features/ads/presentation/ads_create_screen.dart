@@ -387,10 +387,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       context,
       anchor: anchor,
       title: 'Currency',
-      child: CurrencyPicker(
-        selected: _currency,
-        options: options,
-        onChanged: (c) => Navigator.of(context).pop(c),
+      child: Builder(
+        builder: (sheet) => CurrencyPicker(
+          selected: _currency,
+          options: options,
+          onChanged: (c) => Navigator.of(sheet).pop(c),
+        ),
       ),
     );
     if (picked == null || picked == _currency || !mounted) return;
@@ -478,16 +480,18 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final picked = await Sheet.show<String>(
       context,
       title: 'Button',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final (key, label) in _ctas)
-            MenuItem(
-              icon: AppIcons.check,
-              label: label,
-              onPressed: () => Navigator.of(context).pop(key),
-            ),
-        ],
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final (key, label) in _ctas)
+              MenuItem(
+                icon: AppIcons.check,
+                label: label,
+                onPressed: () => Navigator.of(sheet).pop(key),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) setState(() => _cta = picked);
@@ -515,16 +519,18 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final picked = await Sheet.show<String>(
       context,
       title: 'Location',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final country in countries)
-            MenuItem(
-              icon: AppIcons.mapPin,
-              label: country.name,
-              onPressed: () => Navigator.of(context).pop(country.code),
-            ),
-        ],
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final country in countries)
+              MenuItem(
+                icon: AppIcons.mapPin,
+                label: country.name,
+                onPressed: () => Navigator.of(sheet).pop(country.code),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) {
