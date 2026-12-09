@@ -48,7 +48,10 @@ export function RoomDialog({
   );
 }
 
-/** The card: 462 px wide and the screen minus 80 px tall; a phone fills the screen. */
+/**
+ * The card: 9:16, the screen minus 80 px tall (462 wide at 900 high) and
+ * never wider than the room left of the window; a phone fills the screen.
+ */
 export function RoomCard({
   children,
   className,
@@ -66,7 +69,7 @@ export function RoomCard({
         "relative isolate overflow-hidden",
         loading ? "bg-immersive" : "bg-immersive-card",
         "max-md:h-dvh max-md:w-full",
-        "md:h-[calc(100dvh-80px)] md:w-[462px] md:rounded-3xl",
+        "md:[--card-h:min(calc(100dvh-80px),calc((100vw-104px)*16/9))] md:h-[var(--card-h)] md:w-[calc(var(--card-h)*0.5625)] md:rounded-3xl",
         className,
       )}
     >
@@ -109,7 +112,7 @@ export function RoomMedia({
             alt=""
             fill
             priority
-            sizes="(max-width: 743px) 100vw, 462px"
+            sizes="(max-width: 743px) 100vw, 640px"
             className="object-cover"
           />
         ) : null}
