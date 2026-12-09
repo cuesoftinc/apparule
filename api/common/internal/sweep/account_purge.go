@@ -182,6 +182,7 @@ var KeptOrderColumns = map[string]string{
 	"status":              "how the order ended",
 	"budget_cents":        "an amount on the record",
 	"quote_cents":         "an amount on the record",
+	"refund_cents":        "an amount on the record",
 	"currency":            "an amount on the record",
 	"due_at":              "a date on the record",
 	"target_date":         "a date on the record",

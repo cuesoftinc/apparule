@@ -148,7 +148,8 @@ func (s *Services) CreateReview(ctx context.Context, p *Principal, orderID strin
 	}
 	if len(staged) > 0 {
 		var dsts []string
-		for _, m := range staged {
+		pending := staged // the second pass resets staged
+		for _, m := range pending {
 			dst := s.reviewPhotoPath(orderID, m.ID)
 			if err := s.Store.Copy(ctx, m.Key, dst); err != nil {
 				s.dropUnreferenced(ctx, dsts...)
@@ -161,7 +162,7 @@ func (s *Services) CreateReview(ctx context.Context, p *Principal, orderID strin
 			s.dropUnreferenced(ctx, dsts...)
 			return nil, err
 		}
-		for _, m := range staged {
+		for _, m := range pending {
 			_ = s.Store.Delete(ctx, m.Key)
 		}
 	}
