@@ -151,28 +151,29 @@ void main() {
     final centre = Offset(window.width / 2, window.height / 2);
 
     group('Create Menu at $name', () {
-      testWidgets('a buyer sees Story alone on a 320 card beside the rail's plus', (
-        tester,
-      ) async {
-        await _open(tester, window, '/');
-        await tester.tap(_railCreate);
-        await tester.pumpAndSettle();
-        expect(find.text('Story'), findsOneWidget);
-        expect(find.text('Look'), findsNothing);
-        expect(find.text('Shared for 24 hours'), findsOneWidget);
-        final card = tester.getRect(
-          find.descendant(
-            of: find.byType(MenuCard),
-            matching: find.byType(ClipRRect),
-          ),
-        );
-        expect(card.width, 320);
-        final plus = tester.getRect(_railCreate);
-        expect(card.left, greaterThanOrEqualTo(plus.right));
-        expect(card.left, lessThan(plus.right + 40));
-        expect(card.center.dy, closeTo(plus.center.dy, 2));
-        expect(find.byType(AppSideRail), findsOneWidget);
-      });
+      testWidgets(
+        'a buyer sees Story alone on a 320 card beside the rail plus',
+        (tester) async {
+          await _open(tester, window, '/');
+          await tester.tap(_railCreate);
+          await tester.pumpAndSettle();
+          expect(find.text('Story'), findsOneWidget);
+          expect(find.text('Look'), findsNothing);
+          expect(find.text('Shared for 24 hours'), findsOneWidget);
+          final card = tester.getRect(
+            find.descendant(
+              of: find.byType(MenuCard),
+              matching: find.byType(ClipRRect),
+            ),
+          );
+          expect(card.width, 320);
+          final plus = tester.getRect(_railCreate);
+          expect(card.left, greaterThanOrEqualTo(plus.right));
+          expect(card.left, lessThan(plus.right + 40));
+          expect(card.center.dy, closeTo(plus.center.dy, 2));
+          expect(find.byType(AppSideRail), findsOneWidget);
+        },
+      );
 
       testWidgets(
         'a designer sees Story, Look and Reel; a tap outside closes',

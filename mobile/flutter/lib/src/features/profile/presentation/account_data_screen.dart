@@ -85,6 +85,12 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
           exporting: _exporting,
           onExport: _export,
           onDelete: _armDelete,
+          onOpenPrivacy: () => openSettingsPage(
+            context,
+            ref,
+            SettingsPage.privacy,
+            const PrivacySettingsRoute(),
+          ),
         ),
         AsyncData() => Center(child: Text(l10n.profileSignedOut)),
         AsyncError() => Center(
@@ -112,12 +118,14 @@ class _AccountDataBody extends StatelessWidget {
     required this.exporting,
     required this.onExport,
     required this.onDelete,
+    required this.onOpenPrivacy,
   });
 
   final Profile profile;
   final bool exporting;
   final VoidCallback onExport;
   final VoidCallback onDelete;
+  final VoidCallback onOpenPrivacy;
 
   @override
   Widget build(BuildContext context) {
@@ -170,12 +178,7 @@ class _AccountDataBody extends StatelessWidget {
           icon: AppIcons.shieldCheck,
           title: l10n.settingsPrivacyRow,
           detail: l10n.settingsPrivacyRowMeta,
-          onPressed: () => openSettingsPage(
-            context,
-            ref,
-            SettingsPage.privacy,
-            const PrivacySettingsRoute(),
-          ),
+          onPressed: onOpenPrivacy,
         ),
         AppSectionHead(l10n.accountDataDeleteSection),
         AppFlatRow(

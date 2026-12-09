@@ -2,8 +2,10 @@ import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tablet_type_step.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/fit_ratio.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
 
 const List<Size> _portrait = <Size>[

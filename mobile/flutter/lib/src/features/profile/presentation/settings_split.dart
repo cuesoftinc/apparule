@@ -172,7 +172,9 @@ void openSettingsPage(
     ref.read(selectedSettingsPageProvider.notifier).select(page);
     return;
   }
-  unawaited(
-    replace ? route.pushReplacement<void>(context) : route.push<void>(context),
-  );
+  if (replace) {
+    route.pushReplacement(context);
+  } else {
+    unawaited(route.push<void>(context));
+  }
 }

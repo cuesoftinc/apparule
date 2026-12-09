@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';

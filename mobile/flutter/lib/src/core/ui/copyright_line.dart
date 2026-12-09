@@ -1,4 +1,4 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
