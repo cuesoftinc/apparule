@@ -5,6 +5,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'request_view_model.g.dart';
@@ -16,6 +17,8 @@ typedef RequestContext = ({
   Post post,
   List<MeasurementSession> sessions,
   DeliveryAddress? lastDelivery,
+  String fabric,
+  String colour,
 });
 
 /// C5's ViewModel — the one place three repositories meet (ViewModels
@@ -33,7 +36,33 @@ class RequestViewModel extends _$RequestViewModel {
     final lastDelivery = await ref
         .watch(orderRepositoryProvider)
         .lastDeliveryAddress();
-    return (post: post, sessions: sessions, lastDelivery: lastDelivery);
+    // The fabric and colour the shopper chose in Try On, else the look's first.
+    var fabric = '';
+    var colour = '';
+    try {
+      final look = await ref.watch(tryOnRepositoryProvider).look(postId);
+      fabric =
+          look.fabrics
+              .where((f) => f.id == look.initialFabricId)
+              .firstOrNull
+              ?.name ??
+          '';
+      colour =
+          look.colours
+              .where((c) => c.id == look.initialColourId)
+              .firstOrNull
+              ?.name ??
+          '';
+    } on Object {
+      // A look with no options takes none.
+    }
+    return (
+      post: post,
+      sessions: sessions,
+      lastDelivery: lastDelivery,
+      fabric: fabric,
+      colour: colour,
+    );
   }
 
   /// Submits the request; returns the created order (status `requested`,
@@ -77,6 +106,8 @@ class RequestViewModel extends _$RequestViewModel {
           ),
           delivery: delivery,
           sessionId: session.id,
+          fabric: context.fabric,
+          colour: context.colour,
           notes: notes,
           budgetCents: budgetCents,
           targetDate: targetDate,

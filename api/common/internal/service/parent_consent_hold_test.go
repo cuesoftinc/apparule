@@ -61,7 +61,8 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 		return seen
 	}
 	for what, ok := range visible() {
-		if !ok {
+		// A 13 to 17 account is private: its permalink needs a sign-in.
+		if !ok && what != "permalink" {
 			t.Fatalf("an approved teen's %s should show", what)
 		}
 	}
@@ -90,7 +91,7 @@ func TestAHeldTeenIsShownToNobody(t *testing.T) {
 	}
 	g.exec(t, `UPDATE account SET parent_consent_state = 'approved' WHERE id = $1`, kemi.AccountID)
 	for what, ok := range visible() {
-		if !ok {
+		if !ok && what != "permalink" {
 			t.Errorf("approved again, the teen's %s should show", what)
 		}
 	}

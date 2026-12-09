@@ -159,6 +159,8 @@ class OrderRepositoryApi implements OrderRepository {
     required OrderSnapshot snapshot,
     required DeliveryAddress delivery,
     String? sessionId,
+    String fabric = '',
+    String colour = '',
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
@@ -182,6 +184,8 @@ class OrderRepositoryApi implements OrderRepository {
         data: <String, Object?>{
           'session_id': sessionId,
           'notes': notes,
+          'fabric': fabric,
+          'colour': colour,
           'budget_cents': budgetCents,
           'target_date': targetDate == null ? null : _day(targetDate),
           'delivery': <String, Object?>{
