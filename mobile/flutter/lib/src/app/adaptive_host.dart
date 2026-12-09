@@ -128,12 +128,18 @@ class _RailHost extends ConsumerWidget {
       onMedia: spec.immersive,
       onSelect: (item) {
         final path = item.path;
+        if (path != null) router.go(path);
+      },
+      onSelectAnchored: (item, anchor) {
+        final path = item.path;
         if (path != null) {
           router.go(path);
           return;
         }
         final navigator = router.routerDelegate.navigatorKey.currentContext;
-        if (navigator != null) unawaited(showCreateMenu(navigator));
+        if (navigator != null) {
+          unawaited(showCreateMenu(navigator, anchor: anchor));
+        }
       },
     );
     final Widget themed = spec.immersive

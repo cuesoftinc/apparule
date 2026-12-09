@@ -23,8 +23,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Create Menu (Figma 539:51463): Story for everyone, Look and Reel for a
 /// designer. On medium and expanded windows it is the 320 wide card of the
-/// iPad frames, centred over a clear scrim, and the plus opens it.
-Future<void> showCreateMenu(BuildContext context) {
+/// iPad frames, standing beside the rail's plus ([anchor]) with the page
+/// undimmed, as on the web.
+Future<void> showCreateMenu(BuildContext context, {BuildContext? anchor}) {
   final card = !context.windowClass.isCompact;
   Widget rows(BuildContext sheet, WidgetRef ref) {
     final viewer = ref.watch(signedInViewerProvider).value;
@@ -53,8 +54,7 @@ Future<void> showCreateMenu(BuildContext context) {
           MenuItem(
             icon: AppIcons.camera,
             label: 'Story',
-            detail: card ? null : 'Shared for 24 hours',
-            dense: card,
+            detail: 'Shared for 24 hours',
             onPressed: () => go(const StoryCreatorRoute()),
           ),
         if (designer) ...<Widget>[
@@ -62,24 +62,21 @@ Future<void> showCreateMenu(BuildContext context) {
             MenuItem(
               icon: AppIcons.tryOn,
               label: 'Look',
-              detail: card ? null : 'Post a look for sale',
-              dense: card,
+              detail: 'Post a look for sale',
               onPressed: () => go(const ComposerRoute()),
             ),
           if (reels)
             MenuItem(
               icon: AppIcons.reels,
               label: 'Reel',
-              detail: card ? null : 'Up to 20 seconds',
-              dense: card,
+              detail: 'Up to 20 seconds',
               onPressed: () => go(const ReelRecordRoute()),
             ),
           if (live)
             MenuItem(
               icon: AppIcons.radio,
               label: 'Go Live',
-              detail: card ? null : 'Broadcast to your followers',
-              dense: card,
+              detail: 'Broadcast to your followers',
               onPressed: () => go(const GoLiveRoute()),
             ),
         ],
@@ -95,10 +92,10 @@ Future<void> showCreateMenu(BuildContext context) {
   }
 
   if (card) {
-    return showMenuCard<void>(
-      context,
-      child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
-    );
+    final menu = Consumer(builder: (sheet, ref, _) => rows(sheet, ref));
+    return anchor == null
+        ? showMenuCard<void>(context, child: menu)
+        : showMenuBeside<void>(context, anchor: anchor, child: menu);
   }
   return Sheet.show<void>(
     context,

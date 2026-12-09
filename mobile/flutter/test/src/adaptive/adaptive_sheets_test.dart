@@ -151,7 +151,7 @@ void main() {
     final centre = Offset(window.width / 2, window.height / 2);
 
     group('Create Menu at $name', () {
-      testWidgets('a buyer sees Story alone on a 320 card, centred', (
+      testWidgets('a buyer sees Story alone on a 320 card beside the rail's plus', (
         tester,
       ) async {
         await _open(tester, window, '/');
@@ -159,7 +159,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Story'), findsOneWidget);
         expect(find.text('Look'), findsNothing);
-        expect(find.text('Shared for 24 hours'), findsNothing);
+        expect(find.text('Shared for 24 hours'), findsOneWidget);
         final card = tester.getRect(
           find.descendant(
             of: find.byType(MenuCard),
@@ -167,8 +167,10 @@ void main() {
           ),
         );
         expect(card.width, 320);
-        expect(card.center.dx, closeTo(centre.dx, 2));
-        expect(card.center.dy, closeTo(centre.dy, 2));
+        final plus = tester.getRect(_railCreate);
+        expect(card.left, greaterThanOrEqualTo(plus.right));
+        expect(card.left, lessThan(plus.right + 40));
+        expect(card.center.dy, closeTo(plus.center.dy, 2));
         expect(find.byType(AppSideRail), findsOneWidget);
       });
 
