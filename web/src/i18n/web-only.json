@@ -4650,14 +4650,14 @@
   "webKitImageFailed": {
     "en": "Couldn’t add the image — try again.",
     "fr": "Impossible d’ajouter l’image — réessayez.",
-    "pt": "Não foi possível adicionar a imagem — tente novamente.",
+    "pt": "Não foi possível adicionar a imagem — tenta novamente.",
     "sw": "Imeshindwa kuongeza picha — jaribu tena.",
     "ar": "تعذّرت إضافة الصورة — حاول مرة أخرى."
   },
   "webPassDecisionFailed": {
     "en": "Couldn’t answer the request — try again.",
     "fr": "Impossible de répondre à la demande — réessayez.",
-    "pt": "Não foi possível responder ao pedido — tente novamente.",
+    "pt": "Não foi possível responder ao pedido — tenta novamente.",
     "sw": "Imeshindwa kujibu ombi — jaribu tena.",
     "ar": "تعذّر الرد على الطلب — حاول مرة أخرى."
   },
@@ -4671,7 +4671,7 @@
   "webReplayUnsupported": {
     "en": "This browser can’t play replays yet. Open it in Safari or the app.",
     "fr": "Ce navigateur ne peut pas encore lire les replays. Ouvrez-le dans Safari ou l’application.",
-    "pt": "Este navegador ainda não reproduz repetições. Abra no Safari ou na aplicação.",
+    "pt": "Este navegador ainda não reproduz repetições. Abre no Safari ou na aplicação.",
     "sw": "Kivinjari hiki bado hakiwezi kucheza marudio. Fungua kwenye Safari au programu.",
     "ar": "لا يستطيع هذا المتصفح تشغيل الإعادات بعد. افتحها في Safari أو في التطبيق."
   }
