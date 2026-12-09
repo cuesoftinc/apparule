@@ -532,7 +532,7 @@ test.describe("Landing — pictures and performance budget", () => {
     const { tags, poster, preloads } = await page.evaluate(() => ({
       tags: [
         ...document.querySelectorAll<HTMLImageElement>(
-          ".landing img[src^='/landing/']:not([src*='fashion-weeks'])",
+          ".landing img[src^='/landing/']",
         ),
       ].map((img) => ({
         src: img.getAttribute("src")!,
