@@ -173,7 +173,16 @@ def _frame(v: np.ndarray, floor: float) -> np.ndarray:
     return (v - np.array([0.0, floor, 0.0])) / 100.0
 
 
-def write_glb(path: Path, garment_v: np.ndarray, garment_f: np.ndarray, body_v: np.ndarray | None, body_f: np.ndarray | None, base_colour: str, meta: dict | None = None) -> dict:
+def write_glb(
+    path: Path,
+    garment_v: np.ndarray,
+    garment_f: np.ndarray,
+    body_v: np.ndarray | None,
+    body_f: np.ndarray | None,
+    base_colour: str,
+    meta: dict | None = None,
+    fabric: str = "plain-cotton",
+) -> dict:
     """Garment (material named "garment") and optionally a body, y up, metres, floor at 0, facing +z."""
     floor = float((body_v if body_v is not None else garment_v)[:, 1].min())
     b = _Builder()
