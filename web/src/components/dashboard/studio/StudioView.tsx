@@ -21,7 +21,9 @@ import { AppPage, PageBody, PageHeader } from "../page-scaffold";
 
 function Section({ title }: { title: string }) {
   return (
-    <h2 className="px-4 py-3 text-body-strong text-text md:px-0">{title}</h2>
+    <h2 className="px-4 py-3 text-body font-semibold text-text md:px-0">
+      {title}
+    </h2>
   );
 }
 

@@ -21,6 +21,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "live",
   "llms.txt",
   "manifest.webmanifest",
+  "measure",
   "messages",
   "notifications",
   "orders",
@@ -31,6 +32,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "settings",
   "signin",
   "sitemap.xml",
+  "studio",
   "support",
   "vault",
 ];
