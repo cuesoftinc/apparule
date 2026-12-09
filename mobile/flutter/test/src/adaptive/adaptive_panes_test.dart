@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show sheetCardWidth;
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -10,6 +11,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/messages_split.dart';
 import 'package:apparule/src/features/profile/presentation/account_data_screen.dart';
@@ -211,7 +213,13 @@ void main() {
               grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
           expect(
             delegate.crossAxisCount,
-            phone ? 3 : AdaptiveMetrics.gridColumns(WindowClass.of(size.size)),
+            photoGridColumns(
+              size.size.width -
+                  (phone
+                      ? 0
+                      : _railRight(tester) +
+                            2 * AdaptiveMetrics.pageMargin(size.size.width)),
+            ),
           );
         });
 
@@ -230,30 +238,43 @@ void main() {
           expect(back, findsOneWidget);
           if (expanded) {
             expect(
-              find.descendant(
-                of: find.byType(YourBodyScreen),
-                matching: back,
-              ),
+              find.descendant(of: find.byType(YourBodyScreen), matching: back),
               findsOneWidget,
             );
           }
         });
 
-        testWidgets('home: rows of cards across the page', (tester) async {
+        testWidgets('home: one feed column at the web card width', (
+          tester,
+        ) async {
           await _open(tester, size.size, '/', scale: scale);
-          final post = find.byType(FeedPost);
-          expect(post, findsWidgets);
-          final width = tester.getSize(post.first).width;
+          final posts = find.byType(FeedPost);
+          expect(posts, findsWidgets);
+          final width = tester.getSize(posts.first).width;
           if (phone) {
             expect(width, closeTo(size.size.width, 1));
             return;
           }
-          final margin = AdaptiveMetrics.pageMargin(size.size.width);
-          final content = size.size.width - _railRight(tester) - 2 * margin;
-          final columns = FeedPageLayout.feedColumns(content);
-          final card =
-              (content - (columns - 1) * FeedPageLayout.cardGap) / columns;
-          expect(width, closeTo(card, 1));
+          final region = size.size.width - _railRight(tester);
+          final columns = FeedPageLayout.homeColumns(
+            windowWidth: size.size.width,
+            region: region,
+          );
+          expect(width, closeTo(columns.feed, 1));
+          // One column: every card in view starts at the same x.
+          final lefts = <double>{
+            for (final card in posts.evaluate())
+              tester.getTopLeft(find.byWidget(card.widget)).dx.roundToDouble(),
+          };
+          expect(lefts, hasLength(1));
+          expect(lefts.single, closeTo(_railRight(tester) + columns.left, 1));
+          // The side column stands beside the feed from 1024 only.
+          expect(
+            find.byType(HomeSideColumn),
+            size.size.width >= FeedPageLayout.sideFrom
+                ? findsOneWidget
+                : findsNothing,
+          );
         });
       });
     }

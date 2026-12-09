@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
@@ -12,7 +13,6 @@ import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
-import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -29,10 +29,9 @@ import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -289,72 +288,83 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16 + inset,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16 + inset,
-                AppSpaceTokens.s4,
-              ),
-              child: SearchField(
-                controller: _search,
-                focusNode: _searchFocus,
-                hint: l10n.discoverSearchHint,
-                filterLabel: l10n.discoverFilterLabel,
-                clearLabel: l10n.exploreClearSearch,
-                onChanged: _onSearchChanged,
-                onSubmitted: _submit,
-                onFilter: _openFilters,
+            _ReadableWidth(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16 + inset,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16 + inset,
+                  AppSpaceTokens.s4,
+                ),
+                child: SearchField(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  hint: l10n.discoverSearchHint,
+                  filterLabel: l10n.discoverFilterLabel,
+                  clearLabel: l10n.exploreClearSearch,
+                  onChanged: _onSearchChanged,
+                  onSubmitted: _submit,
+                  onFilter: _openFilters,
+                ),
               ),
             ),
             if (showRecent)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16 + inset,
-                  AppSpaceTokens.s4,
-                  AppSpaceTokens.s16 + inset,
-                  0,
-                ),
-                child: Semantics(
-                  container: true,
-                  label: l10n.exploreRecentSearches,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.bgSurface,
-                      border: Border.all(color: colors.lineHairline),
-                      borderRadius: BorderRadius.circular(context.appRadii.md),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (final term in _recent)
-                          AppTapArea(
-                            onPressed: () => _submitRecent(term),
-                            radius: BorderRadius.circular(context.appRadii.md),
-                            semanticLabel: term,
-                            builder: (context, state) => Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpaceTokens.s12,
-                                vertical: AppSpaceTokens.s10,
+              _ReadableWidth(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16 + inset,
+                    AppSpaceTokens.s4,
+                    AppSpaceTokens.s16 + inset,
+                    0,
+                  ),
+                  child: Semantics(
+                    container: true,
+                    label: l10n.exploreRecentSearches,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.bgSurface,
+                        border: Border.all(color: colors.lineHairline),
+                        borderRadius: BorderRadius.circular(
+                          context.appRadii.md,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final term in _recent)
+                            AppTapArea(
+                              onPressed: () => _submitRecent(term),
+                              radius: BorderRadius.circular(
+                                context.appRadii.md,
                               ),
-                              child: Text(
-                                term,
-                                style: type.body.copyWith(
-                                  color: colors.textPrimary,
+                              semanticLabel: term,
+                              builder: (context, state) => Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpaceTokens.s12,
+                                  vertical: AppSpaceTokens.s10,
+                                ),
+                                child: Text(
+                                  term,
+                                  style: type.body.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             if (!(framed && failed))
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: inset,
-                  vertical: AppSpaceTokens.s8,
+                // Under the page's right margin, not past it to the window.
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  AppSpaceTokens.s8,
+                  _gridSide(context),
+                  AppSpaceTokens.s8,
                 ),
                 child: ChipRow.filter(
                   labels: labels,
@@ -376,6 +386,29 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 }
 
+/// [child] at the readable width (560) from the page's left edge on a
+/// medium or expanded window, so a phone control is never a 1000 pt pill; a
+/// phone fills its width.
+class _ReadableWidth extends StatelessWidget {
+  const _ReadableWidth({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: context.windowClass.isCompact
+            ? double.infinity
+            : AdaptiveMetrics.readableWidth +
+                  2 * FeedPageLayout.margin(context),
+      ),
+      child: child,
+    ),
+  );
+}
+
 /// How far the iPad error frames sit above the middle of the area under the
 /// search field (the Figma Error State is 48 higher than centred).
 const double _errorLift = 48;
@@ -391,12 +424,20 @@ double _pageInset(BuildContext context) =>
 double _gridSide(BuildContext context) =>
     context.windowClass.isCompact ? 0 : FeedPageLayout.margin(context);
 
-/// The photo grid's columns on the one tile and gap (C86): the phone's
-/// three, or [AdaptiveMetrics.gridColumns] on a medium or expanded window
-/// (four in the Figma iPad Discover landscape frame).
-int _columnsOf(BuildContext context) => context.windowClass.isCompact
-    ? 3
-    : AdaptiveMetrics.gridColumns(context.windowClass);
+/// The side inset of a stream (C121) on this page: the stream column
+/// centred at the page margins on a medium or expanded window, the phone's
+/// own inset on a phone.
+double _streamSide(BuildContext context) => context.windowClass.isCompact
+    ? _pageInset(context)
+    : FeedPageLayout.streamSide(
+        MediaQuery.sizeOf(context).width,
+        margin: FeedPageLayout.margin(context),
+      );
+
+/// The photo grid's columns on the one tile and gap (C86): as many tiles of
+/// about 150 as the grid's width holds, three on a phone at least.
+int _columnsOf(BuildContext context) =>
+    photoGridColumns(MediaQuery.sizeOf(context).width - 2 * _gridSide(context));
 
 class _Centered extends StatelessWidget {
   const _Centered({required this.child, this.lift = 0});
@@ -413,8 +454,9 @@ class _Centered extends StatelessWidget {
   );
 }
 
-/// The Figma `Loading Content`: three rail skeletons over two rows of the
-/// picture grid's skeleton tiles.
+/// The Figma `Loading Content`: the loaded page's shape, the Runways head
+/// and rail, the Looks head and the picture grid's skeleton tiles down to
+/// the window's bottom edge.
 class _DiscoverSkeleton extends StatelessWidget {
   const _DiscoverSkeleton();
 
@@ -422,44 +464,78 @@ class _DiscoverSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final columns = _columnsOf(context);
     final inset = _pageInset(context);
+    final side = _gridSide(context);
+    final width = MediaQuery.sizeOf(context).width - 2 * side;
+    final tile = (width - (columns - 1) * photoGridGap) / columns;
+    final rowHeight = tile / photoGridTileAspect + photoGridGap;
+    // The loaded page above the grid: head, rail, head.
+    const above = 2 * 48.0 + 260 + AppSpaceTokens.s8 + AppSpaceTokens.s12;
+    final room = MediaQuery.sizeOf(context).height - above;
+    final rows = math.max(2, (room / rowHeight).ceil());
+    Widget head() => SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16 + inset,
+          0,
+          AppSpaceTokens.s16 + inset,
+          0,
+        ),
+        child: const SizedBox(
+          height: 48,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(width: 120, child: Skeleton()),
+          ),
+        ),
+      ),
+    );
     return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
+        head(),
         SliverPadding(
           padding: const EdgeInsets.only(
             top: AppSpaceTokens.s8,
             bottom: AppSpaceTokens.s12,
           ),
           sliver: SliverToBoxAdapter(
-            child: SizedBox(
-              height: 260,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16 + inset,
-                ),
-                children: <Widget>[
-                  for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                      child: Skeleton.block(
-                        width: 170,
-                        height: 260,
-                        radius: context.appRadii.lg,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: SizedBox(
+                height: 260,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.windowClass.isCompact
+                        ? AppSpaceTokens.s16
+                        : 0,
+                  ),
+                  children: <Widget>[
+                    for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: AppSpaceTokens.s8,
+                        ),
+                        child: Skeleton.block(
+                          width: 170,
+                          height: 260,
+                          radius: context.appRadii.lg,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
         ),
+        head(),
         _gridSides(
           context,
           SliverGrid(
-            gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+            gridDelegate: photoGridDelegate(columns: columns),
             delegate: SliverChildBuilderDelegate(
-              childCount: 2 * columns,
+              childCount: rows * columns,
               (context, index) => const Skeleton(kind: SkeletonKind.tile),
             ),
           ),
@@ -525,19 +601,24 @@ class _Results extends ConsumerWidget {
       ),
     );
 
-    SliverToBoxAdapter head(String title, {bool action = false}) =>
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
-            child: AppSectionHead(
-              title,
-              actionLabel: action ? l10n.discoverSeeAll : null,
-              onAction: action
-                  ? () => unawaited(const RunwaysRoute().push<void>(context))
-                  : null,
-            ),
-          ),
-        );
+    SliverToBoxAdapter head(
+      String title, {
+      bool action = false,
+      bool stream = false,
+    }) => SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: stream ? _streamSide(context) : _pageInset(context),
+        ),
+        child: AppSectionHead(
+          title,
+          actionLabel: action ? l10n.discoverSeeAll : null,
+          onAction: action
+              ? () => unawaited(const RunwaysRoute().push<void>(context))
+              : null,
+        ),
+      ),
+    );
 
     if (!searching) {
       if (posts.isEmpty) return empty();
@@ -561,7 +642,7 @@ class _Results extends ConsumerWidget {
         if (posts.isEmpty && designers.isEmpty) return empty();
         return scroll(<Widget>[
           if (designers.isNotEmpty) ...<Widget>[
-            head(l10n.discoverDesignersTitle),
+            head(l10n.discoverDesignersTitle, stream: true),
             _designerList(context, designers.take(3).toList()),
           ],
           if (posts.isNotEmpty) ...<Widget>[
@@ -578,7 +659,7 @@ class _Results extends ConsumerWidget {
       case _Scope.designers:
         if (designers.isEmpty) return empty();
         return scroll(<Widget>[
-          head(l10n.discoverDesignersTitle),
+          head(l10n.discoverDesignersTitle, stream: true),
           _designerList(context, designers),
         ]);
       case _Scope.reels:
@@ -628,15 +709,21 @@ class _Results extends ConsumerWidget {
         if (cards.isEmpty) return empty();
         return scroll(<Widget>[
           head(l10n.discoverLiveTitle),
+          // Live results are a stream: one column of banner tiles (C121).
           SliverPadding(
             padding: EdgeInsets.symmetric(
-              horizontal: AppSpaceTokens.s16 + _pageInset(context),
+              horizontal: AppSpaceTokens.s16 + _streamSide(context),
             ),
-            sliver: SliverToBoxAdapter(
-              child: Wrap(
-                spacing: AppSpaceTokens.s8,
-                runSpacing: AppSpaceTokens.s8,
-                children: <Widget>[for (final c in cards) _RunwayTile(card: c)],
+            sliver: SliverList.separated(
+              itemCount: cards.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: AppSpaceTokens.s8),
+              itemBuilder: (context, i) => LayoutBuilder(
+                builder: (context, box) => _RunwayTile(
+                  card: cards[i],
+                  width: box.maxWidth,
+                  height: (box.maxWidth * 0.5).roundToDouble(),
+                ),
               ),
             ),
           ),
@@ -655,50 +742,20 @@ class _Results extends ConsumerWidget {
     ),
   );
 
-  /// The designers found: a list on a phone; on a medium or expanded window
-  /// as many columns as the page takes at [_designerMinWidth], so each
-  /// Follow stays beside its name.
+  /// The designers found: one column (C121), the stream column centred on a
+  /// medium or expanded window, so each Follow stays beside its name.
   Widget _designerList(BuildContext context, List<DesignerSummary> designers) {
-    if (context.windowClass.isCompact) {
-      return SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            childCount: designers.length,
-            (context, index) => _DesignerRow(designer: designers[index]),
-          ),
-        ),
-      );
-    }
-    final inset = _pageInset(context);
-    final content = MediaQuery.sizeOf(context).width - 2 * inset;
-    // Larger text needs wider rows: the narrowest grows with it.
-    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
-    final columns =
-        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
-            .floor()
-            .clamp(1, 4);
-    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
-        .floorToDouble();
+    final side = _streamSide(context);
     return SliverPadding(
-      padding: EdgeInsets.symmetric(horizontal: inset),
-      sliver: SliverToBoxAdapter(
-        child: Wrap(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            for (final designer in designers)
-              SizedBox(
-                width: cell,
-                child: _DesignerRow(designer: designer),
-              ),
-          ],
+      padding: EdgeInsets.symmetric(horizontal: side),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          childCount: designers.length,
+          (context, index) => DesignerRow(designer: designers[index]),
         ),
       ),
     );
   }
-
-  /// The narrowest a designer result gets on a medium or expanded window.
-  static const double _designerMinWidth = 280;
 }
 
 /// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.
@@ -709,25 +766,33 @@ class _Rail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 260,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16 + _pageInset(context),
+    // The tiles clip at the page's margins, as the grid's edges end, never
+    // run on to the window's edge.
+    final side = _gridSide(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      child: SizedBox(
+        height: 260,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(
+            horizontal: context.windowClass.isCompact ? AppSpaceTokens.s16 : 0,
+          ),
+          itemCount: cards.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
+          itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
         ),
-        itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
-        itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
       ),
     );
   }
 }
 
 class _RunwayTile extends StatelessWidget {
-  const _RunwayTile({required this.card});
+  const _RunwayTile({required this.card, this.width = 170, this.height = 260});
 
   final RunwayCard card;
+  final double width;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -742,6 +807,8 @@ class _RunwayTile extends StatelessWidget {
       hostImage: seedMediaImageOrNull(card.hostAvatarAsset),
       image: seedMediaImageOrNull(card.posterAsset),
       meta: card.meta,
+      width: width,
+      height: height,
       onPressed: () => unawaited(
         (card.isEvent
                 ? EventRoute(id: card.id)
@@ -750,59 +817,6 @@ class _RunwayTile extends StatelessWidget {
                 : LiveViewerRoute(id: card.id))
             .push<void>(context),
       ),
-    );
-  }
-}
-
-class _DesignerRow extends ConsumerWidget {
-  const _DesignerRow({required this.designer});
-
-  final DesignerSummary designer;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The row body opens the profile; the chip carries the MI-7 morph,
-    // optimistic through FollowGraphController's overlay (D02/D19) with
-    // unfollow armed behind the confirm sheet.
-    final l10n = context.l10n;
-    final follows =
-        ref.watch(followGraphControllerProvider)[designer.username] ??
-        designer.viewerFollows;
-    final image = seedMediaImageOrNull(designer.avatarUrl);
-    return PersonRow(
-      name: designer.displayName,
-      meta: designer.locality,
-      image: image,
-      verified: designer.verified,
-      following: follows,
-      followLabel: l10n.exploreFollow,
-      followingLabel: l10n.exploreFollowing,
-      onPressed: () =>
-          PublicProfileRoute(username: designer.username).push<void>(context),
-      onFollowTap: () async {
-        if (!follows) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: true),
-          );
-          return;
-        }
-        final confirmed = await showUnfollowConfirmSheet(
-          context,
-          username: designer.username,
-          image: image,
-        );
-        if (confirmed && context.mounted) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: false),
-          );
-        }
-      },
     );
   }
 }
