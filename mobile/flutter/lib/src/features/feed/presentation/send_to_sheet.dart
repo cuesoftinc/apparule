@@ -49,7 +49,10 @@ class ShareTarget {
   /// The designer: pinned first and listed once; null when it cannot be
   /// read, which pins no one.
   final MessagePerson? designer;
-  final ReportSubjectKind reportKind;
+
+  /// What Report Post reports; null offers no report (a reel reports from
+  /// its own menu).
+  final ReportSubjectKind? reportKind;
 
   /// True when the chat message is a Shared Look card; false sends the link.
   final bool sendsCard;
@@ -93,7 +96,7 @@ Future<bool> showSendToSheet(
     case _Outside.report:
       return showReportSheet(
         context,
-        ReportSubject(target.reportKind, target.id),
+        ReportSubject(target.reportKind ?? ReportSubjectKind.post, target.id),
         blockUsername: designer?.username,
         blockName: designer?.displayName,
       );
@@ -456,7 +459,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
           label: l10n.shareLinkWithMeasurements,
           onPressed: () => pick(_Outside.measurements),
         ),
-        if (!widget.own)
+        if (!widget.own && widget.target.reportKind != null)
           MenuItem(
             dense: true,
             icon: AppIcons.flag,
