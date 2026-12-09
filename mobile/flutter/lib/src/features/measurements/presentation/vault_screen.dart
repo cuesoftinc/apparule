@@ -27,7 +27,9 @@ import 'package:apparule/src/features/measurements/data/capture_draft_store.dart
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
+import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
@@ -419,6 +421,7 @@ class _VaultBody extends ConsumerWidget {
     }
 
     final now = ref.watch(clockProvider)();
+    final profileTemplate = ref.watch(manualTemplateProvider).value;
     final metrics = _metrics(sessions);
     final newest = sessions.first;
     final days = now.difference(newest.createdAt).inDays;
@@ -515,42 +518,59 @@ class _VaultBody extends ConsumerWidget {
           ),
         ],
       ),
-      actions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
-            // An iPad window: one line at the end, each at its designed size.
-            children: youActions(context, <Widget>[
-              Button(
-                label: l10n.vaultRetake,
-                expand: true,
-                onPressed: () =>
-                    unawaited(_showCaptureOptionsSheet(context, ref)),
-              ),
-              // A-11: share the latest values; a deliberate tap, nothing shares
-              // body data by default.
-              Button(
-                label: l10n.vaultShare,
-                kind: ButtonKind.secondary,
-                expand: true,
-                onPressed: () => unawaited(
-                  _shareMeasurements(
-                    context,
-                    ref,
-                    newest: newest,
-                    latestValues: <Measurement>[
-                      for (final m in metrics) m.latest,
-                    ],
+      actionsBuilder: (unit) {
+        final latestValues = <Measurement>[for (final m in metrics) m.latest];
+        final swavesText = swavesPasteText(
+          latestValues,
+          unit: unit,
+          template: profileTemplate,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              // An iPad window: one line at the end, each at its designed size.
+              children: youActions(context, <Widget>[
+                Button(
+                  label: l10n.vaultRetake,
+                  expand: true,
+                  onPressed: () =>
+                      unawaited(_showCaptureOptionsSheet(context, ref)),
+                ),
+                // R9: the values as Swaves' paste reader reads them, in the
+                // unit on screen.
+                if (swavesText.isNotEmpty)
+                  Button(
+                    label: l10n.vaultCopyForSwaves,
+                    kind: ButtonKind.secondary,
+                    expand: true,
+                    onPressed: () =>
+                        unawaited(_copyForSwaves(context, swavesText)),
+                  ),
+                // A-11: share the latest values; a deliberate tap, nothing
+                // shares body data by default.
+                Button(
+                  label: l10n.vaultShare,
+                  kind: ButtonKind.secondary,
+                  expand: true,
+                  onPressed: () => unawaited(
+                    _shareMeasurements(
+                      context,
+                      ref,
+                      newest: newest,
+                      latestValues: latestValues,
+                      swavesText: swavesText,
+                    ),
                   ),
                 ),
-              ),
-            ]),
-          ),
-        ],
-      ),
+              ]),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -563,12 +583,24 @@ Future<void> _showSessionsSheet(BuildContext context) {
   );
 }
 
-/// Share options sheet offering Text, PDF, and CSV.
+/// Puts the Swaves paste text on the clipboard and says so.
+Future<void> _copyForSwaves(BuildContext context, String text) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final copied = context.l10n.vaultCopiedForSwaves;
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) {
+    showAppToastOn(messenger, copied, kind: ToastKind.success);
+  }
+}
+
+/// Share options sheet offering Text, PDF, and CSV; the text is the one
+/// Swaves reads, the plain lines when it matches no Swaves field.
 Future<void> _shareMeasurements(
   BuildContext context,
   WidgetRef ref, {
   required MeasurementSession newest,
   required List<Measurement> latestValues,
+  required String swavesText,
 }) async {
   final l10n = context.l10n;
   final format = await Sheet.show<_ShareFormat>(
@@ -586,7 +618,9 @@ Future<void> _shareMeasurements(
 
   switch (format) {
     case _ShareFormat.text:
-      final text = measurementsShareText(latestValues);
+      final text = swavesText.isNotEmpty
+          ? swavesText
+          : measurementsShareText(latestValues);
       try {
         await SharePlus.instance.share(
           ShareParams(text: text, sharePositionOrigin: origin),
@@ -614,7 +648,9 @@ Future<void> _shareMeasurements(
           ),
         );
       } on Object {
-        final text = measurementsShareText(latestValues);
+        final text = swavesText.isNotEmpty
+            ? swavesText
+            : measurementsShareText(latestValues);
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
           showAppToastOn(messenger, copied, kind: ToastKind.success);

@@ -240,6 +240,23 @@ describe("VaultView page", () => {
     expect(await screen.findByText("Measurements copied")).toBeInTheDocument();
   });
 
+  it("Copy for Swaves copies the Swaves paste text with its unit and confirms", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderView();
+    fireEvent.click(screen.getByTestId("vault-copy-swaves"));
+    const text = writeText.mock.calls[0]![0] as string;
+    expect(text.split("\n")[0]).toBe("Template: Women");
+    expect(text).toMatch(/^Shoulder: \d+\.\d (cm|in)$/m);
+    expect(text).not.toContain("Hip");
+    expect(
+      await screen.findByText("Copied. Paste it into Swaves."),
+    ).toBeInTheDocument();
+  });
+
   it("Back goes back", () => {
     renderView();
     fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
