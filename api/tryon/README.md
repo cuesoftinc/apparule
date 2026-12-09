@@ -15,7 +15,7 @@ The draped cloth is uploaded beside the glb (`<prefix>/media/garment3d/<post or 
 The drape is `tools/drape_open.py`: position based dynamics written on upstream NVIDIA Warp (Apache-2.0), with the box mesh's seam lengths, a weak bending term, the body as a collision mesh with friction, cloth against cloth, and the waist, collar and underarm holds GarmentCode uses. It replaces GarmentCode's simulator, which needs a Warp fork licensed for research only (`ASSET-LICENSES.md`); `tools/drape_warp.py` still runs that fork on the ssh GPU host, for development. On the mermaid gown of the review set the settled cloth is a mean 2.8 cm (median 0.5 cm) from the fork's drape of the same box mesh, vertex by vertex; the kaftan stays on the shoulders. It runs about 0.3 s a frame on a CPU and settles in 150 to 250 frames; it has not been run on an L4.
 
 The worker sleeps between requests: with `TRYON_IDLE_EXIT` seconds of nothing to do it ends and Cloud Run keeps no instance. api/common wakes it after it publishes a try on request (`WAKE_TRYON_URL`, `POST /internal/settle` with its ID token, answered once the consumer group has committed everything or after `TRYON_SETTLE_BUDGET` seconds); a request the budget cut off is settled again by the outbox recheck. The callers of `/internal/settle` and `POST /v1/fit` are `TRYON_FIT_CALLERS`, with `TRYON_FIT_AUDIENCE` as the token audience.
-Claude reads the garment pictures through Vertex AI when `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION` are set (`global` serves `claude-sonnet-5-5`), with `ANTHROPIC_API_KEY` as the fallback.
+The garment pictures are read by Gemini on Vertex AI (`VISION_GEMINI_MODEL`, default `gemini-3.1-flash-lite`, `global`; the runtime service account's own credentials), with Claude (`ANTHROPIC_API_KEY`, or Vertex AI when `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION` are set) as the fallback on no answer, 429, 5xx, no credentials, a refusal or an unusable reading (`worker/llm.py`).
 
 | Piece | What it does |
 | --- | --- |
@@ -126,7 +126,7 @@ into a venv; `make test-worker` runs its tests (the Kafka-free logic needs a ven
 Jobs: `TRYON_JOBS_PROJECT`, `TRYON_JOBS_REGION`, `TRYON_DRAPE_JOB`, `TRYON_BODY_JOB`, `TRYON_DRAPE_JOB_TIMEOUT` (2700 s, under `TRYON_JOB_TIMEOUT`), `TRYON_BODY_JOB_TIMEOUT`, `TRYON_FIT_JOB_TIMEOUT`, `TRYON_FIT_PER_MINUTE`; a job process reads `TRYON_JOB_KIND` and `TRYON_JOB_REQUEST`.
 
 Environment: `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_SSL_CA`, `STORAGE_BUCKET`, `STORAGE_PREFIX`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`,
-`TRYON_STORE`, `DRAPE_HOST`, `DRAPE_REMOTE_DIR`, `DRAPE_ENV`, `DRAPE_PYTHON`, `DRAPE_STEPS`, `GARMENTCODE_DIR`, `TRYON_G3D_ROOT`, `ANTHROPIC_API_KEY`, `VISION_MODEL`,
+`TRYON_STORE`, `DRAPE_HOST`, `DRAPE_REMOTE_DIR`, `DRAPE_ENV`, `DRAPE_PYTHON`, `DRAPE_STEPS`, `GARMENTCODE_DIR`, `TRYON_G3D_ROOT`, `ANTHROPIC_API_KEY`, `VISION_MODEL`, `VISION_GEMINI_MODEL`, `VISION_GEMINI_LOCATION`, `VISION_GEMINI_PROJECT`, `VISION_GEMINI_THINKING`,
 `TRYON_JOB_TIMEOUT`, `TRYON_DLQ_TOPIC`, `PORT` (health, default 8087: `/health`, `/ready`); the rest are in `worker/config.py`. `POSE_MODEL` is read but not used yet.
 
 ## Limits

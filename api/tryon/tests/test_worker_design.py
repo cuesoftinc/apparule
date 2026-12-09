@@ -141,3 +141,84 @@ def test_the_vertex_settings_come_from_the_environment():
     vision = Config.from_env(env).vision
     assert (vision.vertex_project, vision.vertex_region) == ("proj", "global")
     assert Config.from_env({k: v for k, v in env.items() if k not in ("CLOUD_ML_REGION", "ANTHROPIC_VERTEX_PROJECT_ID")}).vision.vertex_project == ""
+
+
+def _chain_reader(gemini_text, claude_text, claude_calls):
+    from worker.llm import GeminiThenClaude
+
+    def claude(prompt, pictures, timeout):
+        claude_calls.append(timeout)
+        return claude_text
+
+    return DesignReader(GeminiThenClaude(lambda p, pics, t: gemini_text, claude), SCHEMA)
+
+
+def test_a_gemini_reading_that_is_a_usable_design_is_kept(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    reading = _chain_reader(answer(), "unused", claude_calls)([img], None)
+    assert reading["summary"] == "Ivory gown" and claude_calls == []
+
+
+def test_a_gemini_reading_that_is_not_a_design_goes_to_claude(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    bad_values = [answer(settings={"shirt.length": 99}), "I think it is a gown.", answer(base_colour="ivory")]
+    for bad in bad_values:
+        claude_calls.clear()
+        reading = _chain_reader(bad, answer(summary="From Claude"), claude_calls)([img], None)
+        assert reading["summary"] == "From Claude" and len(claude_calls) == 1
+
+
+def test_gemini_saying_there_is_no_garment_is_an_answer_and_claude_is_not_asked(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    claude_calls = []
+    with pytest.raises(DesignError, match="No garment"):
+        _chain_reader('{"garment": false}', answer(), claude_calls)([img], None)
+    assert claude_calls == []
+
+
+def test_when_both_models_give_a_bad_reading_the_error_is_claudes(tmp_path):
+    img = tmp_path / "a.png"
+    img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    with pytest.raises(DesignError, match="could not be read"):
+        _chain_reader("nope", "still nope", [])([img], None)
+
+
+def test_the_design_call_is_gemini_then_claude_and_the_settings_come_from_the_environment(monkeypatch):
+    import sys
+    import types
+
+    from worker.config import Config, VisionConfig
+    from worker.design import design_vision
+    from worker.llm import GeminiThenClaude
+
+    made = []
+    fake = types.SimpleNamespace(
+        Anthropic=lambda **kw: made.append(("api", kw)) or types.SimpleNamespace(messages=None),
+        AnthropicVertex=lambda **kw: made.append(("vertex", kw)) or types.SimpleNamespace(messages=None),
+    )
+    monkeypatch.setitem(sys.modules, "anthropic", fake)
+    both = design_vision(VisionConfig(), {"ANTHROPIC_API_KEY": "k"})
+    assert isinstance(both, GeminiThenClaude) and both._gemini.model == "gemini-3.1-flash-lite" and both._claude is not None
+    assert made.pop() == ("api", {"timeout": 120.0, "max_retries": 0})
+    assert design_vision(VisionConfig(), {})._claude is None
+    claude_only = design_vision(VisionConfig(gemini_model=""), {"ANTHROPIC_API_KEY": "k"})
+    assert claude_only._gemini is None and made.pop() == ("api", {"timeout": 120.0, "max_retries": 2})
+    with pytest.raises(ValueError, match="No model is set"):
+        design_vision(VisionConfig(gemini_model=""), {})
+    env = {
+        "KAFKA_BROKERS": "k",
+        "STORAGE_BUCKET": "b",
+        "STORAGE_PREFIX": "x",
+        "VISION_GEMINI_MODEL": "gemini-x",
+        "VISION_GEMINI_LOCATION": "us-central1",
+        "VISION_GEMINI_THINKING": "low",
+    }
+    vision = Config.from_env(env).vision
+    assert (vision.gemini_model, vision.gemini_location, vision.gemini_project, vision.gemini_thinking) == ("gemini-x", "us-central1", "", "low")
+    assert Config.from_env({**env, "VISION_GEMINI_MODEL": ""}).vision.gemini_model == ""
+    assert Config.from_env({k: v for k, v in env.items() if not k.startswith("VISION_")}).vision.gemini_model == "gemini-3.1-flash-lite"

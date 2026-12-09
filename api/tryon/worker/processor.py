@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from .config import Config, ConfigError
-from .design import DesignReader, anthropic_vision, load_schema
+from .design import DesignReader, design_vision, load_schema
 from .drape import DrapeStage
 from .runner import Runner
 
@@ -61,7 +61,7 @@ def build(config: Config):
     """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); otherwise the GPU host over ssh."""
     if not config.drape.garmentcode_dir:
         raise ConfigError("GARMENTCODE_DIR is required")
-    reader = DesignReader(anthropic_vision(config.vision), load_schema(config.drape.garmentcode_dir))
+    reader = DesignReader(design_vision(config.vision), load_schema(config.drape.garmentcode_dir))
     if config.jobs.drape:
         from .blobs import open_blobs
         from .cloudrun import RunJobs

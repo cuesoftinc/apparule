@@ -62,6 +62,10 @@ class VisionConfig:
     vertex_region: str = ""  # CLOUD_ML_REGION: `global` (Vertex AI serves claude-sonnet-5-5 there) or a region that serves the model
     max_tokens: int = 4096
     timeout: float = 120.0
+    gemini_model: str = "gemini-3.1-flash-lite"  # VISION_GEMINI_MODEL: Gemini on Vertex AI answers first; empty = Claude only
+    gemini_location: str = "global"  # VISION_GEMINI_LOCATION: `global` serves the 3.x models
+    gemini_project: str = ""  # VISION_GEMINI_PROJECT: empty = the project of the runtime service account
+    gemini_thinking: str = "minimal"  # VISION_GEMINI_THINKING: minimal | low | medium | high
 
 
 @dataclass(frozen=True)
@@ -213,5 +217,9 @@ class Config:
                 vertex_region=get("CLOUD_ML_REGION"),
                 max_tokens=number("VISION_MAX_TOKENS", 4096, int),
                 timeout=number("VISION_TIMEOUT", 120.0),
+                gemini_model=env.get("VISION_GEMINI_MODEL", VisionConfig.gemini_model).strip(),
+                gemini_location=get("VISION_GEMINI_LOCATION", VisionConfig.gemini_location),
+                gemini_project=get("VISION_GEMINI_PROJECT"),
+                gemini_thinking=get("VISION_GEMINI_THINKING", VisionConfig.gemini_thinking),
             ),
         )

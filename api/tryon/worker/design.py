@@ -1,6 +1,7 @@
 """Reads a garment's design off its pictures: a vision model, injected as a callable, answers GarmentCode settings; they are checked against GarmentCode's own parameter list.
 
-`Vision` takes the prompt and the pictures as (media type, bytes) and answers the model's text. `anthropic_vision` is the real one; tests pass a fake.
+`Vision` takes the prompt and the pictures as (media type, bytes) and answers the model's text.
+`design_vision` is the real one (Gemini on Vertex AI, Claude as the fallback, worker/llm.py); tests pass a fake.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .config import VisionConfig
+from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
 Vision = Callable[[str, list[tuple[str, bytes]]], str]
 
@@ -133,22 +135,58 @@ class DesignReader:
         for path in images[: self._max_images]:
             data = path.read_bytes()
             pictures.append((_media_type(path, data), data))
-        return parse_reading(self._vision(build_prompt(self._schema, wearer_hint), pictures), self._schema, wearer_hint)
+        prompt = build_prompt(self._schema, wearer_hint)
+        if isinstance(self._vision, GeminiThenClaude):
+            return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint)), self._schema, wearer_hint)
+        return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint)
+
+    def _usable(self, wearer_hint: str | None):
+        """What decides Gemini's text is good enough to keep: it reads into a design (or says there is no garment); anything else goes to Claude."""
+
+        def accept(text: str) -> None:
+            try:
+                parse_reading(text, self._schema, wearer_hint)
+            except DesignError as exc:
+                if str(exc) != NO_GARMENT:
+                    raise RejectedAnswer(str(exc)) from None
+
+        return accept
 
 
-def anthropic_vision(cfg: VisionConfig) -> Vision:
-    """The model call: through Vertex AI (the runtime account's own credentials) when a Vertex project and region are set, else with ANTHROPIC_API_KEY."""
+def anthropic_vision(cfg: VisionConfig, retries: int = 2) -> Callable[..., str]:
+    """Claude: through Vertex AI (the runtime account's own credentials) when a Vertex project and region are set, else with ANTHROPIC_API_KEY."""
     import anthropic
 
     if cfg.vertex_project and cfg.vertex_region:
-        client = anthropic.AnthropicVertex(project_id=cfg.vertex_project, region=cfg.vertex_region, timeout=cfg.timeout, max_retries=2)
+        client = anthropic.AnthropicVertex(project_id=cfg.vertex_project, region=cfg.vertex_region, timeout=cfg.timeout, max_retries=retries)
     else:
-        client = anthropic.Anthropic(timeout=cfg.timeout, max_retries=2)
+        client = anthropic.Anthropic(timeout=cfg.timeout, max_retries=retries)
 
-    def call(prompt: str, pictures: list[tuple[str, bytes]]) -> str:
+    def call(prompt: str, pictures: list[tuple[str, bytes]], timeout: float | None = None) -> str:
         content: list[dict] = [{"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(data).decode()}} for mt, data in pictures]
         content.append({"type": "text", "text": prompt})
-        reply = client.messages.create(model=cfg.model, max_tokens=cfg.max_tokens, messages=[{"role": "user", "content": content}])
+        extra = {"timeout": timeout} if timeout is not None else {}
+        reply = client.messages.create(model=cfg.model, max_tokens=cfg.max_tokens, messages=[{"role": "user", "content": content}], **extra)
         return "".join(block.text for block in reply.content if block.type == "text")
 
     return call
+
+
+def design_vision(cfg: VisionConfig, env: dict[str, str] | None = None) -> Vision:
+    """The model call for reading a design: Gemini on Vertex AI first, Claude as the fallback (worker/llm.py).
+
+    Claude is the fallback only when ANTHROPIC_API_KEY or a Vertex project and region are set; with neither, Gemini answers alone, and with no
+    Gemini model set (VISION_GEMINI_MODEL empty) Claude answers alone, as before."""
+    import os
+
+    env = os.environ if env is None else env
+    has_claude = bool(env.get("ANTHROPIC_API_KEY", "").strip()) or bool(cfg.vertex_project and cfg.vertex_region)
+    claude = anthropic_vision(cfg, retries=0 if cfg.gemini_model else 2) if has_claude else None
+    gemini = (
+        GeminiVertex(model=cfg.gemini_model, location=cfg.gemini_location, project=cfg.gemini_project, max_tokens=cfg.max_tokens, thinking_level=cfg.gemini_thinking)
+        if cfg.gemini_model
+        else None
+    )
+    if gemini is None and claude is None:
+        raise ValueError("No model is set: give VISION_GEMINI_MODEL, or ANTHROPIC_API_KEY or ANTHROPIC_VERTEX_PROJECT_ID with CLOUD_ML_REGION.")
+    return GeminiThenClaude(gemini, claude, wait=cfg.timeout)
