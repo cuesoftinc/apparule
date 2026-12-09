@@ -11,7 +11,7 @@
 // space left; every other state sits in its own pane.
 import clsx from "clsx";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useInbox } from "@/controllers/use-inbox";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { InboxPane } from "./InboxPane";
@@ -53,13 +53,23 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
     unreadOnly,
   ].join("|");
 
+  // Order threads seen in any folder keep opening as order threads.
+  const knownOrders = useRef(new Set<string>());
+  const orderIds = useMemo(() => {
+    for (const item of inbox.items) {
+      if (item.kind === "order") knownOrders.current.add(item.id);
+    }
+    return new Set(knownOrders.current);
+  }, [inbox.items]);
+
   const ctx = useMemo(
     () => ({
       openCompose: () => setComposeOpen(true),
       inboxLoading: inbox.loading && folder === "primary",
       listKey,
+      orderIds,
     }),
-    [inbox.loading, folder, listKey],
+    [inbox.loading, folder, listKey, orderIds],
   );
 
   const inboxPane = (

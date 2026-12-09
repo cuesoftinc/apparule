@@ -18,6 +18,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -89,7 +90,14 @@ function ThreadSkeleton() {
   );
 }
 
-export function OrderThreadPane({ orderId }: { orderId: string }) {
+export function OrderThreadPane({
+  orderId,
+  embedded = false,
+}: {
+  orderId: string;
+  /** Inside the Messages frame: the arrow leads back to the inbox (under 880), View Order stays in the menu. */
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
@@ -148,7 +156,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
       aria-label={`Order thread with ${counterparty || "the designer"}`}
       data-testid="order-thread-pane"
       data-drill-in=""
-      className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
+      className={clsx(
+        "flex min-w-0 flex-1 flex-col",
+        embedded
+          ? "min-h-0"
+          : "pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full",
+      )}
     >
       <header
         data-pane-header=""
@@ -156,9 +169,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
       >
         <button
           type="button"
-          onClick={toOrder}
-          aria-label="Back to order"
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4 md:-mr-1"
+          onClick={
+            embedded ? () => router.push("/dashboard/messages") : toOrder
+          }
+          aria-label={embedded ? "Back to messages" : "Back to order"}
+          className={clsx(
+            embedded && "min-[880px]:hidden",
+            "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ml-4 md:-mr-1",
+          )}
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
