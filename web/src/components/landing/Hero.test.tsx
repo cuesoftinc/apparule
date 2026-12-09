@@ -46,7 +46,7 @@ describe("Hero", () => {
     expect(video).not.toHaveAttribute("autoplay");
     expect(video).toHaveAttribute("preload", "none");
     expect(video).toHaveAccessibleName(
-      "A model in a long red gown walking down a red carpet",
+      "A model in a blue wax-print mermaid gown walking down a runway",
     );
     expect(video.className).not.toMatch(/opacity|transition/);
   });
