@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -172,8 +173,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     final followedSet = ref.watch(viewerFollowingSetProvider).value;
     final username = post.designer.username;
     // Unknown until the viewer's follows load, and never on an own post.
-    final following =
-        viewer?.owns(username) ?? false
+    final following = viewer?.owns(username) ?? false
         ? true
         : graph[username] ?? followedSet?.contains(username) ?? true;
     final onRequest =
@@ -335,6 +335,7 @@ class PostCarousel extends StatelessWidget {
     );
     if (media.length == 1) return picture(media.first);
     return PageView(
+      physics: const EdgeResistPhysics(),
       onPageChanged: onPage,
       children: <Widget>[for (final item in media) picture(item)],
     );

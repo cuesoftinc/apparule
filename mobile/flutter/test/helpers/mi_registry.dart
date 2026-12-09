@@ -6,7 +6,6 @@ import 'package:apparule/src/core/ui/flip_unit_toggle.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
-import 'package:apparule/src/core/ui/post_card.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -15,6 +14,8 @@ import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -193,15 +194,13 @@ final List<MiRegistryEntry> miRegistry = <MiRegistryEntry>[
         SingleChildScrollView(
           child: SizedBox(
             width: 390,
-            child: PostCard(
-              username: 'aisha.garba.atelier',
-              media: List<ImageProvider<Object>>.filled(2, pixelImage),
-              liked: false,
-              saved: false,
-              likeCount: 12,
-              caption: 'Ankara two-piece.',
-              onToggleLike: () {},
-              onToggleSave: () {},
+            height: 390,
+            child: PostCarousel(
+              media: const <PostMedia>[
+                PostMedia(url: '/demo/a.jpg', altText: 'First look'),
+                PostMedia(url: '/demo/b.jpg', altText: 'Second look'),
+              ],
+              onPage: (_) {},
             ),
           ),
         ),
