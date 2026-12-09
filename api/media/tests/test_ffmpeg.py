@@ -68,6 +68,16 @@ async def test_a_portrait_clip_becomes_a_three_rung_ladder_with_a_poster(tmp_pat
 
 
 @needs_ffmpeg
+async def test_a_poster_and_a_duration_come_from_one_read_of_the_clip(tmp_path):
+    from transcode.ffmpeg import make_poster
+
+    poster, duration_ms = await make_poster(settings(), clip(tmp_path, 360, 640, 2.0), "reel")
+    assert poster[:3] == b"\xff\xd8\xff" and 1800 <= duration_ms <= 2300
+    with pytest.raises(TranscodeError):
+        await make_poster(settings(), b"not a video", "reel")
+
+
+@needs_ffmpeg
 async def test_a_small_clip_is_never_enlarged(tmp_path):
     ladder = await make_ladder(settings(), clip(tmp_path, 270, 480, 2), "reel")
     assert ladder.rungs == [270, 480][:0] + [270] and "RESOLUTION=270x480" in ladder.files["master.m3u8"][0].decode()

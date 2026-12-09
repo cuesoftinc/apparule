@@ -16,8 +16,10 @@ The clip arrives already re-encoded by `api/uploads` (H.264, original audio as A
 self-host) makes a master playlist, rungs at a 720 short edge (never enlarged)
 then 480 and 360, 2 s segments, and `poster.jpg` (the still the person chose, when the job carries one),
 under
-`<prefix>/media/video/<post id>/`. The cloud edition answers the same events
-with the Google Transcoder API. A source outside this environment's prefix, or
+`<prefix>/media/video/<post id>/`. The cloud edition (`TRANSCODER=gcp`) answers the same events
+with the Google Transcoder API: the clip is copied to `TRANSCODER_RAW_BUCKET`, a job from the template `TRANSCODER_TEMPLATE`
+writes to `TRANSCODER_HLS_BUCKET` and reports to Pub/Sub, whose push `POST /internal/transcoder/events` (a Google OIDC token
+of one of `INTERNAL_INVOKERS` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted. A source outside this environment's prefix, or
 an output outside `media/video/`, is refused unread. Stories are not
 transcoded: the re-encoded clip is the story.
 
