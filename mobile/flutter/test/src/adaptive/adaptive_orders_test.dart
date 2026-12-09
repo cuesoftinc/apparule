@@ -148,9 +148,11 @@ void main() {
         if (_expanded(size)) {
           expect(find.byType(OrderDetailPad), findsOneWidget);
           expect(find.text('Order APR-1031'), findsOneWidget);
+          expect(_selectedCards(tester), <int>[1]);
           await tester.tap(find.byType(PadOrderCard).at(2));
           await settle(tester);
           expect(find.text('Order APR-1018'), findsOneWidget);
+          expect(_selectedCards(tester), <int>[2]);
         } else {
           expect(find.text('Order APR-1031'), findsOneWidget);
           expect(find.text('Cancel Request'), findsOneWidget);
@@ -173,6 +175,9 @@ void main() {
         await tester.tap(find.byType(PadOrderLook));
         await settle(tester);
         expect(find.text('Measurements'), findsOneWidget);
+        // The scan's wire method never reaches the customer.
+        expect(find.textContaining('mediapipe'), findsNothing);
+        expect(find.textContaining(RegExp(r'· Scan$')), findsOneWidget);
         await tester.drag(_detailsScroller(), const Offset(0, -200));
         await tester.pump();
         await tester.drag(_detailsScroller(), const Offset(0, 200));
@@ -379,6 +384,13 @@ void main() {
     expect(step.selectedId, isNotNull);
   });
 }
+
+/// The indexes of the order cards drawn as the open one.
+List<int> _selectedCards(WidgetTester tester) => <int>[
+  for (final (i, card)
+      in tester.widgetList<PadOrderCard>(find.byType(PadOrderCard)).indexed)
+    if (card.selected) i,
+];
 
 Finder _detailsScroller() => find
     .descendant(of: find.byType(PadPage), matching: find.byType(Scrollable))

@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
@@ -1112,7 +1113,10 @@ class _Details extends StatelessWidget {
     final snapshot = order.snapshot;
     final measuredOn = <String>[
       if (snapshot.measuredAt case final at?) formatMonthDayYear(at),
-      if (snapshot.method.isNotEmpty) snapshot.method,
+      if (snapshot.method.isNotEmpty)
+        isManualMethod(snapshot.method)
+            ? l10n.vaultSessionManual
+            : l10n.vaultSessionScan,
     ].join(' · ');
     final measurements = <Widget>[
       if (snapshot.measurements.isEmpty)

@@ -65,5 +65,9 @@ abstract class MeasurementSession with _$MeasurementSession {
   const MeasurementSession._();
 
   /// The manual-entry method (MI-13) — drives the scan/manual card axis.
-  bool get isManual => method == 'manual';
+  bool get isManual => isManualMethod(method);
 }
+
+/// Whether a wire method identifier is a manual entry; any other method is
+/// a scan. Screens show "Scan" or "Manual Entry", never the wire string.
+bool isManualMethod(String method) => method == 'manual';

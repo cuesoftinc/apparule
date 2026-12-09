@@ -88,6 +88,7 @@ class PadCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpaceTokens.s16),
     this.onPressed,
     this.semanticLabel,
+    this.selected = false,
     super.key,
   });
 
@@ -96,18 +97,26 @@ class PadCard extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
 
+  /// The card open beside its list, on the accent tint as in the other
+  /// list-beside-detail panes.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final radius = BorderRadius.circular(context.appRadii.lg);
     Widget card() => DecoratedBox(
-      decoration: BoxDecoration(color: colors.bgSurface, borderRadius: radius),
+      decoration: BoxDecoration(
+        color: selected ? colors.accentTint : colors.bgSurface,
+        borderRadius: radius,
+      ),
       child: Padding(padding: padding, child: child),
     );
     if (onPressed == null) return card();
     return AppPressable(
       onPressed: onPressed,
       semanticLabel: semanticLabel,
+      selected: selected ? true : null,
       builder: (context, state) => Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
