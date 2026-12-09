@@ -31,7 +31,7 @@ describe("NavRail (§8.2b)", () => {
       "Notifications",
       "Create",
       "Orders",
-      "Vault",
+      "Measure",
       "Profile",
     ]);
     for (const item of DEFAULT_NAV_ITEMS) {

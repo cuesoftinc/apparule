@@ -32,7 +32,9 @@ import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
 import { PostOptionsSheet } from "./PostOptionsSheet";
 import { ShareSheet } from "./ShareSheet";
+import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
+import { useVault } from "@/controllers/use-vault";
 
 const TABS = [
   { key: "following", label: "Following" },
@@ -55,6 +57,7 @@ export function FeedView() {
   const router = useRouter();
   const chrome = useShellChrome();
   const creators = useCreators();
+  const vault = useVault();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
@@ -150,6 +153,10 @@ export function FeedView() {
             onChange={setTab}
             label="Feed tabs"
             className="md:-mb-1"
+          />
+          <MeasureNudge
+            loaded={!vault.loading && vault.error === null}
+            measured={vault.sessions.some((s) => s.status === "complete")}
           />
           <StoryTray
             viewer={{

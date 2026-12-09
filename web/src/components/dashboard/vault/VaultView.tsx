@@ -7,7 +7,7 @@
 // left. Under 744 the phone header (back, Your Measurements, Help) stands.
 // The capture flow, manual entry, history and height cards open on top.
 // Render-only over useVault, useCapture and useUnits.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapture } from "@/controllers/use-capture";
@@ -31,7 +31,7 @@ import { BodyPanel } from "./BodyPanel";
 import { CaptureFlow, type CaptureStage } from "./CaptureFlow";
 import { CaptureOptionsDialog } from "./CaptureOptionsDialog";
 import { EditHeightDialog } from "./HeightDialogs";
-import { HistoryDialog } from "./HistoryDialog";
+import { HistoryDialog, sessionSummary } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
 import { swavesPasteText } from "./swaves-paste";
 import {
@@ -45,6 +45,7 @@ import {
   latestByName,
   LOW_CONFIDENCE,
   measuredPhrase,
+  weightMissing,
 } from "./vault-data";
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
@@ -58,9 +59,27 @@ const VAULT_EMPTY_LINE = "[&>p]:text-balance md:[&>p]:max-w-none";
 export interface VaultViewProps {
   /** M-11: the Create chooser hands off with the options card open. */
   initialSheet?: "options" | null;
+  /** R6 and R13: the Measure tab is the vault's home, with Measure Again and the history on the page. */
+  mode?: "vault" | "measure";
+  /** The Measure tab's slot for the person's own 3D body. */
+  bodySlot?: ReactNode;
+  /** R7: where a saved capture goes back to (Try On or Order sent the person here). */
+  returnTo?: string | null;
 }
 
-export function VaultView({ initialSheet = null }: VaultViewProps) {
+/** Only an in-app path is a place to return to. */
+export function safeReturnTo(next: string | null | undefined): string | null {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+}
+
+export function VaultView({
+  initialSheet = null,
+  mode = "vault",
+  bodySlot,
+  returnTo = null,
+}: VaultViewProps) {
+  const measure = mode === "measure";
+  const backTo = safeReturnTo(returnTo);
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const vault = useVault();
@@ -75,6 +94,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
   const capture = useCapture(() => {
     showToast({ kind: "success", message: "Saved to your vault" });
     void vault.refresh();
+    if (backTo) router.push(backTo);
   });
   const pending = capture.pending;
 
@@ -197,6 +217,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
             if (heightCm !== null) units.setHeightCm(heightCm);
             setViewId(null);
             showToast({ kind: "success", message: "Saved to your vault" });
+            if (backTo) router.push(backTo);
           }}
         />
       ) : null}
@@ -256,7 +277,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
     <>
       <MeasurementsHeader onBack={back} className="flex md:hidden" />
       <PageHeader
-        title="Vault"
+        title={measure ? "Measure" : "Vault"}
         hideOnPhone
         actions={<VaultHelpLink className="-mr-2" />}
       />
@@ -323,6 +344,8 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
             system={units.system}
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}
+            retakeLabel={measure ? "Measure Again" : "Retake"}
+            previewSlot={bodySlot}
           />
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel
@@ -332,6 +355,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
               onSystemChange={units.setSystem}
               values={values}
               confidence={confidence}
+              lessAccurate={onShow !== null && weightMissing(onShow)}
               onRowClick={() => {
                 setCard("history");
                 void vault.refresh();
@@ -382,6 +406,43 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
                   Share Measurements
                 </Button>
               </div>
+            ) : null}
+            {measure ? (
+              <section
+                aria-label="History"
+                data-testid="measure-history"
+                className="flex flex-col gap-2"
+              >
+                <h2 className="text-body font-semibold text-text">History</h2>
+                <ul className="flex flex-col">
+                  {complete.map((session) => (
+                    <li key={session.id} className="border-b border-border">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewId(
+                            session.id === complete[0]?.id ? null : session.id,
+                          )
+                        }
+                        aria-pressed={
+                          (viewId ?? complete[0]?.id) === session.id
+                        }
+                        className="flex min-h-[46px] w-full cursor-pointer flex-col items-start gap-0.5 px-1 py-2 text-left transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+                      >
+                        <span className="text-body text-text">
+                          {new Date(session.created_at).toLocaleDateString(
+                            undefined,
+                            { year: "numeric", month: "short", day: "numeric" },
+                          )}
+                        </span>
+                        <span className="text-caption text-text-2">
+                          {sessionSummary(session, units.system)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ) : null}
           </div>
         </div>

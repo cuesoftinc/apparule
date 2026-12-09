@@ -62,7 +62,11 @@ function activeKeyFor(pathname: string, ownUsername: string | null): string {
   if (pathname.startsWith("/dashboard/notifications")) return "notifications";
   if (pathname.startsWith("/dashboard/create")) return "create";
   if (pathname.startsWith("/dashboard/orders")) return "orders";
-  if (pathname.startsWith("/dashboard/vault")) return "vault";
+  if (
+    pathname.startsWith("/dashboard/vault") ||
+    pathname.startsWith("/dashboard/measure")
+  )
+    return "vault";
   if (
     pathname.startsWith("/dashboard/settings") ||
     pathname.startsWith("/dashboard/earnings") ||

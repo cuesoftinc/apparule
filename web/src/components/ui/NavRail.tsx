@@ -96,7 +96,12 @@ export const DEFAULT_NAV_ITEMS: NavRailItemSpec[] = [
     href: "/dashboard/orders",
     icon: ShoppingBag,
   },
-  { key: "vault", label: "Vault", href: "/dashboard/vault", icon: Ruler },
+  {
+    key: "vault",
+    label: "Measure",
+    href: "/dashboard/measure",
+    icon: Ruler,
+  },
   { key: "profile", label: "Profile", href: "/dashboard/profile", icon: User },
 ];
 
