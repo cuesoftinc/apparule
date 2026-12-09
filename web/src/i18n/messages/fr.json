@@ -1281,6 +1281,11 @@
   "fashionWeeksViewShows": "Voir les défilés",
   "fashionWeeksCounts": "{runways, plural, =1{1 défilé} other{{runways} défilés}} · {events, plural, =1{1 événement} other{{events} événements}}",
   "fashionWeeksNote": "Les dates proviennent du calendrier public de chaque organisateur.",
+  "fashionWeekPicturesLabel": "Voir les photos",
+  "fashionWeekPictureRunway": "Le défilé",
+  "fashionWeekPictureFrontRow": "Premier rang",
+  "fashionWeekPicturePit": "Fosse des photographes",
+  "fashionWeekPictureBackstage": "Coulisses",
   "fashionWeeksEmptyTitle": "Aucune semaine de la mode répertoriée pour l’instant",
   "fashionWeeksEmptyBody": "Nous ajoutons les semaines de la mode nigérianes et africaines. Revenez bientôt.",
   "fashionWeeksEmptyAction": "Parcourir les événements",
@@ -3931,5 +3936,7 @@
   "webText1634": "{length} × {width} × {height} cm (estimation)",
   "webText1635": "Résultats de recherche",
   "webText1636": "Annonce masquée. Vous ne la verrez plus.",
-  "webText1637": "Impossible de masquer cette annonce. Réessayez."
+  "webText1637": "Impossible de masquer cette annonce. Réessayez.",
+  "webPicturePrevious": "Photo précédente",
+  "webPictureNext": "Photo suivante"
 }

@@ -329,4 +329,22 @@ FashionWeek fashionWeekFromJson(Map<String, dynamic> json) => FashionWeek(
   first: DateTime.parse(json['starts_on'] as String),
   last: DateTime.parse(json['ends_on'] as String),
   coverAsset: json['cover_url'] as String? ?? '',
+  pictures: <FashionWeekPicture>[
+    for (final p in (json['pictures'] as List<dynamic>? ?? const <dynamic>[]))
+      ?fashionWeekPictureFromJson(mapOf(p)),
+  ],
 );
+
+/// One strip picture; a slot this app does not know is left out.
+FashionWeekPicture? fashionWeekPictureFromJson(Map<String, dynamic> json) {
+  final kind = switch (json['kind']) {
+    'runway' => FashionWeekPictureKind.runway,
+    'front_row' => FashionWeekPictureKind.frontRow,
+    'pit' => FashionWeekPictureKind.pit,
+    'backstage' => FashionWeekPictureKind.backstage,
+    _ => null,
+  };
+  final url = json['url'] as String?;
+  if (kind == null || url == null || url.isEmpty) return null;
+  return FashionWeekPicture(kind: kind, url: url);
+}

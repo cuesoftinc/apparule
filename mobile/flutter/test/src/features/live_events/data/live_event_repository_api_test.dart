@@ -323,6 +323,11 @@ void main() {
             'country': 'Senegal',
             'starts_on': '2026-12-01',
             'ends_on': '2026-12-06',
+            'pictures': [
+              {'kind': 'runway', 'url': 'https://cdn.example.com/run.jpg'},
+              {'kind': 'backstage', 'url': 'https://cdn.example.com/back.jpg'},
+              {'kind': 'stage', 'url': 'https://cdn.example.com/other.jpg'},
+            ],
           });
         case 'GET /api/v1/events/none':
           return jsonReply(404, {
@@ -436,5 +441,18 @@ void main() {
       final week = await repo.fashionWeek('dakar-fashion-week');
       expect(week.name, 'Dakar Fashion Week');
     });
+
+    test(
+      'a week page carries its strip in order and drops an unknown slot',
+      () async {
+        expect((await repo.fashionWeeks()).single.pictures, isEmpty);
+        final week = await repo.fashionWeek('dakar-fashion-week');
+        expect(week.pictures.map((p) => p.kind), <FashionWeekPictureKind>[
+          FashionWeekPictureKind.runway,
+          FashionWeekPictureKind.backstage,
+        ]);
+        expect(week.pictures.first.url, 'https://cdn.example.com/run.jpg');
+      },
+    );
   });
 }

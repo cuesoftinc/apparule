@@ -3791,6 +3791,11 @@
     }
   },
   "fashionWeeksNote": "Dates come from each organiser’s public calendar.",
+  "fashionWeekPicturesLabel": "Show Pictures",
+  "fashionWeekPictureRunway": "The Runway",
+  "fashionWeekPictureFrontRow": "Front Row",
+  "fashionWeekPicturePit": "Photographers’ Pit",
+  "fashionWeekPictureBackstage": "Backstage",
   "fashionWeeksEmptyTitle": "No fashion weeks listed yet",
   "fashionWeeksEmptyBody": "We are adding Nigerian and African fashion weeks. Check back soon.",
   "fashionWeeksEmptyAction": "Browse Events",
