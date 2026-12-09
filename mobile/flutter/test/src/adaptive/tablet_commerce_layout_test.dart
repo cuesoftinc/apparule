@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tablet_type_step.dart';
+import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/fit_ratio.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +18,7 @@ const List<Size> _landscape = <Size>[
 ];
 
 void main() {
+  _typeStepTests();
   group(
     'capture and media pages sit side by side only in expanded landscape',
     () {
@@ -70,6 +74,48 @@ void main() {
       final rect = tester.getRect(find.byType(SizedBox).last);
       expect(rect.width / rect.height, closeTo(9 / 16, 0.01));
       expect(rect.center.dx, closeTo(350, 0.5));
+    });
+  });
+}
+
+void _typeStepTests() {
+  group('the tablet type step', () {
+    test('body is 17 pt, the phone keeps 14', () {
+      expect(AppTypography.tablet.body.fontSize, 17);
+      expect(AppTypography.standard.body.fontSize, 14);
+      expect(AppTypography.tablet.button.fontSize, 17);
+    });
+
+    testWidgets('a 744 window reads the tablet step, a 390 window the phone', (
+      tester,
+    ) async {
+      Future<double?> bodyAt(Size size) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        addTearDown(tester.view.reset);
+        double? seen;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(size: size),
+            child: Theme(
+              data: AppTheme.light(),
+              child: TabletTypeStep(
+                child: Builder(
+                  builder: (context) {
+                    seen = context.appType.body.fontSize;
+                    return const SizedBox();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        return seen;
+      }
+
+      expect(await bodyAt(const Size(744, 1133)), 17);
+      expect(await bodyAt(const Size(390, 844)), 14);
     });
   });
 }
