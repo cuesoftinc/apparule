@@ -12,7 +12,7 @@ import (
 )
 
 const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts_at, e.ends_at, e.timezone, e.venue, e.online,
-	ha.id, ha.username, ha.display_name, ha.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false),
+	ha.id, ha.username, ha.display_name, ha.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
 	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE)`
@@ -269,8 +269,8 @@ func eventCount(ctx context.Context, tx pgx.Tx, eventID string, prev, next *stri
 // The city is the publicCity rule: an account aged 18 and over shows its city,
 // a 13 to 17 account or one with no band shows none.
 func EventAttendees(ctx context.Context, tx pgx.Tx, eventID, hostAccountID, state string, offset, limit int) ([]model.Attendee, error) {
-	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false), r.state, r.created_at,
-			d.id IS NOT NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $2::uuid AND f.designer_id = d.id),
+	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), r.state, r.created_at,
+			(d.id IS NOT NULL AND d.kind = 'designer') AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $2::uuid AND f.designer_id = d.id),
 			CASE WHEN a.age_band = '18_plus' THEN trim(coalesce(a.profile_location->>'city', '')) ELSE '' END
 		FROM event_rsvp r JOIN account a ON a.id = r.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
 		WHERE r.event_id = $1 AND r.state = $5 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND ($2::uuid IS NULL OR NOT app_blocked(a.id, $2))

@@ -18,6 +18,7 @@ import { formatCount } from "@/lib/format";
 import type { LiveStream, LiveSummary } from "@/models/entities/live";
 import { liveDuration } from "./live-format";
 import { LiveColumn } from "./live-parts";
+import { HighlightsPanel } from "./LiveScale";
 
 const HOME = "/dashboard";
 
@@ -149,6 +150,9 @@ function Loaded({
         {postFailed ? (
           <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
         ) : null}
+      </div>
+      <div className="mt-8">
+        {stream ? <HighlightsPanel id={stream.id} /> : null}
       </div>
       <div className="mt-10 flex flex-col gap-3">
         {!cut &&

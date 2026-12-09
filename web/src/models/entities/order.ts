@@ -1,6 +1,8 @@
 // REQUEST (commission order) + satellites — data-model.md §5/§6.3/§6.5 and
 // docs/order-lifecycle.md §1 (the state machine below is that contract).
 
+import type { Review } from "./review";
+
 export type OrderStatus =
   | "requested"
   | "quoted"
@@ -107,6 +109,8 @@ export interface Payment {
   shipping_cents?: number;
   /** The insurance inside shipping_cents (R58). */
   insurance_cents?: number;
+  /** What a dispute settled in part gave back to the shopper. */
+  refunded_cents?: number;
 }
 
 /** A pickup or drop-off address as the carrier reads it (R48). */
@@ -267,6 +271,13 @@ export interface CommissionRequest {
   payment: Payment | null;
   /** Set once shipping was quoted for the order (R48). */
   shipping?: Shipment | null;
+  /** The part of the payment a dispute settlement gave back to the shopper. */
+  refund_cents?: number;
+  /** When a shipped order confirms itself and the held payment releases. */
+  auto_release_at?: string | null;
+  /** The shopper has reviewed the order; `review` is it, on the one-order read. */
+  reviewed?: boolean;
+  review?: Review | null;
   created_at: string;
 }
 

@@ -522,12 +522,20 @@ func (h *Handlers) Dispute(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
+func (h *Handlers) Disputes(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.Disputes(r.Context(), principal(r), paging(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Outcome string }
+	var in struct {
+		Outcome     string `json:"outcome"`
+		RefundCents int64  `json:"refund_cents"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	o, err := h.S.ResolveDispute(r.Context(), principal(r), r.PathValue("id"), in.Outcome)
+	o, err := h.S.ResolveDisputeWith(r.Context(), principal(r), r.PathValue("id"), in.Outcome, in.RefundCents)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 

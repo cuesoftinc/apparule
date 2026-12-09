@@ -331,4 +331,48 @@ void main() {
       expect(find.byKey(const ValueKey<String>('edit-parcel')), findsNothing);
     });
   });
+
+  testWidgets(
+    'a delivered-by-carrier order shows its tracking and the held payment',
+    (tester) async {
+      disableTestAnimations(tester);
+      tester.view.physicalSize = const Size(390, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      const id = 'req-apr-1033';
+      final orders = OrderRepositoryFake(shippingEnabled: true)
+        ..viewer = 'maisonadaora';
+      await orders.saveShipFrom(_lagos);
+      orders.viewer = 'temi.adeyemi';
+      await orders.updateDelivery(id, _usa);
+      final quoted = await orders.quoteShipping(id);
+      await orders.selectShipping(id, quoted.shipping!.rates.last.id);
+      await orders.pay(id);
+      orders.viewer = 'maisonadaora';
+      await orders.startProgress(id);
+      await orders.ship(id);
+      for (var i = 0; i < 4; i++) {
+        await orders.advanceTracking(id);
+      }
+      orders.viewer = 'temi.adeyemi';
+      await pumpBootedApp(
+        tester,
+        authRepository: AuthRepositoryFake(
+          initialSession: AuthRepositoryFake.seedSession,
+        ),
+        orderRepository: orders,
+      );
+      routerOf(tester).go(const OrderDetailRoute(id: id).location);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('tracking-timeline')),
+        findsOneWidget,
+      );
+      expect(find.text('Delivered · Destination city'), findsOneWidget);
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
+    },
+  );
 }

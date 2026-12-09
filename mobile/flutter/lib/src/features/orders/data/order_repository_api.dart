@@ -3,6 +3,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:dio/dio.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -170,6 +171,8 @@ class OrderRepositoryApi implements OrderRepository {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     if (sessionId == null) {
       throw const OrderException(
@@ -194,6 +197,8 @@ class OrderRepositoryApi implements OrderRepository {
           'colour': colour,
           'budget_cents': budgetCents,
           'target_date': targetDate == null ? null : _day(targetDate),
+          'fabric_id': ?fabricId,
+          'colour_id': ?colourId,
           'delivery': <String, Object?>{
             'recipient_name': delivery.recipientName,
             'phone': delivery.phone,
@@ -707,7 +712,16 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             platformFeeCents: (payment['platform_fee_cents'] as num).toInt(),
             shippingCents: (payment['shipping_cents'] as num?)?.toInt() ?? 0,
             insuranceCents: (payment['insurance_cents'] as num?)?.toInt() ?? 0,
+            refundedCents: (payment['refunded_cents'] as num?)?.toInt() ?? 0,
           ),
     shipping: shippingFromJson(json['shipping']),
+    autoReleaseAt: switch (json['auto_release_at']) {
+      final String at => DateTime.parse(at),
+      _ => null,
+    },
+    reviewed: json['reviewed'] as bool? ?? false,
+    review: json['review'] is Map<String, dynamic>
+        ? Review.fromJson(json['review'] as Map<String, dynamic>)
+        : null,
   );
 }

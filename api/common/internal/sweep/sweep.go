@@ -40,16 +40,18 @@ const defaultPaymentVerificationBatchSize = 25
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":        s.Captures,
-		"orders":          s.Orders,
-		"retention":       s.Retention,
-		"reconcile":       s.Reconcile,
-		"payments":        s.Payments,
-		"shipping_poll":   s.Services.ShippingPoll,
-		"stories":         s.Stories,
-		"media":           s.Media,
-		"live_reaper":     s.Services.LiveReaper,
-		"event_reminders": s.Services.EventReminders,
+		"captures":      s.Captures,
+		"orders":        s.Orders,
+		"retention":     s.Retention,
+		"reconcile":     s.Reconcile,
+		"payments":      s.Payments,
+		"shipping_poll": s.Services.ShippingPoll,
+		"stories":       s.Stories,
+		"media":         s.Media,
+		// Queues every published photo post that has no 3D garment yet (Post to 3D).
+		"garment3d_backfill": s.Services.Garment3DBackfill,
+		"live_reaper":        s.Services.LiveReaper,
+		"event_reminders":    s.Services.EventReminders,
 		// A parent's approval link: one reminder after three days, closed at a week.
 		"parent_consent": s.Services.ParentConsentSweep,
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
@@ -197,13 +199,26 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 14*day, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+		if err := run("shipped", "release_clock", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
 			return err
 		}
-		return run("shipped", "shipped_at", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") })
+		if err := run("shipped", "release_clock", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") }); err != nil {
+			return err
+		}
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := s.Services.RetryPayout(ctx, tx, id); err != nil {
+				return err
+			}
+			counts["payout_retried"]++
+		}
+		return nil
 	})
 	if err != nil {
 		return err

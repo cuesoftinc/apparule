@@ -161,10 +161,19 @@ describe("an order from quote to delivered in the mock", () => {
     for (let i = 0; i < 3; i++) store.advanceTracking(id);
     expect(store.orderFor(id, "kiki.adeyemi").status).toBe("shipped");
     const done = store.advanceTracking(id);
-    expect(done.status).toBe("delivered");
-    expect(done.payment!.state).toBe("released");
+    // The carrier's delivery starts the auto-release clock; the payment stays held until the shopper confirms.
+    expect(done.status).toBe("shipped");
+    expect(done.payment!.state).toBe("held");
     expect(done.shipping!.events).toHaveLength(4);
     expect(done.shipping!.status).toBe("delivered");
+    const arrived = done.shipping!.events[3]!.occurred_at;
+    const seen = store.orderFor(id, "kiki.adeyemi");
+    expect(new Date(seen.auto_release_at!).getTime()).toBe(
+      new Date(arrived).getTime() + 14 * 24 * 3600 * 1000,
+    );
+    const confirmed = store.confirmDelivery(id, "kiki.adeyemi");
+    expect(confirmed.status).toBe("delivered");
+    expect(confirmed.payment!.state).toBe("released");
   });
 
   it("refuses a delivery address with the wrong postcode, naming the field", () => {

@@ -30,6 +30,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
+  /// The Try On fabric and colour each request carried, for tests to read.
+  final List<({String? fabricId, String? colourId})> requestChoices = [];
+
   static const String _ordersAsset = 'assets/seed/dev/orders.json';
 
   /// Web store parity: the seed's counter starts past its last seeded
@@ -340,9 +343,12 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     String notes = '',
     int? budgetCents,
     DateTime? targetDate,
+    String? fabricId,
+    String? colourId,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
+    requestChoices.add((fabricId: fabricId, colourId: colourId));
     final now = _now();
     final order = Order(
       id: 'req-local-${++_orderSequence}',
@@ -961,8 +967,8 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }
 
   /// Test seam: the carrier reports the parcel's next step (the API takes
-  /// the same events by webhook or polling); a delivered report moves a
-  /// shipped order to delivered.
+  /// the same events by webhook or polling); a delivered report starts the
+  /// auto-release clock and leaves the order shipped.
   Future<Order> advanceTracking(String id) async {
     await _ensureLoaded();
     final order = _orderById(id);
@@ -994,14 +1000,13 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
         ],
       ),
     );
+    // A carrier's delivery starts the auto-release clock: the order stays
+    // shipped and the payment held until the shopper confirms or it runs out.
     if (status == ShipmentStatus.delivered &&
         order.status == OrderStatus.shipped) {
-      updated = _transition(updated, OrderStatus.delivered, 'system');
-      if (updated.payment case final payment?) {
-        updated = updated.copyWith(
-          payment: payment.copyWith(state: PaymentState.released),
-        );
-      }
+      updated = updated.copyWith(
+        autoReleaseAt: _now().add(const Duration(days: 14)),
+      );
     }
     _replace(updated);
     return updated;

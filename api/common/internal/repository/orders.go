@@ -18,9 +18,11 @@ type OrderRow struct {
 	DesignerAccountID string
 	QuotedAt          *time.Time
 	ShippedAt         *time.Time
-	Reference         *string
-	ProviderRef       *string
-	RecipientCode     *string
+	// CarrierDeliveredAt is a tracked delivery (the shipping work records it); nil until then.
+	CarrierDeliveredAt *time.Time
+	Reference          *string
+	ProviderRef        *string
+	RecipientCode      *string
 	// The designer's Connect account and the country of their profile, which picks the payout route.
 	StripeAccountID *string
 	StripeState     string
@@ -39,7 +41,9 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	r.tracking, r.decline_reason, r.dispute_reason, r.dispute_detail, r.delivery, r.snapshot, r.snapshot_id,
 	r.quoted_at, r.shipped_at, r.created_at,
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
-	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''), coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
+	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
+	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id),
+	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -55,7 +59,8 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	var disputeReason *string
 	var disputeDetail *string
 	var payID, payProvider, payState, payCurrency *string
-	var payAmount, payFee *int64
+	var payAmount, payFee, payRefunded *int64
+	var payChargeback *string
 	var payShipping, payInsurance int64
 	err := r.Scan(&o.ID, &o.OrderNumber, &postID, &o.Post.Caption, &o.PostThumbKey,
 		&o.Customer.ID, &o.Customer.Username, &o.Customer.AvatarURL,
@@ -64,7 +69,9 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&o.Tracking, &o.DeclineReason, &disputeReason, &disputeDetail, &delivery, &snapshot, &snapshotID,
 		&o.QuotedAt, &o.ShippedAt, &o.CreatedAt,
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
-		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry, &payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
+		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
+		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed,
+		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -81,6 +88,12 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	if payID != nil {
 		o.Payment = &model.Payment{ID: *payID, RequestID: o.ID, Provider: *payProvider, State: *payState,
 			Currency: *payCurrency, AmountCents: *payAmount, PlatformFeeCents: *payFee, ShippingCents: payShipping, InsuranceCents: payInsurance}
+		if payRefunded != nil {
+			o.Payment.RefundedCents = *payRefunded
+		}
+		if payChargeback != nil {
+			o.Payment.Chargeback = *payChargeback
+		}
 	}
 	o.Events = []model.OrderEvent{}
 	return &o, nil
@@ -182,7 +195,7 @@ type NewOrder struct {
 func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, designerCountry string, err error) {
 	err = tx.QueryRow(ctx, `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1`, postID).Scan(&postCurrency, &designerCountry)
+		WHERE p.id = $1 AND d.kind = 'designer'`, postID).Scan(&postCurrency, &designerCountry)
 	return strings.TrimSpace(postCurrency), designerCountry, translate(err)
 }
 
@@ -220,6 +233,8 @@ type OrderChange struct {
 	DeclineReason *string
 	DisputeReason *string
 	DisputeDetail *string
+	// RefundCents is the part of a held payment a dispute settlement gives back.
+	RefundCents *int64
 }
 
 // Transition moves an order and appends its event. The caller checked the
@@ -229,11 +244,11 @@ func Transition(ctx context.Context, tx pgx.Tx, id, from, to, actor string, c Or
 	tag, err := tx.Exec(ctx, `UPDATE request SET status = $3,
 			quote_cents = coalesce($4, quote_cents), due_at = coalesce($5, due_at), tracking = coalesce($6, tracking),
 			decline_reason = coalesce($7, decline_reason), dispute_reason = coalesce($8, dispute_reason),
-			dispute_detail = coalesce($9, dispute_detail),
+			dispute_detail = coalesce($9, dispute_detail), refund_cents = coalesce($10, refund_cents),
 			quoted_at = CASE WHEN $3 = 'quoted' THEN now() ELSE quoted_at END,
 			shipped_at = CASE WHEN $3 = 'shipped' THEN now() ELSE shipped_at END,
 			terminal_at = CASE WHEN $3 IN ('delivered', 'refunded', 'declined', 'cancelled') THEN now() ELSE terminal_at END
-		WHERE id = $1 AND status = $2`, id, from, to, c.QuoteCents, c.DueAt, c.Tracking, c.DeclineReason, c.DisputeReason, c.DisputeDetail)
+		WHERE id = $1 AND status = $2`, id, from, to, c.QuoteCents, c.DueAt, c.Tracking, c.DeclineReason, c.DisputeReason, c.DisputeDetail, c.RefundCents)
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -302,14 +317,29 @@ const notSeeded = `NOT EXISTS (SELECT 1 FROM account a WHERE a.seed_set IS NOT N
 
 // DueOrders lists order ids in a status whose clock column is older than age.
 func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Duration) ([]string, error) {
-	col := map[string]string{"quoted_at": "quoted_at", "shipped_at": "shipped_at", "paid": "created_at"}[clock]
+	col := map[string]string{"quoted_at": "r.quoted_at", "shipped_at": "r.shipped_at", "paid": "r.created_at",
+		// The auto-release clock: a tracked delivery when there is one, else shipping.
+		"release_clock": "coalesce(r.carrier_delivered_at, r.shipped_at)"}[clock]
 	if status == "paid" {
 		// Escrow timeout counts from the paid event.
 		return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = 'paid' AND `+notSeeded+`
 			AND (SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'paid') < now() - make_interval(secs => $1)`,
 			age.Seconds())
 	}
-	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND r.`+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
+}
+
+// UnpaidDeliveries lists delivered orders whose payment is still held although
+// the delivery is older than wait: the payout failed or never came back. An
+// order is retried at most `tries` times, wait apart.
+func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries int) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
+		WHERE r.status = 'delivered' AND p.state = 'held' AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost'
+			AND `+notSeeded+` AND r.terminal_at < now() - make_interval(secs => $1)
+			AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry'
+				AND e.created_at > now() - make_interval(secs => $1))
+			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $2
+		ORDER BY r.terminal_at LIMIT 50`, wait.Seconds(), tries)
 }
 
 // PruneWithdrawnSnapshots erases the measurement copy of every cancelled or
@@ -327,4 +357,39 @@ func PruneThreads(ctx context.Context, tx pgx.Tx, age time.Duration) (int64, err
 	tag, err := tx.Exec(ctx, `DELETE FROM thread_message t USING request r WHERE r.id = t.request_id
 		AND r.terminal_at < now() - make_interval(secs => $1)`, age.Seconds())
 	return tag.RowsAffected(), err
+}
+
+// DisputedOrders lists orders under dispute, longest waiting first, for support.
+func DisputedOrders(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.StaffDispute, error) {
+	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, ca.username, da.username,
+			coalesce((SELECT e.actor FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed' ORDER BY e.created_at DESC LIMIT 1), 'card issuer'),
+			coalesce(r.dispute_reason, 'card_dispute'), r.dispute_detail, r.currency, coalesce(p.amount_cents, 0), coalesce(p.platform_fee_cents, 0),
+			coalesce(p.state, ''), coalesce(p.chargeback, ''),
+			coalesce((SELECT max(e.created_at) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'disputed'), p.chargeback_at, r.created_at),
+			r.post_caption, r.post_thumb_key, r.status
+		FROM request r JOIN account ca ON ca.id = r.customer_account_id JOIN account da ON da.id = r.designer_account_id
+		LEFT JOIN payment p ON p.request_id = r.id
+		WHERE r.status = 'disputed' OR p.chargeback = 'open' ORDER BY 13, r.id OFFSET $1 LIMIT $2`, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.StaffDispute, error) {
+		var d model.StaffDispute
+		var thumb string
+		err := r.Scan(&d.OrderID, &d.OrderNumber, &d.Customer, &d.Designer, &d.DisputedBy, &d.Reason, &d.Detail, &d.Currency,
+			&d.AmountCents, &d.FeeCents, &d.PaymentState, &d.Chargeback, &d.OpenedAt, &d.PostCaption, &thumb, &d.OrderStatus)
+		if thumb != "" {
+			d.PostThumbKey = &thumb
+		}
+		return &d, err
+	})
+}
+
+// RecordCarrierDelivery stores the moment a carrier reports the parcel
+// delivered; it moves the auto-release clock for an order still shipped, and a
+// later report never moves it earlier.
+func RecordCarrierDelivery(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE request SET carrier_delivered_at = $2
+		WHERE id = $1 AND status = 'shipped' AND (carrier_delivered_at IS NULL OR carrier_delivered_at > $2)`, id, at)
+	return err
 }

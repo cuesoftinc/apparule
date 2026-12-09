@@ -127,7 +127,7 @@ describe("the book", () => {
       state({ setQuery, query: "zz", searching: true }),
     );
     view();
-    expect(screen.getByText("No Clients Found")).toBeInTheDocument();
+    expect(screen.getByText("No clients found")).toBeInTheDocument();
     fireEvent.change(
       screen.getByRole("searchbox", { name: "Search clients" }),
       {
@@ -141,7 +141,7 @@ describe("the book", () => {
 
   it("offers the first client when the book is empty", () => {
     view();
-    expect(screen.getByText("No Clients Yet")).toBeInTheDocument();
+    expect(screen.getByText("No clients yet")).toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole("button", { name: "Add Client" }).at(-1)!,
     );
@@ -159,7 +159,7 @@ describe("the book", () => {
   it("is for designers only", () => {
     designer = false;
     view();
-    expect(screen.getByText("Designers Only")).toBeInTheDocument();
+    expect(screen.getByText("Designers only")).toBeInTheDocument();
     expect(screen.queryByTestId("add-client")).toBeNull();
   });
 });

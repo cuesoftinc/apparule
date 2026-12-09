@@ -42,6 +42,7 @@
         "last4": { "type": "string", "pattern": "^[0-9]{4}$" }
       }
     },
+    "partial": { "type": "boolean", "description": "On refund_issued: a partial refund from a dispute settled in part; the order is still released, so the payment is not marked refunded." },
     "reason": { "type": "string", "description": "A machine code: amount_mismatch, currency_mismatch, unknown_reference, order_not_payable, stale_checkout_reference, invalid_transaction_id, reference_mismatch, provider_reference_mismatch, name_mismatch, account_invalid, provider_error, processing_failed, missing_in_provider, missing_in_ledger." }
   },
   "allOf": [

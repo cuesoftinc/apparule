@@ -90,7 +90,12 @@ class BodyRepositoryApi implements BodyRepository {
     if (data?['status'] != 'ready' || url is! String || url.isEmpty) {
       return null;
     }
-    return Body3DModel(url: url, key: data?['key'] as String? ?? '');
+    return Body3DModel(
+      url: url,
+      key: data?['key'] as String? ?? '',
+      sex: data?['sex'] as String? ?? 'neutral',
+      look: BodyLook.fromJson(data?['look']),
+    );
   }
 
   @override
@@ -140,6 +145,54 @@ class BodyRepositoryApi implements BodyRepository {
     },
   );
 }
+
+/// Saves what the 3D body wears (`PUT /api/v1/me/body/look`); the next read of
+/// the body is built with it.
+abstract class BodyLookRepository {
+  Future<BodyLook> save(BodyLookChange change);
+}
+
+/// The look repository over the shared Dio client.
+class BodyLookRepositoryApi implements BodyLookRepository {
+  const BodyLookRepositoryApi(this._dio);
+
+  final Dio _dio;
+
+  static const String path = '/api/v1/me/body/look';
+
+  @override
+  Future<BodyLook> save(BodyLookChange change) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      path,
+      data: change.toJson(),
+    );
+    return BodyLook.fromJson(response.data);
+  }
+}
+
+/// The dev bundle's look: kept in memory, as there is no server to keep it.
+class BodyLookRepositoryMemory implements BodyLookRepository {
+  BodyLookRepositoryMemory([this.look = BodyLook.neutral]);
+
+  BodyLook look;
+
+  @override
+  Future<BodyLook> save(BodyLookChange change) async => look = BodyLook(
+    hair: change.hair ?? look.hair,
+    hairColour: change.hairColour ?? look.hairColour,
+    skinTone: change.skinTone ?? look.skinTone,
+    skinToneChosen: look.skinToneChosen || change.skinTone != null,
+  );
+}
+
+/// The look repository: the API when `API_URL` is defined, else memory.
+final Provider<BodyLookRepository> bodyLookRepositoryProvider =
+    Provider<BodyLookRepository>((ref) {
+      if (const String.fromEnvironment('API_URL').isNotEmpty) {
+        return BodyLookRepositoryApi(ref.watch(apiClientProvider));
+      }
+      return BodyLookRepositoryMemory();
+    });
 
 /// The body repository: the API when `API_URL` is defined (dev and prod
 /// phone builds), else the vault. Tests override it.

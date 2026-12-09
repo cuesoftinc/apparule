@@ -5,8 +5,9 @@ import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/ui/Banner";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
-import type { BodyModel } from "@/models/entities/body-model";
+import type { BodyLookInput, BodyModel } from "@/models/entities/body-model";
 import { vaultRepo } from "@/models/repositories/vault-repo";
+import { BodyLookPicker } from "./BodyLookPicker";
 import { BodyViewer, type BodyView } from "./BodyViewer";
 
 export const BODY_HDRI_URL = "/landing/models/studio.hdr";
@@ -22,6 +23,8 @@ export interface Body3DProps {
   refreshKey?: string | number;
   /** The no-measurements state offers this action, e.g. open the capture. */
   onMeasure?: () => void;
+  /** Show the look picker (hairstyle, hair colour, skin tone) under the body: the Measure tab's panel. */
+  lookPicker?: boolean;
   className?: string;
 }
 
@@ -64,10 +67,13 @@ export function Body3D({
   controls = true,
   refreshKey,
   onMeasure,
+  lookPicker = false,
   className,
 }: Body3DProps) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const retry = useCallback(() => {
     setLoad({ state: "loading" });
     setAttempt((n) => n + 1);
@@ -83,6 +89,18 @@ export function Body3D({
       live = false;
     };
   }, [attempt, refreshKey]);
+
+  // A choice is saved, then the body is read again: the server builds it with the new look. The old body stays until the new one arrives.
+  const choose = useCallback((change: BodyLookInput) => {
+    setSaveFailed(false);
+    setRebuilding(true);
+    vaultRepo
+      .setBodyLook(change)
+      .then(() => vaultRepo.body())
+      .then((body) => setLoad({ state: "done", body }))
+      .catch(() => setSaveFailed(true))
+      .finally(() => setRebuilding(false));
+  }, []);
 
   if (load.state === "loading") {
     return (
@@ -128,14 +146,28 @@ export function Body3D({
       </div>
     );
   }
-  return (
+  const viewer = (
     <BodyViewer
       modelUrl={load.body.model_url}
       hdriUrl={BODY_HDRI_URL}
       view={view}
       stageClassName={stageClassName}
       controls={controls}
-      className={className}
+      className={lookPicker ? undefined : className}
     />
+  );
+  if (!lookPicker) return viewer;
+  return (
+    <div className={clsx("flex flex-col gap-5", className)}>
+      {viewer}
+      {saveFailed ? (
+        <Banner tone="warn">Your look could not be saved. Try again.</Banner>
+      ) : null}
+      <BodyLookPicker
+        look={load.body.look}
+        onChange={choose}
+        busy={rebuilding}
+      />
+    </div>
   );
 }

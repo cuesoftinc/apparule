@@ -7,6 +7,7 @@
 // sheet view renders from it.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
+  OrderChoice,
   CommissionRequest,
   DeliveryAddress,
   MeasurementSession,
@@ -19,6 +20,7 @@ import {
   type LookOptions,
 } from "@/models/repositories/orders-repo";
 import { vaultRepo } from "@/models/repositories/vault-repo";
+import { choiceLine } from "@/lib/order-choice";
 import { uuid } from "@/lib/uuid";
 
 export type StepperStep = 0 | 1 | 2;
@@ -60,6 +62,7 @@ function isTurnaroundTight(
 export function useRequestStepper(
   post: Post | null,
   prefill: Partial<DeliveryAddress> = {},
+  choice?: OrderChoice,
 ) {
   // What the account already holds fills the form when there is no earlier
   // order to copy; read once, when the stepper mounts.
@@ -217,7 +220,11 @@ export function useRequestStepper(
         post.id,
         {
           session_id: selectedSessionId,
-          notes: details.notes || undefined,
+          notes:
+            [choiceLine(choice), details.notes].filter(Boolean).join("\n") ||
+            undefined,
+          ...(choice?.fabric?.id ? { fabric_id: choice.fabric.id } : {}),
+          ...(choice?.colour?.id ? { colour_id: choice.colour.id } : {}),
           fabric: details.fabric || undefined,
           colour: details.colour || undefined,
           budget_cents: details.budgetCents ?? undefined,
@@ -251,7 +258,7 @@ export function useRequestStepper(
     } finally {
       setSubmitting(false);
     }
-  }, [post, selectedSessionId, details, idempotencyKey, submitting]);
+  }, [post, selectedSessionId, details, idempotencyKey, submitting, choice]);
 
   return {
     step,

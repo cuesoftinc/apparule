@@ -140,10 +140,8 @@ export const TRACKS: Record<
   "how-it-works": (w) => (w >= 1180 ? 5 * 55 : w >= 744 ? 5 * 50 : null),
   "scene-garment": () => 70,
   "scene-body": () => 70,
-  "event-blue": () => 70,
-  "event-emerald": () => 70,
-  "event-agbada": () => 70,
-  "event-edo": () => 70,
+  // Fashion Weeks: one pinned stage, 30svh of scroll per show plus 60svh (the stage's own height is in the 60)
+  "fashion-weeks": (_w, events) => events * 30 + 60,
 };
 
 export async function newView(

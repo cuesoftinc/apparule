@@ -11,6 +11,7 @@ const IMAGE_ROUTES: Record<TargetKind, GateKind> = {
   ad_creative: "post",
   event_cover: "post",
   live_cover: "post",
+  sketch: "attachment",
   capture: "capture",
 };
 
@@ -25,8 +26,9 @@ export const VIDEO_TARGETS: ReadonlySet<TargetKind> = new Set<TargetKind>([
  * Routing by upload kind (ruling C25). The ticket says what an upload is
  * for: post media, stories, Reels, ad creatives and event and live covers get
  * the fashion and safety checks (a clip is judged as `video`), and a thread
- * attachment and the two measurement photos get safety only. C25 lets the
- * measurement photos skip the fashion check, never the safety one. Every
+ * attachment, a garment sketch and the two measurement photos get safety
+ * only. C25 lets the measurement photos skip the fashion check, never the
+ * safety one. Every
  * kind is judged: no upload skips the gate.
  */
 export const gateKindFor = (

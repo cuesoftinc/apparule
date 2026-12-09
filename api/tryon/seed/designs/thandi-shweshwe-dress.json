@@ -1,0 +1,30 @@
+{
+ "id": "thandi-shweshwe-dress",
+ "wearer": "female",
+ "colour": "#3c4f7c",
+ "summary": "Indigo shweshwe off-shoulder dress with ruffled tiered skirt",
+ "floor_param": "skirt.length",
+ "floor_lo": 0.2,
+ "floor_hi": 0.95,
+ "hem_gap": 30.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 0.7,
+  "collar.bc_depth": 0.3,
+  "shirt.length": 0.8,
+  "collar.f_collar": "CurvyNeckHalf",
+  "collar.b_collar": "CurvyNeckHalf",
+  "collar.width": 0.9,
+  "sleeve.sleeveless": false,
+  "sleeve.length": 0.15,
+  "sleeve.end_width": 1.2,
+  "sleeve.connecting_width": 0.6,
+  "meta.bottom": "Skirt2",
+  "skirt.rise": 1.0,
+  "skirt.ruffle": 1.6,
+  "skirt.flare": 6
+ },
+ "fabric": "wax-print"
+}

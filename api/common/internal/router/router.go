@@ -83,6 +83,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
 	// The carrier signs its tracking events; no user token.
 	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
+	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
+	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
 	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
 	// Cloud Scheduler's invoker and the other services' accounts; it answers
@@ -122,6 +124,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
 		"GET /api/v1/me/body":                            h.BodyModel,
+		"PUT /api/v1/me/body/look":                       h.SetBodyLook,
 		"GET /api/v1/me/sessions":                        h.Sessions,
 		"POST /api/v1/me/sessions":                       h.CreateSession,
 		"GET /api/v1/sessions/{id}":                      h.Session,
@@ -179,6 +182,19 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"PUT /api/v1/posts/{id}/try-on":        h.SetTryOnGarment,
 		"PUT /api/v1/posts/{id}/try-on/choice": h.SaveTryOnChoice,
 
+		// Post to 3D and Try On (docs/api.md §2.12).
+		"POST /api/v1/posts/{id}/try-on/fit":      h.FitTryOn,
+		"POST /api/v1/posts/{id}/try-on/render":   h.RenderTryOn,
+		"DELETE /api/v1/posts/{id}/try-on/render": h.DeleteTryOnRender,
+		"POST /api/v1/me/measure/portrait":        h.RenderPortrait,
+		"GET /api/v1/me/measure/portrait":         h.Portrait,
+		"DELETE /api/v1/me/measure/portrait":      h.DeletePortrait,
+		"GET /api/v1/me/try-on-consent":           h.TryOnConsent,
+		"PUT /api/v1/me/try-on-consent":           h.SetTryOnConsent,
+		"POST /api/v1/posts/{id}/garment-3d":      h.AttachGarment3D,
+		"POST /api/v1/designer/garment-sketches":  h.CreateGarmentSketch,
+		"GET /api/v1/designer/garment-sketches":   h.GarmentSketches,
+
 		// Reference data (docs/api.md §2.12).
 		"GET /api/v1/countries": h.Countries,
 		"GET /api/v1/fx-rates":  h.FxRates,
@@ -221,6 +237,13 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/messages":            h.AddMessage,
 		"POST /api/v1/requests/{id}/attachments/tickets": h.StartAttachment,
 
+		// Reviews (R48).
+		"POST /api/v1/requests/{id}/review":                h.CreateReview,
+		"POST /api/v1/requests/{id}/review-photos/tickets": h.StartReviewPhoto,
+		"POST /api/v1/reviews/{id}/reply":                  h.ReplyToReview,
+		"GET /api/v1/profiles/{username}/reviews":          h.DesignerReviews,
+		"GET /api/v1/posts/{id}/reviews":                   h.PostReviews,
+
 		// Designer.
 		"POST /api/v1/designer-profile":                h.EnableDesigner,
 		"GET /api/v1/designer/earnings":                h.Earnings,
@@ -241,6 +264,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
@@ -300,6 +324,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
+	maps.Copy(routes, liveScaleRoutes(h))
 	maps.Copy(routes, glueRoutes(h))
 	maps.Copy(routes, organiserRoutes(h))
 	return routes

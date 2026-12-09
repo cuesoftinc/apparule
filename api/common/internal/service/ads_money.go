@@ -616,6 +616,12 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 		return s.onConnectAccountUpdated(ctx, evt.Data.Object)
 	case strings.HasPrefix(evt.Type, "transfer."):
 		return s.onStripeTransfer(ctx, evt.ID, evt.Type, evt.Data.Object)
+	case strings.HasPrefix(evt.Type, "charge.dispute."):
+		c, ok := stripeChargeback(evt.Type, evt.Data.Object)
+		if !ok {
+			return nil
+		}
+		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return s.onChargeback(ctx, tx, c) })
 	}
 	var se stripeSession
 	if err := json.Unmarshal(evt.Data.Object, &se); err != nil {

@@ -9,6 +9,7 @@ import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/body/data/portrait_repository.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -27,6 +28,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/routing/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,8 @@ Future<void> pumpBootedApp(
   SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
   ReferenceRepository? referenceRepository,
+  TryOnRepository? tryOnRepository,
+  PortraitRepository? portraitRepository,
   List<Override> overrides = const <Override>[],
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
@@ -126,6 +130,8 @@ Future<void> pumpBootedApp(
           signedInViewer: signedInViewer,
           adsRepository: adsRepository,
           referenceRepository: referenceRepository,
+          tryOnRepository: tryOnRepository,
+          portraitRepository: portraitRepository,
         ),
         ...overrides,
       ],

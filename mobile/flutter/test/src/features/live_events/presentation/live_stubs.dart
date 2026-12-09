@@ -3,6 +3,7 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 
 final DateTime day = DateTime(2999, 12, 5, 19);
 
@@ -16,6 +17,8 @@ LiveStream aStream(
   int watching = 1200,
   bool commentsEnabled = true,
   String? lookPostId,
+  LiveLoad load = LiveLoad.normal,
+  LiveAccess access = LiveAccess.free,
 }) => LiveStream(
   id: id,
   host: 'zainab',
@@ -33,6 +36,8 @@ LiveStream aStream(
   hostId: 'acc-zainab',
   commentsEnabled: commentsEnabled,
   lookPostId: lookPostId,
+  load: load,
+  access: access,
 );
 
 Event event(
@@ -102,6 +107,7 @@ class StubLive implements LiveRepository {
   Error? summaryError;
   final List<String> calls = <String>[];
   String? pinnedLook;
+  String? lastEventId;
   bool? commentsAllowed;
 
   @override
@@ -138,10 +144,12 @@ class StubLive implements LiveRepository {
   @override
   Future<LiveStream> goLive({
     required String title,
+    String? eventId,
     String? lookPostId,
     bool allowComments = true,
   }) async {
     calls.add('goLive $title');
+    lastEventId = eventId;
     pinnedLook = lookPostId;
     commentsAllowed = allowComments;
     if (goLiveError != null) throw goLiveError!;

@@ -2,6 +2,7 @@
 // status banner per state and role, the actions per state and role, and the
 // timeline labels.
 import { rateTotal, type CommissionRequest, type OrderStatus } from "@/models";
+import { format } from "date-fns";
 import { formatMoney } from "@/lib/format";
 
 export type OrdersRole = "customer" | "designer";
@@ -53,6 +54,14 @@ export interface BannerCopy {
   line: string;
 }
 
+/** When a shipped order confirms itself: from the carrier's delivery when it reported one, else from shipping. */
+function releaseWhen(order: CommissionRequest): string {
+  if (order.shipping?.status === "delivered" && order.auto_release_at) {
+    return `on ${format(new Date(order.auto_release_at), "MMM d")}, 14 days after the carrier delivered it`;
+  }
+  return "14 days after shipping";
+}
+
 export function bannerFor(
   order: CommissionRequest,
   role: OrdersRole,
@@ -77,31 +86,33 @@ export function bannerFor(
         return {
           icon: "check",
           title: "Payment received",
-          line: `${designer} will start your outfit soon.`,
+          line: `Your payment is held until you receive your order. ${designer} will start your outfit soon.`,
         };
       case "in_progress":
         return {
           icon: "bell",
           title: "In progress",
-          line: `${designer} is making your outfit.`,
+          line: `Your payment is held until you receive your order. ${designer} is making your outfit.`,
         };
       case "shipped":
         return {
           icon: "bell",
           title: "On its way",
-          line: "Confirm delivery once it arrives.",
+          line: `Your payment is held until you receive your order. Confirm delivery once it arrives, or it confirms itself ${releaseWhen(order)}.`,
         };
       case "delivered":
         return {
           icon: "check",
           title: "Delivered",
-          line: "Something wrong with it? You can open a dispute.",
+          line: order.reviewed
+            ? "Thanks for your review."
+            : "Your payment went to the designer. How was your order?",
         };
       case "disputed":
         return {
           icon: "alert",
           title: "Dispute open",
-          line: "Our team is reviewing it and will message you.",
+          line: "Our team is reviewing it and will message you. Your payment stays held until they decide.",
         };
       case "refunded":
         return {
@@ -140,7 +151,7 @@ export function bannerFor(
       return {
         icon: "check",
         title: "Payment received",
-        line: "Start the outfit when you are ready.",
+        line: "The payment is held until delivery. Start the outfit when you are ready.",
       };
     case "in_progress":
       return {
@@ -152,7 +163,7 @@ export function bannerFor(
       return {
         icon: "bell",
         title: "On its way",
-        line: `Waiting for ${customer} to confirm delivery.`,
+        line: `Waiting for ${customer} to confirm delivery. The held payment releases when they do, or ${releaseWhen(order)}.`,
       };
     case "delivered":
       return {
@@ -164,7 +175,7 @@ export function bannerFor(
       return {
         icon: "alert",
         title: "Dispute open",
-        line: "Our team is reviewing it and will message you.",
+        line: "Our team is reviewing it and will message you. The payment is frozen until they decide.",
       };
     case "refunded":
       return {
@@ -198,7 +209,8 @@ export type OrderActionKey =
   | "start"
   | "ship"
   | "message"
-  | "support";
+  | "support"
+  | "review";
 
 export interface OrderAction {
   key: OrderActionKey;
@@ -236,7 +248,9 @@ export function actionsFor(
           message,
         ];
       case "delivered":
-        return [{ key: "dispute", label: "Open a Dispute" }];
+        return order.reviewed
+          ? []
+          : [{ key: "review", label: "Rate This Order", primary: true }];
       case "disputed":
         return [{ key: "support", label: "Message Support" }];
       default:

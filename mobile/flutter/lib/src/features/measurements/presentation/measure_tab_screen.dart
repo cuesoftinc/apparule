@@ -16,6 +16,7 @@ import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
@@ -23,13 +24,18 @@ import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// R13: the slot for the person's own 3D body. The default mounts [Body3D]
-/// on every width; an override can draw another widget, or null to draw
-/// nothing and keep no space.
+/// R13: the slot for the person's own body. The default mounts the
+/// [MeasureBodyPanel] on every width: the photo-realistic portrait first
+/// where one is offered, with [Body3D] one tap away (and alone where it is
+/// not); an override can draw another widget, or null to draw nothing and
+/// keep no space.
 final Provider<Widget? Function(BuildContext)> measureBodySlotProvider =
     Provider<Widget? Function(BuildContext)>(
       (ref) =>
-          (context) => const MeasureBody3D(),
+          (context) => const MeasureBodyPanel(
+            threeD: MeasureBody3D(),
+            heightOf: measureBodyHeight,
+          ),
     );
 
 /// The surface [Body3D] draws on in the Measure tab; tests swap it.
@@ -59,6 +65,7 @@ class MeasureBody3D extends ConsumerWidget {
           height: measureBodyHeight(box.maxWidth),
           onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
           surfaceBuilder: ref.watch(measureBodySurfaceProvider),
+          lookPicker: true,
         ),
       ),
     );

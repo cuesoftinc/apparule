@@ -161,6 +161,7 @@ export function PostList({
                 onShare={() => handlers.onShare(post)}
                 onOverflow={() => handlers.onOverflow(post)}
                 onRequest={() => handlers.onRequest(post)}
+                tryOnHref={`/dashboard/try-on/${post.id}`}
                 onOpen={() => router.push(`/p/${post.id}`)}
               />
             </div>

@@ -460,7 +460,15 @@ func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []
 		if err != nil || !changed {
 			return err
 		}
+		// A carrier's delivery starts the auto-release clock (the payment stays
+		// held until the shopper confirms or the clock runs out); it does not
+		// release the payment by itself.
+		deliveredAt := latestDelivery(events)
 		text := trackingText(o.OrderNumber, status)
+		if status == shipping.StatusDelivered && o.Status == "shipped" && !deliveredAt.IsZero() {
+			text = fmt.Sprintf("Order #%s was delivered. Confirm you have it, or the payment is released to the designer on %s",
+				o.OrderNumber, deliveredAt.Add(AutoReleaseAfter).Format("2 Jan"))
+		}
 		if text != "" {
 			if err := s.partyNote(ctx, tx, o, o.CustomerAccountID, "status_change", text, nil); err != nil {
 				return err
@@ -471,11 +479,23 @@ func (s *Services) ApplyTracking(ctx context.Context, tracking string, events []
 				}
 			}
 		}
-		if status == shipping.StatusDelivered && o.Status == "shipped" {
-			return s.deliver(ctx, tx, o, "system")
+		if status == shipping.StatusDelivered && o.Status == "shipped" && !deliveredAt.IsZero() {
+			return s.OnCarrierDelivered(ctx, tx, id, deliveredAt)
 		}
 		return nil
 	})
+}
+
+// latestDelivery is when the carrier says the parcel arrived: its newest
+// delivered event; zero when none of them is.
+func latestDelivery(events []shipping.Event) time.Time {
+	var at time.Time
+	for _, e := range events {
+		if e.Status == shipping.StatusDelivered && e.OccurredAt.After(at) {
+			at = e.OccurredAt
+		}
+	}
+	return at
 }
 
 func trackingText(number, status string) string {

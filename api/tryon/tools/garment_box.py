@@ -1,0 +1,86 @@
+# ruff: noqa: E402
+"""GarmentCode pattern and box mesh from a design json for an Anny body (GarmentCode frame, cm).
+usage: garment_box.py <name> <body> <design.json> [--res CM]   (env GARMENTCODE_DIR, TRYON_G3D_ROOT)
+design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm}
+Needs bodies/anny_<body>.{obj,yaml} and root/system.json under TRYON_G3D_ROOT; writes patterns/ and box/ there.
+Box meshes finer than 1.0 cm are the reliable ones; 2.0 fails on garments with short seams."""
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+
+SRC = Path(os.environ.get("GARMENTCODE_DIR", Path.home() / "work/apparule-ml/garment-ai/src/GarmentCode"))
+sys.path.insert(0, str(SRC))
+import pygarment.data_config as data_config
+from assets.bodies.body_params import BodyParameters
+from assets.garment_programs.meta_garment import MetaGarment
+from pygarment.meshgen.boxmeshgen import BoxMesh
+from pygarment.meshgen.sim_config import PathCofig
+
+ROOT = Path(os.environ.get("TRYON_G3D_ROOT", Path.home() / "work/tryon-g3d"))
+ap = argparse.ArgumentParser()
+ap.add_argument("name")
+ap.add_argument("body")
+ap.add_argument("design")
+ap.add_argument("--res", type=float, default=1.0)
+a = ap.parse_args()
+D = json.load(open(a.design))
+os.chdir(ROOT / "root")
+body = BodyParameters(str(ROOT / "bodies" / f"anny_{a.body}.yaml"))
+design = yaml.safe_load(open(SRC / "assets/design_params/default.yaml"))["design"]
+
+
+def put(path, v):
+    n = design
+    ks = path.split(".")
+    for k in ks[:-1]:
+        n = n[k]
+    n[ks[-1]]["v"] = v
+
+
+for k, v in D["settings"].items():
+    put(k, v)
+fp = D.get("floor_param")
+if fp:
+    floor = body["height"] - body["head_l"]
+    lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
+    for _ in range(26):
+        mid = (lo + hi) / 2
+        put(fp, mid)
+        try:
+            tot = MetaGarment(a.name, body, design).length()
+        except BaseException:
+            tot = 1e9
+        if tot > floor - D.get("hem_gap", 8.0):
+            hi = mid
+        else:
+            lo = mid
+    put(fp, lo)
+    print("floor param", fp, round(lo, 4))
+g = MetaGarment(a.name, body, design)
+pat = g.assembly()
+print("length", round(g.length(), 1), "floor", round(body["height"] - body["head_l"], 1), "self-intersecting", g.is_self_intersecting())
+out = ROOT / "patterns"
+out.mkdir(exist_ok=True)
+el = out / a.name
+if el.exists():
+    shutil.rmtree(el)
+folder = Path(pat.serialize(out, tag="", to_subfolder=True, with_3d=False, with_text=False, view_ids=False, with_printable=False))
+if folder != el:
+    folder.rename(el)
+body.save(el)
+yaml.safe_dump({"design": design}, open(el / f"{a.name}_design_params.yaml", "w"))
+props = data_config.Properties(str(SRC / "assets/Sim_props/default_sim_props.yaml"))
+props["render"]["config"]["uv_texture"]["fabric_grain_texture_path"] = str(SRC / "assets/img/fabric_texture.png")
+bx = ROOT / "box"
+bx.mkdir(exist_ok=True)
+paths = PathCofig(in_element_path=el, out_path=str(bx) + "/", in_name=a.name, out_name=a.name, body_name=f"anny_{a.body}", smpl_body=False, add_timestamp=False)
+box = BoxMesh(paths.in_g_spec, a.res)
+box.load()
+box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
+print("box", paths.g_box_mesh)

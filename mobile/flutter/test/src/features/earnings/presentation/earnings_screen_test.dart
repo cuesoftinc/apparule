@@ -236,7 +236,7 @@ void main() {
       expect(find.bySemanticsLabel('Back'), findsOneWidget);
       expect(find.text('Earnings & Payouts'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
-      expect(find.text('In Escrow'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
       expect(find.text('Verified'), findsOneWidget);
       expect(find.text('Recent Activity'), findsOneWidget);
       expectCleanFrame(tester);

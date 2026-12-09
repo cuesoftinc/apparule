@@ -1,5 +1,7 @@
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 
 /// One stream payload as the domain stream. A stream with no cover shows its
 /// host's avatar as the still.
@@ -32,6 +34,11 @@ LiveStream liveStreamFromJson(Map<String, dynamic> json) {
     hostId: host.id,
     commentsEnabled: json['comments_enabled'] as bool? ?? true,
     lookPostId: json['look_post_id'] as String?,
+    access: json['access'] == 'ticketed'
+        ? LiveAccess.ticketed
+        : LiveAccess.free,
+    load: liveLoadFromJson(json['load']),
+    currentLookId: json['current_look_id'] as String?,
   );
 }
 

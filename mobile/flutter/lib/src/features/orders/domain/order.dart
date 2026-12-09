@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/orders/domain/shipping.dart';
+import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'order.freezed.dart';
@@ -202,6 +203,9 @@ abstract class OrderPayment with _$OrderPayment {
 
     /// The insurance inside [shippingCents] (R58).
     @Default(0) int insuranceCents,
+
+    /// What a dispute settled in part gave back to the shopper.
+    @Default(0) int refundedCents,
   }) = _OrderPayment;
 }
 
@@ -244,6 +248,15 @@ abstract class Order with _$Order {
 
     /// Set once shipping was quoted for the order (R48).
     OrderShipping? shipping,
+
+    /// When a shipped order confirms itself and the held payment releases.
+    DateTime? autoReleaseAt,
+
+    /// The shopper has reviewed this order (R48).
+    @Default(false) bool reviewed,
+
+    /// The review itself, on the one-order read.
+    Review? review,
   }) = _Order;
 
   const Order._();

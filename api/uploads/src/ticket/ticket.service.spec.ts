@@ -40,7 +40,14 @@ describe("TicketService", () => {
     expect(claims.max_files).toBe(10);
   });
 
-  it.each(["story", "reel", "ad_creative", "event_cover", "live_cover"])(
+  it.each([
+    "story",
+    "reel",
+    "ad_creative",
+    "event_cover",
+    "live_cover",
+    "sketch",
+  ])(
     "accepts a %s ticket, which api/common issues for one item",
     (kind) => {
       const claims = service.verify(

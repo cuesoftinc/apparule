@@ -69,7 +69,8 @@ const soleWorkspaces = `SELECT wm.workspace_id FROM workspace_member wm WHERE wm
 // photos and exports of its vault and of the client book entries its share made, its posts' images, posters and Reel
 // sources, its stories, every upload it made (message photos, event, live and
 // ad covers, unposted composer files), its live recordings, the copies the
-// upload gate held for its appeal, and an avatar kept in the store.
+// upload gate held for its appeal, an avatar kept in the store, its own Try On
+// pictures and every shopper's pictures of its posts.
 const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		LEFT JOIN measurement_session ms ON ms.id = ca.session_id LEFT JOIN customer c ON c.id = ms.customer_id
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR ca.workspace_id IN (` + soleWorkspaces + `)
@@ -78,6 +79,13 @@ const ownedObjects = `SELECT ca.object_key FROM capture_asset ca
 		WHERE c.account_id = $1::uuid OR c.source_account_id = $1::uuid OR se.workspace_id IN (` + soleWorkspaces + `)
 	UNION SELECT k FROM post_media m JOIN post p ON p.id = m.post_id, unnest(ARRAY[m.object_key, m.poster_object_key]) k
 		WHERE p.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT k FROM post_garment3d g JOIN post p ON p.id = g.post_id, unnest(ARRAY[g.glb_key, g.preview_key]) k
+		WHERE p.designer_id = $2::uuid AND g.source = 'post' AND k IS NOT NULL
+	UNION SELECT k FROM designer_garment_sketch s, unnest(ARRAY[s.image_key, s.glb_key, s.preview_key]) k WHERE s.designer_id = $2::uuid AND k IS NOT NULL
+	UNION SELECT f.glb_key FROM garment_fit f WHERE f.account_id = $1::uuid
+	UNION SELECT r.image_key FROM try_on_render r WHERE r.account_id = $1::uuid AND r.image_key IS NOT NULL
+	UNION SELECT r.image_key FROM try_on_render r JOIN post p ON p.id = r.post_id
+		WHERE p.designer_id = $2::uuid AND r.image_key IS NOT NULL
 	UNION SELECT j.source_object_key FROM media_job j
 		WHERE (j.owner_id = $1::uuid OR j.post_id IN (SELECT id FROM post WHERE designer_id = $2::uuid)) AND j.source_deleted_at IS NULL
 	UNION SELECT k FROM story_item s, unnest(ARRAY[s.object_key, s.poster_object_key]) k WHERE s.author_id = $1::uuid AND k IS NOT NULL
@@ -122,6 +130,8 @@ var AnonymousAccount = map[string]string{
 	"seed_set":                   `NULL`,
 	"review_account":             `false`,
 	"parent_consent_state":       `NULL`,
+	"try_on_photo_consent":       `DEFAULT`,
+	"try_on_photo_consent_at":    `NULL`,
 	"session_epoch":              `a.session_epoch + 1`,
 }
 
@@ -156,6 +166,7 @@ var AnonymousDesigner = map[string]string{
 var KeptDesignerColumns = map[string]string{
 	"id":         "the key the kept orders and payouts point at",
 	"account_id": "the kept account it belongs to",
+	"kind":       "designer or organiser: what the profile is, not who it is",
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
@@ -173,29 +184,31 @@ var AnonymousOrder = map[string]string{
 
 // KeptOrderColumns stay on an order the deleted account placed, with why.
 var KeptOrderColumns = map[string]string{
-	"id":                  "the key the payment, payout and ledger point at",
-	"order_number":        "the number on the transaction record",
-	"post_id":             "the look bought, cleared when its post goes",
-	"fabric":              "the fabric picked from the designer's list, part of what was bought",
-	"colour":              "the colour picked from the designer's list, part of what was bought",
-	"post_caption":        "the designer's description of what was bought",
-	"post_thumb_key":      "the designer's picture of what was bought",
-	"customer_account_id": "the kept, anonymous account",
-	"designer_id":         "the designer who sold it",
-	"designer_account_id": "the designer who sold it",
-	"status":              "how the order ended",
-	"budget_cents":        "an amount on the record",
-	"quote_cents":         "an amount on the record",
-	"currency":            "an amount on the record",
-	"due_at":              "a date on the record",
-	"target_date":         "a date on the record",
-	"decline_reason":      "the designer's words, not the customer's",
-	"dispute_reason":      "a reason from a fixed list",
-	"snapshot_id":         "an id with no values",
-	"quoted_at":           "a date on the record",
-	"shipped_at":          "a date on the record",
-	"terminal_at":         "a date on the record",
-	"created_at":          "a date on the record",
+	"id":                   "the key the payment, payout and ledger point at",
+	"order_number":         "the number on the transaction record",
+	"post_id":              "the look bought, cleared when its post goes",
+	"fabric":               "the fabric picked from the designer's list, part of what was bought",
+	"colour":               "the colour picked from the designer's list, part of what was bought",
+	"post_caption":         "the designer's description of what was bought",
+	"post_thumb_key":       "the designer's picture of what was bought",
+	"customer_account_id":  "the kept, anonymous account",
+	"designer_id":          "the designer who sold it",
+	"designer_account_id":  "the designer who sold it",
+	"status":               "how the order ended",
+	"budget_cents":         "an amount on the record",
+	"quote_cents":          "an amount on the record",
+	"refund_cents":         "an amount on the record",
+	"currency":             "an amount on the record",
+	"due_at":               "a date on the record",
+	"target_date":          "a date on the record",
+	"decline_reason":       "the designer's words, not the customer's",
+	"dispute_reason":       "a reason from a fixed list",
+	"snapshot_id":          "an id with no values",
+	"quoted_at":            "a date on the record",
+	"shipped_at":           "a date on the record",
+	"carrier_delivered_at": "a date on the record",
+	"terminal_at":          "a date on the record",
+	"created_at":           "a date on the record",
 }
 
 // setList is the SET clause of columns, in name order.

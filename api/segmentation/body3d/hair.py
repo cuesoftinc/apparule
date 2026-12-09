@@ -110,7 +110,130 @@ STYLES: dict[str, HairStyle] = {
     "short01": HairStyle(
         "short01", "side", 60000, 14, 0.050, coil_amp_mm=0.0, clumps=3200, clump_pull=0.4, params={"top_cm": 4.6, "side_cm": 0.9}, shell_depth_cm=2.2, shell_layers=3
     ),
+    # a very short even cut with the sides taken to the skin
+    "low_cut": HairStyle(
+        "low_cut",
+        "crop",
+        70000,
+        8,
+        0.055,
+        coil_amp_mm=0.45,
+        coil_wave_mm=2.4,
+        clumps=3000,
+        clump_pull=0.15,
+        params={"top_cm": 0.9, "side_cm": 0.25},
+        shell_depth_cm=1.0,
+        shell_layers=3,
+    ),
+    # skin-short sides blending up into a taller coiled top
+    "fade": HairStyle(
+        "fade",
+        "crop",
+        80000,
+        12,
+        0.058,
+        coil_amp_mm=0.7,
+        coil_wave_mm=3.2,
+        clumps=4200,
+        clump_pull=0.2,
+        params={"top_cm": 3.4, "side_cm": 0.08},
+        shell_depth_cm=1.8,
+        shell_layers=3,
+    ),
+    # a rounded coiled crown of twists, smaller than an afro
+    "twists": HairStyle(
+        "twists",
+        "afro",
+        42000,
+        30,
+        0.08,
+        coil_amp_mm=3.4,
+        coil_wave_mm=10.0,
+        clumps=1500,
+        clump_pull=0.72,
+        params={"semi": (0.128, 0.150, 0.140, 0.112), "jitter": 0.40},
+        shell_depth_cm=6.5,
+        shell_layers=5,
+        taper_deg=8.0,
+    ),
+    "straight": HairStyle(
+        "straight",
+        "bob",
+        58000,
+        28,
+        0.048,
+        coil_amp_mm=0.0,
+        clumps=1800,
+        clump_pull=0.55,
+        flyaway=0.025,
+        params={"jaw_drop": -0.085},
+        shell_depth_cm=1.4,
+        shell_layers=3,
+        taper_deg=4.0,
+    ),
+    "wavy": HairStyle(
+        "wavy",
+        "bob",
+        58000,
+        30,
+        0.050,
+        coil_amp_mm=6.0,
+        coil_wave_mm=62.0,
+        clumps=1800,
+        clump_pull=0.5,
+        flyaway=0.025,
+        params={"jaw_drop": -0.07},
+        shell_depth_cm=1.8,
+        shell_layers=3,
+        taper_deg=4.0,
+    ),
+    "locs": HairStyle(
+        "locs",
+        "locs",
+        54000,
+        30,
+        0.075,
+        coil_amp_mm=0.9,
+        coil_wave_mm=46.0,
+        clumps=240,
+        clump_pull=0.93,
+        flyaway=0.004,
+        params={"jaw_drop": -0.11},
+        shell_depth_cm=1.8,
+        shell_layers=3,
+        taper_deg=4.0,
+    ),
+    "braids": HairStyle(
+        "braids",
+        "braids",
+        54000,
+        34,
+        0.060,
+        coil_amp_mm=1.4,
+        coil_wave_mm=7.0,
+        clumps=170,
+        clump_pull=0.96,
+        flyaway=0.003,
+        params={"jaw_drop": -0.19},
+        shell_depth_cm=1.6,
+        shell_layers=3,
+        taper_deg=4.0,
+    ),
 }
+
+# The ids customers pick, where they differ from the style names above.
+ALIASES = {"afro": "afro01", "bob": "bob01", "crop": "short02", "side_part": "short01"}
+BALD = "bald"
+BOB_KINDS = ("bob", "locs", "braids")  # hair that hangs: the bob's growth and the shell's hem
+
+
+def resolve(name: str) -> HairStyle:
+    return STYLES[ALIASES.get(name, name)]
+
+
+def ids() -> tuple[str, ...]:
+    """Every hair style id a body can wear, bald included, and the style names the presets use."""
+    return (*ALIASES, *STYLES, BALD)
 
 
 def head_frame(geom: BodyGeometry) -> HeadFrame:
@@ -294,13 +417,15 @@ def _clump(points: np.ndarray, root: np.ndarray, count: int, pull: float, rng: n
 
 def scalp_show(style: str | None) -> float:
     """How much of the scalp shows as dark hair root colour through the hair: short cuts a lot, long hair a little."""
-    return {"afro": 0.9, "crop": 0.75, "side": 0.5, "bob": 0.3}.get(STYLES[style].kind, 0.0) if style in STYLES else 0.0
+    if style is None or style == BALD or ALIASES.get(style, style) not in STYLES:
+        return 0.0
+    return {"afro": 0.9, "crop": 0.75, "side": 0.5, "bob": 0.3, "locs": 0.35, "braids": 0.5}.get(resolve(style).kind, 0.0)
 
 
 def generate(geom: BodyGeometry, style: HairStyle | str, seed: int = 7, strand_scale: float = 1.0) -> Strands:
     """Strands for `style` on this body, in the glTF frame (metres)."""
     if isinstance(style, str):
-        style = STYLES[style]
+        style = resolve(style)
     rng = np.random.default_rng(seed)
     frame = head_frame(geom)
     surface = build_surface(geom)
@@ -308,7 +433,7 @@ def generate(geom: BodyGeometry, style: HairStyle | str, seed: int = 7, strand_s
     root, rn = sample_roots(geom, frame, n, rng)
     phi = azimuth(frame, root)
     h = root[:, 1] - frame.eye_y
-    maker = {"afro": _afro, "crop": _crop, "bob": _bob, "side": _side}[style.kind]
+    maker = {"afro": _afro, "crop": _crop, "bob": _bob, "side": _side, "locs": _bob, "braids": _bob}[style.kind]
     cl, _ = maker(style, frame, surface, root, rn, phi, h, rng)
     centre_line = cl.copy()
     soft = scalp_weight(frame, root, soft=0.02)

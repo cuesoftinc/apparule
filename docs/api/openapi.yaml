@@ -219,7 +219,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views]
+                required: [uploads_images, uploads_video, reels, live, ads_media, realtime, buy_promotion, try_on_render, body_views, try_on_3d]
                 properties:
                   uploads_images: { type: boolean, description: "Photos for posts, attachments, stories, covers and ads: true only with api/moderation (the gate never fails open); measurement photos upload either way" }
                   uploads_video: { type: boolean, description: "Clips on stories and ads: uploads_images and the video sandbox" }
@@ -230,6 +230,7 @@ paths:
                   buy_promotion: { type: boolean, description: "Buying a boost or campaign (new campaign, pay, add budget): ads_media, and for a store build its store listed in PROMOTION_PURCHASE_STORES; false hides every buy entry point while existing campaigns show their status and results read-only" }
                   try_on_render: { type: boolean, description: "A look's draped render on Try On (render_url); false on every deployment until a service stores renders" }
                   body_views: { type: boolean, description: "The rendered views of a person's own body (a session's views); false on every deployment until a service stores them" }
+                  try_on_3d: { type: boolean, description: "Fitting a shopper's own 3D body to a look's 3D garment (POST /posts/{id}/try-on/fit): TRYON_URL names the tryon worker" }
   /api/v1/auth/sso/exchange:
     post:
       tags: [auth]
@@ -460,6 +461,16 @@ paths:
   /api/v1/me/ship-from:
     get: { tags: [requests], summary: "Designer's pickup address for labels (null until set)", responses: { "200": { description: "{ ship_from }" } } }
     put: { tags: [requests], summary: "Designer sets the pickup address; validated per country (postcode, phone)", requestBody: { content: { application/json: { schema: { type: object } } } }, responses: { "200": { description: "{ ship_from }" }, "422": { description: address_invalid } } }
+  /api/v1/requests/{id}/review:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Shopper reviews a delivered, paid order once", requestBody: { content: { application/json: { schema: { type: object, required: [rating, body], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, body: { type: string, minLength: 1, maxLength: 1000 }, photo_ids: { type: array, maxItems: 3, items: { type: string, format: uuid } } } } } } }, responses: { "201": { description: Review }, "409": { description: not_delivered | not_a_buyer | already_reviewed } } }
+  /api/v1/requests/{id}/review-photos/tickets:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Reserve one review photo upload", responses: { "201": { description: Media batch } } }
+  /api/v1/reviews/{id}/reply:
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer replies once", requestBody: { content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 1000 } } } } } }, responses: { "201": { description: Review }, "409": { description: already_replied } } }
+  /api/v1/profiles/{username}/reviews:
+    get: { tags: [requests], parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }], summary: "Reviews of a designer with average and count", responses: { "200": { description: ReviewPage } } }
+  /api/v1/posts/{id}/reviews:
+    get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: "Reviews of orders placed from a look", responses: { "200": { description: ReviewPage } } }
   /api/v1/requests/{id}/dispute:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/messages:

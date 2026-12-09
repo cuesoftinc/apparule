@@ -18,7 +18,7 @@ func init() {
 }
 
 // personCols is a PersonRef read from account a with its optional designer profile d.
-const personCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false)`
+const personCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false)`
 
 const personFrom = ` account a LEFT JOIN designer_profile d ON d.account_id = a.id`
 
@@ -213,7 +213,7 @@ func TicketsOfOrder(ctx context.Context, tx pgx.Tx, orderID string) ([]model.Tic
 func MyTickets(ctx context.Context, tx pgx.Tx, buyerID string, offset, limit int) ([]model.MyTicket, error) {
 	rows, err := tx.Query(ctx, `SELECT k.id, k.code, k.created_at, `+tkOrderCols+`, e.title, e.starts_at, cm.object_key,
 			t.id, t.event_id, t.name, t.price_minor, t.currency, t.quantity, t.sold,
-			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, hd.id IS NOT NULL, coalesce(hd.verified, false)
+			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, (hd.id IS NOT NULL AND hd.kind = 'designer'), coalesce(hd.verified, false)
 		FROM ticket k JOIN ticket_order o ON o.id = k.order_id JOIN event e ON e.id = k.event_id JOIN event_ticket_tier t ON t.id = o.tier_id
 		LEFT JOIN media cm ON cm.id = e.cover_media_id
 		LEFT JOIN designer_profile hd ON hd.id = e.host_id LEFT JOIN account ha ON ha.id = coalesce(hd.account_id, e.organiser_id)

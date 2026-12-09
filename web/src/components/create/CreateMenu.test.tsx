@@ -33,18 +33,18 @@ function setup(designer: boolean, capabilities?: Capabilities) {
 }
 
 describe("CreateMenu", () => {
-  it("shows Story, Look, Reel and Go Live to a designer", () => {
+  it("shows Story, Look, Reel, Sketch to 3D and Go Live to a designer", () => {
     setup(true);
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Story", "Look", "Reel", "Go Live"]);
+    ).toEqual(["Story", "Look", "Reel", "Sketch to 3D", "Go Live"]);
   });
 
   it("leaves out Go Live where the deployment runs no live channel", () => {
     setup(true, { ...ALL_CAPABILITIES, live: false });
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Story", "Look", "Reel"]);
+    ).toEqual(["Story", "Look", "Reel", "Sketch to 3D"]);
   });
 
   it("shows one row to a buyer", () => {
@@ -57,7 +57,7 @@ describe("CreateMenu", () => {
     setup(true, { ...ALL_CAPABILITIES, reels: false, uploads_video: false });
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Story", "Look", "Go Live"]);
+    ).toEqual(["Story", "Look", "Sketch to 3D", "Go Live"]);
   });
 
   it("says so, with no rows, where nothing can be uploaded", () => {
@@ -95,7 +95,7 @@ describe("CreateMenu", () => {
     expect(items[1]).toHaveFocus();
     fireEvent.keyDown(items[1]!, { key: "ArrowUp" });
     fireEvent.keyDown(items[0]!, { key: "ArrowUp" });
-    expect(items[3]).toHaveFocus();
+    expect(items[4]).toHaveFocus();
   });
 
   it("Escape closes it", async () => {

@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
@@ -21,6 +22,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
@@ -69,7 +71,16 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if u, ok := services.Shipping.(shipping.Unverified); ok && u.Unverified() {
 		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
 	}
+	if cfg.TryOn.URL != "" {
+		services.TryOnFitter = tryon.NewHTTP(cfg.TryOn.URL)
+	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
+	if cfg.Wake.Live != "" {
+		live, waker := cfg.Wake.Live, wake.New()
+		services.LiveWebhook = func(ctx context.Context, body []byte, signature string) (*wake.Answer, error) {
+			return waker.Forward(ctx, live, "/webhook", body, http.Header{"Webhook-Signature": {signature}, "Content-Type": {"application/json"}}, 20*time.Second)
+		}
+	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
 	services.ServeCampaign = services.ServeCampaignOf

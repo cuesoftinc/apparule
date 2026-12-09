@@ -330,9 +330,14 @@ void main() {
         OrderStatus.shipped,
       );
       final done = await f.advanceTracking(id);
-      expect(done.status, OrderStatus.delivered);
-      expect(done.payment!.state, PaymentState.released);
+      // The carrier's delivery starts the auto-release clock; the payment stays held.
+      expect(done.status, OrderStatus.shipped);
+      expect(done.payment!.state, PaymentState.held);
+      expect(done.autoReleaseAt, DateTime.utc(2026, 12, 23, 12));
       expect(done.shipping!.events, hasLength(4));
+      final confirmed = await asCustomer(f, () => f.confirmDelivery(id));
+      expect(confirmed.status, OrderStatus.delivered);
+      expect(confirmed.payment!.state, PaymentState.released);
     });
 
     test('a new address drops the quote', () async {

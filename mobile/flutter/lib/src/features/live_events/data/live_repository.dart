@@ -17,6 +17,7 @@ abstract class LiveRepository {
   Future<LiveStream> goLive({
     required String title,
     String? lookPostId,
+    String? eventId,
     bool allowComments = true,
   });
 

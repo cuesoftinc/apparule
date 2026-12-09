@@ -6,6 +6,7 @@ import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
+import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +42,44 @@ Future<void> _pump(
   ),
   overrides: [bodyRepositoryProvider.overrideWithValue(repo)],
 );
+
+class _Looks implements BodyLookRepository {
+  final List<BodyLookChange> saved = <BodyLookChange>[];
+
+  @override
+  Future<BodyLook> save(BodyLookChange change) async {
+    saved.add(change);
+    return BodyLook.neutral;
+  }
+}
+
+/// A repository whose look follows what the picker saves, as the server's does.
+class _Following extends BodyRepositoryFake {
+  _Following(this.looks);
+
+  final _Looks looks;
+  int reads = 0;
+
+  @override
+  Future<Body3DModel?> body3d() async {
+    reads++;
+    var look = BodyLook.neutral;
+    for (final change in looks.saved) {
+      look = BodyLook(
+        hair: change.hair ?? look.hair,
+        hairColour: change.hairColour ?? look.hairColour,
+        skinTone: change.skinTone ?? look.skinTone,
+        skinToneChosen: look.skinToneChosen || change.skinTone != null,
+      );
+    }
+    return Body3DModel(
+      url: 'https://x/body-$reads.glb',
+      key: 'k$reads',
+      sex: 'men',
+      look: look,
+    );
+  }
+}
 
 void main() {
   testWidgets('loading draws the stage skeleton, not a spinner', (
@@ -107,5 +146,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 2);
     expect(find.byType(EmptyState), findsOneWidget);
+  });
+
+  group('the look picker', () {
+    Future<_Looks> pumpLook(WidgetTester tester, {bool open = true}) async {
+      final looks = _Looks();
+      await tester.pumpApp(
+        SingleChildScrollView(
+          child: Body3D(surfaceBuilder: _Surface().build, lookPicker: true),
+        ),
+        overrides: [
+          bodyRepositoryProvider.overrideWithValue(_Following(looks)),
+          bodyLookRepositoryProvider.overrideWithValue(looks),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      if (open) {
+        await tester.tap(find.byKey(const Key('body-look-row')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      return looks;
+    }
+
+    Future<void> tapInSheet(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    testWidgets('is only drawn where the panel asks for it', (tester) async {
+      await _pump(tester, const BodyRepositoryFake());
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('body-look-row')), findsNothing);
+    });
+
+    testWidgets('a row under the body says what it wears, or asks for a tone', (
+      tester,
+    ) async {
+      await pumpLook(tester, open: false);
+      expect(find.text('Hair and Skin'), findsOneWidget);
+      expect(find.text('Choose your skin tone'), findsOneWidget);
+    });
+
+    testWidgets('the sheet offers every style and asks for the tone once', (
+      tester,
+    ) async {
+      await pumpLook(tester);
+      expect(find.byType(BodyLookPicker), findsOneWidget);
+      for (final label in <String>[
+        'Afro',
+        'Locs',
+        'Braids',
+        'Low Cut',
+        'Fade',
+        'Bald',
+        'Hijab',
+        'Head Wrap',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.byKey(const Key('skin-ask')), findsOneWidget);
+      expect(find.bySemanticsLabel('Very Light'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ebony'), findsOneWidget);
+    });
+
+    testWidgets('a choice is saved and the body is read again', (tester) async {
+      final looks = await pumpLook(tester);
+      await tapInSheet(tester, find.text('Fade'));
+      expect(looks.saved.single.hair, 'fade');
+      await tapInSheet(tester, find.bySemanticsLabel('Deep'));
+      expect(looks.saved.last.skinTone, 'deep');
+      expect(find.byKey(const Key('skin-ask')), findsNothing);
+    });
+
+    testWidgets('a wrap is coloured with fabrics, and bald has no colour', (
+      tester,
+    ) async {
+      await pumpLook(tester);
+      expect(find.text('Hair Colour'), findsOneWidget);
+      await tapInSheet(tester, find.text('Hijab'));
+      expect(find.text('Fabric'), findsOneWidget);
+      expect(find.bySemanticsLabel('Navy'), findsOneWidget);
+      await tapInSheet(tester, find.text('Bald'));
+      expect(find.text('Hair Colour'), findsNothing);
+      expect(find.text('Fabric'), findsNothing);
+    });
   });
 }

@@ -424,33 +424,38 @@ void main() {
   });
 
   group('submitRequest', () {
-    Future<Order> submit({String? sessionId = 'vault-1'}) =>
-        build().submitRequest(
-          post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
-          designer: const OrderParty(
-            id: 'u-designer',
-            username: 'iyabo.asooke',
-          ),
-          snapshot: OrderSnapshot(
-            method: 'scan',
-            measuredAt: DateTime(2026, 11, 20),
-            measurements: const [],
-          ),
-          delivery: const DeliveryAddress(
-            recipientName: 'Temitope Adeyemi',
-            phone: '+2348000000000',
-            line1: '1 Marina',
-            city: 'Lagos',
-            state: 'Lagos',
-            country: 'NG',
-          ),
-          sessionId: sessionId,
-          fabric: 'Aso Oke',
-          colour: 'Indigo',
-          notes: 'Hem',
-          budgetCents: 4000000,
-          targetDate: DateTime(2026, 12, 20),
-        );
+    Future<Order> submit({
+      String? sessionId = 'vault-1',
+      String? fabricId,
+      String? colourId,
+    }) => build().submitRequest(
+      post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
+      designer: const OrderParty(
+        id: 'u-designer',
+        username: 'iyabo.asooke',
+      ),
+      snapshot: OrderSnapshot(
+        method: 'scan',
+        measuredAt: DateTime(2026, 11, 20),
+        measurements: const [],
+      ),
+      delivery: const DeliveryAddress(
+        recipientName: 'Temitope Adeyemi',
+        phone: '+2348000000000',
+        line1: '1 Marina',
+        city: 'Lagos',
+        state: 'Lagos',
+        country: 'NG',
+      ),
+      sessionId: sessionId,
+      fabric: 'Aso Oke',
+      colour: 'Indigo',
+      notes: 'Hem',
+      budgetCents: 4000000,
+      targetDate: DateTime(2026, 12, 20),
+      fabricId: fabricId,
+      colourId: colourId,
+    );
 
     test(
       'posts the vault session, the address and an idempotency key',
@@ -470,6 +475,28 @@ void main() {
         expect((body['delivery'] as Map)['recipient_name'], 'Temitope Adeyemi');
       },
     );
+
+    test('carries the fabric and colour chosen in Try On', () async {
+      await submit(fabricId: 'satin', colourId: 'rose-dust');
+
+      final request = adapter.requests.lastWhere(
+        (r) => r.options.path == '/api/v1/posts/p-1/requests',
+      );
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['fabric_id'], 'satin');
+      expect(body['colour_id'], 'rose-dust');
+    });
+
+    test('sends no fabric or colour when none was chosen', () async {
+      await submit();
+
+      final request = adapter.requests.lastWhere(
+        (r) => r.options.path == '/api/v1/posts/p-1/requests',
+      );
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body.containsKey('fabric_id'), isFalse);
+      expect(body.containsKey('colour_id'), isFalse);
+    });
 
     test(
       'no vault session id is a snapshot error, with no call made',

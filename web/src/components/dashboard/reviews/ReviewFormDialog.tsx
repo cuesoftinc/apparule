@@ -1,0 +1,193 @@
+"use client";
+
+// ReviewFormDialog — the shopper rates a delivered order: stars, words and up
+// to three photos, once. Photos go up through the same upload path as a
+// thread attachment and the safety check.
+import { useRef, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
+import type { Review } from "@/models";
+import { REVIEW_MAX_CHARS, REVIEW_MAX_PHOTOS } from "@/models";
+import { reviewsRepo } from "@/models/repositories/reviews-repo";
+import { ApiError } from "@/lib/api";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Sheet } from "@/components/ui/Sheet";
+import { StarPicker } from "./Stars";
+
+function failure(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return error.message;
+  }
+  return "Couldn't send your review — try again.";
+}
+
+export function ReviewFormDialog({
+  orderId,
+  designerName,
+  open,
+  onOpenChange,
+  onSent,
+}: {
+  orderId: string;
+  designerName: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSent: (review: Review) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [body, setBody] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const text = body.trim();
+  const valid = rating > 0 && text.length > 0;
+
+  const reset = () => {
+    setRating(0);
+    setBody("");
+    setFiles([]);
+    setError(null);
+    setStatus(null);
+  };
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const photo_ids = files.length
+        ? await reviewsRepo.uploadPhotos(orderId, files, () =>
+            setStatus("Starting the safety check, up to two minutes"),
+          )
+        : [];
+      const review = await reviewsRepo.create(orderId, {
+        rating,
+        body: text,
+        photo_ids,
+      });
+      reset();
+      onSent(review);
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setBusy(false);
+      setStatus(null);
+    }
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) reset();
+        onOpenChange(next);
+      }}
+      title="Rate This Order"
+      centered
+      size="narrow"
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid && !busy) void submit();
+        }}
+      >
+        <p className="text-body text-text-2">
+          How was your order from {designerName}? You can review it once.
+        </p>
+        <StarPicker value={rating} onChange={setRating} />
+        <Input
+          kind="textarea"
+          aria-label="Your review"
+          placeholder="Tell others about the fit, the fabric and the finish"
+          maxLength={REVIEW_MAX_CHARS}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <div className="flex flex-col gap-2">
+          <span className="text-caption text-text-2">
+            Photos (optional, up to {REVIEW_MAX_PHOTOS})
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {files.map((file, i) => (
+              <span
+                key={`${file.name}-${i}`}
+                className="relative size-20 overflow-hidden rounded-card bg-border/40"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                <img
+                  src={URL.createObjectURL(file)}
+                  alt={`Photo ${i + 1} of your review`}
+                  className="size-full object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                  className="absolute right-1 top-1 grid size-6 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent-start"
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </span>
+            ))}
+            {files.length < REVIEW_MAX_PHOTOS ? (
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                aria-label="Add a photo"
+                className="grid size-20 cursor-pointer place-items-center rounded-card border border-dashed border-border text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none"
+              >
+                <ImagePlus size={24} aria-hidden />
+              </button>
+            ) : null}
+          </div>
+          <input
+            ref={picker}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            hidden
+            data-testid="review-photo-input"
+            onChange={(e) => {
+              const picked = Array.from(e.target.files ?? []);
+              setFiles((current) =>
+                [...current, ...picked].slice(0, REVIEW_MAX_PHOTOS),
+              );
+              e.target.value = "";
+            }}
+          />
+        </div>
+        {status ? (
+          <p role="status" className="text-caption text-text-2">
+            {status}
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-caption text-error">
+            {error}
+          </p>
+        ) : null}
+        <footer className="flex gap-2">
+          <Button
+            kind="tonal"
+            className="flex-1"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            kind="gradient-primary"
+            type="submit"
+            className="flex-1"
+            disabled={!valid}
+            loading={busy}
+          >
+            Send Review
+          </Button>
+        </footer>
+      </form>
+    </Sheet>
+  );
+}

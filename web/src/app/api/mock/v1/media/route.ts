@@ -33,13 +33,14 @@ export async function POST(request: Request) {
       );
     }
     const kind = String(form.get("kind") ?? "post");
-    if (!["post", "story", "reel", "event_cover"].includes(kind)) {
+    if (!["post", "story", "reel", "sketch", "event_cover"].includes(kind)) {
       throw new MockApiError("validation_failed", "Unknown media kind", 422);
     }
     // The browser reports "video/webm;codecs=vp9" for a recording.
     const type = file.type.split(";")[0]!;
     const isVideo = VIDEOS.includes(type);
-    const imageOnly = kind === "post" || kind === "event_cover";
+    const imageOnly =
+      kind === "post" || kind === "sketch" || kind === "event_cover";
     if (!IMAGES.includes(type) && !(isVideo && !imageOnly)) {
       throw new MockApiError(
         "validation_failed",

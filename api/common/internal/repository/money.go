@@ -207,6 +207,12 @@ func SetPaymentState(ctx context.Context, tx pgx.Tx, requestID, state string, fe
 	return err
 }
 
+// AddPaymentRefund records a partial refund that went back to the shopper.
+func AddPaymentRefund(ctx context.Context, tx pgx.Tx, requestID string, cents int64) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET refunded_cents = refunded_cents + $2, updated_at = now() WHERE request_id = $1`, requestID, cents)
+	return err
+}
+
 func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, state string, amount int64, transferRef *string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref)
 		VALUES ($1, $2, $3, $4, $5, $6)
@@ -308,6 +314,13 @@ func FlagOutcome(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason st
 	return err
 }
 
+// FlagOutcomeAs marks a stored outcome for a human and says why, replacing the
+// reason it was stored with.
+func FlagOutcomeAs(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET attention = $2, reason = $3 WHERE outcome_id = $1`, outcomeID, attention, reason)
+	return err
+}
+
 // RecordUnappliedOutcome keeps an outcome common could not apply, flagged
 // not_applied; one already stored is left as it is.
 func RecordUnappliedOutcome(ctx context.Context, tx pgx.Tx, outcomeID, kind string, requestID, designerID, reason *string, payload json.RawMessage) error {
@@ -371,14 +384,16 @@ func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, 
 
 // ── Earnings (pages.md B9) ──────────────────────────────────────────────
 
-// Earnings derives a designer's balance, pending escrow and history from
-// stored payments and payouts.
-func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earnings, error) {
+// Earnings derives a designer's balance, pending escrow, frozen escrow and
+// history from stored payments and payouts. A held payment counts as pending
+// until the order is disputed, then as frozen; a dispute settled in part
+// counts only what is left for the designer after the refund.
+func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter time.Duration) (*model.Earnings, error) {
 	e := &model.Earnings{Transactions: []model.EarningsEntry{}}
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents - p.shipping_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
-			coalesce(po.updated_at, p.updated_at)
+			coalesce(po.updated_at, p.updated_at), r.status, coalesce(r.carrier_delivered_at, r.shipped_at), r.refund_cents, p.refunded_cents, p.chargeback
 		FROM payment p JOIN request r ON r.id = p.request_id LEFT JOIN payout po ON po.request_id = r.id
 		WHERE r.designer_id = $1 AND p.state IN ('held', 'released')`, designerID)
 	if err != nil {
@@ -386,20 +401,35 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earning
 	}
 	defer rows.Close()
 	type line struct {
-		id, number, state, currency string
-		net, fee                    int64
-		transferRef                 *string
-		paidAt, releasedAt          time.Time
+		id, number, state, currency, status, chargeback string
+		amount, net, fee, refunded                      int64
+		transferRef                                     *string
+		paidAt, releasedAt                              time.Time
+		shippedAt                                       *time.Time
 	}
 	var lines []line
 	for rows.Next() {
 		var l line
-		var amount int64
 		var payoutState *string
-		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt); err != nil {
+		var agreed int64
+		var chargebackState *string
+		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &l.amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt,
+			&l.status, &l.shippedAt, &agreed, &l.refunded, &chargebackState); err != nil {
 			return nil, err
 		}
-		l.net = amount - l.fee
+		if chargebackState != nil {
+			l.chargeback = *chargebackState
+		}
+		if l.state == "held" {
+			// Not paid out yet: what the designer will get is the charge less
+			// what a settlement already gave back, less the fee on the rest.
+			agreed = max(agreed, l.refunded)
+			if agreed > 0 && agreed < l.amount {
+				l.fee = l.fee * (l.amount - agreed) / l.amount
+				l.refunded = agreed
+			}
+		}
+		l.net = l.amount - l.refunded - l.fee
 		lines = append(lines, l)
 	}
 	if err := rows.Err(); err != nil {
@@ -417,11 +447,23 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earning
 	for _, l := range lines {
 		ref := "#" + l.number
 		if l.state == "held" {
-			if l.currency == e.Currency {
-				e.PendingCents += l.net
+			entry := model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt}
+			frozen := l.status == "disputed" || l.chargeback == "open"
+			if frozen {
+				entry.ID, entry.Kind = "txn-frozen-"+l.id, "escrow_frozen"
+			} else if l.status == "shipped" && l.shippedAt != nil {
+				at := l.shippedAt.Add(releaseAfter)
+				entry.ReleaseAt = &at
 			}
-			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
-				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt})
+			if l.currency == e.Currency {
+				if frozen {
+					e.FrozenCents += l.net
+				} else {
+					e.PendingCents += l.net
+				}
+			}
+			e.Transactions = append(e.Transactions, entry)
 			continue
 		}
 		if l.currency == e.Currency {
@@ -432,6 +474,10 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earning
 				ProviderRef: l.transferRef, CreatedAt: l.releasedAt},
 			model.EarningsEntry{ID: "txn-fee-" + l.id, Kind: "fee_line", AmountCents: -l.fee, Currency: l.currency, OrderNumber: ref,
 				CreatedAt: l.releasedAt})
+		if l.refunded > 0 {
+			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-refund-" + l.id, Kind: "refund", AmountCents: -l.refunded,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.releasedAt})
+		}
 	}
 	sortEntries(e.Transactions)
 	return e, nil
@@ -443,4 +489,19 @@ func sortEntries(list []model.EarningsEntry) {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}
+}
+
+// PaymentByProviderRef finds the order a provider's transaction id (a Paystack
+// transaction, a Stripe payment intent) or a checkout reference belongs to.
+func PaymentByProviderRef(ctx context.Context, tx pgx.Tx, providerRef, reference string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT request_id::text FROM payment WHERE (provider_ref = $1 AND $1 <> '') OR (reference = $2 AND $2 <> '') LIMIT 1`,
+		providerRef, reference).Scan(&id)
+	return id, translate(err)
+}
+
+// SetChargeback records where a card dispute stands on a payment.
+func SetChargeback(ctx context.Context, tx pgx.Tx, requestID, state string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET chargeback = $2, chargeback_at = now(), updated_at = now() WHERE request_id = $1`, requestID, state)
+	return err
 }

@@ -1,0 +1,27 @@
+{
+ "id": "aisha-linen-kaftan",
+ "wearer": "female",
+ "colour": "#d8c6a4",
+ "summary": "Natural linen kaftan, v-neck, wide three-quarter sleeves, calf to ankle length",
+ "floor_param": "shirt.length",
+ "floor_lo": 1.0,
+ "floor_hi": 5.0,
+ "hem_gap": 6.0,
+ "settings": {
+  "meta.upper": "Shirt",
+  "meta.wb": null,
+  "meta.bottom": null,
+  "collar.f_collar": "VNeckHalf",
+  "collar.b_collar": "CircleNeckHalf",
+  "collar.width": 0.3,
+  "sleeve.sleeveless": false,
+  "sleeve.sleeve_angle": 30,
+  "shirt.width": 1.3,
+  "shirt.flare": 1.25,
+  "collar.fc_depth": 1.0,
+  "sleeve.length": 0.7,
+  "sleeve.connecting_width": 0.6,
+  "sleeve.end_width": 1.9
+ },
+ "fabric": "linen"
+}

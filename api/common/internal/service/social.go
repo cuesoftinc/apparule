@@ -256,6 +256,13 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		}, items); err != nil {
 			return err
 		}
+		keys := make([]string, len(items))
+		for i := range items {
+			keys[i] = items[i].Key
+		}
+		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys); err != nil {
+			return err
+		}
 		for i, id := range ids {
 			if err := repository.ConfirmMedia(ctx, tx, id, moves[i][1]); err != nil {
 				return err
@@ -288,6 +295,18 @@ func mediaIDFromURL(u string) string {
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
 	var hls string
+	// Every shopper's Try On pictures of the post go with it; row-level security
+	// hides them from the author, so their files are read as the system first.
+	var renders []string
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		if _, perr := uuid.Parse(id); perr != nil {
+			return nil
+		}
+		renders, err = repository.TryOnRenderObjects(ctx, tx, id)
+		return err
+	}); err != nil {
+		return err
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -302,12 +321,18 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return err
 		}
 		hls, keys = prefix, append(keys, sources...)
+		garment, err := repository.GarmentObjects(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, garment...)
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
 		for _, k := range keys {
 			_ = s.Store.Delete(ctx, k)
 		}
+		s.dropRenderFiles(ctx, renders)
 		s.deleteLadder(ctx, hls)
 	}
 	return err
@@ -459,6 +484,11 @@ func (s *Services) Profile(ctx context.Context, p *Principal, username string) (
 				return err
 			}
 			profile := publicDesigner(d)
+			rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
+			if err != nil {
+				return err
+			}
+			profile.Rating = &rating
 			if d.AccountID != p.AccountID {
 				adult, err := isAdult(ctx, tx, d.AccountID)
 				if err != nil {
@@ -523,7 +553,7 @@ func (s *Services) ProfilePosts(ctx context.Context, p *Principal, username stri
 // suspended or blocked profile is not found. It returns the account id and,
 // for a designer, the designer row.
 func visibleProfile(ctx context.Context, tx pgx.Tx, p *Principal, username string) (string, *repository.DesignerRow, error) {
-	d, err := repository.DesignerByUsername(ctx, tx, username)
+	d, err := repository.CreatorByUsername(ctx, tx, username)
 	var id string
 	switch {
 	case err == nil:

@@ -30,6 +30,8 @@ type ReportTarget struct {
 
 var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
+func lowerID(id string) string { return strings.ToLower(strings.TrimSpace(id)) }
+
 // IsUUID reports whether s is a canonical uuid.
 func IsUUID(s string) bool { return uuidRe.MatchString(s) }
 
@@ -59,6 +61,8 @@ func ResolveReportTarget(ctx context.Context, tx pgx.Tx, viewerID, kind, id stri
 		return conversationTarget(ctx, tx, viewerID, id)
 	case "ad":
 		return adTarget(ctx, tx, viewerID, id)
+	case "review":
+		return reviewTarget(ctx, tx, viewerID, id)
 	}
 	return nil, ErrNotFound
 }

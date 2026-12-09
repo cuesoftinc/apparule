@@ -233,11 +233,18 @@ func TestLabelIsBoughtWhenTheDesignerShipsAndTrackingDeliversTheOrder(t *testing
 		t.Fatal(err)
 	}
 	got, _ = e.s.Order(ctx, r.customer, id)
-	if got.Status != "delivered" || got.Shipping.Status != shipping.StatusDelivered || len(got.Shipping.Events) != 2 {
-		t.Fatalf("delivered: %s %+v", got.Status, got.Shipping)
+	// The carrier's delivery starts the auto-release clock; the payment stays held and the order shipped.
+	if got.Status != "shipped" || got.Shipping.Status != shipping.StatusDelivered || len(got.Shipping.Events) != 2 {
+		t.Fatalf("delivered by the carrier: %s %+v", got.Status, got.Shipping)
 	}
-
-	// The delivery that feeds the payout names the shipping so commerce keeps it out of the designer's share.
+	arrived := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+	if got.AutoReleaseAt == nil || !got.AutoReleaseAt.Equal(arrived.Add(service.AutoReleaseAfter)) || got.Payment.State != "held" {
+		t.Fatalf("the clock starts at the carrier's delivery: %v, payment %+v", got.AutoReleaseAt, got.Payment)
+	}
+	// The shopper confirms; the delivery that feeds the payout names the shipping so commerce keeps it out of the designer's share.
+	if done, err := e.s.ConfirmDelivery(ctx, r.customer, id); err != nil || done.Status != "delivered" {
+		t.Fatalf("confirm: %v", err)
+	}
 	var delivered map[string]any
 	for _, m := range e.outbox(t, kafka.EventOrdersTransition) {
 		if m["to"] == "delivered" {
@@ -245,7 +252,7 @@ func TestLabelIsBoughtWhenTheDesignerShipsAndTrackingDeliversTheOrder(t *testing
 		}
 	}
 	ship, _ := delivered["shipping"].(map[string]any)
-	if delivered["actor"] != "system" || ship == nil || ship["amount"] != float64(got.Payment.ShippingCents) || got.Payment.ShippingCents == 0 {
+	if ship == nil || ship["amount"] != float64(got.Payment.ShippingCents) || got.Payment.ShippingCents == 0 {
 		t.Fatalf("the delivered transition: %v", delivered)
 	}
 	// The designer's pending earnings leave shipping out.
@@ -286,8 +293,8 @@ func TestPollingBackstopsAMissedWebhook(t *testing.T) {
 	if err := e.s.ShippingPoll(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "delivered" {
-		t.Fatalf("polling did not deliver: %s", got.Status)
+	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "shipped" || got.AutoReleaseAt == nil || got.Shipping.Status != shipping.StatusDelivered {
+		t.Fatalf("polling did not record the delivery: %s %v", got.Status, got.AutoReleaseAt)
 	}
 }
 
@@ -629,6 +636,9 @@ func TestDeletingAnAccountScrubsTheShipmentsOfItsKeptOrders(t *testing.T) {
 			tn := *mine.Tracking
 			body := []byte(`{"tracking_number":"` + tn + `","events":[{"id":"e1","status":"in_transit","description":"Left","location":"Lagos","occurred_at":"2026-12-10T08:00:00Z"},{"id":"e2","status":"delivered","description":"Delivered","location":"SF","occurred_at":"2026-12-12T08:00:00Z"}]}`)
 			if err := se.s.ReceiveShippingWebhook(ctx, body, shipping.Sign(shipSecret, body)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := se.s.ConfirmDelivery(ctx, r.customer, id); err != nil {
 				t.Fatal(err)
 			}
 			gone := r.customer

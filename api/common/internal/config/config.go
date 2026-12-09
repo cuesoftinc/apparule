@@ -55,6 +55,8 @@ type Config struct {
 	// Capabilities are the switches for the parts a deployment may leave out
 	// (GET /api/v1/capabilities).
 	Capabilities Capabilities
+	// TryOn is the tryon worker (api/tryon) behind POST /posts/{id}/try-on/fit.
+	TryOn TryOn
 
 	Limits Limits
 
@@ -185,6 +187,8 @@ type Kafka struct {
 type Wake struct {
 	Segmentation string
 	Commerce     string
+	// Live is the live channel provider, which the live webhook is passed to.
+	Live string
 }
 
 type Redis struct {
@@ -258,6 +262,22 @@ type Capabilities struct {
 	Transcoder      string
 	LiveProvider    string
 	PromotionStores []string
+}
+
+// TryOn is the tryon worker: URL is TRYON_URL (empty means the worker is not
+// deployed and Try On in 3D is off). Render is TRYON_RENDER (on turns the
+// try_on_render capability on: the photo-realistic picture of the shopper in
+// a look); RendersPerDay (TRYON_RENDERS_PER_DAY, 20) caps the pictures one
+// account asks for in 24 hours and RendersPerPostHour (TRYON_RENDERS_PER_POST_HOUR,
+// 5) the pictures it asks for of one post in an hour; portraits count in the
+// day limit too, with RendersPerPortraitHour (TRYON_RENDERS_PER_PORTRAIT_HOUR, 3)
+// of their own.
+type TryOn struct {
+	URL                    string
+	Render                 string
+	RendersPerDay          int
+	RendersPerPostHour     int
+	RendersPerPortraitHour int
 }
 
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
@@ -359,6 +379,7 @@ func Load() (*Config, error) {
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
+			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
 		},
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
@@ -393,6 +414,13 @@ func Load() (*Config, error) {
 			Transcoder:      strings.TrimSpace(os.Getenv("TRANSCODER")),
 			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
+		},
+		TryOn: TryOn{
+			URL:                    strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/"),
+			Render:                 strings.TrimSpace(os.Getenv("TRYON_RENDER")),
+			RendersPerDay:          atoi(os.Getenv("TRYON_RENDERS_PER_DAY"), 20),
+			RendersPerPostHour:     atoi(os.Getenv("TRYON_RENDERS_PER_POST_HOUR"), 5),
+			RendersPerPortraitHour: atoi(os.Getenv("TRYON_RENDERS_PER_PORTRAIT_HOUR"), 3),
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5

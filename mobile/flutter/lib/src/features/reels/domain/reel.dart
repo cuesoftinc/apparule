@@ -55,7 +55,7 @@ class Reel {
   /// "Original audio · Name"; there is no music library.
   final String? audioLabel;
 
-  /// The look has a garment to try on: the Try On pill shows.
+  /// The post's 3D garment is ready, so the Try On pill shows on the Reel.
   final bool tryOnReady;
 
   Duration get duration => Duration(milliseconds: durationMs);
