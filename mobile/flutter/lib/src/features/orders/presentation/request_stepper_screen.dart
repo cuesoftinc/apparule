@@ -104,6 +104,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _city = TextEditingController();
   final TextEditingController _state = TextEditingController();
   final TextEditingController _country = TextEditingController();
+  final TextEditingController _postal = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
 
@@ -117,6 +118,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       _city,
       _state,
       _country,
+      _postal,
       _phone,
     ]) {
       controller.dispose();
@@ -132,6 +134,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _city.text = delivery.city;
     _state.text = delivery.state;
     _country.text = delivery.country;
+    _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
   }
 
@@ -183,6 +186,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
               city: _city.text.trim(),
               state: _state.text.trim(),
               country: _country.text.trim(),
+              postalCode: _postal.text.trim(),
             ),
             fabric: _fabric,
             colour: _colour,
@@ -393,6 +397,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
                 onPickNeedBy: (field) =>
@@ -425,6 +430,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 city: _city,
                 state: _state,
                 country: _country,
+                postal: _postal,
                 phone: _phone,
                 needBy: _needBy,
                 onNeedBy: (date) => setState(() => _needBy = date),
@@ -682,6 +688,7 @@ class _DetailsStep extends StatelessWidget {
     required this.city,
     required this.state,
     required this.country,
+    required this.postal,
     required this.phone,
     required this.needBy,
     required this.onNeedBy,
@@ -699,6 +706,7 @@ class _DetailsStep extends StatelessWidget {
   final TextEditingController city;
   final TextEditingController state;
   final TextEditingController country;
+  final TextEditingController postal;
   final TextEditingController phone;
   final DateTime? needBy;
   final ValueChanged<DateTime> onNeedBy;
@@ -799,6 +807,7 @@ class _DetailsStep extends StatelessWidget {
                     (l10n.requestCity, city),
                     (l10n.requestState, state),
                     (l10n.requestCountry, country),
+                    (l10n.shippingPostalCode, postal),
                     (l10n.requestPhone, phone),
                   ])
                 AppTextField(
@@ -907,6 +916,11 @@ class _ReviewStepState extends State<_ReviewStep> {
               OrderErrorCode.duplicateRequest => l10n.requestDuplicateFailed,
               OrderErrorCode.snapshotInvalid ||
               OrderErrorCode.paymentFailed ||
+              OrderErrorCode.shippingUnavailable ||
+              OrderErrorCode.shipFromMissing ||
+              OrderErrorCode.addressInvalid ||
+              OrderErrorCode.shippingInvalid ||
+              OrderErrorCode.shippingFailed ||
               OrderErrorCode.networkFailed => l10n.requestSubmitFailed,
             },
             tone: BannerTone.error,

@@ -23,6 +23,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
@@ -94,6 +95,8 @@ type Services struct {
 	// tests; production uses the bounded default client and official API URL.
 	PaystackHTTPClient *http.Client
 	PaystackBaseURL    string
+	// Shipping is the carrier seam of cross-border orders; nil means shipping quotes are off.
+	Shipping shipping.Carrier
 	// Connect is the Stripe Connect seam of designer payouts; nil uses Stripe's own API.
 	Connect ConnectAPI
 	// StripeHTTPClient is the same seam for Stripe.

@@ -81,6 +81,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// The carrier signs its tracking events; no user token.
+	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
 	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
 	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
@@ -218,6 +220,15 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/quote":               h.Quote,
 		"POST /api/v1/requests/{id}/decline":             h.Decline,
 		"POST /api/v1/requests/{id}/status":              h.SetStatus,
+		"PUT /api/v1/requests/{id}/delivery":             h.UpdateDelivery,
+		"POST /api/v1/requests/{id}/shipping/quotes":     h.ShippingQuotes,
+		"POST /api/v1/requests/{id}/shipping/select":     h.SelectShipping,
+		"PUT /api/v1/requests/{id}/shipping/parcel":      h.SetShippingParcel,
+		"PUT /api/v1/requests/{id}/shipping/customs":     h.SetShippingCustoms,
+		"GET /api/v1/shipping/garments":                  h.ShippingGarments,
+		"GET /api/v1/staff/shipping-variance":            h.ShippingVariance,
+		"GET /api/v1/me/ship-from":                       h.ShipFrom,
+		"PUT /api/v1/me/ship-from":                       h.SetShipFrom,
 		"POST /api/v1/requests/{id}/pay":                 h.Pay,
 		"POST /api/v1/requests/{id}/verify-payment":      h.VerifyPayment,
 		"POST /api/v1/requests/{id}/confirm-delivery":    h.ConfirmDelivery,

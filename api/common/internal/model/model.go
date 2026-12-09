@@ -5,6 +5,7 @@ package model
 
 import (
 	"encoding/json"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"time"
 )
 
@@ -439,6 +440,7 @@ type Delivery struct {
 	Line2         *string `json:"line2,omitempty"`
 	City          string  `json:"city"`
 	State         string  `json:"state"`
+	PostalCode    string  `json:"postal_code,omitempty"`
 	Country       string  `json:"country"`
 }
 
@@ -477,6 +479,10 @@ type Payment struct {
 	Currency         string `json:"currency"`
 	AmountCents      int64  `json:"amount_cents"`
 	PlatformFeeCents int64  `json:"platform_fee_cents"`
+	// ShippingCents is the part of AmountCents that paid shipping; the designer's fee and payout never touch it.
+	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insured the parcel (R58).
+	InsuranceCents int64 `json:"insurance_cents"`
 	// RefundedCents is what has gone back to the shopper from a dispute settled in part.
 	RefundedCents int64 `json:"refunded_cents"`
 	// Chargeback is a card dispute with the provider: open (frozen), won or lost; empty when none.
@@ -522,6 +528,8 @@ type Order struct {
 	Snapshot      Snapshot     `json:"snapshot"`
 	Events        []OrderEvent `json:"events"`
 	Payment       *Payment     `json:"payment"`
+	// Shipping is set once a shipping quote was asked for (R48); the carrier is off when absent.
+	Shipping *Shipment `json:"shipping,omitempty"`
 	// RefundCents is the part of the payment a dispute settlement gave back to the shopper.
 	RefundCents int64 `json:"refund_cents"`
 	// Reviewed is true once the shopper has reviewed the order; Review is the review itself, on the one-order read.
@@ -543,9 +551,13 @@ type Checkout struct {
 	Reference   string `json:"reference"`
 	AmountCents int64  `json:"amount_cents"`
 	Currency    string `json:"currency"`
-	Email       string `json:"email"`
-	PublicKey   string `json:"public_key"`
-	URL         string `json:"url,omitempty"`
+	// ShippingCents is the part of AmountCents that pays shipping.
+	ShippingCents int64 `json:"shipping_cents"`
+	// InsuranceCents is the part of ShippingCents that insures the parcel at its declared value (R58).
+	InsuranceCents int64  `json:"insurance_cents"`
+	Email          string `json:"email"`
+	PublicKey      string `json:"public_key"`
+	URL            string `json:"url,omitempty"`
 }
 
 type ThreadMessage struct {
@@ -646,6 +658,27 @@ type InstanceRequest struct {
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Shipment is an order's cross-border shipping view (R48): the quote the
+// shopper chose, the customs declaration, the label and the tracking timeline.
+type Shipment struct {
+	ShipFrom      shipping.Address `json:"ship_from"`
+	ShipTo        shipping.Address `json:"ship_to"`
+	Parcel        shipping.Parcel  `json:"parcel"`
+	Customs       []shipping.Item  `json:"customs"`
+	International bool             `json:"international"`
+	Currency      string           `json:"currency"`
+	Rates         []shipping.Rate  `json:"rates"`
+	Selected      *shipping.Rate   `json:"selected"`
+	// DutiesPayer is none, buyer_at_delivery or included; DutiesNote is the sentence the shopper reads before paying.
+	DutiesPayer    string           `json:"duties_payer"`
+	DutiesNote     string           `json:"duties_note"`
+	Carrier        *string          `json:"carrier"`
+	TrackingNumber *string          `json:"tracking_number"`
+	LabelURL       *string          `json:"label_url,omitempty"`
+	Status         string           `json:"status"`
+	Events         []shipping.Event `json:"events"`
 }
 
 // ── Reviews (R48) ───────────────────────────────────────────────────────

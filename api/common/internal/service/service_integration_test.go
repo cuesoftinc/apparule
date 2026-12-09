@@ -947,7 +947,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	}
 
 	for _, step := range []string{"in_progress", "shipped"} {
-		if _, err := e.s.SetStatus(ctx, designer, order.ID, step, nil); err != nil {
+		if _, err := e.s.SetStatus(ctx, designer, order.ID, step, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

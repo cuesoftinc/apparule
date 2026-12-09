@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -117,6 +118,23 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
 
   Future<void> sendQuote(int quoteCents, {required DateTime dueAt}) =>
       _apply(() => _repository.quote(orderId, quoteCents, dueAt: dueAt));
+
+  /// R48: ask the carrier for rates; refusals (an OrderException) go to the
+  /// shipping section, which words them.
+  Future<void> quoteShipping() =>
+      _apply(() => _repository.quoteShipping(orderId));
+
+  Future<void> selectShipping(String rateId) =>
+      _apply(() => _repository.selectShipping(orderId, rateId));
+
+  Future<void> setShippingParcel(ShippingParcel parcel) =>
+      _apply(() => _repository.setShippingParcel(orderId, parcel));
+
+  Future<void> setShippingCustoms(List<CustomsItem> items) =>
+      _apply(() => _repository.setShippingCustoms(orderId, items));
+
+  Future<void> updateDelivery(DeliveryAddress delivery) =>
+      _apply(() => _repository.updateDelivery(orderId, delivery));
 
   Future<void> startProgress() =>
       _apply(() => _repository.startProgress(orderId));

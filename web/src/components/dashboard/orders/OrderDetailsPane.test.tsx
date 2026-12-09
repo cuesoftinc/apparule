@@ -5,6 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { orderApi, orderAt, push } from "./pane-test-utils";
 
 const useOrderMock = vi.fn();
+let viewer = "kiki.adeyemi";
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({
+    status: "signed_in",
+    account: { username: viewer, designer: { enabled: true } },
+  }),
+}));
 vi.mock("@/controllers/use-orders", () => ({
   useOrder: (...a: unknown[]) => useOrderMock(...a),
 }));
@@ -37,6 +44,7 @@ describe("OrderDetailsPane", () => {
   beforeEach(() => {
     useOrderMock.mockReset();
     push.mockReset();
+    viewer = "kiki.adeyemi";
   });
 
   it("draws the snapshot, the delivery address and the notes", () => {
@@ -101,5 +109,90 @@ describe("OrderDetailsPane", () => {
       screen.getByRole("button", { name: "Back to order" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1");
+  });
+});
+
+describe("OrderDetailsPane shipping edits", () => {
+  const shipping = {
+    ship_from: {},
+    ship_to: {},
+    parcel: {
+      garment_type: "dress",
+      weight_g: 600,
+      length_cm: 40,
+      width_cm: 30,
+      height_cm: 8,
+    },
+    customs: [
+      {
+        description: "Ankara dress",
+        hs_code: "620442",
+        origin_country: "NG",
+        quantity: 1,
+        declared_cents: 4_000_000,
+      },
+    ],
+    international: true,
+    currency: "NGN",
+    rates: [],
+    selected: null,
+    duties_payer: "buyer_at_delivery",
+    duties_note: "Not in this price.",
+    carrier: null,
+    tracking_number: null,
+    status: "selected",
+    events: [],
+  };
+  beforeEach(() => {
+    useOrderMock.mockReset();
+    push.mockReset();
+  });
+
+  it("lets the designer open the parcel and customs editors, with their help", async () => {
+    viewer = "amara.designs";
+    const order = orderAt("in_progress", { shipping } as never);
+    useOrderMock.mockReturnValue(orderApi(order));
+    render(<OrderDetailsPane orderId="req-1" />);
+    await userEvent.click(screen.getByTestId("parcel-row"));
+    expect(
+      await screen.findByText("Packed, between 50 and 30 000 grams."),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the customs editor from a customs line", async () => {
+    viewer = "amara.designs";
+    const order = orderAt("in_progress", { shipping } as never);
+    useOrderMock.mockReturnValue(orderApi(order));
+    render(<OrderDetailsPane orderId="req-1" />);
+    await userEvent.click(screen.getByTestId("customs-row"));
+    expect(
+      await screen.findByText(/Six, eight or ten digits/),
+    ).toBeInTheDocument();
+  });
+
+  it("gives the shopper no editor", async () => {
+    viewer = "kiki.adeyemi";
+    const order = orderAt("in_progress", { shipping } as never);
+    useOrderMock.mockReturnValue(orderApi(order));
+    render(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.getByTestId("parcel-row")).not.toHaveTextContent(
+      "tap to edit",
+    );
+    await userEvent.click(screen.getByTestId("parcel-row"));
+    expect(
+      screen.queryByText("Packed, between 50 and 30 000 grams."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the editors once the label is bought", () => {
+    viewer = "amara.designs";
+    const order = orderAt("shipped", {
+      shipping: { ...shipping, status: "in_transit" },
+    } as never);
+    useOrderMock.mockReturnValue(orderApi(order));
+    render(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.getByTestId("parcel-row")).not.toHaveTextContent(
+      "tap to edit",
+    );
   });
 });

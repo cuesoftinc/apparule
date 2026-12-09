@@ -168,7 +168,7 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 		"amount": map[string]any{"amount": 70_000, "currency": "NGN"}, "fee": map[string]any{"amount": 7_000, "currency": "NGN"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": 70_000}, {"account": "customer_funds", "amount": -70_000}}}, e.s.OnPaymentOutcome)
 	for _, step := range []string{"in_progress", "shipped"} {
-		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil); err != nil {
+		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil, nil); err != nil {
 			t.Fatal(step, err)
 		}
 	}
@@ -244,7 +244,7 @@ func TestOrderRunsThroughPaystackToDelivered(t *testing.T) {
 		"amount": map[string]any{"amount": 70_000, "currency": "NGN"}, "fee": map[string]any{"amount": 7_000, "currency": "NGN"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": 70_000}, {"account": "customer_funds", "amount": -70_000}}}, e.s.OnPaymentOutcome)
 	for _, step := range []string{"in_progress", "shipped"} {
-		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil); err != nil {
+		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil, nil); err != nil {
 			t.Fatal(step, err)
 		}
 	}

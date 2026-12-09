@@ -448,7 +448,7 @@ func TestAPartialLossOnAnOrderInEveryStateTakesThePathThatIsCorrectThere(t *test
 			t.Fatalf("nothing is asked of commerce yet: %+v", sent)
 		}
 		for _, st := range []string{"shipped"} {
-			if _, err := r.e.s.SetStatus(ctx, r.designer, r.id, st, nil); err != nil {
+			if _, err := r.e.s.SetStatus(ctx, r.designer, r.id, st, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

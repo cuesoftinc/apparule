@@ -46,6 +46,8 @@ type Config struct {
 	RealtimeURL string
 
 	Paystack Paystack
+	// Shipping picks the carrier of cross-border orders; empty turns shipping quotes off.
+	Shipping Shipping
 
 	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
 	Ads Ads
@@ -217,6 +219,17 @@ type Ticket struct {
 	TTL        time.Duration
 }
 
+// Shipping: SHIPPING_CARRIER is fake or a live carrier's name; the webhook secret signs its tracking events.
+type Shipping struct {
+	Carrier       string
+	WebhookSecret string
+	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
+	APIKey        string
+	APISecret     string
+	AccountNumber string
+	BaseURL       string
+}
+
 // Paystack: common verifies webhook signatures with the secret key and
 // hands the public key to clients for checkout (§8 "Money").
 type Paystack struct {
@@ -367,6 +380,14 @@ func Load() (*Config, error) {
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
 			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
+		},
+		Shipping: Shipping{
+			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
+			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
+			APIKey:        strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
+			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
+			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
+			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),

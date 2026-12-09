@@ -1791,9 +1791,9 @@ describe("staff settle disputes (R48)", () => {
 
   it("release pays the designer, refund returns it, partial splits it", () => {
     const id = "req-apr-1018";
-    expect(() => store.resolveDispute(id, "amara.designs", "delivered")).toThrow(
-      expect.objectContaining({ status: 403 }),
-    );
+    expect(() =>
+      store.resolveDispute(id, "amara.designs", "delivered"),
+    ).toThrow(expect.objectContaining({ status: 403 }));
     for (const bad of [0, -5, 3_000_000, 4_000_000]) {
       expect(() =>
         store.resolveDispute(id, staff(), "partial_refund", bad),

@@ -89,6 +89,69 @@ describe("OrderDetailPane", () => {
     expect(new Set(rows)).toEqual(new Set(["done"]));
   });
 
+  it("a shipped order the carrier delivered shows its tracking and says when the held payment releases", () => {
+    const shipping = {
+      ship_from: {},
+      ship_to: {},
+      parcel: {
+        garment_type: "dress",
+        weight_g: 600,
+        length_cm: 40,
+        width_cm: 30,
+        height_cm: 8,
+      },
+      customs: [],
+      international: true,
+      currency: "NGN",
+      rates: [],
+      selected: null,
+      duties_payer: "buyer_at_delivery",
+      duties_note: "",
+      carrier: "mock",
+      tracking_number: "MK1042",
+      status: "delivered",
+      events: [
+        {
+          key: "a",
+          status: "in_transit",
+          description: "x",
+          location: "Lagos",
+          occurred_at: "2026-12-10T08:00:00Z",
+        },
+        {
+          key: "b",
+          status: "delivered",
+          description: "y",
+          location: "San Francisco",
+          occurred_at: "2026-12-12T15:00:00Z",
+        },
+      ],
+    };
+    show(
+      orderApi(
+        orderAt("shipped", {
+          shipping,
+          auto_release_at: "2026-12-26T15:00:00Z",
+        } as never),
+      ),
+    );
+    expect(screen.getByTestId("tracking-timeline")).toHaveTextContent("MK1042");
+    const banner = screen.getByTestId("order-banner");
+    expect(banner).toHaveTextContent(
+      "Your payment is held until you receive your order",
+    );
+    expect(banner).toHaveTextContent(
+      "on Dec 26, 14 days after the carrier delivered it",
+    );
+  });
+
+  it("a shipped order with no carrier delivery counts the 14 days from shipping", () => {
+    show(orderApi(orderAt("shipped")));
+    expect(screen.getByTestId("order-banner")).toHaveTextContent(
+      "14 days after shipping",
+    );
+  });
+
   it("customer on a quoted order pays with the amount on the button", async () => {
     const api = show(orderApi(orderAt("quoted")));
     await userEvent.click(screen.getByRole("button", { name: "Pay ₦45,000" }));

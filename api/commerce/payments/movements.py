@@ -22,6 +22,35 @@ def payout_reference(request_id: str) -> str:
     return "po_" + request_id.replace("-", "")
 
 
+def _shipping(msg: dict, currency: str) -> int:
+    """The part of the charge that paid shipping (R48); the fee and the payout are worked on the rest."""
+    ship = msg.get("shipping")
+    if not ship:
+        return 0
+    if ship["currency"] != currency:
+        raise ValueError("shipping currency differs from the charge")
+    return ship["amount"]
+
+
+def _insurance(msg: dict, currency: str, shipping: int) -> int:
+    """The insurance inside shipping (R58): the carrier's premium for insuring the parcel at its declared value."""
+    ins = msg.get("insurance")
+    if not ins:
+        return 0
+    if ins["currency"] != currency or ins["amount"] > shipping:
+        raise ValueError("insurance must be in the charge's currency and inside shipping")
+    return ins["amount"]
+
+
+def _payout_ledger(amount: int, payout: int, fee: int, shipping: int, insurance: int = 0) -> list[dict]:
+    lines = [{"account": "escrow", "amount": -amount}, {"account": "designer_payable", "amount": payout}, {"account": "platform_fee", "amount": fee}]
+    if shipping - insurance:
+        lines.append({"account": "shipping_payable", "amount": shipping - insurance})
+    if insurance:
+        lines.append({"account": "insurance_payable", "amount": insurance})
+    return lines
+
+
 class Movements:
     def __init__(self, paystack: Paystack | None, fee_bps: int, stripe: Stripe | None = None):
         self._paystack = paystack
@@ -51,7 +80,8 @@ class Movements:
             return []
         amount = payment["amount"]["amount"]
         agreed = (msg.get("refund") or {}).get("amount", 0)
-        if not 0 <= agreed < amount:
+        shipping = _shipping(msg, payment["amount"]["currency"])
+        if not 0 <= agreed < amount - shipping:
             return [{"outcome_id": outcome_id("payout_failed", source), "kind": "payout_failed", "request_id": request_id, "transition_id": source, "reason": "invalid_refund"}]
         outcomes: list[dict] = []
         owed = agreed - (payment.get("refunded") or {}).get("amount", 0)
@@ -109,15 +139,18 @@ class Movements:
         left of it after a partial refund."""
         request_id, source = msg["request_id"], msg["transition_id"]
         currency = msg["payment"]["amount"]["currency"]
-        fee = platform_fee(amount, self._fee_bps)
-        payout = amount - fee
+        shipping = _shipping(msg, currency)
+        insurance = _insurance(msg, currency, shipping)
+        # Shipping (and the insurance in it) pays the carrier: the fee and the payout are worked on the rest.
+        fee = platform_fee(amount - shipping, self._fee_bps)
+        payout = amount - shipping - fee
 
         def failed(reason: str) -> dict:
             return {"outcome_id": outcome_id("payout_failed", source), "kind": "payout_failed", "request_id": request_id, "transition_id": source, "reason": reason}
 
         recipient = msg.get("payout_recipient")
         if recipient and recipient.get("provider") == "stripe":
-            return await self._stripe_payout(msg, payout, fee, currency, recipient["account_id"], failed)
+            return await self._stripe_payout(msg, payout, fee, currency, recipient["account_id"], failed, shipping, insurance)
         if self._paystack is None:
             # A Paystack payout is a transfer: with no key the money stays in escrow.
             log.warning("payout waits for a Paystack key", extra={"request_id": request_id})
@@ -142,17 +175,17 @@ class Movements:
             "provider_ref": str(transfer.get("transfer_code", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
-            "ledger": [{"account": "escrow", "amount": -amount}, {"account": "designer_payable", "amount": payout}, {"account": "platform_fee", "amount": fee}],
+            "ledger": _payout_ledger(amount, payout, fee, shipping, insurance),
         }
 
-    async def _stripe_payout(self, msg: dict, payout: int, fee: int, currency: str, account_id: str, failed) -> dict | None:
+    async def _stripe_payout(self, msg: dict, payout: int, fee: int, currency: str, account_id: str, failed, shipping: int = 0, insurance: int = 0) -> dict | None:
         """A designer in a Stripe Connect country is paid by a transfer to the
         connected account, in the currency of the charge."""
         request_id, source = msg["request_id"], msg["transition_id"]
         if self._stripe is None:
             log.warning("payout waits for a Stripe key", extra={"request_id": request_id})
             return None
-        amount = payout + fee
+        amount = payout + fee + shipping
         try:
             transfer = await self._stripe.transfer(payout, currency, account_id, payout_reference(request_id))
         except StripeError:
@@ -168,7 +201,7 @@ class Movements:
             "provider_ref": str(transfer.get("id", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
-            "ledger": [{"account": "escrow", "amount": -amount}, {"account": "designer_payable", "amount": payout}, {"account": "platform_fee", "amount": fee}],
+            "ledger": _payout_ledger(amount, payout, fee, shipping, insurance),
         }
 
     async def _refund(self, msg: dict) -> dict | None:

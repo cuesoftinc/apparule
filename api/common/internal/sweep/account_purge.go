@@ -159,12 +159,14 @@ var AnonymousDesigner = map[string]string{
 	"stripe_account_id": `NULL`,
 	"stripe_state":      `'none'`,
 	"stripe_due":        `'{}'`,
+	"ship_from":         `NULL`,
 }
 
 // KeptDesignerColumns stay on a kept designer profile, with why.
 var KeptDesignerColumns = map[string]string{
 	"id":         "the key the kept orders and payouts point at",
 	"account_id": "the kept account it belongs to",
+	"kind":       "designer or organiser: what the profile is, not who it is",
 }
 
 // AnonymousOrder is what each column of an order the deleted account placed
@@ -424,6 +426,19 @@ func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE request SET `+setList(AnonymousOrder)+` WHERE customer_account_id = $1::uuid`, accountID); err != nil {
 		return fmt.Errorf("orders placed: %w", err)
+	}
+	// A kept order's shipment held the same address, the carrier's tracking and the designer's pickup address.
+	const goneAddress = `jsonb_build_object('name', 'Deleted user', 'phone', '', 'line1', '', 'city', '', 'state', '', 'postal_code', '', 'country', coalesce(%s->>'country', ''))`
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_to = `+fmt.Sprintf(goneAddress, "ship_to")+`, tracking_number = NULL, carrier_ref = NULL, label_url = NULL
+		WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments to the account: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM shipment_event WHERE request_id IN (SELECT id FROM request WHERE customer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipment events: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE shipment SET ship_from = `+fmt.Sprintf(goneAddress, "ship_from")+`
+		WHERE request_id IN (SELECT id FROM request WHERE designer_account_id = $1::uuid)`, accountID); err != nil {
+		return fmt.Errorf("shipments from the account: %w", err)
 	}
 	_, err = tx.Exec(ctx, `UPDATE account a SET `+setList(AnonymousAccount)+` WHERE a.id = $1::uuid`, accountID)
 	return err

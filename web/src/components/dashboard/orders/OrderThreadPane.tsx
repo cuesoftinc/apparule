@@ -41,6 +41,7 @@ import { ThreadBubble } from "@/components/ui/ThreadBubble";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "./OrdersSkeletons";
+import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 
@@ -223,7 +224,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           </div>
         ) : null}
         {thread.loading || (detail.loading && !order) ? (
-          <ThreadSkeleton />
+          <>
+            <ThreadSkeleton />
+            {order?.shipping?.tracking_number ? (
+              <div className="rounded-2xl bg-raised py-4 md:px-4">
+                <TrackingTimelineSkeleton />
+              </div>
+            ) : null}
+          </>
         ) : failed ? (
           <PaneError
             title="Couldn't load messages"
@@ -297,6 +305,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 </Fragment>
               );
             })}
+            {order?.shipping?.tracking_number ? (
+              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-4">
+                <Pill>Tracking</Pill>
+                <TrackingTimeline shipment={order.shipping} />
+              </div>
+            ) : null}
             {thread.typing ? (
               <div data-testid="thread-typing">
                 <ThreadBubble side="received" content="typing" />

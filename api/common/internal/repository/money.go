@@ -26,6 +26,7 @@ func StartPaymentVia(ctx context.Context, tx pgx.Tx, requestID, reference, curre
 			amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
 			provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
 			last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
+			abandoned_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.abandoned_at END,
 			updated_at = now()
 		RETURNING reference`, requestID, reference, currency, amount, provider).Scan(&ref)
 	if err != nil || ref != reference {
@@ -389,7 +390,7 @@ func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, 
 // counts only what is left for the designer after the refund.
 func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter time.Duration) (*model.Earnings, error) {
 	e := &model.Earnings{Transactions: []model.EarningsEntry{}}
-	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents, p.platform_fee_cents,
+	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents - p.shipping_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
 			coalesce(po.updated_at, p.updated_at), r.status, coalesce(r.carrier_delivered_at, r.shipped_at), r.refund_cents, p.refunded_cents, p.chargeback

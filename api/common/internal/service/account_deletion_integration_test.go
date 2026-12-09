@@ -151,7 +151,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	}
 	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
 		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil,
-		"stripe_account_id": nil, "stripe_state": "none", "stripe_due": []any{}}
+		"stripe_account_id": nil, "stripe_state": "none", "stripe_due": []any{}, "ship_from": nil}
 	for name, rows := range map[string]struct {
 		sql      string
 		want     map[string]any
@@ -160,7 +160,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		keyValue string
 	}{
 		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at' - 'parent_held')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL AND parent_held IS FALSE`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
-		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
+		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at' - 'kind')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
 	} {
 		var got map[string]any
 		if err := json.Unmarshal([]byte(a.text(t, rows.sql, rows.keyValue)), &got); err != nil {

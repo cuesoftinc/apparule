@@ -8,6 +8,11 @@ import type {
   DeclineReason,
   DeliveryAddress,
   DisputeReason,
+  CustomsItem,
+  ShippingAddress,
+  ShippingGarment,
+  ShippingParcel,
+  ShippingVarianceReport,
   ThreadMessage,
 } from "../entities/order";
 import { pollUntil } from "./upload";
@@ -153,6 +158,59 @@ export const ordersRepo = {
           headers: { "Idempotency-Key": idempotencyKey },
         })
       : payOnBackend(id, idempotencyKey),
+
+  /** POST /api/v1/requests/{id}/shipping/quotes — live rates in the order's currency. */
+  shippingQuotes: (id: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/quotes`, {
+      method: "POST",
+    }),
+
+  /** POST /api/v1/requests/{id}/shipping/select — pay then adds this rate. */
+  selectShipping: (id: string, rateId: string) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/select`, {
+      method: "POST",
+      json: { rate_id: rateId },
+    }),
+
+  /** PUT /api/v1/requests/{id}/delivery — until payment starts; drops the quote. */
+  updateDelivery: (id: string, delivery: DeliveryAddress) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/delivery`, {
+      method: "PUT",
+      json: delivery,
+    }),
+
+  /** GET /api/v1/staff/shipping-variance — staff reporting of label cost against shipping paid. */
+  shippingVariance: () =>
+    apiFetch<ShippingVarianceReport>("/v1/staff/shipping-variance"),
+
+  /** GET /api/v1/shipping/garments — the garment types and the HS code of each fibre. */
+  shippingGarments: () =>
+    apiFetch<{ items: ShippingGarment[] }>("/v1/shipping/garments").then(
+      (r) => r.items,
+    ),
+
+  /** PUT /api/v1/requests/{id}/shipping/parcel — designer: the parcel as weighed. */
+  setShippingParcel: (id: string, parcel: ShippingParcel) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/parcel`, {
+      method: "PUT",
+      json: parcel,
+    }),
+
+  /** PUT /api/v1/requests/{id}/shipping/customs — designer: HS code, contents and declared value. */
+  setShippingCustoms: (id: string, items: CustomsItem[]) =>
+    apiFetch<CommissionRequest>(`/v1/requests/${id}/shipping/customs`, {
+      method: "PUT",
+      json: { items },
+    }),
+
+  /** GET/PUT /api/v1/me/ship-from — the designer's pickup address. */
+  shipFrom: () =>
+    apiFetch<{ ship_from: ShippingAddress | null }>("/v1/me/ship-from"),
+  setShipFrom: (address: ShippingAddress) =>
+    apiFetch<{ ship_from: ShippingAddress }>("/v1/me/ship-from", {
+      method: "PUT",
+      json: address,
+    }),
 
   /** POST /api/v1/requests/{id}/confirm-delivery — releases payout (−10% fee). */
   confirmDelivery: (id: string) =>

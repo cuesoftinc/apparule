@@ -552,8 +552,19 @@ func orderLookup(ctx context.Context, tx pgx.Tx, reference string) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
-		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}, nil
+	order := map[string]any{"request_id": o.ID, "status": o.Status, "reference": deref(o.Reference), "provider_ref": deref(o.ProviderRef),
+		"quote": money{Amount: *o.QuoteCents, Currency: o.Currency}, "payment": money{Amount: amount, Currency: currency}}
+	shipping, insurance, err := repository.PaymentAttemptShipping(ctx, tx, reference)
+	if err != nil {
+		return nil, err
+	}
+	if shipping > 0 {
+		order["shipping"] = money{Amount: shipping, Currency: currency}
+	}
+	if insurance > 0 {
+		order["insurance"] = money{Amount: insurance, Currency: currency}
+	}
+	return order, nil
 }
 
 // verifyStripeOrder asks Stripe about the session behind an order's checkout
@@ -569,6 +580,10 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 	}
 	if se.ClientReference != reference {
 		return "", conflict("payment_reference_mismatch", "Payment reference did not match")
+	}
+	if se.Status == "expired" && se.PaymentStatus != "paid" {
+		s.releaseCheckout(ctx, reference)
+		return "pending", nil
 	}
 	if se.PaymentStatus != "paid" {
 		return "pending", nil
@@ -610,6 +625,10 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 	}
 	var se stripeSession
 	if err := json.Unmarshal(evt.Data.Object, &se); err != nil {
+		return nil
+	}
+	if evt.Type == "checkout.session.expired" && strings.HasPrefix(se.ClientReference, "apr_") {
+		s.releaseCheckout(ctx, se.ClientReference)
 		return nil
 	}
 	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
