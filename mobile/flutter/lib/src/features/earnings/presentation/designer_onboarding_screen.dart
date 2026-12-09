@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/settings_split.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,10 +71,22 @@ class _DesignerOnboardingScreenState
       if (!mounted) return;
       if (status.payoutsAvailable) {
         // B8: intro → banking form. replace() keeps back = the gear.
-        const PayoutAccountRoute().pushReplacement(context);
+        openSettingsPage(
+          context,
+          ref,
+          SettingsPage.payoutAccount,
+          const PayoutAccountRoute(),
+          replace: true,
+        );
       } else {
         // An account the API never pays gets no banking form.
-        const EarningsRoute().pushReplacement(context);
+        openSettingsPage(
+          context,
+          ref,
+          SettingsPage.earnings,
+          const EarningsRoute(),
+          replace: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _creating = false);
