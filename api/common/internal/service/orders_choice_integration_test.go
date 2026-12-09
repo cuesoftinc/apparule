@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -176,5 +178,78 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 	}
 	if !strings.Contains(fmt.Sprint(done.Events), "delivered") {
 		t.Fatalf("timeline: %+v", done.Events)
+	}
+}
+
+// The same order through Paystack: hosted page from initialize, the test card
+// pays on it, the verify call and the signed webhook reach commerce once each.
+func TestOrderRunsThroughPaystackToDelivered(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	stub := newProviderStub()
+	paid := map[string]bool{}
+	var mu sync.Mutex
+	stub.verify = func(r *http.Request) (*http.Response, error) {
+		ref := strings.TrimPrefix(r.URL.EscapedPath(), "/transaction/verify/")
+		mu.Lock()
+		ok := paid[ref]
+		mu.Unlock()
+		status := "abandoned"
+		if ok {
+			status = "success"
+		}
+		return respond(r, 200, fmt.Sprintf(`{"status":true,"data":{"id":4242,"status":%q,"reference":%q,"amount":70000,"currency":"NGN","domain":"test"}}`, status, ref))
+	}
+	e.s.PaystackHTTPClient = &http.Client{Transport: stub}
+	e.s.PaystackBaseURL = "https://api.paystack.test"
+	e.s.Config.Ads.PublicWebURL = "https://apparule.test"
+	r := newOrderRig(t, e, "pstack")
+	in := r.in
+	needed := time.Now().AddDate(0, 0, 21).Format("2006-01-02")
+	in.Fabric, in.Colour, in.TargetDate = "Aso Oke", "Rose", &needed
+	order, err := e.s.CreateRequest(ctx, r.customer, r.post, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.s.Pay(ctx, r.customer, order.ID)
+	if err != nil || got.Checkout == nil {
+		t.Fatalf("pay: %v %+v", err, got)
+	}
+	c := got.Checkout
+	if c.Provider != "paystack" || c.Currency != "NGN" || c.AmountCents != 70_000 || c.PublicKey == "" || !strings.HasPrefix(c.URL, "https://checkout.paystack.test/") {
+		t.Fatalf("the checkout: %+v", c)
+	}
+	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference); err != nil || st != "pending" {
+		t.Fatalf("verify before the card is used: %q %v", st, err)
+	}
+	mu.Lock()
+	paid[c.Reference] = true // the published test card is accepted on the hosted page
+	mu.Unlock()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, c.Reference)
+		return err
+	})
+	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference); err != nil || st != "verification_started" {
+		t.Fatalf("verify after: %q %v", st, err)
+	}
+	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	if len(events) != 1 || events[0]["provider"] != "paystack" {
+		t.Fatalf("provider events: %v", events)
+	}
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": order.ID,
+		"provider_event_id": events[0]["provider_event_id"], "reference": c.Reference, "provider_ref": "4242",
+		"amount": map[string]any{"amount": 70_000, "currency": "NGN"}, "fee": map[string]any{"amount": 7_000, "currency": "NGN"},
+		"ledger": []map[string]any{{"account": "escrow", "amount": 70_000}, {"account": "customer_funds", "amount": -70_000}}}, e.s.OnPaymentOutcome)
+	for _, step := range []string{"in_progress", "shipped"} {
+		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil); err != nil {
+			t.Fatal(step, err)
+		}
+	}
+	done, err := e.s.ConfirmDelivery(ctx, r.customer, order.ID)
+	if err != nil || done.Status != "delivered" || done.Payment == nil || done.Payment.Provider != "paystack" {
+		t.Fatalf("delivery: %v %+v", err, done)
 	}
 }
