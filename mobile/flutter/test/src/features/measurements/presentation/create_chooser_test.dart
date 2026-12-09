@@ -39,15 +39,17 @@ void main() {
     await openCreateChooser(tester);
   }
 
-  testWidgets('the chooser sheet shows the two options (never a '
+  testWidgets('the chooser sheet shows its options (never a '
       'direct camera push)', (tester) async {
     await bootAndOpenChooser(tester);
 
     expect(find.text('Create'), findsWidgets);
-    expect(find.byType(ChoiceCard), findsNWidgets(2));
+    // Take Measurements, Post an Outfit and the More row that opens Go Live.
+    expect(find.byType(ChoiceCard), findsNWidgets(3));
     expect(find.text('Take Measurements'), findsOneWidget);
     expect(find.text('Two photos — about a minute'), findsOneWidget);
     expect(find.text('Post an Outfit'), findsOneWidget);
+    expect(find.text('Story, Reel or Go Live'), findsOneWidget);
     // No capture surface yet — the chooser interposes.
     expect(find.byType(CaptureScreen), findsNothing);
     expect(find.byType(CaptureGuideScreen), findsNothing);
