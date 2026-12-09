@@ -16,6 +16,8 @@ GoRouteData notificationRoute(
   ),
   // Payouts land on C14 earnings — never OrderDetail (D21).
   NotificationKind.payout => const EarningsRoute(),
+  // Payouts turning on opens the payout screen, where the status reads Active.
+  NotificationKind.payoutReady => const PayoutAccountRoute(),
   // Social kinds: the follower's C9 profile / the post's C4 detail.
   NotificationKind.follow => PublicProfileRoute(
     username: notification.actorUsername,

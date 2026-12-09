@@ -719,6 +719,7 @@
   "connectActionSetUp": "إعداد الدفعات",
   "connectActionContinue": "متابعة الإعداد",
   "connectActionUpdate": "تحديث البيانات",
+  "connectActionDashboard": "فتح لوحة تحكم Stripe",
   "connectDone": "تم",
   "connectOpenError": "تعذّر فتح Stripe. حاول مرة أخرى.",
   "connectStatusErrorTitle": "تعذّر تحميل حالة دفعاتك",

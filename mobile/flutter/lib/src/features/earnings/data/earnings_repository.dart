@@ -47,6 +47,10 @@ abstract class EarningsRepository {
   /// page to open in the browser, which returns to the web app when done.
   Future<Uri> startConnectOnboarding();
 
+  /// A one-time link into the designer's Stripe Express dashboard (balance,
+  /// payouts, bank details), to open in the browser.
+  Future<Uri> connectDashboardLink();
+
   /// The C14 summary + ledger. Throws `designer_profile_required` for
   /// non-designers (web 403 parity — C14 renders the become-a-designer
   /// empty state).

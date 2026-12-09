@@ -21,6 +21,13 @@ class _Where extends EarningsRepositoryFake {
   final PayoutBanks answer;
   int fails;
   int reads = 0;
+  int dashboardLinks = 0;
+
+  @override
+  Future<Uri> connectDashboardLink() {
+    dashboardLinks++;
+    return super.connectDashboardLink();
+  }
 
   @override
   Future<PayoutBanks> banks() async {
@@ -109,8 +116,31 @@ void main() {
       if (state == ConnectState.active) {
         expect(find.text('Set Up Payouts'), findsNothing);
       }
+      // The Stripe dashboard opens once an account exists, never before.
+      expect(
+        find.text('Open Stripe Dashboard'),
+        state == ConnectState.none ? findsNothing : findsOneWidget,
+      );
     });
   }
+
+  testWidgets('Open Stripe Dashboard asks for a one-time dashboard link', (
+    tester,
+  ) async {
+    final earnings = _Where(
+      const PayoutBanks(
+        country: 'US',
+        available: false,
+        banks: <BankOption>[],
+        route: PayoutRoute.stripe,
+      ),
+    )..connectState = ConnectState.active;
+    await pumpWith(tester, earnings);
+    await tester.tap(find.text('Open Stripe Dashboard'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(earnings.dashboardLinks, 1);
+  });
 
   testWidgets('a list that failed to load offers Try Again, which reads it '
       'again', (tester) async {

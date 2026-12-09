@@ -22,8 +22,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Payout Account for a designer paid through Stripe Connect (R39): no bank
 /// form, the status Stripe last reported (not set up, pending, needs info,
-/// active) and the one action that opens Stripe's hosted onboarding in the
-/// browser. The status is read again when the app comes back to the front.
+/// active) and the actions that open Stripe's hosted onboarding, and once an
+/// account exists its Express dashboard, in the browser. The status is read
+/// again when the app comes back to the front.
 class ConnectPayoutsScreen extends ConsumerStatefulWidget {
   const ConnectPayoutsScreen({super.key});
 
@@ -35,6 +36,7 @@ class ConnectPayoutsScreen extends ConsumerStatefulWidget {
 class _ConnectPayoutsScreenState extends ConsumerState<ConnectPayoutsScreen>
     with WidgetsBindingObserver {
   bool _opening = false;
+  bool _openingDashboard = false;
 
   @override
   void initState() {
@@ -75,6 +77,26 @@ class _ConnectPayoutsScreenState extends ConsumerState<ConnectPayoutsScreen>
     }
   }
 
+  Future<void> _openDashboard() async {
+    setState(() => _openingDashboard = true);
+    try {
+      final uri = await ref
+          .read(earningsRepositoryProvider)
+          .connectDashboardLink();
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      if (mounted) {
+        showAppToast(
+          context,
+          context.l10n.connectOpenError,
+          kind: ToastKind.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingDashboard = false);
+    }
+  }
+
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -91,7 +113,9 @@ class _ConnectPayoutsScreenState extends ConsumerState<ConnectPayoutsScreen>
       AsyncData(:final value) => _Loaded(
         status: value,
         opening: _opening,
+        openingDashboard: _openingDashboard,
         onOpen: _open,
+        onOpenDashboard: _openDashboard,
         onDone: _back,
       ),
       AsyncError() => StateMessage(
@@ -147,13 +171,17 @@ class _Loaded extends StatelessWidget {
   const _Loaded({
     required this.status,
     required this.opening,
+    required this.openingDashboard,
     required this.onOpen,
+    required this.onOpenDashboard,
     required this.onDone,
   });
 
   final ConnectStatus status;
   final bool opening;
+  final bool openingDashboard;
   final VoidCallback onOpen;
+  final VoidCallback onOpenDashboard;
   final VoidCallback onDone;
 
   @override
@@ -216,6 +244,14 @@ class _Loaded extends StatelessWidget {
           )
         else
           Button(label: l10n.connectDone, expand: true, onPressed: onDone),
+        if (status.state != ConnectState.none)
+          Button(
+            label: l10n.connectActionDashboard,
+            kind: ButtonKind.secondary,
+            loading: openingDashboard,
+            expand: true,
+            onPressed: onOpenDashboard,
+          ),
       ],
     );
   }

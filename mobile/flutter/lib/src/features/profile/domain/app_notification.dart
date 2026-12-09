@@ -10,6 +10,9 @@ enum NotificationKind {
   follow('follow'),
   statusChange('status_change'),
   payout('payout'),
+
+  /// Stripe turned a designer's payouts on: the row opens the payout screen.
+  payoutReady('payout_ready'),
   storyReply('story_reply'),
   eventReminder('event_reminder'),
   liveStarted('live_started'),
@@ -55,6 +58,7 @@ enum NotificationKind {
     NotificationKind.adReview ||
     NotificationKind.adBudgetUsed ||
     NotificationKind.adEnded ||
+    NotificationKind.payoutReady ||
     NotificationKind.parentConsentApproved ||
     NotificationKind.parentConsentDeclined ||
     NotificationKind.parentConsentExpired ||

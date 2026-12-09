@@ -790,6 +790,7 @@
   "connectActionSetUp": "Set Up Payouts",
   "connectActionContinue": "Continue Setup",
   "connectActionUpdate": "Update Details",
+  "connectActionDashboard": "Open Stripe Dashboard",
   "connectDone": "Done",
   "connectOpenError": "Stripe couldn’t be opened. Try again.",
   "connectStatusErrorTitle": "Your payout status couldn’t be loaded",

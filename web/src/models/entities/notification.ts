@@ -8,6 +8,8 @@ export type NotificationKind =
   | "quote"
   | "status_change"
   | "payout"
+  // Stripe turned the designer's payouts on.
+  | "payout_ready"
   // A parent or guardian approved or declined the account, or the link expired.
   | "parent_consent_approved"
   | "parent_consent_declined"
