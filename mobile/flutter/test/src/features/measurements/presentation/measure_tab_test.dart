@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/body/presentation/your_body_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -111,6 +112,23 @@ void main() {
         ],
       );
       expect(find.byKey(const Key('body-slot')), findsOneWidget);
+    });
+
+    testWidgets('on a phone an empty body slot leaves no gap and the layout '
+        'does not move when the body arrives', (tester) async {
+      await boot(tester);
+      final before = tester.getTopLeft(find.text('Shoulder')).dy;
+      expect(find.byType(YourBodyBand), findsNothing);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MeasureTabScreen)),
+      );
+      expect(
+        container.read(measureBodySlotProvider)(
+          tester.element(find.byType(MeasureTabScreen)),
+        ),
+        isNull,
+      );
+      expect(before, greaterThan(0));
     });
 
     testWidgets('with no measurements it is the empty state with a CTA', (

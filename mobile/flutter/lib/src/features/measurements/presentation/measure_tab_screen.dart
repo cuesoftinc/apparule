@@ -23,14 +23,15 @@ import 'package:material_ui/material_ui.dart';
 
 /// R13: the slot for the person's own 3D body. Another lane wires the body;
 /// it overrides this provider with its widget. The default is the body band
-/// the vault already draws on a window wide enough for it, and nothing on a
-/// phone until the body lane's widget is mounted.
-final Provider<WidgetBuilder> measureBodySlotProvider = Provider<WidgetBuilder>(
-  (ref) =>
-      (context) => context.windowClass.isCompact
-      ? const SizedBox.shrink()
-      : const YourBodyBand(),
-);
+/// the vault already draws on a window wide enough for it, and null on a
+/// phone: nothing is drawn and no space is kept, so the layout does not jump
+/// when the body widget arrives.
+final Provider<Widget? Function(BuildContext)> measureBodySlotProvider =
+    Provider<Widget? Function(BuildContext)>(
+      (ref) =>
+          (context) =>
+              context.windowClass.isCompact ? null : const YourBodyBand(),
+    );
 
 /// R6 and R13: the Measure tab, the home of the measurement vault. Once
 /// someone has measured it shows their measurements in cm or inches, Copy
@@ -101,20 +102,24 @@ class _MeasureBody extends ConsumerWidget {
         : days <= 90
         ? l10n.vaultFreshnessAging
         : l10n.vaultFreshnessStale;
-    final slot = ref.watch(measureBodySlotProvider);
+    final body = ref.watch(measureBodySlotProvider)(context);
 
     return MeasurementsView(
       title: l10n.measureTabTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
       onBack: null,
-      top: Padding(
-        padding: const EdgeInsets.only(
-          top: AppSpaceTokens.s12,
-          bottom: AppSpaceTokens.s8,
-        ),
-        child: slot(context),
-      ),
+      // Always a top, so the list is the same structure with or without the
+      // body: an empty slot is zero high.
+      top: body == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(
+                top: AppSpaceTokens.s12,
+                bottom: AppSpaceTokens.s8,
+              ),
+              child: body,
+            ),
       readout: measurementsStatus(
         context,
         measurements: latest,
