@@ -3,6 +3,7 @@ package shipping
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 )
@@ -62,16 +63,16 @@ func TestHSCodeFollowsGarmentAndFibre(t *testing.T) {
 
 func TestCustomsValidation(t *testing.T) {
 	ok := []Item{{Description: "Cotton dress", HSCode: "6204.42", OriginCountry: "NG", Quantity: 1, DeclaredCents: 5000}}
-	out, errs := ValidateCustoms(ok)
+	out, errs := ValidateCustoms(ok, 5000)
 	if len(errs) != 0 || out[0].HSCode != "620442" {
 		t.Fatalf("%v %v", out, errs)
 	}
 	bad := []Item{{Description: "x", HSCode: "12", OriginCountry: "ZZ", Quantity: 0, DeclaredCents: 0}}
-	_, errs = ValidateCustoms(bad)
+	_, errs = ValidateCustoms(bad, 5000)
 	if len(errs) != 5 {
 		t.Fatalf("want 5 errors, got %v", errs)
 	}
-	if _, errs := ValidateCustoms(nil); len(errs) != 1 {
+	if _, errs := ValidateCustoms(nil, 5000); len(errs) != 1 {
 		t.Fatal("empty declaration must fail")
 	}
 }
@@ -149,8 +150,8 @@ func TestNewPicksTheCarrier(t *testing.T) {
 	if New("fake", "s").Name() != "fake" {
 		t.Error("fake")
 	}
-	if _, err := New("dhl", "").Quote(context.Background(), QuoteRequest{}); !errors.Is(err, ErrUnavailable) {
-		t.Error("an unbuilt live carrier says unavailable")
+	if _, err := New("pigeon", "").Quote(context.Background(), QuoteRequest{}); !errors.Is(err, ErrUnavailable) {
+		t.Error("an unknown carrier says unavailable")
 	}
 }
 
@@ -167,5 +168,54 @@ func TestEveryGarmentCodeIsAValidHSCodeAndParcelFits(t *testing.T) {
 		if errs := ValidateParcel(DefaultParcel(g.Type)); len(errs) != 0 {
 			t.Errorf("%s: default parcel invalid: %v", g.Type, errs)
 		}
+	}
+}
+
+func TestCustomsCannotDeclareMoreThanTheOrderIsWorth(t *testing.T) {
+	line := Item{Description: "Ankara dress", HSCode: "620442", OriginCountry: "NG", Quantity: 2, DeclaredCents: 3000}
+	if _, errs := ValidateCustoms([]Item{line}, 6000); len(errs) != 0 {
+		t.Fatalf("a declaration equal to the price: %v", errs)
+	}
+	if _, errs := ValidateCustoms([]Item{line}, 5999); len(errs) != 1 || errs[0].Field != "customs" {
+		t.Fatalf("a declaration above the price: %v", errs)
+	}
+	if _, errs := ValidateCustoms([]Item{line}, 0); len(errs) != 1 {
+		t.Fatalf("with no price to hold it to: %v", errs)
+	}
+}
+
+func TestCustomsCapsLinesPiecesAndValue(t *testing.T) {
+	line := Item{Description: "Ankara dress", HSCode: "620442", OriginCountry: "NG", Quantity: 1, DeclaredCents: 1000}
+	many := make([]Item, MaxCustomsLines+1)
+	for i := range many {
+		many[i] = line
+	}
+	if _, errs := ValidateCustoms(many, 1<<40); len(errs) != 1 {
+		t.Fatalf("%d lines: %v", len(many), errs)
+	}
+	if _, errs := ValidateCustoms([]Item{{Description: "Ankara dress", HSCode: "620442", OriginCountry: "NG", Quantity: 100, DeclaredCents: 1}}, 1<<40); len(errs) != 1 {
+		t.Fatalf("100 pieces on one line: %v", errs)
+	}
+	if _, errs := ValidateCustoms([]Item{{Description: "Ankara dress", HSCode: "620442", OriginCountry: "NG", Quantity: 1, DeclaredCents: MaxDeclaredCents + 1}}, math.MaxInt64); len(errs) != 1 {
+		t.Fatalf("a piece worth more than any garment: %v", errs)
+	}
+}
+
+func TestCustomsTotalNeverOverflows(t *testing.T) {
+	if got, ok := CustomsTotal([]Item{{Quantity: 3, DeclaredCents: 100}, {Quantity: 1, DeclaredCents: 50}}); !ok || got != 350 {
+		t.Fatalf("%d %v", got, ok)
+	}
+	for name, items := range map[string][]Item{
+		"a line that overflows":   {{Quantity: 99, DeclaredCents: math.MaxInt64 / 2}},
+		"lines that sum past max": {{Quantity: 1, DeclaredCents: math.MaxInt64 - 5}, {Quantity: 1, DeclaredCents: 10}},
+		"a negative piece":        {{Quantity: 1, DeclaredCents: -1}},
+		"a negative count":        {{Quantity: -1, DeclaredCents: 1}},
+	} {
+		if _, ok := CustomsTotal(items); ok {
+			t.Errorf("%s was summed", name)
+		}
+	}
+	if _, errs := ValidateCustoms([]Item{{Description: "Ankara dress", HSCode: "620442", OriginCountry: "NG", Quantity: 1, DeclaredCents: math.MaxInt64}}, math.MaxInt64); len(errs) == 0 {
+		t.Error("an absurd declaration was accepted")
 	}
 }

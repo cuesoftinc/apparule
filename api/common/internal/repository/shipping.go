@@ -170,12 +170,12 @@ func RequestByTracking(ctx context.Context, tx pgx.Tx, tracking string) (string,
 
 // TrackedShipment is one open shipment the poller asks the carrier about.
 type TrackedShipment struct {
-	RequestID, Tracking string
+	RequestID, Tracking, CarrierRef string
 }
 
 // OpenShipments lists shipments still travelling, the least recently updated first.
 func OpenShipments(ctx context.Context, tx pgx.Tx, limit int, olderThan time.Duration) ([]TrackedShipment, error) {
-	rows, err := tx.Query(ctx, `SELECT request_id, tracking_number FROM shipment
+	rows, err := tx.Query(ctx, `SELECT request_id, tracking_number, coalesce(carrier_ref, '') FROM shipment
 		WHERE status IN ('label_created', 'in_transit', 'out_for_delivery', 'exception') AND tracking_number IS NOT NULL
 			AND updated_at < now() - make_interval(secs => $2) ORDER BY updated_at LIMIT $1`, limit, olderThan.Seconds())
 	if err != nil {
@@ -185,7 +185,7 @@ func OpenShipments(ctx context.Context, tx pgx.Tx, limit int, olderThan time.Dur
 	var out []TrackedShipment
 	for rows.Next() {
 		var t TrackedShipment
-		if err := rows.Scan(&t.RequestID, &t.Tracking); err != nil {
+		if err := rows.Scan(&t.RequestID, &t.Tracking, &t.CarrierRef); err != nil {
 			return nil, err
 		}
 		out = append(out, t)

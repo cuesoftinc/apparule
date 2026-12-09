@@ -115,7 +115,7 @@ func (f *Fake) Push(tracking string, events ...Event) {
 	f.events[tracking] = append(f.events[tracking], events...)
 }
 
-func (f *Fake) Track(_ context.Context, tracking string) ([]Event, error) {
+func (f *Fake) Track(_ context.Context, tracking, _ string) ([]Event, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]Event(nil), f.events[tracking]...), nil

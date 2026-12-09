@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -723,7 +724,7 @@ func TestChangingTheParcelOrTheDeclaredValueQuotesAgain(t *testing.T) {
 	if _, err := e.s.SelectShipping(ctx, r.customer, id, q.Shipping.Rates[1].ID); err != nil {
 		t.Fatal(err)
 	}
-	lines := []shipping.Item{{Description: "Aso Oke agbada set", HSCode: "621139", OriginCountry: "NG", Quantity: 1, DeclaredCents: 100_000}}
+	lines := []shipping.Item{{Description: "Aso Oke agbada set", HSCode: "621139", OriginCountry: "NG", Quantity: 1, DeclaredCents: 60_000}}
 	got, err := e.s.SetShippingCustoms(ctx, r.designer, id, lines)
 	if err != nil {
 		t.Fatal(err)
@@ -738,7 +739,7 @@ func TestChangingTheParcelOrTheDeclaredValueQuotesAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rate := again.Shipping.Rates[1]; rate.InsuredCents != 100_000 || rate.InsuranceCents != 1_500 {
+	if rate := again.Shipping.Rates[1]; rate.InsuredCents != 60_000 || rate.InsuranceCents != 900 {
 		t.Fatalf("insured at the new declared value: %+v", rate)
 	}
 	// A checkout in flight blocks the change.
@@ -750,5 +751,61 @@ func TestChangingTheParcelOrTheDeclaredValueQuotesAgain(t *testing.T) {
 	}
 	if _, err := e.s.SetShippingParcel(ctx, r.designer, id, shipping.Parcel{GarmentType: "dress", WeightG: 900, LengthCM: 40, WidthCM: 30, HeightCM: 8}); code(err) != "payment_in_progress" {
 		t.Fatalf("a parcel change during checkout: %v", err)
+	}
+}
+
+// A designer cannot make the shopper insure, or the platform carry a claim, for
+// more than the order cost.
+func TestDeclaredValueIsCappedAtTheOrdersPrice(t *testing.T) {
+	e, r := newShipRig(t, "shipcap")
+	ctx := context.Background()
+	id := r.order.ID
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ShippingQuotes(ctx, r.customer, id); err != nil {
+		t.Fatal(err)
+	}
+	line := func(cents int64, qty int) []shipping.Item {
+		return []shipping.Item{{Description: "Aso Oke agbada set", HSCode: "621139", OriginCountry: "NG", Quantity: qty, DeclaredCents: cents}}
+	}
+	for name, items := range map[string][]shipping.Item{
+		"one piece above the price": line(70_001, 1),
+		"pieces that add up above":  line(40_000, 2),
+		"an absurd value":           line(math.MaxInt64, 99),
+	} {
+		if _, err := e.s.SetShippingCustoms(ctx, r.designer, id, items); code(err) != "customs_invalid" {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.s.SetShippingCustoms(ctx, r.designer, id, line(70_000, 1)); err != nil {
+		t.Fatalf("a declaration equal to the price: %v", err)
+	}
+
+	// Whatever got into the stored declaration, the insured value never passes the price.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE shipment SET customs = '[{"description":"x y z","hs_code":"621139","origin_country":"NG","quantity":99,"declared_cents":900000}]' WHERE request_id = $1`, id)
+		return err
+	})
+	q, err := e.s.ShippingQuotes(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rate := range q.Shipping.Rates {
+		if rate.InsuredCents != 70_000 || rate.InsuranceCents != 1_050 {
+			t.Fatalf("%s insured %d for %d: more than the price", rate.Service, rate.InsuredCents, rate.InsuranceCents)
+		}
+	}
+	// An overflowing stored declaration falls back to the price too.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE shipment SET customs = '[{"description":"x y z","hs_code":"621139","origin_country":"NG","quantity":99,"declared_cents":9223372036854775807}]' WHERE request_id = $1`, id)
+		return err
+	})
+	q, err = e.s.ShippingQuotes(ctx, r.customer, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.Shipping.Rates[0].InsuredCents != 70_000 {
+		t.Fatalf("an overflowing declaration insured %d", q.Shipping.Rates[0].InsuredCents)
 	}
 }

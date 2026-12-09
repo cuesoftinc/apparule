@@ -121,7 +121,8 @@ type Carrier interface {
 	Name() string
 	Quote(ctx context.Context, q QuoteRequest) ([]Rate, error)
 	BuyLabel(ctx context.Context, l LabelRequest) (Label, error)
-	Track(ctx context.Context, trackingNumber string) ([]Event, error)
+	// Track reads a parcel's events; carrierRef is the id the carrier gave the shipment at label purchase.
+	Track(ctx context.Context, trackingNumber, carrierRef string) ([]Event, error)
 	// ParseWebhook checks the signature and returns the tracking number and its events.
 	ParseWebhook(body []byte, signature string) (string, []Event, error)
 }
@@ -161,16 +162,42 @@ func Latest(events []Event) string {
 	return status
 }
 
-// New picks the carrier a deployment runs: "" is off, "fake" the local fake,
-// anything else is a live carrier whose adapter is not built yet.
-func New(name, webhookSecret string) Carrier {
-	switch name {
+// Config is how a deployment names its carrier. Adapters marked unverified
+// have only been run against fixtures written from the carrier's published
+// documentation, never against the live service.
+type Config struct {
+	Carrier       string // "", "fake", "dhl" or "terminal"
+	APIKey        string
+	APISecret     string
+	AccountNumber string // DHL Express account number
+	BaseURL       string // overrides the carrier's production URL (a sandbox)
+	WebhookSecret string
+}
+
+// Unverified is implemented by adapters not yet exercised against the live
+// carrier; the server says so in its log at start.
+type Unverified interface{ Unverified() bool }
+
+// Open picks the carrier a deployment runs: "" is off, "fake" the local fake,
+// "dhl" and "terminal" the live adapters, anything else a carrier that
+// answers unavailable.
+func Open(c Config) Carrier {
+	switch c.Carrier {
 	case "":
 		return nil
 	case "fake":
-		return NewFake(webhookSecret)
+		return NewFake(c.WebhookSecret)
+	case "dhl":
+		return NewDHL(c, nil)
+	case "terminal":
+		return NewTerminal(c, nil)
 	}
-	return unavailable{name}
+	return unavailable{c.Carrier}
+}
+
+// New is Open for the carriers that need only a webhook secret.
+func New(name, webhookSecret string) Carrier {
+	return Open(Config{Carrier: name, WebhookSecret: webhookSecret})
 }
 
 type unavailable struct{ name string }
@@ -182,7 +209,9 @@ func (unavailable) Quote(context.Context, QuoteRequest) ([]Rate, error) {
 func (unavailable) BuyLabel(context.Context, LabelRequest) (Label, error) {
 	return Label{}, ErrUnavailable
 }
-func (unavailable) Track(context.Context, string) ([]Event, error) { return nil, ErrUnavailable }
+func (unavailable) Track(context.Context, string, string) ([]Event, error) {
+	return nil, ErrUnavailable
+}
 func (unavailable) ParseWebhook([]byte, string) (string, []Event, error) {
 	return "", nil, ErrUnavailable
 }

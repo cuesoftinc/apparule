@@ -2,6 +2,7 @@ package shipping
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 )
@@ -120,11 +121,43 @@ func NormalizeHS(code string) (string, bool) {
 	return c, hsRe.MatchString(c)
 }
 
-// ValidateCustoms checks the declaration lines for an international parcel.
-func ValidateCustoms(items []Item) ([]Item, []FieldError) {
+// Limits on a customs declaration: what a designer can write is what the shopper
+// is asked to insure, so it is bounded.
+const (
+	MaxCustomsLines   = 20
+	MaxDeclaredCents  = 100_000_000_000 // per piece, in minor units
+	maxCustomsPerLine = 99
+)
+
+// CustomsTotal is the declared value of every line, quantity included, summed
+// with overflow-checked arithmetic; ok is false when it does not fit.
+func CustomsTotal(items []Item) (total int64, ok bool) {
+	for _, it := range items {
+		if it.Quantity < 0 || it.DeclaredCents < 0 {
+			return 0, false
+		}
+		if it.Quantity != 0 && it.DeclaredCents > math.MaxInt64/int64(it.Quantity) {
+			return 0, false
+		}
+		line := it.DeclaredCents * int64(it.Quantity)
+		if total > math.MaxInt64-line {
+			return 0, false
+		}
+		total += line
+	}
+	return total, true
+}
+
+// ValidateCustoms checks the declaration lines for an international parcel. The
+// declared total may not exceed maxTotalCents, the price of the order: a parcel
+// is never insured, or declared, for more than it was bought for.
+func ValidateCustoms(items []Item, maxTotalCents int64) ([]Item, []FieldError) {
 	var errs []FieldError
 	if len(items) == 0 {
 		return nil, []FieldError{{"customs", "At least one item"}}
+	}
+	if len(items) > MaxCustomsLines {
+		return nil, []FieldError{{"customs", fmt.Sprintf("At most %d lines", MaxCustomsLines)}}
 	}
 	out := make([]Item, len(items))
 	for i, it := range items {
@@ -136,17 +169,24 @@ func ValidateCustoms(items []Item) ([]Item, []FieldError) {
 		if d := strings.TrimSpace(it.Description); len(d) < 3 || len(d) > 200 {
 			errs = append(errs, FieldError{field("description"), "Describe the contents in 3 to 200 characters"})
 		}
-		if it.Quantity < 1 || it.Quantity > 99 {
+		if it.Quantity < 1 || it.Quantity > maxCustomsPerLine {
 			errs = append(errs, FieldError{field("quantity"), "Between 1 and 99"})
 		}
-		if it.DeclaredCents <= 0 {
-			errs = append(errs, FieldError{field("declared_cents"), "Declared value must be above zero"})
+		if it.DeclaredCents <= 0 || it.DeclaredCents > MaxDeclaredCents {
+			errs = append(errs, FieldError{field("declared_cents"), "Declared value must be above zero and a realistic price"})
 		}
 		if !KnownCountry(it.OriginCountry) {
 			errs = append(errs, FieldError{field("origin_country"), "Use a two letter country code"})
 		}
 		it.HSCode, it.Description = hs, strings.TrimSpace(it.Description)
 		out[i] = it
+	}
+	if len(errs) > 0 {
+		return out, errs
+	}
+	total, ok := CustomsTotal(out)
+	if !ok || total > maxTotalCents {
+		errs = append(errs, FieldError{"customs", "The declared total can't be more than the price of the order"})
 	}
 	return out, errs
 }

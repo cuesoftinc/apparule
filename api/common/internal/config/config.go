@@ -219,6 +219,11 @@ type Ticket struct {
 type Shipping struct {
 	Carrier       string
 	WebhookSecret string
+	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
+	APIKey        string
+	APISecret     string
+	AccountNumber string
+	BaseURL       string
 }
 
 // Paystack: common verifies webhook signatures with the secret key and
@@ -358,6 +363,10 @@ func Load() (*Config, error) {
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
 			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
+			APIKey:        strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
+			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
+			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
+			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),

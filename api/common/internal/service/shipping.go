@@ -239,11 +239,11 @@ func (s *Services) ShippingQuotes(ctx context.Context, p *Principal, id string) 
 		customs = []shipping.Item{}
 	}
 	// Every parcel is insured at its declared value (R58): the customs total, or the price of the garment at home.
+	// It is never more than the price of the order, however much was declared.
 	insured := *o.QuoteCents
 	if international {
-		insured = 0
-		for _, it := range customs {
-			insured += it.DeclaredCents * int64(it.Quantity)
+		if total, ok := shipping.CustomsTotal(customs); ok && total < insured {
+			insured = total
 		}
 	}
 	rates, err := s.Shipping.Quote(ctx, shipping.QuoteRequest{From: *from, To: to, Parcel: parcel, Customs: customs, Currency: o.Currency, International: international, InsuredCents: insured})
@@ -348,11 +348,16 @@ func (s *Services) SetShippingParcel(ctx context.Context, p *Principal, id strin
 // SetShippingCustoms lets the designer confirm the HS code, description and
 // declared value of what ships.
 func (s *Services) SetShippingCustoms(ctx context.Context, p *Principal, id string, items []shipping.Item) (*model.Order, error) {
-	items, errs := shipping.ValidateCustoms(items)
-	if len(errs) > 0 {
-		return nil, fieldsInvalid("customs_invalid", "The customs declaration needs fixing", errs)
-	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		var ceiling int64 // no quote, no declaration
+		if o.QuoteCents != nil {
+			ceiling = *o.QuoteCents
+		}
+		checked, errs := shipping.ValidateCustoms(items, ceiling)
+		if len(errs) > 0 {
+			return fieldsInvalid("customs_invalid", "The customs declaration needs fixing", errs)
+		}
+		items = checked
 		sh, err := repository.GetShipment(ctx, tx, o.ID)
 		if err != nil {
 			return err
@@ -519,7 +524,7 @@ func (s *Services) ShippingPoll(ctx context.Context) error {
 	}
 	var failed int
 	for _, t := range open {
-		events, err := s.Shipping.Track(ctx, t.Tracking)
+		events, err := s.Shipping.Track(ctx, t.Tracking, t.CarrierRef)
 		if err == nil {
 			err = s.ApplyTracking(ctx, t.Tracking, events)
 		}

@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
@@ -63,7 +64,11 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
 	}
-	services.Shipping = shipping.New(cfg.Shipping.Carrier, cfg.Shipping.WebhookSecret)
+	services.Shipping = shipping.Open(shipping.Config{Carrier: cfg.Shipping.Carrier, APIKey: cfg.Shipping.APIKey, APISecret: cfg.Shipping.APISecret,
+		AccountNumber: cfg.Shipping.AccountNumber, BaseURL: cfg.Shipping.BaseURL, WebhookSecret: cfg.Shipping.WebhookSecret})
+	if u, ok := services.Shipping.(shipping.Unverified); ok && u.Unverified() {
+		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
+	}
 	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
