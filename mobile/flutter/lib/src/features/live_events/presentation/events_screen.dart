@@ -118,50 +118,31 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         const SizedBox(height: AppSpaceTokens.s12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: EventCard(
-            title: first.title,
-            month: liveMonth(first.startsAt),
-            day: '${first.startsAt.day}',
-            meta:
-                '${first.place} · ${liveDay(first.startsAt)}, '
-                '${liveTime(first.startsAt).replaceAll(':00', '')}',
-            goingLabel: l10n.eventsGoing('${first.going}'),
-            cover: livePicture(first.coverAsset),
-            trailing: first.status == EventStatus.upcoming
-                ? RsvpControl(
-                    value: rsvpToControl(first.rsvp),
-                    onChanged: (v) => _rsvp(first, rsvpFromControl(v)),
-                  )
-                : null,
-            onPressed: () => openLiveEvent(context, first.id),
-            selected: LiveListPane.selectedOf(context) == first.id,
+          child: LiveCardBox(
+            child: EventCard(
+              title: first.title,
+              month: liveMonth(first.startsAt),
+              day: '${first.startsAt.day}',
+              meta:
+                  '${first.place} · ${liveDay(first.startsAt)}, '
+                  '${liveTime(first.startsAt).replaceAll(':00', '')}',
+              goingLabel: l10n.eventsGoing('${first.going}'),
+              cover: livePicture(first.coverAsset),
+              trailing: first.status == EventStatus.upcoming
+                  ? RsvpControl(
+                      value: rsvpToControl(first.rsvp),
+                      onChanged: (v) => _rsvp(first, rsvpFromControl(v)),
+                    )
+                  : null,
+              onPressed: () => openLiveEvent(context, first.id),
+              selected: LiveListPane.selectedOf(context) == first.id,
+            ),
           ),
         ),
         const SizedBox(height: AppSpaceTokens.s16),
-        if (LiveLayout.wide(context) && !LiveLayout.inListPane(context))
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            child: LayoutBuilder(
-              builder: (context, box) => LiveGrid(
-                columns: LiveLayout.columns(
-                  box.maxWidth,
-                  min: LiveLayout.minEventRow,
-                  most: 3,
-                ),
-                children: <Widget>[
-                  for (final e in events.skip(1)) EventRowCard(event: e),
-                ],
-              ),
-            ),
-          )
-        else
-          for (final e in events.skip(1))
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: EventRowCard(event: e),
-            ),
+        ...eventRowsLayout(context, <Widget>[
+          for (final e in events.skip(1)) EventRowCard(event: e),
+        ], grid: eventGrid(context)),
       ],
     );
   }
@@ -201,164 +182,41 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
   }
 }
 
+/// Whether the event rows stand in a grid: across an iPad page, not in the
+/// list pane beside a detail.
+bool eventGrid(BuildContext context) =>
+    LiveLayout.wide(context) && !LiveLayout.inListPane(context);
+
+/// The Events loading layout, in the loaded page's own layout: the chips,
+/// the next event's 3:4 card ([LiveCardBox], on the selected plate beside a
+/// detail) and the rows in [eventRowsLayout].
 class _EventsSkeleton extends StatelessWidget {
   const _EventsSkeleton();
 
   @override
-  Widget build(BuildContext context) =>
-      LiveLayout.wide(context) && !LiveLayout.inListPane(context)
-      ? const _WideEventsSkeleton()
-      : _phone(context);
-
-  Widget _phone(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      // The iPad list pane shows the page's All, This Week and city chips,
-      // as many as stand whole in the pane (none cut at its edge); the
-      // phone keeps its drawing.
-      if (LiveLayout.wide(context))
-        LayoutBuilder(
-          builder: (context, box) {
-            const widths = <double>[44, 92, 92, 72];
-            final shown = <double>[];
-            var used = 0.0;
-            for (final w in widths) {
-              final next = used + (shown.isEmpty ? 0 : AppSpaceTokens.s8) + w;
-              if (next > box.maxWidth) break;
-              shown.add(w);
-              used = next;
-            }
-            return Row(
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                for (final w in shown)
-                  LiveBar(width: w, height: 40, radius: 20),
-              ],
-            );
-          },
-        )
-      else
-        const Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            LiveBar(width: 44, height: 40, radius: 20),
-            LiveBar(width: 92, height: 40, radius: 20),
-            LiveBar(width: 92, height: 40, radius: 20),
-          ],
-        ),
-      const SizedBox(height: AppSpaceTokens.s12),
-      // Beside a detail the first event is the open one: its card stands on
-      // the selected plate, as it will once loaded.
-      AppSelectedPlate(
-        selected: LiveLayout.inListPane(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            LayoutBuilder(
-              builder: (context, box) =>
-                  LiveBar(width: box.maxWidth, height: 190, radius: 16),
-            ),
-            const SizedBox(height: AppSpaceTokens.s12),
-            const LiveBar(width: 200, height: 18),
-            const SizedBox(height: AppSpaceTokens.s8),
-            const LiveBar(width: 120, height: 14),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpaceTokens.s24),
-      for (var i = 0; i < 4; i++)
-        const Padding(
-          padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              LiveBar(width: 56, height: 56, radius: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  LiveBar(width: 220, height: 14),
-                  LiveBar(width: 140, height: 12),
-                ],
-              ),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-/// The iPad loading layout: the chips, the next event's card across the
-/// page and the rest as a grid of rows.
-class _WideEventsSkeleton extends StatelessWidget {
-  const _WideEventsSkeleton();
-
-  @override
   Widget build(BuildContext context) => ListView(
     physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    ),
     children: <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          LiveBar(width: 44, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 92, height: 40, radius: 20),
-          LiveBar(width: 72, height: 40, radius: 20),
-        ],
-      ),
+      const LiveChipsSkeleton(widths: <double>[38, 86, 72, 72]),
       const SizedBox(height: AppSpaceTokens.s12),
-      LayoutBuilder(
-        builder: (context, box) => LiveBar(
-          width: box.maxWidth,
-          height: box.maxWidth * 190 / 353,
-          radius: 16,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: LiveCardBox(
+          child: AppSelectedPlate(
+            selected: LiveLayout.inListPane(context),
+            child: const EventCardSkeleton(),
+          ),
         ),
       ),
-      const SizedBox(height: AppSpaceTokens.s12),
-      const LiveBar(width: 200, height: 18),
-      const SizedBox(height: AppSpaceTokens.s8),
-      const LiveBar(width: 120, height: 14),
-      const SizedBox(height: AppSpaceTokens.s24),
-      LayoutBuilder(
-        builder: (context, box) {
-          final columns = LiveLayout.columns(
-            box.maxWidth,
-            min: LiveLayout.minEventRow,
-            most: 3,
-          );
-          final w = LiveLayout.cell(box.maxWidth, columns);
-          Widget row() => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
-            child: SizedBox(
-              width: w,
-              child: Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  const LiveBar(width: 56, height: 56, radius: 12),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, cell) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s8,
-                        children: <Widget>[
-                          LiveBar(width: cell.maxWidth * 0.8, height: 14),
-                          LiveBar(width: cell.maxWidth * 0.5, height: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-          return Wrap(
-            spacing: LiveLayout.gridGap,
-            children: <Widget>[for (var i = 0; i < columns * 2; i++) row()],
-          );
-        },
-      ),
+      const SizedBox(height: AppSpaceTokens.s16),
+      ...eventRowsLayout(context, <Widget>[
+        for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
+          const EventRowSkeleton(),
+      ], grid: eventGrid(context)),
     ],
   );
 }

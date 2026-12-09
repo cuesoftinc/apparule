@@ -433,7 +433,7 @@ class _DiscoverSkeleton extends StatelessWidget {
           ),
           sliver: SliverToBoxAdapter(
             child: SizedBox(
-              height: 260,
+              height: LiveTile.heightFor(LiveTile.phoneWidth),
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 physics: const NeverScrollableScrollPhysics(),
@@ -442,13 +442,9 @@ class _DiscoverSkeleton extends StatelessWidget {
                 ),
                 children: <Widget>[
                   for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                      child: Skeleton.block(
-                        width: 170,
-                        height: 260,
-                        radius: context.appRadii.lg,
-                      ),
+                    const Padding(
+                      padding: EdgeInsets.only(right: AppSpaceTokens.s8),
+                      child: LiveTileSkeleton(),
                     ),
                 ],
               ),
@@ -702,7 +698,7 @@ class _Results extends ConsumerWidget {
   static const double _designerMinWidth = 280;
 }
 
-/// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.
+/// The Runways and Events rail: 170 wide 3:4 tiles, 8 px apart, 16 px in.
 class _Rail extends StatelessWidget {
   const _Rail({required this.cards});
 
@@ -711,7 +707,7 @@ class _Rail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 260,
+      height: LiveTile.heightFor(LiveTile.phoneWidth),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(

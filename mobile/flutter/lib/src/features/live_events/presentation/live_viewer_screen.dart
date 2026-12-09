@@ -896,14 +896,13 @@ class _EndedPane extends ConsumerWidget {
                 across,
                 gap: LiveLayout.tileGap,
               );
-              final height = LiveLayout.tileHeight(context, width);
               return SingleChildScrollView(
                 child: Wrap(
                   spacing: LiveLayout.tileGap,
                   runSpacing: LiveLayout.tileGap,
                   children: <Widget>[
                     for (final s in next.take(across * _rows))
-                      RunwayStreamTile(stream: s, width: width, height: height),
+                      RunwayStreamTile(stream: s, width: width),
                   ],
                 ),
               );

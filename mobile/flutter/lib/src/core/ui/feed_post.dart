@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/double_tap_like.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart' show feedPhotoAspect;
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -177,7 +178,7 @@ class _FeedPostState extends State<FeedPost> {
                       ? BorderRadius.zero
                       : BorderRadius.circular(context.appRadii.lg),
                   child: AspectRatio(
-                    aspectRatio: 393 / 491.25,
+                    aspectRatio: feedPhotoAspect,
                     child: DoubleTapLike(
                       enabled:
                           widget.doubleTapToLike &&

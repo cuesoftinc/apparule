@@ -140,7 +140,8 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
   }
 }
 
-/// The week's head on its own page: the card without a tap.
+/// The week's head on its own page: the card without a tap, one 3:4 card at
+/// its designed width ([LiveCardBox]).
 class FashionWeekCardHeader extends StatelessWidget {
   const FashionWeekCardHeader({
     required this.week,
@@ -156,8 +157,8 @@ class FashionWeekCardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-    child: LayoutBuilder(
-      builder: (context, box) => FashionWeekCard(
+    child: LiveCardBox(
+      child: FashionWeekCard(
         name: week.name,
         range: liveDateRange(week.first, week.last),
         place: week.city,
@@ -165,29 +166,31 @@ class FashionWeekCardHeader extends StatelessWidget {
         eventsLabel: counts,
         actionLabel: context.l10n.fashionWeeksViewShows,
         onPressed: null,
-        coverHeight: LiveLayout.wide(context)
-            ? weekCoverHeight(box.maxWidth)
-            : null,
       ),
     ),
   );
 }
 
-/// A week's cover across an iPad page or pane: a band 2.4 times as wide
-/// as it is tall, 200 to 340, so the model's face and the garment both
-/// show.
-double weekCoverHeight(double width) =>
-    (width / 2.4).clamp(200.0, 340.0).roundToDouble();
-
 /// Event rows under a heading: one per line on the phone and in a list
 /// pane, a grid of rows across an iPad page.
-List<Widget> eventRows(BuildContext context, List<Event> events) {
-  if (!LiveLayout.wide(context)) {
+List<Widget> eventRows(BuildContext context, List<Event> events) =>
+    eventRowsLayout(context, <Widget>[
+      for (final e in events) EventRowCard(event: e),
+    ], grid: LiveLayout.wide(context));
+
+/// [rows] laid out as the event rows are, in a grid when [grid] and one per
+/// line otherwise: the loaded rows and their skeletons share it.
+List<Widget> eventRowsLayout(
+  BuildContext context,
+  List<Widget> rows, {
+  required bool grid,
+}) {
+  if (!grid) {
     return <Widget>[
-      for (final e in events)
+      for (final row in rows)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: EventRowCard(event: e),
+          child: row,
         ),
     ];
   }
@@ -201,7 +204,7 @@ List<Widget> eventRows(BuildContext context, List<Event> events) {
             min: LiveLayout.minEventRow,
             most: 3,
           ),
-          children: <Widget>[for (final e in events) EventRowCard(event: e)],
+          children: rows,
         ),
       ),
     ),
@@ -251,95 +254,30 @@ class FashionWeekLoadingPage extends StatelessWidget {
   );
 }
 
+/// The week page's loading layout: the week's own card, the Runways and
+/// Events chips and the first row of runway tiles, in the loaded page's
+/// layout widgets.
 class _WeekSkeleton extends StatelessWidget {
   const _WeekSkeleton();
 
   @override
   Widget build(BuildContext context) => ListView(
     physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) => LiveBar(
-          width: box.maxWidth,
-          height: LiveLayout.wide(context)
-              ? weekCoverHeight(box.maxWidth)
-              : 140,
-          radius: 16,
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    ),
+    children: const <Widget>[
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: LiveCardBox(
+          child: FashionWeekCardSkeleton(),
         ),
       ),
-      const SizedBox(height: AppSpaceTokens.s12),
-      const LiveBar(width: 220, height: 20),
-      const SizedBox(height: AppSpaceTokens.s8),
-      const LiveBar(width: 160, height: 14),
-      const SizedBox(height: AppSpaceTokens.s24),
-      // The iPad page as it loads: the Runways and Events chips, then rows
-      // in the loaded page's grid of event rows.
-      if (LiveLayout.wide(context)) ...<Widget>[
-        const Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            LiveBar(width: 92, height: 40, radius: 20),
-            LiveBar(width: 76, height: 40, radius: 20),
-          ],
-        ),
-        const SizedBox(height: AppSpaceTokens.s12),
-        LayoutBuilder(
-          builder: (context, box) => LiveGrid(
-            columns: LiveLayout.columns(
-              box.maxWidth,
-              min: LiveLayout.minEventRow,
-              most: 3,
-            ),
-            children: <Widget>[
-              for (var i = 0; i < 2; i++) const _EventRowBar(),
-            ],
-          ),
-        ),
-      ] else
-        LayoutBuilder(
-          builder: (context, box) {
-            final w = (box.maxWidth - AppSpaceTokens.s8) / 2;
-            return Row(
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                LiveBar(width: w, height: 260, radius: 16),
-                LiveBar(width: w, height: 260, radius: 16),
-              ],
-            );
-          },
-        ),
+      SizedBox(height: AppSpaceTokens.s16),
+      LiveChipsSkeleton(widths: <double>[78, 66]),
+      SizedBox(height: AppSpaceTokens.s12),
+      RunwayTilesSkeleton(),
     ],
-  );
-}
-
-/// One loading event row: the date block, two lines and the thumbnail, at
-/// the loaded row's size.
-class _EventRowBar extends StatelessWidget {
-  const _EventRowBar();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-    child: Row(
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        const LiveBar(width: 44, height: 48, radius: 12),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, cell) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                LiveBar(width: cell.maxWidth * 0.8, height: 14),
-                LiveBar(width: cell.maxWidth * 0.5, height: 12),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpaceTokens.s4),
-        const LiveBar(width: 56, height: 56, radius: 12),
-      ],
-    ),
   );
 }

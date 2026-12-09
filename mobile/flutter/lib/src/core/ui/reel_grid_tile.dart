@@ -14,6 +14,17 @@ const double photoGridGap = AppSpaceTokens.s2;
 /// Tile` (129.667 by 172), on every screen and window size.
 const double photoGridTileAspect = 129.667 / 172;
 
+/// The one portrait shape of every card and cover that is not a picture
+/// grid cell (Live Tile, event card, fashion week card): 3 wide to 4 high on
+/// every screen and window, as Instagram and TikTok keep their tiles. A
+/// bigger screen takes more or wider columns, never another shape (R34).
+const double portraitCardAspect = 3 / 4;
+
+/// The feed post's photo: width over height of the Figma Feed Post media
+/// (393 by 491.25, 4:5), on every screen and window, in the post and in its
+/// skeleton.
+const double feedPhotoAspect = 393 / 491.25;
+
 /// A picture grid's delegate: [columns] cells of [photoGridTileAspect] on
 /// [photoGridGap] both ways. Only the column count changes with the width.
 SliverGridDelegateWithFixedCrossAxisCount photoGridDelegate({
