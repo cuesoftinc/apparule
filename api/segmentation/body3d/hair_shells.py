@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage
 
-from .hair import HairStyle, HeadFrame, Strands, hairline
+from .hair import BOB_KINDS, HairStyle, HeadFrame, Strands, hairline
 from .noise import smoothstep
 
 TILE = 512
@@ -46,6 +46,24 @@ def hair_texture(kind: str, colour_srgb: tuple[int, int, int], seed: int = 5) ->
         band = ndimage.gaussian_filter1d(rng.normal(size=(1, TILE)), 14.0, axis=1, mode="wrap")[0]
         band /= band.std()
         tone = 0.62 + 0.8 * smoothstep(-1.8, 1.8, wander + 0.5 * clump[None, :] + 0.12 * band[None, :])
+    if kind in ("locs", "braids"):
+        across = np.arange(TILE)[None, :]
+        down = np.arange(TILE)[:, None]
+        if kind == "braids":
+            # plaits: chevrons that run down every braid, three strands side by side
+            width = TILE / 8
+            local = (across % width) / width
+            chevron = np.abs(((down / 16.0) + np.where(local < 0.5, local, 1 - local) * 3.0) % 1.0 - 0.5) * 2.0
+            tone = tone * (0.55 + 0.6 * smoothstep(0.1, 0.9, chevron))
+        else:
+            # ropes: wide rounded locs separated by thin gaps, rough along their length
+            width = TILE / 6
+            local = (across % width) / width
+            rope = np.sin(np.pi * np.clip(local, 0, 1)) ** 0.6
+            rough = ndimage.gaussian_filter(rng.normal(size=(TILE, TILE)), (3.0, 0.8), mode="wrap")
+            rough /= rough.std()
+            tone = tone * (0.45 + 0.75 * rope) * (0.85 + 0.15 * rough)
+            alpha = np.clip(alpha * (0.5 + 0.5 * smoothstep(0.04, 0.2, local * (1 - local))), 0.0, 1.0)
     streak = 0.85 + 0.15 * np.sin(np.linspace(0, 2 * np.pi, TILE, endpoint=False))[:, None]
     rgb = np.clip(base[None, None, :] * (tone * streak)[..., None] * 1.25, 0.0, 1.0)
     out = np.dstack([rgb, alpha])
@@ -143,7 +161,7 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
     az = -np.pi + (np.arange(AZIMUTH_CELLS + 1) + 0.5) / AZIMUTH_CELLS * 2 * np.pi  # the last column repeats the first, so the texture can wrap
     wrap = np.arange(AZIMUTH_CELLS + 1) % AZIMUTH_CELLS
     cell_az = az[:AZIMUTH_CELLS]
-    hanging = style.kind in ("afro", "bob")
+    hanging = style.kind in ("afro", *BOB_KINDS)
     reach = _fill(_blur(outer, seen, 3.5), seen) if hanging else _blur(outer, seen, 3.5)
     scalp = _blur(np.where(has_root > 0, roots, 0.0), has_root, 12.0)
     reach = np.maximum(reach, scalp + 0.004)
@@ -166,7 +184,7 @@ def build_shells(strands: Strands, style: HairStyle, frame: HeadFrame) -> tuple[
         # a round volume: the hem stops at the jaw, a little lower at the back
         edge = np.radians(-28.0) - np.radians(10.0) * smoothstep(np.radians(110.0), np.radians(150.0), np.abs(cell_az))
         cover = open_cover * (1.0 - smoothstep(edge[:, None], edge[:, None] - np.radians(8.0), el[None, :]))
-    elif style.kind == "bob":
+    elif style.kind in BOB_KINDS:
         open_cover = np.maximum(grows, hangs)
         hem_y = _hem_height(body, centre)[:, None]
         cover = np.maximum(grows, hangs * smoothstep(hem_y - 0.004, hem_y + 0.006, centre[1] + reach * np.sin(el)[None, :]))
