@@ -489,7 +489,18 @@ paths:
     get: { tags: [social], summary: "A designer's Shop tab: the ready-made items of their connected Cueprise store; each item's url opens it on the store's storefront", responses: { "200": { description: Shop } } }
   /api/v1/designer/payout-account:
     post: { tags: [designer], summary: "Submit a bank account; api/commerce resolves the name and creates the Paystack recipient (poll GET until verified, or a reason)", requestBody: { content: { application/json: { schema: { type: object, required: [bank_code, account_number], properties: { bank_code: { type: string }, account_number: { type: string, pattern: "^[0-9]{10}$" } } } } } }, responses: { "202": { description: "Payout account, kyc_state pending" } } }
-    get: { tags: [designer], summary: "Payout account: kyc_state none | pending | verified | lapsed, with account_name or reason", responses: { "200": { description: Payout account } } }
+    get: { tags: [designer], summary: "Payout account: kyc_state none | pending | verified | lapsed, with account_name or reason; route (paystack | stripe | none, chosen by the profile's country), country, and for the stripe route connect {state none | pending | needs_info | active, due[]}, read from Stripe while the account is not active", responses: { "200": { description: Payout account } } }
+  /api/v1/designer/payout-account/connect:
+    post:
+      tags: [designer]
+      summary: "Stripe Connect Express onboarding (R39) for a designer whose country is paid through Stripe: opens the account if there is none and returns a one-time Stripe-hosted link; Stripe returns the designer to return_url when done and to refresh_url when the link expired or was opened twice (both default to the web app's /dashboard/settings/payout and must be pages of the web origin)"
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { return_url: { type: string, format: uri }, refresh_url: { type: string, format: uri } } } } } }
+      responses:
+        "200": { description: "One-time onboarding link", content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        "403": { description: "designer_profile_required | payouts_unavailable (the store review account)" }
+        "422": { description: "payout_country_missing | payout_route_not_stripe (details.route is paystack or none) | validation_failed (a return address off the web app)" }
+        "502": { description: "provider_unavailable: Stripe could not be reached" }
+        "503": { description: "payouts_unavailable: Stripe is not switched on (STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET)" }
   /api/v1/designer/payout-account/resolve:
     post: { tags: [designer], summary: Same as POST /designer/payout-account (the B8 resolving step), responses: { "202": { description: "Payout account, kyc_state pending" } } }
   /api/v1/designer/earnings:
@@ -549,7 +560,7 @@ paths:
   /webhooks/payments:
     post:
       tags: [webhooks]
-      summary: Paystack webhook — signature-auth only (never bearer); unverified => 401 + ops alert
+      summary: "Paystack (X-Paystack-Signature) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
 

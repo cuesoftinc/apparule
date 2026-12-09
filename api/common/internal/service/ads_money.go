@@ -587,15 +587,25 @@ func (s *Services) ReceiveStripeWebhook(ctx context.Context, body []byte, signat
 		return ErrBadSignature
 	}
 	var evt struct {
+		ID   string `json:"id"`
 		Type string `json:"type"`
 		Data struct {
-			Object stripeSession `json:"object"`
+			Object json.RawMessage `json:"object"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &evt); err != nil {
 		return ErrBadSignature
 	}
-	se := evt.Data.Object
+	switch {
+	case evt.Type == "account.updated":
+		return s.onConnectAccountUpdated(ctx, evt.Data.Object)
+	case strings.HasPrefix(evt.Type, "transfer."):
+		return s.onStripeTransfer(ctx, evt.ID, evt.Type, evt.Data.Object)
+	}
+	var se stripeSession
+	if err := json.Unmarshal(evt.Data.Object, &se); err != nil {
+		return nil
+	}
 	if (evt.Type != "checkout.session.completed" && evt.Type != "checkout.session.async_payment_succeeded") || se.PaymentStatus != "paid" ||
 		!strings.HasPrefix(se.ClientReference, "adc_") && !strings.HasPrefix(se.ClientReference, "apr_") {
 		return nil
