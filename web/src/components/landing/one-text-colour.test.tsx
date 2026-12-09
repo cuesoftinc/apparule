@@ -34,6 +34,8 @@ import {
 import { SupportPage } from "./SupportPage";
 import {
   DESIGNER_FEATURES,
+  HERO_DESIGNER,
+  HERO_POST,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
@@ -208,7 +210,7 @@ const PARTS: Record<string, ReactElement> = {
   ),
   FeedPost: (
     <>
-      <FeedPost post={MARKET_POST} sizes={SIZES} peek />
+      <FeedPost post={HERO_POST} sizes={SIZES} peek />
       <FeedPost post={MARKET_POST} sizes={SIZES} />
     </>
   ),
@@ -220,6 +222,7 @@ const PARTS: Record<string, ReactElement> = {
   ),
   DesignerCard: (
     <>
+      <DesignerCard designer={HERO_DESIGNER} sizes={SIZES} />
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />
     </>
   ),

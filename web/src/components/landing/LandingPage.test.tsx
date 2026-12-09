@@ -24,6 +24,8 @@ import {
 } from "./ScrollScenes";
 import {
   FOOTER,
+  HERO_DESIGNER,
+  HERO_POST,
   LOOKS,
   MARKET_DESIGNER,
   MARKET_POST,
@@ -148,7 +150,7 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(/\b(NGN|GBP|USD|EUR)\b/);
     for (const look of [...Object.values(LOOKS), ...Object.values(SPONSORED)])
       expect(container.textContent).toContain(look.price);
-    expect(MARKET_POST.price).toMatch(/^£/);
+    expect(HERO_POST.price).toMatch(/^£/);
   });
 
   it("makes no sample control tappable: Follow, like and save are plain markup", () => {
@@ -437,7 +439,9 @@ describe("landing pictures", () => {
 
   it("every picture the content names is in the manifest", () => {
     const named = [
+      HERO_POST.picture,
       MARKET_POST.picture,
+      HERO_DESIGNER.picture,
       MARKET_DESIGNER.picture,
       ...Object.values(LOOKS).map((l) => l.picture),
       ...Object.values(SPONSORED).map((l) => l.picture),
@@ -458,7 +462,9 @@ describe("landing pictures", () => {
 
   it("no photograph is used twice on the page, and each phone screen appears once", () => {
     const photos = [
+      HERO_POST.picture,
       MARKET_POST.picture,
+      HERO_DESIGNER.picture,
       MARKET_DESIGNER.picture,
       ...Object.values(LOOKS).map((l) => l.picture),
       ...Object.values(SPONSORED).map((l) => l.picture),
@@ -492,7 +498,6 @@ describe("landing pictures", () => {
     const outside = new Set([
       "look-kaftan",
       "gele-portrait",
-      "look-ankara-suit",
       "look-red-carpet",
     ]);
     for (const slug of Object.keys(LANDING_PICTURES))
