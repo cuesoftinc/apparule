@@ -31,6 +31,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// The key of your own story's player: it carries the player's state between
+/// the phone page and the tablet viewer when the window crosses 600.
+final GlobalKey ownStoryPlayerKey = GlobalKey(debugLabel: 'own story player');
+
 /// StoryPlayer — one account's stories as the Figma `Story Viewer` frames
 /// draw them: a 9:16 picture with its scrims, the progress segments, the
 /// header, the caption and tagged look, and under it the reply bar (or, on

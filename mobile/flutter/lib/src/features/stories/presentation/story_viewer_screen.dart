@@ -51,6 +51,10 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
   /// True once the viewer has moved to another person.
   bool _moved = false;
 
+  /// Each person's player keeps its state (item, progress, reply, mute)
+  /// when the window crosses 600 and the page changes shape.
+  final Map<String, GlobalKey> _playerKeys = <String, GlobalKey>{};
+
   @override
   void dispose() {
     _pages?.dispose();
@@ -133,6 +137,10 @@ class _StoryViewerScreenState extends ConsumerState<StoryViewerScreen> {
             }),
             itemBuilder: (context, i) {
               final person = _Person(
+                playerKey: _playerKeys.putIfAbsent(
+                  people[i],
+                  () => GlobalKey(debugLabel: 'story player ${people[i]}'),
+                ),
                 username: people[i],
                 active: i == _page,
                 onClose: _close,
@@ -299,6 +307,7 @@ class _Neighbour extends ConsumerWidget {
 
 class _Person extends ConsumerWidget {
   const _Person({
+    required this.playerKey,
     required this.username,
     required this.active,
     required this.onClose,
@@ -306,6 +315,7 @@ class _Person extends ConsumerWidget {
     required this.onPrevious,
   });
 
+  final GlobalKey playerKey;
   final String username;
   final bool active;
   final VoidCallback onClose;
@@ -324,7 +334,7 @@ class _Person extends ConsumerWidget {
       final view = ad == null
           ? const StoryLoadingView()
           : StoryAdPage(
-              key: ValueKey<String>(username),
+              key: playerKey,
               ad: ad,
               active: active,
               onClose: onClose,
@@ -340,6 +350,7 @@ class _Person extends ConsumerWidget {
     if (mine) {
       final view = switch (group) {
         AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
+          key: ownStoryPlayerKey,
           group: value,
           own: true,
           active: active,
