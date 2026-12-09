@@ -210,13 +210,34 @@ type UploadTicket struct {
 }
 
 // BodyModel is the caller's 3D body: status is ready (model_url is a signed
-// .glb, key names its measurement set) or no_measurements.
+// .glb, key names the build) or no_measurements. sex is the template the body
+// is built for (women, men, or neutral when none is set) and look is the hair
+// and skin it wears.
 type BodyModel struct {
 	Status     string     `json:"status"`
 	ModelURL   string     `json:"model_url,omitempty"`
 	Key        string     `json:"key,omitempty"`
 	SessionID  string     `json:"session_id,omitempty"`
 	MeasuredAt *time.Time `json:"measured_at,omitempty"`
+	Sex        string     `json:"sex"`
+	Look       BodyLook   `json:"look"`
+}
+
+// BodyLook is what the 3D body wears: hair is a style id, hair_colour a hair
+// colour (a fabric colour for a hijab or head wrap) and skin_tone one of
+// eight tones; skin_tone_chosen is false until the customer picks a tone.
+type BodyLook struct {
+	Hair           string `json:"hair"`
+	HairColour     string `json:"hair_colour"`
+	SkinTone       string `json:"skin_tone"`
+	SkinToneChosen bool   `json:"skin_tone_chosen"`
+}
+
+// BodyLookInput is PUT /me/body/look: the fields sent replace the stored choices.
+type BodyLookInput struct {
+	Hair       *string `json:"hair"`
+	HairColour *string `json:"hair_colour"`
+	SkinTone   *string `json:"skin_tone"`
 }
 
 type Export struct {

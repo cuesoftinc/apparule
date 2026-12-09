@@ -62,6 +62,16 @@ func (h *Handlers) BodyModel(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// SetBodyLook is PUT /me/body/look: the hair, hair colour and skin tone the 3D body wears.
+func (h *Handlers) SetBodyLook(w http.ResponseWriter, r *http.Request) {
+	var in model.BodyLookInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SetBodyLook(r.Context(), principal(r), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // MyCuepriseStore is GET /designer/cueprise-store.
 func (h *Handlers) MyCuepriseStore(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.MyCuepriseStore(r.Context(), principal(r))

@@ -120,6 +120,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
 		"GET /api/v1/me/body":                            h.BodyModel,
+		"PUT /api/v1/me/body/look":                       h.SetBodyLook,
 		"GET /api/v1/me/sessions":                        h.Sessions,
 		"POST /api/v1/me/sessions":                       h.CreateSession,
 		"GET /api/v1/sessions/{id}":                      h.Session,
