@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
-import 'package:apparule/src/core/ui/post_card.dart';
+import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
@@ -50,7 +50,7 @@ void main() {
       // the column.
       await $('Skip for Now').tap();
       await $('maisonadaora').waitUntilVisible();
-      await $(PostCard).waitUntilVisible();
+      await $(FeedPost).waitUntilVisible();
     },
   );
 
