@@ -21,11 +21,11 @@ func TestProvidersHidesAppleUntilItsRoutesAreLive(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{})
 	h.cfg.Auth.GoogleClientID = "google-client"
 	got, _ := providersBody(t, h)
-	if got != `{"google":true,"apple":false,"email":true}` {
+	if got != `{"google":true,"apple":false,"email":true,"phone":false}` {
 		t.Fatalf("without Apple = %s", got)
 	}
 	got, _ = providersBody(t, h.WithApple(&fakeApple{}))
-	if got != `{"google":true,"apple":true,"email":true}` {
+	if got != `{"google":true,"apple":true,"email":true,"phone":false}` {
 		t.Fatalf("with Apple = %s", got)
 	}
 }
@@ -33,7 +33,7 @@ func TestProvidersHidesAppleUntilItsRoutesAreLive(t *testing.T) {
 func TestProvidersGoogleFollowsItsClientID(t *testing.T) {
 	h := testAuthHandler(&fakeAuthService{})
 	got, _ := providersBody(t, h)
-	if got != `{"google":false,"apple":false,"email":true}` {
+	if got != `{"google":false,"apple":false,"email":true,"phone":false}` {
 		t.Fatalf("no Google client = %s", got)
 	}
 }

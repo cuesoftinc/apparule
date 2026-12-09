@@ -63,6 +63,9 @@ type AuthService interface {
 	SignInApple(ctx context.Context, id *auth.AppleIdentity) (string, error)
 	RequestEmailCode(ctx context.Context, email, binding, sourceHash string) error
 	VerifyEmailCode(ctx context.Context, email, code, binding string) (string, error)
+	RequestPhoneCode(ctx context.Context, phone, binding, sourceHash string) error
+	VerifyPhoneCode(ctx context.Context, phone, code, binding string) (string, error)
+	PhoneEnabled() bool
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
