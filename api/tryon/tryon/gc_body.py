@@ -36,7 +36,7 @@ def _pose(model, deg: float):
     return p
 
 
-ARM_DEG = 45.0  # rotation of the upper arms; puts the arm about 45 degrees below horizontal, as the reference bodies are
+ARM_DEG = 0.0  # no extra rotation: Anny's rest pose already has the arms about 45 degrees below horizontal, as the reference bodies (exact to 0.0 cm)
 
 
 def arm_mask() -> np.ndarray:
