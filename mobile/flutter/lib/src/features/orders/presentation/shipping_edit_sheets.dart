@@ -325,7 +325,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             i,
             'declared',
             'declared_cents',
-            l10n.customsDeclared(widget.currency),
+            l10n.customsDeclared(currencySymbol(widget.currency)),
             l10n.customsDeclaredHelp,
             type: const TextInputType.numberWithOptions(decimal: true),
           ),

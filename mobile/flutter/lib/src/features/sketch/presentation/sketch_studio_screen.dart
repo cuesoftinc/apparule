@@ -67,6 +67,7 @@ class SketchStudioScreen extends ConsumerStatefulWidget {
 
 class _SketchStudioScreenState extends ConsumerState<SketchStudioScreen> {
   static const Size _paper = Size(320, 400);
+  static const double _paperAspect = 4 / 5;
 
   final SketchController _sketch = SketchController();
   final TextEditingController _title = TextEditingController();
@@ -172,7 +173,7 @@ class _SketchStudioScreenState extends ConsumerState<SketchStudioScreen> {
           const SizedBox(height: AppSpaceTokens.s8),
           Center(
             child: AspectRatio(
-              aspectRatio: _paper.width / _paper.height,
+              aspectRatio: _paperAspect,
               child: SketchCanvas(
                 controller: _sketch,
                 semanticLabel: l10n.sketchCanvasLabel,

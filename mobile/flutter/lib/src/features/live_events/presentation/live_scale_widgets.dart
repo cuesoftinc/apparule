@@ -27,8 +27,9 @@ String liveLookLabel(LiveLook look) {
   final first = look.caption.split('\n').first.trim();
   final name = first.length > 24 ? '${first.substring(0, 23)}…' : first;
   final price = look.priceMinor;
-  if (price == null) return name;
-  return '$name · ${formatMoney(price, currency: look.currency ?? 'GBP')}';
+  final currency = look.currency;
+  if (price == null || currency == null) return name;
+  return '$name · ${formatMoney(price, currency: currency)}';
 }
 
 /// The runway's looks over a live: tap one to open the Look Sheet, with Try On

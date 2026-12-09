@@ -45,7 +45,7 @@ class WholesaleScreen extends ConsumerWidget {
           icon: AppIcons.bag,
           title: l10n.wholesaleClosed,
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }

@@ -361,7 +361,13 @@ class _OrderPage extends ConsumerWidget {
               ),
             ),
           ),
-          OrderReviewSection(order: order),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kPadButtonMax),
+              child: OrderReviewSection(order: order),
+            ),
+          ),
         ],
       ),
     );

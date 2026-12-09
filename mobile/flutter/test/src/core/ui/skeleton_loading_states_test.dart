@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
@@ -349,5 +350,7 @@ void main() {
 
 Widget _host(Widget child) => MaterialApp(
   theme: AppTheme.light(),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: SizedBox(width: 393, height: 600, child: child)),
 );

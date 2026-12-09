@@ -2179,7 +2179,7 @@
   "customsHsHelp": "Six, huit ou dix chiffres. Le sélecteur le remplit ; saisissez-en un autre si le transporteur l’exige.",
   "customsQuantity": "Quantité",
   "customsQuantityHelp": "Pièces de ce type, de 1 à 99.",
-  "customsDeclared": "Valeur déclarée ({currency})",
+  "customsDeclared": "Valeur déclarée ({symbol})",
   "customsDeclaredHelp": "Ce que valent les pièces au total. Elle part du prix que vous avez proposé et ne peut dépasser le prix de la commande ; le colis est assuré à cette valeur.",
   "customsMadeIn": "Fabriqué en",
   "customsMadeInHelp": "Code pays à deux lettres, par exemple NG.",

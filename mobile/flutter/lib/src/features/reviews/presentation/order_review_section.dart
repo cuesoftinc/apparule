@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/reviews/data/review_repository.dart';
@@ -47,11 +48,14 @@ class _OrderReviewSectionState extends ConsumerState<OrderReviewSection> {
       if (mounted) setState(() => _latest = updated);
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.maybeOf(
-          context,
-        )?.showSnackBar(
-          SnackBar(content: Text(context.l10n.reviewReplyFailed)),
-        );
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) {
+          showAppToastOn(
+            messenger,
+            context.l10n.reviewReplyFailed,
+            kind: ToastKind.error,
+          );
+        }
       }
     }
   }

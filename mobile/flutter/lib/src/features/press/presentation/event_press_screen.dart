@@ -118,7 +118,7 @@ class EventPressScreen extends ConsumerWidget {
               onRetry: () =>
                   ref.invalidate(eventAccreditationsProvider(eventId)),
             ),
-            _ => const Center(child: CircularProgressIndicator()),
+            _ => const LiveRowsSkeleton(),
           },
         ],
       ),

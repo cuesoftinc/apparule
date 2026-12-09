@@ -37,7 +37,7 @@ class BuyerScreen extends ConsumerWidget {
           title: l10n.buyerLoadFailedTitle,
           onRetry: () => ref.invalidate(myBuyerProvider),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const LiveRowsSkeleton(),
       },
     );
   }
