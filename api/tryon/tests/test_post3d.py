@@ -21,20 +21,20 @@ def tube(radius, n=40, rows=30, h=170.0):
 
 def test_transfer_follows_a_wider_body_and_stays_off_the_skin():
     ref, _ = tube(15)
-    new, _ = tube(20)
-    cloth, _ = tube(17)
-    out = post3d.transfer(cloth, ref, new)
+    new, nf = tube(20)
+    cloth, cf = tube(17)
+    out = post3d.transfer(cloth, cf, ref, new, nf)
     r = np.hypot(out[:, 0], out[:, 2])
-    assert r.mean() > 21 and r.min() > 20.4
+    assert r.mean() > 21 and r.min() > 19.9
     d, _ = cKDTree(new).query(out)
-    assert d.min() >= 0.4
+    assert d.min() >= 0.2
 
 
 def test_transfer_rejects_different_topologies():
-    a, _ = tube(15)
-    b, _ = tube(15, rows=20)
+    a, af = tube(15)
+    b, bf = tube(15, rows=20)
     try:
-        post3d.transfer(a, a, b)
+        post3d.transfer(a, af, a, b, bf)
     except ValueError:
         return
     raise AssertionError("no error")

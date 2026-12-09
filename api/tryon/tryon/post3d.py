@@ -59,30 +59,51 @@ def check_design(design: dict, schema: dict[str, dict]) -> list[str]:
     return errs
 
 
-def transfer(garment_v: np.ndarray, ref_body_v: np.ndarray, new_body_v: np.ndarray, k: int = 6, push_cm: float = 0.5) -> np.ndarray:
+def _smooth(delta: np.ndarray, faces: np.ndarray, rounds: int) -> np.ndarray:
+    """Average a per-vertex field over the cloth's edges, `rounds` times."""
+    n = len(delta)
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    cnt = np.bincount(e[:, 0], minlength=n).astype(float) + 1.0
+    for _ in range(rounds):
+        acc = delta.copy()
+        np.add.at(acc, e[:, 0], delta[e[:, 1]])
+        delta = acc / cnt[:, None]
+    return delta
+
+
+def transfer(
+    garment_v: np.ndarray,
+    garment_f: np.ndarray,
+    ref_body_v: np.ndarray,
+    new_body_v: np.ndarray,
+    new_body_f: np.ndarray,
+    k: int = 12,
+    gap_cm: float = 0.5,
+) -> np.ndarray:
     """Move a draped garment from the body it was draped on to another body of the same topology.
 
-    Each cloth vertex takes the inverse-distance weighted displacement of its k nearest reference body vertices,
-    then is pushed off the new skin by at least `push_cm` along the nearest new-body vertex's direction.
+    Each cloth vertex takes the inverse-distance weighted displacement of its k nearest reference body vertices;
+    a vertex left closer than `gap_cm` to (or inside) the new skin is lifted along that skin's normal by what is
+    missing, and the lift is smoothed over the cloth so no vertex is snapped to the surface.
     """
     if ref_body_v.shape != new_body_v.shape:
         raise ValueError("the two bodies must share one topology")
     d, idx = cKDTree(ref_body_v).query(garment_v, k=k)
-    w = 1.0 / np.maximum(d, 1e-3) ** 2
+    w = 1.0 / np.maximum(d, 1.0) ** 2
     w /= w.sum(1, keepdims=True)
-    disp = new_body_v - ref_body_v
-    out = garment_v + np.einsum("nk,nkc->nc", w, disp[idx])
-    dist, near = cKDTree(new_body_v).query(out)
-    ctr = new_body_v.mean(0)
-    away = out - new_body_v[near]
-    inside = np.einsum("nc,nc->n", away, new_body_v[near] - ctr) < 0
-    short = dist < push_cm
-    fix = inside | short
-    if fix.any():
-        n = new_body_v[near[fix]] - ctr
-        n[:, 1] = 0.0
-        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
-        out[fix] = new_body_v[near[fix]] + n * push_cm
+    out = garment_v + _smooth(np.einsum("nk,nkc->nc", w, (new_body_v - ref_body_v)[idx]), garment_f, 2)
+    bn = vertex_normals(new_body_v, new_body_f)
+    radial = new_body_v - new_body_v.mean(0)
+    radial[:, 1] = 0.0
+    if np.einsum("nc,nc->n", bn, radial).mean() < 0:
+        bn = -bn
+    tree = cKDTree(new_body_v)
+    for _ in range(3):
+        _, near = tree.query(out)
+        signed = np.einsum("nc,nc->n", out - new_body_v[near], bn[near])
+        lift = np.where(signed < gap_cm, gap_cm - signed, 0.0)
+        out = out + _smooth(bn[near] * lift[:, None], garment_f, 3)
     return out
 
 
@@ -211,5 +232,5 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
 def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_colour: str, out: Path) -> dict:
     """The saved drape moved onto the shopper's body, written as one glb with their body in it."""
     z = np.load(cloth_npz)
-    v = transfer(z["v"].astype(float), z["ref"].astype(float), new_body_v)
+    v = transfer(z["v"].astype(float), z["f"], z["ref"].astype(float), new_body_v, new_body_f)
     return write_glb(out, v, z["f"], new_body_v, new_body_f, base_colour, {"refit": True})
