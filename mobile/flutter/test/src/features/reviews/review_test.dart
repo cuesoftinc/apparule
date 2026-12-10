@@ -25,7 +25,7 @@ Review review(
   rating: rating,
   body: body,
   reviewer: by,
-  createdAt: at ?? DateTime(2026, 12, 1),
+  createdAt: at ?? DateTime(2026, 12),
   mine: mine,
   canReply: canReply,
   reply: reply,
@@ -76,7 +76,7 @@ void main() {
     test('the page averages to one decimal and counts each star', () async {
       final repo = ReviewRepositoryFake(
         seed: <Review>[
-          review('a', rating: 5),
+          review('a'),
           review('b', rating: 4),
           review('c', rating: 4),
         ],
@@ -92,7 +92,7 @@ void main() {
 
   group('Review JSON', () {
     test('reads the API review with photos, reply and flags', () {
-      final r = Review.fromJson(<String, dynamic>{
+      final r = Review.fromJson(const <String, dynamic>{
         'id': 'r1',
         'order_id': 'o1',
         'rating': 4,
@@ -118,7 +118,7 @@ void main() {
       expect(r.photos.single.url, 'https://x/p1.jpg');
       expect(r.reply?.body, 'Thanks');
       expect(r.mine, isTrue);
-      final page = ReviewPage.fromJson(<String, dynamic>{
+      final page = ReviewPage.fromJson(const <String, dynamic>{
         'summary': <String, dynamic>{
           'average': 4.5,
           'count': 2,

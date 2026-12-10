@@ -1,6 +1,6 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';

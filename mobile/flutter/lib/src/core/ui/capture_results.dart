@@ -1,6 +1,6 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:material_ui/material_ui.dart';

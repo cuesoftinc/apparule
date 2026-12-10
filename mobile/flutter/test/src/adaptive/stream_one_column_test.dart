@@ -12,7 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show RenderBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, Scrollable, ScrollableState, TextInputAction, WidgetsApp;
+    show Scrollable, ScrollableState, WidgetsApp;
 
 import '../../helpers/boot_app.dart';
 import 'adaptive_helpers.dart';
@@ -24,16 +24,13 @@ import 'adaptive_helpers.dart';
 /// item it lays out must share one left edge and be no wider than the web
 /// card. A stream that goes back to columns fails the build.
 class _Stream {
-  const _Stream(this.name, this.path, this.item, {this.before});
+  const _Stream(this.name, this.path, this.item);
 
   final String name;
   final String path;
 
   /// The part one item of the stream is drawn with.
   final Type item;
-
-  /// Typed into Discover's search field before the stream is read.
-  final String? before;
 }
 
 const List<_Stream> _streams = <_Stream>[_Stream('home feed', '/', FeedPost)];
@@ -79,12 +76,6 @@ void main() {
             );
             if (stream.path != '/') {
               routerOf(tester).go(stream.path);
-              await tester.pumpAndSettle();
-            }
-            final query = stream.before;
-            if (query != null) {
-              await tester.enterText(find.byType(EditableText).first, query);
-              await tester.testTextInput.receiveAction(TextInputAction.search);
               await tester.pumpAndSettle();
             }
             expect(tester.takeException(), isNull);

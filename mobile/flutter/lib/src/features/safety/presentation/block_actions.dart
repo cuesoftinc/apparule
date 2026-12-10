@@ -7,8 +7,8 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
     show suggestedDesignersProvider;
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
-import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/event_invites_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_weeks_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';

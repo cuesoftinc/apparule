@@ -602,7 +602,7 @@ void main() {
 
   for (final size in _sizes) {
     _iosTest(
-      '${size.name}: the broadcast carries the host\'s look and clip controls',
+      "${size.name}: the broadcast carries the host's look and clip controls",
       (
         tester,
       ) async {

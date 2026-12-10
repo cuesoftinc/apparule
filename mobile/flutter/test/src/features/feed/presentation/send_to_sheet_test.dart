@@ -7,7 +7,6 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/messaging/presentation/message_cards.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +193,7 @@ void main() {
   });
 
   testWidgets('under 600 wide the sheet is a bottom sheet', (tester) async {
-    await _pumpSheet(tester, _Repo(), size: const Size(402, 874));
+    await _pumpSheet(tester, _Repo());
     final sheet = tester.getRect(find.byType(BottomSheet));
     expect(sheet.bottom, 874);
     expect(sheet.width, 402);

@@ -253,7 +253,7 @@ Future<void> expectWholeScreen(
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
   final bands = await measureBlankBands(tester);
   final spare = stream
-      ? math.max(0.0, (window.width - bands.start - StreamLayout.maxWidth) / 2)
+      ? math.max(0, (window.width - bands.start - StreamLayout.maxWidth) / 2)
       : 0.0;
   final allowed =
       (AdaptiveMetrics.pageMargin(window.width) + _edgeSlack + spare).ceil();

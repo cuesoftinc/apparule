@@ -776,7 +776,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
         cleaned.fold<int>(0, (sum, c) => sum + c.declaredCents * c.quantity) >
             (order.quoteCents ?? 0)) {
       fields['customs'] =
-          "The declared total can’t be more than the price of the order";
+          'The declared total can’t be more than the price of the order';
     }
     if (fields.isNotEmpty) {
       throw OrderException(OrderErrorCode.shippingInvalid, null, fields);
@@ -832,7 +832,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     }
     if (order.status != OrderStatus.requested &&
         order.status != OrderStatus.quoted) {
-      throw StateError("The delivery address can’t change after payment");
+      throw StateError('The delivery address can’t change after payment');
     }
     final updated = order.copyWith(delivery: delivery, shipping: null);
     _replace(updated);

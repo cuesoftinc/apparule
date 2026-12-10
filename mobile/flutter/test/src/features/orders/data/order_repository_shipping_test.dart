@@ -330,7 +330,8 @@ void main() {
         OrderStatus.shipped,
       );
       final done = await f.advanceTracking(id);
-      // The carrier's delivery starts the auto-release clock; the payment stays held.
+      // The carrier's delivery starts the auto-release clock; the payment
+      // stays held.
       expect(done.status, OrderStatus.shipped);
       expect(done.payment!.state, PaymentState.held);
       expect(done.autoReleaseAt, DateTime.utc(2026, 12, 23, 12));
@@ -366,8 +367,7 @@ void shippingEditTests() {
     );
 
     Future<OrderRepositoryFake> quoted() async {
-      final f = fake();
-      f.viewer = 'maisonadaora';
+      final f = fake()..viewer = 'maisonadaora';
       await f.saveShipFrom(_lagos);
       f.viewer = 'temi.adeyemi';
       await f.updateDelivery('req-apr-1033', _usa);
@@ -475,8 +475,7 @@ void insuranceTests() {
     );
 
     Future<OrderRepositoryFake> quoted() async {
-      final f = fake();
-      f.viewer = 'maisonadaora';
+      final f = fake()..viewer = 'maisonadaora';
       await f.saveShipFrom(_lagos);
       f.viewer = 'temi.adeyemi';
       await f.updateDelivery('req-apr-1033', _usa);

@@ -22,8 +22,6 @@ import 'package:apparule/src/features/clients/presentation/client_book_screen.da
 import 'package:apparule/src/features/clients/presentation/client_screen.dart';
 import 'package:apparule/src/features/clients/presentation/measurement_sharing_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
-import 'package:apparule/src/features/sketch/presentation/sketch_studio_screen.dart';
-import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
@@ -85,9 +83,11 @@ import 'package:apparule/src/features/reels/presentation/reel_posting_screen.dar
 import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/safety/presentation/under_review_screen.dart';
+import 'package:apparule/src/features/sketch/presentation/sketch_studio_screen.dart';
 import 'package:apparule/src/features/stories/presentation/own_story_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/buyer_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/inquiries_screen.dart';
 import 'package:apparule/src/features/wholesale/presentation/wholesale_screen.dart';

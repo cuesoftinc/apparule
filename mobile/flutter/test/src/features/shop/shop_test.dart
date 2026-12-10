@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('a shop reads its store and items from the API shape', () {
-    final shop = Shop.fromJson(<String, dynamic>{
+    final shop = Shop.fromJson(const <String, dynamic>{
       'connected': true,
       'store': <String, dynamic>{
         'name': 'Ayoni',

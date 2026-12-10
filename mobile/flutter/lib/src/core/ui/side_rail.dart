@@ -41,8 +41,8 @@ extension on AdaptiveDestination {
 /// it so content shows around it (C61, C62). Android: a docked 96 dp
 /// Material 3 Expressive rail with labels. Eight items, Home, Discover,
 /// Measure, Reels, Messages, Notifications, Create, You; the active item
-/// sits in a filled circle, Messages and Notifications carry a violet dot when unread
-/// and the You item shows the viewer's avatar. Every item keeps its
+/// sits in a filled circle, Messages and Notifications carry a violet dot
+/// when unread and the You item shows the viewer's avatar. Every item keeps its
 /// accessible name.
 class AppSideRail extends StatelessWidget {
   const AppSideRail({
