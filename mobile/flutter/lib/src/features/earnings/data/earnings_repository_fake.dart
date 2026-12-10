@@ -126,6 +126,8 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
                 'payout' => EarningsEntryKind.payout,
                 'escrow_held' => EarningsEntryKind.escrowHeld,
                 'fee_line' => EarningsEntryKind.feeLine,
+                'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+                'refund' => EarningsEntryKind.refund,
                 final kind => throw StateError('Unknown entry kind: $kind'),
               },
               amountCents: (json['amount_cents'] as num).toInt(),
@@ -186,6 +188,32 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   @override
   Future<PayoutBanks> banks() async =>
       const PayoutBanks(country: null, available: true, banks: bankOptions);
+
+  /// The Stripe Connect state the fake walks: each onboarding opened moves it
+  /// one step (not set up, pending, active), so a walk can reach every state.
+  ConnectState connectState = ConnectState.none;
+
+  @override
+  Future<ConnectStatus> connectStatus() async =>
+      ConnectStatus(state: connectState);
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    maybeFailNext();
+    connectState = switch (connectState) {
+      ConnectState.none => ConnectState.pending,
+      ConnectState.pending ||
+      ConnectState.needsInfo ||
+      ConnectState.active => ConnectState.active,
+    };
+    return Uri.parse('https://connect.stripe.test/setup');
+  }
+
+  @override
+  Future<Uri> connectDashboardLink() async {
+    maybeFailNext();
+    return Uri.parse('https://connect.stripe.test/express');
+  }
 
   @override
   Future<BankResolution> resolveBank(

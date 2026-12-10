@@ -31,6 +31,9 @@ class _ThrowingBody implements BodyRepository {
     calls++;
     throw StateError('offline');
   }
+
+  @override
+  Future<Body3DModel?> body3d() async => null;
 }
 
 class _PendingBody implements BodyRepository {
@@ -38,6 +41,9 @@ class _PendingBody implements BodyRepository {
 
   @override
   Future<BodyProfile?> currentBody() => completer.future;
+
+  @override
+  Future<Body3DModel?> body3d() async => null;
 }
 
 List<Override> _with(BodyRepository repo) => <Override>[
@@ -194,12 +200,27 @@ void main() {
           expect(find.byType(FitBone), findsWidgets);
           expect(find.text('Your 3D Body'), findsOneWidget);
           expect(find.text('Retake'), findsNothing);
+          // The eyebrow claims a built body: never over the bones.
+          expect(find.text('Built from Your 2 Photos'), findsNothing);
           expect(find.byType(YourBodyStage), findsNothing);
           pending.completer.complete(BodyRepositoryFake.figmaBody);
           await tester.pump();
           await tester.pump();
           expect(find.byType(YourBodyStage), findsOneWidget);
           expect(find.byType(FitBone), findsNothing);
+        });
+
+        testWidgets('the empty state never says the body was built', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            brightness: brightness,
+            platform: platform,
+            repo: const BodyRepositoryFake(body: null),
+          );
+          expect(find.text('No 3D body yet'), findsOneWidget);
+          expect(find.text('Built from Your 2 Photos'), findsNothing);
         });
 
         testWidgets('no scan yet shows the empty state', (tester) async {
@@ -340,6 +361,31 @@ void main() {
       await tester.tap(find.text('Back').last);
       await tester.pump();
       expect(specs.last.angle, BodyViewAngle.back);
+    });
+
+    testWidgets('Reset View appears once loaded and frames the front again', (
+      tester,
+    ) async {
+      final specs = <BodyViewerSurfaceSpec>[];
+      await _pump(
+        tester,
+        brightness: Brightness.light,
+        platform: TargetPlatform.iOS,
+        repo: const BodyRepositoryFake(body: live),
+        surfaceBuilder: (context, spec) {
+          specs.add(spec);
+          return const SizedBox.expand(key: Key('live-surface'));
+        },
+      );
+      expect(find.text('Reset View'), findsNothing);
+      specs.last.onLoaded();
+      await tester.pump();
+      await tester.tap(find.text('Back').last);
+      await tester.pump();
+      await tester.tap(find.text('Reset View'));
+      await tester.pump();
+      expect(specs.last.angle, BodyViewAngle.front);
+      expect(specs.last.resetCount, 1);
     });
 
     testWidgets('a failed viewer falls back to the render with a Retry', (

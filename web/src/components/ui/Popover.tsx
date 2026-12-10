@@ -52,6 +52,7 @@ export interface MenuItemProps {
   destructive?: boolean;
   icon?: ComponentType<{ size?: number | string; className?: string }>;
   disabled?: boolean;
+  testId?: string;
 }
 
 export function MenuItem({
@@ -60,16 +61,18 @@ export function MenuItem({
   destructive = false,
   icon: Icon,
   disabled,
+  testId,
 }: MenuItemProps) {
   return (
     <button
       type="button"
       role="menuitem"
+      data-testid={testId}
       disabled={disabled}
       onClick={onSelect}
       data-destructive={destructive || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-2.5 text-left text-body",
+        "flex w-full items-center gap-3 px-4 py-2.5 text-start text-body",
         "hover:bg-border/30 disabled:opacity-50",
         destructive ? "text-error" : "text-text",
       )}

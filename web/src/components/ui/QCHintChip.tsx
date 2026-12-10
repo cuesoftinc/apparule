@@ -5,6 +5,7 @@
 // QC-failures row (the same strings the 422 envelope carries).
 import clsx from "clsx";
 import { Camera, Ruler, Search, User, X, type LucideIcon } from "lucide-react";
+import { N_ } from "@/i18n/marker";
 
 export type QcFailCode =
   | "no_body"
@@ -24,22 +25,24 @@ export type QcFailCode =
 
 /** Canonical guidance copy — flows/vault.md QC-failures row, verbatim. */
 export const QC_GUIDANCE: Record<QcFailCode, string> = {
-  no_body: "Make sure your whole body is visible",
-  multiple_bodies: "Make sure you're alone in frame",
-  partial_body: "Include head to ankles",
-  undecodable_image: "That image couldn't be read — try another photo",
-  low_resolution: "Move closer or use a higher-quality camera",
-  poor_lighting: "Find better lighting — avoid strong backlight",
-  blurry: "Hold steady and retake",
-  not_frontal: "Face the camera straight on",
-  not_side_profile: "Turn your right side to the camera",
-  camera_tilt: "Hold the phone upright",
-  arms_position: "Keep arms slightly away from your body",
-  too_far: "Move closer — fill more of the frame",
-  not_measurable:
+  no_body: N_("Make sure your whole body is visible"),
+  multiple_bodies: N_("Make sure you're alone in frame"),
+  partial_body: N_("Include head to ankles"),
+  undecodable_image: N_("That image couldn't be read — try another photo"),
+  low_resolution: N_("Move closer or use a higher-quality camera"),
+  poor_lighting: N_("Find better lighting — avoid strong backlight"),
+  blurry: N_("Hold steady and retake"),
+  not_frontal: N_("Face the camera straight on"),
+  not_side_profile: N_("Turn your right side to the camera"),
+  camera_tilt: N_("Hold the phone upright"),
+  arms_position: N_("Keep arms slightly away from your body"),
+  too_far: N_("Move closer — fill more of the frame"),
+  not_measurable: N_(
     "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
-  refused_unsafe:
+  ),
+  refused_unsafe: N_(
     "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  ),
 };
 
 /**

@@ -40,6 +40,13 @@ final FutureProvider<PayoutBanks> payoutBanksProvider =
       (ref) => ref.watch(earningsRepositoryProvider).banks(),
     );
 
+/// The Stripe Connect payout status for a designer paid through Stripe
+/// (`GET /designer/payout-account`); invalidate it to read it again.
+final FutureProvider<ConnectStatus> connectStatusProvider =
+    FutureProvider.autoDispose<ConnectStatus>(
+      (ref) => ref.watch(earningsRepositoryProvider).connectStatus(),
+    );
+
 /// C13 payout form — resolve on a complete (bank, 10-digit) pair;
 /// save attaches the resolved account and re-derives the status
 /// surfaces (C8 banner, C14 chip, settings row).

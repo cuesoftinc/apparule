@@ -14,6 +14,7 @@ import { formatAgoPhrase } from "@/lib/format";
 import { useStoryViewers } from "@/controllers/use-story-viewer";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export function StoryViewersSheet({
   open,
@@ -26,6 +27,7 @@ export function StoryViewersSheet({
   state: ReturnType<typeof useStoryViewers>;
   onDelete: () => Promise<void>;
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { data, status, retry } = state;
@@ -46,23 +48,23 @@ export function StoryViewersSheet({
           className={clsx(
             "fixed z-[42] flex max-h-[85vh] w-full flex-col overflow-hidden bg-bg-elev text-text outline-none",
             "inset-x-0 bottom-0 rounded-t-card",
-            "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
+            "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[540px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card",
           )}
         >
           <RadixDialog.Close
-            aria-label="Close"
-            className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            aria-label={t("Close")}
+            className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
           >
             <X size={20} aria-hidden />
           </RadixDialog.Close>
           <RadixDialog.Title className="px-4 pb-1 pt-4 text-center font-display text-body-lg font-bold">
-            Viewers
+            {t("Viewers")}
           </RadixDialog.Title>
 
           {confirming ? (
             <div className="flex flex-col gap-4 p-4">
               <p className="text-body text-text-2">
-                Delete this story? It and its views go at once.
+                {t("Delete this story? It and its views go at once.")}
               </p>
               <Button
                 kind="destructive"
@@ -72,10 +74,10 @@ export function StoryViewersSheet({
                   void onDelete().finally(() => setDeleting(false));
                 }}
               >
-                Delete
+                {t("Delete")}
               </Button>
               <Button kind="tonal" onClick={() => setConfirming(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </div>
           ) : status === "loading" ? (
@@ -99,13 +101,13 @@ export function StoryViewersSheet({
                 <CircleAlert size={24} aria-hidden />
               </span>
               <h3 className="font-display text-body-lg font-bold">
-                Couldn&apos;t load viewers
+                {t("Couldn't load viewers")}
               </h3>
               <p className="text-body text-text-2">
-                Check your connection and try again.
+                {t("Check your connection and try again.")}
               </p>
               <Button size="sm" className="mt-2" onClick={retry}>
-                Try Again
+                {t("Try Again")}
               </Button>
             </div>
           ) : data.items.length === 0 ? (
@@ -114,16 +116,17 @@ export function StoryViewersSheet({
                 <Eye size={24} aria-hidden />
               </span>
               <h3 className="font-display text-body-lg font-bold">
-                No viewers yet
+                {t("No viewers yet")}
               </h3>
               <p className="max-w-64 text-body text-text-2">
-                People who watch your story show up here.
+                {t("People who watch your story show up here.")}
               </p>
             </div>
           ) : (
             <>
               <p className="px-4 pb-1 text-micro text-text-2">
-                Seen by {data.seen_count} · {data.reaction_count} reactions
+                {t("Seen by")} {data.seen_count} · {data.reaction_count}{" "}
+                {t("reactions")}
               </p>
               <ul className="overflow-y-auto px-4">
                 {data.items.map((v) => (
@@ -141,7 +144,7 @@ export function StoryViewersSheet({
                         {v.account.display_name}
                       </span>
                       <span className="text-micro text-text-2">
-                        Viewed {formatAgoPhrase(v.viewed_at)}
+                        {t("Viewed")} {formatAgoPhrase(v.viewed_at)}
                       </span>
                     </span>
                     {v.replied ? (
@@ -150,14 +153,14 @@ export function StoryViewersSheet({
                         prefetch={false}
                         className="rounded-pill bg-accent-tint px-2.5 py-1 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover motion-reduce:transition-none"
                       >
-                        Replied
+                        {t("Replied")}
                       </Link>
                     ) : null}
                     {v.reaction ? (
                       <Heart
                         size={18}
                         className="text-accent"
-                        aria-label="Reacted with a heart"
+                        aria-label={t("Reacted with a heart")}
                       />
                     ) : null}
                   </li>
@@ -173,7 +176,8 @@ export function StoryViewersSheet({
               className="flex h-14 w-full cursor-pointer items-center gap-3 px-6 text-body text-error transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               <X size={18} aria-hidden />
-              Delete This Story
+
+              {t("Delete This Story")}
             </button>
           ) : null}
         </RadixDialog.Content>

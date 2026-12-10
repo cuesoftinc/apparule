@@ -75,7 +75,7 @@ class AppMediaPill extends StatelessWidget {
         : tappable;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpaceTokens.s10,
         hasTrailing ? 0 : AppSpaceTokens.s6,
         AppSpaceTokens.s12,

@@ -19,19 +19,26 @@ import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { DialogAction } from "./DialogAction";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export function CheckingDialog({
   open,
   onOpenChange,
   previewUrl,
   safetyStarting = false,
+  who,
 }: {
+  /** The client's first name when a designer captures for them. */
+  who?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   previewUrl: string | null;
   /** The safety check is starting after a quiet spell; the photos are sent again. */
   safetyStarting?: boolean;
 }) {
+  const t = useT();
   // The bar eases toward 90 percent while the photos are read.
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -47,7 +54,11 @@ export function CheckingDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Checking Your Photos"
+      title={
+        who
+          ? t("Checking {who}’s Photos", { who: who })
+          : t("Checking Your Photos")
+      }
       size="lg"
       testId="checking-dialog"
     >
@@ -66,16 +77,23 @@ export function CheckingDialog({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body font-semibold text-text">
             {safetyStarting
-              ? "Starting the safety check"
-              : "Checking your photos"}
+              ? t("Starting the safety check")
+              : who
+                ? t("Checking {who}’s photos", { who: who })
+                : t("Checking your photos")}
           </span>
           <span
             className="text-caption text-text-2"
             data-testid="capture-processing-detail"
           >
             {safetyStarting
-              ? "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers."
-              : "Checking it follows our rules"}
+              ? t(
+                  who
+                    ? "It starts up after a quiet spell, which can take up to two minutes. We send {who}’s photos again as soon as it answers."
+                    : "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+                  { who: who ?? "" },
+                )
+              : t("Checking it follows our rules")}
           </span>
           <div
             aria-hidden
@@ -92,49 +110,101 @@ export function CheckingDialog({
   );
 }
 
-const PROBLEM_COPY: Record<
-  CaptureProblem["kind"],
-  { icon: LucideIcon; title: string; body: string; retry: boolean }
-> = {
+type ProblemCopy = {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  retry: boolean;
+};
+
+/** "your" for a person's own capture, "Name’s" or "their" for a client's. */
+function problemCopy(
+  kind: CaptureProblem["kind"],
+  who: string | undefined,
+): ProblemCopy {
+  const base = PROBLEM_COPY[kind];
+  if (!who) return base;
+  const swaps: Partial<Record<CaptureProblem["kind"], Partial<ProblemCopy>>> = {
+    network: { title: tNow("Couldn’t upload {name}’s photos", { name: who }) },
+    measuring: {
+      title: tNow("Couldn’t measure {name}’s photos", { name: who }),
+      body: tNow(
+        "{name}’s photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+        { name: who },
+      ),
+    },
+    results_unreachable: {
+      title: tNow("Couldn’t get {name}’s results", { name: who }),
+      body: tNow(
+        "{name}’s photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+        { name: who },
+      ),
+    },
+    server: {
+      body: tNow(
+        "{name}’s photos weren’t measured. Try again in a moment, or enter their measurements by hand.",
+        { name: who },
+      ),
+    },
+    safety_unavailable: {
+      body: N_(
+        "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
+      ),
+    },
+  };
+  return { ...base, ...swaps[kind] };
+}
+
+const PROBLEM_COPY: Record<CaptureProblem["kind"], ProblemCopy> = {
   network: {
     icon: CircleAlert,
-    title: "Couldn’t upload your photos",
-    body: "Check your connection and try again. Try Again sends the same two photos.",
+    title: N_("Couldn’t upload your photos"),
+    body: N_(
+      "Check your connection and try again. Try Again sends the same two photos.",
+    ),
     retry: true,
   },
   measuring: {
     icon: Ruler,
-    title: "Couldn’t measure your photos",
-    body: "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    title: N_("Couldn’t measure your photos"),
+    body: N_(
+      "Your photos uploaded, but measuring them didn’t finish. Try Again sends them for a new reading.",
+    ),
     retry: true,
   },
   results_unreachable: {
     icon: CloudOff,
-    title: "Couldn’t get your results",
-    body: "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    title: N_("Couldn’t get your results"),
+    body: N_(
+      "Your photos uploaded, but the connection dropped while they were measured. Check your connection and try again.",
+    ),
     retry: true,
   },
   server: {
     icon: ServerCrash,
-    title: "Something went wrong",
-    body: "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+    title: N_("Something went wrong"),
+    body: N_(
+      "Your photos weren’t measured. Try again in a moment, or enter your measurements by hand.",
+    ),
     retry: true,
   },
   safety_unavailable: {
     icon: ShieldAlert,
-    title: "The safety check isn’t answering",
-    body: "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    title: N_("The safety check isn’t answering"),
+    body: N_(
+      "We waited for it, and nothing was stored. Try again in a few minutes, or enter your measurements by hand.",
+    ),
     retry: true,
   },
   paused: {
     icon: CirclePause,
-    title: "Photo uploads are paused",
+    title: N_("Photo uploads are paused"),
     body: "",
     retry: false,
   },
   limited: {
     icon: Clock,
-    title: "You’ve reached the photo limit",
+    title: N_("You’ve reached the photo limit"),
     body: "",
     retry: false,
   },
@@ -152,14 +222,18 @@ export function UploadErrorDialog({
   problem,
   onRetry,
   onEnterManually,
+  who,
 }: {
+  /** The client's first name when a designer captures for them. */
+  who?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   problem: CaptureProblem;
   onRetry: () => void;
   onEnterManually: () => void;
 }) {
-  const copy = PROBLEM_COPY[problem.kind];
+  const t = useT();
+  const copy = problemCopy(problem.kind, who);
   const Icon = copy.icon;
   // A pause or a limit names its own end: its sentence is shown as given.
   const body =
@@ -170,7 +244,7 @@ export function UploadErrorDialog({
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Upload Two Photos"
+      title={t("Upload Two Photos")}
       size="lg"
       testId="upload-error-dialog"
     >
@@ -190,14 +264,14 @@ export function UploadErrorDialog({
         <div className="mt-3 flex flex-wrap justify-center gap-3">
           {copy.retry ? (
             <DialogAction kind="primary" onClick={onRetry}>
-              Try Again
+              {t("Try Again")}
             </DialogAction>
           ) : null}
           <DialogAction
             kind={copy.retry ? "secondary" : "primary"}
             onClick={onEnterManually}
           >
-            Enter Manually
+            {t("Enter Manually")}
           </DialogAction>
         </div>
       </div>

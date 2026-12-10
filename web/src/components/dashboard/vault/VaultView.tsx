@@ -1,9 +1,13 @@
 "use client";
 
-// B4 — Measurement vault (Figma file A, Web pages 07): the 3D Body column and
-// the Measurements column with the capture flow, manual entry, history and
-// height cards on top. Render-only over useVault, useCapture and useUnits.
-import { useMemo, useState } from "react";
+// B4 — Measurement vault (Figma file A, Web pages 07) on the desktop page
+// scaffold: from 744 the title "Vault" with Help sits left (no back arrow,
+// the rail opens it), the 3D Body column stacks over the Measurements column
+// and the two sit side by side from 900; empty and error centre in the space
+// left. Under 744 the phone header (back, Your Measurements, Help) stands.
+// The capture flow, manual entry, history and height cards open on top.
+// Render-only over useVault, useCapture and useUnits.
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapture } from "@/controllers/use-capture";
@@ -13,33 +17,73 @@ import { accountRepo } from "@/models/repositories/account-repo";
 import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { Body3D } from "@/components/body-viewer/Body3D";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import {
+  AppPage,
+  PageBody,
+  PageHeader,
+  PageState,
+} from "@/components/dashboard/page-scaffold";
 import { useToasts } from "../toast-context";
 import { BodyPanel } from "./BodyPanel";
 import { CaptureFlow, type CaptureStage } from "./CaptureFlow";
 import { CaptureOptionsDialog } from "./CaptureOptionsDialog";
 import { EditHeightDialog } from "./HeightDialogs";
-import { HistoryDialog } from "./HistoryDialog";
+import { HistoryDialog, sessionSummary } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
-import { measurementsShareText } from "./measurements-share";
-import { MeasurementsHeader, MeasurementsPanel } from "./MeasurementsPanel";
+import { swavesPasteText } from "./swaves-paste";
+import {
+  MeasurementsHeader,
+  MeasurementsPanel,
+  VaultHelpLink,
+} from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
   latestByName,
   LOW_CONFIDENCE,
   measuredPhrase,
+  weightMissing,
 } from "./vault-data";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 type Card = null | "options" | "manual" | "history" | "edit-height";
+
+/**
+ * The empty line never leaves a word alone on its last line, and from 744,
+ * where the content area is wide, it reads on one line.
+ */
+const VAULT_EMPTY_LINE = "[&>p]:text-balance md:[&>p]:max-w-none";
 
 export interface VaultViewProps {
   /** M-11: the Create chooser hands off with the options card open. */
   initialSheet?: "options" | null;
+  /** R6 and R13: the Measure tab is the vault's home, with Measure Again and the history on the page. */
+  mode?: "vault" | "measure";
+  /** The Measure tab's slot for the person's own 3D body. */
+  bodySlot?: ReactNode;
+  /** R7: where a saved capture goes back to (Try On or Order sent the person here). */
+  returnTo?: string | null;
 }
 
-export function VaultView({ initialSheet = null }: VaultViewProps) {
+/** Only an in-app path is a place to return to. */
+export function safeReturnTo(next: string | null | undefined): string | null {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+}
+
+export function VaultView({
+  initialSheet = null,
+  mode = "vault",
+  bodySlot,
+  returnTo = null,
+}: VaultViewProps) {
+  const t = useT();
+  const measure = mode === "measure";
+  const backTo = safeReturnTo(returnTo);
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const vault = useVault();
@@ -52,8 +96,9 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
   const [savingPending, setSavingPending] = useState(false);
 
   const capture = useCapture(() => {
-    showToast({ kind: "success", message: "Saved to your vault" });
+    showToast({ kind: "success", message: N_("Saved to your vault") });
     void vault.refresh();
+    if (backTo) router.push(backTo);
   });
   const pending = capture.pending;
 
@@ -82,6 +127,12 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
       ?.input_height_cm ?? null;
   const knownHeight = units.heightCm ?? lastScanHeight;
 
+  const swavesText = swavesPasteText(
+    [...values.values()],
+    units.system === "metric" ? "cm" : "in",
+    template,
+  );
+
   const confidence =
     onShow && onShow.method !== "manual"
       ? {
@@ -99,7 +150,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
       await refreshAccount();
       return true;
     } catch {
-      showToast({ kind: "error", message: "Couldn’t save your choice" });
+      showToast({ kind: "error", message: N_("Couldn’t save your choice") });
       return false;
     }
   };
@@ -117,13 +168,15 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
         anchor.remove();
         showToast({
           kind: "success",
-          message: `Exporting session as ${format.toUpperCase()}`,
+          message: tNow("Exporting session as {format}", {
+            format: format.toUpperCase(),
+          }),
         });
       },
       () =>
         showToast({
           kind: "error",
-          message: "Couldn’t export the session",
+          message: N_("Couldn’t export the session"),
           onRetry: () => void exportSession(session, format),
         }),
     );
@@ -134,7 +187,7 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
   };
 
   const back = () => router.back();
-  const accountName = account?.display_name ?? "You";
+  const accountName = account?.display_name ?? tNow("You");
   const measuredLabel = onShow ? measuredPhrase(onShow.created_at) : "";
   const freshness = complete[0] ? freshnessOf(complete[0].created_at) : null;
 
@@ -169,7 +222,8 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
             await vault.addManualSession(measurements);
             if (heightCm !== null) units.setHeightCm(heightCm);
             setViewId(null);
-            showToast({ kind: "success", message: "Saved to your vault" });
+            showToast({ kind: "success", message: N_("Saved to your vault") });
+            if (backTo) router.push(backTo);
           }}
         />
       ) : null}
@@ -188,18 +242,20 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
         onOpenChange={(open) => setCard(open ? "history" : null)}
         sessions={complete}
         loading={vault.refreshing}
+        system={units.system}
+        activeId={complete[0]?.id ?? null}
         selectedId={viewId ?? complete[0]?.id ?? null}
         onSelect={(id) => setViewId(id === complete[0]?.id ? null : id)}
         onDelete={(session) =>
           vault.deleteSession(session.id).then(
             () => {
               if (viewId === session.id) setViewId(null);
-              showToast({ kind: "neutral", message: "Session deleted" });
+              showToast({ kind: "neutral", message: N_("Session deleted") });
             },
             () =>
               showToast({
                 kind: "error",
-                message: "Couldn’t delete the session",
+                message: N_("Couldn’t delete the session"),
               }),
           )
         }
@@ -215,107 +271,204 @@ export function VaultView({ initialSheet = null }: VaultViewProps) {
           onSave={(cm) => {
             units.setHeightCm(cm);
             setCard(null);
-            showToast({ kind: "success", message: "Height saved" });
+            showToast({ kind: "success", message: N_("Height saved") });
           }}
         />
       ) : null}
     </>
   );
 
+  // The phone header below 744, the page header from 744.
+  const header = (
+    <>
+      <MeasurementsHeader onBack={back} className="flex md:hidden" />
+      <PageHeader
+        title={measure ? t("Measure") : t("Vault")}
+        hideOnPhone
+        actions={<VaultHelpLink className="-me-2" />}
+      />
+    </>
+  );
+
   if (vault.loading) {
     return (
-      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
-        <VaultSkeleton />
+      <AppPage className="px-4 pb-32">
+        {header}
+        <PageBody>
+          <VaultSkeleton />
+        </PageBody>
         {dialogs}
-      </div>
+      </AppPage>
     );
   }
 
   if (vault.error || (complete.length === 0 && !pending)) {
     return (
-      <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-6">
-        {vault.error ? (
-          <EmptyState
-            context="vault"
-            line="The vault couldn’t load — try again."
-            ctaLabel="Retry"
-            onCta={() => void vault.reload()}
-          />
-        ) : (
-          <EmptyState
-            context="vault"
-            ctaLabel="Get measured"
-            onCta={() => setCard("options")}
-          />
-        )}
+      <AppPage className="px-4">
+        {header}
+        <PageState>
+          {vault.error ? (
+            <ErrorState
+              title={t("Couldn’t load your vault")}
+              onRetry={() => void vault.reload()}
+            />
+          ) : (
+            <EmptyState
+              context="vault"
+              ctaLabel={t("Get Measured")}
+              onCta={() => setCard("options")}
+              className={VAULT_EMPTY_LINE}
+            />
+          )}
+        </PageState>
         {dialogs}
-      </div>
+      </AppPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1208px] px-4 pb-8 pt-[18px] max-[899px]:pb-32">
-      <MeasurementsHeader onBack={back} className="flex min-[900px]:hidden" />
-      <div className="grid gap-x-9 gap-y-4 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
-        <BodyPanel
-          accountName={accountName}
-          avatarSrc={null}
-          freshness={pending ? "fresh" : freshness}
-          measuredLabel={measuredLabel}
-          built={
-            bodySession
-              ? {
-                  valuesCm: Object.fromEntries(
-                    bodySession.measurements.map((m) => [m.name, m.value_cm]),
-                  ),
-                  heightCm: knownHeight,
-                  photoCount: 2,
-                }
-              : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
-          }
-          system={units.system}
-          onBack={back}
-          onRetake={() => void retake()}
-          onEditHeight={() => setCard("edit-height")}
-        />
-        <div className="flex min-w-0 flex-col gap-3">
-          <MeasurementsPanel
-            template={template}
-            onTemplateChange={setTab}
+    <AppPage className="px-4 pb-32">
+      {header}
+      <PageBody>
+        <div className="grid gap-x-9 gap-y-4 md:gap-y-10 min-[900px]:grid-cols-[minmax(0,396px)_minmax(0,1fr)]">
+          <BodyPanel
+            accountName={accountName}
+            avatarSrc={null}
+            freshness={pending ? "fresh" : freshness}
+            measuredLabel={measuredLabel}
+            built={
+              bodySession
+                ? {
+                    valuesCm: Object.fromEntries(
+                      bodySession.measurements.map((m) => [m.name, m.value_cm]),
+                    ),
+                    heightCm: knownHeight,
+                    photoCount: 2,
+                  }
+                : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
+            }
             system={units.system}
-            onSystemChange={units.setSystem}
-            values={values}
-            confidence={confidence}
-            onRowClick={() => {
-              setCard("history");
-              void vault.refresh();
-            }}
-            canSave={pending !== null}
-            saving={savingPending || capture.phase === "saving"}
-            onSave={() => {
-              setSavingPending(true);
-              void capture.save().finally(() => setSavingPending(false));
-            }}
-            onBack={back}
+            onRetake={() => void retake()}
+            onEditHeight={() => setCard("edit-height")}
+            retakeLabel={measure ? t("Measure Again") : t("Retake")}
+            previewSlot={
+              measure
+                ? (bodySlot ?? (
+                    <Body3D
+                      refreshKey={bodySession?.id}
+                      lookPicker
+                      stageClassName="h-[440px]"
+                      onMeasure={() => setCard("options")}
+                    />
+                  ))
+                : undefined
+            }
+            refreshKey={bodySession?.id}
+            portrait
           />
-          {values.size > 0 ? (
-            <Button
-              kind="link"
-              data-testid="vault-share"
-              className="self-start"
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(measurementsShareText([...values.values()]))
-                  .catch(() => {});
-                showToast({ kind: "neutral", message: "Measurements copied" });
+          <div className="flex min-w-0 flex-col gap-3">
+            <MeasurementsPanel
+              template={template}
+              onTemplateChange={setTab}
+              system={units.system}
+              onSystemChange={units.setSystem}
+              values={values}
+              confidence={confidence}
+              lessAccurate={onShow !== null && weightMissing(onShow)}
+              onRowClick={() => {
+                setCard("history");
+                void vault.refresh();
               }}
-            >
-              Share Measurements
-            </Button>
-          ) : null}
+              canSave={pending !== null}
+              saving={savingPending || capture.phase === "saving"}
+              onSave={() => {
+                setSavingPending(true);
+                void capture.save().finally(() => setSavingPending(false));
+              }}
+            />
+            {swavesText ? (
+              <div className="flex flex-wrap items-center gap-x-2 self-start md:-ms-4">
+                <Button
+                  kind="link"
+                  data-testid="vault-copy-swaves"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(swavesText)
+                      .catch(() => {});
+                    showToast({
+                      kind: "success",
+                      message: N_("Measurements copied."),
+                    });
+                  }}
+                >
+                  {t("Copy Measurements")}
+                </Button>
+                <Button
+                  kind="link"
+                  data-testid="vault-share"
+                  onClick={() => {
+                    if (typeof navigator.share === "function") {
+                      void navigator
+                        .share({ text: swavesText })
+                        .catch(() => {});
+                      return;
+                    }
+                    void navigator.clipboard
+                      .writeText(swavesText)
+                      .catch(() => {});
+                    showToast({
+                      kind: "neutral",
+                      message: N_("Measurements copied"),
+                    });
+                  }}
+                >
+                  {t("Share Measurements")}
+                </Button>
+              </div>
+            ) : null}
+            {measure ? (
+              <section
+                aria-label={t("History")}
+                data-testid="measure-history"
+                className="flex flex-col gap-2"
+              >
+                <h2 className="text-body font-semibold text-text">
+                  {t("History")}
+                </h2>
+                <ul className="flex flex-col">
+                  {complete.map((session) => (
+                    <li key={session.id} className="border-b border-border">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewId(
+                            session.id === complete[0]?.id ? null : session.id,
+                          )
+                        }
+                        aria-pressed={
+                          (viewId ?? complete[0]?.id) === session.id
+                        }
+                        className="flex min-h-[46px] w-full cursor-pointer flex-col items-start gap-0.5 px-1 py-2 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none"
+                      >
+                        <span className="text-body text-text">
+                          {new Date(session.created_at).toLocaleDateString(
+                            undefined,
+                            { year: "numeric", month: "short", day: "numeric" },
+                          )}
+                        </span>
+                        <span className="text-caption text-text-2">
+                          {sessionSummary(session, units.system)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </PageBody>
       {dialogs}
-    </div>
+    </AppPage>
   );
 }

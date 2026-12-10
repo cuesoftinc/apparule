@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -36,6 +37,7 @@ class BodyViewerSurfaceSpec {
     required this.angle,
     required this.onLoaded,
     required this.onFailed,
+    this.resetCount = 0,
   });
 
   final String modelSource;
@@ -43,6 +45,9 @@ class BodyViewerSurfaceSpec {
   final BodyViewAngle angle;
   final VoidCallback onLoaded;
   final VoidCallback onFailed;
+
+  /// Bumped by Reset View: the surface returns to the angle's own camera.
+  final int resetCount;
 }
 
 /// The seam between [BodyViewer3D] and the platform web view.
@@ -104,7 +109,8 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     unawaited(
       run(
         "const v = document.querySelector('model-viewer'); "
-        "if (v) v.cameraOrbit = '$orbit';",
+        "if (v) { v.cameraOrbit = '$orbit'; v.fieldOfView = '28deg'; "
+        "v.cameraTarget = 'auto auto auto'; }",
       ),
     );
   }
@@ -112,7 +118,10 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   @override
   void didUpdateWidget(_ModelViewerSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.spec.angle != widget.spec.angle) _aim();
+    if (oldWidget.spec.angle != widget.spec.angle ||
+        oldWidget.spec.resetCount != widget.spec.resetCount) {
+      _aim();
+    }
   }
 
   @override
@@ -224,6 +233,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
+  int _reset = 0;
+
+  // Back to the front, framed as first shown (also undoes a drag or a zoom).
+  void _resetView() => setState(() {
+    _angle = BodyViewAngle.front;
+    _reset++;
+  });
 
   // The camera moves inside the live web view; only a model swap reloads.
   void _setAngle(BodyViewAngle angle) {
@@ -247,7 +263,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
 
     if (_failed) {
       return AppBanner(
-        message: 'The 3D body could not be shown on this device.',
+        message: context.l10n.yourBodyViewerFailed,
         tone: BannerTone.warn,
         actionLabel: 'Retry',
         onAction: _retry,
@@ -278,6 +294,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                       modelSource: source,
                       environmentImage: widget.environmentImage,
                       angle: _angle,
+                      resetCount: _reset,
                       onLoaded: () {
                         if (mounted) setState(() => _loaded = true);
                       },
@@ -288,9 +305,9 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   ),
                 ),
                 if (!_loaded) const BodyFigureSkeleton(),
-                Positioned(
+                PositionedDirectional(
                   top: AppSpaceTokens.s12,
-                  right: AppSpaceTokens.s14,
+                  end: AppSpaceTokens.s14,
                   child: AppBadge(
                     label: widget.previewLabel,
                     kind: AppBadgeKind.preview3d,
@@ -320,9 +337,13 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   selected: _angle,
                   onChanged: _setAngle,
                 ),
+                AppChip(
+                  label: context.l10n.yourBodyResetView,
+                  onPressed: _resetView,
+                ),
                 if (rings != null)
                   AppChip(
-                    label: 'Measurement Rings',
+                    label: context.l10n.copy005,
                     selected: _rings,
                     onPressed: () => setState(() {
                       _rings = !_rings;

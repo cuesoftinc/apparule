@@ -90,7 +90,8 @@ class CapturePipeline:
 
     def _estimator(self, views: dict[str, View], msg: dict):
         """What answers for the measures once both poses passed QC: supports(name), estimate(name), confidence(est) and height_suspect()."""
-        return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc)
+        weight = msg.get("weight_kg")
+        return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc, None if weight is None else float(weight), msg.get("template"))
 
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
@@ -138,5 +139,5 @@ class CapturePipeline:
             "status": "measured",
             "poses": verdicts,
             "measurements": measurements,
-            "meta": {"height_suspect": estimator.height_suspect()},
+            "meta": {"height_suspect": estimator.height_suspect(), "weight_missing": msg.get("weight_kg") is None},
         }

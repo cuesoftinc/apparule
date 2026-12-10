@@ -226,6 +226,89 @@ void main() {
       expect(find.text('Designers Pop-Up'), findsOneWidget);
     });
 
+    testWidgets('a week strip sits under the caption and opens full screen', (
+      tester,
+    ) async {
+      final plain = week('one');
+      final events = StubEvents()
+        ..weeks = <FashionWeek>[
+          FashionWeek(
+            id: plain.id,
+            name: plain.name,
+            city: plain.city,
+            first: plain.first,
+            last: plain.last,
+            coverAsset: '',
+            pictures: const <FashionWeekPicture>[
+              FashionWeekPicture(
+                kind: FashionWeekPictureKind.runway,
+                url: '/social/looks/aisha-embroidered-kaftan.jpg',
+              ),
+              FashionWeekPicture(
+                kind: FashionWeekPictureKind.frontRow,
+                url: '/social/looks/adaora-velvet-cape.jpg',
+              ),
+              FashionWeekPicture(
+                kind: FashionWeekPictureKind.pit,
+                url: '/social/looks/adaora-corset-gown.jpg',
+              ),
+              FashionWeekPicture(
+                kind: FashionWeekPictureKind.backstage,
+                url: '/social/looks/adaora-lace-aso-ebi.jpg',
+              ),
+            ],
+          ),
+        ];
+      await _pump(
+        tester,
+        const FashionWeekScreen(id: 'one'),
+        StubLive(),
+        events,
+      );
+      final names = <String>[
+        'The Runway',
+        'Front Row',
+        'Photographers’ Pit',
+        'Backstage',
+      ];
+      for (final name in names) {
+        expect(find.bySemanticsLabel(name), findsOneWidget);
+      }
+      // One 3:4 shape for every thumbnail, in strip order, under the caption.
+      final sizes = <Size>[
+        for (final name in names) tester.getSize(find.bySemanticsLabel(name)),
+      ];
+      for (final size in sizes) {
+        expect(size.width / size.height, closeTo(3 / 4, 0.02));
+        expect(size.width, sizes.first.width);
+      }
+      expect(
+        tester.getTopLeft(find.bySemanticsLabel('The Runway')).dy,
+        greaterThan(
+          tester.getBottomLeft(find.text('Africa Fashion Week one')).dy,
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.bySemanticsLabel('Backstage')).dx,
+        greaterThan(tester.getTopLeft(find.bySemanticsLabel('The Runway')).dx),
+      );
+      await tester.tap(find.bySemanticsLabel('Front Row'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 of 4'), findsOneWidget);
+    });
+
+    testWidgets('a week without pictures draws no strip', (tester) async {
+      final events = StubEvents()..weeks = <FashionWeek>[week('one')];
+      await _pump(
+        tester,
+        const FashionWeekScreen(id: 'one'),
+        StubLive(),
+        events,
+      );
+      expect(find.bySemanticsLabel('Show Pictures'), findsNothing);
+      expect(find.bySemanticsLabel('The Runway'), findsNothing);
+    });
+
     testWidgets('a week with nothing says so', (tester) async {
       final events = StubEvents()..weeks = <FashionWeek>[week('one')];
       await _pump(
@@ -448,7 +531,10 @@ void main() {
   group('Event Create', () {
     testWidgets('a shopper is told events are for designers', (tester) async {
       await _pump(tester, const EventCreateScreen(), StubLive(), StubEvents());
-      expect(find.text('Events are for designers'), findsOneWidget);
+      expect(
+        find.text('Events are for organisers and designers'),
+        findsOneWidget,
+      );
       expect(find.text('Publish Event'), findsNothing);
     });
 
@@ -479,7 +565,10 @@ void main() {
         StubEvents(),
         viewer: _viewer(designer: false, staff: true),
       );
-      expect(find.text('Events are for designers'), findsNothing);
+      expect(
+        find.text('Events are for organisers and designers'),
+        findsNothing,
+      );
       expect(find.text('Publish Event'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
     });

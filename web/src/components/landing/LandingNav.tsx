@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
-import { FOCUS, MOTION, ty } from "./landing-type";
+import { Glyph } from "./landing-glyphs";
+import { CONTROL, STATE, ty } from "./landing-type";
+import { BAR_CTA, MENU_CONTROL, NavMenu, hiddenWhenWide } from "./NavMenu";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
-import { LandingButton } from "./parts";
+import { Container, LandingButton } from "./parts";
 
-// Landing Nav Bar (Figma): the wordmark, four text links from 834 px wide,
-// and Get the App (the open-source edition adds four links from 1280 px).
-// On the home page it floats over the hero (#top): clear at the top, the
-// surface at 85% over a blur while the hero is still under it, then the
-// surface and a hairline once the hero has passed.
+// Landing Nav Bar (spec C85 P1): 64 tall from 744, 56 under, on the
+// container. The wordmark on the left; from 834 the four text links (the
+// open-source edition adds four more from 1280) and Get the App on the right;
+// under 834 Get the App, then Menu, which opens the Menu sheet (NavMenu). The
+// open-source edition keeps Menu up to 1279, so its four extra sections are
+// reachable from the nav at every width (C84, C87). On the home page it floats
+// over the hero (#top, C106): clear at the top with no border; after 8 px of
+// scroll, while the hero is under it, it takes the ground at 85% under a 20 px
+// backdrop blur (§1.5, the page's one backdrop filter); once the hero has
+// passed, the page's ground and the hairline (D100).
+// With `solid` it is sticky and always takes the blurred ground and hairline.
 export function LandingNav({
   homeHref = "",
   solid = false,
@@ -26,11 +34,14 @@ export function LandingNav({
   const navRef = useRef<HTMLElement>(null);
   const [scrolledBy, setScrolled] = useState(false);
   const [heroUnder, setHeroUnder] = useState(!solid);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const scrolled = solid || scrolledBy;
   const overHero = !solid && heroUnder;
+  const openSource = isOpenSourceEdition();
   const links = [
     ...NAV_LINKS.map((link) => ({ ...link, extra: false })),
-    ...(isOpenSourceEdition()
+    ...(openSource
       ? OPEN_SOURCE_NAV_LINKS.map((link) => ({ ...link, extra: true }))
       : []),
   ];
@@ -49,63 +60,87 @@ export function LandingNav({
       window.removeEventListener("resize", onScroll);
     };
   }, []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
-    <nav
-      ref={navRef}
-      aria-label="Home"
-      data-state={scrolled ? "scrolled" : "top"}
-      data-over={overHero ? "hero" : "page"}
-      className={clsx(
-        "top-0 z-10 flex h-(--landing-nav-h) items-center border-b",
-        solid ? "sticky" : "fixed inset-x-0",
-        MOTION,
-        !scrolled
-          ? "border-transparent bg-transparent"
-          : overHero
-            ? "border-transparent bg-ln-surface/85 backdrop-blur-[16px] backdrop-saturate-150"
-            : [
-                solid ? "border-transparent" : "border-ln-line",
-                "bg-ln-surface",
-              ],
-      )}
-    >
-      <div className="mx-auto flex w-full max-w-[1264px] items-center justify-between gap-[16px] px-[16px] min-[744px]:px-[32px]">
-        <a
-          href={`${homeHref}#top`}
-          aria-label="Apparule, back to the top"
-          className={clsx("rounded-lg", FOCUS)}
-        >
-          <BrandWordmark className="block h-[28px] w-auto" />
-        </a>
-        <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
-          {links.map((link) => (
-            <li
-              key={link.label}
-              className={link.extra ? "hidden min-[1280px]:block" : undefined}
-            >
-              <a
-                href={`${homeHref}${link.href}`}
-                className={clsx(
-                  ty("bodyStrong"),
-                  "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
-                  MOTION,
-                  FOCUS,
-                  "hover:bg-ln-accent-tint hover:text-ln-accent-pressed active:bg-ln-line",
-                )}
+    <>
+      <nav
+        ref={navRef}
+        aria-label="Home"
+        data-state={scrolled ? "scrolled" : "top"}
+        data-over={overHero ? "hero" : "page"}
+        className={clsx(
+          "top-0 z-10 flex h-(--landing-nav-h) items-center border-b",
+          solid ? "sticky" : "fixed inset-x-0",
+          "transition-[background-color,border-color] duration-200 ease-standard motion-reduce:transition-none",
+          !scrolled
+            ? "border-transparent bg-transparent"
+            : overHero
+              ? "border-transparent bg-ln-ground/85 backdrop-blur-[20px]"
+              : solid
+                ? "border-ln-line bg-ln-ground/85 backdrop-blur-[20px]"
+                : "border-ln-line bg-ln-ground",
+        )}
+      >
+        <Container className="flex items-center justify-between gap-[8px]">
+          <a
+            href={`${homeHref}#top`}
+            aria-label="Apparule, back to the top"
+            className={clsx("rounded-lg", CONTROL, STATE.ghost)}
+          >
+            <BrandWordmark className="block h-[28px] w-auto" />
+          </a>
+          <ul className="m-0 hidden list-none items-center gap-[8px] p-0 min-[834px]:flex">
+            {links.map((link) => (
+              <li
+                key={link.label}
+                className={link.extra ? "hidden min-[1280px]:block" : undefined}
               >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <LandingButton
-          href={`${homeHref}#get-the-app`}
-          className="shrink-0 px-[20px]! whitespace-nowrap"
-        >
-          Get the App
-        </LandingButton>
-      </div>
-    </nav>
+                <a
+                  href={`${homeHref}${link.href}`}
+                  className={clsx(
+                    ty("link"),
+                    "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
+                    CONTROL,
+                    STATE.link,
+                  )}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-[8px]">
+            <LandingButton
+              href={`${homeHref}#get-the-app`}
+              size="nav"
+              className={BAR_CTA}
+            >
+              Get the App
+            </LandingButton>
+            <button
+              ref={menuButton}
+              type="button"
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls={menuOpen ? "landing-menu" : undefined}
+              onClick={() => setMenuOpen(true)}
+              className={clsx(MENU_CONTROL, hiddenWhenWide(openSource))}
+            >
+              <Glyph name="menu" />
+            </button>
+          </div>
+        </Container>
+      </nav>
+      <NavMenu
+        open={menuOpen}
+        links={links}
+        homeHref={homeHref}
+        onClose={closeMenu}
+        menuButton={menuButton}
+        openSource={openSource}
+      />
+    </>
   );
 }

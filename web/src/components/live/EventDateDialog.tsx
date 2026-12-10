@@ -16,6 +16,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { Sheet } from "@/components/ui/Sheet";
+import { useT } from "@/i18n/I18nProvider";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -33,6 +34,7 @@ function DayPicker({
   onCancel: () => void;
   onApply: (day: string) => void;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState(initial);
   const [month, setMonth] = useState(() => startOfMonth(parseYmd(initial)));
   const days = eachDayOfInterval({
@@ -47,7 +49,7 @@ function DayPicker({
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className={NAV}
         >
@@ -58,14 +60,18 @@ function DayPicker({
         </span>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className={NAV}
         >
           <ChevronRight size={18} aria-hidden />
         </button>
       </div>
-      <div role="grid" aria-label="Choose the day" className="grid grid-cols-7">
+      <div
+        role="grid"
+        aria-label={t("Choose the day")}
+        className="grid grid-cols-7"
+      >
         {WEEKDAYS.map((d, i) => (
           <span
             key={i}
@@ -117,14 +123,14 @@ function DayPicker({
           onClick={onCancel}
           className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Cancel
+          {t("Cancel")}
         </button>
         <button
           type="button"
           onClick={() => onApply(picked)}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
-          Done
+          {t("Done")}
         </button>
       </div>
     </div>
@@ -146,8 +152,14 @@ export function EventDateDialog({
   today: string;
   onApply: (day: string) => void;
 }) {
+  const t = useT();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Select Date" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Select Date")}
+      centered
+    >
       {open ? (
         <DayPicker
           initial={value}

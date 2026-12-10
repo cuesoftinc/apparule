@@ -15,6 +15,7 @@ import {
 import { formatCount } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelSideActionsProps {
   reel: Reel;
@@ -91,16 +92,17 @@ export function ReelSideActions({
   tone = "ground",
   className,
 }: ReelSideActionsProps) {
+  const t = useT();
   const sponsored = Boolean(reel.sponsored);
   return (
     <div
       role="group"
-      aria-label="Reel actions"
+      aria-label={t("Reel actions")}
       className={clsx("flex flex-col items-center gap-[14px]", className)}
     >
       <Action
         tone={tone}
-        label={reel.liked ? "Unlike" : "Like"}
+        label={reel.liked ? t("Unlike") : t("Like")}
         pressed={reel.liked}
         count={reel.like_count}
         onClick={onLike}
@@ -112,7 +114,7 @@ export function ReelSideActions({
       </Action>
       <Action
         tone={tone}
-        label="Comment"
+        label={t("Comment")}
         pressed={commentsOpen}
         count={reel.comment_count}
         onClick={onComment}
@@ -122,7 +124,7 @@ export function ReelSideActions({
       {sponsored ? null : (
         <Action
           tone={tone}
-          label={reel.reposted ? "Remove repost" : "Repost"}
+          label={reel.reposted ? t("Remove repost") : t("Repost")}
           pressed={reel.reposted}
           count={reel.repost_count}
           onClick={onRepost}
@@ -136,7 +138,7 @@ export function ReelSideActions({
       )}
       <Action
         tone={tone}
-        label="Share"
+        label={t("Share")}
         count={reel.share_count ?? 0}
         onClick={onShare}
       >
@@ -144,7 +146,7 @@ export function ReelSideActions({
       </Action>
       <Action
         tone={tone}
-        label={reel.saved ? "Remove from saved" : "Save"}
+        label={reel.saved ? t("Remove from saved") : t("Save")}
         pressed={reel.saved}
         count={reel.save_count ?? 0}
         onClick={onSave}
@@ -156,7 +158,7 @@ export function ReelSideActions({
         )}
       </Action>
       {onMore ? (
-        <Action tone={tone} label="More" onClick={onMore}>
+        <Action tone={tone} label={t("More")} onClick={onMore}>
           <Ellipsis size={22} />
         </Action>
       ) : null}

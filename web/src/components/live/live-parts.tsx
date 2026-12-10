@@ -9,6 +9,8 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight, Eye } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { formatCount } from "@/lib/format";
 import type {
   EventItem,
@@ -22,8 +24,10 @@ import {
   eventRowLine,
   formatStamp,
   weekCounts,
+  weekHasShows,
   weekLine,
 } from "./live-format";
+import { useT } from "@/i18n/I18nProvider";
 
 /** The centred 648 px column of the single-purpose screens. */
 export function LiveColumn({
@@ -51,6 +55,18 @@ export function LiveColumn({
   );
 }
 
+const SECTION_HEAD =
+  "mt-5 flex items-center justify-between md:mt-8 md:min-h-10";
+
+/** A section head while it loads: the head's own box and a title bar. */
+export function SectionHeadSkeleton() {
+  return (
+    <div aria-hidden className={SECTION_HEAD}>
+      <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
+    </div>
+  );
+}
+
 export function SectionHead({
   title,
   actionLabel,
@@ -68,11 +84,14 @@ export function SectionHead({
       <ChevronRight size={14} aria-hidden />
     </span>
   ) : null;
+  // From 744 the link's padding bleeds, so its label ends on the content edge.
   const classes =
-    "cursor-pointer rounded-card px-1 py-0.5 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
+    "cursor-pointer rounded-card px-1 py-0.5 md:-me-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
   return (
-    <div className="mt-5 flex items-center justify-between">
-      <h2 className="text-body font-medium text-text">{title}</h2>
+    <div className={SECTION_HEAD}>
+      <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
+        {title}
+      </h2>
       {href && action ? (
         <Link href={href} className={classes}>
           {action}
@@ -91,10 +110,12 @@ const PILL =
 
 /** The red Live badge. */
 export function LiveBadge({ className }: { className?: string }) {
+  const t = useT();
   return (
     <span className={clsx(PILL, "bg-live", className)}>
       <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-      LIVE
+
+      {t("LIVE")}
     </span>
   );
 }
@@ -110,6 +131,7 @@ export function ViewerCount({
   plain?: boolean;
   className?: string;
 }) {
+  const t = useT();
   return (
     <span
       className={clsx(
@@ -118,7 +140,7 @@ export function ViewerCount({
         !plain && "bg-media-pill",
         className,
       )}
-      aria-label={`${formatCount(count)} watching`}
+      aria-label={t("{count} watching", { count: formatCount(count) })}
     >
       <Eye size={13} aria-hidden />
       {formatCount(count)}
@@ -131,8 +153,9 @@ type TileSource =
   | { kind: "upcoming"; stream: LiveStream }
   | { kind: "replay"; replay: LiveReplay };
 
-/** A stream as a 260 px tile: badge and count over the still, host and title under it. */
+/** A stream as a 3:4 tile: badge and count over the still, host and title under it. */
 export function LiveTile({ source }: { source: TileSource }) {
+  const t = useT();
   const host =
     source.kind === "replay" ? source.replay.designer : source.stream.host;
   const title =
@@ -151,14 +174,17 @@ export function LiveTile({ source }: { source: TileSource }) {
       data-testid="live-tile"
       data-kind={source.kind}
       aria-label={`${host.display_name}, ${title}`}
-      className="group relative isolate block h-[260px] min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+      className={clsx(
+        TILE_ASPECT,
+        "group relative isolate block min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+      )}
     >
       {image ? (
         <Image
           src={image}
           alt=""
           fill
-          sizes="(max-width: 768px) 50vw, 320px"
+          sizes="(max-width: 743px) 50vw, 300px"
           className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
         />
       ) : null}
@@ -178,7 +204,7 @@ export function LiveTile({ source }: { source: TileSource }) {
         ) : null}
         {source.kind === "replay" ? (
           <span className={clsx(PILL, "bg-media-pill font-semibold")}>
-            Replay
+            {t("Replay")}
           </span>
         ) : null}
         {source.kind === "live" ? (
@@ -208,6 +234,27 @@ export function LiveTile({ source }: { source: TileSource }) {
   );
 }
 
+/** One stream tile while it loads: the tile's own shape. */
+export function LiveTileSkeleton() {
+  return <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />;
+}
+
+/** The tile grid while it loads: the same grid, a first screen of tile shapes. */
+export function TileGridSkeleton({ count = 6 }: { count?: number }) {
+  const t = useT();
+  return (
+    <div aria-hidden data-testid="tile-grid-skeleton">
+      <TileGrid label={t("Loading")}>
+        {Array.from({ length: count }, (_, i) => (
+          <div role="listitem" key={i}>
+            <LiveTileSkeleton />
+          </div>
+        ))}
+      </TileGrid>
+    </div>
+  );
+}
+
 export function TileGrid({
   children,
   label,
@@ -219,7 +266,9 @@ export function TileGrid({
     <div
       role="list"
       aria-label={label}
-      className="mt-3 grid grid-cols-2 gap-3 [&>*]:min-w-0"
+      // Phones keep two columns; from 744 the tiles stay one size and the
+      // column count follows the width (2 at 744, 3 at 834 and 1024, 4 at 1280, 5 at 1440).
+      className="mt-3 grid grid-cols-2 gap-3 md:mt-4 md:grid-cols-[repeat(auto-fill,minmax(212px,1fr))] md:gap-4 [&>*]:min-w-0"
     >
       {children}
     </div>
@@ -257,6 +306,36 @@ export function DateBlock({
   );
 }
 
+/** The next event's card while it loads: the card's own cover shape, title and line, going count and the two chips. */
+export function EventCardSkeleton() {
+  return (
+    <article
+      aria-hidden
+      data-testid="event-card-skeleton"
+      className="flex flex-col"
+    >
+      <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />
+      <div className="-mb-1 mt-2 px-1 py-1">
+        <span className="flex h-[22px] items-center">
+          <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
+        </span>
+        <span className="mt-0.5 flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[140px] rounded-pill" />
+        </span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+        <span className="flex h-[18px] items-center">
+          <SkeletonBlock className="h-2.5 w-[72px] rounded-pill" />
+        </span>
+        <span className="flex gap-2">
+          <SkeletonBlock className="h-8 w-[94px] rounded-pill" />
+          <SkeletonBlock className="h-8 w-[70px] rounded-pill" />
+        </span>
+      </div>
+    </article>
+  );
+}
+
 /** The next event as a card: cover with its Date Block, title, line, going count and the RSVP chips. */
 export function EventCard({
   event,
@@ -269,6 +348,7 @@ export function EventCard({
   selected?: boolean;
   actions?: ReactNode;
 }) {
+  const t = useT();
   return (
     <article
       data-testid="event-card"
@@ -277,7 +357,10 @@ export function EventCard({
     >
       <Link
         href={href}
-        className="group relative block h-[189px] overflow-hidden rounded-2xl bg-raised"
+        className={clsx(
+          TILE_ASPECT,
+          "group relative block w-full cursor-pointer overflow-hidden rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none",
+        )}
         aria-label={`${event.title}, ${eventCardLine(event)}`}
       >
         {event.cover_url ? (
@@ -285,7 +368,7 @@ export function EventCard({
             src={event.cover_url}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, 380px"
+            sizes="(max-width: 743px) 100vw, 380px"
             className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
         ) : null}
@@ -293,10 +376,13 @@ export function EventCard({
           iso={event.starts_at}
           timeZone={event.timezone}
           tone="card"
-          className="absolute left-3 top-3"
+          className="absolute start-3 top-3"
         />
       </Link>
-      <Link href={href} className="mt-3 px-1">
+      <Link
+        href={href}
+        className="-mb-1 mt-2 block cursor-pointer rounded-card px-1 py-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      >
         <h3 className="font-display text-body-lg font-medium text-text">
           {event.title}
         </h3>
@@ -306,7 +392,7 @@ export function EventCard({
       </Link>
       <div className="mt-3 flex items-center justify-between gap-2 px-1">
         <span className="tnum text-caption text-text-2">
-          {formatCount(event.going_count)} going
+          {formatCount(event.going_count)} {t("going")}
         </span>
         {actions}
       </div>
@@ -324,13 +410,14 @@ export function EventRow({
   href: string;
   selected?: boolean;
 }) {
+  const t = useT();
   return (
     <Link
       href={href}
       data-testid="event-row"
       aria-current={selected ? "true" : undefined}
       className={clsx(
-        "flex cursor-pointer items-center gap-3 rounded-card px-1 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+        "flex cursor-pointer items-center gap-3 rounded-card px-1 py-2 md:-mx-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
         selected && "bg-raised",
       )}
     >
@@ -347,7 +434,7 @@ export function EventRow({
           {eventRowLine(event)}
         </span>
         <span className="tnum text-caption text-text-2">
-          {formatCount(event.going_count)} going
+          {formatCount(event.going_count)} {t("going")}
         </span>
       </span>
       <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-raised">
@@ -365,36 +452,85 @@ export function EventRow({
   );
 }
 
-/** A fashion week as a card: cover, name, city and dates, counts and View Shows. */
+const WEEK_CARD = "block rounded-2xl px-1 py-1 md:-mx-1 md:-my-1";
+
+/** A fashion week card while it loads: the card's wrapper, its tile-shaped cover, name, line and counts. */
+export function FashionWeekCardSkeleton({ tall = false }: { tall?: boolean }) {
+  return (
+    <div
+      aria-hidden
+      data-testid="fashion-week-card-skeleton"
+      className={WEEK_CARD}
+    >
+      <SkeletonBlock
+        className={clsx(
+          TILE_ASPECT,
+          "w-full rounded-2xl",
+          tall && "max-w-[420px]",
+        )}
+      />
+      <span className="mt-3 block px-1">
+        <span className="flex h-[22px] items-center">
+          <SkeletonBlock className="h-2.5 w-[120px] rounded-pill" />
+        </span>
+        <span className="mt-0.5 flex h-[18px] items-center">
+          <SkeletonBlock className="h-2 w-[86px] rounded-pill" />
+        </span>
+      </span>
+      <span className="mt-3 flex h-[22px] items-center px-1">
+        <SkeletonBlock className="h-2 w-[110px] rounded-pill" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A fashion week as a card: cover, name, city and dates, counts and View
+ * Shows; a week with no runway and no event offers no View Shows (it would
+ * lead to nothing), on the card in a list as in the week pane.
+ */
 export function FashionWeekCard({
   week,
   href,
   selected,
+  paneSelected,
   onShowRunways,
+  tall = false,
   className,
 }: {
   week: FashionWeek;
   href?: string;
   selected?: boolean;
+  /** The week the pane beside the list shows by default: lit from 880 only, where that pane is. */
+  paneSelected?: boolean;
   /** Without a link, View Shows is a button that runs this. */
   onShowRunways?: () => void;
+  /** The open week's own card in a wide pane: its cover keeps the tile shape and stops at 420 px wide. */
+  tall?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const viewShows = (
     <>
-      View Shows
+      {t("View Shows")}
       <ChevronRight size={14} aria-hidden />
     </>
   );
   const body = (
     <>
-      <span className="relative block h-[140px] overflow-hidden rounded-2xl bg-raised">
+      <span
+        className={clsx(
+          TILE_ASPECT,
+          "relative block w-full overflow-hidden rounded-2xl bg-raised",
+          tall && "max-w-[420px]",
+        )}
+      >
         {week.cover_url ? (
           <Image
             src={week.cover_url}
             alt=""
             fill
-            sizes="(max-width: 768px) 100vw, 640px"
+            sizes="(max-width: 743px) 100vw, 800px"
             className="object-cover"
           />
         ) : null}
@@ -409,7 +545,7 @@ export function FashionWeekCard({
       </span>
       <span className="mt-3 flex items-center justify-between px-1">
         <span className="tnum text-micro text-text-2">{weekCounts(week)}</span>
-        {href ? (
+        {!weekHasShows(week) ? null : href ? (
           <span className="inline-flex items-center gap-0.5 text-caption font-semibold text-text">
             {viewShows}
           </span>
@@ -425,10 +561,14 @@ export function FashionWeekCard({
       </span>
     </>
   );
+  // From 744 the card's 4 px padding bleeds, so its cover sits on the
+  // content edge and covers are one gap apart, as the tiles are.
   const classes = clsx(
-    "block rounded-2xl px-1 py-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    WEEK_CARD,
+    "transition-colors duration-120 ease-standard motion-reduce:transition-none",
     href && "cursor-pointer hover:bg-hover active:bg-pressed",
     selected && "bg-raised",
+    paneSelected && !selected && "min-[880px]:bg-raised",
     className,
   );
   return href ? (
@@ -436,6 +576,7 @@ export function FashionWeekCard({
       href={href}
       data-testid="fashion-week-card"
       aria-current={selected ? "true" : undefined}
+      data-pane-selected={paneSelected || undefined}
       className={classes}
     >
       {body}

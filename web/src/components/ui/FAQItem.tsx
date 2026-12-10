@@ -73,7 +73,7 @@ export function FAQItem({
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={toggle}
-        className="flex w-full items-center justify-between gap-4 py-4 text-left"
+        className="flex w-full items-center justify-between gap-4 py-4 text-start"
       >
         <span className="text-body-lg font-semibold text-text">{question}</span>
         <ChevronDown

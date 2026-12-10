@@ -1,0 +1,155 @@
+package shipping
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Fake prices by route class and weight, buys labels without a network and
+// keeps tracking events a test or the mock pushes in.
+type Fake struct {
+	secret string
+	// FailLabel, when set, makes BuyLabel return it.
+	FailLabel error
+	// LabelCostDelta is added to the rate when a label is bought, as a carrier
+	// reweigh or surcharge would.
+	LabelCostDelta int64
+	// InsuredAt, when set, is the value the fake can insure parcels at, whatever was asked.
+	InsuredAt int64
+	// FailQuote, when set, makes Quote return it.
+	FailQuote error
+	Now       func() time.Time
+
+	mu     sync.Mutex
+	events map[string][]Event
+	bought map[string]Label
+}
+
+func NewFake(webhookSecret string) *Fake {
+	return &Fake{secret: webhookSecret, Now: time.Now, events: map[string][]Event{}, bought: map[string]Label{}}
+}
+
+func (*Fake) Name() string { return "fake" }
+
+// usdPer is a minor-unit multiplier per USD cent, rough and fixed: the fake
+// needs plausible numbers in the shopper's currency, nothing more.
+var usdPer = map[string]float64{"USD": 1, "EUR": 0.92, "GBP": 0.79, "NGN": 1500, "GHS": 15, "KES": 130, "ZAR": 18, "XOF": 600, "CAD": 1.37, "AUD": 1.5, "AED": 3.67}
+
+var region = map[string]string{
+	"NG": "WA", "GH": "WA", "SN": "WA", "CI": "WA", "BJ": "WA", "TG": "WA",
+	"KE": "EA", "TZ": "EA", "UG": "EA", "RW": "EA", "ET": "EA",
+	"ZA": "SA", "ZW": "SA", "ZM": "SA", "BW": "SA", "NA": "SA", "MZ": "SA",
+}
+
+func routeClass(from, to string) (string, int, int, int64) {
+	switch {
+	case from == to:
+		return "domestic", 1, 3, 800
+	case region[from] != "" && region[from] == region[to]:
+		return "regional", 3, 6, 2400
+	case region[from] != "" && region[to] != "":
+		return "pan_african", 4, 8, 3600
+	}
+	return "international", 3, 7, 5200
+}
+
+func (f *Fake) Quote(_ context.Context, q QuoteRequest) ([]Rate, error) {
+	if f.FailQuote != nil {
+		return nil, f.FailQuote
+	}
+	if q.From.Country == "" || q.To.Country == "" || q.Parcel.WeightG <= 0 {
+		return nil, ErrNoRates
+	}
+	mult, ok := usdPer[q.Currency]
+	if !ok {
+		mult = 1
+	}
+	class, lo, hi, base := routeClass(q.From.Country, q.To.Country)
+	// A dimensional weight rule: the heavier of real and volumetric, per 500 g.
+	vol := q.Parcel.LengthCM * q.Parcel.WidthCM * q.Parcel.HeightCM * 1000 / 5000
+	w := max(q.Parcel.WeightG, vol)
+	units := int64((w + 499) / 500)
+	usd := base + units*(base/4)
+	now := f.Now().UTC()
+	price := func(factor float64) int64 { return int64(float64(usd) * factor * mult) }
+	exp := now.Add(24 * time.Hour)
+	// The fake carrier insures at 1.5 % of the declared value, with the cost of its own ceiling.
+	insured := q.InsuredCents
+	if f.InsuredAt != 0 {
+		insured = f.InsuredAt
+	}
+	insure := func() int64 { return insured * 15 / 1000 }
+	return []Rate{
+		{ID: "fake-" + class + "-express", Carrier: "fake", Service: "Express", AmountCents: price(1.6), InsuranceCents: insure(), InsuredCents: insured, Currency: q.Currency, EtaMinDays: max(1, lo-2), EtaMaxDays: max(2, hi-3), ExpiresAt: exp},
+		{ID: "fake-" + class + "-standard", Carrier: "fake", Service: "Standard", AmountCents: price(1), InsuranceCents: insure(), InsuredCents: insured, Currency: q.Currency, EtaMinDays: lo, EtaMaxDays: hi, ExpiresAt: exp},
+	}, nil
+}
+
+func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
+	if f.FailLabel != nil {
+		return Label{}, f.FailLabel
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if got, ok := f.bought[l.Reference]; ok {
+		return got, nil
+	}
+	sum := sha256.Sum256([]byte(l.Reference))
+	tn := "FK" + strings.ToUpper(hex.EncodeToString(sum[:5]))
+	label := Label{Carrier: "fake", CarrierRef: "shp_" + tn, TrackingNumber: tn, LabelURL: "https://labels.apparule.invalid/" + tn + ".pdf", CostCents: l.Rate.Total() + f.LabelCostDelta}
+	f.bought[l.Reference] = label
+	return label, nil
+}
+
+// Push adds tracking events, as a carrier would.
+func (f *Fake) Push(tracking string, events ...Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events[tracking] = append(f.events[tracking], events...)
+}
+
+func (f *Fake) Track(_ context.Context, tracking, _ string) ([]Event, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]Event(nil), f.events[tracking]...), nil
+}
+
+type webhookBody struct {
+	TrackingNumber string `json:"tracking_number"`
+	Events         []struct {
+		ID          string    `json:"id"`
+		Status      string    `json:"status"`
+		Description string    `json:"description"`
+		Location    string    `json:"location"`
+		OccurredAt  time.Time `json:"occurred_at"`
+	} `json:"events"`
+}
+
+// Sign is the fake carrier's webhook signature: hex HMAC-SHA256 of the body.
+func Sign(secret string, body []byte) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write(body)
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+func (f *Fake) ParseWebhook(body []byte, signature string) (string, []Event, error) {
+	if f.secret == "" || !hmac.Equal([]byte(Sign(f.secret, body)), []byte(strings.ToLower(signature))) {
+		return "", nil, ErrBadSignature
+	}
+	var w webhookBody
+	if err := json.Unmarshal(body, &w); err != nil || w.TrackingNumber == "" {
+		return "", nil, fmt.Errorf("shipping: unreadable webhook")
+	}
+	var out []Event
+	for _, e := range w.Events {
+		out = append(out, Event{Key: e.ID, Status: e.Status, Description: e.Description, Location: e.Location, OccurredAt: e.OccurredAt.UTC()})
+	}
+	return w.TrackingNumber, out, nil
+}

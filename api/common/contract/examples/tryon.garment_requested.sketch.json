@@ -1,0 +1,16 @@
+{
+  "type": "apparule.tryon.garment_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0102",
+  "request_id": "4d5e6f7a-8b9c-4dae-8f10-2b3c4d5e6f7a",
+  "produced_at": "2026-12-09T10:05:00Z",
+  "data": {
+    "job_id": "4d5e6f7a-8b9c-4dae-8f10-2b3c4d5e6f7a",
+    "post_id": null,
+    "sketch_id": "5e6f7a8b-9cad-4ebf-8021-3c4d5e6f7a8b",
+    "source": "sketch",
+    "images": ["apparule/local/media/sketch/5e6f7a8b-9cad-4ebf-8021-3c4d5e6f7a8b/source.jpg"],
+    "wearer_hint": "female",
+    "title": "Wrap dress sketch"
+  }
+}

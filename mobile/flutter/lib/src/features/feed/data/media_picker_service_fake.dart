@@ -39,6 +39,12 @@ class MediaPickerServiceFake implements MediaPickerService {
   void enqueue(List<PickedMedia> result) => _scripted.add(result);
 
   @override
+  Future<PickedMedia?> takePhoto() async {
+    final next = await pickImages(limit: 1);
+    return next.isEmpty ? null : next.first;
+  }
+
+  @override
   Future<PickedMedia?> pickMedia() async {
     final next = await pickImages(limit: 1);
     return next.isEmpty ? null : next.first;

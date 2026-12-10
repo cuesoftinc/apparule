@@ -4,11 +4,14 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One row of [MeasurementsView]: a measure, its canonical cm value, the
@@ -19,6 +22,33 @@ typedef MeasurementEntry = ({
   bool verify,
   VoidCallback? onTap,
 });
+
+/// The status read-out over a set of [measurements], one rule for the
+/// capture result and the vault on every width (web `confidence-summary`
+/// parity): any field to verify is the status, so a value marked Verify
+/// never sits under a settled status; with none, the [settled] status.
+AppFitReadout measurementsStatus(
+  BuildContext context, {
+  required Iterable<Measurement> measurements,
+  required ({AppFit fit, String title, String detail}) settled,
+}) {
+  final l10n = context.l10n;
+  final verify = measurements.where(needsVerify).length;
+  if (verify == 0) {
+    return AppFitReadout(
+      wrap: true,
+      fit: settled.fit,
+      title: settled.title,
+      detail: settled.detail,
+    );
+  }
+  return AppFitReadout(
+    wrap: true,
+    fit: AppFit.tight,
+    title: verify == 1 ? l10n.resultsVerifyOne : l10n.resultsVerifyMany(verify),
+    detail: l10n.resultsVerifyDetail,
+  );
+}
 
 /// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
 /// header with its trailing action and the page lead, the confidence
@@ -41,9 +71,15 @@ class MeasurementsView extends StatefulWidget {
     this.onUnitChanged,
     this.footer,
     this.actions,
+    this.actionsBuilder,
+    this.top,
     this.animate = false,
     super.key,
   });
+
+  /// Drawn first in the scrolling list, above the read-out and the unit
+  /// switch, which then scroll with it (the iPad portrait vault's 3D body).
+  final Widget? top;
 
   final String title;
 
@@ -52,7 +88,9 @@ class MeasurementsView extends StatefulWidget {
   final String? eyebrow;
   final String heading;
   final List<MeasurementEntry> entries;
-  final VoidCallback onBack;
+
+  /// Null where the pane beside it carries the window's one back.
+  final VoidCallback? onBack;
 
   /// The header's trailing text action ("Help" on iOS, "History" on Android).
   final String? trailingLabel;
@@ -76,6 +114,10 @@ class MeasurementsView extends StatefulWidget {
   /// Pinned under the list.
   final Widget? actions;
 
+  /// Pinned under the list, drawn for the unit the rows show now; wins over
+  /// [actions].
+  final Widget Function(MeasureUnit unit)? actionsBuilder;
+
   /// Rows rise in one after another (the capture result).
   final bool animate;
 
@@ -86,6 +128,14 @@ class MeasurementsView extends StatefulWidget {
 class _MeasurementsViewState extends State<MeasurementsView> {
   late MeasureUnit _unit = widget.initialUnit;
 
+  /// [child] at the list's 20 px sides, when the list itself has none.
+  Widget _side(Widget child, {bool when = true}) => when
+      ? Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+          child: child,
+        )
+      : child;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -94,6 +144,66 @@ class _MeasurementsViewState extends State<MeasurementsView> {
     final onTemplate = widget.onTemplateChanged;
     final entries = widget.entries;
 
+    final readout = widget.readout == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s20,
+              0,
+            ),
+            child: widget.readout,
+          );
+    final switches = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s4,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          if (template != null && onTemplate != null)
+            AppSegmentedControl<MeasurementTemplate>(
+              segments: <(MeasurementTemplate, String)>[
+                (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
+                (MeasurementTemplate.men, l10n.manualTemplateMenShort),
+              ],
+              selected: template,
+              onChanged: onTemplate,
+            )
+          else
+            const SizedBox.shrink(),
+          AppSegmentedControl<MeasureUnit>(
+            segments: <(MeasureUnit, String)>[
+              (MeasureUnit.inch, l10n.resultsUnitIn),
+              (MeasureUnit.cm, l10n.resultsUnitCm),
+            ],
+            selected: _unit,
+            onChanged: (unit) {
+              setState(() => _unit = unit);
+              widget.onUnitChanged?.call(unit);
+            },
+          ),
+        ],
+      ),
+    );
+    final top = widget.top;
+    final rows = <Widget>[
+      for (var i = 0; i < entries.length; i++)
+        if (widget.animate && !reduceMotion)
+          _RiseIn(
+            delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
+            child: _Row(entry: entries[i], unit: _unit),
+          )
+        else
+          _Row(entry: entries[i], unit: _unit),
+    ];
+
+    final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
+    final inline = actions != null && isYouWide(context);
     return Column(
       children: <Widget>[
         AppHeader(
@@ -110,72 +220,38 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                   onPressed: widget.onTrailing,
                 ),
         ),
-        if (widget.readout != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              0,
-            ),
-            child: widget.readout,
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s4,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        if (top == null) ...<Widget>[?readout, switches],
+        // An iPad window: the buttons directly under the list (they stay at
+        // the foot once the rows scroll), never pinned under a band of
+        // ground (C84).
+        Flexible(
+          fit: inline ? FlexFit.loose : FlexFit.tight,
+          child: ListView(
+            shrinkWrap: inline,
+            // With [top] the read-out and the switches scroll too, at their
+            // own sides; the other parts keep the list's 20.
+            padding: top == null
+                ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
+                : EdgeInsets.zero,
             children: <Widget>[
-              if (template != null && onTemplate != null)
-                AppSegmentedControl<MeasurementTemplate>(
-                  segments: <(MeasurementTemplate, String)>[
-                    (MeasurementTemplate.women, l10n.manualTemplateWomenShort),
-                    (MeasurementTemplate.men, l10n.manualTemplateMenShort),
-                  ],
-                  selected: template,
-                  onChanged: onTemplate,
+              if (top != null) ...<Widget>[_side(top), ?readout, switches],
+              // An iPad window: the rows in two columns where they fit.
+              if (isYouWide(context))
+                _side(
+                  YouColumns(minColumn: 280, maxColumns: 2, children: rows),
+                  when: top != null,
                 )
               else
-                const SizedBox.shrink(),
-              AppSegmentedControl<MeasureUnit>(
-                segments: <(MeasureUnit, String)>[
-                  (MeasureUnit.inch, l10n.resultsUnitIn),
-                  (MeasureUnit.cm, l10n.resultsUnitCm),
-                ],
-                selected: _unit,
-                onChanged: (unit) {
-                  setState(() => _unit = unit);
-                  widget.onUnitChanged?.call(unit);
-                },
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
-            children: <Widget>[
-              for (var i = 0; i < entries.length; i++)
-                if (widget.animate && !reduceMotion)
-                  _RiseIn(
-                    delay: Duration(milliseconds: 60 * (i < 8 ? i : 8)),
-                    child: _Row(entry: entries[i], unit: _unit),
-                  )
-                else
-                  _Row(entry: entries[i], unit: _unit),
+                for (final row in rows) _side(row, when: top != null),
               if (widget.footer != null) ...<Widget>[
                 const SizedBox(height: AppSpaceTokens.s12),
-                widget.footer!,
+                _side(widget.footer!, when: top != null),
                 const SizedBox(height: AppSpaceTokens.s12),
               ],
             ],
           ),
         ),
-        if (widget.actions != null)
+        if (actions != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpaceTokens.s20,
@@ -183,7 +259,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
               AppSpaceTokens.s20,
               AppSpaceTokens.s4,
             ),
-            child: widget.actions,
+            child: actions,
           ),
       ],
     );

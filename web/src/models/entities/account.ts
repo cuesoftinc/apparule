@@ -71,6 +71,9 @@ export interface ParentConsentLink {
   product: { name: string; maker: string };
 }
 
+/** What else an account can be besides a shopper (GET /me `roles`). */
+export type AccountRole = "organiser" | "model" | "press" | "buyer";
+
 export interface Account {
   id: string;
   google_sub: string;
@@ -100,6 +103,8 @@ export interface Account {
     /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
     payouts_available?: boolean;
   };
+  /** Organiser and model roles switched on; absent on older mocks. */
+  roles?: AccountRole[];
   /** Staff flag gates the B7a moderation queue (A-6). W3 mock-ahead addition. */
   is_staff: boolean;
   /**

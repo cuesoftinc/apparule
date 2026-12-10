@@ -2,6 +2,7 @@
 // a failed handoff exchange, named for the provider the tab started.
 import { ApiError } from "@/lib/api";
 import type { SsoProvider } from "./sso";
+import { tNow } from "@/i18n/marker";
 
 const PROVIDER_NAMES: Record<SsoProvider, string> = {
   google: "Google",
@@ -50,12 +51,16 @@ const OAUTH_ERROR_MESSAGES: Record<SsoProvider, Map<string, string>> = {
 };
 
 function defaultOAuthError(provider: SsoProvider): string {
-  return `${PROVIDER_NAMES[provider]} sign-in could not be completed. Please try again.`;
+  return tNow("{value} sign-in could not be completed. Please try again.", {
+    value: PROVIDER_NAMES[provider],
+  });
 }
 
 /** The message shown when the provider's flow could not be started again. */
 export function getSsoRestartErrorMessage(provider: SsoProvider): string {
-  return `${PROVIDER_NAMES[provider]} sign-in could not restart. Please try again.`;
+  return tNow("{value} sign-in could not restart. Please try again.", {
+    value: PROVIDER_NAMES[provider],
+  });
 }
 
 export function getOAuthRedirectErrorMessage(
@@ -79,14 +84,21 @@ export function getSsoCompletionErrorMessage(
 ): string {
   if (error instanceof ApiError) {
     if (error.code === "handoff_invalid") {
-      return "Your sign-in session expired or was already used. Please try again.";
+      return tNow(
+        "Your sign-in session expired or was already used. Please try again.",
+      );
     }
     if (error.status >= 500) {
-      return `${PROVIDER_NAMES[provider]} sign-in is temporarily unavailable. Please try again.`;
+      return tNow(
+        "{value} sign-in is temporarily unavailable. Please try again.",
+        { value: PROVIDER_NAMES[provider] },
+      );
     }
   }
   if (error instanceof TypeError) {
-    return "We could not reach Apparule. Check your connection and try again.";
+    return tNow(
+      "We could not reach Apparule. Check your connection and try again.",
+    );
   }
   return defaultOAuthError(provider);
 }

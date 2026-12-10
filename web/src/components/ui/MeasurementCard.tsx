@@ -9,6 +9,7 @@ import { Camera, Pencil } from "lucide-react";
 import { formatAgoPhrase, formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import type { MeasureUnit } from "./Input";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface MeasurementCardProps {
   name: string;
@@ -35,6 +36,7 @@ export function MeasurementCard({
   onClick,
   className,
 }: MeasurementCardProps) {
+  const t = useT();
   const lowConfidence = confidence !== null && confidence < 0.7;
   const SourceIcon = source === "scan" ? Camera : Pencil;
   return (
@@ -46,7 +48,7 @@ export function MeasurementCard({
         // h-full: the card fills its grid cell so rows read as an even
         // grid whatever each card holds (2-line names, sparkline,
         // confidence chip); the meta line pins to the bottom (mt-auto).
-        "flex h-full w-full flex-col gap-2 rounded-card border border-border bg-bg-elev p-4 text-left",
+        "flex h-full w-full flex-col gap-2 rounded-card border border-border bg-bg-elev p-4 text-start",
         "transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none",
         className,
       )}
@@ -60,7 +62,7 @@ export function MeasurementCard({
         </span>
         <span className="flex h-5 items-center gap-1 rounded-pill border border-border px-2 text-micro font-semibold text-text-2">
           <SourceIcon size={12} aria-hidden />
-          {source === "scan" ? "Scan" : "Manual"}
+          {source === "scan" ? t("Scan") : t("Manual")}
         </span>
       </div>
       <span className="tnum text-title-lg font-semibold text-text">
@@ -71,13 +73,13 @@ export function MeasurementCard({
           data-testid="low-confidence"
           className="flex h-5 w-fit items-center rounded-pill bg-warn/14 px-2 text-micro font-semibold text-warn-text"
         >
-          Low confidence · {confidence!.toFixed(2)}
+          {t("Low confidence ·")} {confidence!.toFixed(2)}
         </span>
       ) : null}
       {history && history.length > 1 ? <Sparkline values={history} /> : null}
       {updatedAt ? (
         <span className="mt-auto text-micro text-text-2">
-          Updated {formatAgoPhrase(updatedAt)}
+          {t("Updated")} {formatAgoPhrase(updatedAt)}
         </span>
       ) : null}
     </button>

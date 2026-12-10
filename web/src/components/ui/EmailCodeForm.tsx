@@ -8,11 +8,16 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { useAuth } from "@/auth/AuthContext";
 import { safeReturnPath } from "@/lib/return-path";
-import { EMAIL_CODE_PATTERN, looksLikeEmail } from "@/auth/email-code";
+import {
+  EMAIL_CODE_PATTERN,
+  looksLikeEmail,
+  looksLikePhone,
+} from "@/auth/email-code";
 import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
 import { HumanCheck } from "@/components/ui/HumanCheck";
 import { Input } from "@/components/ui/Input";
+import { useT } from "@/i18n/I18nProvider";
 
 // How long a request waits for the human check before it goes without a proof.
 const CHECK_WAIT_MS = 20_000;
@@ -21,14 +26,24 @@ export interface EmailCodeFormProps {
   /** Route pushed after a successful sign-in. */
   redirectTo?: string;
   className?: string;
+  /** The code goes by email (default) or by text message. */
+  channel?: "email" | "phone";
 }
 
 export function EmailCodeForm({
   redirectTo = "/dashboard",
   className,
+  channel = "email",
 }: EmailCodeFormProps) {
+  const t = useT();
+  const phone = channel === "phone";
   const router = useRouter();
-  const { requestEmailCode, verifyEmailCode } = useAuth();
+  const {
+    requestEmailCode,
+    verifyEmailCode,
+    requestPhoneCode,
+    verifyPhoneCode,
+  } = useAuth();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -58,7 +73,7 @@ export function EmailCodeForm({
   async function dispatchCode(token: string | null) {
     setBusy(true);
     setError(null);
-    const result = await requestEmailCode(
+    const result = await (phone ? requestPhoneCode : requestEmailCode)(
       email.trim(),
       token ? { platform: "web", token } : undefined,
     );
@@ -79,8 +94,12 @@ export function EmailCodeForm({
 
   async function sendCode() {
     if (busy) return;
-    if (!looksLikeEmail(email)) {
-      setError("Enter a valid email address.");
+    if (!(phone ? looksLikePhone(email) : looksLikeEmail(email))) {
+      setError(
+        phone
+          ? "Enter your number with its country code, like +2348012345678."
+          : "Enter a valid email address.",
+      );
       return;
     }
     if (siteKey && !proofToken && !checkFailed) {
@@ -119,12 +138,19 @@ export function EmailCodeForm({
   async function submitCode() {
     if (busy) return;
     if (!EMAIL_CODE_PATTERN.test(code)) {
-      setError("Enter the six-digit code from the email.");
+      setError(
+        phone
+          ? "Enter the six-digit code from the text message."
+          : "Enter the six-digit code from the email.",
+      );
       return;
     }
     setBusy(true);
     setError(null);
-    const result = await verifyEmailCode(email.trim(), code);
+    const result = await (phone ? verifyPhoneCode : verifyEmailCode)(
+      email.trim(),
+      code,
+    );
     if (result.ok) {
       router.push(safeReturnPath(redirectTo));
       return; // keep the busy state through the navigation
@@ -146,11 +172,11 @@ export function EmailCodeForm({
     >
       {step === "email" ? (
         <Input
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          aria-label="Email address"
-          placeholder="you@example.com"
+          type={phone ? "tel" : "email"}
+          autoComplete={phone ? "tel" : "email"}
+          inputMode={phone ? "tel" : "email"}
+          aria-label={phone ? t("Phone number") : t("Email address")}
+          placeholder={phone ? "+234 801 234 5678" : t("you@example.com")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={busy}
@@ -158,13 +184,15 @@ export function EmailCodeForm({
       ) : (
         <>
           <p className="text-center text-caption text-text-2">
-            We sent a six-digit code to{" "}
+            {phone
+              ? t("We texted a six-digit code to")
+              : t("We sent a six-digit code to")}{" "}
             <span className="font-semibold text-text">{email.trim()}</span>.
           </p>
           <Input
             inputMode="numeric"
             autoComplete="one-time-code"
-            aria-label="Six-digit code"
+            aria-label={t("Six-digit code")}
             placeholder="123456"
             maxLength={6}
             value={code}
@@ -195,7 +223,11 @@ export function EmailCodeForm({
         loading={busy}
         className="h-12 w-full cursor-pointer"
       >
-        {step === "email" ? "Continue with Email" : "Sign In"}
+        {step === "email"
+          ? phone
+            ? t("Continue with Phone")
+            : t("Continue with Email")
+          : t("Sign In")}
       </Button>
 
       {step === "code" ? (
@@ -209,7 +241,7 @@ export function EmailCodeForm({
             }}
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start"
           >
-            Use a Different Email
+            {phone ? t("Use a Different Number") : t("Use a Different Email")}
           </button>
           <button
             type="button"
@@ -218,8 +250,8 @@ export function EmailCodeForm({
             className="cursor-pointer text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start disabled:cursor-not-allowed disabled:opacity-40"
           >
             {resendIn > 0
-              ? `Send a New Code (${resendIn}s)`
-              : "Send a New Code"}
+              ? t("Send a New Code ({resendIn}s)", { resendIn: resendIn })
+              : t("Send a New Code")}
           </button>
         </div>
       ) : null}

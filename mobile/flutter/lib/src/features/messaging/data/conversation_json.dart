@@ -53,7 +53,7 @@ ConversationSummary summaryFromInbox(
 }
 
 /// One message payload as the domain message; [viewerId] marks the person's
-/// own. A photo reads as a text row (the domain has no photo row yet).
+/// own. A photo message carries its pictures in order; a reply its quote.
 Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
   final sender = mapOf(json['sender']);
   final shared = mapOf(json['shared_ref']);
@@ -66,9 +66,32 @@ Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
           'shared_reel' ||
           'shared_story' => MessageKind.sharedLook,
           'system' => MessageKind.system,
+          'image' => MessageKind.photo,
           _ => MessageKind.text,
         };
+  final attachments = <String>[
+    for (final a in listOf(json['attachments']))
+      if (a['url'] is String) a['url'] as String,
+  ];
+  final quote = mapOf(json['reply_to']);
+  final quoteSender = mapOf(quote['sender']);
   return Message(
+    photos: kind == MessageKind.photo
+        ? attachments.isNotEmpty
+              ? attachments
+              : <String>[?json['image_url'] as String?]
+        : const <String>[],
+    quote: quote.isEmpty
+        ? null
+        : MessageQuote(
+            id: quote['id'] as String,
+            author:
+                quoteSender['display_name'] as String? ??
+                quoteSender['username'] as String? ??
+                '',
+            preview: quote['preview'] as String? ?? '',
+            deleted: quote['deleted'] == true,
+          ),
     id: json['id'] as String,
     author: sender['username'] as String? ?? '',
     kind: kind,
@@ -77,6 +100,45 @@ Message messageFromJson(Map<String, dynamic> json, {required String viewerId}) {
     refId: shared['id'] as String?,
     mine: sender['id'] == viewerId,
     reaction: deleted ? null : json['my_reaction'] as String?,
+  );
+}
+
+/// One order-thread message as the domain message: text and/or photos in
+/// order, and the quote when it replies. [me] marks the person's own.
+Message threadMessageFromJson(
+  Map<String, dynamic> json, {
+  required AccountRef me,
+}) {
+  final photos = <String>[
+    for (final a in listOf(json['attachments']))
+      if (a['url'] is String) a['url'] as String,
+  ];
+  if (photos.isEmpty && json['image_url'] is String) {
+    photos.add(json['image_url'] as String);
+  }
+  final quote = mapOf(json['reply_to']);
+  final quoteSender = mapOf(quote['sender']);
+  final body = json['body'] as String? ?? '';
+  final mine = json['author_id'] == me.id;
+  return Message(
+    id: json['id'] as String,
+    author: mine ? me.username : json['author_id'] as String,
+    kind: photos.isEmpty ? MessageKind.text : MessageKind.photo,
+    at: timeOf(json['created_at']),
+    text: photos.isNotEmpty && body.isEmpty ? null : body,
+    photos: photos,
+    quote: quote.isEmpty
+        ? null
+        : MessageQuote(
+            id: quote['id'] as String,
+            author:
+                quoteSender['display_name'] as String? ??
+                quoteSender['username'] as String? ??
+                '',
+            preview: quote['preview'] as String? ?? '',
+            deleted: quote['deleted'] == true,
+          ),
+    mine: mine,
   );
 }
 

@@ -23,6 +23,7 @@ import {
   type ExploreSort,
   type PriceBand,
 } from "@/lib/discover-filters";
+import { useT } from "@/i18n/I18nProvider";
 
 const CATEGORIES: Exclude<ExploreCategory, "all">[] = [
   "women",
@@ -86,11 +87,12 @@ export function DiscoverFiltersDialog({
   rates = null,
   onApply,
 }: DiscoverFiltersDialogProps) {
+  const t = useT();
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Filters"
+      title={t("Filters")}
       centered
       size="filters"
     >
@@ -130,6 +132,7 @@ function FiltersBody({
   rates: FxTable | null;
   onApply: (filters: DiscoverFilters) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<DiscoverFilters>(() =>
     initial.currency === null
       ? { ...initial, currency: bandCurrency }
@@ -143,19 +146,19 @@ function FiltersBody({
       <div className="flex items-center gap-3 pt-3">
         <User size={24} className="shrink-0 text-text" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="text-body text-text">Fits You</p>
+          <p className="text-body text-text">{t("Fits You")}</p>
           <p className="text-micro text-text-2">
-            Rank by your measurements and city
+            {t("Rank by your measurements and city")}
           </p>
         </div>
         <Switch
           checked={draft.fitsYou}
           onCheckedChange={(fitsYou) => set({ fitsYou })}
-          aria-label="Fits You"
+          aria-label={t("Fits You")}
         />
       </div>
 
-      <Section title="Category">
+      <Section title={t("Category")}>
         <div className="flex flex-wrap gap-x-2 gap-y-5">
           {CATEGORIES.map((key) => (
             <Chip
@@ -168,7 +171,7 @@ function FiltersBody({
             />
           ))}
           <Chip
-            label={viewerCity ?? "Near Me"}
+            label={viewerCity ?? t("Near Me")}
             kind={draft.nearMe ? "selected" : "default"}
             onClick={() => set({ nearMe: !draft.nearMe })}
           />
@@ -176,10 +179,10 @@ function FiltersBody({
       </Section>
 
       {currencies.length > 0 ? (
-        <Section title="Price">
+        <Section title={t("Price")}>
           <div
             role="group"
-            aria-label="Currency"
+            aria-label={t("Currency")}
             className="flex flex-wrap gap-x-2 gap-y-5"
           >
             {currencies.map((code) => (
@@ -191,7 +194,7 @@ function FiltersBody({
                 onClick={() => set({ currency: code })}
                 className={
                   draft.currency === code
-                    ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                    ? "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill bg-accent px-2.5 text-caption font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
                     : "grid h-[34px] min-w-[34px] cursor-pointer place-items-center rounded-pill border border-border bg-bg-elev px-2.5 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 }
               >
@@ -222,7 +225,7 @@ function FiltersBody({
       ) : null}
 
       {cities.length > 0 ? (
-        <Section title="City">
+        <Section title={t("City")}>
           <div className="flex flex-wrap gap-x-2 gap-y-5">
             {cities.map((city) => (
               <Chip
@@ -236,7 +239,7 @@ function FiltersBody({
         </Section>
       ) : null}
 
-      <Section title="Sort By">
+      <Section title={t("Sort By")}>
         <div className="flex flex-wrap gap-x-2 gap-y-5">
           {SORTS.map((sort) => (
             <Chip
@@ -256,9 +259,9 @@ function FiltersBody({
             setDraft({ ...DEFAULT_FILTERS, currency: bandCurrency })
           }
         >
-          Reset
+          {t("Reset")}
         </Button>
-        <Button onClick={() => onApply(draft)}>Show Results</Button>
+        <Button onClick={() => onApply(draft)}>{t("Show Results")}</Button>
       </div>
     </div>
   );

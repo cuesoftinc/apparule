@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header_page.dart';
@@ -11,6 +12,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +50,83 @@ class DeleteAccountScreen extends ConsumerWidget {
     final failed = account.hasError && !account.hasValue;
     final loading = !failed && account.isLoading && !account.hasValue;
 
-    return AppHeaderPage(
+    final wide = isYouWide(context);
+    final rows = <Widget>[
+      AppInfoRow(
+        icon: AppIcons.user,
+        title: l10n.deleteAccountProfileTitle,
+        detail: l10n.deleteAccountProfileDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.image,
+        title: l10n.deleteAccountPhotosTitle,
+        detail: l10n.deleteAccountPhotosDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.heart,
+        title: l10n.deleteAccountActivityTitle,
+        detail: l10n.deleteAccountActivityDetail,
+      ),
+      AppInfoRow(
+        icon: AppIcons.messages,
+        title: l10n.deleteAccountMessagesTitle,
+        detail: l10n.deleteAccountMessagesDetail,
+      ),
+    ];
+    final keptLink = Button(
+      label: l10n.deleteAccountKeptLink,
+      kind: ButtonKind.ghost,
+      size: ButtonSize.sm,
+      onPressed: () => open(kDeleteAccountKeptUrl),
+    );
+    final list = <Widget>[
+      Semantics(
+        header: true,
+        child: Text(
+          l10n.deleteAccountListLabel,
+          style: typography.label.copyWith(color: colors.textSecondary),
+        ),
+      ),
+      if (loading)
+        for (var i = 0; i < 4; i++) const _SkeletonRow()
+      else
+        ...rows,
+      Semantics(
+        header: true,
+        child: Text(
+          l10n.deleteAccountKeptLabel,
+          style: typography.label.copyWith(color: colors.textSecondary),
+        ),
+      ),
+      Text(
+        l10n.deleteAccountRetentionNote,
+        style: typography.caption.copyWith(color: colors.textSecondary),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: wide
+            // An iPad window: the link at its label's width from the page's
+            // start, never across the wide page (C84).
+            ? IntrinsicWidth(child: keptLink)
+            : keptLink,
+      ),
+    ];
+    final actions = <Widget>[
+      if (!failed)
+        Button(
+          label: l10n.deleteAccountDelete,
+          kind: ButtonKind.destructive,
+          expand: true,
+          onPressed: loading ? null : () => _continue(context),
+        ),
+      Button(
+        label: l10n.deleteAccountKeep,
+        kind: ButtonKind.secondary,
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(false),
+      ),
+    ];
+    final page = AppHeaderPage(
       heading: l10n.deleteAccountHeading,
       backLabel: l10n.settingsBack,
       onBack: () => Navigator.of(context).pop(false),
@@ -77,88 +155,34 @@ class DeleteAccountScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppSpaceTokens.s8,
                 children: <Widget>[
-                  Text(
-                    l10n.deleteAccountSubtitle,
-                    style: typography.body.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.deleteAccountListLabel,
-                      style: typography.label.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (loading)
-                    for (var i = 0; i < 4; i++) const _SkeletonRow()
-                  else ...<Widget>[
-                    AppInfoRow(
-                      icon: AppIcons.user,
-                      title: l10n.deleteAccountProfileTitle,
-                      detail: l10n.deleteAccountProfileDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.image,
-                      title: l10n.deleteAccountPhotosTitle,
-                      detail: l10n.deleteAccountPhotosDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.heart,
-                      title: l10n.deleteAccountActivityTitle,
-                      detail: l10n.deleteAccountActivityDetail,
-                    ),
-                    AppInfoRow(
-                      icon: AppIcons.messages,
-                      title: l10n.deleteAccountMessagesTitle,
-                      detail: l10n.deleteAccountMessagesDetail,
-                    ),
-                  ],
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.deleteAccountKeptLabel,
-                      style: typography.label.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    l10n.deleteAccountRetentionNote,
-                    style: typography.caption.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Button(
-                      label: l10n.deleteAccountKeptLink,
-                      kind: ButtonKind.ghost,
-                      size: ButtonSize.sm,
-                      onPressed: () => open(kDeleteAccountKeptUrl),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AdaptiveMetrics.readableWidth,
+                      ),
+                      child: Text(
+                        l10n.deleteAccountSubtitle,
+                        style: typography.body.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
+                  ...list,
+                  // An iPad window: the buttons directly under the list,
+                  // Delete My Account first (Figma 1005:15781).
+                  if (wide) youInlineActions(actions),
                 ],
               ),
             ),
-      actions: <Widget>[
-        if (!failed)
-          Button(
-            label: l10n.deleteAccountDelete,
-            kind: ButtonKind.destructive,
-            expand: true,
-            onPressed: loading ? null : () => _continue(context),
-          ),
-        Button(
-          label: l10n.deleteAccountKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
+      actions: wide && !failed
+          ? const <Widget>[]
+          : youActions(context, actions),
     );
+    // An iPad window (C84): the Figma iPad page (1005:15781), plain, on the
+    // region's margins, the list at the readable width in one column.
+    return wide ? YouInset(child: page) : page;
   }
 }
 

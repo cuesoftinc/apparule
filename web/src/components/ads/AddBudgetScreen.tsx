@@ -13,18 +13,20 @@ import type { EstimateState } from "@/controllers/use-ad-draft";
 import { AdPayBox } from "./AdPayBox";
 import { SummaryRows, amountRows } from "./AdSummary";
 import { LineInput } from "./AdsFields";
-import { AdsHeader } from "./AdsHeader";
-import { AdsPage, ButtonLink } from "./AdsPage";
+import { AdsBody, AdsPage, AdsState, ButtonLink } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
 import { CampaignRow } from "./CampaignRow";
 import { EstimateCard } from "./EstimateCard";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { placementsFor } from "./placements";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const ADS_HOME = "/dashboard/ads";
 
 export function AddBudgetScreen({ id }: { id: string }) {
+  const t = useT();
   const { account } = useAuth();
   const { state, reload } = useAdCampaign(id);
   const { state: pay, pay: doPay, reset } = useAdPay(id);
@@ -51,10 +53,17 @@ export function AddBudgetScreen({ id }: { id: string }) {
     };
   }, [currency]);
 
-  const minMinor =
-    rate?.placements.find((p) => p.placement === "feed")?.min_budget_minor ??
-    rate?.min_budget_minor ??
-    0;
+  // The least the campaign's own placements run on, as the estimate holds
+  // it (a story's minimum is above a feed post's).
+  const placed = campaign ? placementsFor(campaign.placements) : [];
+  const minMinor = rate
+    ? Math.max(
+        rate.min_budget_minor ?? 0,
+        ...rate.placements
+          .filter((p) => placed.includes(p.placement))
+          .map((p) => p.min_budget_minor ?? 0),
+      )
+    : 0;
   const fallbackText =
     minMinor && currency ? formatAmountPlain(minMinor, currency) : "";
   const value = text ?? fallbackText;
@@ -104,49 +113,50 @@ export function AddBudgetScreen({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estimateKey, campaign?.id]);
 
-  const header = (
-    <AdsHeader
-      title="Add Budget"
-      backHref={`${ADS_HOME}/${id}`}
-      backLabel="Back to the campaign"
-    />
-  );
+  const page = {
+    title: N_("Add Budget"),
+    backHref: `${ADS_HOME}/${id}`,
+    backLabel: N_("Back to the campaign"),
+  };
 
   if (state.status === "loading") {
     return (
-      <AdsPage testId="add-budget" state="loading">
-        {header}
-        <div className="mt-4">
+      <AdsPage testId="add-budget" state="loading" {...page}>
+        <AdsBody>
           <ReviewSkeleton />
-        </div>
+        </AdsBody>
       </AdsPage>
     );
   }
   if (state.status === "error") {
     return (
-      <AdsPage testId="add-budget" state="error">
-        {header}
-        <AdsStateMessage
-          kind={state.offline ? "offline" : "error"}
-          title="Couldn’t load this campaign"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
-          onAction={reload}
-        />
+      <AdsPage testId="add-budget" state="error" {...page}>
+        <AdsState>
+          <AdsStateMessage
+            kind={state.offline ? "offline" : "error"}
+            title={t("Couldn’t load this campaign")}
+            body={t("Check your connection and try again.")}
+            actionLabel={t("Try Again")}
+            onAction={reload}
+          />
+        </AdsState>
       </AdsPage>
     );
   }
   if (state.status === "denied" || !campaign) {
     return (
-      <AdsPage testId="add-budget" state="denied">
-        {header}
-        <AdsStateMessage
-          kind="denied"
-          title="This campaign isn’t available"
-          body="It may have been removed, or it belongs to another account."
-          actionLabel="Back to Campaigns"
-          actionHref={ADS_HOME}
-        />
+      <AdsPage testId="add-budget" state="denied" {...page}>
+        <AdsState>
+          <AdsStateMessage
+            kind="denied"
+            title={t("This campaign isn’t available")}
+            body={t(
+              "It may have been removed, or it belongs to another account.",
+            )}
+            actionLabel={t("Back to Campaigns")}
+            actionHref={ADS_HOME}
+          />
+        </AdsState>
       </AdsPage>
     );
   }
@@ -174,31 +184,68 @@ export function AddBudgetScreen({ id }: { id: string }) {
   };
 
   return (
-    <AdsPage testId="add-budget" state={paid ? "paid" : pay.status}>
-      {header}
-      <CampaignRow
-        campaign={campaign}
-        href={`${ADS_HOME}/${campaign.id}`}
-        className="px-0"
-      />
+    <AdsPage testId="add-budget" state={paid ? "paid" : pay.status} {...page}>
       {paid ? (
-        <div className="mt-6 flex flex-col gap-6">
-          <AdPayBox
-            totalMinor={totalMinor}
-            currency={campaign.currency}
-            currencyLabel={currencyFieldLabel(campaign.currency)}
-            state={pay}
-            onPay={() => undefined}
+        <AdsBody
+          aside={
+            <div className="mt-6 lg:mt-0">
+              <AdPayBox
+                totalMinor={totalMinor}
+                currency={campaign.currency}
+                currencyLabel={currencyFieldLabel(campaign.currency)}
+                state={pay}
+                onPay={() => undefined}
+              />
+            </div>
+          }
+          actions={
+            <div className="mt-8">
+              <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
+                {t("View Campaign")}
+              </ButtonLink>
+            </div>
+          }
+        >
+          <CampaignRow
+            campaign={campaign}
+            href={`${ADS_HOME}/${campaign.id}`}
+            className="px-0 md:-ms-3"
           />
-          <ButtonLink href={`${ADS_HOME}/${campaign.id}`}>
-            View Campaign
-          </ButtonLink>
-        </div>
+        </AdsBody>
       ) : (
-        <>
+        <AdsBody
+          aside={
+            <>
+              <SummaryRows className="mt-4 lg:mt-0" rows={rows} />
+              {saveError ? (
+                <p
+                  role="alert"
+                  className="mt-4 text-center text-caption font-semibold text-error"
+                >
+                  {t("Couldn’t add the budget")}
+                </p>
+              ) : null}
+              <div className="mt-6">
+                <AdPayBox
+                  totalMinor={totalMinor}
+                  currency={campaign.currency}
+                  currencyLabel={currencyFieldLabel(campaign.currency)}
+                  state={pay}
+                  onPay={() => void submit()}
+                  disabled={!valid}
+                />
+              </div>
+            </>
+          }
+        >
+          <CampaignRow
+            campaign={campaign}
+            href={`${ADS_HOME}/${campaign.id}`}
+            className="px-0 md:-ms-3"
+          />
           <LineInput
             className="mt-6"
-            label="Extra Budget"
+            label={t("Extra Budget")}
             prefix={currencySymbol(campaign.currency)}
             inputMode="decimal"
             autoComplete="off"
@@ -209,7 +256,9 @@ export function AddBudgetScreen({ id }: { id: string }) {
             }}
             error={
               tooLow
-                ? `Enter at least ${formatAmountPlain(minMinor, campaign.currency)}`
+                ? t("Enter at least {amountPlain}", {
+                    amountPlain: formatAmountPlain(minMinor, campaign.currency),
+                  })
                 : null
             }
           />
@@ -234,26 +283,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
               }}
             />
           </div>
-          <SummaryRows className="mt-4" rows={rows} />
-          {saveError ? (
-            <p
-              role="alert"
-              className="mt-4 text-center text-caption font-semibold text-error"
-            >
-              Couldn’t add the budget
-            </p>
-          ) : null}
-          <div className="mt-6">
-            <AdPayBox
-              totalMinor={totalMinor}
-              currency={campaign.currency}
-              currencyLabel={currencyFieldLabel(campaign.currency)}
-              state={pay}
-              onPay={() => void submit()}
-              disabled={!valid}
-            />
-          </div>
-        </>
+        </AdsBody>
       )}
     </AdsPage>
   );

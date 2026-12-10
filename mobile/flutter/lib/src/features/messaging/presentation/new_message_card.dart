@@ -299,7 +299,7 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
               AppSpaceTokens.s16,
               0,
             ),
-            child: _NameField(
+            child: LineField(
               label: l10n.newGroupName,
               controller: _name,
               enabled: !_working,
@@ -453,17 +453,22 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
   }
 }
 
-/// The Group Name field of New Group: a small label over the text and a
-/// hairline under it.
-class _NameField extends StatelessWidget {
-  const _NameField({
+/// A labelled single-line field (the Group Name of New Group, the Note of
+/// Send To): a small label over the text and a hairline under it.
+class LineField extends StatelessWidget {
+  const LineField({
     required this.label,
     required this.controller,
     required this.enabled,
     required this.onChanged,
+    this.hint,
+    this.maxLength = 64,
+    super.key,
   });
 
   final String label;
+  final String? hint;
+  final int maxLength;
   final TextEditingController controller;
   final bool enabled;
   final ValueChanged<String> onChanged;
@@ -484,15 +489,19 @@ class _NameField extends StatelessWidget {
           controller: controller,
           enabled: enabled,
           onChanged: onChanged,
-          maxLength: 64,
+          maxLength: maxLength,
           textCapitalization: TextCapitalization.words,
           style: type.body.copyWith(color: ink),
           cursorColor: colors.accentDefault,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             border: InputBorder.none,
             counterText: '',
             isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s16),
+            hintText: hint,
+            hintStyle: type.body.copyWith(color: colors.textSecondary),
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: AppSpaceTokens.s16,
+            ),
           ),
         ),
         ColoredBox(

@@ -72,9 +72,9 @@ export function AdsStateMessage({
         <Link
           href={actionHref}
           className={clsx(
-            "mt-2 inline-flex h-10 cursor-pointer items-center justify-center rounded-card px-5 text-body font-bold transition-colors duration-120 ease-standard motion-reduce:transition-none",
+            "mt-2 inline-flex h-10 cursor-pointer items-center justify-center rounded-card px-5 text-body font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
             failing
-              ? "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed"
+              ? "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
               : "bg-raised text-text hover:bg-hover active:bg-pressed",
           )}
         >

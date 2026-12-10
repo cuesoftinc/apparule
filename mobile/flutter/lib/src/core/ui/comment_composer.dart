@@ -35,9 +35,9 @@ class CommentComposer extends StatelessWidget {
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsets.only(
-          left: AppSpaceTokens.s16,
-          right: AppSpaceTokens.s8,
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s16,
+          end: AppSpaceTokens.s8,
         ),
         child: Row(
           spacing: AppSpaceTokens.s8,

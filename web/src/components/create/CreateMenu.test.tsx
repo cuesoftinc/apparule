@@ -33,11 +33,18 @@ function setup(designer: boolean, capabilities?: Capabilities) {
 }
 
 describe("CreateMenu", () => {
-  it("shows Story, Look and Reel to a designer", () => {
+  it("shows Story, Look, Reel, Sketch to 3D and Go Live to a designer", () => {
     setup(true);
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Story", "Look", "Reel"]);
+    ).toEqual(["Story", "Look", "Reel", "Sketch to 3D", "Go Live"]);
+  });
+
+  it("leaves out Go Live where the deployment runs no live channel", () => {
+    setup(true, { ...ALL_CAPABILITIES, live: false });
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Story", "Look", "Reel", "Sketch to 3D"]);
   });
 
   it("shows one row to a buyer", () => {
@@ -50,7 +57,7 @@ describe("CreateMenu", () => {
     setup(true, { ...ALL_CAPABILITIES, reels: false, uploads_video: false });
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Story", "Look"]);
+    ).toEqual(["Story", "Look", "Sketch to 3D", "Go Live"]);
   });
 
   it("says so, with no rows, where nothing can be uploaded", () => {
@@ -59,6 +66,7 @@ describe("CreateMenu", () => {
       uploads_images: false,
       uploads_video: false,
       reels: false,
+      live: false,
       ads_media: false,
     });
     expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
@@ -87,12 +95,30 @@ describe("CreateMenu", () => {
     expect(items[1]).toHaveFocus();
     fireEvent.keyDown(items[1]!, { key: "ArrowUp" });
     fireEvent.keyDown(items[0]!, { key: "ArrowUp" });
-    expect(items[2]).toHaveFocus();
+    expect(items[4]).toHaveFocus();
   });
 
   it("Escape closes it", async () => {
     const { onClose } = setup(true);
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows Story and Go Live to an organiser who is not a designer", () => {
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    render(
+      <CreateMenu
+        anchor={anchor}
+        open
+        designer={false}
+        organiser
+        onChoose={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Story", "Go Live"]);
   });
 });

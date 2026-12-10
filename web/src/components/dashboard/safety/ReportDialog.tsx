@@ -14,6 +14,7 @@ import { BannerRow } from "./BannerRow";
 import { BlockDialog, type BlockTarget } from "./BlockDialog";
 import { ChoiceList, ChoiceListSkeleton } from "./ChoiceList";
 import { choicesFor, subjectCopy } from "./report-reasons";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ReportDialogProps {
   open: boolean;
@@ -37,6 +38,7 @@ export function ReportDialog({
   blockTarget,
   onBlocked,
 }: ReportDialogProps) {
+  const t = useT();
   const { fileReport } = useReport();
   const [choiceKey, setChoiceKey] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("choosing");
@@ -93,18 +95,18 @@ export function ReportDialog({
               <Check size={24} aria-hidden />
             </span>
             <h3 className="pt-2.5 font-display text-[18px] font-semibold leading-6 text-text">
-              Report sent
+              {t("Report sent")}
             </h3>
             <p className="max-w-[290px] pb-[45px] pt-3 text-center text-body leading-[21px] text-text-2">
-              Thanks for helping keep Apparule safe. We will review this {noun}{" "}
-              and let you know what we decide.
+              {t("Thanks for helping keep Apparule safe. We will review this")}{" "}
+              {noun} {t("and let you know what we decide.")}
             </p>
             <DialogAction
               size="xl"
               className="w-full"
               onClick={() => change(false)}
             >
-              Done
+              {t("Done")}
             </DialogAction>
             {blockTarget ? (
               <DialogAction
@@ -113,7 +115,7 @@ export function ReportDialog({
                 className="mt-3.5 w-full"
                 onClick={() => setBlocking(true)}
               >
-                Block {blockTarget.name}
+                {t("Block")} {blockTarget.name}
               </DialogAction>
             ) : null}
           </div>
@@ -126,22 +128,23 @@ export function ReportDialog({
             }}
           >
             <p className="pb-[15px] pt-[7px] text-body text-text-2">
-              Why are you reporting this {noun}? Your report is private.
+              {t("Why are you reporting this")} {noun}
+              {t("? Your report is private.")}
             </p>
             {failed ? (
               <BannerRow
                 tone="error"
-                title="Couldn’t send your report"
+                title={t("Couldn’t send your report")}
                 className="mb-3.5"
               >
-                Check your connection and try again.
+                {t("Check your connection and try again.")}
               </BannerRow>
             ) : null}
             {sending ? (
               <ChoiceListSkeleton rows={choices.length} />
             ) : (
               <ChoiceList
-                label="Reason"
+                label={t("Reason")}
                 choices={choices}
                 value={choiceKey}
                 onChange={setChoiceKey}
@@ -153,7 +156,7 @@ export function ReportDialog({
               className="mt-3.5 w-full"
               disabled={choiceKey === null || sending}
             >
-              {failed ? "Try Again" : "Submit Report"}
+              {failed ? t("Try Again") : t("Submit Report")}
             </DialogAction>
           </form>
         )}

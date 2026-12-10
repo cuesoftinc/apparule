@@ -8,10 +8,15 @@ export type NotificationKind =
   | "quote"
   | "status_change"
   | "payout"
+  // Stripe turned the designer's payouts on.
+  | "payout_ready"
   // A parent or guardian approved or declined the account, or the link expired.
   | "parent_consent_approved"
   | "parent_consent_declined"
   | "parent_consent_expired"
+  // A designer asked to read the account's measurements, or stopped (R5).
+  | "measurement_share_request"
+  | "measurement_share_revoked"
   // What staff decided on a report the account filed (flows/trust-safety.md §1).
   | "report_update";
 

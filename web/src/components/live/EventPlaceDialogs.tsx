@@ -10,6 +10,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
 import type { FashionWeek, Venue } from "@/models/entities/live";
 import { weekLine } from "./live-format";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export interface Place {
   online: boolean;
@@ -23,7 +26,7 @@ export const NO_PLACE: Place = {
 };
 
 export function placeLabel(place: Place): string {
-  if (place.online) return "Online";
+  if (place.online) return tNow("Online");
   return [place.venue.name, place.venue.city].filter(Boolean).join(", ");
 }
 
@@ -34,6 +37,7 @@ function PlaceForm({
   initial: Place;
   onApply: (place: Place) => void;
 }) {
+  const t = useT();
   const [online, setOnline] = useState(initial.online);
   const [venue, setVenue] = useState(initial.venue);
   // A venue needs its name, city and country, as the API does.
@@ -49,9 +53,9 @@ function PlaceForm({
       }}
     >
       <div className="flex items-center justify-between gap-3 py-1">
-        <span className="text-body text-text">Online event</span>
+        <span className="text-body text-text">{t("Online Event")}</span>
         <Switch
-          aria-label="Online event"
+          aria-label={t("Online Event")}
           checked={online}
           onCheckedChange={setOnline}
         />
@@ -59,25 +63,25 @@ function PlaceForm({
       {online ? null : (
         <>
           <LineInput
-            label="Venue"
+            label={t("Venue")}
             value={venue.name}
             autoFocus
             onChange={(e) => setVenue({ ...venue, name: e.target.value })}
           />
           <LineInput
-            label="City"
+            label={t("City")}
             value={venue.city}
             onChange={(e) => setVenue({ ...venue, city: e.target.value })}
           />
           <LineInput
-            label="Country"
+            label={t("Country")}
             value={venue.country}
             onChange={(e) => setVenue({ ...venue, country: e.target.value })}
           />
         </>
       )}
       <Button type="submit" className="mt-2 w-full" disabled={!ready}>
-        Done
+        {t("Done")}
       </Button>
     </form>
   );
@@ -94,8 +98,14 @@ export function PlaceDialog({
   value: Place;
   onApply: (place: Place) => void;
 }) {
+  const t = useT();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Location" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Location")}
+      centered
+    >
       {open ? (
         <PlaceForm
           initial={value}
@@ -123,18 +133,23 @@ export function FashionWeekDialog({
   value: string | null;
   onSelect: (slug: string | null) => void;
 }) {
+  const t = useT();
   const rows: { slug: string | null; title: string; line?: string }[] = [
-    { slug: null, title: "None" },
+    { slug: null, title: N_("None") },
     ...weeks.map((w) => ({ slug: w.slug, title: w.name, line: weekLine(w) })),
   ];
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Fashion Week"
+      title={t("Fashion Week")}
       centered
     >
-      <ul role="radiogroup" aria-label="Fashion week" className="flex flex-col">
+      <ul
+        role="radiogroup"
+        aria-label={t("Fashion week")}
+        className="flex flex-col"
+      >
         {rows.map((row) => (
           <li key={row.slug ?? "none"}>
             <button
@@ -145,7 +160,7 @@ export function FashionWeekDialog({
                 onSelect(row.slug);
                 onOpenChange(false);
               }}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-3 text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className="flex w-full cursor-pointer items-center gap-3 rounded-card px-2 py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               <span
                 aria-hidden

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -121,7 +122,7 @@ class LiveComposer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpaceTokens.s16,
               ),
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(context.appRadii.full),
                 border: Border.all(color: colors.textOnMediaSoft),
@@ -147,7 +148,7 @@ class LiveComposer extends StatelessWidget {
           AppTapArea(
             onPressed: enabled ? onHeart : null,
             radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: 'Send a heart',
+            semanticLabel: context.l10n.liveViewerHeart,
             builder: (context, state) => SizedBox.square(
               dimension: 44,
               child: Icon(AppIcons.heart, size: 24, color: colors.textOnMedia),
@@ -161,7 +162,7 @@ class LiveComposer extends StatelessWidget {
                   }
                 : null,
             radius: BorderRadius.circular(context.appRadii.full),
-            semanticLabel: 'Send',
+            semanticLabel: context.l10n.sendToSend,
             builder: (context, state) => SizedBox.square(
               dimension: 44,
               child: Icon(

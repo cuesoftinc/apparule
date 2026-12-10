@@ -40,4 +40,13 @@ describe("Tabs (§8.2b as built)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "As designer" }));
     expect(onChange).toHaveBeenCalledWith("second");
   });
+
+  it("every tab shows the pointer, a pressed state and a focus ring", () => {
+    render(<Tabs active="first" onChange={() => {}} />);
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab.className).toContain("cursor-pointer");
+      expect(tab.className).toContain("active:bg-pressed");
+      expect(tab.className).toContain("focus-visible:outline-accent");
+    }
+  });
 });

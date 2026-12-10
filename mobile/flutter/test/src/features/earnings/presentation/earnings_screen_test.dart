@@ -236,7 +236,7 @@ void main() {
       expect(find.bySemanticsLabel('Back'), findsOneWidget);
       expect(find.text('Earnings & Payouts'), findsOneWidget);
       expect(find.text('Available'), findsOneWidget);
-      expect(find.text('In Escrow'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
       expect(find.text('Verified'), findsOneWidget);
       expect(find.text('Recent Activity'), findsOneWidget);
       expectCleanFrame(tester);
@@ -269,6 +269,23 @@ void main() {
     await pump(tester);
     await expectContentClearOfTopInsets(tester);
   });
+
+  testWidgets('a designer paid through Stripe sees the Connect status and the '
+      'way to finish it, not a bank account', (tester) async {
+    await pump(
+      tester,
+      repository: _ViaStripe(
+        viewer: 'maisonadaora',
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      )..connectState = ConnectState.needsInfo,
+    );
+
+    expect(find.text('Needs info'), findsOneWidget);
+    expect(find.text('Update Details'), findsOneWidget);
+    expect(find.text('Add Account →'), findsNothing);
+    expect(find.text('Change →'), findsNothing);
+  });
 }
 
 /// The fake with the engine's payout rule: no route to ask for one.
@@ -288,5 +305,18 @@ class _NeverPaid extends EarningsRepositoryFake {
   Future<DesignerStatus> status() async => (await super.status()).copyWith(
     payoutAccount: null,
     payoutsAvailable: false,
+  );
+}
+
+/// A designer whose country is paid through Stripe Connect.
+class _ViaStripe extends EarningsRepositoryFake {
+  _ViaStripe({super.viewer, super.now, super.resolveDelay});
+
+  @override
+  Future<PayoutBanks> banks() async => const PayoutBanks(
+    country: 'US',
+    available: false,
+    banks: <BankOption>[],
+    route: PayoutRoute.stripe,
   );
 }

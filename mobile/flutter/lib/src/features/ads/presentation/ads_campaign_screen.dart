@@ -1,7 +1,10 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -19,11 +22,13 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ads_manager_screen.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/ads/presentation/campaign_review_screen.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -45,6 +50,11 @@ class AdsCampaignScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final inPane = PaneBack.inPane(context);
+    // An expanded window opens the campaign beside the Ads Manager list.
+    if (context.windowClass.isExpanded && !inPane) {
+      return AdsManagerScreen(openId: id);
+    }
     final state = ref.watch(adsCampaignProvider(id));
     final campaign = state.value;
     if (campaign != null && campaignAtReview(campaign)) {
@@ -59,23 +69,33 @@ class AdsCampaignScreen extends ConsumerWidget {
         campaign.paid &&
         campaign.status != CampaignStatus.ended &&
         campaign.status != CampaignStatus.cancelled;
-    return AppScreen(
+    // An iPad window: the buttons directly under the details (the Figma
+    // iPad Campaign Detail), never pinned at the foot of a tall pane with a
+    // band of ground above them.
+    final inline = isYouWide(context);
+    final screen = AppScreen(
       title: AdsText.campaignDetail,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
+      onBack: inPane
+          ? null
+          : () => context.canPop()
+                ? context.pop()
+                : const AdsManagerRoute().go(context),
       backLabel: AdsText.back,
       headerAction: live
           ? AppHeaderAction(
-              label: 'End',
+              label: context.l10n.broadcastEnd,
               onPressed: () => AdEndRoute(id: id).push<void>(context),
             )
           : null,
-      actions: campaign == null
+      actions: campaign == null || inline
           ? const <Widget>[]
-          : _actions(context, ref, campaign),
+          : youActions(context, _actions(context, ref, campaign)),
       body: switch (state) {
-        AsyncData(:final value) => _Body(campaign: value, buy: buy),
+        AsyncData(:final value) => _Body(
+          campaign: value,
+          buy: buy,
+          actions: inline ? _actions(context, ref, value) : const <Widget>[],
+        ),
         AsyncError(:final error)
             when isNoAccess(error) || error is NotFoundError =>
           const EmptyStateBody(kind: EmptyStateKind.adsDesignerOnly),
@@ -86,9 +106,20 @@ class AdsCampaignScreen extends ConsumerWidget {
           message: AdsText.loadFailed,
           onRetry: () => ref.invalidate(adsCampaignProvider(id)),
         ),
-        _ => const _Skeleton(),
+        _ => const CampaignDetailSkeleton(),
       },
     );
+    if (inPane) return screen;
+    // A medium iPad window (portrait): the campaign's own picture as the
+    // page's band, as its Review, Payment, End and Add Budget pages show it
+    // (C84), the detail under it at its own height.
+    if (isYouFormWide(context) && campaign != null) {
+      return YouMediaScaffold(
+        media: YouCoverImage(image: campaignImage(campaign)),
+        child: screen,
+      );
+    }
+    return YouInset(child: screen);
   }
 
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
@@ -144,8 +175,10 @@ class AdsCampaignScreen extends ConsumerWidget {
   }
 }
 
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
+/// Campaign Detail's loading drawing, also the detail pane's while Ads
+/// Manager loads beside it on an iPad window.
+class CampaignDetailSkeleton extends StatelessWidget {
+  const CampaignDetailSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -167,9 +200,16 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.campaign, required this.buy});
+  const _Body({
+    required this.campaign,
+    required this.buy,
+    this.actions = const <Widget>[],
+  });
 
   final Campaign campaign;
+
+  /// The page's buttons drawn under the details (an iPad window).
+  final List<Widget> actions;
 
   /// Whether this build may sell promotion; without it a paused ad is not
   /// told to resume, which it cannot do here.
@@ -179,18 +219,11 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = campaign;
     final report = ref.watch(adsReportProvider(c.id)).value;
-    final colors = context.appColors;
-    final type = context.appType;
     final fraction = c.spendFraction.clamp(0, 1).toDouble();
     final percent = '${(fraction * 100).round()}%';
     final days = _lastSeven(report);
     final values = <int>[for (final d in days) d.reach];
     final hasData = values.any((v) => v > 0);
-    // Only an ad that runs, or one this build can resume, gets numbers later.
-    final runs =
-        c.status == CampaignStatus.scheduled ||
-        c.status == CampaignStatus.active ||
-        (buy && c.status == CampaignStatus.paused);
     var selected = values.length - 1;
     var best = -1;
     for (var i = 0; i < values.length; i++) {
@@ -200,7 +233,106 @@ class _Body extends ConsumerWidget {
       }
     }
     final day = days[selected].day;
-    return ListView(
+    // A medium iPad window (portrait, not in the Ads Manager pane): the
+    // spend and totals sit beside the details above the chart (C84); the
+    // chart keeps a readable height, never stretched to fill the page.
+    final portraitPage = isYouWide(context) && !PaneBack.inPane(context);
+    return Builder(
+      builder: (context) => _list(
+        context,
+        c,
+        report: report,
+        fraction: fraction,
+        percent: percent,
+        days: days,
+        values: values,
+        hasData: hasData,
+        selected: selected,
+        day: day,
+        chartHeight: portraitPage ? 200 : null,
+      ),
+    );
+  }
+
+  Widget _list(
+    BuildContext context,
+    Campaign c, {
+    required CampaignReport? report,
+    required double fraction,
+    required String percent,
+    required List<ReportDay> days,
+    required List<int> values,
+    required bool hasData,
+    required int selected,
+    required DateTime day,
+    required double? chartHeight,
+  }) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final page = chartHeight != null;
+    // Only an ad that runs, or one this build can resume, gets numbers later.
+    final runs =
+        c.status == CampaignStatus.scheduled ||
+        c.status == CampaignStatus.active ||
+        (buy && c.status == CampaignStatus.paused);
+    // A store build names no amount, only how much has run.
+    final spent = buy
+        ? '${formatMoney(c.spentMinor, currency: c.currency)} of '
+              '${formatMoney(c.budgetMinor, currency: c.currency)} spent'
+        : 'Budget spent';
+    final chart = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: DailyChart(
+        title: context.l10n.copy011,
+        caption: hasData
+            ? '${_weekday(day)} ${formatDayMonth(day)} · '
+                  '${formatCount(values[selected])} people'
+            : runs
+            ? 'Data appears once the ad runs'
+            : 'No reach in the last seven days',
+        values: values,
+        labels: <String>[for (final d in days) _initial(d.day)],
+        selected: hasData ? selected : -1,
+        height: chartHeight ?? 160,
+      ),
+    );
+    final noReach = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Text(
+        'No reach yet. Numbers appear once your ad starts running.',
+        textAlign: TextAlign.center,
+        style: type.caption.copyWith(color: colors.textSecondary),
+      ),
+    );
+    final details = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Text(
+          'Details',
+          style: type.label.copyWith(color: colors.textPrimary),
+        ),
+      ),
+      const SizedBox(height: AppSpaceTokens.s8),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: AppInfoRow(
+          icon: AppIcons.megaphone,
+          title: context.l10n.copy012,
+          detail: placementsText(c.placements),
+        ),
+      ),
+      if (c.startsAt != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: AppInfoRow(
+            icon: AppIcons.calendar,
+            title: context.l10n.copy013,
+            detail: campaignDates(c),
+          ),
+        ),
+    ];
+    final list = ListView(
+      shrinkWrap: actions.isNotEmpty,
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         CampaignHeaderRow(campaign: c, onPressed: campaignRowTap(context, c)),
@@ -209,114 +341,148 @@ class _Body extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: AppBannerRow(
               icon: AppIcons.alert,
-              title: 'Your ad is paused',
+              title: context.l10n.copy014,
               message: _pausedLine(c),
               tone: BannerTone.warn,
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: SpendBar(
-            // A store build names no amount, only how much has run.
-            spentLabel: buy
-                ? '${formatMoney(c.spentMinor, currency: c.currency)} of '
-                      '${formatMoney(c.budgetMinor, currency: c.currency)} '
-                      'spent'
-                : 'Budget spent',
-            percentLabel: percent,
-            fraction: fraction,
-            state: switch (c.status) {
-              CampaignStatus.paused => SpendBarState.paused,
-              CampaignStatus.budgetUsed => SpendBarState.used,
-              _ when fraction >= 0.9 => SpendBarState.nearLimit,
-              _ => SpendBarState.active,
-            },
-          ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
+        if (page) ...<Widget>[
+          // The spend and totals beside the details, then the chart across.
+          YouColumns(
+            maxColumns: 2,
+            gap: 0,
             children: <Widget>[
-              Expanded(
-                child: AppStat(
-                  label: 'Reached',
-                  value: formatCount(report?.reach ?? 0),
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SpendBar(
+                      spentLabel: spent,
+                      percentLabel: percent,
+                      fraction: fraction,
+                      state: switch (c.status) {
+                        CampaignStatus.paused => SpendBarState.paused,
+                        CampaignStatus.budgetUsed => SpendBarState.used,
+                        _ when fraction >= 0.9 => SpendBarState.nearLimit,
+                        _ => SpendBarState.active,
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: AppStat(
+                            label: context.l10n.copy015,
+                            value: formatCount(report?.reach ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: AppStat(
+                            label: context.l10n.copy016,
+                            value: formatCount(report?.clicks ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: c.postId == null
+                              ? AppStat(
+                                  label: context.l10n.copy017,
+                                  value: formatCount(report?.impressions ?? 0),
+                                )
+                              : AppStat(
+                                  label: context.l10n.copy018,
+                                  value: formatCount(report?.saves ?? 0),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                ],
               ),
-              Expanded(
-                child: AppStat(
-                  label: 'Clicks',
-                  value: formatCount(report?.clicks ?? 0),
-                ),
-              ),
-              Expanded(
-                child: c.postId == null
-                    ? AppStat(
-                        label: 'Impressions',
-                        value: formatCount(report?.impressions ?? 0),
-                      )
-                    : AppStat(
-                        label: 'Saves',
-                        value: formatCount(report?.saves ?? 0),
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: details,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: DailyChart(
-            title: 'Reach per Day',
-            caption: hasData
-                ? '${_weekday(day)} ${formatDayMonth(day)} · '
-                      '${formatCount(values[selected])} people'
-                : runs
-                ? 'Data appears once the ad runs'
-                : 'No reach in the last seven days',
-            values: values,
-            labels: <String>[for (final d in days) _initial(d.day)],
-            selected: hasData ? selected : -1,
+          const SizedBox(height: AppSpaceTokens.s12),
+          chart,
+          if (!hasData && runs) noReach,
+        ] else ...<Widget>[
+          // The pane and the phone: the spend and totals beside the chart
+          // where they fit, the details under them.
+          YouColumns(
+            maxColumns: 2,
+            gap: 0,
+            children: <Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SpendBar(
+                      spentLabel: spent,
+                      percentLabel: percent,
+                      fraction: fraction,
+                      state: switch (c.status) {
+                        CampaignStatus.paused => SpendBarState.paused,
+                        CampaignStatus.budgetUsed => SpendBarState.used,
+                        _ when fraction >= 0.9 => SpendBarState.nearLimit,
+                        _ => SpendBarState.active,
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: AppStat(
+                            label: context.l10n.copy015,
+                            value: formatCount(report?.reach ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: AppStat(
+                            label: context.l10n.copy016,
+                            value: formatCount(report?.clicks ?? 0),
+                          ),
+                        ),
+                        Expanded(
+                          child: c.postId == null
+                              ? AppStat(
+                                  label: context.l10n.copy017,
+                                  value: formatCount(report?.impressions ?? 0),
+                                )
+                              : AppStat(
+                                  label: context.l10n.copy018,
+                                  value: formatCount(report?.saves ?? 0),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s20),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[chart, if (!hasData && runs) noReach],
+              ),
+            ],
           ),
-        ),
-        if (!hasData && runs)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Text(
-              'No reach yet. Numbers appear once your ad starts running.',
-              textAlign: TextAlign.center,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-          ),
-        const SizedBox(height: AppSpaceTokens.s20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Details',
-            style: type.label.copyWith(color: colors.textPrimary),
-          ),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: AppInfoRow(
-            icon: AppIcons.megaphone,
-            title: 'Placement',
-            detail: placementsText(c.placements),
-          ),
-        ),
-        if (c.startsAt != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AppInfoRow(
-              icon: AppIcons.calendar,
-              title: 'Dates',
-              detail: campaignDates(c),
-            ),
-          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          ...details,
+        ],
       ],
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 
   String _pausedLine(Campaign c) => switch (c.pausedReason) {

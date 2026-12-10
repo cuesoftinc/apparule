@@ -3,33 +3,39 @@
 // Order thread (Figma Web 06 · Order Thread): the conversation about one
 // order, in the open pane. Header with the counterparty and the order number
 // plus a menu; the outfit summary, day separators, bubbles, the order card
-// and the status notes between them; the composer at the foot.
-import { Fragment, useMemo, useRef, useState, type FormEvent } from "react";
+// and the status notes between them; the composer at the foot. From 744 the
+// pane is exactly the room the page leaves (the viewport less the page's
+// top and bottom margins on its own route, the frame's pane slot from 880):
+// the messages scroll inside it and the composer rests at its foot, never
+// over a message. The header is the pane's own: the arrow back to the order
+// (a drill-in, at every width, its glyph on the content edge), then the
+// counterparty, with no phone divider.
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, isToday } from "date-fns";
-import {
-  ArrowUp,
-  ChevronLeft,
-  MessageSquare,
-  MoreHorizontal,
-} from "lucide-react";
+import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
+import { quoteFor } from "@/lib/thread-quote";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
+import { Composer } from "@/components/dashboard/messages/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess } from "./OrderPane";
 import { Bone } from "./OrdersSkeletons";
+import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: "Quote sent",
@@ -38,9 +44,9 @@ const EVENT_NOTE: Record<string, string> = {
   shipped: "Order shipped",
   delivered: "Delivery confirmed",
   disputed: "Dispute opened",
-  refunded: "Refund issued",
-  declined: "Request declined",
-  cancelled: "Request cancelled",
+  refunded: N_("Refund issued"),
+  declined: N_("Request declined"),
+  cancelled: N_("Request cancelled"),
 };
 
 type Item =
@@ -49,7 +55,7 @@ type Item =
 
 function dayLabel(iso: string): string {
   const date = new Date(iso);
-  return isToday(date) ? "Today" : format(date, "EEE, MMM d");
+  return isToday(date) ? tNow("Today") : format(date, "EEE, MMM d");
 }
 
 function Pill({ children }: { children: string }) {
@@ -61,11 +67,12 @@ function Pill({ children }: { children: string }) {
 }
 
 function ThreadSkeleton() {
+  const t = useT();
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading"
+      aria-label={t("Loading")}
       className="flex flex-col gap-4 px-4 pt-4"
     >
       <Bone className="h-3 w-16 self-center rounded-pill" />
@@ -77,12 +84,14 @@ function ThreadSkeleton() {
 }
 
 export function OrderThreadPane({ orderId }: { orderId: string }) {
+  const t = useT();
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
   const { role, viewerPartyId, counterparty } = useViewerRole(order);
   const thread = useThread(orderId, viewerPartyId);
-  const [draft, setDraft] = useState("");
+  const [replyTarget, setReplyTarget] = useState<OutgoingMessage | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
   const items = useMemo<Item[]>(() => {
@@ -100,23 +109,39 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
     );
   }, [order, thread.messages]);
 
+  // From 744 the messages scroll inside the pane: open on the latest one
+  // and follow each new message down.
+  const count = items.length + (thread.typing ? 1 : 0);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [count, thread.loading]);
+
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
-        title="Order"
+        title={t("Order")}
         onBack={() => router.push("/dashboard/orders")}
       />
     );
   }
 
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    setDraft("");
-    void thread.send(body);
+  const send = (text: string, photos: File[]) => {
+    const body = text.trim();
+    if (!body && photos.length === 0) return;
+    setPhotoError(null);
+    void thread.send(body, photos, replyTarget);
+    setReplyTarget(null);
   };
+
+  const jumpTo = (messageId: string) => {
+    const el = document.getElementById(`thread-message-${messageId}`);
+    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  };
+
+  const nameOf = (m: OutgoingMessage) =>
+    m.author_id === viewerPartyId ? t("You") : counterparty;
 
   const lastNote = items.map((i) => i.type).lastIndexOf("note");
   const failed = Boolean(detail.error) || thread.error;
@@ -124,16 +149,22 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
 
   return (
     <section
-      aria-label={`Order thread with ${counterparty || "the designer"}`}
+      aria-label={t("Order thread with {name}", {
+        name: counterparty || t("the designer"),
+      })}
       data-testid="order-thread-pane"
-      className="flex min-w-0 flex-1 flex-col pb-28 min-[880px]:sticky min-[880px]:top-0 min-[880px]:h-screen min-[880px]:pb-6"
+      data-drill-in=""
+      className="flex min-w-0 flex-1 flex-col pb-28 md:h-[calc(100dvh-72px)] md:min-h-0 md:pb-0 min-[880px]:h-full"
     >
-      <header className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2">
+      <header
+        data-pane-header=""
+        className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
+      >
         <button
           type="button"
           onClick={toOrder}
-          aria-label="Back to order"
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+          aria-label={t("Back to order")}
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ms-4 md:-me-1"
         >
           <ChevronLeft size={24} aria-hidden />
         </button>
@@ -148,13 +179,13 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             }
           />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col pb-0.5">
-          <h2 className="truncate text-body font-semibold leading-5 text-text">
-            {counterparty || "Order thread"}
+        <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
+          <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
+            {counterparty || t("Order thread")}
           </h2>
           {order ? (
-            <p className="truncate text-micro text-text-2">
-              Order {order.order_number}
+            <p className="truncate text-micro text-text-2 md:text-body">
+              {t("Order")} {order.order_number}
             </p>
           ) : null}
         </div>
@@ -162,17 +193,17 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           trigger={
             <button
               type="button"
-              aria-label="Order options"
-              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none"
+              aria-label={t("Order options")}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-me-2"
             >
               <MoreHorizontal size={24} aria-hidden />
             </button>
           }
         >
-          <MenuItem label="View Order" onSelect={toOrder} />
+          <MenuItem label={t("View Order")} onSelect={toOrder} />
           {order && canOpenDispute(order.status) ? (
             <MenuItem
-              label="Open a Dispute"
+              label={t("Open a Dispute")}
               destructive
               onSelect={() =>
                 router.push(`/dashboard/orders/${orderId}/dispute`)
@@ -188,18 +219,27 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         data-testid="order-thread"
       >
         {order ? (
-          <RequestCard
-            order={order}
-            role={role}
-            href={`/dashboard/orders/${orderId}/details`}
-            className="max-w-[361px]"
-          />
+          <div className="md:-mx-4">
+            <RequestCard
+              order={order}
+              role={role}
+              href={`/dashboard/orders/${orderId}/details`}
+              className="max-w-[361px] md:max-w-none"
+            />
+          </div>
         ) : null}
         {thread.loading || (detail.loading && !order) ? (
-          <ThreadSkeleton />
+          <>
+            <ThreadSkeleton />
+            {order?.shipping?.tracking_number ? (
+              <div className="rounded-2xl bg-raised py-4 md:px-4">
+                <TrackingTimelineSkeleton />
+              </div>
+            ) : null}
+          </>
         ) : failed ? (
           <PaneError
-            title="Couldn't load messages"
+            title={t("Couldn't load messages")}
             onRetry={() => {
               thread.reload();
               void detail.reload();
@@ -209,8 +249,11 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           <EmptyState
             context="profile"
             icon={MessageSquare}
-            title="No messages yet"
-            line={`Say hello to ${counterparty}. Messages about this order stay here.`}
+            title={t("No messages yet")}
+            line={t(
+              "Say hello to {counterparty}. Messages about this order stay here.",
+              { counterparty: counterparty },
+            )}
             className="flex-1 justify-center"
           />
         ) : (
@@ -225,7 +268,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 >
                   {newDay ? <Pill>{dayLabel(item.at)}</Pill> : null}
                   {item.type === "message" ? (
-                    <div className="flex items-end gap-2">
+                    <div
+                      id={`thread-message-${item.message.id}`}
+                      className="flex items-end gap-2"
+                    >
                       {item.message.author_id !== viewerPartyId && order ? (
                         <Avatar
                           size={32}
@@ -246,6 +292,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                         text={item.message.body}
                         content={item.message.image_url ? "image" : "text"}
                         imageUrl={item.message.image_url ?? undefined}
+                        photos={photosOf(item.message)}
+                        quote={quoteOf(item.message)}
+                        onJumpTo={jumpTo}
+                        onReply={() => setReplyTarget(item.message)}
                         timestamp={item.message.created_at}
                         state={
                           item.message.state === "sent"
@@ -270,6 +320,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 </Fragment>
               );
             })}
+            {order?.shipping?.tracking_number ? (
+              <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-4">
+                <Pill>{tNow("Tracking")}</Pill>
+                <TrackingTimeline shipment={order.shipping} />
+              </div>
+            ) : null}
             {thread.typing ? (
               <div data-testid="thread-typing">
                 <ThreadBubble side="received" content="typing" />
@@ -279,39 +335,54 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         )}
       </div>
 
-      <form
-        onSubmit={send}
-        className="sticky bottom-[76px] z-10 flex shrink-0 items-center gap-2 bg-bg px-4 pb-2 pt-2 min-[880px]:static min-[880px]:pb-0"
-      >
-        <label htmlFor="thread-draft" className="sr-only">
-          Message {counterparty}
-        </label>
-        <div className="flex h-12 flex-1 items-center rounded-pill border border-border pl-5 pr-1.5 transition-colors duration-120 ease-standard focus-within:border-accent motion-reduce:transition-none">
-          <input
-            id="thread-draft"
-            placeholder="Message"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={1000}
-            autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
-          />
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={draft.trim().length === 0}
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill bg-accent text-on-accent transition-colors duration-120 ease-standard enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
-          >
-            <ArrowUp size={20} aria-hidden />
-          </button>
-        </div>
-      </form>
+      <div className="sticky bottom-[76px] z-10 shrink-0 bg-bg md:static">
+        {photoError ? (
+          <p role="alert" className="px-4 pt-2 text-caption text-error">
+            {photoError}
+          </p>
+        ) : null}
+        <Composer
+          label={`${t("Message")} ${counterparty}`}
+          onSend={send}
+          onPhotoRejected={setPhotoError}
+          replyingTo={
+            replyTarget
+              ? {
+                  name: nameOf(replyTarget),
+                  preview: quoteFor(replyTarget).preview,
+                }
+              : null
+          }
+          onCancelReply={() => setReplyTarget(null)}
+        />
+      </div>
     </section>
   );
 }
 
+/** A photo message's pictures, in order. */
+function photosOf(
+  m: OutgoingMessage,
+): { id: string; url: string }[] | undefined {
+  if (m.attachments && m.attachments.length > 0) return m.attachments;
+  return undefined;
+}
+
+/** The quote a reply carries, in the shape the bubble draws. */
+function quoteOf(m: OutgoingMessage) {
+  const q = m.reply_to;
+  if (!q) return null;
+  return {
+    id: q.id,
+    author: q.sender?.display_name ?? null,
+    text: q.preview,
+    deleted: q.deleted,
+  };
+}
+
 /** The order card the thread posts at a status change: View Order opens it. */
 function OrderMessageCard({ order }: { order: CommissionRequest }) {
+  const t = useT();
   const amount = order.quote_cents ?? order.budget_cents;
   return (
     <div className="flex max-w-[75%] flex-col gap-2" data-testid="order-card">
@@ -330,7 +401,7 @@ function OrderMessageCard({ order }: { order: CommissionRequest }) {
             {order.post.caption}
           </p>
           <p className="text-micro text-text-2">
-            Order {order.order_number}
+            {t("Order")} {order.order_number}
             {amount !== null ? ` · ${formatMoney(amount, order.currency)}` : ""}
           </p>
         </div>
@@ -340,7 +411,7 @@ function OrderMessageCard({ order }: { order: CommissionRequest }) {
         href={`/dashboard/orders/${order.id}`}
         className="inline-flex h-11 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
       >
-        View Order
+        {t("View Order")}
       </Link>
     </div>
   );

@@ -5,41 +5,56 @@
 // hover, pressed and focus states; the selected one carries a 2px accent
 // underline, 40px wide and centred. Roving tabindex with the arrow keys.
 import clsx from "clsx";
-import { Play, Repeat2, Shirt, User, type LucideIcon } from "lucide-react";
+import {
+  Play,
+  Repeat2,
+  Shirt,
+  ShoppingBag,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const PROFILE_TABS: {
   key: ProfileTab;
   label: string;
   icon: LucideIcon;
 }[] = [
-  { key: "looks", label: "Looks", icon: Shirt },
-  { key: "reels", label: "Reels", icon: Play },
-  { key: "reposts", label: "Reposts", icon: Repeat2 },
-  { key: "tagged", label: "Tagged", icon: User },
+  { key: "looks", label: N_("Looks"), icon: Shirt },
+  { key: "reels", label: N_("Reels"), icon: Play },
+  { key: "reposts", label: N_("Reposts"), icon: Repeat2 },
+  { key: "tagged", label: N_("Tagged"), icon: User },
+  { key: "shop", label: N_("Shop"), icon: ShoppingBag },
 ];
 
 export interface ProfileTabsProps {
   selected: ProfileTab;
   onSelect: (tab: ProfileTab) => void;
+  /** The Shop tab shows once the designer has a Cueprise store connected. */
+  showShop?: boolean;
   className?: string;
 }
 
 export function ProfileTabs({
   selected,
   onSelect,
+  showShop = false,
   className,
 }: ProfileTabsProps) {
+  const t = useT();
+  const tabs = PROFILE_TABS.filter((t) => t.key !== "shop" || showShop);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = PROFILE_TABS.length - 1;
+    const last = tabs.length - 1;
     const next =
       event.key === "ArrowRight"
-        ? (index + 1) % PROFILE_TABS.length
+        ? (index + 1) % tabs.length
         : event.key === "ArrowLeft"
-          ? (index + last) % PROFILE_TABS.length
+          ? (index + last) % tabs.length
           : event.key === "Home"
             ? 0
             : event.key === "End"
@@ -47,7 +62,7 @@ export function ProfileTabs({
               : null;
     if (next === null) return;
     event.preventDefault();
-    const tab = PROFILE_TABS[next];
+    const tab = tabs[next];
     onSelect(tab.key);
     refs.current[tab.key]?.focus();
   }
@@ -55,11 +70,11 @@ export function ProfileTabs({
   return (
     <div
       role="tablist"
-      aria-label="Profile"
+      aria-label={t("Profile")}
       data-testid="profile-tabs"
       className={clsx("flex h-12 items-stretch", className)}
     >
-      {PROFILE_TABS.map((tab, index) => {
+      {tabs.map((tab, index) => {
         const active = tab.key === selected;
         const Icon = tab.icon;
         return (
@@ -90,7 +105,7 @@ export function ProfileTabs({
               <span
                 data-testid="tab-indicator"
                 aria-hidden
-                className="absolute bottom-0 left-1/2 h-0.5 w-10 -translate-x-1/2 bg-accent"
+                className="absolute bottom-0 start-1/2 h-0.5 w-10 -translate-x-1/2 bg-accent"
               />
             ) : null}
           </button>

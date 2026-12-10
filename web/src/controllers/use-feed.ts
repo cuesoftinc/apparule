@@ -12,6 +12,7 @@ import {
 } from "@/models/repositories/feed-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
+import { useOnModelTags, withModelTags } from "./model-tag-events";
 
 export interface FeedState {
   posts: Post[];
@@ -105,6 +106,13 @@ export function useFeed(
   useOnBlockChange(() => {
     if (enabled) void load();
   });
+
+  useOnModelTags((change) =>
+    setState((s) => ({
+      ...s,
+      posts: s.posts.map((p) => withModelTags(p, change)),
+    })),
+  );
 
   const loadMore = useCallback(async () => {
     const cursor = cursorRef.current;

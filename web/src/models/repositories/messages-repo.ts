@@ -1,7 +1,14 @@
 // Messages repository — api.md §2.8: inbox, recipients, conversations,
 // messages, request answers, group members. The only layer that talks to the
 // network for the Messages screens.
-import { apiFetch, type Page } from "@/lib/api";
+import { ApiError, apiFetch, type Page } from "@/lib/api";
+import { env } from "@/config/env";
+import {
+  pollUntil,
+  throughColdStart,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 import type {
   ChatMessage,
   Conversation,
@@ -11,6 +18,13 @@ import type {
   Recipient,
   UnreadCounts,
 } from "../entities/messages";
+
+interface AttachmentBatch {
+  id: string;
+  status: "awaiting_upload" | "ready" | "in_review" | "refused";
+  items: { id: string; url: string }[];
+  upload?: UploadTicket;
+}
 
 export type InboxFolder = "primary" | "requests";
 
@@ -68,11 +82,77 @@ export const messagesRepo = {
       headers: { "Idempotency-Key": key },
     }),
 
+  /**
+   * Uploads photos for one message and returns their ids in order. Real
+   * backend: reserve an attachment ticket for the conversation, send the
+   * files to api/uploads, poll until the gate has stored them. TEST_MODE:
+   * the mock's object-storage stand-in takes each file.
+   */
+  uploadPhotos: async (
+    id: string,
+    files: File[],
+    onSafetyCheckStarting?: () => void,
+    /** An order thread takes its photos through the order's own ticket. */
+    scope: "conversations" | "requests" = "conversations",
+  ): Promise<string[]> => {
+    if (env.testMode) {
+      const ids: string[] = [];
+      for (const file of files) {
+        const form = new FormData();
+        form.set("image", file);
+        form.set("kind", "post");
+        const up = await apiFetch<{ id: string }>("/v1/media", {
+          method: "POST",
+          body: form,
+        });
+        ids.push(up.id);
+      }
+      return ids;
+    }
+    const batch = await apiFetch<AttachmentBatch>(
+      `/v1/${scope}/${enc(id)}/attachments/tickets`,
+      { method: "POST", json: { count: files.length } },
+    );
+    const upload = batch.upload!;
+    const field = upload.fields[0] ?? "images";
+    await throughColdStart(
+      () =>
+        uploadWithTicket(
+          upload,
+          files.map((f) => [field, f]),
+        ),
+      onSafetyCheckStarting,
+    );
+    const ready = await pollUntil(
+      () => apiFetch<AttachmentBatch>(`/v1/media/batches/${batch.id}`),
+      (b) => b.status === "ready",
+      { intervalMs: 1000, timeoutMs: 60_000 },
+    );
+    if (ready.items.length !== files.length) {
+      throw new ApiError("upload_failed", "The photos didn't upload", 503);
+    }
+    return ready.items.map((item) => item.id);
+  },
+
   /** DELETE /v1/conversations/{id}/messages/{mid} — delete for everyone. */
   deleteMessage: (id: string, messageId: string) =>
     apiFetch<void>(`/v1/conversations/${enc(id)}/messages/${enc(messageId)}`, {
       method: "DELETE",
     }),
+
+  /** PUT /v1/conversations/{id}/messages/{mid}/reaction — the viewer's one reaction. */
+  react: (id: string, messageId: string, emoji: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "PUT", json: { emoji } },
+    ),
+
+  /** DELETE /v1/conversations/{id}/messages/{mid}/reaction — takes it back. */
+  unreact: (id: string, messageId: string) =>
+    apiFetch<void>(
+      `/v1/conversations/${enc(id)}/messages/${enc(messageId)}/reaction`,
+      { method: "DELETE" },
+    ),
 
   /** POST /v1/conversations/{id}/read — the monotonic read marker. */
   markRead: (id: string, messageId: string) =>

@@ -188,7 +188,7 @@ export function DialogField({
         onClick={onOpen}
         className={clsx(
           LINE,
-          "cursor-pointer justify-between border-border text-left hover:bg-hover active:bg-pressed focus-visible:border-b-2 focus-visible:border-accent",
+          "cursor-pointer justify-between border-border text-start hover:bg-hover active:bg-pressed focus-visible:border-b-2 focus-visible:border-accent",
           fieldClassName,
         )}
       >

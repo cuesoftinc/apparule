@@ -6,11 +6,12 @@
 import clsx from "clsx";
 import { CircleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "./Button";
+import { N_ } from "@/i18n/marker";
 
 export function ErrorState({
   title,
-  body = "Check your connection and try again.",
-  retryLabel = "Try Again",
+  body = N_("Check your connection and try again."),
+  retryLabel = N_("Try Again"),
   icon: Icon = CircleAlert,
   onRetry,
   master = false,

@@ -30,6 +30,8 @@ import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
 import { SectionHead, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -70,6 +72,7 @@ export function ParentApprovalView({
   held?: boolean;
   onDelete?: () => void;
 }) {
+  const t = useT();
   const auth = useAuth();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -90,7 +93,10 @@ export function ParentApprovalView({
     }
     setFormatError(null);
     if (await resend.send(address)) {
-      showToast({ kind: "success", message: `Link sent to ${address}` });
+      showToast({
+        kind: "success",
+        message: tNow("Link sent to {email}", { email: address }),
+      });
     }
   };
 
@@ -109,11 +115,11 @@ export function ParentApprovalView({
       {loading ? (
         <ListSkeleton />
       ) : failed || !account ? (
-        <PaneError title="Couldn't load your account" onRetry={reload} />
+        <PaneError title={t("Couldn't load your account")} onRetry={reload} />
       ) : !consent ? (
         <div className="px-4 py-2">
           <Banner tone="info">
-            Your account does not need a parent or guardian&apos;s approval.
+            {t("Your account does not need a parent or guardian's approval.")}
           </Banner>
         </div>
       ) : (
@@ -126,15 +132,17 @@ export function ParentApprovalView({
           {consent.parent_email && consent.sent_at ? (
             <SettingsRow
               icon={Mail}
-              title="Sent To"
+              title={t("Sent To")}
               subtitle={consent.parent_email}
               wrapSubtitle
               note={
                 waitingForParent(consent) &&
                 !consent.expired &&
                 consent.expires_at
-                  ? `Expires ${consentDate(consent.expires_at)}`
-                  : `Sent ${consentDate(consent.sent_at)}`
+                  ? t("Expires {date}", {
+                      date: consentDate(consent.expires_at),
+                    })
+                  : t("Sent {date}", { date: consentDate(consent.sent_at) })
               }
               chevron={false}
               testId="parent-consent-sent-to"
@@ -142,7 +150,7 @@ export function ParentApprovalView({
           ) : null}
           {notices.length > 0 ? (
             <>
-              <SectionHead>Notices</SectionHead>
+              <SectionHead>{t("Notices")}</SectionHead>
               <div data-testid="parent-consent-notices">
                 {notices.slice(0, 5).map((n) => (
                   <NotificationRow key={n.id} notification={n} />
@@ -152,7 +160,7 @@ export function ParentApprovalView({
           ) : null}
           {waitingForParent(consent) ? (
             <>
-              <SectionHead>Send a New Link</SectionHead>
+              <SectionHead>{t("Send a New Link")}</SectionHead>
               <form
                 noValidate
                 className="flex flex-col gap-3 px-4 pb-6 pt-1"
@@ -166,14 +174,14 @@ export function ParentApprovalView({
                     htmlFor={fieldId}
                     className="text-body font-semibold text-text"
                   >
-                    Parent or Guardian Email
+                    {t("Parent or Guardian Email")}
                   </label>
                   <Input
                     id={fieldId}
                     type="email"
                     inputMode="email"
                     autoComplete="email"
-                    placeholder="parent@example.com"
+                    placeholder={t("parent@example.com")}
                     value={value}
                     readOnly={declinedBy !== null}
                     error={formatError ?? resend.error ?? undefined}
@@ -187,7 +195,7 @@ export function ParentApprovalView({
                     <p className="text-caption text-text-2">
                       {declinedBy !== null
                         ? DECLINED_ONLY
-                        : "A new link replaces the one sent before."}
+                        : t("A new link replaces the one sent before.")}
                     </p>
                   )}
                 </div>
@@ -197,37 +205,37 @@ export function ParentApprovalView({
                   className="w-full min-[880px]:w-auto min-[880px]:self-start"
                   data-testid="parent-consent-resend"
                 >
-                  Send New Link
+                  {t("Send New Link")}
                 </Button>
               </form>
             </>
           ) : null}
           {held ? (
             <>
-              <SectionHead>Help and Support</SectionHead>
+              <SectionHead>{t("Help and Support")}</SectionHead>
               <SettingsRow
                 icon={HELP_ICON}
-                title="Contact Support"
+                title={t("Contact Support")}
                 href={SUPPORT_HREF}
                 external
                 testId="parent-hold-support"
               />
               <SettingsRow
                 icon={FileText}
-                title="Terms of Service"
+                title={t("Terms of Service")}
                 href={TERMS_URL}
                 external
               />
               <SettingsRow
                 icon={Lock}
-                title="Privacy Policy"
+                title={t("Privacy Policy")}
                 href={PRIVACY_NOTICE_URL}
                 external
               />
-              <SectionHead>Account</SectionHead>
+              <SectionHead>{t("Account")}</SectionHead>
               <SettingsRow
                 icon={ArrowLeft}
-                title="Log Out"
+                title={t("Log Out")}
                 chevron={false}
                 testId="parent-hold-log-out"
                 onClick={() => {
@@ -236,8 +244,8 @@ export function ParentApprovalView({
               />
               <SettingsRow
                 icon={Trash2}
-                title="Delete Account"
-                subtitle="Removes your profile after 30 days"
+                title={t("Delete Account")}
+                subtitle={t("Removes your profile after 30 days")}
                 danger
                 testId="parent-hold-delete"
                 onClick={onDelete}

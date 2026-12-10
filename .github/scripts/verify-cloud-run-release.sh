@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: verify-cloud-run-release.sh <project> <region> <version> (<service> <image@sha256:digest>)...
 # Fails unless each service's newest revision is Ready, takes all traffic, runs that digest (or, for an image index,
-# its linux/amd64 image) with DD_VERSION=<version>, and keeps zero minimum instances (C50).
+# its linux/amd64 image) with DD_VERSION=<version>, and keeps zero minimum instances (C50), except the services named in
+# WARM_SERVICES (space separated), which consume Kafka with no request open and so stay on.
 set -euo pipefail
 [ "$#" -ge 5 ] && [ $((($# - 3) % 2)) -eq 0 ] || {
   echo "usage: verify-cloud-run-release.sh <project> <region> <version> (<service> <image@sha256:digest>)..." >&2
@@ -39,9 +40,14 @@ while [ "$#" -gt 0 ]; do
   dd=$(jq -r '[.spec.containers[0].env[]? | select(.name == "DD_VERSION") | .value][0] // empty' <<<"$rev")
   [ "$dd" = "$version" ] || fail "$service: $ready has DD_VERSION '$dd', not $version"
   revision_min=$(jq -r '.metadata.annotations["autoscaling.knative.dev/minScale"] // "0"' <<<"$rev")
-  [ "$service_min" = 0 ] && [ "$revision_min" = 0 ] ||
-    fail "$service: minimum instances are $service_min (service) and $revision_min (revision), not 0"
-  echo "$project/$service: $ready Ready, 100% of traffic, $digest, DD_VERSION=$version, min instances 0"
+  if [[ " ${WARM_SERVICES:-} " == *" $service "* ]]; then
+    min_note="min instances $service_min (warm by design)"
+  else
+    [ "$service_min" = 0 ] && [ "$revision_min" = 0 ] ||
+      fail "$service: minimum instances are $service_min (service) and $revision_min (revision), not 0"
+    min_note="min instances 0"
+  fi
+  echo "$project/$service: $ready Ready, 100% of traffic, $digest, DD_VERSION=$version, $min_note"
   checked=$((checked + 1))
 done
 echo "verified $checked services at $version"

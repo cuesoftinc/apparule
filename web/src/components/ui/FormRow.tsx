@@ -3,6 +3,7 @@
 // State lives on the wrapped control; the row provides layout + copy.
 import { type ReactNode } from "react";
 import clsx from "clsx";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface FormRowProps {
   label: string;
@@ -24,6 +25,7 @@ export function FormRow({
   children,
   className,
 }: FormRowProps) {
+  const t = useT();
   return (
     <div
       className={clsx("flex flex-col gap-2", className)}
@@ -33,7 +35,7 @@ export function FormRow({
         {label}
         {/* Figma master (74:801) draws no required marker — announce it
             to assistive tech only. */}
-        {required ? <span className="sr-only"> (required)</span> : null}
+        {required ? <span className="sr-only"> {t("(required)")}</span> : null}
       </label>
       {children}
       {error ? (

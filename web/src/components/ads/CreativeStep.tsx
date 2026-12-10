@@ -23,6 +23,7 @@ import { AdsStepFrame } from "./AdsStepFrame";
 import { ChoiceChip } from "./ChoiceChip";
 import { CTA_LABELS } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
 
 export const HEADLINE_MAX = 40;
 
@@ -42,6 +43,7 @@ export function headlineFrom(caption: string): string {
 }
 
 export function CreativeStep() {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const editId = params.get("edit");
@@ -96,27 +98,33 @@ export function CreativeStep() {
       {empty ? (
         <AdsStateMessage
           kind="no-post"
-          title="Nothing to promote yet"
-          body="Post a look or a story first, then come back to promote it."
-          actionLabel="Create a Post"
+          title={t("Nothing to promote yet")}
+          body={t(
+            "Post a look or a story first, then come back to promote it.",
+          )}
+          actionLabel={t("Create a Post")}
           actionHref="/dashboard/create"
         />
       ) : (
         <div data-testid="creative-step">
           <h2 className="mt-9 text-title font-bold text-text">
-            Choose What to Promote
+            {t("Choose What to Promote")}
           </h2>
           <p className="text-body text-text-2">
-            People see it labelled Sponsored.
+            {t("People see it labelled Sponsored.")}
           </p>
-          <div role="group" aria-label="Kind of ad" className="mt-4 flex gap-2">
+          <div
+            role="group"
+            aria-label={t("Kind of ad")}
+            className="mt-4 flex gap-2"
+          >
             <ChoiceChip
-              label="Feed Post"
+              label={t("Feed Post")}
               selected={draft.creativeKind === "feed"}
               onClick={() => update({ creativeKind: "feed" })}
             />
             <ChoiceChip
-              label="Story"
+              label={t("Story")}
               selected={draft.creativeKind === "story"}
               onClick={() => update({ creativeKind: "story" })}
             />
@@ -125,8 +133,8 @@ export function CreativeStep() {
             role="radiogroup"
             aria-label={
               draft.creativeKind === "story"
-                ? "Picture for the story ad"
-                : "Look to promote"
+                ? t("Picture for the story ad")
+                : t("Look to promote")
             }
             className="mt-4 grid max-w-[352px] grid-cols-3 gap-2"
           >
@@ -154,7 +162,7 @@ export function CreativeStep() {
                       src={media.url}
                       alt=""
                       fill
-                      sizes="(max-width: 768px) 30vw, 200px"
+                      sizes="(max-width: 743px) 30vw, 200px"
                       className="object-cover"
                     />
                   ) : null}
@@ -164,20 +172,21 @@ export function CreativeStep() {
           </div>
           <LineInput
             className="mt-4"
-            label="Headline"
+            label={t("Headline")}
             value={draft.headline}
             maxLength={HEADLINE_MAX}
             onChange={(e) => update({ headline: e.target.value })}
             hint={
               <span className="tnum">
-                {draft.headline.length} of {HEADLINE_MAX} characters
+                {draft.headline.length} {t("of")} {HEADLINE_MAX}{" "}
+                {t("characters")}
               </span>
             }
           />
-          <FieldShell label="Button" className="mt-2">
+          <FieldShell label={t("Button")} className="mt-2">
             <Select
               variant="line"
-              aria-label="Button"
+              aria-label={t("Button")}
               options={CTA_OPTIONS}
               value={draft.cta}
               onValueChange={(v) => update({ cta: v as AdCta })}

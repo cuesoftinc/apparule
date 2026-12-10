@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -26,7 +27,10 @@ class StoryReplyBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSend;
   final VoidCallback onLike;
-  final VoidCallback onShare;
+
+  /// Share, with the Share button's own context so the iPad popover points
+  /// at it.
+  final ValueChanged<BuildContext> onShare;
   final StoryReplyState state;
   final String hint;
   final String sentLabel;
@@ -49,7 +53,7 @@ class StoryReplyBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpaceTokens.s16,
               ),
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(context.appRadii.full),
                 border: Border.all(
@@ -88,13 +92,15 @@ class StoryReplyBar extends StatelessWidget {
             layout: MediaActionLayout.rail,
             active: liked,
             onPressed: onLike,
-            semanticLabel: 'Like story',
+            semanticLabel: context.l10n.storyLikeLabel,
           ),
-          MediaAction(
-            kind: MediaActionKind.share,
-            layout: MediaActionLayout.rail,
-            onPressed: onShare,
-            semanticLabel: 'Share story',
+          Builder(
+            builder: (button) => MediaAction(
+              kind: MediaActionKind.share,
+              layout: MediaActionLayout.rail,
+              onPressed: () => onShare(button),
+              semanticLabel: context.l10n.storyShareLabel,
+            ),
           ),
         ],
       ),

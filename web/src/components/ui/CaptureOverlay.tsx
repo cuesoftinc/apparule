@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { CountdownRing } from "./CountdownRing";
 import { QCHintChip, type QcFailCode } from "./QCHintChip";
+import { useT } from "@/i18n/I18nProvider";
 
 export type CaptureGuideState =
   "searching" | "aligned" | "countdown" | "qc-hint";
@@ -31,6 +32,7 @@ export function CaptureOverlay({
   children,
   className,
 }: CaptureOverlayProps) {
+  const t = useT();
   return (
     <div
       data-guide={guide}
@@ -60,8 +62,8 @@ export function CaptureOverlay({
       {/* instruction line — 16px semibold white, top-centered */}
       <p className="absolute inset-x-4 top-[9%] text-center text-body-lg font-semibold text-white">
         {guide === "aligned"
-          ? "Perfect — hold still"
-          : "Stand inside the outline"}
+          ? t("Perfect — hold still")
+          : t("Stand inside the outline")}
       </p>
 
       {/* Standing-silhouette guide (head → shoulders → arms-out → ankles),

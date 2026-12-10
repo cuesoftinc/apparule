@@ -9,6 +9,7 @@ import 'package:apparule/src/features/orders/presentation/request_stepper_screen
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../helpers/adaptive_golden.dart';
 import '../../helpers/golden_themes.dart';
 import '../../helpers/screen_frame.dart';
 
@@ -31,6 +32,7 @@ void main() {
     child: screenFrame(
       const OrdersScreen(),
       size: size,
+      path: '/orders',
       orderRepository: OrderRepositoryFake(now: () => pinned),
       overrides: clock,
     ),
@@ -41,6 +43,7 @@ void main() {
     child: screenFrame(
       const OrderDetailScreen(orderId: 'req-apr-1033'),
       size: size,
+      path: '/orders/req-apr-1033',
       orderRepository: OrderRepositoryFake(now: () => pinned),
       overrides: clock,
     ),
@@ -51,6 +54,7 @@ void main() {
     child: screenFrame(
       const RequestStepperScreen(postId: 'post-adaora-ivory-mermaid'),
       size: size,
+      path: '/request/post-adaora-ivory-mermaid',
       postRepository: PostRepositoryFake(now: () => pinned),
       orderRepository: OrderRepositoryFake(now: () => pinned),
       measurementRepository: MeasurementRepositoryFake(now: () => pinned),
@@ -64,10 +68,7 @@ void main() {
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        orders('iPad portrait', const Size(744, 1133)),
-        orders('iPad landscape', const Size(1133, 744)),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(orders)],
     ),
   );
 
@@ -77,10 +78,7 @@ void main() {
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        detail('iPad portrait', const Size(744, 1133)),
-        detail('iPad landscape', const Size(1133, 744)),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(detail)],
     ),
   );
 
@@ -90,10 +88,7 @@ void main() {
     pumpBeforeTest: settleThenPrecache,
     builder: () => GoldenTestGroup(
       columns: 2,
-      children: <GoldenTestScenario>[
-        request('iPad portrait', const Size(744, 1133)),
-        request('iPad landscape', const Size(1133, 744)),
-      ],
+      children: <GoldenTestScenario>[...adaptiveScenarios(request)],
     ),
   );
 }

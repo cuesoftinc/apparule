@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ProfileTileData } from "@/models";
+import { layoutOf } from "@/components/ui/test-layout";
 import { ProfileGrid, type ProfileGridProps } from "./ProfileGrid";
 
 const tile = (id: string, extra: Partial<ProfileTileData> = {}) =>
@@ -29,11 +30,22 @@ function renderGrid(props: Partial<ProfileGridProps>) {
 }
 
 describe("ProfileGrid states", () => {
-  it("loading draws six skeleton tiles and marks the panel busy", () => {
+  it("loading draws two rows of skeleton tiles at every column count and marks the panel busy", () => {
     renderGrid({ state: { status: "loading" } });
+    const tiles = [
+      ...screen.getByTestId("profile-grid-skeleton").querySelectorAll("li"),
+    ];
+    // 3 columns: tiles 0-5; 4 from 1024: 0-7; 5 from 1280: 0-9
+    expect(tiles).toHaveLength(10);
+    expect(tiles.filter((li) => !li.className.includes("hidden"))).toHaveLength(
+      6,
+    );
     expect(
-      screen.getByTestId("profile-grid-skeleton").querySelectorAll("li"),
-    ).toHaveLength(6);
+      tiles.filter((li) => li.className === "hidden lg:block"),
+    ).toHaveLength(2);
+    expect(
+      tiles.filter((li) => li.className === "hidden xl:block"),
+    ).toHaveLength(2);
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-busy", "true");
   });
 
@@ -114,5 +126,29 @@ describe("ProfileGrid states", () => {
       screen.getByText("Follow this designer to see their looks."),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("profile-grid")).toBeNull();
+  });
+});
+
+describe("ProfileGrid skeleton matches the loaded grid (R35)", () => {
+  it("loading and loaded share the columns and the tile shape", () => {
+    const tiles = (list: Element) => [...list.querySelectorAll("li")];
+    const loading = renderGrid({ state: { status: "loading" } });
+    const skeleton = layoutOf(
+      screen.getByTestId("profile-grid-skeleton"),
+      tiles,
+    );
+    loading.unmount();
+    renderGrid({
+      state: {
+        status: "ready",
+        tiles: Array.from({ length: 12 }, (_, i) => tile(`t${i}`)),
+      },
+    });
+    const loaded = layoutOf(screen.getByTestId("profile-grid"), tiles);
+    expect(skeleton.columns.length).toBeGreaterThan(0);
+    expect(skeleton.aspect).toBe("aspect-[129.667/172]");
+    expect(skeleton.columns).toEqual(loaded.columns);
+    expect(skeleton.aspect).toBe(loaded.aspect);
+    expect(skeleton.count).toBeGreaterThanOrEqual(6);
   });
 });

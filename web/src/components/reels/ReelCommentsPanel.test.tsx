@@ -102,8 +102,8 @@ describe("ReelCommentsPanel", () => {
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByText("Author")).toBeInTheDocument();
     expect(within(rows[0]).queryByText("Author")).toBeNull();
-    expect(rows[2].className).toContain("pl-[60px]");
-    expect(rows[1].className).not.toContain("pl-[60px]");
+    expect(rows[2].className).toContain("ps-[60px]");
+    expect(rows[1].className).not.toContain("ps-[60px]");
   });
 
   it("a reply to a reply stays under its top comment", async () => {
@@ -118,7 +118,7 @@ describe("ReelCommentsPanel", () => {
     setup();
     await screen.findByText("body c1");
     const rows = screen.getAllByTestId("reel-comment");
-    expect(rows.map((r) => r.className.includes("pl-[60px]"))).toEqual([
+    expect(rows.map((r) => r.className.includes("ps-[60px]"))).toEqual([
       false,
       true,
       true,
@@ -269,15 +269,18 @@ describe("ReelCommentsPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("the sheet variant has a Close button", async () => {
-    comments.mockResolvedValue({ items: [], next_cursor: null });
-    const { onClose } = setup({ variant: "sheet" });
-    await screen.findByText("No comments yet");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Close comments" }),
-    );
-    expect(onClose).toHaveBeenCalledOnce();
-  });
+  it.each(["sheet", "panel"] as const)(
+    "the %s variant has a Close button",
+    async (variant) => {
+      comments.mockResolvedValue({ items: [], next_cursor: null });
+      const { onClose } = setup({ variant });
+      await screen.findByText("No comments yet");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Close comments" }),
+      );
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
 
   it("loads more when a cursor remains", async () => {
     comments.mockResolvedValueOnce({
@@ -291,7 +294,7 @@ describe("ReelCommentsPanel", () => {
     setup();
     await screen.findByText("body c1");
     await userEvent.click(
-      screen.getByRole("button", { name: "Show more comments" }),
+      screen.getByRole("button", { name: "Show More Comments" }),
     );
     expect(await screen.findByText("body c2")).toBeInTheDocument();
     expect(comments).toHaveBeenLastCalledWith(fixtureReel.id, "n");

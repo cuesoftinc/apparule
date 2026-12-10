@@ -12,7 +12,7 @@ class AppDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 1,
-      margin: EdgeInsets.only(left: indent),
+      margin: EdgeInsetsDirectional.only(start: indent),
       color: context.appColors.lineHairline,
     );
   }

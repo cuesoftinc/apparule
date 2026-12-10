@@ -8,15 +8,43 @@ import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
+import { TagModelsDialog } from "@/components/models/TagModelsDialog";
+import { announceModelTags } from "@/controllers/model-tag-events";
+import type { ModelSummary } from "@/models/entities/modelling";
+import { modelTagsRepo } from "@/models/repositories/models-repo";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+
+/** A tagged person as the picker lists them (the post carries no headline or city). */
+export function summaryOfTag(
+  tag: NonNullable<Post["model_tags"]>[number],
+): ModelSummary {
+  return {
+    person: {
+      id: tag.id,
+      username: tag.username,
+      display_name: tag.display_name,
+      avatar_url: tag.avatar_url,
+      is_designer: tag.is_designer,
+    },
+    headline: "",
+    city: null,
+    height_cm: null,
+    bookable: true,
+    cover_url: null,
+  };
+}
 
 export interface PostOptionsSheetProps {
   post: Post | null;
   onOpenChange: (open: boolean) => void;
   /** MI-9: the view flashes the card's gradient border on copy. */
   onCopied?: (postId: string) => void;
+  /** Figma Share Look: Send in Message opens the Send To picker. */
+  onSend?: (post: Post) => void;
   /**
    * The author was blocked from the report's Sent state; lists reload on
    * their own (block-events), a page that is only this post leaves.
@@ -28,11 +56,27 @@ export function PostOptionsSheet({
   post,
   onOpenChange,
   onCopied,
+  onSend,
   onBlocked,
 }: PostOptionsSheetProps) {
+  const t = useT();
   const { showToast } = useToasts();
   const { account } = useAuth();
   const [reportPost, setReportPost] = useState<Post | null>(null);
+  const [tagPost, setTagPost] = useState<Post | null>(null);
+
+  const saveTags = async (target: Post, picked: ModelSummary[]) => {
+    try {
+      const saved = await modelTagsRepo.set(
+        target.id,
+        picked.map((m) => m.person.username),
+      );
+      announceModelTags({ postId: target.id, modelTags: saved.model_tags });
+      showToast({ kind: "success", message: N_("Tags updated") });
+    } catch {
+      showToast({ kind: "error", message: N_("Couldn't update the tags") });
+    }
+  };
 
   const copyLink = async () => {
     if (!post) return;
@@ -42,7 +86,7 @@ export function PostOptionsSheet({
     } catch {
       // clipboard unavailable — still surface the link via toast
     }
-    showToast({ kind: "neutral", message: "Link copied" });
+    showToast({ kind: "neutral", message: N_("Link copied") });
     onCopied?.(post.id);
     onOpenChange(false);
   };
@@ -51,21 +95,43 @@ export function PostOptionsSheet({
   // A person never sees Report on their own post.
   const canReport =
     post !== null && post.designer.username !== account?.username;
+  const canEditTags =
+    post !== null &&
+    account != null &&
+    post.designer.username === account.username;
 
   return (
     <>
       <Sheet
         open={post !== null}
         onOpenChange={onOpenChange}
-        title="Post options"
+        title={t("Post Options")}
       >
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}
-        <div role="menu" aria-label="Post options">
-          <MenuItem label="Copy link" onSelect={() => void copyLink()} />
+        <div role="menu" aria-label={t("Post options")}>
+          {onSend ? (
+            <MenuItem
+              label={t("Send in Message")}
+              onSelect={() => {
+                onOpenChange(false);
+                onSend(post!);
+              }}
+            />
+          ) : null}
+          {canEditTags ? (
+            <MenuItem
+              label={t("Edit Tags")}
+              onSelect={() => {
+                setTagPost(post);
+                onOpenChange(false);
+              }}
+            />
+          ) : null}
+          <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
           {canReport ? (
             <MenuItem
-              label="Report post"
+              label={t("Report Post")}
               destructive
               onSelect={() => {
                 setReportPost(post);
@@ -75,6 +141,14 @@ export function PostOptionsSheet({
           ) : null}
         </div>
       </Sheet>
+      <TagModelsDialog
+        open={tagPost !== null}
+        onOpenChange={(open) => {
+          if (!open) setTagPost(null);
+        }}
+        value={(tagPost?.model_tags ?? []).map(summaryOfTag)}
+        onDone={(picked) => tagPost && void saveTags(tagPost, picked)}
+      />
       {reportPost ? (
         <ReportDialog
           open

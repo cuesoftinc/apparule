@@ -21,12 +21,13 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
 import { HangerIcon } from "./icons";
 import { truncateCaption } from "./ReelPlayer";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelCardProps {
   reel?: Reel;
@@ -80,6 +81,7 @@ export function ReelCard({
   onRetry,
   className,
 }: ReelCardProps) {
+  const t = useT();
   const reduced = usePrefersReducedMotion();
   const [muted, setMuted] = useState(true);
   const [clipFailed, setClipFailed] = useState(false);
@@ -115,17 +117,17 @@ export function ReelCard({
     return (
       <article
         aria-busy="true"
-        aria-label="Loading Reel"
+        aria-label={t("Loading Reel")}
         className={clsx("w-full bg-bg-elev", className)}
       >
         <div className="flex items-center gap-3 px-4 py-3">
-          <Skeleton kind="avatar" className="size-[54px]" />
+          <Skeleton kind="avatar" className="size-14" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-3 w-40" />
             <Skeleton className="h-3 w-28" />
           </div>
         </div>
-        <Skeleton kind="media" className="aspect-[4/5]" />
+        <SkeletonBlock className="aspect-[4/5] w-full" />
         <div className="flex gap-4 px-4 py-3">
           <Skeleton kind="avatar" className="size-9" />
           <Skeleton kind="avatar" className="size-9" />
@@ -152,12 +154,12 @@ export function ReelCard({
           <CircleAlert size={26} />
         </span>
         <h2 className="font-display text-body-lg font-semibold">
-          Couldn’t load this Reel
+          {t("Couldn’t load this Reel")}
         </h2>
         <p className="text-caption text-text-2">
-          Check your connection and try again.
+          {t("Check your connection and try again.")}
         </p>
-        <Button onClick={onRetry}>Try Again</Button>
+        <Button onClick={onRetry}>{t("Try Again")}</Button>
       </div>
     );
   }
@@ -178,7 +180,9 @@ export function ReelCard({
       <header className="flex items-center gap-3 px-4 py-3">
         <Link
           href={`/dashboard/${designer.username}`}
-          aria-label={`${designer.display_name}’s profile`}
+          aria-label={t("{displayName}’s profile", {
+            displayName: designer.display_name,
+          })}
           className="rounded-pill"
         >
           <Avatar
@@ -196,7 +200,9 @@ export function ReelCard({
             {designer.display_name}
           </Link>
           <p className="truncate text-caption text-text-2">
-            {sponsored ? "Sponsored · Made to Measure" : "Made to Measure"}
+            {sponsored
+              ? t("Sponsored · Made to Measure")
+              : t("Made to Measure")}
           </p>
         </div>
       </header>
@@ -215,14 +221,14 @@ export function ReelCard({
             loop
             playsInline
             preload="metadata"
-            aria-label={reel.caption || "Reel"}
+            aria-label={reel.caption || t("Reel")}
             onError={() => setClipFailed(true)}
             className="absolute inset-0 size-full object-cover"
           />
         ) : poster ? (
           <Image
             src={poster}
-            alt={reel.caption || "Reel"}
+            alt={reel.caption || t("Reel")}
             fill
             sizes="(min-width: 744px) 630px, 100vw"
             className="object-cover"
@@ -234,21 +240,22 @@ export function ReelCard({
             onClick={() => setClipFailed(false)}
             className="absolute inset-0 grid place-items-center bg-immersive/50 text-body font-semibold text-on-media"
           >
-            Tap to retry
+            {t("Tap to retry")}
           </button>
         ) : null}
         {sponsored ? (
-          <span className="absolute left-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
+          <span className="absolute start-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
             <Megaphone size={12} />
-            Sponsored
+
+            {t("Sponsored")}
           </span>
         ) : null}
         <button
           type="button"
-          aria-label={muted ? "Sound off" : "Sound on"}
+          aria-label={muted ? t("Sound off") : t("Sound on")}
           aria-pressed={!muted}
           onClick={() => setMuted((m) => !m)}
-          className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-pill text-on-media transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors hover:after:bg-immersive/80"
+          className="absolute bottom-3 end-3 grid size-11 place-items-center rounded-pill text-on-media transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors hover:after:bg-immersive/80"
         >
           <span className="relative z-10">
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
@@ -258,7 +265,7 @@ export function ReelCard({
 
       <div className="flex items-center gap-3 px-4 pt-1">
         <CountButton
-          label={reel.liked ? "Unlike" : "Like"}
+          label={reel.liked ? t("Unlike") : t("Like")}
           pressed={reel.liked}
           count={reel.like_count}
           onClick={onLike}
@@ -269,7 +276,7 @@ export function ReelCard({
           />
         </CountButton>
         <CountButton
-          label="Comment"
+          label={t("Comment")}
           count={reel.comment_count}
           onClick={onComment}
         >
@@ -277,7 +284,7 @@ export function ReelCard({
         </CountButton>
         {sponsored ? null : (
           <CountButton
-            label={reel.reposted ? "Remove repost" : "Repost"}
+            label={reel.reposted ? t("Remove repost") : t("Repost")}
             pressed={reel.reposted}
             count={reel.repost_count}
             onClick={onRepost}
@@ -289,7 +296,7 @@ export function ReelCard({
           </CountButton>
         )}
         <CountButton
-          label="Share"
+          label={t("Share")}
           count={reel.share_count ?? 0}
           onClick={onShare}
         >
@@ -298,7 +305,7 @@ export function ReelCard({
         <span className="flex-1" />
         <button
           type="button"
-          aria-label={reel.saved ? "Remove from saved" : "Save"}
+          aria-label={reel.saved ? t("Remove from saved") : t("Save")}
           aria-pressed={reel.saved}
           onClick={onSave}
           className="grid size-11 place-items-center rounded-pill text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none"
@@ -320,7 +327,7 @@ export function ReelCard({
                   onClick={() => setExpanded(true)}
                   className="text-text-2 hover:underline"
                 >
-                  more
+                  {t("more")}
                 </button>
               </>
             ) : null}

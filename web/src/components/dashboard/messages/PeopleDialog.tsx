@@ -27,6 +27,9 @@ import {
   useCreateConversation,
 } from "@/controllers/use-create-conversation";
 import { Face, RoundButton } from "./parts";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -41,21 +44,24 @@ export interface PeopleDialogProps {
 }
 
 function subtitle(r: Recipient): string {
-  const lead = r.account.is_designer ? "Designer" : `@${r.account.username}`;
+  const lead = r.account.is_designer
+    ? tNow("Designer")
+    : `@${r.account.username}`;
   return r.city ? `${lead} · ${r.city}` : lead;
 }
 
-function Chip({
+export function Chip({
   person,
   onRemove,
 }: {
   person: Recipient;
   onRemove: () => void;
 }) {
+  const t = useT();
   return (
     <span
       data-testid="person-chip"
-      className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-accent-tint pl-1 pr-2 text-caption font-semibold text-text"
+      className="inline-flex h-8 items-center gap-1.5 rounded-pill bg-accent-tint ps-1 pe-2 text-caption font-semibold text-text"
     >
       <Face
         src={person.account.avatar_url}
@@ -65,7 +71,9 @@ function Chip({
       {person.account.display_name}
       <button
         type="button"
-        aria-label={`Remove ${person.account.display_name}`}
+        aria-label={t("Remove {displayName}", {
+          displayName: person.account.display_name,
+        })}
         onClick={onRemove}
         className="grid size-5 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
       >
@@ -123,6 +131,7 @@ export function PeopleDialog({
   current = [],
   onCreated,
 }: PeopleDialogProps) {
+  const t = useT();
   const [mode, setMode] = useState<PeopleMode>(initialMode);
   const [selected, setSelected] = useState<Recipient[]>([]);
   const [query, setQuery] = useState("");
@@ -186,18 +195,22 @@ export function PeopleDialog({
 
   const title =
     mode === "message"
-      ? "New Message"
+      ? tNow("New Message")
       : mode === "group"
-        ? "New Group"
-        : "Add People";
+        ? tNow("New Group")
+        : tNow("Add People");
   const action =
-    mode === "message" ? "Chat" : mode === "group" ? "Create" : "Add";
+    mode === "message"
+      ? tNow("Chat")
+      : mode === "group"
+        ? tNow("Create")
+        : tNow("Add");
   const backToMessage = mode === "group" && initialMode === "message";
 
   return (
     <RadixDialog.Root open={open} onOpenChange={close}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-scrim/40 motion-reduce:animate-none" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40 motion-reduce:animate-none" />
         <RadixDialog.Content
           aria-describedby={undefined}
           data-testid="people-dialog"
@@ -214,18 +227,36 @@ export function PeopleDialog({
             returnFocus.current = null;
             if (opener?.isConnected) opener.focus();
           }}
-          className="fixed left-1/2 top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
+          className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex h-[min(585px,calc(100dvh-32px))] w-[min(540px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-bg-elev px-4 pb-4 pt-4 shadow-lg"
         >
           <header className="flex h-11 shrink-0 items-center justify-between">
-            <RoundButton
-              label="Back"
-              className="-ml-1"
-              onClick={() =>
-                backToMessage ? setMode("message") : close(false)
-              }
-            >
-              <ChevronLeft size={24} aria-hidden />
-            </RoundButton>
+            {backToMessage ? (
+              <RoundButton
+                label={t("Back")}
+                className="-ms-1"
+                onClick={() => setMode("message")}
+              >
+                <ChevronLeft size={24} aria-hidden />
+              </RoundButton>
+            ) : (
+              <span className="-ms-1 flex">
+                {/* the phone's sheet arrow; from 744 a modal closes with X */}
+                <RoundButton
+                  label={t("Back")}
+                  className="md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <ChevronLeft size={24} aria-hidden />
+                </RoundButton>
+                <RoundButton
+                  label={t("Close")}
+                  className="max-md:hidden"
+                  onClick={() => close(false)}
+                >
+                  <X size={22} aria-hidden />
+                </RoundButton>
+              </span>
+            )}
             <RadixDialog.Title className="font-display text-[17px] font-bold leading-[22px] text-text">
               {title}
             </RadixDialog.Title>
@@ -245,13 +276,13 @@ export function PeopleDialog({
               data-testid="people-working"
               className="flex flex-1 items-center justify-center text-body text-text-2"
             >
-              {mode === "group" ? "Creating your group…" : "One moment…"}
+              {mode === "group" ? t("Creating your group…") : t("One moment…")}
             </div>
           ) : status === "limited" ? (
             <div className="flex flex-1 items-center justify-center">
               <Notice
-                title="You can only add people you follow"
-                body="Accounts under 18 can add only people they follow."
+                title={t("You can only add people you follow")}
+                body={t("Accounts under 18 can add only people they follow.")}
                 action={
                   <Button
                     kind="tonal"
@@ -259,7 +290,7 @@ export function PeopleDialog({
                     className="mt-1"
                     onClick={reset}
                   >
-                    Back
+                    {t("Back")}
                   </Button>
                 }
               />
@@ -270,17 +301,17 @@ export function PeopleDialog({
                 tone="error"
                 title={
                   mode === "group"
-                    ? "Couldn’t create the group"
-                    : "Couldn’t send"
+                    ? t("Couldn’t create the group")
+                    : t("Couldn’t send")
                 }
-                body="Check your connection and try again."
+                body={t("Check your connection and try again.")}
                 action={
                   <Button
                     size="sm"
                     className="mt-1"
                     onClick={() => void submit()}
                   >
-                    Try Again
+                    {t("Try Again")}
                   </Button>
                 }
               />
@@ -293,7 +324,7 @@ export function PeopleDialog({
                     htmlFor="group-name"
                     className="text-micro font-semibold text-text"
                   >
-                    Group Name
+                    {t("Group Name")}
                   </label>
                   <input
                     id="group-name"
@@ -303,7 +334,8 @@ export function PeopleDialog({
                     className="mt-2 block h-9 w-full border-b border-border bg-transparent text-body text-text outline-none focus:border-accent"
                   />
                   <p className="mt-3 text-micro text-text-2">
-                    Members ({selected.length + 1 + current.length} of{" "}
+                    {t("Members (")}
+                    {selected.length + 1 + current.length} {t("of")}{" "}
                     {GROUP_LIMIT})
                   </p>
                 </div>
@@ -311,7 +343,7 @@ export function PeopleDialog({
               {mode === "message" || selected.length > 0 ? (
                 <div className="flex shrink-0 flex-wrap items-center gap-2 pb-2 pt-3">
                   {mode === "message" ? (
-                    <span className="text-body text-text-2">To</span>
+                    <span className="text-body text-text-2">{t("To")}</span>
                   ) : null}
                   {selected.map((s) => (
                     <Chip
@@ -322,25 +354,31 @@ export function PeopleDialog({
                   ))}
                 </div>
               ) : null}
-              <div className="mt-1 flex h-11 shrink-0 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+              <div className="mt-1 flex h-11 shrink-0 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
                 <Search
                   size={20}
                   aria-hidden
                   className="shrink-0 text-text-2"
                 />
                 <input
-                  type="search"
+                  type="text"
+                  role="searchbox"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={
-                    group ? "Add people you follow" : "Search people"
+                    group ? t("Add people you follow") : t("Search people")
                   }
-                  aria-label="Search people"
-                  className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                  aria-label={t("Search people")}
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
                 />
+                {query.length > 0 ? (
+                  <SearchClearButton onClear={() => setQuery("")} />
+                ) : null}
                 <button
                   type="button"
-                  aria-label="Show designers only"
+                  aria-label={t("Show designers only")}
                   aria-pressed={designersOnly}
                   onClick={() => setDesignersOnly((v) => !v)}
                   className={clsx(
@@ -359,24 +397,25 @@ export function PeopleDialog({
                     <button
                       type="button"
                       onClick={() => setMode("group")}
-                      className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-left text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                      className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                     >
                       <Users size={20} aria-hidden />
-                      Create a Group
+
+                      {t("Create a Group")}
                     </button>
                     <p className="px-1 pb-1 pt-3 font-display text-body font-bold text-text">
-                      People You Follow
+                      {t("People You Follow")}
                     </p>
                   </>
                 ) : searching ? (
                   <p className="px-1 pb-1 pt-3 font-display text-body font-bold text-text">
-                    Results
+                    {t("Results")}
                   </p>
                 ) : null}
                 {people.loading ? (
                   <div
                     role="status"
-                    aria-label="Loading people"
+                    aria-label={t("Loading people")}
                     className="flex flex-col"
                   >
                     {Array.from({ length: 4 }, (_, i) => (
@@ -397,11 +436,11 @@ export function PeopleDialog({
                 ) : people.error ? (
                   <Notice
                     tone="error"
-                    title="Couldn’t load results"
-                    body="Check your connection and try again."
+                    title={t("Couldn’t load results")}
+                    body={t("Check your connection and try again.")}
                     action={
                       <Button size="sm" className="mt-1" onClick={people.retry}>
-                        Try Again
+                        {t("Try Again")}
                       </Button>
                     }
                   />
@@ -409,13 +448,13 @@ export function PeopleDialog({
                   searching || designersOnly ? (
                     <Notice
                       icon={Search}
-                      title="No accounts match"
-                      body="Check the spelling or try another name."
+                      title={t("No accounts match")}
+                      body={t("Check the spelling or try another name.")}
                     />
                   ) : (
                     <Notice
-                      title="No people to add yet"
-                      body="Follow people to add them to your group."
+                      title={t("No people to add yet")}
+                      body={t("Follow people to add them to your group.")}
                     />
                   )
                 ) : (
@@ -431,7 +470,7 @@ export function PeopleDialog({
                             aria-pressed={picked}
                             onClick={() => toggle(r)}
                             className={clsx(
-                              "flex h-16 w-full items-center gap-3 rounded-card px-1 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                              "flex h-16 w-full items-center gap-3 rounded-card px-1 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
                               picked
                                 ? "bg-accent-tint"
                                 : "hover:bg-hover active:bg-pressed",

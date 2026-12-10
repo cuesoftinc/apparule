@@ -12,6 +12,7 @@ import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import { INBOX_REFRESH_EVENT } from "@/controllers/use-inbox";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   useConversation,
@@ -20,6 +21,12 @@ import {
 } from "@/controllers/use-conversation";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
+import {
+  isMessagingRestricted,
+  MessagingRestrictedBanner,
+  RestrictedComposer,
+} from "../safety/MessagingRestricted";
+import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
@@ -27,12 +34,17 @@ import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
 import { Composer } from "./Composer";
 import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { hideConversation } from "@/lib/hidden-conversations";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function ChatPane({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -76,20 +88,20 @@ export function ChatPane({ id }: { id: string }) {
   const title = isGroup
     ? (conversation?.title ??
       others.map((m) => m.account.display_name).join(", "))
-    : (requestFrom?.display_name ?? other?.display_name ?? "Message");
+    : (requestFrom?.display_name ?? other?.display_name ?? tNow("Message"));
   const status = requestFrom
-    ? "Message request"
+    ? tNow("Message request")
     : conversation?.request_sent
-      ? "Request sent"
+      ? tNow("Request sent")
       : isGroup
-        ? `${active.length} members`
-        : "Active now";
+        ? tNow("{count} members", { count: active.length })
+        : tNow("Active now");
   const locked = conversation?.locked === true;
   const lockedReason = !locked
     ? undefined
     : isGroup
-      ? "You’re no longer in this group"
-      : "You can’t message this account";
+      ? tNow("You’re no longer in this group")
+      : tNow("You can’t message this account");
   const hasOwn = entries.some((e) => e.mine && !e.message.deleted);
   const waiting = conversation?.request_sent === true && hasOwn;
 
@@ -108,6 +120,35 @@ export function ChatPane({ id }: { id: string }) {
     } finally {
       setWorking(false);
     }
+  };
+
+  // Staff restricted this account: the composer is replaced, reading stays.
+  const restrictedUntil = isMessagingRestricted(
+    account?.messaging_restricted_until,
+  )
+    ? account!.messaging_restricted_until!
+    : null;
+  const askForReview = async () => {
+    try {
+      await moderationRepo.askRestrictionReview();
+      toast(tNow("We will take another look and tell you what we decide."));
+    } catch {
+      toast(tNow("Couldn’t send the request. Try again."), "error");
+    }
+  };
+
+  // A request is declined; a direct chat the API keeps leaves this inbox.
+  const deleteConversation = () => {
+    if (requestFrom) {
+      void runAnswer(chat.decline, () => {
+        toast("Request declined");
+        back();
+      });
+      return;
+    }
+    hideConversation(id);
+    window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    back();
   };
 
   const copy = async (entry: ChatEntry) => {
@@ -137,6 +178,23 @@ export function ChatPane({ id }: { id: string }) {
       ? entries.find((e) => e.message.id === entry.message.reply_to_id)?.message
       : undefined;
 
+  const jumpTo = (messageId: string) => {
+    const target = listRef.current?.querySelector<HTMLElement>(
+      `[id=${JSON.stringify(`message-${messageId}`)}]`,
+    );
+    if (!target) return;
+    target.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+        ? "auto"
+        : "smooth",
+    });
+    target.animate?.(
+      [{ backgroundColor: "var(--color-hover, rgba(0,0,0,0.06))" }, {}],
+      { duration: 900 },
+    );
+  };
+
   const header = (
     <ChatHeader
       title={title}
@@ -150,6 +208,7 @@ export function ChatPane({ id }: { id: string }) {
         setReport({ kind: "conversation", id, blocks: blockTarget })
       }
       onBlock={() => setBlockOpen(true)}
+      onDelete={deleteConversation}
     />
   );
 
@@ -157,35 +216,51 @@ export function ChatPane({ id }: { id: string }) {
   if (chat.loading) {
     body = (
       <>
-        <header
-          className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4"
-          aria-hidden="true"
-        >
-          <span className="size-8 rounded-pill bg-border" />
-          <span className="flex flex-col gap-1.5">
-            <span className="h-2.5 w-24 rounded-pill bg-border" />
-            <span className="h-2 w-16 rounded-pill bg-border" />
+        {/* the way back stays while the thread loads; the rest is skeleton */}
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-1 pe-2 min-[880px]:gap-2 min-[880px]:ps-4">
+          <RoundButton
+            label={t("Back")}
+            className={MESSAGES_FRAME.backToInbox}
+            onClick={back}
+          >
+            <ChevronLeft size={24} aria-hidden />
+          </RoundButton>
+          <span
+            aria-hidden="true"
+            data-skeleton=""
+            className="flex items-center gap-3"
+          >
+            <span className="size-8 rounded-pill bg-border" />
+            <span className="flex flex-col gap-1.5">
+              <span className="h-2.5 w-24 rounded-pill bg-border" />
+              <span className="h-2 w-16 rounded-pill bg-border" />
+            </span>
           </span>
         </header>
         <ChatSkeleton />
-        <Composer
-          onSend={() => undefined}
-          onPhoto={() => undefined}
-          lockedReason="Message"
-        />
+        <Composer onSend={() => undefined} lockedReason={t("Message")} />
       </>
     );
   } else if (chat.failed || !conversation) {
     body = (
       <>
-        <header className="flex h-14 shrink-0 items-center border-b border-border pl-1">
-          <RoundButton label="Back" onClick={back}>
+        {/* the bar holds only the way back, so it goes where the arrow goes */}
+        <header
+          className={clsx(
+            "flex h-14 shrink-0 items-center border-b border-border ps-1",
+            MESSAGES_FRAME.backToInbox,
+          )}
+        >
+          <RoundButton label={t("Back")} onClick={back}>
             <ChevronLeft size={24} aria-hidden />
           </RoundButton>
         </header>
-        <div className="flex flex-1 items-center justify-center">
+        <div
+          data-messages-state=""
+          className="flex flex-1 items-center justify-center"
+        >
           <ErrorState
-            title="Couldn’t load this chat"
+            title={t("Couldn’t load this chat")}
             onRetry={() => void chat.reload()}
           />
         </div>
@@ -209,10 +284,10 @@ export function ChatPane({ id }: { id: string }) {
           <div
             ref={listRef}
             role="log"
-            aria-label="Messages"
+            aria-label={t("Messages")}
             aria-live="polite"
             className={clsx(
-              "flex min-h-0 flex-1 flex-col overflow-y-auto pr-2",
+              "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2",
               conversation.request_sent && "justify-end",
             )}
           >
@@ -223,7 +298,7 @@ export function ChatPane({ id }: { id: string }) {
                   onClick={() => void chat.loadEarlier()}
                   className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
                 >
-                  Show earlier messages
+                  {t("Show Earlier Messages")}
                 </button>
               </div>
             ) : null}
@@ -234,15 +309,21 @@ export function ChatPane({ id }: { id: string }) {
                 !previous ||
                 dayKey(new Date(previous.message.created_at)) !== day;
               return (
-                <div key={entry.message.id} className="flex flex-col">
+                <div
+                  key={entry.message.id}
+                  id={`message-${entry.message.id}`}
+                  className="flex flex-col"
+                >
                   {divider ? (
                     <DateDivider label={dayLabel(entry.message.created_at)} />
                   ) : null}
                   <ChatBubble
                     entry={entry}
                     replyTo={replyOf(entry)}
+                    onJumpTo={jumpTo}
                     reaction={chat.reactions[entry.message.id]}
                     onActions={(e, anchor) => setActions({ entry: e, anchor })}
+                    onReply={locked ? undefined : (e) => setReplyTarget(e)}
                     onRetry={(key) => afterSend(chat.retry(key))}
                   />
                 </div>
@@ -260,7 +341,7 @@ export function ChatPane({ id }: { id: string }) {
                   data-testid="waiting-pill"
                   className="rounded-pill bg-raised px-3 py-1 text-micro text-text-2"
                 >
-                  Waiting for them to accept
+                  {t("Waiting for them to accept")}
                 </span>
               </div>
             ) : null}
@@ -280,6 +361,14 @@ export function ChatPane({ id }: { id: string }) {
               })
             }
           />
+        ) : restrictedUntil ? (
+          <div className="flex flex-col gap-3 px-4 pb-3">
+            <MessagingRestrictedBanner
+              until={restrictedUntil}
+              onAskForReview={() => void askForReview()}
+            />
+            <RestrictedComposer />
+          </div>
         ) : (
           <Composer
             key={id}
@@ -290,16 +379,17 @@ export function ChatPane({ id }: { id: string }) {
                     name: replyTarget.mine
                       ? "yourself"
                       : (replyTarget.message.sender?.display_name ?? title),
-                    preview: replyTarget.message.body ?? "",
+                    preview:
+                      replyTarget.message.body ??
+                      (replyTarget.message.kind === "image" ? "Photo" : ""),
                   }
                 : null
             }
             onCancelReply={() => setReplyTarget(null)}
-            onPhoto={() =>
-              toast("Photos in chats are coming in a later update.")
-            }
-            onSend={(text) => {
-              afterSend(chat.send(text, replyTarget?.message.id));
+            onTyping={chat.notifyTyping}
+            onPhotoRejected={(reason) => toast(reason, "error")}
+            onSend={(text, photos) => {
+              afterSend(chat.send(text, replyTarget?.message.id, photos));
               setReplyTarget(null);
             }}
           />
@@ -315,18 +405,19 @@ export function ChatPane({ id }: { id: string }) {
       data-conversation={id}
     >
       <section
-        aria-label="Conversation"
+        aria-label={t("Conversation")}
         className={clsx(
-          "flex min-w-0 flex-1 flex-col pt-2 md:pt-6",
-          infoOpen && "hidden min-[1264px]:flex",
+          "flex min-w-0 flex-1 flex-col pt-2",
+          MESSAGES_FRAME.paneTop,
+          infoOpen && "hidden xl:flex",
         )}
       >
         {body}
       </section>
       {infoOpen ? (
         <aside
-          aria-label="Group"
-          className="flex min-w-0 flex-1 flex-col border-border min-[1264px]:w-[360px] min-[1264px]:flex-none min-[1264px]:border-l"
+          aria-label={t("Group")}
+          className="flex min-w-0 flex-1 flex-col border-border xl:w-[360px] xl:flex-none xl:border-s"
         >
           <GroupInfoPanel
             conversation={conversation}

@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { clockFrom, clockParts } from "./calendar-days";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const MINUTES = [0, 15, 30, 45];
@@ -55,6 +56,7 @@ function TimeBody({
   onCancel: () => void;
   onApply: (hhmm: string) => void;
 }) {
+  const t = useT();
   const parts = clockParts(initial);
   const [hour, setHour] = useState(parts.hour12);
   const [minute, setMinute] = useState(
@@ -68,19 +70,19 @@ function TimeBody({
       className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
     >
       <p className="mb-2 text-center text-body font-semibold text-text">
-        Start Time
+        {t("Start Time")}
       </p>
       <div className="flex justify-center gap-2">
         <div
           role="listbox"
-          aria-label="Hour"
+          aria-label={t("Hour")}
           className="flex h-[200px] flex-col gap-1 overflow-y-auto"
         >
           {HOURS.map((h) => (
             <Option
               key={h}
               label={pad(h)}
-              ariaLabel={`${h} o’clock`}
+              ariaLabel={t("{h} o’clock", { h: h })}
               selected={h === hour}
               onClick={() => setHour(h)}
             />
@@ -88,14 +90,14 @@ function TimeBody({
         </div>
         <div
           role="listbox"
-          aria-label="Minute"
+          aria-label={t("Minute")}
           className="flex h-[200px] flex-col gap-1"
         >
           {MINUTES.map((m) => (
             <Option
               key={m}
               label={pad(m)}
-              ariaLabel={`${m} minutes`}
+              ariaLabel={t("{m} minutes", { m: m })}
               selected={m === minute}
               onClick={() => setMinute(m)}
             />
@@ -103,18 +105,18 @@ function TimeBody({
         </div>
         <div
           role="listbox"
-          aria-label="AM or PM"
+          aria-label={t("AM or PM")}
           className="flex h-[200px] flex-col gap-1"
         >
           <Option
-            label="AM"
-            ariaLabel="AM"
+            label={t("AM")}
+            ariaLabel={t("AM")}
             selected={!pm}
             onClick={() => setPm(false)}
           />
           <Option
-            label="PM"
-            ariaLabel="PM"
+            label={t("PM")}
+            ariaLabel={t("PM")}
             selected={pm}
             onClick={() => setPm(true)}
           />
@@ -126,14 +128,14 @@ function TimeBody({
           onClick={onCancel}
           className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Cancel
+          {t("Cancel")}
         </button>
         <button
           type="button"
           onClick={() => onApply(clockFrom(hour, minute, pm))}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
-          Done
+          {t("Done")}
         </button>
       </div>
     </div>
@@ -151,8 +153,14 @@ export function AdsTimeDialog({
   value: string;
   onApply: (hhmm: string) => void;
 }) {
+  const t = useT();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start Time" centered>
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("Start Time")}
+      centered
+    >
       {open ? (
         <TimeBody
           initial={value}

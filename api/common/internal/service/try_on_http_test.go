@@ -198,7 +198,9 @@ func TestReferenceDataServesCountriesRatesAndTheProvidersBanks(t *testing.T) {
 		if st != 200 || page["available"] != false || len(glueItems(t, page)) != 0 || page["country"] == "" {
 			t.Fatalf("%s: %d %v", named, st, page)
 		}
-		if st, body := g.call(t, ada, "POST", "/designer/payout-account", submit); st != 422 || glueErrCode(body) != "payout_country_unavailable" {
+		// Ghana and Britain are Stripe Connect countries (R39), so the bank form sends them to Stripe.
+		want := "payout_route_stripe"
+		if st, body := g.call(t, ada, "POST", "/designer/payout-account", submit); st != 422 || glueErrCode(body) != want {
 			t.Fatalf("submit in %s: %d %v", named, st, body)
 		}
 	}

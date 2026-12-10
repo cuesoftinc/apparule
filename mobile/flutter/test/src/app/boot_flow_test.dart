@@ -58,7 +58,7 @@ void main() {
         tester,
         reducedMotion: true,
         persistenceService: persistence,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
 
       expect(find.byType(HomeScreen), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
         tester,
         reducedMotion: true,
         persistenceService: persistence,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
       expect(find.byType(SignInScreen), findsOneWidget);
 
@@ -90,7 +90,7 @@ void main() {
         tester,
         reducedMotion: true,
         persistenceService: persistence,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
 
       expect(find.byType(HomeScreen), findsOneWidget);
@@ -107,7 +107,7 @@ void main() {
         tester,
         reducedMotion: true,
         persistenceService: persistence,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
       );
       expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -195,7 +195,7 @@ void main() {
       await pumpBootedApp(
         tester,
         authRepository: gate,
-        preferences: <String, Object>{'first_action_seen': true},
+        preferences: <String, Object>{},
         settle: false,
       );
 
@@ -237,6 +237,14 @@ class _PendingRestoreAuthRepository implements AuthRepository {
   @override
   Future<AuthSession> verifyEmailCode(String email, String code) async =>
       AuthRepositoryFake.seedSession;
+
+  @override
+  Future<EmailCodeSent> requestPhoneCode(String phone) =>
+      requestEmailCode(phone);
+
+  @override
+  Future<AuthSession> verifyPhoneCode(String phone, String code) =>
+      verifyEmailCode(phone, code);
 
   @override
   Future<void> signOut() async {}

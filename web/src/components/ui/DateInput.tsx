@@ -23,6 +23,8 @@ import {
   startOfWeek,
 } from "date-fns";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface DateInputProps {
   value: Date | null;
@@ -44,10 +46,10 @@ export function DateInput({
   onChange,
   minDate,
   softMinDate,
-  softWarning = "That's earlier than the designer's stated turnaround",
+  softWarning = N_("That's earlier than the designer's stated turnaround"),
   error,
   disabled,
-  placeholder = "Pick a date",
+  placeholder = N_("Pick a date"),
   className,
   ...rest
 }: DateInputProps) {
@@ -134,6 +136,7 @@ export function DatePickerPopover({
   minDate?: Date;
   onSelect: (date: Date) => void;
 }) {
+  const t = useT();
   const [month, setMonth] = useState(() => startOfMonth(value ?? new Date()));
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }),
@@ -146,7 +149,7 @@ export function DatePickerPopover({
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
-          aria-label="Previous month"
+          aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
           className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
         >
@@ -157,7 +160,7 @@ export function DatePickerPopover({
         </span>
         <button
           type="button"
-          aria-label="Next month"
+          aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
           className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
         >

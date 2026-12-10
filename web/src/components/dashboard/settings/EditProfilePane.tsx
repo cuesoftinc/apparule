@@ -2,6 +2,7 @@
 
 // Edit Profile (B7, C9): name, username and, for designers, the bio. The
 // username can change once in 30 days; the bio is designer-scoped.
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
@@ -15,13 +16,17 @@ import {
   lineInputClass,
   PaneError,
   PaneHeader,
+  PANE_FORM,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const BIO_MAX = 300;
 
 export function EditProfilePane() {
+  const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -57,7 +62,7 @@ export function EditProfilePane() {
       setName(null);
       setUsername(null);
       setBio(null);
-      showToast({ kind: "success", message: "Profile saved" });
+      showToast({ kind: "success", message: N_("Profile saved") });
     } catch (e) {
       setProblem(
         e instanceof ApiError && e.code === "name_taken"
@@ -75,25 +80,31 @@ export function EditProfilePane() {
 
   return (
     <section
-      aria-label="Edit Profile"
+      aria-label={t("Edit Profile")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="profile-pane"
     >
       <PaneHeader
-        title="Edit Profile"
+        title={t("Edit Profile")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={4} />
+        <FormSkeleton
+          avatar
+          fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
+        />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load your profile"
+          title={t("Couldn't load your profile")}
           onRetry={() => void reload()}
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (dirty && valid && !saving) void save();
@@ -106,7 +117,7 @@ export function EditProfilePane() {
               name={account.display_name}
             />
           </div>
-          <LineField label="Name">
+          <LineField label={t("Name")}>
             {({ id }) => (
               <input
                 id={id}
@@ -119,7 +130,7 @@ export function EditProfilePane() {
             )}
           </LineField>
           <LineField
-            label="Username"
+            label={t("Username")}
             helper={profileAddress(shownUsername)}
             error={problem?.includes("username") ? problem : undefined}
           >
@@ -143,7 +154,7 @@ export function EditProfilePane() {
             )}
           </LineField>
           {designer ? (
-            <LineField label="Bio">
+            <LineField label={t("Bio")}>
               {({ id }) => (
                 <textarea
                   id={id}
@@ -168,7 +179,7 @@ export function EditProfilePane() {
             loading={saving}
             className="w-full"
           >
-            Save Changes
+            {t("Save Changes")}
           </Button>
         </form>
       )}

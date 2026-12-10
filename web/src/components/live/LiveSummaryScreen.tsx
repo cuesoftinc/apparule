@@ -18,6 +18,9 @@ import { formatCount } from "@/lib/format";
 import type { LiveStream, LiveSummary } from "@/models/entities/live";
 import { liveDuration } from "./live-format";
 import { LiveColumn } from "./live-parts";
+import { HighlightsPanel } from "./LiveScale";
+import { N_ } from "@/i18n/marker";
+import { useT } from "@/i18n/I18nProvider";
 
 const HOME = "/dashboard";
 
@@ -33,7 +36,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 const REPLAY_LINE: Record<LiveSummary["replay"]["state"], string> = {
-  none: "No recording for this live",
+  none: N_("No recording for this live"),
   processing: "Processing the video",
   ready: "Ready to post",
   published: "Posted to your Reels",
@@ -75,13 +78,14 @@ function Loaded({
   postFailed: boolean;
   onPost: () => void;
 }) {
+  const t = useT();
   const cut = summary.status === "cut";
   const busy = summary.replay.state === "processing";
   return (
     <>
       {cut ? (
         <p role="alert" className="mt-4 text-body text-error">
-          Your live was stopped because it broke our rules.
+          {t("Your live was stopped because it broke our rules.")}
         </p>
       ) : null}
       {stream ? (
@@ -96,19 +100,29 @@ function Loaded({
               {stream.host.display_name}
             </p>
             <p className="truncate text-caption text-text-2">
-              {stream.title} · {formatCount(summary.unique_viewers)} viewers
+              {stream.title} · {formatCount(summary.unique_viewers)}{" "}
+              {t("viewers")}
             </p>
           </div>
         </div>
       ) : null}
       <dl className="mt-8 grid grid-cols-3 gap-y-8" data-testid="summary-stats">
-        <Stat label="Viewers" value={formatCount(summary.unique_viewers)} />
-        <Stat label="Peak Watching" value={formatCount(summary.peak_viewers)} />
-        <Stat label="Time Live" value={liveDuration(summary.duration_s)} />
-        <Stat label="Comments" value={formatCount(summary.comment_count)} />
-        <Stat label="Hearts" value={formatCount(summary.heart_count)} />
         <Stat
-          label="New Followers"
+          label={t("Viewers")}
+          value={formatCount(summary.unique_viewers)}
+        />
+        <Stat
+          label={t("Peak Watching")}
+          value={formatCount(summary.peak_viewers)}
+        />
+        <Stat label={t("Time Live")} value={liveDuration(summary.duration_s)} />
+        <Stat
+          label={t("Comments")}
+          value={formatCount(summary.comment_count)}
+        />
+        <Stat label={t("Hearts")} value={formatCount(summary.heart_count)} />
+        <Stat
+          label={t("New Followers")}
           value={formatCount(summary.new_followers)}
         />
       </dl>
@@ -129,17 +143,17 @@ function Loaded({
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-display text-body font-bold text-text">
-            Your Replay
+            {t("Your Replay")}
           </p>
           <p className="text-caption text-text-2">
             {postFailed
-              ? "Couldn't post the replay"
+              ? t("Couldn't post the replay")
               : REPLAY_LINE[summary.replay.state]}
           </p>
           {busy ? (
             <div
               role="progressbar"
-              aria-label="Processing the video"
+              aria-label={t("Processing the video")}
               className="mt-2 h-1 overflow-hidden rounded-pill bg-raised"
             >
               <div className="h-full w-1/4 animate-pulse rounded-pill bg-accent motion-reduce:animate-none" />
@@ -150,12 +164,15 @@ function Loaded({
           <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
         ) : null}
       </div>
+      <div className="mt-8">
+        {stream ? <HighlightsPanel id={stream.id} /> : null}
+      </div>
       <div className="mt-10 flex flex-col gap-3">
         {!cut &&
         summary.replay.state !== "published" &&
         summary.replay.state !== "none" ? (
           <Button loading={posting} onClick={onPost}>
-            {postFailed ? "Try Again" : "Post as Reel"}
+            {postFailed ? t("Try Again") : t("Post as Reel")}
           </Button>
         ) : null}
         <Link
@@ -164,7 +181,7 @@ function Loaded({
             "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
           )}
         >
-          Discard
+          {t("Discard")}
         </Link>
       </div>
     </>
@@ -172,20 +189,25 @@ function Loaded({
 }
 
 export function LiveSummaryScreen({ id }: { id: string }) {
+  const t = useT();
   const { state, reload, post, posting, postFailed } = useLiveSummary(id);
   const { showToast } = useToasts();
   return (
     <LiveColumn testId="live-summary" state={state.status}>
-      <AdsHeader title="Live Ended" backHref={HOME} backLabel="Back to Home" />
+      <AdsHeader
+        title={t("Live Ended")}
+        backHref={HOME}
+        backLabel={t("Back to Home")}
+      />
       {state.status === "loading" ? (
         <>
           <SummarySkeleton />
           <div className="mt-10 flex flex-col gap-3">
             <Button kind="tonal" disabled>
-              Post as Reel
+              {t("Post as Reel")}
             </Button>
             <Button kind="tonal" disabled>
-              Discard
+              {t("Discard")}
             </Button>
           </div>
         </>
@@ -195,9 +217,9 @@ export function LiveSummaryScreen({ id }: { id: string }) {
           bodyClassName="max-w-[280px]"
           kind={state.status === "error" && state.offline ? "offline" : "error"}
           className="my-auto"
-          title="Couldn't load your summary"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
+          title={t("Couldn't load your summary")}
+          body={t("Check your connection and try again.")}
+          actionLabel={t("Try Again")}
           onAction={reload}
         />
       ) : null}
@@ -211,7 +233,10 @@ export function LiveSummaryScreen({ id }: { id: string }) {
             void post().then(
               (ok) =>
                 ok &&
-                showToast({ kind: "success", message: "Posting your replay" }),
+                showToast({
+                  kind: "success",
+                  message: N_("Posting your replay"),
+                }),
             )
           }
         />

@@ -10,9 +10,11 @@ import {
   type HeightText,
   type UnitSystem,
 } from "@/lib/height";
+import { weightRangeText } from "@/lib/weight";
+import { useT } from "@/i18n/I18nProvider";
 
 const UNDERLINE =
-  "peer h-12 w-full bg-transparent pr-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
+  "peer h-12 w-full bg-transparent pe-10 text-body-lg text-text outline-none placeholder:text-text-2 focus-visible:outline-none";
 
 /** The underline under a field: hairline, accent on focus, error when invalid. */
 function underlineClass(invalid: boolean) {
@@ -72,7 +74,7 @@ export function UnderlineField({
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-body text-text-2"
+          className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 text-body text-text-2"
         >
           {unit}
         </span>
@@ -89,8 +91,9 @@ export function UnitSwitch({
   system: UnitSystem;
   onChange: (system: UnitSystem) => void;
 }) {
+  const t = useT();
   return (
-    <div role="group" aria-label="Height unit" className="flex gap-1">
+    <div role="group" aria-label={t("Height unit")} className="flex gap-1">
       {(
         [
           ["imperial", "ft in"],
@@ -130,19 +133,22 @@ export function HeightField({
   invalid: boolean;
   testId?: string;
 }) {
+  const t = useT();
   const hintId = useId();
   return (
     <div className="flex flex-col gap-1" data-testid={testId}>
-      <span className="text-caption font-semibold text-text">Height</span>
+      <span className="text-caption font-semibold text-text">
+        {t("Height")}
+      </span>
       <div
         role="group"
-        aria-label="Height"
+        aria-label={t("Height")}
         aria-describedby={hintId}
         className="flex gap-4"
       >
         {system === "metric" ? (
           <UnderlineField
-            label="Height in centimetres"
+            label={t("Height in centimetres")}
             hideLabel
             unit="cm"
             value={text.cm}
@@ -153,7 +159,7 @@ export function HeightField({
         ) : (
           <>
             <UnderlineField
-              label="Feet"
+              label={t("Feet")}
               hideLabel
               unit="ft"
               value={text.ft}
@@ -163,7 +169,7 @@ export function HeightField({
               testId={`${testId}-ft`}
             />
             <UnderlineField
-              label="Inches"
+              label={t("Inches")}
               hideLabel
               unit="in"
               value={text.inches}
@@ -181,6 +187,57 @@ export function HeightField({
         className={clsx("text-caption", invalid ? "text-error" : "text-text-2")}
       >
         {heightRangeText(system)}
+      </p>
+    </div>
+  );
+}
+
+/** R38: the optional weight beside the height; blank is valid. */
+export function WeightField({
+  system,
+  text,
+  onTextChange,
+  invalid,
+  testId = "weight-field",
+  forClient = false,
+}: {
+  /** A designer entering a client's weight: "their", not "your". */
+  forClient?: boolean;
+  system: UnitSystem;
+  text: string;
+  onTextChange: (next: string) => void;
+  /** Typed but outside the range: the line turns to the error tone. */
+  invalid: boolean;
+  testId?: string;
+}) {
+  const t = useT();
+  const hintId = useId();
+  return (
+    <div className="flex flex-col gap-1" data-testid={testId}>
+      <span className="text-caption font-semibold text-text">
+        {t("Weight (Optional)")}
+      </span>
+      <UnderlineField
+        label={t("Weight")}
+        hideLabel
+        unit={system === "metric" ? "kg" : "lb"}
+        value={text}
+        invalid={invalid}
+        onChange={onTextChange}
+        testId={`${testId}-input`}
+      />
+      <p
+        id={hintId}
+        role={invalid ? "alert" : undefined}
+        className={clsx("text-caption", invalid ? "text-error" : "text-text-2")}
+      >
+        {invalid
+          ? t("Enter a weight from {range}.", {
+              range: weightRangeText(system),
+            })
+          : forClient
+            ? t("Optional. Adds accuracy to their girth measures.")
+            : t("Optional. Adds accuracy to your girth measures.")}
       </p>
     </div>
   );

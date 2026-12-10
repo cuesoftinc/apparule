@@ -35,6 +35,8 @@ import type {
 import { readClip } from "@/lib/clip";
 import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -118,6 +120,7 @@ export function CameraScreen({
   lookTagged: boolean;
   onTagLook: () => void;
 }) {
+  const t = useT();
   const limit = LIMITS[kind];
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -285,9 +288,13 @@ export function CameraScreen({
     limitNote ??
     (kind === "story"
       ? videoAvailable
-        ? `Tap for photo, hold for video · up to ${limit.maxSeconds} s`
-        : "Tap for photo"
-      : `Hold to record · up to ${limit.maxSeconds} s`);
+        ? tNow("Tap for photo, hold for video · up to {maxSeconds} s", {
+            maxSeconds: limit.maxSeconds,
+          })
+        : tNow("Tap for photo")
+      : tNow("Hold to record · up to {maxSeconds} s", {
+          maxSeconds: limit.maxSeconds,
+        }));
 
   const photoShutter = kind === "story";
 
@@ -307,7 +314,7 @@ export function CameraScreen({
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
           <RadixDialog.Title className="sr-only">
-            {kind === "story" ? "Story Creator" : "Reel Creator"}
+            {kind === "story" ? t("Story Creator") : t("Reel Creator")}
           </RadixDialog.Title>
           <div
             className={clsx(
@@ -335,9 +342,9 @@ export function CameraScreen({
 
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t("Close")}
               onClick={onClose}
-              className="absolute left-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
+              className="absolute start-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
             >
               <X
                 size={22}
@@ -349,7 +356,7 @@ export function CameraScreen({
 
             <div
               data-testid="creator-timer"
-              className="absolute left-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
+              className="absolute start-1/2 top-[53px] z-20 flex h-6 -translate-x-1/2 items-center gap-1.5 rounded-pill border border-on-media-soft/30 bg-media-pill px-2.5 text-micro font-semibold text-on-media tnum"
             >
               <span
                 aria-hidden
@@ -363,30 +370,30 @@ export function CameraScreen({
               </span>
             </div>
 
-            <div className="absolute left-3 top-[88px] z-20 flex flex-col gap-0.5">
+            <div className="absolute start-3 top-[88px] z-20 flex flex-col gap-0.5">
               <Tool
                 icon={Zap}
-                label="Flash"
+                label={t("Flash")}
                 disabled={!ready || !torchSupported}
                 pressed={torchOn}
                 onClick={() => void toggleTorch()}
               />
               <Tool
                 icon={Timer}
-                label="Timer"
+                label={t("Timer")}
                 disabled={!ready || recording}
                 pressed={selfTimer}
                 onClick={() => setSelfTimer((on) => !on)}
               />
               {kind === "story" ? (
-                <Tool icon={Sparkles} label="Effects" disabled />
+                <Tool icon={Sparkles} label={t("Effects")} disabled />
               ) : (
                 <>
-                  <Tool icon={Sparkles} label="Effects" disabled />
+                  <Tool icon={Sparkles} label={t("Effects")} disabled />
                   {designer ? (
                     <Tool
                       icon={Shirt}
-                      label="Tag a look"
+                      label={t("Tag a look")}
                       disabled={!ready || recording}
                       pressed={lookTagged}
                       onClick={onTagLook}
@@ -405,7 +412,7 @@ export function CameraScreen({
                   aria-hidden
                   className="size-10 animate-spin rounded-pill border-[2.5px] border-on-media border-t-transparent motion-reduce:animate-none"
                 />
-                <span>Starting the camera</span>
+                <span>{t("Starting the camera")}</span>
               </div>
             ) : null}
 
@@ -428,7 +435,7 @@ export function CameraScreen({
               </p>
               <div
                 role="group"
-                aria-label="Capture mode"
+                aria-label={t("Capture mode")}
                 className="flex h-9 items-center gap-1 rounded-pill bg-media-pill px-1"
               >
                 {(reelAvailable
@@ -443,14 +450,14 @@ export function CameraScreen({
                       if (mode !== kind) onKind(mode);
                     }}
                   >
-                    {mode === "story" ? "Story" : "Reel"}
+                    {mode === "story" ? t("Story") : t("Reel")}
                   </ModeChip>
                 ))}
               </div>
               <div className="flex w-full items-center justify-between px-6">
                 <button
                   type="button"
-                  aria-label="Gallery"
+                  aria-label={t("Gallery")}
                   disabled={!ready || recording}
                   onClick={() => fileInput.current?.click()}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
@@ -464,7 +471,9 @@ export function CameraScreen({
                 </button>
                 <button
                   type="button"
-                  aria-label={photoShutter ? "Take photo" : "Hold to record"}
+                  aria-label={
+                    photoShutter ? t("Take photo") : t("Hold to record")
+                  }
                   aria-pressed={recording}
                   disabled={!ready && !starting}
                   data-testid="creator-shutter"
@@ -494,7 +503,7 @@ export function CameraScreen({
                 </button>
                 <button
                   type="button"
-                  aria-label="Flip camera"
+                  aria-label={t("Flip camera")}
                   disabled={!ready || recording}
                   onClick={flip}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"

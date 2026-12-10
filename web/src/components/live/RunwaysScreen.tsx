@@ -2,31 +2,42 @@
 
 // Runways (LV1, pages.md D-7 `/app/live`): the chips, Live Now, Upcoming and
 // Replays as tiles, then the Fashion Weeks. Loading, empty and error replace
-// the page below the header.
+// the page below the header. From 744 it is a desktop page on the scaffold:
+// the title at the content edge, the tiles a grid across the column and the
+// fashion weeks side by side; states centre in the space left. Under 744
+// the phone layout is kept as drawn.
 import { Radio } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { ChoiceChip } from "@/components/ads/ChoiceChip";
 import { CapabilityState } from "@/components/ui/CapabilityState";
-import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
 import {
+  AppPage,
+  PageBody,
+  PageToolbar,
+} from "@/components/dashboard/page-scaffold";
+import {
   FashionWeekCard,
-  LiveColumn,
+  FashionWeekCardSkeleton,
   LiveTile,
   SectionHead,
+  SectionHeadSkeleton,
   TileGrid,
+  TileGridSkeleton,
 } from "./live-parts";
+import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "live", label: "Live Now" },
-  { key: "upcoming", label: "Upcoming" },
-  { key: "replays", label: "Replays" },
+  { key: "all", label: N_("All") },
+  { key: "live", label: N_("Live Now") },
+  { key: "upcoming", label: N_("Upcoming") },
+  { key: "replays", label: N_("Replays") },
 ];
 
 // Live Now and Upcoming tiles open the live viewer, which needs the live
@@ -34,9 +45,9 @@ const FILTERS: { key: Filter; label: string }[] = [
 const NEEDS_LIVE: Filter[] = ["live", "upcoming"];
 
 const NONE: Record<Exclude<Filter, "all">, string> = {
-  live: "Nobody is live right now",
-  upcoming: "No upcoming runways yet",
-  replays: "No replays yet",
+  live: N_("Nobody is live right now"),
+  upcoming: N_("No upcoming runways yet"),
+  replays: N_("No replays yet"),
 };
 
 function Chips({
@@ -50,11 +61,12 @@ function Chips({
   disabled?: boolean;
   liveOn?: boolean;
 }) {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Filter runways"
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none]"
+      aria-label={t("Filter runways")}
+      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
         <ChoiceChip
@@ -71,16 +83,31 @@ function Chips({
   );
 }
 
+/** The page body, loaded or loading: the first section head sits on the toolbar from 744. */
+const BODY =
+  "px-4 pb-10 md:px-0 md:pb-0 md:[&>section:first-of-type>div:first-child]:mt-0 md:[&>[data-testid=runways-skeleton]>div:first-child]:mt-0";
+
+/** The Fashion Weeks row: a phone shows the next week; wider screens a row of them. */
+const WEEKS_ROW = "mt-3 grid gap-4 md:mt-4 md:grid-cols-2 lg:grid-cols-3";
+
+const weekSlot = (i: number) =>
+  i === 0 ? undefined : i === 1 ? "max-md:hidden" : "max-lg:hidden";
+
 function RunwaysSkeleton() {
+  // The loaded page's own parts as skeletons: a section head, the tile grid,
+  // a section head, the week row.
   return (
-    <div aria-hidden data-testid="runways-skeleton" className="mt-6">
-      <SkeletonBlock className="h-2.5 w-[68px] rounded-pill" />
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <Skeleton kind="media" className="h-[260px] rounded-2xl" />
-        <Skeleton kind="media" className="h-[260px] rounded-2xl" />
-      </div>
-      <SkeletonBlock className="mt-6 h-2.5 w-[86px] rounded-pill" />
-      <Skeleton kind="media" className="mt-4 h-[140px] rounded-2xl" />
+    <div aria-hidden data-testid="runways-skeleton">
+      <SectionHeadSkeleton />
+      <TileGridSkeleton />
+      <SectionHeadSkeleton />
+      <ul className={WEEKS_ROW}>
+        {[0, 1, 2].map((i) => (
+          <li key={i} className={weekSlot(i)}>
+            <FashionWeekCardSkeleton />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -96,6 +123,7 @@ function Loaded({
   onFilter: (next: Filter) => void;
   liveOn: boolean;
 }) {
+  const t = useT();
   const { now, upcoming, replays } = data.home;
   const all = filter === "all";
   const sections: {
@@ -106,7 +134,7 @@ function Loaded({
   }[] = [
     {
       key: "live",
-      title: "Live Now",
+      title: N_("Live Now"),
       count: now.length,
       tiles: now.map((s) => (
         <div role="listitem" key={s.id}>
@@ -116,7 +144,7 @@ function Loaded({
     },
     {
       key: "upcoming",
-      title: "Upcoming",
+      title: N_("Upcoming"),
       count: upcoming.length,
       tiles: upcoming.map((s) => (
         <div role="listitem" key={s.id}>
@@ -126,7 +154,7 @@ function Loaded({
     },
     {
       key: "replays",
-      title: "Replays",
+      title: N_("Replays"),
       count: replays.length,
       tiles: replays.map((r) => (
         <div role="listitem" key={r.id}>
@@ -137,43 +165,52 @@ function Loaded({
   ];
   return (
     <>
-      <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
-      {!liveOn && filter !== "replays" ? (
-        <CapabilityState name="live" className="py-8" />
-      ) : null}
-      {sections
-        .filter((s) => liveOn || !NEEDS_LIVE.includes(s.key))
-        .filter((s) => (all ? s.count > 0 : filter === s.key))
-        .map((s) => (
-          <section key={s.key} aria-label={s.title}>
+      <PageToolbar label={t("Runways filters")} className="max-md:px-4">
+        <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
+      </PageToolbar>
+      <PageBody className={BODY}>
+        {!liveOn && filter !== "replays" ? (
+          <CapabilityState name="live" className="py-8" />
+        ) : null}
+        {sections
+          .filter((s) => liveOn || !NEEDS_LIVE.includes(s.key))
+          .filter((s) => (all ? s.count > 0 : filter === s.key))
+          .map((s) => (
+            <section key={s.key} aria-label={s.title}>
+              <SectionHead
+                title={s.title}
+                actionLabel={all ? t("See All") : undefined}
+                onAction={all ? () => onFilter(s.key) : undefined}
+              />
+              {s.count > 0 ? (
+                <TileGrid label={s.title}>{s.tiles}</TileGrid>
+              ) : (
+                <p className="px-1 py-8 text-center text-body text-text-2">
+                  {NONE[s.key]}
+                </p>
+              )}
+            </section>
+          ))}
+        {all && data.weeks.length > 0 ? (
+          <section aria-label={t("Fashion Weeks")}>
             <SectionHead
-              title={s.title}
-              actionLabel={all ? "See All" : undefined}
-              onAction={all ? () => onFilter(s.key) : undefined}
+              title={t("Fashion Weeks")}
+              actionLabel={t("See All")}
+              href="/dashboard/fashion-weeks"
             />
-            {s.count > 0 ? (
-              <TileGrid label={s.title}>{s.tiles}</TileGrid>
-            ) : (
-              <p className="px-1 py-8 text-center text-body text-text-2">
-                {NONE[s.key]}
-              </p>
-            )}
+            <ul className={WEEKS_ROW}>
+              {data.weeks.slice(0, 3).map((week, i) => (
+                <li key={week.id} className={weekSlot(i)}>
+                  <FashionWeekCard
+                    week={week}
+                    href={`/dashboard/fashion-weeks/${week.slug}`}
+                  />
+                </li>
+              ))}
+            </ul>
           </section>
-        ))}
-      {all && data.weeks.length > 0 ? (
-        <section aria-label="Fashion Weeks">
-          <SectionHead
-            title="Fashion Weeks"
-            actionLabel="See All"
-            href="/dashboard/fashion-weeks"
-          />
-          <FashionWeekCard
-            className="mt-3"
-            week={data.weeks[0]}
-            href={`/dashboard/fashion-weeks/${data.weeks[0].slug}`}
-          />
-        </section>
-      ) : null}
+        ) : null}
+      </PageBody>
     </>
   );
 }
@@ -182,6 +219,7 @@ const initialFilter = (show: string | undefined): Filter =>
   show === "live" || show === "upcoming" || show === "replays" ? show : "all";
 
 export function RunwaysScreen({ initial }: { initial?: string }) {
+  const t = useT();
   const { state, reload } = useRunways();
   const liveOn = useCapability("live");
   const [picked, setFilter] = useState<Filter>(initialFilter(initial));
@@ -197,50 +235,71 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
     state.data.weeks.length === 0;
 
   return (
-    <LiveColumn testId="runways" state={noRunways ? "empty" : state.status}>
-      <AdsHeader
-        title="Runways"
-        backHref="/dashboard/explore"
-        backLabel="Back to Explore"
-      />
-      {state.status === "loading" ? (
-        <>
-          <Chips filter="all" onChange={() => undefined} disabled />
-          <RunwaysSkeleton />
-        </>
-      ) : null}
-      {state.status === "error" ? (
-        <AdsStateMessage
-          bodyClassName="max-w-[280px]"
-          kind={state.offline ? "offline" : "error"}
-          className="my-auto"
-          title="Couldn't load runways"
-          body="Check your connection and try again."
-          actionLabel="Try Again"
-          onAction={reload}
+    <AppPage
+      className={
+        state.status === "error" || noRunways ? LIVE_PHONE_COLUMN : undefined
+      }
+    >
+      <div
+        data-testid="runways"
+        data-state={noRunways ? "empty" : state.status}
+        className="flex flex-1 flex-col"
+      >
+        <LivePageHeader
+          title={t("Runways")}
+          back={{ label: N_("Back to Explore"), href: "/dashboard/explore" }}
         />
-      ) : null}
-      {noRunways && !liveOn ? <CapabilityState name="live" /> : null}
-      {noRunways && liveOn ? (
-        <AdsStateMessage
-          bodyClassName="max-w-[280px]"
-          kind="empty"
-          icon={Radio}
-          className="my-auto"
-          title="No runways right now"
-          body="Live shows and events from designers you follow appear here."
-          actionLabel="Browse Fashion Weeks"
-          actionHref="/dashboard/fashion-weeks"
-        />
-      ) : null}
-      {state.status === "ready" && !noRunways ? (
-        <Loaded
-          data={state.data}
-          filter={filter}
-          onFilter={setFilter}
-          liveOn={liveOn}
-        />
-      ) : null}
-    </LiveColumn>
+        {state.status === "loading" ? (
+          <>
+            <PageToolbar label={t("Runways filters")} className="max-md:px-4">
+              <Chips filter="all" onChange={() => undefined} disabled />
+            </PageToolbar>
+            <PageBody className={BODY}>
+              <RunwaysSkeleton />
+            </PageBody>
+          </>
+        ) : null}
+        {state.status === "error" ? (
+          <LiveState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind={state.offline ? "offline" : "error"}
+              title={t("Couldn't load runways")}
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
+              onAction={reload}
+            />
+          </LiveState>
+        ) : null}
+        {noRunways && !liveOn ? (
+          <LiveState>
+            <CapabilityState name="live" className="py-0" />
+          </LiveState>
+        ) : null}
+        {noRunways && liveOn ? (
+          <LiveState>
+            <AdsStateMessage
+              bodyClassName="max-w-[280px]"
+              kind="empty"
+              icon={Radio}
+              title={t("No runways right now")}
+              body={t(
+                "Live shows and events from designers you follow appear here.",
+              )}
+              actionLabel={t("Browse Fashion Weeks")}
+              actionHref="/dashboard/fashion-weeks"
+            />
+          </LiveState>
+        ) : null}
+        {state.status === "ready" && !noRunways ? (
+          <Loaded
+            data={state.data}
+            filter={filter}
+            onFilter={setFilter}
+            liveOn={liveOn}
+          />
+        ) : null}
+      </div>
+    </AppPage>
   );
 }

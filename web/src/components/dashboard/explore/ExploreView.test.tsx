@@ -7,6 +7,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Post, UserSummary } from "@/models";
 import { DEFAULT_FILTERS } from "@/lib/discover-filters";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 
 const exploreMock = vi.fn();
 vi.mock("@/controllers/use-explore", () => ({
@@ -15,6 +16,13 @@ vi.mock("@/controllers/use-explore", () => ({
 const liveMock = vi.fn();
 vi.mock("@/controllers/use-live-board", () => ({
   useLiveBoard: () => liveMock(),
+}));
+const reelsMock = vi.fn();
+vi.mock("@/controllers/use-discover-reels", () => ({
+  useDiscoverReels: (...a: unknown[]) => reelsMock(...a),
+}));
+vi.mock("@/controllers/use-capabilities", () => ({
+  useCapability: () => true,
 }));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -160,6 +168,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   exploreMock.mockReturnValue(base);
   liveMock.mockReturnValue({ tiles, loading: false });
+  reelsMock.mockReturnValue({
+    reels: [],
+    loading: false,
+    error: false,
+    retry: vi.fn(),
+  });
 });
 
 describe("default", () => {
@@ -249,6 +263,42 @@ describe("states", () => {
     ).toBeInTheDocument();
   });
 
+  it("the loading grid is the loaded grid: its columns, tile shape and whole rows (R35)", () => {
+    exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
+    liveMock.mockReturnValue({ tiles: [], loading: true });
+    const loading = show();
+    const skeleton = screen.getByTestId("looks-loading");
+    const skeletonColumns = columnsOf(skeleton);
+    const skeletonTile = skeleton.querySelectorAll("li");
+    const skeletonAspect = aspectOf(skeletonTile[0]!);
+    const skeletonLive = screen
+      .getByRole("list", { name: "Runways and events" })
+      .querySelector("[data-kind=media]")!
+      .className.split(" ")
+      .filter((c) => /^(h|w)-\[/.test(c))
+      .sort();
+    loading.unmount();
+
+    exploreMock.mockReturnValue({ ...base });
+    liveMock.mockReturnValue({ tiles, loading: false });
+    show();
+    const grid = screen.getByTestId("looks-grid");
+    const liveTile = screen.getAllByTestId("live-tile")[0]!;
+    expect(skeletonColumns.length).toBeGreaterThan(0);
+    expect(skeletonColumns).toEqual(columnsOf(grid));
+    expect(skeletonAspect).toBe("aspect-[129.667/172]");
+    expect(aspectOf(grid.querySelector("li"))).toBe(skeletonAspect);
+    // whole rows at 3 columns and at 4
+    expect(skeletonTile.length % 12).toBe(0);
+    expect(skeletonLive.length).toBeGreaterThan(0);
+    expect(
+      liveTile.className
+        .split(" ")
+        .filter((c) => /^(h|w)-\[/.test(c))
+        .sort(),
+    ).toEqual(skeletonLive);
+  });
+
   it("offline error keeps the search field and offers Try Again", async () => {
     Object.defineProperty(window.navigator, "onLine", {
       value: false,
@@ -333,9 +383,10 @@ describe("search results", () => {
       screen.getByText("No designers match “zebra lace”."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "No looks match “zebra lace”. Try a style, a fabric or a city.",
-      ),
+      screen.getByRole("heading", { name: "No looks match “zebra lace”" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Try a style, a fabric or a city."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Clear search" }),
@@ -504,5 +555,77 @@ describe("Filters card", () => {
     });
     show();
     expect(screen.getByTestId("filters-dot")).toBeInTheDocument();
+  });
+});
+
+describe("search scopes", () => {
+  const searching = {
+    ...base,
+    query: "ankara",
+    submitted: "ankara",
+    designers: [designer],
+  };
+
+  it("swaps the category chips for Top, Looks, Designers, Reels and Live", () => {
+    exploreMock.mockReturnValue(searching);
+    show();
+    const chips = within(screen.getByTestId("scope-chips"))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(chips).toEqual(["Top", "Looks", "Designers", "Reels", "Live"]);
+    expect(screen.queryByRole("button", { name: "All" })).toBeNull();
+  });
+
+  it("Looks shows the looks alone and Designers the designers alone", async () => {
+    exploreMock.mockReturnValue(searching);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Looks" }));
+    expect(screen.queryByTestId("designer-results")).toBeNull();
+    expect(screen.getByTestId("looks-grid")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Designers" }));
+    expect(screen.getByTestId("designer-results")).toBeInTheDocument();
+    expect(screen.queryByTestId("looks-grid")).toBeNull();
+  });
+
+  it("Reels shows the matching reels as 3:4 tiles", async () => {
+    exploreMock.mockReturnValue(searching);
+    reelsMock.mockReturnValue({
+      reels: [
+        {
+          id: "r1",
+          caption: "Ankara midi gown",
+          designer: { display_name: "Amara Designs" },
+          playback: { poster_url: "/demo/outfit-w00.jpg" },
+          view_count: 1200,
+        },
+      ],
+      loading: false,
+      error: false,
+      retry: vi.fn(),
+    });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Reels" }));
+    expect(reelsMock).toHaveBeenLastCalledWith("ankara", true);
+    expect(
+      within(screen.getByTestId("reel-results")).getAllByRole("button"),
+    ).toHaveLength(1);
+  });
+
+  it("Reels with no match says so and offers Clear Search", async () => {
+    exploreMock.mockReturnValue(searching);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Reels" }));
+    expect(screen.getByText("No results found")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear Search" }));
+    expect(base.clearSearch).toHaveBeenCalled();
+  });
+
+  it("Live keeps only the streams matching the words", async () => {
+    exploreMock.mockReturnValue({ ...searching, submitted: "ankara" });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Live" }));
+    const list = screen.getByTestId("live-results");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Ankara Fittings Live")).toBeInTheDocument();
   });
 });

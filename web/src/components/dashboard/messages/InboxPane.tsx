@@ -10,6 +10,7 @@ import {
   Bell,
   CircleAlert,
   Mail,
+  MessagesSquare,
   Search,
   Send,
   SlidersHorizontal,
@@ -19,8 +20,11 @@ import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
+import { MESSAGES_FRAME } from "./messages-frame";
 import { RoundButton, UnreadDot } from "./parts";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface InboxPaneProps {
   folder: InboxFolder;
@@ -43,14 +47,21 @@ export interface InboxPaneProps {
 }
 
 export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
+  const t = useT();
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between px-5">
-      <span className="w-20" />
-      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text">
-        Messages
+    <header
+      data-messages-bar=""
+      className={clsx(
+        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-4",
+        MESSAGES_FRAME.bar,
+      )}
+    >
+      <span className="w-20 md:hidden" />
+      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
+        {t("Messages")}
       </h1>
-      <span className="flex w-20 justify-end">
-        <RoundButton label="New message" onClick={onCompose}>
+      <span className="flex w-20 justify-end md:w-auto md:-me-1.5">
+        <RoundButton label={t("New message")} onClick={onCompose}>
           <SquarePen size={20} aria-hidden />
         </RoundButton>
       </span>
@@ -58,13 +69,21 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
   );
 }
 
-function StateBlock({
+/**
+ * One state block (empty, error, no matches, the "Your messages" prompt).
+ * From 880 the inbox and the pane beside it can each show one, side by side
+ * in areas that share their top and bottom (MessagesHome): every block is the
+ * same height there and starts at its top, so the icons and titles of the
+ * two sit on one line whatever their copy or actions.
+ */
+export function StateBlock({
   icon,
   title,
   body,
   action,
   tone = "accent",
   role,
+  heading = "p",
 }: {
   icon: React.ReactNode;
   title: string;
@@ -72,13 +91,19 @@ function StateBlock({
   action?: React.ReactNode;
   tone?: "accent" | "error";
   role?: "alert";
+  heading?: "p" | "h2";
 }) {
+  const Title = heading;
   return (
     <div
       role={role}
-      className="flex flex-1 flex-col items-center justify-center px-4 pb-24"
+      data-messages-state=""
+      className="flex flex-1 flex-col items-center justify-center px-4"
     >
-      <div className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center">
+      <div
+        data-messages-block=""
+        className="flex w-full max-w-[361px] flex-col items-center gap-3 px-6 py-8 text-center min-[880px]:min-h-[320px] min-[880px]:justify-start"
+      >
         <span
           className={clsx(
             "grid size-16 place-items-center rounded-pill",
@@ -89,9 +114,9 @@ function StateBlock({
         >
           {icon}
         </span>
-        <p className="font-display text-[18px] font-medium leading-[22px] text-text">
+        <Title className="font-display text-[18px] font-medium leading-[22px] text-text">
           {title}
-        </p>
+        </Title>
         <p className="max-w-[280px] text-body text-text-2">{body}</p>
         {action}
       </div>
@@ -117,6 +142,7 @@ export function InboxPane({
   onCompose,
   bare,
 }: InboxPaneProps) {
+  const t = useT();
   const router = useRouter();
   const needle = query.trim().toLowerCase();
   const shown = items.filter(
@@ -131,16 +157,21 @@ export function InboxPane({
 
   return (
     <section
-      aria-label="Conversations"
+      aria-label={t("Conversations")}
       data-testid="inbox-pane"
-      className="flex min-h-0 flex-1 flex-col pt-6"
+      className={clsx(
+        "flex min-h-0 flex-1 flex-col pt-6",
+        MESSAGES_FRAME.paneTop,
+      )}
     >
       <MessagesHeader onCompose={onCompose} />
       {bare ? (
         <StateBlock
           icon={<Send size={28} aria-hidden />}
-          title="No messages yet"
-          body="Start a conversation with a designer, or reply when a shop writes to you."
+          title={t("No messages yet")}
+          body={t(
+            "Start a conversation with a designer, or reply when a shop writes to you.",
+          )}
           action={
             <Button
               kind="tonal"
@@ -148,26 +179,34 @@ export function InboxPane({
               className="h-11 w-40 rounded-card"
               onClick={() => router.push("/dashboard/explore")}
             >
-              Find People
+              {t("Find People")}
             </Button>
           }
         />
       ) : (
         <>
           <div className="flex shrink-0 flex-col gap-3 px-4 py-2">
-            <div className="flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+            <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
               <input
-                type="search"
+                type="text"
+                role="searchbox"
                 value={query}
                 onChange={(e) => onQuery(e.target.value)}
-                placeholder={unreadOnly ? "Search unread messages" : "Search"}
-                aria-label="Search messages"
-                className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
+                placeholder={
+                  unreadOnly ? t("Search unread messages") : t("Search")
+                }
+                aria-label={t("Search messages")}
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2"
               />
+              {query.length > 0 ? (
+                <SearchClearButton onClear={() => onQuery("")} />
+              ) : null}
               <button
                 type="button"
-                aria-label="Show unread only"
+                aria-label={t("Show unread only")}
                 aria-pressed={unreadOnly}
                 onClick={() => onUnreadOnly(!unreadOnly)}
                 className={clsx(
@@ -183,7 +222,7 @@ export function InboxPane({
             </div>
             <div
               role="tablist"
-              aria-label="Folder"
+              aria-label={t("Folder")}
               className="flex h-11 items-center"
             >
               {(["primary", "requests"] as const).map((f) => (
@@ -201,7 +240,7 @@ export function InboxPane({
                         : "text-text-2 hover:bg-hover active:bg-pressed",
                     )}
                   >
-                    {f === "primary" ? "Primary" : "Requests"}
+                    {f === "primary" ? t("Primary") : t("Requests")}
                     {f === "requests" && requestsUnread && folder !== f ? (
                       <UnreadDot className="size-1.5" />
                     ) : null}
@@ -210,11 +249,14 @@ export function InboxPane({
               ))}
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div
+            data-inbox-body=""
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          >
             {loading ? (
               <div
                 role="status"
-                aria-label="Loading messages"
+                aria-label={t("Loading messages")}
                 className="flex flex-col"
               >
                 {Array.from({ length: 8 }, (_, i) => (
@@ -228,21 +270,31 @@ export function InboxPane({
                 icon={<CircleAlert size={24} aria-hidden />}
                 title={
                   folder === "requests"
-                    ? "Couldn’t load your requests"
-                    : "Couldn’t load your inbox"
+                    ? t("Couldn’t load your requests")
+                    : t("Couldn’t load your inbox")
                 }
-                body="Check your connection and try again."
+                body={t("Check your connection and try again.")}
                 action={
                   <Button size="sm" className="mt-1" onClick={onRetry}>
-                    Try Again
+                    {t("Try Again")}
                   </Button>
                 }
+              />
+            ) : emptyFolder && folder === "primary" ? (
+              <StateBlock
+                icon={<Send size={28} aria-hidden />}
+                title={t("No messages yet")}
+                body={t(
+                  "Start a conversation with a designer, or reply when a shop writes to you.",
+                )}
               />
             ) : emptyFolder ? (
               <StateBlock
                 icon={<Mail size={24} aria-hidden />}
-                title="No requests"
-                body="Messages from people you do not follow will show up here."
+                title={t("No requests")}
+                body={t(
+                  "Messages from people you do not follow will show up here.",
+                )}
               />
             ) : (
               <>
@@ -256,10 +308,12 @@ export function InboxPane({
                       />
                       <div className="flex min-w-0 flex-col gap-0.5">
                         <p className="text-body font-semibold text-text">
-                          Keep payments in Apparule
+                          {t("Keep payments in Apparule")}
                         </p>
                         <p className="text-micro text-text-2">
-                          Pay designers here so your money stays protected.
+                          {t(
+                            "Pay designers here so your money stays protected.",
+                          )}
                         </p>
                       </div>
                     </div>
@@ -268,8 +322,8 @@ export function InboxPane({
                 {shown.length === 0 && filtering ? (
                   <StateBlock
                     icon={<Search size={24} aria-hidden />}
-                    title="No conversations match"
-                    body="Check the spelling or try another name."
+                    title={t("No conversations match")}
+                    body={t("Check the spelling or try another name.")}
                   />
                 ) : (
                   <ul className="flex flex-col">
@@ -287,7 +341,7 @@ export function InboxPane({
                 {hasMore ? (
                   <div className="flex justify-center p-3">
                     <Button kind="tonal" size="sm" onClick={onLoadMore}>
-                      Show More
+                      {t("Show More")}
                     </Button>
                   </div>
                 ) : null}
@@ -300,30 +354,42 @@ export function InboxPane({
   );
 }
 
-/** Right pane when no chat is open (DM1 "Your messages"). */
-export function NoChatSelected({ onNew }: { onNew: () => void }) {
+/**
+ * Right pane when no chat is open (DM1 "Your messages"). `topInset` moves the
+ * top of its state area down to the top of the inbox's body beside it (under
+ * its search and folder tabs), whatever the inbox shows, so the prompt never
+ * moves when only the inbox changed and lines up with a state shown there.
+ */
+export function NoChatSelected({
+  onNew,
+  topInset = 0,
+}: {
+  onNew: () => void;
+  topInset?: number;
+}) {
+  const t = useT();
   return (
     <div
       data-testid="no-chat-selected"
-      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
+      className="flex min-h-0 flex-1 flex-col"
+      style={topInset > 0 ? { paddingTop: topInset } : undefined}
     >
-      <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent">
-        <Send size={28} aria-hidden />
-      </span>
-      <h2 className="font-display text-[18px] font-medium leading-[22px] text-text">
-        Your messages
-      </h2>
-      <p className="text-body text-text-2">
-        Pick a conversation or start a new one.
-      </p>
-      <Button
-        kind="tonal"
-        size="sm"
-        className="h-11 rounded-card px-5"
-        onClick={onNew}
-      >
-        New Message
-      </Button>
+      <StateBlock
+        heading="h2"
+        icon={<MessagesSquare size={28} aria-hidden />}
+        title={t("Your messages")}
+        body={t("Pick a conversation or start a new one.")}
+        action={
+          <Button
+            kind="tonal"
+            size="sm"
+            className="h-11 rounded-card px-5"
+            onClick={onNew}
+          >
+            {t("New Message")}
+          </Button>
+        }
+      />
     </div>
   );
 }

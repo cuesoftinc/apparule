@@ -8,6 +8,9 @@ import { baseAccount, push, showToast } from "./settings-test-utils";
 const resolveBank = vi.fn();
 const attachPayoutAccount = vi.fn();
 const banks = vi.fn();
+const payoutAccount = vi.fn();
+const connectOnboarding = vi.fn();
+const connectDashboard = vi.fn();
 const NIGERIA = {
   country: "NG",
   available: true,
@@ -23,6 +26,9 @@ vi.mock("@/models/repositories/designer-repo", () => ({
     resolveBank: (...a: unknown[]) => resolveBank(...a),
     attachPayoutAccount: (...a: unknown[]) => attachPayoutAccount(...a),
     banks: () => banks(),
+    payoutAccount: () => payoutAccount(),
+    connectOnboarding: () => connectOnboarding(),
+    connectDashboard: () => connectDashboard(),
   },
 }));
 vi.mock("@/auth/AuthContext", () => ({
@@ -49,6 +55,9 @@ beforeEach(() => {
   resolveBank.mockReset();
   attachPayoutAccount.mockReset();
   banks.mockReset();
+  payoutAccount.mockReset();
+  connectOnboarding.mockReset();
+  connectDashboard.mockReset();
   banks.mockResolvedValue(NIGERIA);
   refreshAccount.mockReset();
   push.mockReset();
@@ -251,5 +260,103 @@ describe("PayoutAccountPane", () => {
       screen.getByRole("button", { name: "Become a Designer" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/settings/designer");
+  });
+
+  describe("Stripe Connect route", () => {
+    const US = { country: "US", available: false, route: "stripe", items: [] };
+    const account = (connect: { state: string; due: string[] }) => ({
+      kyc_state: "pending",
+      route: "stripe",
+      connect,
+    });
+
+    it("shows no bank form and offers Stripe setup where Paystack does not pay", async () => {
+      banks.mockResolvedValue(US);
+      payoutAccount.mockResolvedValue(account({ state: "none", due: [] }));
+      render(<PayoutAccountPane />);
+      expect(await screen.findByTestId("connect-status")).toHaveTextContent(
+        "Not set up · United States",
+      );
+      expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Set Up Payouts" }),
+      ).toBeInTheDocument();
+    });
+
+    it("names each status and its action", async () => {
+      banks.mockResolvedValue(US);
+      for (const [state, text, action] of [
+        ["pending", "Pending", "Continue Setup"],
+        ["needs_info", "Needs more information", "Update Details"],
+      ] as const) {
+        payoutAccount.mockResolvedValue(account({ state, due: [] }));
+        const { unmount } = render(<PayoutAccountPane />);
+        expect(await screen.findByTestId("connect-status")).toHaveTextContent(
+          text,
+        );
+        expect(
+          screen.getByRole("button", { name: action }),
+        ).toBeInTheDocument();
+        unmount();
+      }
+      payoutAccount.mockResolvedValue(account({ state: "active", due: [] }));
+      render(<PayoutAccountPane />);
+      expect(await screen.findByTestId("connect-status")).toHaveTextContent(
+        "Active",
+      );
+      expect(
+        screen.queryByRole("button", { name: /Setup|Details/ }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(push).toHaveBeenCalledWith("/dashboard/earnings");
+    });
+
+    it("opens the Stripe dashboard once an account exists, never before", async () => {
+      banks.mockResolvedValue(US);
+      payoutAccount.mockResolvedValue(account({ state: "none", due: [] }));
+      const none = render(<PayoutAccountPane />);
+      await screen.findByRole("button", { name: "Set Up Payouts" });
+      expect(
+        screen.queryByRole("button", { name: "Open Stripe Dashboard" }),
+      ).not.toBeInTheDocument();
+      none.unmount();
+
+      payoutAccount.mockResolvedValue(account({ state: "active", due: [] }));
+      connectDashboard.mockRejectedValue(
+        new ApiError(
+          "dashboard_unavailable",
+          "Finish setting up payouts.",
+          409,
+        ),
+      );
+      render(<PayoutAccountPane />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Open Stripe Dashboard" }),
+      );
+      expect(connectDashboard).toHaveBeenCalledTimes(1);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Finish setting up payouts.",
+      );
+    });
+
+    it("says so when Stripe cannot be opened", async () => {
+      banks.mockResolvedValue(US);
+      payoutAccount.mockResolvedValue(account({ state: "none", due: [] }));
+      connectOnboarding.mockRejectedValue(
+        new ApiError(
+          "provider_unavailable",
+          "Stripe could not be reached.",
+          502,
+        ),
+      );
+      render(<PayoutAccountPane />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Set Up Payouts" }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Stripe could not be reached.",
+      );
+      expect(connectOnboarding).toHaveBeenCalledTimes(1);
+    });
   });
 });

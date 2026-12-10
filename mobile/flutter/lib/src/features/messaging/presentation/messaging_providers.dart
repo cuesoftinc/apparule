@@ -38,6 +38,24 @@ class SelectedConversation extends Notifier<String?> {
   void select(String? id) => state = id;
 }
 
+/// The look Message Designer attached to a chat (chat id to post id): it
+/// sits above the composer and goes out as a card ahead of the next message.
+final NotifierProvider<AttachedLooks, Map<String, String>>
+attachedLookProvider = NotifierProvider<AttachedLooks, Map<String, String>>(
+  AttachedLooks.new,
+);
+
+class AttachedLooks extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => const <String, String>{};
+
+  void attach(String chatId, String postId) =>
+      state = <String, String>{...state, chatId: postId};
+
+  void clear(String chatId) =>
+      state = <String, String>{...state}..remove(chatId);
+}
+
 /// The Messages tab folders.
 enum MessagesFolder { primary, requests }
 

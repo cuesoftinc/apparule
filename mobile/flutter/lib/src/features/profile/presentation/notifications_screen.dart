@@ -295,8 +295,8 @@ class _NotificationRow extends ConsumerWidget {
           .clear(notification.id),
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: 24),
         child: Icon(LucideIcons.trash2, color: colors.stateDanger),
       ),
       child: row,

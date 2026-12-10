@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +40,8 @@ Future<void> pumpComponent(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: base.copyWith(platform: platform),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Material(
         color: base.extension<AppColors>()!.bgGround,
         child: Align(alignment: alignment, child: child),

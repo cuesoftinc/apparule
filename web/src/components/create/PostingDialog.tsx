@@ -9,15 +9,17 @@ import type { PostJob } from "@/controllers/use-posting-job";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
 import { NotAcceptedBody, PostingRow } from "./PostingParts";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const SUBJECT = {
   story: {
     noun: "story",
-    title: "Your story",
+    title: N_("Your story"),
     media: "photo",
     gone: "Stories",
   },
-  reel: { noun: "Reel", title: "Your Reel", media: "video", gone: "Reels" },
+  reel: { noun: "Reel", title: N_("Your Reel"), media: "video", gone: "Reels" },
 } as const;
 
 export function PostingDialog({
@@ -48,6 +50,7 @@ export function PostingDialog({
   onReplace: () => void;
   onHome: () => void;
 }) {
+  const t = useT();
   const subject = SUBJECT[job.kind];
   const media =
     job.kind === "story"
@@ -63,7 +66,7 @@ export function PostingDialog({
         onOpenChange={(open) => {
           if (!open) onDismiss();
         }}
-        title="Not Accepted"
+        title={t("Not Accepted")}
         testId="posting-dialog"
       >
         <NotAcceptedBody
@@ -74,7 +77,7 @@ export function PostingDialog({
           canAppeal={job.appealToken !== null}
           review={job.review}
           replaceLabel={
-            job.kind === "story" ? "Choose Another" : "Choose Another"
+            job.kind === "story" ? t("Choose Another") : t("Choose Another")
           }
           onReview={onReview}
           onReplace={onReplace}
@@ -91,21 +94,21 @@ export function PostingDialog({
         onOpenChange={(open) => {
           if (!open) onDone();
         }}
-        title="Posting"
+        title={t("Posting")}
         testId="posting-dialog"
       >
         <CreatorState
           kind="locked"
           state="posting-gone"
-          title={`${subject.gone} are not available`}
+          title={t("{gone} are not available", { gone: t(subject.gone) })}
           body={
             job.limitHit
               ? job.kind === "story"
-                ? "You’ve reached today’s limit of 30 stories."
-                : "You’ve reached today’s limit of posts."
-              : "Try again in a moment, or check your account."
+                ? t("You’ve reached today’s limit of 30 stories.")
+                : t("You’ve reached today’s limit of posts.")
+              : t("Try again in a moment, or check your account.")
           }
-          actionLabel="Back to Home"
+          actionLabel={t("Back to Home")}
           onAction={onHome}
         />
       </CreatorDialog>
@@ -119,7 +122,7 @@ export function PostingDialog({
       onOpenChange={(open) => {
         if (!open) (failed ? onDismiss : onDone)();
       }}
-      title="Posting"
+      title={t("Posting")}
       testId="posting-dialog"
       busy={!failed}
     >
@@ -149,8 +152,8 @@ export function PostingDialog({
                 : "uploading"
           }
           fraction={job.fraction}
-          error={`Couldn’t process this ${media}`}
-          cancelLabel="Cancel upload"
+          error={t("Couldn’t process this {media}", { media: media })}
+          cancelLabel={t("Cancel Upload")}
           onCancel={onCancel}
           onTryAgain={onTryAgain}
         />
@@ -158,21 +161,24 @@ export function PostingDialog({
           <p role="alert" className="px-4 text-center text-micro text-error">
             {job.message && job.message !== ""
               ? job.message
-              : `Your ${subject.noun} was saved as a draft. Try again when you are back online.`}
+              : t(
+                  "Your {noun} was saved as a draft. Try again when you are back online.",
+                  { noun: t(subject.noun) },
+                )}
           </p>
         ) : (
           <p className="px-4 text-center text-micro text-text-2">
-            You can leave this screen. We will tell you when it is live.
+            {t("You can leave this screen. We will tell you when it is live.")}
           </p>
         )}
         <div className="px-4 pt-4">
           {failed ? (
             <Button className="h-[50px] w-full" onClick={onTryAgain}>
-              Try Again
+              {t("Try Again")}
             </Button>
           ) : (
             <Button kind="tonal" className="h-[50px] w-full" onClick={onDone}>
-              Done
+              {t("Done")}
             </Button>
           )}
         </div>

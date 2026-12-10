@@ -4,9 +4,11 @@
 // vault manual entry): tape-measure slider + numeric field + cm/in toggle ·
 // state default / active / error (MI-13). Value changes animate the
 // caller's sparkline preview via onChange.
+import { N_, translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { CM_PER_IN } from "@/lib/format";
 import { Input, type MeasureUnit } from "./Input";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ManualMeasureRowProps {
   /** Measurement name, e.g. "shoulder" — label renders humanized. */
@@ -28,9 +30,46 @@ export interface ManualMeasureRowProps {
  * ("Shoulder", "Shoulder to bust point"), A-10. Title-casing every
  * word was a web-only divergence.
  */
-export function humanizeMeasureName(name: string): string {
+const english = (name: string): string => {
   const words = name.split("_").join(" ");
   return (words[0]?.toUpperCase() ?? "") + words.slice(1);
+};
+
+// Every measurement the API names, so its label has catalog text.
+[
+  "biceps",
+  "bust",
+  "bust_span",
+  "chest",
+  "gown_length",
+  "half_length",
+  "hip",
+  "knee",
+  "neck",
+  "shin",
+  "shoulder",
+  "shoulder_to_bust_point",
+  "shoulder_to_under_bust",
+  "shoulder_to_waist",
+  "skirt_length",
+  "sleeve_length",
+  "sleeve_width",
+  "thigh",
+  "top_length",
+  "trouser_inseam",
+  "trouser_length",
+  "under_bust",
+  "waist",
+  "waist_to_knee",
+  "height",
+  "weight",
+  "inseam",
+  "arm_length",
+  "back_length",
+].forEach((name) => N_(english(name)));
+
+export function humanizeMeasureName(name: string): string {
+  return translateMarked(english(name));
 }
 
 export function ManualMeasureRow({
@@ -45,6 +84,7 @@ export function ManualMeasureRow({
   active = false,
   className,
 }: ManualMeasureRowProps) {
+  const t = useT();
   const display =
     valueCm === null
       ? ""
@@ -79,7 +119,7 @@ export function ManualMeasureRow({
         </span>
         <Input
           kind="numeric"
-          aria-label={`${humanizeMeasureName(name)} value`}
+          aria-label={t("{name} value", { name: humanizeMeasureName(name) })}
           value={display}
           onChange={(e) => onChange(parse(e.target.value))}
           unit={unit}
@@ -107,7 +147,7 @@ export function ManualMeasureRow({
         </div>
         <input
           type="range"
-          aria-label={`${humanizeMeasureName(name)} slider`}
+          aria-label={t("{name} slider", { name: humanizeMeasureName(name) })}
           min={min}
           max={max}
           step={0.5}

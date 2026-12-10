@@ -11,6 +11,7 @@ import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/look_sheet.dart';
+import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +33,7 @@ Future<void> showCreateMenu(BuildContext context) {
     // Until the server answers this session, the menu says only that.
     final pending = capabilityMenuPending(
       ref.watch(capabilitiesProvider),
-      rows: designer ? 4 : 1,
+      rows: designer ? 5 : 1,
     );
     if (pending != null) return pending;
     // A row is drawn only where the deployment can take what it makes, and
@@ -40,7 +41,8 @@ Future<void> showCreateMenu(BuildContext context) {
     final photos = ref.capabilityAllows(Capability.uploadsImages);
     final reels = ref.capabilityAllows(Capability.reels);
     final live =
-        ref.capabilityAllows(Capability.live) && (viewer?.canHostLive ?? false);
+        ref.capabilityAllows(Capability.live) &&
+        (ref.watch(hostAccessProvider)?.live ?? false);
     void go(GoRouteData route) {
       Navigator.of(sheet).pop();
       if (context.mounted) unawaited(route.push<void>(context));
@@ -52,7 +54,7 @@ Future<void> showCreateMenu(BuildContext context) {
         if (photos)
           MenuItem(
             icon: AppIcons.camera,
-            label: 'Story',
+            label: context.l10n.storyModeStory,
             detail: card ? null : 'Shared for 24 hours',
             dense: card,
             onPressed: () => go(const StoryCreatorRoute()),
@@ -61,31 +63,39 @@ Future<void> showCreateMenu(BuildContext context) {
           if (photos)
             MenuItem(
               icon: AppIcons.tryOn,
-              label: 'Look',
+              label: context.l10n.copy072,
               detail: card ? null : 'Post a look for sale',
               dense: card,
               onPressed: () => go(const ComposerRoute()),
             ),
+          if (photos)
+            MenuItem(
+              icon: AppIcons.sparkles,
+              label: context.l10n.sketchTitle,
+              detail: card ? null : context.l10n.sketchSettingsMeta,
+              dense: card,
+              onPressed: () => go(const SketchStudioRoute()),
+            ),
           if (reels)
             MenuItem(
               icon: AppIcons.reels,
-              label: 'Reel',
+              label: context.l10n.storyModeReel,
               detail: card ? null : 'Up to 20 seconds',
               dense: card,
               onPressed: () => go(const ReelRecordRoute()),
             ),
-          if (live)
-            MenuItem(
-              icon: AppIcons.radio,
-              label: 'Go Live',
-              detail: card ? null : 'Broadcast to your followers',
-              dense: card,
-              onPressed: () => go(const GoLiveRoute()),
-            ),
         ],
+        if (live)
+          MenuItem(
+            icon: AppIcons.radio,
+            label: context.l10n.studioGoLive,
+            detail: card ? null : 'Broadcast to your followers',
+            dense: card,
+            onPressed: () => go(const GoLiveRoute()),
+          ),
         // Nothing here can be made on this deployment: say so, not an
         // empty sheet.
-        if (!photos && (!designer || (!reels && !live)))
+        if (!photos && !live && (!designer || !reels))
           const CapabilityUnavailable(
             capability: Capability.uploadsImages,
             surface: CapabilitySurface.sheet,
@@ -102,7 +112,7 @@ Future<void> showCreateMenu(BuildContext context) {
   }
   return Sheet.show<void>(
     context,
-    title: 'Create',
+    title: context.l10n.createChooserTitle,
     child: Consumer(builder: (sheet, ref, _) => rows(sheet, ref)),
   );
 }

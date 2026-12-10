@@ -102,6 +102,7 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
     required this.now,
     this.platform,
     this.panel = false,
+    this.keyboardLift = 0,
     this.onCommented,
     super.key,
   });
@@ -114,6 +115,10 @@ class ReelCommentsSheet extends ConsumerStatefulWidget {
 
   /// Drawn beside the player on an expanded window, not as a sheet.
   final bool panel;
+
+  /// How far the software keyboard covers the panel's foot: the composer
+  /// rides up by it.
+  final double keyboardLift;
   final AppPlatform? platform;
 
   @override
@@ -206,7 +211,12 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
         ? BorderRadius.circular(context.appRadii.xl)
         : BorderRadius.vertical(top: Radius.circular(context.appRadii.xl));
     Widget framed(Widget child) {
-      if (widget.panel) return child;
+      if (widget.panel) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: widget.keyboardLift),
+          child: child,
+        );
+      }
       if (card) {
         return Padding(
           padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
@@ -322,9 +332,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                 ),
               if (_replyTo case final replyTo?)
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpaceTokens.s16,
-                    right: AppSpaceTokens.s4,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s16,
+                    end: AppSpaceTokens.s4,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -411,6 +421,38 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
   }
 }
 
+/// The comments panel beside the iPad player while the Reels load: the
+/// panel's ground and title over the placeholder rows.
+class ReelCommentsPanelLoading extends StatelessWidget {
+  const ReelCommentsPanelLoading({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(32),
+      child: ColoredBox(
+        color: colors.bgImmersive,
+        child: Column(
+          children: <Widget>[
+            SizedBox(
+              height: 38,
+              child: Center(
+                child: Text(
+                  context.l10n.reelsCommentsTitle,
+                  style: type.heading.copyWith(color: colors.textPrimary),
+                ),
+              ),
+            ),
+            const Expanded(child: _CommentsLoading()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Loading: three placeholder rows, a ring and two lines each.
 class _CommentsLoading extends StatelessWidget {
   const _CommentsLoading();
@@ -473,7 +515,7 @@ class _Composer extends StatelessWidget {
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsets.only(left: 16, right: 8),
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
         child: Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
@@ -491,7 +533,7 @@ class _Composer extends StatelessWidget {
               child: Container(
                 height: 44,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: colors.glassRim),

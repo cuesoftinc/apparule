@@ -45,6 +45,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -376,19 +377,22 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
   }
 
-  Future<void> _pickCurrency() async {
+  Future<void> _pickCurrency(BuildContext anchor) async {
     final options = adCurrencyChoices(_card);
     if (options.isEmpty) {
       // No rate card yet: ask for it again rather than offer a guess.
       return _loadCard(_currency.isEmpty ? null : _currency);
     }
-    final picked = await Sheet.show<String>(
+    final picked = await Sheet.showAnchored<String>(
       context,
-      title: 'Currency',
-      child: CurrencyPicker(
-        selected: _currency,
-        options: options,
-        onChanged: (c) => Navigator.of(context).pop(c),
+      anchor: anchor,
+      title: context.l10n.copy025,
+      child: Builder(
+        builder: (sheet) => CurrencyPicker(
+          selected: _currency,
+          options: options,
+          onChanged: (c) => Navigator.of(sheet).pop(c),
+        ),
       ),
     );
     if (picked == null || picked == _currency || !mounted) return;
@@ -401,10 +405,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     await _loadCard(picked);
   }
 
-  Future<void> _pickDate({required bool start}) async {
+  Future<void> _pickDate(BuildContext anchor, {required bool start}) async {
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: start ? 'Start Date' : 'End Date',
       confirmLabel: 'Done',
       previousMonthLabel: 'Previous month',
@@ -439,10 +444,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     _scheduleEstimate();
   }
 
-  Future<void> _pickTime() async {
-    final picked = await Sheet.show<TimeOfDay>(
+  Future<void> _pickTime(BuildContext anchor) async {
+    final picked = await Sheet.showAnchored<TimeOfDay>(
       context,
-      title: 'Start Time',
+      anchor: anchor,
+      title: context.l10n.copy026,
       child: Builder(
         builder: (sheet) => AppTimeSheet(
           initial: TimeOfDay(hour: _start.hour, minute: _start.minute),
@@ -473,17 +479,19 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Future<void> _pickCta() async {
     final picked = await Sheet.show<String>(
       context,
-      title: 'Button',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final (key, label) in _ctas)
-            MenuItem(
-              icon: AppIcons.check,
-              label: label,
-              onPressed: () => Navigator.of(context).pop(key),
-            ),
-        ],
+      title: context.l10n.copy027,
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final (key, label) in _ctas)
+              MenuItem(
+                icon: AppIcons.check,
+                label: label,
+                onPressed: () => Navigator.of(sheet).pop(key),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) setState(() => _cta = picked);
@@ -510,17 +518,19 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
     final picked = await Sheet.show<String>(
       context,
-      title: 'Location',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (final country in countries)
-            MenuItem(
-              icon: AppIcons.mapPin,
-              label: country.name,
-              onPressed: () => Navigator.of(context).pop(country.code),
-            ),
-        ],
+      title: context.l10n.eventCreateLocation,
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final country in countries)
+              MenuItem(
+                icon: AppIcons.mapPin,
+                label: country.name,
+                onPressed: () => Navigator.of(sheet).pop(country.code),
+              ),
+          ],
+        ),
       ),
     );
     if (picked != null && mounted) {
@@ -667,7 +677,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   ))
           : _editFailed
           ? AppLoadFailed(
-              message: 'Could not load this campaign',
+              message: context.l10n.copy022,
               retryLabel: AdsText.retry,
               onRetry: () => context.pop(),
             )
@@ -728,7 +738,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
       );
     }
-    return Image(image: image, fit: BoxFit.cover, excludeFromSemantics: true);
+    return YouCoverImage(image: image);
   }
 
   bool get _canContinue => switch (_step) {
@@ -790,12 +800,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           AppChip(
-            label: 'Feed Post',
+            label: context.l10n.copy028,
             selected: !_story,
             onPressed: () => setState(() => _story = false),
           ),
           AppChip(
-            label: 'Story',
+            label: context.l10n.storyModeStory,
             selected: _story,
             onPressed: () => setState(() => _story = true),
           ),
@@ -807,8 +817,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       else
         switch (posts) {
           AsyncData(:final value) => _postGrid(context, value),
-          AsyncError() => AppLoadFailed(
-            message: 'Could not load your posts',
+          AsyncError() => YouLoadFailed(
+            message: context.l10n.copy029,
             retryLabel: AdsText.retry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),
           ),
@@ -816,7 +826,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         },
       const SizedBox(height: AppSpaceTokens.s16),
       AppTextField(
-        label: 'Headline',
+        label: context.l10n.modelHeadline,
         controller: _headline,
         maxLength: 40,
         hintText: 'Ankara wrap dress, made to measure',
@@ -829,7 +839,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
       ),
       UnderlineSelect(
-        label: 'Button',
+        label: context.l10n.copy027,
         value: _ctas.firstWhere((c) => c.$1 == _cta).$2,
         onPressed: _pickCta,
       ),
@@ -967,7 +977,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         children: <Widget>[
           Expanded(
             child: UnderlineSelect(
-              label: 'Location',
+              label: context.l10n.eventCreateLocation,
               value: country,
               onPressed: _pickCountry,
             ),
@@ -1039,15 +1049,17 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final symbol = currencySymbol(_currency);
     return <Widget>[
       _title(context, 'Set Budget and Dates'),
-      UnderlineSelect(
-        label: 'Currency',
-        value: _currency.isEmpty ? null : '$name ($symbol)',
-        hintText: AdsText.chooseCurrency,
-        onPressed: _pickCurrency,
+      Builder(
+        builder: (field) => UnderlineSelect(
+          label: context.l10n.copy025,
+          value: _currency.isEmpty ? null : '$name ($symbol)',
+          hintText: AdsText.chooseCurrency,
+          onPressed: () => _pickCurrency(field),
+        ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
       MoneyInput(
-        label: 'Total Budget',
+        label: context.l10n.copy032,
         controller: _budget,
         currency: _currency,
         leading: true,
@@ -1062,29 +1074,35 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       Row(
         children: <Widget>[
           Expanded(
-            child: UnderlineSelect(
-              label: 'Start Date',
-              value: _dateText(_start),
-              onPressed: () => _pickDate(start: true),
+            child: Builder(
+              builder: (field) => UnderlineSelect(
+                label: context.l10n.copy033,
+                value: _dateText(_start),
+                onPressed: () => _pickDate(field, start: true),
+              ),
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s16),
           Expanded(
-            child: UnderlineSelect(
-              label: 'End Date',
-              value: _dateText(_end),
-              onPressed: () => _pickDate(start: false),
+            child: Builder(
+              builder: (field) => UnderlineSelect(
+                label: context.l10n.copy034,
+                value: _dateText(_end),
+                onPressed: () => _pickDate(field, start: false),
+              ),
             ),
           ),
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      UnderlineSelect(
-        label: 'Start Time',
-        value: AppTimeSheet.formatTime(
-          TimeOfDay(hour: _start.hour, minute: _start.minute),
+      Builder(
+        builder: (field) => UnderlineSelect(
+          label: context.l10n.copy026,
+          value: AppTimeSheet.formatTime(
+            TimeOfDay(hour: _start.hour, minute: _start.minute),
+          ),
+          onPressed: () => _pickTime(field),
         ),
-        onPressed: _pickTime,
       ),
       const SizedBox(height: AppSpaceTokens.s24),
       EstimatePanel(
@@ -1170,13 +1188,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      AdSummaryRow(label: 'Audience', value: audience),
+      AdSummaryRow(label: context.l10n.copy035, value: audience),
       AdSummaryRow(
-        label: 'Dates',
+        label: context.l10n.copy013,
         value: '${_start.day} to ${_dateText(_end)}, $startTime',
       ),
       AdSummaryRow(
-        label: 'Budget',
+        label: context.l10n.requestBudgetLabel,
         value: formatMoney(minor, currency: _currency),
       ),
       AdSummaryRow(
@@ -1184,7 +1202,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         value: formatMoney(vat.amountMinor, currency: _currency),
       ),
       AdSummaryRow(
-        label: 'Total',
+        label: context.l10n.ticketTotal,
         emphasis: true,
         value: formatMoney(minor + vat.amountMinor, currency: _currency),
       ),

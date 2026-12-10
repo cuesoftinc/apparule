@@ -46,6 +46,7 @@ class OwnStoryScreen extends ConsumerWidget {
     if (card != null) return const StoryViewerScreen(username: '', own: true);
     final view = switch (group) {
       AsyncValue(:final value?) when value.items.isNotEmpty => StoryPlayer(
+        key: ownStoryPlayerKey,
         group: value,
         own: true,
         onClose: () => _close(context),

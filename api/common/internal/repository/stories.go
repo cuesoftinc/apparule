@@ -14,7 +14,7 @@ const StoryWindow = 30
 
 // accountRefCols reads an AccountRef for account alias a and its optional
 // designer profile alias d.
-const accountRefCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, d.id IS NOT NULL, coalesce(d.verified, false)`
+const accountRefCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false)`
 
 // storyCols reads a story with its author, media and the viewer's seen flag
 // ($1 is the viewer). The look is read apart.

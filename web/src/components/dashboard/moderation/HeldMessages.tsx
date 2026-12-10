@@ -7,22 +7,25 @@
 import clsx from "clsx";
 import { Check, MessageSquare, User } from "lucide-react";
 import type { EvidenceLine } from "@/models";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 const KIND_TEXT: Record<string, string> = {
-  image: "Photo",
-  shared_post: "Shared a look",
-  shared_reel: "Shared a Reel",
-  shared_story: "Shared a story",
-  story_reply: "Replied to a story",
+  image: N_("Photo"),
+  shared_post: N_("Shared a look"),
+  shared_reel: N_("Shared a Reel"),
+  shared_story: N_("Shared a story"),
+  story_reply: N_("Replied to a story"),
 };
 
 /** What a held line says: its text, else what it carried. */
 export function lineText(line: EvidenceLine): string {
-  return line.body ?? KIND_TEXT[line.kind] ?? "Message";
+  return line.body ?? KIND_TEXT[line.kind] ?? tNow("Message");
 }
 
 const rowClass =
-  "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 text-left";
+  "flex min-h-14 w-full items-center gap-3.5 rounded-card px-4 py-2 text-start";
 const pickable = clsx(
   "cursor-pointer transition-colors duration-120 ease-standard motion-reduce:transition-none",
   "hover:bg-text/5 active:bg-text/10",
@@ -116,10 +119,11 @@ export function MemberPicker({
   picked: string | null;
   onPick: (username: string) => void;
 }) {
+  const t = useT();
   return (
     <div
       role="radiogroup"
-      aria-label="Member to act on"
+      aria-label={t("Member to act on")}
       data-testid="member-picker"
       className="mt-2 flex flex-col gap-1"
     >

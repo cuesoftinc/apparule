@@ -8,6 +8,7 @@ import * as RadixSelect from "@radix-ui/react-select";
 import clsx from "clsx";
 import { Check, ChevronDown } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { N_ } from "@/i18n/marker";
 
 export interface SelectOption {
   value: string;
@@ -45,7 +46,7 @@ export function Select({
   options,
   value,
   onValueChange,
-  placeholder = "Select…",
+  placeholder = N_("Select…"),
   error,
   disabled,
   className,

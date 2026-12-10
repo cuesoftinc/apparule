@@ -8,8 +8,12 @@ import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/fashion_week_picture_strip.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
+import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
+import 'package:apparule/src/features/live_events/presentation/live_panes.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/runways_screen.dart';
@@ -29,7 +33,9 @@ class FashionWeekScreen extends ConsumerStatefulWidget {
 }
 
 class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
-  bool _events = false;
+  /// The person's pick of the chips; null shows Runways when the week has
+  /// any, else its Events.
+  bool? _events;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +78,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           header,
+          FashionWeekPictureStrip(pictures: week.pictures),
           Expanded(
             child: LiveStateView.empty(
               icon: AppIcons.calendar,
@@ -85,7 +92,10 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
         ],
       );
     }
-    final showRunways = !_events;
+    // The chip that is on is the list that shows: a week with no runways
+    // opens on its Events.
+    final events = _events ?? detail.runways.isEmpty;
+    final showRunways = !events;
     return ListView(
       padding: appScrollPadding(
         context,
@@ -93,29 +103,31 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
       ),
       children: <Widget>[
         header,
+        FashionWeekPictureStrip(pictures: week.pictures),
         const SizedBox(height: AppSpaceTokens.s16),
         ChipRow.filter(
           labels: <String>[
             l10n.fashionWeekTabRunways,
             l10n.fashionWeekTabEvents,
           ],
-          selected: <int>{if (_events) 1 else 0},
+          selected: <int>{if (events) 1 else 0},
           onToggle: (i) => setState(() => _events = i == 1),
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         if (showRunways && detail.runways.isNotEmpty)
           RunwayTiles(streams: detail.runways),
-        if ((!showRunways || detail.runways.isEmpty) &&
-            detail.events.isNotEmpty) ...<Widget>[
-          if (showRunways) AppSectionHead(l10n.fashionWeekEventsHead),
-          for (final e in detail.events)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: EventRowCard(event: e),
+        if (showRunways && detail.runways.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s32),
+            child: StateMessage(
+              kind: StateMessageKind.empty,
+              icon: AppIcons.calendar,
+              title: l10n.runwaysEmptyTitle,
+              body: l10n.fashionWeekEmptyBody,
             ),
-        ],
+          ),
+        if (!showRunways && detail.events.isNotEmpty)
+          ...eventRows(context, detail.events),
         if (showRunways &&
             detail.runways.isNotEmpty &&
             detail.events.isNotEmpty) ...<Widget>[
@@ -124,20 +136,15 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
             actionLabel: l10n.liveSeeAll,
             onAction: () => setState(() => _events = true),
           ),
-          for (final e in detail.events.take(2))
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: EventRowCard(event: e),
-            ),
+          ...eventRows(context, detail.events.take(2).toList()),
         ],
       ],
     );
   }
 }
 
-/// The week's head on its own page: the card without a tap.
+/// The week's head on its own page: the card without a tap, one 3:4 card at
+/// its designed width ([LiveCardBox]).
 class FashionWeekCardHeader extends StatelessWidget {
   const FashionWeekCardHeader({
     required this.week,
@@ -153,16 +160,58 @@ class FashionWeekCardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-    child: FashionWeekCard(
-      name: week.name,
-      range: liveDateRange(week.first, week.last),
-      place: week.city,
-      cover: livePicture(cover),
-      eventsLabel: counts,
-      actionLabel: context.l10n.fashionWeeksViewShows,
-      onPressed: null,
+    child: LiveCardBox(
+      child: FashionWeekCard(
+        name: week.name,
+        range: liveDateRange(week.first, week.last),
+        place: week.city,
+        cover: livePicture(cover),
+        eventsLabel: counts,
+        actionLabel: context.l10n.fashionWeeksViewShows,
+        onPressed: null,
+      ),
     ),
   );
+}
+
+/// Event rows under a heading: one per line on the phone and in a list
+/// pane, a grid of rows across an iPad page.
+List<Widget> eventRows(BuildContext context, List<Event> events) =>
+    eventRowsLayout(context, <Widget>[
+      for (final e in events) EventRowCard(event: e),
+    ], grid: LiveLayout.wide(context));
+
+/// [rows] laid out as the event rows are, in a grid when [grid] and one per
+/// line otherwise: the loaded rows and their skeletons share it.
+List<Widget> eventRowsLayout(
+  BuildContext context,
+  List<Widget> rows, {
+  required bool grid,
+}) {
+  if (!grid) {
+    return <Widget>[
+      for (final row in rows)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: row,
+        ),
+    ];
+  }
+  return <Widget>[
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: LayoutBuilder(
+        builder: (context, box) => LiveGrid(
+          columns: LiveLayout.columns(
+            box.maxWidth,
+            min: LiveLayout.minEventRow,
+            most: 3,
+          ),
+          children: rows,
+        ),
+      ),
+    ),
+  ];
 }
 
 /// One event as a row: the date block, title, place and going count, and the
@@ -183,7 +232,8 @@ class EventRowCard extends StatelessWidget {
       meta: eventRowMeta(event),
       goingLabel: l10n.eventsGoing('${event.going}'),
       cover: livePicture(event.coverAsset),
-      onPressed: () => unawaited(EventRoute(id: event.id).push<void>(context)),
+      onPressed: () => openLiveEvent(context, event.id),
+      selected: LiveListPane.selectedOf(context) == event.id,
     );
   }
 }
@@ -195,35 +245,40 @@ String eventRowMeta(Event event) {
   return place.isEmpty ? day : '$place · $day';
 }
 
+/// A week's page while it loads: the detail pane beside the Fashion Weeks
+/// list while the list itself is still loading.
+class FashionWeekLoadingPage extends StatelessWidget {
+  const FashionWeekLoadingPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => LivePage(
+    title: context.l10n.fashionWeekTitle,
+    body: const _WeekSkeleton(),
+  );
+}
+
+/// The week page's loading layout: the week's own card, the Runways and
+/// Events chips and the first row of runway tiles, in the loaded page's
+/// layout widgets.
 class _WeekSkeleton extends StatelessWidget {
   const _WeekSkeleton();
 
   @override
   Widget build(BuildContext context) => ListView(
     physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 140, radius: 16),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    ),
+    children: const <Widget>[
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: LiveCardBox(child: FashionWeekCardSkeleton()),
       ),
-      const SizedBox(height: AppSpaceTokens.s12),
-      const LiveBar(width: 220, height: 20),
-      const SizedBox(height: AppSpaceTokens.s8),
-      const LiveBar(width: 160, height: 14),
-      const SizedBox(height: AppSpaceTokens.s24),
-      LayoutBuilder(
-        builder: (context, box) {
-          final w = (box.maxWidth - AppSpaceTokens.s8) / 2;
-          return Row(
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: w, height: 260, radius: 16),
-              LiveBar(width: w, height: 260, radius: 16),
-            ],
-          );
-        },
-      ),
+      SizedBox(height: AppSpaceTokens.s16),
+      LiveChipsSkeleton(widths: <double>[78, 66]),
+      SizedBox(height: AppSpaceTokens.s12),
+      RunwayTilesSkeleton(),
     ],
   );
 }

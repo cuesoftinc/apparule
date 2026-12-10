@@ -16,7 +16,6 @@ import { loadBody } from "./body";
 import { createGarment } from "./garment";
 import { createBodyScene } from "./sceneBody";
 import { createGarmentScene } from "./sceneGarment";
-import { createRunwayScene } from "./sceneRunway";
 import type { SceneId } from "./scene-math";
 import {
   readTheme,
@@ -35,7 +34,7 @@ export interface EngineAssets {
 
 export interface EngineOptions {
   assets: EngineAssets;
-  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio. */
+  /** Phones: fewer vertices, smaller shadow maps, lower pixel ratio; edges stay antialiased. */
   lite: boolean;
   /** A scene has new content (a video frame) and needs drawing. */
   onDirty(): void;
@@ -45,17 +44,34 @@ export interface EngineOptions {
 export interface Engine {
   /** Largest device pixel ratio a surface should use. */
   pixelRatio: number;
-  render(id: SceneId, progress: number, target: HTMLCanvasElement): void;
+  /** Draws the scene into the canvas; false while its shader programs still compile (the poster stays up). */
+  render(id: SceneId, progress: number, target: HTMLCanvasElement): boolean;
   dispose(): void;
+}
+
+/**
+ * Gives the main thread back between the steps of building the scenes, so
+ * entering See It First never runs one long task (§1.10: no task over 50 ms
+ * while scrolling); `scheduler.yield` where the browser has it.
+ */
+function yieldToMain(): Promise<void> {
+  const scheduler = (
+    globalThis as { scheduler?: { yield?: () => Promise<void> } }
+  ).scheduler;
+  if (scheduler?.yield) return scheduler.yield();
+  return new Promise((done) => setTimeout(done, 0));
 }
 
 export async function createEngine(options: EngineOptions): Promise<Engine> {
   const { assets, lite } = options;
   const renderer = new WebGLRenderer({
-    antialias: !lite,
+    antialias: true,
     alpha: true,
     powerPreference: "high-performance",
   });
+  // reading a program's log waits for its compile: in production the
+  // parallel compile runs unchecked, so no frame blocks on it
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -81,12 +97,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       loadBody(assets.model, options.signal),
     ]);
     body = loaded;
+    await yieldToMain();
     hdri.mapping = EquirectangularReflectionMapping;
     const pmrem = new PMREMGenerator(renderer);
     const target = pmrem.fromEquirectangular(hdri);
     envTexture = target.texture;
     hdri.dispose();
     pmrem.dispose();
+    await yieldToMain();
     garment = await createGarment({
       body,
       fabricUrl: assets.fabric,
@@ -106,9 +124,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         photoSide: assets.photoSide,
       },
     };
+    await yieldToMain();
     scenes.body = await createBodyScene(kit);
+    await yieldToMain();
     scenes.garment = createGarmentScene(kit);
-    scenes.runway = createRunwayScene(kit);
+    await yieldToMain();
   } catch (error) {
     disposeAll();
     throw error instanceof Error ? error : new Error(String(error));
@@ -116,6 +136,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
 
   let disposed = false;
   let activeId: SceneId | null = null;
+  // A scene's programs compile in parallel (KHR_parallel_shader_compile)
+  // before its first frame, instead of inside one blocking first render.
+  const ready = new Set<SceneId>();
+  const compiling = new Set<SceneId>();
   let size = new Vector2(0, 0);
   const themeCache = new WeakMap<Element, { key: string; theme: SceneTheme }>();
   const themeFor = (element: HTMLElement): SceneTheme => {
@@ -133,10 +157,10 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   return {
     pixelRatio: lite ? 1.5 : 2,
     render(id, progress, target) {
-      if (disposed) return;
+      if (disposed) return false;
       const scene = scenes[id];
       const ctx = target.getContext("2d");
-      if (!scene || !ctx || target.width < 2 || target.height < 2) return;
+      if (!scene || !ctx || target.width < 2 || target.height < 2) return false;
       if (size.x !== target.width || size.y !== target.height) {
         renderer.setSize(target.width, target.height, false);
         size = new Vector2(target.width, target.height);
@@ -149,9 +173,24 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         activeId = id;
       }
       scene.update(progress, target.width / target.height, theme);
+      if (!ready.has(id)) {
+        if (!compiling.has(id)) {
+          compiling.add(id);
+          void renderer
+            .compileAsync(scene.scene, scene.camera)
+            .catch(() => undefined)
+            .then(() => {
+              compiling.delete(id);
+              ready.add(id);
+              if (!disposed) options.onDirty();
+            });
+        }
+        return false;
+      }
       renderer.render(scene.scene, scene.camera);
       ctx.clearRect(0, 0, target.width, target.height);
       ctx.drawImage(renderer.domElement, 0, 0);
+      return true;
     },
     dispose() {
       if (disposed) return;

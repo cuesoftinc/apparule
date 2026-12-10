@@ -10,6 +10,7 @@ import type {
 } from "../entities/designer";
 import type { BankResolution, UserSummary } from "../entities/profile";
 import { pollUntil } from "./upload";
+import { N_ } from "@/i18n/marker";
 
 type PayoutAccount = DesignerProfile["payout_account"] & {
   account_name?: string | null;
@@ -17,9 +18,9 @@ type PayoutAccount = DesignerProfile["payout_account"] & {
 };
 
 const REASONS: Record<string, string> = {
-  name_mismatch: "The account name doesn't match your profile name",
-  account_invalid: "Could not resolve that account number",
-  provider_error: "Bank verification is unavailable — try again shortly",
+  name_mismatch: N_("The account name doesn't match your profile name"),
+  account_invalid: N_("Could not resolve that account number"),
+  provider_error: N_("Bank verification is unavailable — try again shortly"),
 };
 
 /**
@@ -94,6 +95,24 @@ export const designerRepo = {
         apiFetch<DesignerProfile["payout_account"]>(
           "/v1/designer/payout-account",
         ),
+
+  /** GET /api/v1/designer/payout-account — the stored account with its route and Connect status. */
+  payoutAccount: () =>
+    apiFetch<DesignerProfile["payout_account"]>("/v1/designer/payout-account"),
+
+  /** POST /api/v1/designer/payout-account/connect — a one-time Stripe onboarding link. */
+  connectOnboarding: () =>
+    apiFetch<{ url: string; expires_at: string }>(
+      "/v1/designer/payout-account/connect",
+      { method: "POST", json: {} },
+    ),
+
+  /** POST /api/v1/designer/payout-account/connect/dashboard — a one-time Stripe Express dashboard link. */
+  connectDashboard: () =>
+    apiFetch<{ url: string }>("/v1/designer/payout-account/connect/dashboard", {
+      method: "POST",
+      json: {},
+    }),
 
   /** GET /api/v1/designer/banks — where payouts reach for this designer. */
   banks: () => apiFetch<PayoutBanks>("/v1/designer/banks"),

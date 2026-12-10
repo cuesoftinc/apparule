@@ -39,8 +39,10 @@ vi.mock("next/navigation", () => ({
 }));
 const fileReport = vi.fn();
 const blockAccount = vi.fn();
+const underReview = vi.fn();
 vi.mock("@/models/repositories/moderation-repo", () => ({
   moderationRepo: {
+    underReview: (...a: unknown[]) => underReview(...a),
     fileReport: (...a: unknown[]) => fileReport(...a),
     block: (...a: unknown[]) => blockAccount(...a),
   },
@@ -170,7 +172,36 @@ beforeEach(() => {
   back.mockReset();
 });
 
+beforeEach(() => underReview.mockResolvedValue({ items: [] }));
+
 describe("your own profile", () => {
+  it("a held story shows a banner that opens its review", async () => {
+    underReview.mockResolvedValue({
+      items: [
+        {
+          id: "story-9",
+          kind: "story",
+          title: "",
+          posted_at: "2026-12-09T10:00:00Z",
+          thumb_url: null,
+          step: 2,
+          steps: 4,
+        },
+      ],
+    });
+    setup(designer("kiki.adeyemi", { self: true }));
+    renderView("kiki.adeyemi");
+    const banner = await screen.findByTestId("profile-review-banner");
+    expect(banner).toHaveTextContent("Your story is under review");
+    expect(banner).toHaveAttribute("href", "/dashboard/review/story-9");
+  });
+
+  it("no banner when nothing is held, or on another profile", async () => {
+    setup(designer("kiki.adeyemi", { self: true }));
+    renderView("kiki.adeyemi");
+    expect(screen.queryByTestId("profile-review-banner")).toBeNull();
+  });
+
   it("shows the handle with Create, Edit Profile and Share Profile, plain avatar", () => {
     setup(designer("kiki.adeyemi", { self: true }));
     const { container } = renderView("kiki.adeyemi");
@@ -303,7 +334,7 @@ describe("another account's profile", () => {
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
   });
 
-  it("More offers Share Profile, Request an Outfit, Report and Block", async () => {
+  it("More offers Share Profile, Request an Outfit, Press Kit, Report and Block", async () => {
     setup(designer("atelier.zainab"));
     renderView("atelier.zainab");
     await userEvent.click(screen.getByRole("button", { name: "More" }));
@@ -315,6 +346,7 @@ describe("another account's profile", () => {
     ).toEqual([
       "Share Profile",
       "Request an Outfit",
+      "Press Kit",
       "Report Profile",
       "Block @atelier.zainab",
     ]);

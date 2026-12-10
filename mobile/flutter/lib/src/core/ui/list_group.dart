@@ -52,7 +52,7 @@ class AppSectionLabel extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
               child: Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerEnd,
                 widthFactor: 1,
                 child: Text(
                   actionLabel!,
@@ -258,7 +258,7 @@ class AppListSkeleton extends StatelessWidget {
         spacing: AppSpaceTokens.s10,
         children: <Widget>[
           const Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: SizedBox(width: 120, child: Skeleton()),
           ),
           AppListGroup(

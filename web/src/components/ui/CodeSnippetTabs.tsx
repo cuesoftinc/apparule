@@ -12,6 +12,8 @@ import { useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface CodeSnippetTab {
   label: string;
@@ -28,9 +30,10 @@ export interface CodeSnippetTabsProps {
 
 export function CodeSnippetTabs({
   tabs,
-  label = "Install method",
+  label = N_("Install method"),
   className,
 }: CodeSnippetTabsProps) {
+  const t = useT();
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -70,7 +73,7 @@ export function CodeSnippetTabs({
         className,
       )}
     >
-      <div className="flex items-start gap-4 pl-5 pr-3 pt-3">
+      <div className="flex items-start gap-4 ps-5 pe-3 pt-3">
         <div role="tablist" aria-label={label} className="flex flex-1 gap-4">
           {tabs.map((tab, i) => {
             const isActive = i === active;
@@ -107,7 +110,7 @@ export function CodeSnippetTabs({
         {/* Figma master (Stage 5): labeled Copy pill; ✓ Copied turns success */}
         <button
           type="button"
-          aria-label={copied ? "Copied" : "Copy commands"}
+          aria-label={copied ? t("Copied") : t("Copy commands")}
           onClick={copy}
           className={clsx(
             "flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-micro font-semibold",
@@ -126,7 +129,7 @@ export function CodeSnippetTabs({
           ) : (
             <Copy size={14} />
           )}
-          {copied ? "Copied" : "Copy"}
+          {copied ? t("Copied") : t("Copy")}
         </button>
       </div>
       <div className="flex flex-col gap-1 overflow-x-auto px-5 pb-3.5 pt-3 font-mono text-body text-bg">

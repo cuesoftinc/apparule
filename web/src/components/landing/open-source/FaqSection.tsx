@@ -5,9 +5,13 @@ import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { Glyph } from "../landing-glyphs";
 import { FAQ } from "../open-source-content";
-import { MOTION, ty } from "../landing-type";
+import { MEASURE, MOTION, STATE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
+import { keepDash } from "./dash";
+
+// An answer runs at most about 62 characters a line (62ch of this face is 770 px, near 94).
+const ANSWER = MEASURE.step;
 
 function subscribeHash(callback: () => void): () => void {
   window.addEventListener("hashchange", callback);
@@ -38,30 +42,44 @@ function FaqRow({
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={onToggle}
+        data-text-edge=""
         className={clsx(
-          "flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-5 py-4 text-left",
+          "-mx-2 flex min-h-16 w-[calc(100%+16px)] cursor-pointer items-center justify-between gap-4 rounded-xl px-2 py-4 text-start",
           MOTION,
-          "hover:bg-ln-hover active:bg-ln-pressed",
+          STATE.ghost,
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span className={ty("heading")}>{question}</span>
+        <span data-faq-question="" className={ty("item")}>
+          {keepDash(question)}
+        </span>
         <Glyph
-          name="chevron-down"
+          name={open ? "chevron-up" : "chevron-down"}
           data-testid="faq-chevron"
-          className={clsx(MOTION, open && "rotate-180")}
         />
       </button>
-      {open ? (
-        <p id={`${id}-panel`} className={clsx(ty("body"), "px-5 pb-4")}>
-          {answer}
-        </p>
-      ) : null}
+      {/* Open and close (§1.5): the panel's row grows from 0fr to 1fr and fades in 200 ms; the chevron flips at once. */}
+      <div
+        id={`${id}-panel`}
+        data-faq-panel=""
+        inert={!open}
+        className={clsx(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-standard motion-reduce:transition-none",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <p className={clsx(ty("body"), ANSWER, "pb-5")}>{keepDash(answer)}</p>
+        </div>
+      </div>
     </div>
   );
 }
 
-// FAQ: header beside the five rows from lg; one row open at a time, the first by default; a #faq-n link opens its row.
+// FAQ (spec C85 P11c): the title block in cols 1 to 4 and the accordion in
+// cols 5 to 12 from 1180, both across the content below it; one row open at
+// a time, the first by default; a #faq-n link opens its row. Each question's
+// text sits on its column edge, the hover fill reaching 8 px past it.
 export function FaqSection() {
   const hash = useSyncExternalStore(
     subscribeHash,
@@ -82,14 +100,22 @@ export function FaqSection() {
   }, [deepLink]);
 
   return (
-    <Section id="faq" tone="ground" labelledBy="faq-heading">
-      <div className="grid gap-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-10">
+    <Section id="faq" labelledBy="faq-heading">
+      <div
+        data-grid="faq"
+        className="ln-grid items-start gap-y-(--ln-header-gap)"
+      >
         <SectionHeader
           eyebrow={FAQ.eyebrow}
           title={FAQ.title}
           titleId="faq-heading"
+          className="col-span-full min-[1180px]:col-[1/5]"
         />
-        <Reveal className="flex flex-col">
+        <Reveal
+          media
+          data-testid="faq-list"
+          className="col-span-full flex flex-col min-[1180px]:col-[5/13]"
+        >
           {FAQ.items.map((item) => (
             <FaqRow
               key={item.id}

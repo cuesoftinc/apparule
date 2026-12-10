@@ -42,7 +42,7 @@ func (p Peer) Restricted(now time.Time) bool {
 }
 
 const peerCols = `a.id::text, a.username, coalesce(nullif(d.display_name, ''), nullif(a.display_name, ''), a.username), a.avatar_url,
-	d.id IS NOT NULL, coalesce(d.verified, false), coalesce(a.age_band, ''),
+	(d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), coalesce(a.age_band, ''),
 	a.suspended_at IS NOT NULL OR a.parent_held IS TRUE OR a.deletion_state <> 'active', a.messaging_restricted_until, d.id::text`
 
 func scanPeer(r pgx.Row) (*Peer, error) {
@@ -311,16 +311,21 @@ type ChatMessageRow struct {
 	ClientKey      *string
 	CreatedAt      time.Time
 	DeletedAt      *time.Time
+	// AttachIDs and AttachKeys are every photo of the message in order.
+	AttachIDs  []string
+	AttachKeys []string
 }
 
 const chatMessageCols = `m.id::text, m.conversation_id::text, m.sender_id::text, m.kind, m.body, m.media_id::text, md.object_key,
-	m.shared_ref, m.reply_to_id::text, m.reaction, m.client_key, m.created_at, m.deleted_at`
+	m.shared_ref, m.reply_to_id::text, m.reaction, m.client_key, m.created_at, m.deleted_at,
+	(SELECT array_agg(a.media_id::text ORDER BY a.position) FROM message_attachment a WHERE a.message_id = m.id),
+	(SELECT array_agg(am.object_key ORDER BY a.position) FROM message_attachment a JOIN media am ON am.id = a.media_id WHERE a.message_id = m.id)`
 
 func scanChatMessage(r pgx.Row) (*ChatMessageRow, error) {
 	var m ChatMessageRow
 	var ref []byte
 	if err := r.Scan(&m.ID, &m.ConversationID, &m.SenderID, &m.Kind, &m.Body, &m.MediaID, &m.MediaKey, &ref,
-		&m.ReplyToID, &m.Reaction, &m.ClientKey, &m.CreatedAt, &m.DeletedAt); err != nil {
+		&m.ReplyToID, &m.Reaction, &m.ClientKey, &m.CreatedAt, &m.DeletedAt, &m.AttachIDs, &m.AttachKeys); err != nil {
 		return nil, err
 	}
 	if len(ref) > 0 {
@@ -338,6 +343,7 @@ type NewMessage struct {
 	Kind           string
 	Body           *string
 	MediaID        *string
+	MediaIDs       []string
 	SharedRef      *model.SharedRef
 	ReplyToID      *string
 	Reaction       *string
@@ -357,6 +363,12 @@ func AddMessage(ctx context.Context, tx pgx.Tx, in NewMessage) (*ChatMessageRow,
 		in.ConversationID, in.SenderID, in.Kind, in.Body, in.MediaID, ref, in.ReplyToID, in.Reaction, in.ClientKey).Scan(&id, &at)
 	if err != nil {
 		return nil, translate(err)
+	}
+	for i, media := range in.MediaIDs {
+		if _, err := tx.Exec(ctx, `INSERT INTO message_attachment (message_id, media_id, position) VALUES ($1::uuid, $2::uuid, $3)`,
+			id, media, i); err != nil {
+			return nil, translate(err)
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE conversation SET last_message_id = $2::uuid, last_message_at = $3 WHERE id = $1::uuid`,
 		in.ConversationID, id, at); err != nil {
@@ -425,9 +437,51 @@ func ListChatMessages(ctx context.Context, tx pgx.Tx, conv string, w MessageWind
 
 // Tombstone erases a message's content and keeps its row (data-model.md §7.3).
 func Tombstone(ctx context.Context, tx pgx.Tx, conv, id string) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM message_attachment a USING message m
+		WHERE a.message_id = m.id AND m.conversation_id = $1::uuid AND m.id = $2::uuid`, conv, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE message SET body = NULL, media_id = NULL, reaction = NULL, shared_ref = NULL, deleted_at = now()
 		WHERE conversation_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL`, conv, id)
 	return err
+}
+
+// QuotedRow is a message a reply quotes, as the viewer may read it.
+type QuotedRow struct {
+	ID       string
+	SenderID *string
+	Kind     string
+	Body     *string
+	Deleted  bool
+	Photos   int
+}
+
+// QuotedMessages reads the messages a page of replies quotes, only those the
+// viewer's membership window covers.
+func QuotedMessages(ctx context.Context, tx pgx.Tx, viewer string, ids []string) (map[string]QuotedRow, error) {
+	out := map[string]QuotedRow{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT m.id::text, m.sender_id::text, m.kind, m.body, m.deleted_at IS NOT NULL,
+			(SELECT count(*) FROM message_attachment a WHERE a.message_id = m.id)
+		FROM message m JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.account_id = $1::uuid
+		WHERE m.id = ANY($2::uuid[]) AND m.created_at >= cm.joined_at AND (cm.left_at IS NULL OR m.created_at <= cm.left_at)`, viewer, ids)
+	if err != nil {
+		return nil, err
+	}
+	list, err := collect(rows, func(r pgx.Row) (*QuotedRow, error) {
+		var q QuotedRow
+		err := r.Scan(&q.ID, &q.SenderID, &q.Kind, &q.Body, &q.Deleted, &q.Photos)
+		return &q, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range list {
+		out[q.ID] = q
+	}
+	return out, nil
 }
 
 // MarkConversationRead moves the read marker forward, never back.
@@ -554,7 +608,7 @@ type AttachmentMedia struct {
 func GetAttachmentMedia(ctx context.Context, tx pgx.Tx, mediaID string) (*AttachmentMedia, error) {
 	var a AttachmentMedia
 	err := tx.QueryRow(ctx, `SELECT m.id::text, m.batch_id::text, m.account_id::text, m.kind, m.position, m.object_key, m.width, m.height,
-			m.size_bytes, m.stage, ca.conversation_id::text, EXISTS (SELECT 1 FROM message x WHERE x.media_id = m.id)
+			m.size_bytes, m.stage, ca.conversation_id::text, EXISTS (SELECT 1 FROM message_attachment x WHERE x.media_id = m.id)
 		FROM media m JOIN conversation_attachment ca ON ca.batch_id = m.batch_id WHERE m.id = $1::uuid`, mediaID).
 		Scan(&a.ID, &a.BatchID, &a.AccountID, &a.Kind, &a.Position, &a.Key, &a.Width, &a.Height, &a.Size, &a.Stage, &a.ConversationID, &a.Used)
 	if err != nil {
@@ -563,7 +617,8 @@ func GetAttachmentMedia(ctx context.Context, tx pgx.Tx, mediaID string) (*Attach
 	return &a, nil
 }
 
-// DropMedia removes an image row after its message was erased.
+// DropMedia removes an image row after its message was erased; the message's
+// attachment rows go with it.
 func DropMedia(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM media WHERE id = $1::uuid`, id)
 	return err
@@ -606,7 +661,7 @@ func SharedAvailable(ctx context.Context, tx pgx.Tx, viewerID string, refs []mod
 		sql  string
 		args []any
 	}{
-		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready'`, nil},
+		{posts, `SELECT id::text FROM post WHERE id = ANY($1::uuid[]) AND hidden_at IS NULL AND playback_state = 'ready' AND (press_until IS NULL OR press_until <= now())`, nil},
 		{stories, `SELECT s.id::text` + storyFrom + ` WHERE s.id = ANY($1::uuid[]) AND s.deleted_at IS NULL AND NOT s.hidden_by_moderation
 			AND s.expires_at > now() AND (s.author_id = $2::uuid OR (a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($2::uuid, a.id) AND ` +
 			storyAudienceFor("$2::uuid") + `))`, []any{viewerID}},
@@ -652,7 +707,7 @@ func PutMessageNotification(ctx context.Context, tx pgx.Tx, n NewNotification) (
 func PostShareable(ctx context.Context, tx pgx.Tx, id, me string, kinds []string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM post p JOIN designer_profile d ON d.id = p.designer_id
-		WHERE p.id = $1::uuid AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = ANY($3)
+		WHERE p.id = $1::uuid AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND (p.press_until IS NULL OR p.press_until <= now()) AND p.kind = ANY($3)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $2::uuid AND b.blocked_id = d.account_id)
 				OR (b.blocker_id = d.account_id AND b.blocked_id = $2::uuid)))`, id, me, kinds).Scan(&ok)
 	return ok, err
@@ -668,4 +723,29 @@ func StoryShareable(ctx context.Context, tx pgx.Tx, id, me string) (bool, error)
 			OR (b.blocker_id = s.author_id AND b.blocked_id = $2::uuid))
 		AND (s.author_id = $2::uuid OR `+storyAudienceFor("$2::uuid")+`))`, id, me).Scan(&ok)
 	return ok, err
+}
+
+// TypingAudience lists the active members of a conversation other than
+// `account`, when `account` is itself an active member, leaving out anyone
+// blocked in either direction.
+func TypingAudience(ctx context.Context, tx pgx.Tx, conv, account string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT o.account_id::text FROM conversation_member me
+		JOIN conversation_member o ON o.conversation_id = me.conversation_id AND o.account_id <> me.account_id AND o.state = 'active'
+		WHERE me.conversation_id = $1::uuid AND me.account_id = $2::uuid AND me.state = 'active'
+		AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = me.account_id AND b.blocked_id = o.account_id)
+			OR (b.blocker_id = o.account_id AND b.blocked_id = me.account_id))
+		ORDER BY o.joined_at, o.account_id`, conv, account)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }

@@ -56,7 +56,6 @@ void main() {
       reducedMotion: true,
       preferences: <String, Object>{
         'capture_guide_seen': true,
-        'first_action_seen': true,
       },
       earningsRepository: EarningsRepositoryFake(
         viewer: persona.username,

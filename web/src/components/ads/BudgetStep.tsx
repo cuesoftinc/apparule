@@ -21,8 +21,11 @@ import { EstimateCard } from "./EstimateCard";
 import { daysBetween, labelYmd, ymd } from "./calendar-days";
 import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 export function BudgetStep() {
+  const t = useT();
   const router = useRouter();
   const { draft, update, rate } = useAdDraft();
   const [dialog, setDialog] = useState<"currency" | "dates" | "time" | null>(
@@ -57,24 +60,28 @@ export function BudgetStep() {
     budgetText === ""
       ? null
       : budget === null
-        ? "Enter an amount"
+        ? tNow("Enter an amount")
         : budget < minMinor
-          ? `Enter at least ${formatAmountPlain(minMinor, draft.currency)}`
+          ? tNow("Enter at least {amountPlain}", {
+              amountPlain: formatAmountPlain(minMinor, draft.currency),
+            })
           : null;
   const run = daysBetween(draft.startDate, draft.endDate);
   const datesError =
     draft.startDate < today
-      ? "Pick a start day from today"
+      ? tNow("Pick a start day from today")
       : run < 1
-        ? "The end day comes after the start day"
+        ? tNow("The end day comes after the start day")
         : run > MAX_RUN_DAYS
-          ? `A campaign runs up to ${MAX_RUN_DAYS} days`
+          ? tNow("A campaign runs up to {mAXRUNDAYS} days", {
+              mAXRUNDAYS: MAX_RUN_DAYS,
+            })
           : null;
   // No currency is known yet: the person picks one before any amount.
   const priced = draft.currency !== "";
   const currencyLabel = priced
     ? currencyFieldLabel(draft.currency)
-    : "Choose a currency";
+    : tNow("Choose a currency");
   const valid =
     priced &&
     budget !== null &&
@@ -86,19 +93,21 @@ export function BudgetStep() {
     <AdsStepFrame>
       <div data-testid="budget-step">
         <h2 className="mt-9 text-title font-bold text-text">
-          Set Budget and Dates
+          {t("Set Budget and Dates")}
         </h2>
         <DialogField
           className="mt-2"
-          label="Currency"
+          label={t("Currency")}
           value={currencyLabel}
-          ariaLabel={`Currency, ${currencyLabel}`}
+          ariaLabel={t("Currency, {currencyLabel}", {
+            currencyLabel: currencyLabel,
+          })}
           onOpen={() => setDialog("currency")}
         />
         {priced ? (
           <LineInput
             className="mt-2"
-            label="Total Budget"
+            label={t("Total Budget")}
             prefix={currencySymbol(draft.currency)}
             inputMode="decimal"
             autoComplete="off"
@@ -109,25 +118,27 @@ export function BudgetStep() {
               update({ budgetText: e.target.value.replace(/[^\d.,]/g, "") });
             }}
             error={budgetError}
-            hint={`Minimum ${formatAmountPlain(minMinor, draft.currency)}`}
+            hint={t("Minimum {amountPlain}", {
+              amountPlain: formatAmountPlain(minMinor, draft.currency),
+            })}
           />
         ) : null}
-        <div className="mt-2 grid grid-cols-2 gap-x-1">
+        <div className="mt-2 grid grid-cols-2 gap-x-1 md:gap-x-6">
           <DialogField
-            label="Start Date"
+            label={t("Start Date")}
             value={labelYmd(draft.startDate)}
             error={datesError}
             onOpen={() => setDialog("dates")}
           />
           <DialogField
-            label="End Date"
+            label={t("End Date")}
             value={labelYmd(draft.endDate)}
             onOpen={() => setDialog("dates")}
           />
         </div>
         <DialogField
           className="mt-2"
-          label="Start Time"
+          label={t("Start Time")}
           value={draft.startTime}
           onOpen={() => setDialog("time")}
         />

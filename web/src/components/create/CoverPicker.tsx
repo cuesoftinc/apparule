@@ -5,6 +5,7 @@
 import clsx from "clsx";
 import { Check, Plus } from "lucide-react";
 import { useRef } from "react";
+import { useT } from "@/i18n/I18nProvider";
 
 export function CoverPicker({
   frames,
@@ -20,15 +21,18 @@ export function CoverPicker({
   onSelect: (index: number) => void;
   onUpload: (file: File) => void;
 }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const tiles = uploaded ? [uploaded, ...frames.slice(1)] : frames;
   return (
     <div data-testid="cover-picker" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between">
         <span id="cover-label" className="text-micro font-semibold text-text">
-          Cover
+          {t("Cover")}
         </span>
-        <span className="text-micro text-text-2">Pick a frame or upload</span>
+        <span className="text-micro text-text-2">
+          {t("Pick a frame or upload")}
+        </span>
       </div>
       <div
         role="radiogroup"
@@ -41,10 +45,10 @@ export function CoverPicker({
             type="button"
             role="radio"
             aria-checked={selected === index}
-            aria-label={`Cover ${index + 1}`}
+            aria-label={t("Cover {number}", { number: index + 1 })}
             onClick={() => onSelect(index)}
             className={clsx(
-              "relative h-[86px] w-[62px] shrink-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",
+              "relative aspect-[62/86] w-[62px] min-w-0 cursor-pointer overflow-hidden rounded-[8px] bg-raised transition-shadow duration-120 ease-standard motion-reduce:transition-none",
               "hover:shadow-[0_0_0_2px_var(--ap-line-strong)]",
               selected === index && "ring-2 ring-accent",
             )}
@@ -54,7 +58,7 @@ export function CoverPicker({
             {selected === index ? (
               <span
                 aria-hidden
-                className="absolute bottom-1 right-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
+                className="absolute bottom-1 end-1 grid size-[18px] place-items-center rounded-pill bg-accent text-on-accent"
               >
                 <Check size={11} strokeWidth={3} />
               </span>
@@ -63,9 +67,9 @@ export function CoverPicker({
         ))}
         <button
           type="button"
-          aria-label="Upload a cover"
+          aria-label={t("Upload a cover")}
           onClick={() => input.current?.click()}
-          className="grid h-[86px] w-[62px] shrink-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="grid aspect-[62/86] w-[62px] min-w-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <Plus size={20} aria-hidden />
         </button>

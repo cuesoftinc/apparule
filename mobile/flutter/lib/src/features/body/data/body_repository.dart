@@ -12,6 +12,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract class BodyRepository {
   /// The body built from the newest saved scan, or null before the first.
   Future<BodyProfile?> currentBody();
+
+  /// The 3D body fitted to the newest saved measurements, or null when there
+  /// are none; a failed read throws.
+  Future<Body3DModel?> body3d();
 }
 
 /// One saved vault session reduced to what a body needs.
@@ -21,9 +25,11 @@ typedef BodySource = ({
   Map<String, double> measurementsCm,
 });
 
-/// The newest scan that carries a height and every measure the body shows;
-/// a manual session has no photos, so it never builds a body. [renders] and
-/// [modelUrl] are the views it is drawn with.
+/// The newest scan that carries a height and every measure the body is
+/// shaped by, hip included (C24 gives the women's set hip, so the body is
+/// never shaped by a guessed hip); a manual session has no photos, so it
+/// never builds a body.
+/// [renders] and [modelUrl] are the views it is drawn with.
 BodyProfile? bodyFromSessions(
   Iterable<BodySource> newestFirst, {
   BodyRenders renders = BodyRenders.none,
@@ -72,9 +78,33 @@ class BodyRepositoryApi implements BodyRepository {
   final Dio _dio;
 
   static const String sessionsPath = '/api/v1/me/sessions';
+  static const String bodyPath = '/api/v1/me/body';
+
+  /// `GET /api/v1/me/body`: `{status: ready, model_url, key}` or
+  /// `{status: no_measurements}`.
+  @override
+  Future<Body3DModel?> body3d() async {
+    final response = await _dio.get<Map<String, dynamic>>(bodyPath);
+    final data = response.data;
+    final url = data?['model_url'];
+    if (data?['status'] != 'ready' || url is! String || url.isEmpty) {
+      return null;
+    }
+    return Body3DModel(
+      url: url,
+      key: data?['key'] as String? ?? '',
+      sex: data?['sex'] as String? ?? 'neutral',
+      look: BodyLook.fromJson(data?['look']),
+    );
+  }
 
   @override
   Future<BodyProfile?> currentBody() async {
+    // The fitted model draws the body; a failed read leaves the rendered views.
+    final fitted = await body3d().then<Body3DModel?>(
+      (model) => model,
+      onError: (Object _) => null,
+    );
     final response = await _dio.get<Map<String, dynamic>>(sessionsPath);
     final items = (response.data?['items'] as List<dynamic>?) ?? <dynamic>[];
     for (final session in items.whereType<Map<String, dynamic>>().where(
@@ -90,7 +120,7 @@ class BodyRepositoryApi implements BodyRepository {
           side: _url(views['side_url']),
           back: _url(views['back_url']),
         ),
-        modelUrl: _url(views['model_url']),
+        modelUrl: fitted?.url ?? _url(views['model_url']),
       );
       if (body != null) return body;
     }
@@ -116,6 +146,54 @@ class BodyRepositoryApi implements BodyRepository {
   );
 }
 
+/// Saves what the 3D body wears (`PUT /api/v1/me/body/look`); the next read of
+/// the body is built with it.
+abstract class BodyLookRepository {
+  Future<BodyLook> save(BodyLookChange change);
+}
+
+/// The look repository over the shared Dio client.
+class BodyLookRepositoryApi implements BodyLookRepository {
+  const BodyLookRepositoryApi(this._dio);
+
+  final Dio _dio;
+
+  static const String path = '/api/v1/me/body/look';
+
+  @override
+  Future<BodyLook> save(BodyLookChange change) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      path,
+      data: change.toJson(),
+    );
+    return BodyLook.fromJson(response.data);
+  }
+}
+
+/// The dev bundle's look: kept in memory, as there is no server to keep it.
+class BodyLookRepositoryMemory implements BodyLookRepository {
+  BodyLookRepositoryMemory([this.look = BodyLook.neutral]);
+
+  BodyLook look;
+
+  @override
+  Future<BodyLook> save(BodyLookChange change) async => look = BodyLook(
+    hair: change.hair ?? look.hair,
+    hairColour: change.hairColour ?? look.hairColour,
+    skinTone: change.skinTone ?? look.skinTone,
+    skinToneChosen: look.skinToneChosen || change.skinTone != null,
+  );
+}
+
+/// The look repository: the API when `API_URL` is defined, else memory.
+final Provider<BodyLookRepository> bodyLookRepositoryProvider =
+    Provider<BodyLookRepository>((ref) {
+      if (const String.fromEnvironment('API_URL').isNotEmpty) {
+        return BodyLookRepositoryApi(ref.watch(apiClientProvider));
+      }
+      return BodyLookRepositoryMemory();
+    });
+
 /// The body repository: the API when `API_URL` is defined (dev and prod
 /// phone builds), else the vault. Tests override it.
 final Provider<BodyRepository> bodyRepositoryProvider =
@@ -125,3 +203,9 @@ final Provider<BodyRepository> bodyRepositoryProvider =
       }
       return BodyRepositoryVault(ref.watch(measurementRepositoryProvider));
     });
+
+/// The 3D body of the signed-in person (the `Body3D` widget reads it).
+final FutureProvider<Body3DModel?> body3dProvider =
+    FutureProvider.autoDispose<Body3DModel?>(
+      (ref) => ref.watch(bodyRepositoryProvider).body3d(),
+    );

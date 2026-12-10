@@ -7,6 +7,8 @@
 import { useRef } from "react";
 import clsx from "clsx";
 import { AlertTriangle, GripVertical, ImagePlus, Text, X } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export interface MediaDropzoneProps {
   state?: "empty" | "uploading" | "error";
@@ -28,12 +30,13 @@ export function MediaDropzone({
   progress = 0,
   uploadingLabel,
   fileLabel,
-  errorMessage = "File too large — max 10 MB",
-  errorHint = "Try a smaller export, or JPEG/PNG/WebP only",
+  errorMessage = N_("File too large — max 10 MB"),
+  errorHint = N_("Try a smaller export, or JPEG/PNG/WebP only"),
   onFiles,
   disabled,
   className,
 }: MediaDropzoneProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className={className} data-state={state}>
@@ -60,7 +63,10 @@ export function MediaDropzone({
           // filename meta.
           <>
             <span className="tnum text-body font-semibold text-text">
-              {uploadingLabel ?? `Uploading… ${Math.round(progress * 100)}%`}
+              {uploadingLabel ??
+                t("Uploading… {percent}%", {
+                  percent: Math.round(progress * 100),
+                })}
             </span>
             <span className="h-1 w-40 overflow-hidden rounded-pill bg-border">
               <span
@@ -86,11 +92,11 @@ export function MediaDropzone({
           <>
             <ImagePlus size={24} className="text-text-2" />
             <span className="text-body text-text">
-              Drag photos here or{" "}
-              <span className="font-semibold text-link">browse</span>
+              {t("Drag photos here or")}{" "}
+              <span className="font-semibold text-link">{t("browse")}</span>
             </span>
             <span className="text-micro text-text-2">
-              Up to 10 photos · JPEG/PNG/WebP · 10 MB each
+              {t("Up to 10 photos · JPEG/PNG/WebP · 10 MB each")}
             </span>
           </>
         )}
@@ -127,6 +133,7 @@ export function MediaUploadTile({
   onEditAlt,
   className,
 }: MediaUploadTileProps) {
+  const t = useT();
   return (
     <div
       data-testid="media-tile"
@@ -139,29 +146,30 @@ export function MediaUploadTile({
       <img src={src} alt={altText ?? ""} className="size-full object-cover" />
       <span
         aria-hidden
-        className="absolute left-1 top-1 grid size-5 cursor-grab place-items-center rounded-card bg-black/40 text-white"
+        className="absolute start-1 top-1 grid size-5 cursor-grab place-items-center rounded-card bg-black/40 text-white"
       >
         <GripVertical size={12} />
       </span>
       <button
         type="button"
-        aria-label="Remove image"
+        aria-label={t("Remove image")}
         onClick={onRemove}
-        className="absolute right-1 top-1 grid size-5 place-items-center rounded-pill bg-black/40 text-white hover:bg-black/60"
+        className="absolute end-1 top-1 grid size-5 place-items-center rounded-pill bg-black/40 text-white hover:bg-black/60"
       >
         <X size={12} />
       </button>
       <button
         type="button"
         onClick={onEditAlt}
-        aria-label={altText ? "Edit alt text" : "Add alt text"}
+        aria-label={altText ? t("Edit alt text") : t("Add alt text")}
         className={clsx(
-          "absolute bottom-1 left-1 flex items-center gap-1 rounded-pill px-1.5 py-0.5 text-micro font-semibold",
+          "absolute bottom-1 start-1 flex items-center gap-1 rounded-pill px-1.5 py-0.5 text-micro font-semibold",
           altText ? "bg-black/40 text-white" : "bg-warn text-on-accent",
         )}
       >
         <Text size={10} />
-        ALT
+
+        {t("ALT")}
       </button>
     </div>
   );

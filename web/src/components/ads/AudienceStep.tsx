@@ -22,6 +22,8 @@ import { Bone } from "./AdsSkeleton";
 import { ChoiceChip } from "./ChoiceChip";
 import { formatReach } from "./ads-format";
 import { stepHref } from "./StepRail";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** The Location option that names no country: the ad runs everywhere. */
 const EVERYWHERE = "everywhere";
@@ -29,22 +31,23 @@ const EVERYWHERE = "everywhere";
 const KINDS: { kind: AdAudienceKind; title: string; body: string }[] = [
   {
     kind: "everyone",
-    title: "Everyone",
-    body: "Anyone who uses Apparule in your area.",
+    title: N_("Everyone"),
+    body: N_("Anyone who uses Apparule in your area."),
   },
   {
     kind: "followers",
-    title: "Followers",
-    body: "People who already follow you.",
+    title: N_("Followers"),
+    body: N_("People who already follow you."),
   },
   {
     kind: "interests",
-    title: "Interests",
-    body: "People who like what you make, like Ankara or Aso Oke.",
+    title: N_("Interests"),
+    body: N_("People who like what you make, like Ankara or Aso Oke."),
   },
 ];
 
 export function AudienceStep() {
+  const t = useT();
   const router = useRouter();
   const { draft, update } = useAdDraft();
   const countries = useCountries();
@@ -66,14 +69,14 @@ export function AudienceStep() {
     <AdsStepFrame error={state.status === "error"} onRetry={retry}>
       <div data-testid="audience-step">
         <h2 className="mt-9 text-title font-bold text-text">
-          Who Should See It
+          {t("Who Should See It")}
         </h2>
         <p className="text-body text-text-2">
-          Choose the people most likely to love your work.
+          {t("Choose the people most likely to love your work.")}
         </p>
         <div
           role="radiogroup"
-          aria-label="Audience"
+          aria-label={t("Audience")}
           className="mt-2 flex flex-col"
         >
           {KINDS.map((k) => {
@@ -85,7 +88,7 @@ export function AudienceStep() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => update({ audienceKind: k.kind })}
-                className="flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-border text-left transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-border text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <span
                   aria-hidden
@@ -111,7 +114,7 @@ export function AudienceStep() {
         {interests ? (
           <div
             role="group"
-            aria-label="Styles"
+            aria-label={t("Styles")}
             className="mt-3 flex flex-wrap gap-2"
           >
             {STYLE_TAGS.map((tag) => (
@@ -126,16 +129,16 @@ export function AudienceStep() {
         ) : null}
         {interests && draft.styleTags.length === 0 ? (
           <p role="alert" className="mt-2 text-caption text-error">
-            Pick at least one style
+            {t("Pick at least one style")}
           </p>
         ) : null}
         <div className="mt-3 grid grid-cols-2 gap-x-1">
-          <FieldShell label="Location">
+          <FieldShell label={t("Location")}>
             <Select
               variant="line"
-              aria-label="Location"
+              aria-label={t("Location")}
               options={[
-                { value: EVERYWHERE, label: "Everywhere" },
+                { value: EVERYWHERE, label: N_("Everywhere") },
                 ...countryOptions(countries, draft.country),
               ]}
               value={draft.country || EVERYWHERE}
@@ -144,10 +147,10 @@ export function AudienceStep() {
               }
             />
           </FieldShell>
-          <FieldShell label="Age Range">
+          <FieldShell label={t("Age Range")}>
             <Select
               variant="line"
-              aria-label="Age Range"
+              aria-label={t("Age Range")}
               options={AGE_RANGES.map((a) => ({
                 value: a.value,
                 label: a.label,
@@ -162,24 +165,31 @@ export function AudienceStep() {
           data-testid="audience-size"
         >
           <Bell size={22} className="text-accent" aria-hidden />
-          {state.status === "ready" ? (
+          {/* An estimate refused for the budget (not chosen until the next
+              step) still has an audience: no size yet, never a skeleton
+              that does not end. */}
+          {state.status === "ready" || state.status === "too_low" ? (
             <div className="flex flex-col">
               <p className="text-body font-semibold text-text">
                 {size === null
-                  ? "Your audience is ready"
+                  ? t("Your audience is ready")
                   : size < 1000
-                    ? "Under 1,000 people can see this"
-                    : `About ${formatReach(size)} people can see this`}
+                    ? t("Under 1,000 people can see this")
+                    : t("About {reach} people can see this", {
+                        reach: formatReach(size),
+                      })}
               </p>
               <p className="text-caption text-text-2">
-                Narrow your audience to reach people most likely to order.
+                {t(
+                  "Narrow your audience to reach people most likely to order.",
+                )}
               </p>
             </div>
           ) : (
             <div
               role="status"
               aria-busy="true"
-              aria-label="Estimating the audience"
+              aria-label={t("Estimating the audience")}
               className="flex flex-col gap-2"
             >
               <Bone className="h-3 w-48" />

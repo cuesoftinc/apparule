@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -97,13 +98,15 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           children: <Widget>[
             Expanded(
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: BrandWordmark(height: 28, semanticsLabel: title),
               ),
             ),
             if (trailingWidget != null)
               Padding(
-                padding: const EdgeInsets.only(left: AppSpaceTokens.s8),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s8,
+                ),
                 child: trailingWidget,
               ),
           ],
@@ -120,7 +123,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 plain: true,
                 iconColor: contentColor,
                 onPressed: onBack,
-                semanticLabel: 'Back',
+                semanticLabel: context.l10n.signInBack,
               ),
             Expanded(
               child: Text(

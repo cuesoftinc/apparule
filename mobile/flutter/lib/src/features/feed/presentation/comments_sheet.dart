@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/ui/comment_row.dart';
@@ -117,7 +118,7 @@ class CommentsBody extends ConsumerWidget {
       error: (_, _) => SizedBox(
         height: 240,
         child: ErrorState(
-          message: 'We could not load the comments',
+          message: context.l10n.copy073,
           onRetry: () => ref.invalidate(commentsForProvider(subject)),
         ),
       ),
@@ -171,6 +172,6 @@ Future<void> showCommentsSheet(
   required DateTime now,
 }) => Sheet.show<void>(
   context,
-  title: 'Comments',
+  title: context.l10n.commentsSheetTitle,
   child: CommentsBody(subject: subject, surface: surface, now: now),
 );

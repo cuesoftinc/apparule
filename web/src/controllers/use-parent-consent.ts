@@ -13,36 +13,39 @@ import type {
 import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { accountRepo } from "@/models/repositories/account-repo";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
+import { tNow } from "@/i18n/marker";
 
 /** A refusal in the words the screen shows. */
 export function parentEmailError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "parent_email_own") {
-      return "Use your parent or guardian's email, not your own.";
+      return tNow("Use your parent or guardian's email, not your own.");
     }
     if (error.code === "parent_consent_declined") {
-      return "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.";
+      return tNow(
+        "Only the parent or guardian who declined can be asked again. To ask someone else, contact support.",
+      );
     }
     if (
       error.code === "rate_limited" &&
       error.details?.reason === "parent_consent_daily_limit"
     ) {
-      return "Too many links sent today. Try again tomorrow.";
+      return tNow("Too many links sent today. Try again tomorrow.");
     }
     if (error.code === "rate_limited") {
-      return "Wait a few minutes before sending another link.";
+      return tNow("Wait a few minutes before sending another link.");
     }
     if (
       error.code === "validation_failed" ||
       error.code === "parent_email_required"
     ) {
-      return "Enter a valid email address.";
+      return tNow("Enter a valid email address.");
     }
     if (error.code === "email_unavailable") {
-      return "We couldn't send the email. Try again.";
+      return tNow("We couldn't send the email. Try again.");
     }
   }
-  return "Something went wrong. Try again.";
+  return tNow("Something went wrong. Try again.");
 }
 
 /** The age step: 18 or older, or 13 to 17 with the parent's address. */

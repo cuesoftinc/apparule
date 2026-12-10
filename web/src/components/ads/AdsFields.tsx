@@ -141,7 +141,7 @@ export function DialogField({
         className={clsx(
           LINE,
           VALUE[valueSize],
-          "cursor-pointer text-left hover:bg-hover active:bg-pressed",
+          "cursor-pointer text-start hover:bg-hover active:bg-pressed",
           error
             ? "border-error"
             : "border-border focus-visible:border-b-2 focus-visible:border-accent",

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -21,11 +22,7 @@ class UploadSource {
       );
       return response.data!;
     }
-    if (path.startsWith('/social/') || path.startsWith('/demo/')) {
-      return (await rootBundle.load(
-        'assets/seed/dev$path',
-      )).buffer.asUint8List();
-    }
+    if (isSeedMediaPath(path)) return seedMediaBytes(path);
     if (path.startsWith('/')) return File(path).readAsBytes();
     return (await rootBundle.load(path)).buffer.asUint8List();
   }
@@ -175,14 +172,21 @@ class MediaUploader {
   /// one multipart upload, then the ready media ids in the order sent. A
   /// photo the gate refuses throws [MediaRefusedException] naming its index;
   /// nothing of the batch is kept.
+  ///
+  /// [ticketPath] names another ticket route (a chat's attachment tickets
+  /// take only a count).
   Future<List<String>> uploadAll(
     List<UploadSource> sources, {
     String kind = 'post',
+    String? ticketPath,
   }) async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
-        '/api/v1/media/tickets',
-        data: <String, Object?>{'kind': kind, 'count': sources.length},
+        ticketPath ?? '/api/v1/media/tickets',
+        data: <String, Object?>{
+          if (ticketPath == null) 'kind': kind,
+          'count': sources.length,
+        },
       ),
     );
     final batch = ticket.data!;

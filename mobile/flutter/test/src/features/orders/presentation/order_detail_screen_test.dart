@@ -84,7 +84,10 @@ void main() {
       expect(find.byType(TimelineConnector), findsWidgets);
 
       // MI-15 escrow-held box.
-      expect(find.text('₦45,000 held in escrow'), findsOneWidget);
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
 
       // The immutable snapshot (order-lifecycle.md §2 privacy core) —
       // canonical 42.5/96.5 cm, inches display by default (A-9).
@@ -139,7 +142,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Sheet), findsOneWidget);
       expect(find.text('What Happened?'), findsOneWidget);
-      expect(find.text('Drag photos here or browse'), findsOneWidget);
 
       // Born disarmed: placeholder up, CTA dead (D11).
       expect(find.text('What went wrong?'), findsOneWidget);
@@ -174,7 +176,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pill('Paid'), findsOneWidget);
-    expect(find.text('₦40,000 held in escrow'), findsOneWidget);
+    expect(
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
+    );
     expect(
       (await repository.order('req-apr-1033')).payment?.state,
       PaymentState.held,
@@ -212,14 +217,20 @@ void main() {
     repository.payGate.complete();
     await tester.pumpAndSettle();
     expect(pill('Paid'), findsOneWidget);
-    expect(find.text('₦40,000 held in escrow'), findsOneWidget);
+    expect(
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('MI-15 (D64): a seeded paid order does NOT show the '
       'first-payment escrow explainer on re-entry', (tester) async {
     await bootToOrder(tester, 'req-apr-1036');
 
-    expect(find.text('₦35,000 held in escrow'), findsOneWidget);
+    expect(
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Your money stays with Apparule'), findsNothing);
   });
 

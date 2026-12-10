@@ -7,7 +7,7 @@ reads os.environ.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,9 +33,28 @@ class Settings(BaseSettings):
 
     # The adapter that makes the ladder: ffmpeg here (compose, self-host);
     # the Google Transcoder API in cloud (ruling C66) once its adapter lands.
-    transcoder: Literal["ffmpeg"] = "ffmpeg"
+    transcoder: Literal["ffmpeg", "gcp"] = "ffmpeg"
     ffmpeg: str = "ffmpeg"
     ffprobe: str = "ffprobe"
+    # TRANSCODER=gcp: the Google Transcoder API. The clip is copied to the raw bucket, the job (from the template) writes the
+    # ladder to the HLS bucket and reports to Pub/Sub, whose push (POST /internal/transcoder/events, an OIDC token of
+    # TRANSCODER_PUSH_ACCOUNT for INTERNAL_AUDIENCE) makes the worker copy the ladder under media/video/ and answer.
+    transcoder_project: str = Field("", description="Defaults to the project of the application default credentials")
+    transcoder_location: str = "us-central1"
+    transcoder_template: str = "apparule-hls"
+    transcoder_raw_bucket: str = ""
+    transcoder_hls_bucket: str = ""
+    # The Pub/Sub push's OIDC account (the push subscription's service account); POST /internal/transcoder/events refuses any other.
+    transcoder_push_account: str = ""
+    # K_SERVICE is set on Cloud Run, where CPU is allocated only while a request runs (R75): the consumer then drains inside
+    # POST /internal/settle, which api/common calls (a Google ID token for INTERNAL_AUDIENCE, this service's URL, from one of
+    # INTERNAL_INVOKERS) after it publishes a transcode request.
+    k_service: str = ""
+    internal_audience: str = ""
+    internal_invokers: str = ""
+    # api/common's URL: after a result is published the service settles common (wake.py), so the result is read while the app
+    # waits. Unset in compose and Helm, where common runs all the time.
+    wake_common_url: str = ""
     # One job, both passes; a job past it fails as transcode_failed.
     transcode_timeout_seconds: float = 300.0
     # Reels are at most 20 s (ruling C64); a source past it is refused, not trimmed.
@@ -44,6 +63,31 @@ class Settings(BaseSettings):
     top_rung: int = 720
 
     contract_dir: str = "contract"
+
+    @model_validator(mode="after")
+    def _gcp_needs_its_estate(self) -> "Settings":
+        if self.transcoder == "gcp":
+            missing = [
+                name
+                for name, value in (
+                    ("TRANSCODER_RAW_BUCKET", self.transcoder_raw_bucket),
+                    ("TRANSCODER_HLS_BUCKET", self.transcoder_hls_bucket),
+                    ("INTERNAL_AUDIENCE", self.internal_audience),
+                    ("TRANSCODER_PUSH_ACCOUNT", self.transcoder_push_account),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError("TRANSCODER=gcp needs " + ", ".join(missing))
+        return self
+
+    @property
+    def on_cloud_run(self) -> bool:
+        return bool(self.k_service)
+
+    @property
+    def invokers(self) -> list[str]:
+        return [e.strip() for e in self.internal_invokers.split(",") if e.strip()]
 
     @property
     def kafka_broker_list(self) -> list[str]:

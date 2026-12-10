@@ -17,6 +17,7 @@ extension on AdaptiveDestination {
     AdaptiveDestination.reels => AppIcons.reels,
     AdaptiveDestination.messages => AppIcons.messages,
     AdaptiveDestination.discover => AppIcons.discover,
+    AdaptiveDestination.measure => AppIcons.ruler,
     AdaptiveDestination.notifications => AppIcons.bell,
     AdaptiveDestination.create => AppIcons.plus,
     AdaptiveDestination.you => AppIcons.user,
@@ -27,6 +28,7 @@ extension on AdaptiveDestination {
     AdaptiveDestination.reels => 'Reels',
     AdaptiveDestination.messages => 'Messages',
     AdaptiveDestination.discover => 'Discover',
+    AdaptiveDestination.measure => 'Measure',
     AdaptiveDestination.notifications => 'Notifications',
     AdaptiveDestination.create => 'Create',
     AdaptiveDestination.you => 'You',
@@ -37,9 +39,9 @@ extension on AdaptiveDestination {
 /// glass pill, icons only, floating over the ground and centred top to
 /// bottom, native Liquid Glass on iOS 26 and later, with nothing drawn under
 /// it so content shows around it (C61, C62). Android: a docked 96 dp
-/// Material 3 Expressive rail with labels. Seven items, Home, Reels,
-/// Messages, Discover, Notifications, Create, You; the active item sits in a
-/// filled circle, Messages and Notifications carry a violet dot when unread
+/// Material 3 Expressive rail with labels. Eight items, Home, Discover,
+/// Measure, Reels, Messages, Notifications, Create, You; the active item
+/// sits in a filled circle, Messages and Notifications carry a violet dot when unread
 /// and the You item shows the viewer's avatar. Every item keeps its
 /// accessible name.
 class AppSideRail extends StatelessWidget {
@@ -75,7 +77,7 @@ class AppSideRail extends StatelessWidget {
   static const double androidItemHeight = 64;
   static const double _androidPadding = 8;
 
-  /// The iOS pill's height: seven 58 items 56 apart inside 7 of edge and
+  /// The iOS pill's height: eight 58 items 56 apart inside 7 of edge and
   /// padding.
   static const double height = AdaptiveMetrics.railHeight;
 
@@ -109,8 +111,8 @@ class AppSideRail extends StatelessWidget {
         clipBehavior: Clip.none,
         children: <Widget>[
           for (final (index, item) in items.indexed)
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: index * AdaptiveMetrics.railPitch,
               child: _RailItem(rail: this, item: item),
             ),
@@ -180,7 +182,9 @@ class _IosRail extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: const EdgeInsets.only(left: AdaptiveMetrics.railInset),
+      padding: const EdgeInsetsDirectional.only(
+        start: AdaptiveMetrics.railInset,
+      ),
       child: pill,
     );
   }
@@ -284,8 +288,8 @@ class _RailItem extends StatelessWidget {
                 child: glyph,
               ),
               if (dot)
-                Positioned(
-                  left: 35,
+                PositionedDirectional(
+                  start: 35,
                   top: 15,
                   child: ExcludeSemantics(
                     child: Container(
@@ -370,8 +374,8 @@ class _AndroidRailItem extends StatelessWidget {
                     child: glyph,
                   ),
                   if (dot)
-                    Positioned(
-                      right: 12,
+                    PositionedDirectional(
+                      end: 12,
                       top: -2,
                       child: ExcludeSemantics(
                         child: Container(

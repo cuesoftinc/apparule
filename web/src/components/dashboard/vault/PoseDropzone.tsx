@@ -8,14 +8,16 @@ import clsx from "clsx";
 import { CircleAlert, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-export const IMAGE_RULE = "Use a JPEG, PNG or WebP under 10 MB";
+export const IMAGE_RULE = N_("Use a JPEG, PNG or WebP under 10 MB");
 
 const LABEL: Record<CapturePose, string> = {
-  front: "Front Photo",
-  side: "Side Photo",
+  front: N_("Front Photo"),
+  side: N_("Side Photo"),
 };
 
 /** A file the tile accepts: JPEG, PNG or WebP, at most 10 MB. */
@@ -50,6 +52,7 @@ export function PoseDropzone({
   onFile,
   onRemove,
 }: PoseDropzoneProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const label = LABEL[pose];
@@ -79,15 +82,15 @@ export function PoseDropzone({
         {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
         <img
           src={previewUrl}
-          alt={`${label} preview`}
+          alt={t("{label} preview", { label: label })}
           className="size-full object-cover"
         />
         <button
           type="button"
-          aria-label={`Remove ${label.toLowerCase()}`}
+          aria-label={t("Remove {label}", { label: label.toLowerCase() })}
           disabled={disabled}
           onClick={onRemove}
-          className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
+          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
         >
           <X size={18} aria-hidden />
         </button>
@@ -135,7 +138,7 @@ export function PoseDropzone({
       </span>
       <span className="text-body font-semibold text-text">{label}</span>
       {state === "dragging" ? (
-        <span className="text-caption text-text-2">Drop to upload</span>
+        <span className="text-caption text-text-2">{t("Drop to upload")}</span>
       ) : (
         <>
           {failed && fileRejected ? (
@@ -144,7 +147,7 @@ export function PoseDropzone({
             </span>
           ) : (
             <span className="text-caption text-text-2">
-              Drop a photo or choose a file
+              {t("Drop a photo or choose a file")}
             </span>
           )}
           <button
@@ -153,7 +156,7 @@ export function PoseDropzone({
             onClick={() => inputRef.current?.click()}
             className="mt-2 h-10 cursor-pointer rounded-card bg-border/30 px-4 text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-border/50 active:bg-border/70 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
           >
-            Choose File
+            {t("Choose File")}
           </button>
         </>
       )}

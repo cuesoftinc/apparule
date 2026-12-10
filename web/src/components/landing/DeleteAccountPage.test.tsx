@@ -34,7 +34,8 @@ function source(path: string, pattern: RegExp): string {
   return value ?? "";
 }
 
-const text = () => document.body.textContent ?? "";
+// a line's last two words are bound by a no-break space (unorphan)
+const text = () => (document.body.textContent ?? "").replace(/\u00a0/g, " ");
 
 describe("Delete Your Apparule Account", () => {
   it("names Apparule and Cuesoft in its one heading", () => {
@@ -55,7 +56,9 @@ describe("Delete Your Apparule Account", () => {
       const items = card
         ? within(card)
             .queryAllByRole("listitem")
-            .map((li) => li.textContent?.replace(/^\d+/, ""))
+            .map((li) =>
+              li.textContent?.replace(/^\d+/, "").replace(/\u00a0/g, " "),
+            )
         : [];
       expect(items).toEqual(way.steps);
     }
@@ -82,14 +85,14 @@ describe("Delete Your Apparule Account", () => {
   it("gives the web's own path, read from the web's screens", () => {
     const settings = source(
       "web/src/components/ui/NavRail.tsx",
-      /label: "(Settings)"/,
+      /label: N_\("(Settings)"\)/,
     );
     const accountData = ACCOUNT_SECTION.items.find(
       (item) => item.pane === "account",
     )?.title;
     const row = source(
       "web/src/components/dashboard/settings/AccountDataPane.tsx",
-      /title="(Delete Account)"/,
+      /title=\{t\("(Delete Account)"\)\}/,
     );
     const pane = read(
       "web/src/components/dashboard/settings/DeleteAccountPane.tsx",
@@ -99,7 +102,7 @@ describe("Delete Your Apparule Account", () => {
       /typed\.trim\(\) === "([A-Z]+)"/,
     );
     const confirm = "Delete My Account";
-    expect(pane.match(/>\s*Delete My Account\s*</g)).toHaveLength(2);
+    expect(pane.match(/t\("Delete My Account"\)/g)).toHaveLength(2);
     expect(DELETE_PAGE.ways[1].steps).toEqual([
       "Sign in to Apparule on this site.",
       `Open ${settings}, then ${accountData}.`,

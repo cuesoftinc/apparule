@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { SITE_NAME, TWITTER_HANDLE } from "@/data/seo";
 import { absoluteUrl } from "@/lib/site";
 import type { PostPreview } from "@/models/repositories/post-preview-repo";
+import { tNow } from "@/i18n/marker";
 
 /** What the page says when the post cannot be read for a visitor. */
 export const FALLBACK_METADATA: Metadata = { title: "Post — Apparule" };
@@ -19,11 +20,13 @@ const clip = (text: string): string => {
 
 export function postMetadata(id: string, post: PostPreview): Metadata {
   const name = post.designer.display_name?.trim() || post.designer.username;
-  const title = `${name} on Apparule`;
-  const description = clip(post.caption ?? "") || `A look by ${name}.`;
+  const title = tNow("{name} on Apparule", { name: name });
+  const description =
+    clip(post.caption ?? "") || tNow("A look by {name}.", { name: name });
   const cover = post.media?.[0];
   const imageUrl = cover?.url || post.playback?.poster_url || null;
-  const alt = cover?.alt_text?.trim() || `A look by ${name}`;
+  const alt =
+    cover?.alt_text?.trim() || tNow("A look by {name}", { name: name });
   const images = imageUrl
     ? [
         {

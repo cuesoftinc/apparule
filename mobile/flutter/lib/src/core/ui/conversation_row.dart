@@ -163,8 +163,8 @@ class ConversationRow extends StatelessWidget {
                 height: 56,
                 radius: context.appRadii.md,
               ),
-              Positioned(
-                left: 34,
+              PositionedDirectional(
+                start: 34,
                 top: 34,
                 child: Container(
                   width: 22,
@@ -189,13 +189,13 @@ class ConversationRow extends StatelessWidget {
           dimension: 56,
           child: Stack(
             children: <Widget>[
-              Positioned(
-                left: 0,
+              PositionedDirectional(
+                start: 0,
                 top: 0,
                 child: Avatar(name: name, image: image),
               ),
-              Positioned(
-                right: 0,
+              PositionedDirectional(
+                end: 0,
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(

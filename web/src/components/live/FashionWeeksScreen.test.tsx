@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
+import { aspectOf, columnsOf } from "@/components/ui/test-layout";
 import { event, stream, week } from "./fixtures";
 
 const list = vi.fn();
@@ -11,6 +12,11 @@ vi.mock("@/models/repositories/live-repo", () => ({
     list: (...a: unknown[]) => list(...a),
     get: (...a: unknown[]) => get(...a),
   },
+}));
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 
 import { FashionWeeksScreen } from "./FashionWeeksScreen";
@@ -54,6 +60,38 @@ beforeEach(() => {
 });
 
 describe("FashionWeeksScreen", () => {
+  it("shows the week's picture strip under its card, and none for a week without", async () => {
+    get.mockResolvedValue({
+      ...full(),
+      pictures: [
+        {
+          kind: "runway",
+          url: "/landing/fashion-weeks/lagos-fashion-week.webp",
+        },
+        { kind: "pit", url: "/landing/fashion-weeks/edo-carnival.webp" },
+      ],
+    });
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    const strip = await within(pane).findByTestId("week-picture-strip");
+    expect(
+      within(strip)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["The Runway", "Photographers’ Pit"]);
+    const card = within(pane).getByTestId("fashion-week-card");
+    expect(
+      card.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws no strip for a week with no pictures", async () => {
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    await within(pane).findByTestId("live-tile");
+    expect(within(pane).queryByTestId("week-picture-strip")).toBeNull();
+  });
+
   it("lists the weeks as cards and opens the first with its runways and events", async () => {
     render(<FashionWeeksScreen />);
     const cards = await screen.findAllByTestId("fashion-week-card");
@@ -73,6 +111,14 @@ describe("FashionWeeksScreen", () => {
       "Lagos Designers Pop-Up",
     );
     expect(get).toHaveBeenCalledWith("africa-fashion-week-nigeria");
+  });
+
+  it("one event keeps the whole width; two or more go two across", async () => {
+    render(<FashionWeeksScreen />);
+    const pane = await screen.findByTestId("fashion-week");
+    const one = await within(pane).findByRole("list", { name: "Events" });
+    expect(await within(one).findAllByTestId("event-row")).toHaveLength(1);
+    expect(one.className).not.toMatch(/grid-cols-2/);
   });
 
   it("a country chip narrows the list", async () => {
@@ -193,5 +239,44 @@ describe("FashionWeeksScreen", () => {
     expect(screen.getAllByTestId("fashion-week-card").length).toBeGreaterThan(
       0,
     );
+  });
+});
+
+describe("FashionWeeksScreen skeleton matches the loaded page (R35)", () => {
+  it("the list, the cover shape and the pane's tile grid are the loaded ones", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
+    const loading = render(<FashionWeeksScreen />);
+    const skeletonList = screen.getByTestId("fashion-weeks-skeleton");
+    const skeletonCover = aspectOf(
+      skeletonList.querySelector('[data-testid="fashion-week-card-skeleton"]')!
+        .firstElementChild,
+    );
+    const skeletonTiles = screen
+      .getByTestId("fashion-week-skeleton")
+      .querySelector('[data-testid="tile-grid-skeleton"] [role="list"]');
+    const skeletonItems = skeletonList.querySelectorAll("li").length;
+    const skeletonColumns = columnsOf(skeletonList);
+    const skeletonTileColumns = columnsOf(skeletonTiles);
+    const skeletonTileAspect = aspectOf(
+      skeletonTiles!.querySelector('[role="listitem"]')!.firstElementChild,
+    );
+    loading.unmount();
+
+    list.mockReset().mockResolvedValue({ items: weeks() });
+    render(<FashionWeeksScreen />);
+    const cards = await screen.findAllByTestId("fashion-week-card");
+    const loadedList = cards[0]!.closest("ul");
+    const pane = await screen.findByTestId("fashion-week");
+    const tile = await within(pane).findByTestId("live-tile");
+
+    expect(skeletonColumns.length).toBeGreaterThan(0);
+    expect(skeletonColumns).toEqual(columnsOf(loadedList));
+    expect(skeletonCover).toBe("aspect-[129.667/172]");
+    expect(aspectOf(cards[0]!.querySelector("span"))).toBe(skeletonCover);
+    expect(skeletonItems).toBeGreaterThanOrEqual(2);
+    expect(skeletonTileColumns).toEqual(
+      columnsOf(tile.closest('[role="list"]')),
+    );
+    expect(skeletonTileAspect).toBe(aspectOf(tile));
   });
 });

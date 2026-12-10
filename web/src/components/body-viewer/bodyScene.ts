@@ -28,9 +28,11 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { applyGarmentLook, type GarmentLook } from "./garmentLook";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { N_ } from "@/i18n/marker";
 
 export type BodyView = "front" | "side" | "back" | "free";
 
@@ -49,6 +51,8 @@ export interface BodySceneOptions {
   hdriUrl: string;
   showRings?: boolean;
   view?: BodyView;
+  /** The garment material's look when the model loads (see setGarmentLook). */
+  garment?: GarmentLook | null;
   /** Called once when the model and lighting are ready. */
   onReady?: () => void;
   onError?: (error: Error) => void;
@@ -78,6 +82,8 @@ export interface BodyScene {
   tone: FigureTone;
   setView(view: Exclude<BodyView, "free">): void;
   setRings(visible: boolean): void;
+  /** Retints and re-surfaces the glb's "garment" material live; returns the materials changed. */
+  setGarmentLook(look: GarmentLook): number;
   ringLabels(): { name: string; label: string; circumferenceCm: number }[];
   /** True when the loaded glb carries measurement-ring nodes. */
   hasRings(): boolean;
@@ -193,8 +199,14 @@ export const THEME_LOOK: Record<
     exposure: number;
   }
 > = {
-  light: { shadow: 0.2, contact: 0.28, rim: 0.5, rimDeep: 0.5, exposure: 1.0 },
-  dark: { shadow: 0.7, contact: 0.65, rim: 1.5, rimDeep: 0.15, exposure: 1.1 },
+  light: {
+    shadow: 0.025,
+    contact: 0.36,
+    rim: 0.5,
+    rimDeep: 0.5,
+    exposure: 1.0,
+  },
+  dark: { shadow: 0.04, contact: 0.72, rim: 1.5, rimDeep: 0.15, exposure: 1.1 },
 };
 
 /** The colour scheme the design tokens set on the container: `light` unless they say `dark`. */
@@ -212,7 +224,9 @@ export function contactTexture(): DataTexture {
     for (let x = 0; x < n; x++) {
       const d = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2;
       const a = Math.max(0, 1 - d);
-      data[(y * n + x) * 4 + 3] = Math.round(255 * a * a * (3 - 2 * a));
+      data[(y * n + x) * 4 + 3] = Math.round(
+        255 * a * a * a * (a * (a * 6 - 15) + 10),
+      );
     }
   }
   const texture = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
@@ -229,7 +243,9 @@ export function disposeMaterial(material: Material): void {
   material.dispose();
 }
 
-const ABORTED = "The 3D viewer was closed before the model finished loading.";
+const ABORTED = N_(
+  "The 3D viewer was closed before the model finished loading.",
+);
 
 // Fetched here so that aborting cancels the download; the loaders then read the blob.
 async function fetchObjectUrl(
@@ -460,6 +476,7 @@ export async function createBodyScene(
       });
       mesh.material = next.length === 1 ? next[0] : next;
     });
+    if (options.garment) applyGarmentLook(model, options.garment);
     scene.add(model);
 
     const box = new Box3().setFromObject(model);
@@ -469,7 +486,7 @@ export async function createBodyScene(
     model.position.y -= box.min.y;
 
     floor = new Mesh(
-      new CircleGeometry(bodyHeight * 1.1, 64),
+      new CircleGeometry(bodyHeight * 0.4, 64),
       new ShadowMaterial({ opacity: THEME_LOOK.light.shadow }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -477,7 +494,7 @@ export async function createBodyScene(
     scene.add(floor);
     // Contact shadow: the soft dark pool a body leaves on the floor, where the cast shadow is thin.
     contact = new Mesh(
-      new CircleGeometry(bodyHeight * 0.3, 48),
+      new CircleGeometry(bodyHeight * 0.17, 48),
       new MeshBasicMaterial({
         map: contactTexture(),
         color: 0x000000,
@@ -487,7 +504,7 @@ export async function createBodyScene(
       }),
     );
     contact.rotation.x = -Math.PI / 2;
-    contact.scale.set(1.25, 0.7, 1);
+    contact.scale.set(1, 0.5, 1);
     contact.position.y = 0.002;
     scene.add(contact);
 
@@ -611,6 +628,9 @@ export async function createBodyScene(
   return {
     tone: figureTone((body?.userData ?? {}) as Record<string, unknown>),
     setView,
+    setGarmentLook(look: GarmentLook) {
+      return body ? applyGarmentLook(body, look) : 0;
+    },
     setRings(visible: boolean) {
       ringsVisible = visible;
       rings.forEach((r) => {

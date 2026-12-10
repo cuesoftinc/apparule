@@ -58,6 +58,13 @@ export interface AuthProviderAdapter {
     email: string,
     proof?: HumanProof,
   ): Promise<EmailCodeRequestResult>;
+  /** Texts a six-digit code to a number with its country code. */
+  requestPhoneCode(
+    phone: string,
+    proof?: HumanProof,
+  ): Promise<EmailCodeRequestResult>;
+  /** Redeems the texted code for a session. */
+  verifyPhoneCode(phone: string, code: string): Promise<SignInResult>;
   /** Redeems the emailed code for a session. */
   verifyEmailCode(email: string, code: string): Promise<SignInResult>;
   /** Finish a redirect sign-in with the bearer from the handoff exchange. */

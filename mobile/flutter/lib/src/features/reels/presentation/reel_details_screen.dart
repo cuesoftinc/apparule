@@ -7,6 +7,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/cover_picker.dart';
+import 'package:apparule/src/core/ui/creator_layouts.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -19,7 +21,7 @@ import 'package:apparule/src/core/ui/underline_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/earnings/domain/payout.dart';
+import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -202,7 +204,23 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
         ),
       );
     }
-    if (status.value case DesignerStatus(enabled: false)) {
+    // `GET /me` says the account is not a designer.
+    final notDesigner = status.value?.enabled == false;
+    if (notDesigner && !compact) {
+      return DesignerGatePage(
+        title: l10n.reelDesignersOnlyTitle,
+        body: l10n.reelDesignersOnlyDetails,
+        actionLabel: l10n.settingsBecomeDesigner,
+        onAction: () => const DesignerOnboardingRoute().push<void>(context),
+        onClose: _back,
+      );
+    }
+    final header = AppHeader(
+      title: l10n.reelCreatorTitle,
+      backLabel: l10n.storyBackLabel,
+      onBack: _back,
+    );
+    if (notDesigner) {
       return screen(
         Align(
           alignment: Alignment.topCenter,
@@ -224,6 +242,14 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     if (!status.hasValue ||
         !draft.hasMedia ||
         (looks.isLoading && !looks.hasValue)) {
+      if (!compact) {
+        return CreatorFormPage(
+          header: header,
+          preview: const Skeleton(kind: SkeletonKind.media),
+          primary: _FormSkeleton.blocks(context, top: true),
+          secondary: _FormSkeleton.blocks(context, top: false),
+        );
+      }
       return screen(const _FormSkeleton());
     }
 
@@ -234,6 +260,90 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
       for (var i = 0; i < ReelDraft.coverFrames; i++) image,
     ];
     final look = draft.look;
+    final trim = TrimBar(
+      start: draft.start,
+      end: draft.end,
+      clip: draft.clip,
+      frames: frames,
+      startText: l10n.reelTrimStart,
+      endText: l10n.reelTrimEnd,
+      keptText: l10n.reelTrimSelected,
+      startHandleLabel: l10n.reelTrimStartLabel,
+      endHandleLabel: l10n.reelTrimEndLabel,
+      onChanged: (start, end) =>
+          _edit((d) => d.copyWith(start: start, end: end)),
+    );
+    final cover = CoverPicker(
+      frames: covers,
+      selected: draft.cover,
+      title: l10n.reelCoverLabel,
+      hint: l10n.reelCoverHint,
+      uploadLabel: l10n.reelCoverUpload,
+      frameLabel: l10n.reelCoverFrame,
+      onSelect: (i) => _edit(
+        (d) => d.copyWith(cover: i, coverChosen: true, clearCoverPicture: true),
+      ),
+      onUpload: () => unawaited(_uploadCover()),
+    );
+    final caption = AppTextField(
+      label: l10n.reelCaptionLabel,
+      controller: _caption,
+      maxLength: _maxCaption,
+      textCapitalization: TextCapitalization.sentences,
+      helperText: l10n.reelCaptionCount(
+        draft.caption.characters.length,
+        _maxCaption,
+      ),
+      onChanged: (text) => _edit((d) => d.copyWith(caption: text)),
+    );
+    final lookSelect = UnderlineSelect(
+      label: l10n.reelLookLabel,
+      value: look == null ? null : _name(look),
+      hintText: l10n.reelLookHint,
+      onPressed: options.isEmpty ? null : () => unawaited(_pickLook(options)),
+    );
+    // The tagged look's own price in its currency; before a look is tagged,
+    // or for one with no price (and so no currency), the empty field reads in
+    // the designer's looks' currency, else the viewer's.
+    final currency = switch (look?.currency) {
+      final String code when code.isNotEmpty => code,
+      _ => switch (options.firstOrNull?.currency) {
+        final String code when code.isNotEmpty => code,
+        _ => ref.watch(viewerCurrencyProvider) ?? '',
+      },
+    };
+    final price = MoneyInput(
+      controller: _price,
+      currency: currency,
+      label: l10n.reelPriceLabel,
+      helperText: l10n.reelPriceHelper,
+      readOnly: true,
+      leading: true,
+    );
+    if (!compact) {
+      // C84: the Reel's poster whole beside or above the form, the trim and
+      // cover beside the caption, the look and its price.
+      return CreatorFormPage(
+        header: header,
+        preview: CreatorPreview(
+          image: image,
+          child: draft.poster == null && draft.video != null
+              ? ClipPreview(path: draft.video!)
+              : null,
+        ),
+        primary: <Widget>[
+          if (draft.checkFailed) const _CheckFailed(),
+          trim,
+          cover,
+        ],
+        secondary: <Widget>[caption, lookSelect, price],
+        footnote: Text(
+          l10n.reelRulesNote,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+        actions: post,
+      );
+    }
     return screen(
       actions: compact ? <Widget>[note, post] : const <Widget>[],
       SingleChildScrollView(
@@ -296,19 +406,9 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   ? null
                   : () => unawaited(_pickLook(options)),
             ),
-            // The tagged look's own price in its currency; before a look is
-            // tagged, or for one with no price (and so no currency), the
-            // empty field reads in the designer's looks' currency, else the
-            // viewer's.
             MoneyInput(
               controller: _price,
-              currency: switch (look?.currency) {
-                final String code when code.isNotEmpty => code,
-                _ => switch (options.firstOrNull?.currency) {
-                  final String code when code.isNotEmpty => code,
-                  _ => ref.watch(viewerCurrencyProvider) ?? '',
-                },
-              },
+              currency: currency,
               label: l10n.reelPriceLabel,
               helperText: l10n.reelPriceHelper,
               readOnly: true,
@@ -370,6 +470,26 @@ class _CheckFailed extends StatelessWidget {
 /// three labelled fields.
 class _FormSkeleton extends StatelessWidget {
   const _FormSkeleton();
+
+  /// The wide form's placeholders: the trim and cover blocks ([top]), or the
+  /// three labelled fields.
+  static List<Widget> blocks(BuildContext context, {required bool top}) {
+    final md = context.appRadii.md;
+    Widget field() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Skeleton.block(width: 80, height: 12),
+        const SizedBox(height: AppSpaceTokens.s8),
+        Skeleton.block(width: double.infinity, height: 52, radius: md),
+      ],
+    );
+    return top
+        ? <Widget>[
+            Skeleton.block(width: double.infinity, height: 56, radius: md),
+            Skeleton.block(width: double.infinity, height: 88, radius: md),
+          ]
+        : <Widget>[field(), field(), field()];
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -64,6 +64,8 @@ void main() {
           return stubJson(202, {});
         case '/api/v1/designer-profile':
           return stubJson(201, {});
+        case '/api/v1/designer/payout-account/connect/dashboard':
+          return stubJson(200, {'url': 'https://connect.stripe.com/express/x'});
         case '/api/v1/designer/banks':
           return stubJson(200, banks);
         case '/api/v1/designer/earnings':
@@ -412,6 +414,12 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('connectDashboardLink posts for the Express dashboard link', () async {
+    final uri = await build().connectDashboardLink();
+
+    expect(uri, Uri.parse('https://connect.stripe.com/express/x'));
   });
 
   test('requestPayout is unsupported: payouts settle server-side', () {

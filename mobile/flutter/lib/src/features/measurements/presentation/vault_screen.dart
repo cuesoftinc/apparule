@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
@@ -26,11 +27,14 @@ import 'package:apparule/src/features/measurements/data/capture_draft_store.dart
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
+import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,25 +55,43 @@ class VaultScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(vaultViewModelProvider);
 
-    final scaffold = Scaffold(
+    Widget page({bool showBack = true}) => Scaffold(
       backgroundColor: context.pageGround,
       body: SafeArea(
         child: switch (state) {
-          AsyncData(:final value) => _VaultBody(sessions: value),
+          AsyncData(:final value) => _VaultBody(
+            sessions: value,
+            showBack: showBack,
+          ),
           // Load-error recovery (D47): recovery copy and Retry, never raw
           // error text.
-          AsyncError() => const _VaultLoadError(),
-          _ => const _VaultSkeleton(),
+          AsyncError() => const VaultLoadError(),
+          _ => VaultSkeleton(showBack: showBack),
         },
       ),
     );
-    // An expanded window draws the 3D body beside the measurements.
-    if (!context.windowClass.isExpanded) return scaffold;
+    final scaffold = page();
+    // An expanded window draws the 3D body beside the measurements; a
+    // medium one (portrait) fills the region with the list alone (C84).
+    if (context.windowClass.isCompact) return scaffold;
+    if (!context.windowClass.isExpanded) {
+      return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    }
+    // An empty or failed vault has no body to draw: one state across the
+    // region, its bar the full width (C84), not two half states.
+    final alone = switch (state) {
+      AsyncData(:final value) => value.isEmpty,
+      AsyncError() => true,
+      _ => false,
+    };
+    if (alone) return YouInset(partSide: AppSpaceTokens.s20, child: scaffold);
+    // One back in the window, at the page's start on the 3D body pane; the
+    // measurements beside it carry none.
     return SplitPanes(
       primaryWidth: (width) => 429,
       divider: false,
       primary: YourBodyScreen(onBack: () => _goBack(context)),
-      secondary: scaffold,
+      secondary: page(showBack: false),
     );
   }
 }
@@ -145,8 +167,11 @@ class _UnsavedCaptureState extends ConsumerState<_UnsavedCapture> {
 
 /// The C7 load-error state: recovery copy and a Retry that re-derives the
 /// list (MI-19: errors land on a recovery state).
-class _VaultLoadError extends ConsumerWidget {
-  const _VaultLoadError();
+class VaultLoadError extends ConsumerWidget {
+  const VaultLoadError({this.tab = false, super.key});
+
+  /// The Measure tab's own header, with no back.
+  final bool tab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,28 +182,34 @@ class _VaultLoadError extends ConsumerWidget {
 
     return Column(
       children: <Widget>[
-        _inlineHeader(context),
+        if (tab)
+          AppHeader(title: l10n.measureTabTitle)
+        else
+          _inlineHeader(context),
         Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    l10n.vaultLoadError,
-                    textAlign: TextAlign.center,
-                    style: typography.body.copyWith(
-                      color: colors.textSecondary,
+          child: YouStatePicture(
+            picture: YouStatePictures.body,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpaceTokens.s24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      l10n.vaultLoadError,
+                      textAlign: TextAlign.center,
+                      style: typography.body.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s16),
-                  Button(
-                    label: l10n.vaultRetry,
-                    kind: ButtonKind.secondary,
-                    onPressed: () => ref.invalidate(vaultViewModelProvider),
-                  ),
-                ],
+                    const SizedBox(height: AppSpaceTokens.s16),
+                    Button(
+                      label: l10n.vaultRetry,
+                      kind: ButtonKind.secondary,
+                      onPressed: () => ref.invalidate(vaultViewModelProvider),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -190,7 +221,7 @@ class _VaultLoadError extends ConsumerWidget {
 
 /// The capture-options sheet, camera or manual entry (MI-13); shared by the
 /// Retake button and the empty-vault CTA (D17).
-Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
+Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
   return Sheet.show<void>(
     context,
@@ -223,8 +254,20 @@ Future<void> _showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
 /// The loading frame mirrors the loaded layout: the header with its static
 /// heading, the read-out block, the unit switch, row blocks and the two
 /// 52 px button blocks (MI-19: skeletons, never a bare spinner).
-class _VaultSkeleton extends StatelessWidget {
-  const _VaultSkeleton();
+class VaultSkeleton extends StatelessWidget {
+  const VaultSkeleton({
+    this.showBack = true,
+    this.title,
+    this.heading,
+    super.key,
+  });
+
+  /// The header's title and heading; the vault's own when null.
+  final String? title;
+  final String? heading;
+
+  /// Off where the 3D body pane beside it carries the window's one back.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -234,11 +277,22 @@ class _VaultSkeleton extends StatelessWidget {
       children: <Widget>[
         AppHeader(
           style: AppHeaderStyle.largeTitle,
-          title: l10n.vaultTitle,
-          heading: l10n.vaultHeading,
-          onBack: () => _goBack(context),
+          title: title ?? l10n.vaultTitle,
+          heading: heading ?? l10n.vaultHeading,
+          onBack: showBack ? () => _goBack(context) : null,
           backLabel: l10n.captureBack,
         ),
+        // A medium iPad window: the 3D body band's own loading drawing.
+        if (!context.windowClass.isCompact && !context.windowClass.isExpanded)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s12,
+              AppSpaceTokens.s20,
+              AppSpaceTokens.s8,
+            ),
+            child: YourBodyBand(),
+          ),
         const Padding(
           padding: EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
@@ -254,12 +308,14 @@ class _VaultSkeleton extends StatelessWidget {
             AppSpaceTokens.s4,
           ),
           child: Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Skeleton.block(width: 101, height: 44, round: true),
           ),
         ),
         const Expanded(
-          child: Padding(
+          // The rows run on under the buttons when the band takes the room.
+          child: SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Column(
               children: <Widget>[
@@ -272,14 +328,18 @@ class _VaultSkeleton extends StatelessWidget {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(
+        Padding(
+          padding: const EdgeInsets.symmetric(
             horizontal: AppSpaceTokens.s20,
             vertical: AppSpaceTokens.s8,
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpaceTokens.s8,
-            children: <Widget>[SkeletonButton(), SkeletonButton()],
+            children: youActions(context, const <Widget>[
+              SkeletonButton(),
+              SkeletonButton(),
+            ]),
           ),
         ),
       ],
@@ -306,7 +366,7 @@ class _SkeletonBlock extends StatelessWidget {
 }
 
 /// One metric's latest value and its cross-session history.
-typedef _MetricEntry = ({
+typedef MetricEntry = ({
   String name,
   Measurement latest,
   MeasurementSession latestSession,
@@ -315,7 +375,7 @@ typedef _MetricEntry = ({
 
 /// Folds the session list (newest first) into one row per metric: the latest
 /// value, in first-appearance order from the newest session down.
-List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
+List<MetricEntry> metricsOf(List<MeasurementSession> sessions) {
   final names = <String>[];
   final latest = <String, (Measurement, MeasurementSession)>{};
   final history = <String, List<double>>{};
@@ -328,7 +388,7 @@ List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
       (history[measurement.name] ??= <double>[]).add(measurement.valueCm);
     }
   }
-  return <_MetricEntry>[
+  return <MetricEntry>[
     for (final name in names)
       (
         name: name,
@@ -340,10 +400,13 @@ List<_MetricEntry> _metrics(List<MeasurementSession> sessions) {
 }
 
 class _VaultBody extends ConsumerWidget {
-  const _VaultBody({required this.sessions});
+  const _VaultBody({required this.sessions, this.showBack = true});
 
   /// Newest first (repository order).
   final List<MeasurementSession> sessions;
+
+  /// Off where the 3D body pane beside it carries the window's one back.
+  final bool showBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -360,9 +423,12 @@ class _VaultBody extends ConsumerWidget {
           _inlineHeader(context),
           const _UnsavedCapture(),
           Expanded(
-            child: EmptyStateBody(
-              kind: EmptyStateKind.vault,
-              onCta: () => unawaited(_showCaptureOptionsSheet(context, ref)),
+            child: YouStatePicture(
+              picture: YouStatePictures.body,
+              child: EmptyStateBody(
+                kind: EmptyStateKind.vault,
+                onCta: () => unawaited(showCaptureOptionsSheet(context, ref)),
+              ),
             ),
           ),
         ],
@@ -370,7 +436,8 @@ class _VaultBody extends ConsumerWidget {
     }
 
     final now = ref.watch(clockProvider)();
-    final metrics = _metrics(sessions);
+    final profileTemplate = ref.watch(manualTemplateProvider).value;
+    final metrics = metricsOf(sessions);
     final newest = sessions.first;
     final days = now.difference(newest.createdAt).inDays;
     // MI-11 ladder: fresh under 30 days, aging to 90, stale after.
@@ -380,29 +447,45 @@ class _VaultBody extends ConsumerWidget {
         ? l10n.vaultFreshnessAging
         : l10n.vaultFreshnessStale;
 
+    // A medium iPad window (portrait) has no room for the 3D body pane
+    // beside the list: the body is the list's top band instead (C84).
+    final window = context.windowClass;
+    final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
+      top: bodyBand
+          ? const Padding(
+              padding: EdgeInsets.only(
+                top: AppSpaceTokens.s12,
+                bottom: AppSpaceTokens.s8,
+              ),
+              child: YourBodyBand(),
+            )
+          : null,
       title: l10n.vaultTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,
       trailingLabel: l10n.vaultHistory,
-      onTrailing: () => unawaited(_showSessionsSheet(context)),
-      onBack: () => _goBack(context),
-      readout: AppFitReadout(
-        wrap: true,
-        fit: days < 30 ? AppFit.fits : AppFit.tight,
-        title: stateLabel,
-        detail: days < 1
-            ? l10n.vaultReadoutDetailToday(metrics.length)
-            : l10n.vaultReadoutDetail(days, metrics.length),
+      onTrailing: () => unawaited(showSessionsSheet(context)),
+      onBack: showBack ? () => _goBack(context) : null,
+      readout: measurementsStatus(
+        context,
+        measurements: <Measurement>[
+          for (final metric in metrics) metric.latest,
+        ],
+        settled: (
+          fit: days < 30 ? AppFit.fits : AppFit.tight,
+          title: stateLabel,
+          detail: days < 1
+              ? l10n.vaultReadoutDetailToday(metrics.length)
+              : l10n.vaultReadoutDetail(days, metrics.length),
+        ),
       ),
       entries: <MeasurementEntry>[
         for (final metric in metrics)
           (
             name: metric.name,
             valueCm: metric.latest.valueCm,
-            verify:
-                metric.latest.confidence != null &&
-                metric.latest.confidence! < 0.7,
+            verify: needsVerify(metric.latest),
             onTap: () => unawaited(
               showMeasurementEditSheet(
                 context,
@@ -450,38 +533,64 @@ class _VaultBody extends ConsumerWidget {
           ),
         ],
       ),
-      actions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-          Button(
-            label: l10n.vaultRetake,
-            expand: true,
-            onPressed: () => unawaited(_showCaptureOptionsSheet(context, ref)),
-          ),
-          const SizedBox(height: AppSpaceTokens.s8),
-          // A-11: share the latest values; a deliberate tap, nothing shares
-          // body data by default.
-          Button(
-            label: l10n.vaultShare,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(
-              _shareMeasurements(
-                context,
-                ref,
-                newest: newest,
-                latestValues: <Measurement>[for (final m in metrics) m.latest],
-              ),
+      actionsBuilder: (unit) {
+        final latestValues = <Measurement>[for (final m in metrics) m.latest];
+        final swavesText = swavesPasteText(
+          latestValues,
+          unit: unit,
+          template: profileTemplate,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              // An iPad window: one line at the end, each at its designed size.
+              children: youActions(context, <Widget>[
+                Button(
+                  label: l10n.vaultRetake,
+                  expand: true,
+                  onPressed: () =>
+                      unawaited(showCaptureOptionsSheet(context, ref)),
+                ),
+                // R9: the values as Swaves' paste reader reads them, in the
+                // unit on screen.
+                if (swavesText.isNotEmpty)
+                  Button(
+                    label: l10n.vaultCopyForSwaves,
+                    kind: ButtonKind.secondary,
+                    expand: true,
+                    onPressed: () =>
+                        unawaited(copyForSwaves(context, swavesText)),
+                  ),
+                // A-11: share the latest values; a deliberate tap, nothing
+                // shares body data by default.
+                Button(
+                  label: l10n.vaultShare,
+                  kind: ButtonKind.secondary,
+                  expand: true,
+                  onPressed: () => unawaited(
+                    shareMeasurements(
+                      context,
+                      ref,
+                      newest: newest,
+                      latestValues: latestValues,
+                      swavesText: swavesText,
+                    ),
+                  ),
+                ),
+              ]),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
 
-Future<void> _showSessionsSheet(BuildContext context) {
+Future<void> showSessionsSheet(BuildContext context) {
   return Sheet.show<void>(
     context,
     title: context.l10n.vaultSessionsTitle,
@@ -489,12 +598,24 @@ Future<void> _showSessionsSheet(BuildContext context) {
   );
 }
 
-/// Share options sheet offering Text, PDF, and CSV.
-Future<void> _shareMeasurements(
+/// Puts the Swaves paste text on the clipboard and says so.
+Future<void> copyForSwaves(BuildContext context, String text) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final copied = context.l10n.vaultCopiedForSwaves;
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) {
+    showAppToastOn(messenger, copied, kind: ToastKind.success);
+  }
+}
+
+/// Share options sheet offering Text, PDF, and CSV; the text is the one
+/// Swaves reads, the plain lines when it matches no Swaves field.
+Future<void> shareMeasurements(
   BuildContext context,
   WidgetRef ref, {
   required MeasurementSession newest,
   required List<Measurement> latestValues,
+  required String swavesText,
 }) async {
   final l10n = context.l10n;
   final format = await Sheet.show<_ShareFormat>(
@@ -505,15 +626,20 @@ Future<void> _shareMeasurements(
   if (format == null || !context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);
+  final origin = shareOrigin(context);
   final copied = l10n.vaultShareCopied;
   final repository = ref.read(measurementRepositoryProvider);
   final dateStr = newest.createdAt.toIso8601String().split('T').first;
 
   switch (format) {
     case _ShareFormat.text:
-      final text = measurementsShareText(latestValues);
+      final text = swavesText.isNotEmpty
+          ? swavesText
+          : measurementsShareText(latestValues);
       try {
-        await SharePlus.instance.share(ShareParams(text: text));
+        await SharePlus.instance.share(
+          ShareParams(text: text, sharePositionOrigin: origin),
+        );
       } on Object {
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
@@ -533,10 +659,13 @@ Future<void> _shareMeasurements(
           ShareParams(
             files: <XFile>[file],
             fileNameOverrides: <String>[fileName],
+            sharePositionOrigin: origin,
           ),
         );
       } on Object {
-        final text = measurementsShareText(latestValues);
+        final text = swavesText.isNotEmpty
+            ? swavesText
+            : measurementsShareText(latestValues);
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
           showAppToastOn(messenger, copied, kind: ToastKind.success);
@@ -555,6 +684,7 @@ Future<void> _shareMeasurements(
           ShareParams(
             files: <XFile>[file],
             fileNameOverrides: <String>[fileName],
+            sharePositionOrigin: origin,
           ),
         );
       } on Object {
@@ -718,6 +848,7 @@ Future<void> _export(
   _ExportFormat format,
 ) async {
   final l10n = context.l10n;
+  final origin = shareOrigin(context);
   final repository = ref.read(measurementRepositoryProvider);
   await runAction(context, () async {
     final dateStr = session.createdAt.toIso8601String().split('T').first;
@@ -746,6 +877,7 @@ Future<void> _export(
         ShareParams(
           files: <XFile>[file],
           fileNameOverrides: <String>[fileName],
+          sharePositionOrigin: origin,
         ),
       );
     } on Object {

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/button.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,9 +40,11 @@ class StoryAdPage extends ConsumerStatefulWidget {
 
 class _StoryAdPageState extends ConsumerState<StoryAdPage>
     with SingleTickerProviderStateMixin {
+  // A story's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: widget.length,
+    animationBehavior: AnimationBehavior.preserve,
   );
   Timer? _impression;
   bool _counted = false;
@@ -88,6 +92,11 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
     unawaited(_progress.forward(from: 0));
   }
 
+  void _hidden() {
+    ref.read(hiddenStoryAdsProvider.notifier).hide(widget.ad.serveId);
+    widget.onNext();
+  }
+
   void _cta() {
     final ad = widget.ad;
     reportAdClick(ref, ad.serveId);
@@ -132,7 +141,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
             context,
             serveId: ad.serveId,
             ad: ad,
-            onHidden: widget.onNext,
+            onHidden: _hidden,
           ),
         ),
         onMenu: () => unawaited(
@@ -140,7 +149,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
             context,
             serveId: ad.serveId,
             ad: ad,
-            onHidden: widget.onNext,
+            onHidden: _hidden,
           ),
         ),
       ),
@@ -169,7 +178,7 @@ class _Problem extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Button(
-              label: 'Close',
+              label: context.l10n.chatPhotoViewerClose,
               kind: ButtonKind.secondary,
               onPressed: onClose,
             ),

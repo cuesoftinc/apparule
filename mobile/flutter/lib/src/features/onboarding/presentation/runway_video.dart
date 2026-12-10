@@ -298,8 +298,8 @@ class _RunwayVideoState extends ConsumerState<RunwayVideo>
               ),
             ),
           ),
-        Positioned(
-          left: AppSpaceTokens.s16,
+        PositionedDirectional(
+          start: AppSpaceTokens.s16,
           bottom: AppSpaceTokens.s16,
           child: pill,
         ),
@@ -421,7 +421,7 @@ class _RunwayScrubState extends State<_RunwayScrub> {
                         width: width,
                         height: _RunwayScrub.thumb,
                         child: Stack(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           clipBehavior: Clip.none,
                           children: <Widget>[
                             Container(
@@ -439,8 +439,8 @@ class _RunwayScrubState extends State<_RunwayScrub> {
                                 borderRadius: BorderRadius.circular(radii.full),
                               ),
                             ),
-                            Positioned(
-                              left:
+                            PositionedDirectional(
+                              start:
                                   width * widget.fraction -
                                   _RunwayScrub.thumb / 2,
                               child: Container(

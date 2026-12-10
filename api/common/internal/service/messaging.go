@@ -26,6 +26,12 @@ type Pinger interface {
 	Ping(ctx context.Context, accounts []string, conversationID, messageID string)
 }
 
+// Rechecker tells api/realtime to ask again whether accounts' sockets may stay
+// in their live rooms; a Pinger may also be one.
+type Rechecker interface {
+	Recheck(ctx context.Context, accounts []string)
+}
+
 const (
 	groupMembersMax          = 32
 	messageRunesMax          = 1000

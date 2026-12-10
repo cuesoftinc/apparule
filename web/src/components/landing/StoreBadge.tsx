@@ -2,8 +2,12 @@ import clsx from "clsx";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a
-// picture, not a link, until its listing URL is set in STORE_URLS (gaps log:
-// website-landing: store badges).
+// plain picture (no pointer, hover, press or focus) until its listing URL is
+// set in STORE_URLS (gaps log: website-landing: store badges). With a URL it
+// is a link whose hover, pressed and focus strokes are drawn outside the box
+// (D7). apparule.com does not launch until both URLs are set (spec C85
+// decision 3; StoreBadge.test.tsx fails while COMMERCIAL_LIVE is on with a
+// URL missing).
 export const STORE_URLS: Record<"appStore" | "googlePlay", string | null> = {
   appStore: null,
   googlePlay: null,
@@ -90,7 +94,12 @@ export function StoreBadge({
   const frame = clsx("inline-flex items-center rounded-lg", className);
   if (!href) {
     return (
-      <span role="img" aria-label={LABEL[store]} className={frame}>
+      <span
+        role="img"
+        aria-label={LABEL[store]}
+        data-display=""
+        className={frame}
+      >
         <Artwork store={store} />
       </span>
     );
@@ -101,8 +110,9 @@ export function StoreBadge({
       aria-label={LABEL[store]}
       className={clsx(
         frame,
-        "cursor-pointer transition-[scale] duration-200 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ln-accent",
+        "cursor-pointer outline-offset-2",
+        "hover:outline-2 hover:outline-ln-line-strong active:outline-2 active:outline-ln-text-2",
+        "focus-visible:outline-2 focus-visible:outline-ln-accent",
       )}
     >
       <Artwork store={store} />
@@ -110,9 +120,10 @@ export function StoreBadge({
   );
 }
 
+/** The two badges in one row, 12 apart on phones and 16 from 744 (P2); they wrap only where the row is narrower than both. */
 export function StoreBadges({ className }: { className?: string }) {
   return (
-    <div className={clsx("flex flex-wrap gap-4", className)}>
+    <div className={clsx("flex flex-wrap gap-3 min-[744px]:gap-4", className)}>
       <StoreBadge store="appStore" />
       <StoreBadge store="googlePlay" />
     </div>

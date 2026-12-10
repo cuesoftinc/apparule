@@ -38,6 +38,7 @@ Reel reelFromJson(Map<String, dynamic> json) {
     liked: json['liked'] as bool? ?? false,
     reposted: json['reposted'] as bool? ?? false,
     saved: json['saved'] as bool? ?? false,
+    tryOnReady: json['try_on_ready'] as bool? ?? false,
     lookLabel: amount == null || currency == null
         ? null
         : formatMoney(amount, currency: currency),

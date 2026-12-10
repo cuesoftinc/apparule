@@ -4,6 +4,7 @@
 // buttons on the right edge (wheel and arrow keys move too).
 import clsx from "clsx";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelNavigationProps {
   canPrev: boolean;
@@ -23,14 +24,15 @@ export function ReelNavigation({
   onNext,
   className,
 }: ReelNavigationProps) {
+  const t = useT();
   return (
     <nav
-      aria-label="Reel navigation"
+      aria-label={t("Reel navigation")}
       className={clsx("flex flex-col gap-3", className)}
     >
       <button
         type="button"
-        aria-label="Previous Reel"
+        aria-label={t("Previous Reel")}
         disabled={!canPrev}
         onClick={onPrev}
         className={BUTTON}
@@ -39,7 +41,7 @@ export function ReelNavigation({
       </button>
       <button
         type="button"
-        aria-label="Next Reel"
+        aria-label={t("Next Reel")}
         disabled={!canNext}
         onClick={onNext}
         className={BUTTON}

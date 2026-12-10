@@ -8,14 +8,39 @@ import { formatMoney } from "@/lib/format";
 import { formatVatRate } from "@/lib/ads-vat";
 import type { AdReceipt } from "@/models/entities/ads";
 import { formatDayMonthYear } from "./ads-format";
+import { useT } from "@/i18n/I18nProvider";
+import { tNow } from "@/i18n/marker";
 
 /** "VAT 7.5% included" or the zero-rated reason. */
 export function receiptVatNote(receipt: AdReceipt): string {
   const rate = receipt.vat_rate_bp;
   if (rate === undefined) return "";
   return rate === 0
-    ? "VAT 0% (zero-rated)"
-    : `VAT ${formatVatRate(rate)} included`;
+    ? tNow("VAT 0% (zero-rated)")
+    : tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
+}
+
+// From 1024 the receipts read as a table: the campaign, the date, the
+// receipt number, the VAT note and the amount each in their own column.
+const TABLE =
+  "lg:grid lg:grid-cols-[minmax(0,1fr)_128px_104px_176px_128px_18px] lg:gap-x-4";
+
+/** The column headings over the receipts table (1024 and wider). */
+export function ReceiptTableHead() {
+  const t = useT();
+  return (
+    <div
+      aria-hidden
+      className={`hidden border-b border-border pb-2 text-caption font-semibold text-text-2 ${TABLE} lg:items-end`}
+    >
+      <span className="ps-[52px]">{t("Campaign")}</span>
+      <span>{t("Date")}</span>
+      <span>{t("Receipt")}</span>
+      <span>{t("VAT")}</span>
+      <span className="text-end">{t("Amount")}</span>
+      <span />
+    </div>
+  );
 }
 
 export function ReceiptRow({
@@ -25,26 +50,39 @@ export function ReceiptRow({
   receipt: AdReceipt;
   href: string;
 }) {
+  const t = useT();
   const note = receiptVatNote(receipt);
+  const date = formatDayMonthYear(receipt.issued_at);
   return (
     <Link
       href={href}
       data-testid="receipt-row"
-      className="flex cursor-pointer items-center gap-3 rounded-card px-3 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+      className={`flex cursor-pointer items-center gap-3 rounded-card px-3 py-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none ${TABLE} lg:items-center lg:rounded-none lg:border-b lg:border-border lg:px-0 lg:py-3`}
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-raised text-text">
-        <ChartNoAxesColumn size={18} aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body font-semibold text-text">
-          {receipt.campaign_name ?? "Ad campaign"}
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-raised text-text">
+          <ChartNoAxesColumn size={18} aria-hidden />
         </span>
-        <span className="truncate text-micro text-text-2">
-          {formatDayMonthYear(receipt.issued_at)} · {receipt.number}
-          {note ? ` · ${note}` : ""}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body font-semibold text-text">
+            {receipt.campaign_name ?? t("Ad campaign")}
+          </span>
+          <span className="truncate text-micro text-text-2 lg:hidden">
+            {date} · {receipt.number}
+            {note ? ` · ${note}` : ""}
+          </span>
         </span>
       </span>
-      <span className="tnum text-body font-semibold text-text">
+      <span className="hidden truncate text-body text-text-2 lg:block">
+        {date}
+      </span>
+      <span className="tnum hidden truncate text-body text-text-2 lg:block">
+        {receipt.number}
+      </span>
+      <span className="hidden truncate text-body text-text-2 lg:block">
+        {note}
+      </span>
+      <span className="tnum text-body font-semibold text-text lg:text-end">
         {formatMoney(receipt.amount_minor, receipt.currency)}
       </span>
       <ChevronRight size={18} className="shrink-0 text-text-2" aria-hidden />

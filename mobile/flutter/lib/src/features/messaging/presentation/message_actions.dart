@@ -63,6 +63,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
   required ChatThreadItem message,
   required bool mine,
   required bool canCopy,
+  bool chatActions = true,
   List<ChatThreadItem> following = const <ChatThreadItem>[],
 }) {
   final l10n = context.l10n;
@@ -89,6 +90,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
           message: message,
           mine: mine,
           canCopy: canCopy,
+          chatActions: chatActions,
           following: following,
         ),
       ).whenComplete(CNTabBarRouteObserver.markAnyModalInactive);
@@ -114,6 +116,7 @@ Future<MessageActionResult?> showMessageActionsOverlay(
               message: message,
               mine: mine,
               canCopy: canCopy,
+              chatActions: chatActions,
               following: following,
             ),
           ),
@@ -132,6 +135,8 @@ Widget _overlayBubble(ChatThreadItem item, bool sent) => MessageBubble(
   avatarName: item.authorName,
   avatarImage: item.authorImage,
   reaction: item.reaction,
+  photos: item.photos,
+  quote: item.quote,
   deliveryLabels: const <MessageDelivery, String>{MessageDelivery.sent: 'Sent'},
 );
 
@@ -141,6 +146,7 @@ List<Widget> _messageMenuItems(
   BuildContext context, {
   required bool mine,
   required bool canCopy,
+  required bool chatActions,
   required void Function(MessageActionResult) pop,
 }) {
   final l10n = context.l10n;
@@ -158,7 +164,9 @@ List<Widget> _messageMenuItems(
         label: l10n.chatActionCopy,
         onPressed: () => pop(const MessageActionResult(MessageAction.copy)),
       ),
-    if (mine)
+    if (!chatActions)
+      ...<Widget>[]
+    else if (mine)
       MenuItem(
         dense: true,
         icon: AppIcons.close,
@@ -182,12 +190,14 @@ class _Overlay extends StatelessWidget {
     required this.message,
     required this.mine,
     required this.canCopy,
+    required this.chatActions,
     required this.following,
   });
 
   final ChatThreadItem message;
   final bool mine;
   final bool canCopy;
+  final bool chatActions;
   final List<ChatThreadItem> following;
 
   Widget _bubble(ChatThreadItem item, bool sent) => _overlayBubble(item, sent);
@@ -237,16 +247,17 @@ class _Overlay extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            left: AppSpaceTokens.s16,
-            right: AppSpaceTokens.s16,
-            top: top + 114,
-            child: QuickReactions(
-              reactions: messageReactions,
-              onReact: (emoji) =>
-                  pop(MessageActionResult(MessageAction.react, emoji)),
+          if (chatActions)
+            Positioned(
+              left: AppSpaceTokens.s16,
+              right: AppSpaceTokens.s16,
+              top: top + 114,
+              child: QuickReactions(
+                reactions: messageReactions,
+                onReact: (emoji) =>
+                    pop(MessageActionResult(MessageAction.react, emoji)),
+              ),
             ),
-          ),
           Positioned(
             left: 0,
             right: 0,
@@ -261,6 +272,7 @@ class _Overlay extends StatelessWidget {
                 context,
                 mine: mine,
                 canCopy: canCopy,
+                chatActions: chatActions,
                 pop: pop,
               ),
             ),
@@ -282,6 +294,7 @@ class _AreaOverlay extends StatefulWidget {
     required this.message,
     required this.mine,
     required this.canCopy,
+    required this.chatActions,
     required this.following,
   });
 
@@ -289,6 +302,7 @@ class _AreaOverlay extends StatefulWidget {
   final ChatThreadItem message;
   final bool mine;
   final bool canCopy;
+  final bool chatActions;
   final List<ChatThreadItem> following;
 
   @override
@@ -339,15 +353,15 @@ class _AreaOverlayState extends State<_AreaOverlay> {
       type: MaterialType.transparency,
       child: Stack(
         children: <Widget>[
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + 56,
             bottom: 0,
             child: ColoredBox(color: colors.bgSurface),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
             child: Column(
@@ -367,8 +381,8 @@ class _AreaOverlayState extends State<_AreaOverlay> {
               ],
             ),
           ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: area.top,
             height: area.height,
@@ -378,24 +392,25 @@ class _AreaOverlayState extends State<_AreaOverlay> {
               child: const ColoredBox(color: kModalDim),
             ),
           ),
-          Positioned(
-            left: area.left + AppSpaceTokens.s16,
-            width: reactionsWidth,
-            top: top + _reactionsFromTop,
-            child: QuickReactions(
-              reactions: messageReactions,
-              onReact: (emoji) =>
-                  pop(MessageActionResult(MessageAction.react, emoji)),
+          if (widget.chatActions)
+            PositionedDirectional(
+              start: area.left + AppSpaceTokens.s16,
+              width: reactionsWidth,
+              top: top + _reactionsFromTop,
+              child: QuickReactions(
+                reactions: messageReactions,
+                onReact: (emoji) =>
+                    pop(MessageActionResult(MessageAction.react, emoji)),
+              ),
             ),
-          ),
-          Positioned(
-            left: area.left,
+          PositionedDirectional(
+            start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
             child: _overlayBubble(widget.message, widget.mine),
           ),
-          Positioned(
-            left: area.center.dx - _cardWidth / 2,
+          PositionedDirectional(
+            start: area.center.dx - _cardWidth / 2,
             width: _cardWidth,
             top: _cardTop ?? 0,
             child: Opacity(
@@ -407,6 +422,7 @@ class _AreaOverlayState extends State<_AreaOverlay> {
                   context,
                   mine: widget.mine,
                   canCopy: widget.canCopy,
+                  chatActions: widget.chatActions,
                   pop: pop,
                 ),
               ),

@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Post } from "@/models";
+import type { OrderChoice, Post } from "@/models";
 import { fixturePost, fixtureSession, daysAgo } from "@/components/ui/fixtures";
 import { orderAt } from "../orders/pane-test-utils";
 
@@ -39,8 +39,11 @@ function stepper(extra = {}) {
     selectedSessionId: fixtureSession.id,
     setSelectedSessionId: vi.fn(),
     selectedSession: fixtureSession,
+    look: { fabrics: [], colours: [] },
     details: {
       notes: "",
+      fabric: "",
+      colour: "",
       budgetCents: null,
       targetDate: null,
       delivery: {
@@ -69,9 +72,11 @@ function stepper(extra = {}) {
   };
 }
 
-function show(state = stepper()) {
+function show(state = stepper(), choice?: OrderChoice) {
   useStepperMock.mockReturnValue(state);
-  render(<RequestStepperSheet post={post} onOpenChange={vi.fn()} />);
+  render(
+    <RequestStepperSheet post={post} choice={choice} onOpenChange={vi.fn()} />,
+  );
   return state;
 }
 
@@ -134,10 +139,21 @@ describe("RequestStepperSheet", () => {
     expect(state.reloadSessions).toHaveBeenCalledOnce();
   });
 
-  it("step 1 empty leads to the vault", async () => {
-    show(stepper({ sessions: [], selectedSession: null, canContinue: false }));
-    await userEvent.click(screen.getByRole("button", { name: "Go to vault" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/vault");
+  it("with no measurements the request opens the capture and comes back (R7)", () => {
+    useStepperMock.mockReturnValue(
+      stepper({ sessions: [], selectedSession: null, canContinue: false }),
+    );
+    const onOpenChange = vi.fn();
+    render(<RequestStepperSheet post={post} onOpenChange={onOpenChange} />);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(push).toHaveBeenCalledWith(
+      `/dashboard/measure?capture=1&next=${encodeURIComponent(window.location.pathname)}`,
+    );
+  });
+
+  it("with measurements the request does not leave the page", () => {
+    show();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("step 2 draws underline fields, and Continue waits for the details", () => {
@@ -255,12 +271,27 @@ describe("RequestStepperSheet", () => {
 
   it("the stepper starts from what the account holds", () => {
     show();
-    expect(useStepperMock).toHaveBeenCalledWith(post, {
-      recipient_name: "Kiki Adeyemi",
-      city: "Lagos",
-      state: "Lagos",
-      country: "NG",
+    expect(useStepperMock).toHaveBeenCalledWith(
+      post,
+      {
+        recipient_name: "Kiki Adeyemi",
+        city: "Lagos",
+        state: "Lagos",
+        country: "NG",
+      },
+      undefined,
+    );
+  });
+
+  it("a Try On choice shows on the review step as Fabric and Colour", () => {
+    show(stepper({ step: 2 }), {
+      fabric: { id: null, name: "Satin" },
+      colour: { id: "rose", name: "Rose", hex: "#DB93A3" },
     });
+    expect(screen.getByText("Fabric and Colour")).toBeInTheDocument();
+    expect(
+      screen.getByText("Fabric: Satin. Colour: Rose."),
+    ).toBeInTheDocument();
   });
 
   it("a sent request links to the new order", () => {

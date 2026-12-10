@@ -26,8 +26,12 @@ func (g *glue) chatImage(t *testing.T, conv string, sender *service.Principal) (
 			batch, sender.AccountID, key).Scan(&media); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO message (conversation_id, sender_id, kind, media_id) VALUES ($1, $2, 'image', $3) RETURNING id::text`,
-			conv, sender.AccountID, media).Scan(&msg)
+		if err := tx.QueryRow(ctx, `INSERT INTO message (conversation_id, sender_id, kind, media_id) VALUES ($1, $2, 'image', $3) RETURNING id::text`,
+			conv, sender.AccountID, media).Scan(&msg); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO message_attachment (message_id, media_id, position) VALUES ($1, $2, 0)`, msg, media)
+		return err
 	})
 	return msg, key
 }

@@ -17,6 +17,7 @@ import type {
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
 import { ReportDialog } from "../safety/ReportDialog";
+import { useT } from "@/i18n/I18nProvider";
 
 function Body({ text, author }: { text: string; author: boolean }) {
   const parts = text.split(/(@[\w.]+)/g);
@@ -60,20 +61,23 @@ function Row({
   onReply,
   onReport,
 }: RowProps) {
+  const t = useT();
   const profile = `/dashboard/${comment.author.username}`;
   return (
     <li
       data-testid="post-comment"
       data-posting={posting || undefined}
       className={clsx(
-        "flex list-none items-start gap-2 py-1 pr-1",
-        reply ? "pl-14" : "pl-3",
+        "flex list-none items-start gap-2 py-1 pe-1",
+        reply ? "ps-14" : "ps-3",
         posting && "opacity-50",
       )}
     >
       <Link
         href={profile}
-        aria-label={`${comment.author.username}'s profile`}
+        aria-label={t("{username}'s profile", {
+          username: comment.author.username,
+        })}
         className="grid size-11 shrink-0 place-items-center rounded-pill"
       >
         <Avatar
@@ -92,11 +96,11 @@ function Row({
             {comment.author.username}
           </Link>
           <span className="text-text-2">
-            {posting ? "Posting…" : formatAgo(comment.created_at)}
+            {posting ? t("Posting…") : formatAgo(comment.created_at)}
           </span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 font-semibold text-text">
-              Author
+              {t("Author")}
             </span>
           ) : null}
         </div>
@@ -104,28 +108,32 @@ function Row({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            aria-label={`Reply to ${comment.author.username}`}
+            aria-label={t("Reply to {username}", {
+              username: comment.author.username,
+            })}
             onClick={onReply}
             disabled={posting}
-            className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+            className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
           >
-            Reply
+            {t("Reply")}
           </button>
           {onReport && !posting ? (
             <button
               type="button"
-              aria-label={`Report ${comment.author.username}'s comment`}
+              aria-label={t("Report {username}'s comment", {
+                username: comment.author.username,
+              })}
               onClick={onReport}
-              className="-ml-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+              className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
             >
-              Report
+              {t("Report")}
             </button>
           ) : null}
         </div>
       </div>
       <button
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onLike}
         disabled={posting}
@@ -144,13 +152,14 @@ function Row({
 }
 
 export function CommentsSkeleton() {
+  const t = useT();
   const bone =
     "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading comments"
+      aria-label={t("Loading comments")}
       className="flex flex-col gap-3 px-4 py-6"
     >
       {[0, 1, 2].map((i) => (
@@ -194,6 +203,7 @@ export function CommentList({
   onRetry,
   onLoadMore,
 }: CommentListProps) {
+  const t = useT();
   const [reporting, setReporting] = useState<ReelComment | null>(null);
   const reportFor = (c: ReelComment) =>
     viewerUsername && c.author.username !== viewerUsername
@@ -205,7 +215,7 @@ export function CommentList({
         id="post-comments-title"
         className="px-4 py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text"
       >
-        Comments
+        {t("Comments")}
       </h2>
       {status === "loading" ? <CommentsSkeleton /> : null}
       {status === "error" ? (
@@ -217,13 +227,13 @@ export function CommentList({
             <CircleAlert size={26} aria-hidden />
           </span>
           <h3 className="font-display text-body-lg font-semibold text-text">
-            Couldn’t load comments
+            {t("Couldn’t load comments")}
           </h3>
           <p className="text-caption text-text-2">
-            Check your connection and try again.
+            {t("Check your connection and try again.")}
           </p>
           <Button size="sm" onClick={onRetry}>
-            Try Again
+            {t("Try Again")}
           </Button>
         </div>
       ) : null}
@@ -233,9 +243,11 @@ export function CommentList({
             <MessageCircle size={26} aria-hidden />
           </span>
           <h3 className="font-display text-body-lg font-semibold text-text">
-            No comments yet
+            {t("No comments yet")}
           </h3>
-          <p className="text-caption text-text-2">Start the conversation.</p>
+          <p className="text-caption text-text-2">
+            {t("Start the conversation.")}
+          </p>
         </div>
       ) : null}
       {status === "ready" && threads.length > 0 ? (
@@ -272,7 +284,7 @@ export function CommentList({
       {hasMore ? (
         <div className="flex justify-center py-3">
           <Button kind="quiet" size="sm" onClick={onLoadMore}>
-            Show more comments
+            {t("Show More Comments")}
           </Button>
         </div>
       ) : null}

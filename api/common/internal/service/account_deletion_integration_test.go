@@ -93,7 +93,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	campaign := a.running(t, d, campaignBody(a.post(t, d, "A boosted look"), nil))
 	draft := a.create(t, d, campaignBody(a.post(t, d, "A look never paid for"), nil))
 	a.execAll(t,
-		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}',
+		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}', phone = '+2348012345678',
 			username_changed_at = now(), age_checked_at = now(), is_private = true, notification_prefs = '{"social": false}',
 			privacy_prefs = '{"ai_processing": false}', messaging_restricted_until = now() + interval '7 days',
 			live_suspended_until = now() + interval '7 days', session_epoch = 4 WHERE id = $1`, d.AccountID},
@@ -141,16 +141,17 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		t.Fatal(err)
 	}
 	wantAccount := map[string]any{
-		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil,
+		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil, "phone": nil,
 		"apple_refresh_ciphertext": nil, "username": "deleted_" + strings.ReplaceAll(d.AccountID, "-", "")[:12],
 		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "",
 		"deletion_state": "active", "deletion_requested_at": nil, "is_staff": false, "notification_prefs": def["notification_prefs"],
 		"privacy_prefs": def["privacy_prefs"], "is_private": false, "age_band": nil, "age_checked_at": nil,
 		"messaging_restricted_until": nil, "live_suspended_until": nil, "seed_set": nil, "review_account": false, "parent_consent_state": nil,
-		"session_epoch": float64(5),
+		"try_on_photo_consent": false, "try_on_photo_consent_at": nil, "session_epoch": float64(5),
 	}
 	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
-		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil}
+		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil,
+		"stripe_account_id": nil, "stripe_state": "none", "stripe_due": []any{}, "ship_from": nil}
 	for name, rows := range map[string]struct {
 		sql      string
 		want     map[string]any
@@ -159,7 +160,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 		keyValue string
 	}{
 		"account":          {`SELECT (to_jsonb(a) - 'id' - 'created_at' - 'suspended_at' - 'parent_held')::text FROM account a WHERE id = $1 AND suspended_at IS NOT NULL AND parent_held IS FALSE`, wantAccount, sweep.AnonymousAccount, []string{"suspended_at"}, d.AccountID},
-		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
+		"designer_profile": {`SELECT (to_jsonb(d) - 'id' - 'account_id' - 'created_at' - 'kind')::text FROM designer_profile d WHERE id = $1`, wantDesigner, sweep.AnonymousDesigner, []string{"created_at"}, *d.DesignerID},
 	} {
 		var got map[string]any
 		if err := json.Unmarshal([]byte(a.text(t, rows.sql, rows.keyValue)), &got); err != nil {

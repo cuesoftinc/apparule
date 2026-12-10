@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
@@ -18,6 +19,7 @@ import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,38 +41,48 @@ class CampaignReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(adsCampaignProvider(id));
     final c = state.value;
-    return AppScreen(
-      title: AdsText.campaignReview,
-      onBack: () => context.canPop()
-          ? context.pop()
-          : const AdsManagerRoute().go(context),
-      backLabel: AdsText.back,
-      actions: c == null ? const <Widget>[] : _actions(context, ref, c),
-      body: switch (state) {
-        AsyncData(:final value) => _Body(
-          campaign: value,
-          buy: ref.capabilityAllows(Capability.buyPromotion),
-        ),
-        AsyncError() => AppLoadFailed(
-          message: 'Could not load this campaign',
-          retryLabel: AdsText.retry,
-          onRetry: () => ref.invalidate(adsCampaignProvider(id)),
-        ),
-        _ => ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return YouMediaScaffold(
+      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      child: AppScreen(
+        title: AdsText.campaignReview,
+        onBack: () => context.canPop()
+            ? context.pop()
+            : const AdsManagerRoute().go(context),
+        backLabel: AdsText.back,
+        // An iPad window: the buttons directly under the review, never
+        // pinned at the window's foot with a band of ground above them.
+        actions: c == null || isYouWide(context)
+            ? const <Widget>[]
+            : youActions(context, _actions(context, ref, c)),
+        body: switch (state) {
+          AsyncData(:final value) => _Body(
+            campaign: value,
+            buy: ref.capabilityAllows(Capability.buyPromotion),
+            actions: isYouWide(context)
+                ? _actions(context, ref, value)
+                : const <Widget>[],
           ),
-          children: const <Widget>[
-            AppBone(height: 56),
-            SizedBox(height: AppSpaceTokens.s24),
-            AppBone(height: 120),
-            SizedBox(height: AppSpaceTokens.s24),
-            AppBone(height: 20, width: 160),
-          ],
-        ),
-      },
+          AsyncError() => YouLoadFailed(
+            message: context.l10n.copy022,
+            retryLabel: AdsText.retry,
+            onRetry: () => ref.invalidate(adsCampaignProvider(id)),
+          ),
+          _ => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            ),
+            children: const <Widget>[
+              AppBone(height: 56),
+              SizedBox(height: AppSpaceTokens.s24),
+              AppBone(height: 120),
+              SizedBox(height: AppSpaceTokens.s24),
+              AppBone(height: 20, width: 160),
+            ],
+          ),
+        },
+      ),
     );
   }
 
@@ -85,7 +97,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       if (context.mounted) {
         showTopToast(
           context,
-          message: 'Sent for another look. A person checks it within a day.',
+          message: context.l10n.copy049,
           kind: ToastKind.success,
         );
       }
@@ -128,7 +140,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.draft => <Widget>[
         if (buy)
           Button(
-            label: 'Edit Ad',
+            label: context.l10n.copy050,
             expand: true,
             onPressed: () => AdEditRoute(id: c.id).push<void>(context),
           ),
@@ -136,12 +148,12 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.rejected => <Widget>[
         if (edit)
           Button(
-            label: 'Edit Ad',
+            label: context.l10n.copy050,
             expand: true,
             onPressed: () => AdEditRoute(id: c.id).push<void>(context),
           ),
         Button(
-          label: 'Ask for Another Look',
+          label: context.l10n.copy051,
           kind: edit ? ButtonKind.secondary : ButtonKind.primary,
           expand: true,
           onPressed: () => unawaited(_appeal(context, ref, c)),
@@ -149,7 +161,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       ],
       CampaignStatus.inReview => <Widget>[
         Button(
-          label: 'Back to Campaigns',
+          label: context.l10n.copy052,
           kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => const AdsManagerRoute().go(context),
@@ -157,7 +169,7 @@ class CampaignReviewScreen extends ConsumerWidget {
       ],
       _ => <Widget>[
         Button(
-          label: 'View Campaign',
+          label: context.l10n.copy039,
           expand: true,
           onPressed: () => AdsCampaignRoute(id: c.id).pushReplacement(context),
         ),
@@ -167,9 +179,16 @@ class CampaignReviewScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.campaign, required this.buy});
+  const _Body({
+    required this.campaign,
+    required this.buy,
+    this.actions = const <Widget>[],
+  });
 
   final Campaign campaign;
+
+  /// The page's buttons drawn under the review (an iPad window).
+  final List<Widget> actions;
 
   /// Whether this build may sell promotion; without it an approved ad is not
   /// told to pay.
@@ -235,7 +254,8 @@ class _Body extends StatelessWidget {
         (LucideIcons.chartColumn, 'Results appear here every day'),
       ],
     ];
-    return ListView(
+    final list = ListView(
+      shrinkWrap: actions.isNotEmpty,
       padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
       children: <Widget>[
         CampaignHeaderRow(
@@ -274,5 +294,7 @@ class _Body extends StatelessWidget {
         ],
       ],
     );
+    if (actions.isEmpty) return list;
+    return youActionsUnder(list: list, buttons: actions);
   }
 }

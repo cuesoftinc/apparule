@@ -4,13 +4,12 @@
   "private": true,
   "scripts": {
     "generate:openapi": "node scripts/generate-openapi-asset.mjs",
-    "generate:live-phone-bg": "node scripts/generate-live-phone-bg.mjs",
     "predev": "npm run generate:openapi",
     "dev": "next dev",
     "prebuild": "npm run generate:openapi",
     "build": "next build",
     "start": "next start",
-    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract",
+    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract && npm run check:i18n",
     "lint:fix": "npm run eslint:fix && npm run prettier:fix",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
@@ -25,7 +24,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:glyph": "GLYPH=1 playwright test"
+    "check:i18n": "node scripts/check-i18n-literals.mjs"
   },
   "repository": {
     "type": "git",

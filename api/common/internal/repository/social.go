@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -22,13 +23,17 @@ type MediaURL func(key string) string
 type DesignerRow struct {
 	model.DesignerProfile
 	PayoutAttemptID *string
+	// The Stripe Connect account, once one is opened.
+	StripeAccountID *string
+	StripeState     string
+	StripeDue       []string
 }
 
 // designerCols reads a designer profile with its account, and derives the
 // social counts from the graph at read time (pages.md B6).
 const designerCols = `d.id, d.account_id, a.username, d.display_name, d.bio, a.avatar_url, d.verified,
 	d.kyc_state, d.kyc_reason, d.recipient_code, d.bank_code, d.bank_name, d.account_last4, d.account_name,
-	d.payout_attempt_id, a.profile_location,
+	d.payout_attempt_id, d.stripe_account_id, d.stripe_state, d.stripe_due, a.profile_location,
 	(SELECT count(*) FROM follow f WHERE f.designer_id = d.id),
 	(SELECT count(*) FROM follow f WHERE f.follower_id = d.account_id),
 	(SELECT count(*) FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind = 'image')`
@@ -39,7 +44,7 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	pa := &d.PayoutAccount
 	err := r.Scan(&d.ID, &d.AccountID, &d.Username, &d.DisplayName, &d.Bio, &d.AvatarURL, &d.Verified,
 		&pa.KYCState, &pa.Reason, &pa.ProviderRef, &pa.BankCode, &pa.BankName, &pa.AccountLast4, &pa.AccountName,
-		&d.PayoutAttemptID, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
+		&d.PayoutAttemptID, &d.StripeAccountID, &d.StripeState, &d.StripeDue, &location, &d.FollowersCount, &d.FollowingCount, &d.PostsCount)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -50,17 +55,26 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	return &d, nil
 }
 
+// DesignerByAccount reads the account's designer profile; an organiser's
+// creator profile is not one (CreatorByUsername reads that).
 func DesignerByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.account_id = $1`, accountID))
+		WHERE d.account_id = $1 AND d.kind = 'designer'`, accountID))
 }
 
 func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE d.id = $1`, id))
+		WHERE d.id = $1 AND d.kind = 'designer'`, id))
 }
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
+	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
+}
+
+// CreatorByUsername reads a designer's or an organiser's creator profile, for
+// the profile page and the reels grid that show an organiser's reels under them.
+func CreatorByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
 }
@@ -69,7 +83,7 @@ func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*Desig
 func EnableDesigner(ctx context.Context, tx pgx.Tx, accountID, displayName, bio string) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO designer_profile (account_id, display_name, bio) VALUES ($1, $2, $3)
-		ON CONFLICT (account_id) DO UPDATE SET display_name = EXCLUDED.display_name,
+		ON CONFLICT (account_id) DO UPDATE SET kind = 'designer', display_name = EXCLUDED.display_name,
 			bio = CASE WHEN EXCLUDED.bio = '' THEN designer_profile.bio ELSE EXCLUDED.bio END
 		RETURNING id`, accountID, displayName, bio).Scan(&id)
 	return id, err
@@ -95,20 +109,69 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 	return tag.RowsAffected() > 0, err
 }
 
+// SetStripeAccount records the Connect account opened for a designer; false
+// when the designer already has one.
+func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = $2, stripe_state = 'pending',
+			kyc_state = CASE WHEN kyc_state = 'verified' THEN kyc_state ELSE 'pending' END
+		WHERE id = $1 AND stripe_account_id IS NULL`, designerID, accountID)
+	return tag.RowsAffected() > 0, err
+}
+
+// ApplyStripeState stores what Stripe says of a designer's account and keeps
+// kyc_state, the one flag orders read, in step: active is verified, an
+// account that was verified and is not any more is lapsed, any other is
+// pending. A designer on the Paystack route is never touched (no account).
+func ApplyStripeState(ctx context.Context, tx pgx.Tx, accountID, state string, due []string) (bool, error) {
+	if due == nil {
+		due = []string{}
+	}
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_state = $2, stripe_due = $3,
+			kyc_state = CASE WHEN $2 = 'active' THEN 'verified' WHEN kyc_state = 'verified' THEN 'lapsed' ELSE 'pending' END
+		WHERE stripe_account_id = $1`, accountID, state, due)
+	return tag.RowsAffected() > 0, err
+}
+
+// TransitionStripeState is ApplyStripeState that also says what the state was
+// and whose account it is, read under the row's lock, so the one caller that
+// sees the move to active is the one that tells the designer. found is false
+// when no designer holds the account.
+func TransitionStripeState(ctx context.Context, tx pgx.Tx, stripeAccountID, state string, due []string) (was, designerAccount string, found bool, err error) {
+	if due == nil {
+		due = []string{}
+	}
+	err = tx.QueryRow(ctx, `WITH old AS (SELECT id, stripe_state FROM designer_profile WHERE stripe_account_id = $1 FOR UPDATE)
+		UPDATE designer_profile d SET stripe_state = $2, stripe_due = $3,
+			kyc_state = CASE WHEN $2 = 'active' THEN 'verified' WHEN d.kyc_state = 'verified' THEN 'lapsed' ELSE 'pending' END
+		FROM old WHERE d.id = old.id RETURNING old.stripe_state, d.account_id::text`, stripeAccountID, state, due).Scan(&was, &designerAccount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", false, nil
+	}
+	return was, designerAccount, err == nil, err
+}
+
+// ClearStripeAccount forgets a designer's Connect account once it is closed or
+// let go, so the profile points at nothing Stripe no longer holds.
+func ClearStripeAccount(ctx context.Context, tx pgx.Tx, stripeAccountID string) error {
+	_, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = NULL, stripe_state = 'none', stripe_due = '{}', kyc_state = 'none'
+		WHERE stripe_account_id = $1`, stripeAccountID)
+	return err
+}
+
 // ── Posts ───────────────────────────────────────────────────────────────
 
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
 	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
-	p.created_at`
+	p.created_at, ` + tryOnReadyCol
 
 const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id`
 
 // notBlocked hides posts by designers the viewer blocked or who blocked the
 // viewer (data-model.md §6.2), and posts by suspended accounts.
 const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
-	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))`
+	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))` + pressHeld
 
 // discoverableFor is D72's discovery rule for the account aliased acct as seen
 // by viewer (a placeholder): an account aged 13 to 17, or with no band, comes up
@@ -134,7 +197,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady)
 	})
 	if err != nil || len(posts) == 0 {
 		return posts, err
@@ -145,6 +208,7 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		ids[i] = posts[i].ID
 		index[posts[i].ID] = i
 		posts[i].Media = []model.PostMedia{}
+		posts[i].ModelTags = []model.PersonRef{}
 		if posts[i].StyleTags == nil {
 			posts[i].StyleTags = []string{}
 		}
@@ -172,6 +236,13 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 	for _, m := range media {
 		p := &posts[index[m.PostID]]
 		p.Media = append(p.Media, m)
+	}
+	tags, err := ModelTagsOf(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id, list := range tags {
+		posts[index[id]].ModelTags = list
 	}
 	return posts, nil
 }
@@ -382,12 +453,18 @@ type PostAuthor struct {
 // the post and a the account of its designer.
 const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`
 
-func GetPostAuthor(ctx context.Context, tx pgx.Tx, postID string) (*PostAuthor, error) {
+// readableFor is postReadable for a viewer, given as the SQL of their account id: a replay
+// in its press-only window reads only for its author and verified press.
+func readableFor(viewer string) string {
+	return postReadable + ` AND (p.press_until IS NULL OR p.press_until <= now() OR a.id = ` + viewer + ` OR app_press_verified(` + viewer + `))`
+}
+
+func GetPostAuthor(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*PostAuthor, error) {
 	var p PostAuthor
 	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,
 			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1)
 		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND `+postReadable, postID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
+		WHERE p.id = $1 AND `+readableFor("$2"), postID, liveViewerArg(viewerID)).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey)
 	return &p, translate(err)
 }
 
@@ -581,9 +658,9 @@ func Follows(ctx context.Context, tx pgx.Tx, followerID, designerID string) (boo
 }
 
 // summaryCols builds a UserSummary row for account a, as seen by viewer $1.
-const summaryCols = `a.username, a.display_name, a.avatar_url, coalesce(d.verified, false), d.id IS NOT NULL,
+const summaryCols = `a.username, a.display_name, a.avatar_url, coalesce(d.verified, false), (d.id IS NOT NULL AND d.kind = 'designer'),
 	nullif(trim(split_part(regexp_replace(coalesce(d.bio, ''), '·', '.', 'g'), '.', 1)), ''),
-	d.id IS NOT NULL AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`
+	(d.id IS NOT NULL AND d.kind = 'designer') AND EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)`
 
 func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 	return collect(rows, func(r pgx.Row) (*model.UserSummary, error) {
@@ -616,12 +693,13 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 }
 
 // SuggestedDesigners are designers the viewer doesn't follow yet.
-func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.UserSummary, error) {
+func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
+		WHERE d.kind = 'designer' AND a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY (SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		ORDER BY ($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
+			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit, homeCity)
 	if err != nil {
 		return nil, err
 	}
@@ -630,7 +708,7 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID string, offset,
 
 func SearchDesigners(ctx context.Context, tx pgx.Tx, viewerID, q string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
+		WHERE d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND (a.username ILIKE $2 OR d.display_name ILIKE $2 OR d.bio ILIKE $2)
 			AND`+discoverable+`
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
 		ORDER BY a.username OFFSET $3 LIMIT $4`, viewerID, "%"+escapeLike(strings.ToLower(q))+"%", offset, limit)

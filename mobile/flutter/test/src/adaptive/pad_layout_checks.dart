@@ -107,15 +107,27 @@ void expectButtonsAtDesignedSize(WidgetTester tester, {String? reason}) {
 /// The large cover pictures on the window, with what part of each one's
 /// height and width shows.
 Iterable<({RenderImage image, Rect rect, double height, double width})>
-_mediaOf(WidgetTester tester) sync* {
+_mediaOf(WidgetTester tester, {bool contained = false}) sync* {
   for (final object in tester.allRenderObjects) {
     if (object is! RenderImage || !object.attached || !object.hasSize) {
       continue;
     }
     final picture = object.image;
-    if (picture == null || object.fit != BoxFit.cover) continue;
+    if (picture == null) continue;
+    final whole = contained && object.fit == BoxFit.contain;
+    if (object.fit != BoxFit.cover && !whole) continue;
     final size = object.size;
     if (size.width < _mediaSide || size.height < _mediaSide) continue;
+    if (whole) {
+      // A contained picture never crops: all of it shows.
+      yield (
+        image: object,
+        rect: object.localToGlobal(Offset.zero) & size,
+        height: 1,
+        width: 1,
+      );
+      continue;
+    }
     final scale = math.max(
       size.width / picture.width,
       size.height / picture.height,
@@ -152,7 +164,7 @@ void expectLooksWhole(
   bool looks = false,
 }) {
   var read = 0;
-  for (final media in _mediaOf(tester)) {
+  for (final media in _mediaOf(tester, contained: true)) {
     final picture = media.image.image!;
     if (picture.height <= picture.width) continue;
     read++;

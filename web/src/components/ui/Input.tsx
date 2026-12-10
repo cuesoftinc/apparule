@@ -13,6 +13,7 @@ import {
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import { currencySymbol } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
 
 export type InputKind = "text" | "numeric" | "search" | "textarea" | "currency";
 export type MeasureUnit = "cm" | "in";
@@ -188,12 +189,13 @@ function UnitToggle({
   onUnitChange: (unit: MeasureUnit) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [flipping, setFlipping] = useState(false);
   return (
     <button
       type="button"
       disabled={disabled}
-      aria-label={`Switch units (currently ${unit})`}
+      aria-label={t("Switch units (currently {unit})", { unit: unit })}
       onClick={() => {
         setFlipping(true);
         onUnitChange(unit === "cm" ? "in" : "cm");

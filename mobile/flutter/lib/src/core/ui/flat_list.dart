@@ -31,9 +31,9 @@ class AppSectionHead extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: EdgeInsets.only(
-            left: AppSpaceTokens.s16,
-            right: action ? 0 : AppSpaceTokens.s16,
+          padding: EdgeInsetsDirectional.only(
+            start: AppSpaceTokens.s16,
+            end: action ? 0 : AppSpaceTokens.s16,
             top: action ? 0 : AppSpaceTokens.s8,
             bottom: action ? 0 : AppSpaceTokens.s8,
           ),
@@ -59,9 +59,9 @@ class AppSectionHead extends StatelessWidget {
                       minWidth: 44,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.only(
-                        left: AppSpaceTokens.s8,
-                        right: AppSpaceTokens.s16,
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpaceTokens.s8,
+                        end: AppSpaceTokens.s16,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

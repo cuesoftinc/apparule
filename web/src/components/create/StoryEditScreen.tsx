@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { CreatorState } from "./CreatorState";
 import { STORY_TEXT_MAX } from "@/lib/creator-limits";
 import type { OwnLook } from "@/controllers/use-own-looks";
+import { useT } from "@/i18n/I18nProvider";
 
 export type Audience = "followers" | "everyone";
 
@@ -68,6 +69,7 @@ function Frame({
   children: ReactNode;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <RadixDialog.Root
       open
@@ -82,7 +84,7 @@ function Frame({
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none"
         >
           <RadixDialog.Title className="sr-only">
-            Story Creator
+            {t("Story Creator")}
           </RadixDialog.Title>
           {children}
         </RadixDialog.Content>
@@ -124,6 +126,7 @@ export function StoryEditScreen({
   onRetry: () => void;
   onPost: () => void;
 }) {
+  const t = useT();
   const [loaded, setLoaded] = useState(false);
   const [broken, setBroken] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -139,9 +142,9 @@ export function StoryEditScreen({
       <Frame onClose={onClose}>
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
-          className="absolute left-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:left-[calc(50%-231px+8px)]"
+          className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
         >
           <X size={22} strokeWidth={1.8} aria-hidden />
         </button>
@@ -150,14 +153,16 @@ export function StoryEditScreen({
             kind="error"
             state="edit-error"
             title={
-              video ? "Couldn’t read this video" : "Couldn’t open this photo"
+              video
+                ? t("Couldn’t read this video")
+                : t("Couldn’t open this photo")
             }
             body={
               video
-                ? "Pick another video or try again."
-                : "Pick another photo or try again."
+                ? t("Pick another video or try again.")
+                : t("Pick another photo or try again.")
             }
-            actionLabel="Try Again"
+            actionLabel={t("Try Again")}
             onAction={onRetry}
             primary
             className="py-[54px]"
@@ -182,7 +187,7 @@ export function StoryEditScreen({
             loop
             autoPlay
             playsInline
-            aria-label="Preview of your story"
+            aria-label={t("Preview of your story")}
             onLoadedData={() => setLoaded(true)}
             onError={() => setBroken(true)}
             className="absolute inset-0 size-full object-cover"
@@ -191,7 +196,7 @@ export function StoryEditScreen({
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
           <img
             src={media.previewUrl}
-            alt="Preview of your story"
+            alt={t("Preview of your story")}
             onLoad={() => setLoaded(true)}
             onError={() => setBroken(true)}
             className="absolute inset-0 size-full object-cover"
@@ -217,10 +222,10 @@ export function StoryEditScreen({
 
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
           className={clsx(
-            "absolute left-2 top-3 z-40 grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
+            "absolute start-2 top-3 z-40 grid size-11 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard motion-reduce:transition-none",
             shown
               ? "bg-immersive text-on-media hover:bg-scrim active:bg-scrim"
               : "text-text hover:bg-hover active:bg-pressed",
@@ -231,25 +236,29 @@ export function StoryEditScreen({
 
         {shown ? (
           <>
-            <div className="absolute right-3 top-[18px] z-20 flex flex-col gap-7">
+            <div className="absolute end-3 top-[18px] z-20 flex flex-col gap-7">
               <Tool
                 icon={Type}
-                label="Add text"
+                label={t("Add text")}
                 pressed={typing}
                 onClick={() => setTyping((on) => !on)}
               />
               {onTagLook ? (
-                <Tool icon={Shirt} label="Tag a look" onClick={onTagLook} />
+                <Tool
+                  icon={Shirt}
+                  label={t("Tag a look")}
+                  onClick={onTagLook}
+                />
               ) : null}
-              <Tool icon={Sparkles} label="Effects" disabled />
-              <Tool icon={MoreHorizontal} label="More" disabled />
+              <Tool icon={Sparkles} label={t("Effects")} disabled />
+              <Tool icon={MoreHorizontal} label={t("More")} disabled />
             </div>
 
             <div className="absolute inset-x-4 bottom-[100px] z-20 flex flex-col items-start gap-3">
               {typing ? (
                 <div className="flex w-full flex-col gap-1">
                   <label htmlFor="story-text" className="sr-only">
-                    Text on your story
+                    {t("Text on your story")}
                   </label>
                   <input
                     id="story-text"
@@ -265,7 +274,7 @@ export function StoryEditScreen({
                         setTyping(false);
                       }
                     }}
-                    placeholder="Add text"
+                    placeholder={t("Add text")}
                     className="h-11 w-full border-0 border-b border-on-media-soft bg-transparent text-body-lg font-semibold text-on-media outline-none placeholder:text-on-media-soft focus:border-b-2 focus:border-on-media"
                   />
                   <span className="tnum self-end text-micro text-on-media-soft">
@@ -284,7 +293,7 @@ export function StoryEditScreen({
                 <button
                   type="button"
                   onClick={onTagLook ?? undefined}
-                  aria-label={`Tagged look: ${look.title}`}
+                  aria-label={t("Tagged look: {title}", { title: look.title })}
                   className="flex h-11 max-w-full cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-body font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
                 >
                   <Shirt size={18} aria-hidden />
@@ -301,28 +310,33 @@ export function StoryEditScreen({
                 {canEveryone ? (
                   <button
                     type="button"
-                    aria-label={`Audience: ${audience === "followers" ? "Followers" : "Everyone"}. Press to change.`}
+                    aria-label={t("Audience: {audience}. Press to change.", {
+                      audience:
+                        audience === "followers"
+                          ? t("Followers")
+                          : t("Everyone"),
+                    })}
                     data-testid="story-audience"
                     onClick={() =>
                       onAudience(
                         audience === "followers" ? "everyone" : "followers",
                       )
                     }
-                    className="inline-flex h-8 cursor-pointer items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed motion-reduce:transition-none"
+                    className="inline-flex h-8 cursor-pointer items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
                   >
-                    {audience === "followers" ? "Followers" : "Everyone"}
+                    {audience === "followers" ? t("Followers") : t("Everyone")}
                   </button>
                 ) : (
                   <span
                     data-testid="story-audience"
                     className="inline-flex h-8 items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent"
                   >
-                    Followers
+                    {t("Followers")}
                   </span>
                 )}
                 <button
                   type="button"
-                  aria-label="Post story"
+                  aria-label={t("Post story")}
                   data-testid="story-post"
                   onClick={onPost}
                   className="grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media text-immersive transition-transform duration-120 ease-standard hover:bg-on-media-soft active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"

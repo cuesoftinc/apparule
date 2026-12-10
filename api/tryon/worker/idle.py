@@ -1,0 +1,83 @@
+"""Scale to zero: tracks whether the worker is working, so it can leave when it has been idle for a while and a request can tell whether it caught up.
+
+The worker sleeps between requests (Cloud Run, no minimum instance). api/common wakes it with POST /internal/settle after it publishes a try on request; while it is up
+the consumer drains Kafka on its own, and with nothing to do for `TRYON_IDLE_EXIT` seconds the process ends and the instance goes.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Awaitable, Callable
+from contextlib import contextmanager
+
+
+class Activity:
+    def __init__(self, clock: Callable[[], float] = time.monotonic):
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._busy = 0
+        self._holds = 0
+        self._last = clock()
+
+    @contextmanager
+    def working(self):
+        with self._lock:
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._busy -= 1
+                self._last = self._clock()
+
+    @contextmanager
+    def holding(self):
+        """A request is open (it keeps the worker from leaving) but nothing is being handled."""
+        with self._lock:
+            self._holds += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._holds -= 1
+                self._last = self._clock()
+
+    @property
+    def busy(self) -> bool:
+        with self._lock:
+            return self._busy > 0
+
+    def idle_for(self) -> float:
+        """Seconds since the last piece of work or request ended; 0 while one is running."""
+        with self._lock:
+            return 0.0 if self._busy or self._holds else self._clock() - self._last
+
+
+async def committed_everything(consumer, activity: Activity) -> bool:
+    """True when the group has joined, nothing is being handled and every assigned partition is committed to its end."""
+    if activity.busy:
+        return False
+    assigned = consumer.assignment()
+    if not assigned:
+        return False
+    ends = await consumer.end_offsets(assigned)
+    for partition in assigned:
+        done = await consumer.committed(partition)
+        if done is None or done < ends[partition]:
+            return False
+    return True
+
+
+async def leave_when_idle(activity: Activity, idle_exit: float, stop, poll: float = 5.0, sleep: Callable[[float], Awaitable[None]] | None = None) -> None:
+    """Sets `stop` once the worker has had nothing to do for `idle_exit` seconds; 0 never leaves."""
+    import asyncio
+
+    if idle_exit <= 0:
+        return
+    pause = sleep or asyncio.sleep
+    while not stop.is_set():
+        if activity.idle_for() >= idle_exit:
+            stop.set()
+            return
+        await pause(poll)

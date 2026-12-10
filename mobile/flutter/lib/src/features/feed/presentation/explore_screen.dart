@@ -12,7 +12,6 @@ import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
-import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -26,16 +25,20 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filters.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
+import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
+    show suggestedDesignersProvider;
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -248,6 +251,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         : _filters.chipSelection;
 
     final framed = !context.windowClass.isCompact;
+    final inset = _pageInset(context);
     final failed =
         (explore.hasError && !explore.isLoading) ||
         (rail.hasError && !rail.isLoading);
@@ -288,10 +292,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
+              padding: EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16 + inset,
                 AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
+                AppSpaceTokens.s16 + inset,
                 AppSpaceTokens.s4,
               ),
               child: SearchField(
@@ -307,10 +311,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             ),
             if (showRecent)
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
+                padding: EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16 + inset,
                   AppSpaceTokens.s4,
-                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16 + inset,
                   0,
                 ),
                 child: Semantics(
@@ -350,7 +354,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             if (!(framed && failed))
               Padding(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
+                  horizontal: inset,
                   vertical: AppSpaceTokens.s8,
                 ),
                 child: ChipRow.filter(
@@ -377,6 +382,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 /// search field (the Figma Error State is 48 higher than centred).
 const double _errorLift = 48;
 
+/// How far a phone part with its own 16 px sides sits in on a medium or
+/// expanded window, so it lines up with the page margin (C84); none on a
+/// phone.
+double _pageInset(BuildContext context) =>
+    context.windowClass.isCompact ? 0 : FeedPageLayout.phoneInset(context);
+
+/// The photo grid's sides: the page margin on a medium or expanded window,
+/// edge to edge on a phone.
+double _gridSide(BuildContext context) =>
+    context.windowClass.isCompact ? 0 : FeedPageLayout.margin(context);
+
+/// The photo grid's columns on the one tile and gap (C86): the phone's
+/// three, or [AdaptiveMetrics.gridColumns] on a medium or expanded window
+/// (four in the Figma iPad Discover landscape frame).
+int _columnsOf(BuildContext context) => context.windowClass.isCompact
+    ? 3
+    : AdaptiveMetrics.gridColumns(context.windowClass);
+
 class _Centered extends StatelessWidget {
   const _Centered({required this.child, this.lift = 0});
 
@@ -400,6 +423,7 @@ class _DiscoverSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final columns = _columnsOf(context);
+    final inset = _pageInset(context);
     return CustomScrollView(
       physics: const NeverScrollableScrollPhysics(),
       slivers: <Widget>[
@@ -410,33 +434,34 @@ class _DiscoverSkeleton extends StatelessWidget {
           ),
           sliver: SliverToBoxAdapter(
             child: SizedBox(
-              height: 260,
+              height: LiveTile.heightFor(LiveTile.phoneWidth),
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16 + inset,
                 ),
                 children: <Widget>[
-                  for (var i = 0; i < 3; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpaceTokens.s8),
-                      child: Skeleton.block(
-                        width: 170,
-                        height: 260,
-                        radius: context.appRadii.lg,
+                  for (var i = 0; i < (inset > 0 ? 6 : 3); i++)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        end: AppSpaceTokens.s8,
                       ),
+                      child: LiveTileSkeleton(),
                     ),
                 ],
               ),
             ),
           ),
         ),
-        SliverGrid(
-          gridDelegate: photoGridDelegate(columns: columns),
-          delegate: SliverChildBuilderDelegate(
-            childCount: 2 * columns,
-            (context, index) => const Skeleton(kind: SkeletonKind.tile),
+        _gridSides(
+          context,
+          SliverGrid(
+            gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+            delegate: SliverChildBuilderDelegate(
+              childCount: 2 * columns,
+              (context, index) => const Skeleton(kind: SkeletonKind.tile),
+            ),
           ),
         ),
       ],
@@ -444,10 +469,11 @@ class _DiscoverSkeleton extends StatelessWidget {
   }
 }
 
-/// Discover's picture grid columns: 3 on phones and iPad portrait, 4 from
-/// 840, on the one tile and gap.
-int _columnsOf(BuildContext context) =>
-    AdaptiveMetrics.gridColumns(context.windowClass);
+/// [sliver] inside the photo grid's sides.
+Widget _gridSides(BuildContext context, Widget sliver) => SliverPadding(
+  padding: EdgeInsets.symmetric(horizontal: _gridSide(context)),
+  sliver: sliver,
+);
 
 class _Results extends ConsumerWidget {
   const _Results({
@@ -501,17 +527,27 @@ class _Results extends ConsumerWidget {
 
     SliverToBoxAdapter head(String title, {bool action = false}) =>
         SliverToBoxAdapter(
-          child: AppSectionHead(
-            title,
-            actionLabel: action ? l10n.discoverSeeAll : null,
-            onAction: action
-                ? () => unawaited(const RunwaysRoute().push<void>(context))
-                : null,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+            child: AppSectionHead(
+              title,
+              actionLabel: action ? l10n.discoverSeeAll : null,
+              onAction: action
+                  ? () => unawaited(const RunwaysRoute().push<void>(context))
+                  : null,
+            ),
           ),
         );
 
     if (!searching) {
       if (posts.isEmpty) return empty();
+      final near = ref.watch(suggestedDesignersProvider).value;
+      final nearYou = near == null || near.isEmpty
+          ? const <Widget>[]
+          : <Widget>[
+              head(l10n.discoverNearYouTitle),
+              _designerList(context, near.take(4).toList()),
+            ];
       return scroll(<Widget>[
         // The rail closes up when nothing is on (no live on this
         // deployment and no event ahead).
@@ -519,6 +555,24 @@ class _Results extends ConsumerWidget {
           head(l10n.discoverRunwaysTitle, action: true),
           SliverToBoxAdapter(child: _Rail(cards: rail)),
         ],
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendar,
+            title: l10n.discoverEventsRow,
+            detail: l10n.discoverEventsMeta,
+            onPressed: () => unawaited(const EventsRoute().push<void>(context)),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AppFlatRow(
+            icon: LucideIcons.calendarDays,
+            title: l10n.discoverFashionWeeksRow,
+            detail: l10n.discoverFashionWeeksMeta,
+            onPressed: () =>
+                unawaited(const FashionWeeksRoute().push<void>(context)),
+          ),
+        ),
+        ...nearYou,
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
@@ -533,7 +587,7 @@ class _Results extends ConsumerWidget {
         return scroll(<Widget>[
           if (designers.isNotEmpty) ...<Widget>[
             head(l10n.discoverDesignersTitle),
-            _designerList(designers.take(3).toList()),
+            _designerList(context, designers.take(3).toList()),
           ],
           if (posts.isNotEmpty) ...<Widget>[
             head(l10n.discoverLooksTitle),
@@ -550,7 +604,7 @@ class _Results extends ConsumerWidget {
         if (designers.isEmpty) return empty();
         return scroll(<Widget>[
           head(l10n.discoverDesignersTitle),
-          _designerList(designers),
+          _designerList(context, designers),
         ]);
       case _Scope.reels:
         final reels = ref.watch(discoverReelsProvider(query));
@@ -558,16 +612,20 @@ class _Results extends ConsumerWidget {
           AsyncValue(:final value?) when value.isEmpty => empty(),
           AsyncValue(:final value?) => scroll(<Widget>[
             head(l10n.discoverReelsTitle),
-            SliverGrid(
-              gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
-              delegate: SliverChildBuilderDelegate(
-                childCount: value.length,
-                (context, index) => ReelGridTile(
-                  image: seedMediaImage(value[index].posterAsset),
-                  semanticLabel: value[index].caption,
-                  views: formatCount(value[index].views),
-                  onPressed: () =>
-                      unawaited(const ReelsRoute().push<void>(context)),
+            _gridSides(
+              context,
+              SliverGrid(
+                gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+                delegate: SliverChildBuilderDelegate(
+                  childCount: value.length,
+                  (context, index) => ReelGridTile(
+                    image: seedMediaImage(value[index].posterAsset),
+                    semanticLabel: value[index].caption,
+                    views: formatCount(value[index].views),
+                    onPressed: () => unawaited(
+                      context.push<void>(reelLocation(value[index].id)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -597,7 +655,9 @@ class _Results extends ConsumerWidget {
         return scroll(<Widget>[
           head(l10n.discoverLiveTitle),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16 + _pageInset(context),
+            ),
             sliver: SliverToBoxAdapter(
               child: Wrap(
                 spacing: AppSpaceTokens.s8,
@@ -610,23 +670,64 @@ class _Results extends ConsumerWidget {
     }
   }
 
-  Widget _grid(BuildContext context, List<Post> posts) => SliverGrid(
-    gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
-    delegate: SliverChildBuilderDelegate(
-      childCount: posts.length,
-      (context, index) => _GridTile(post: posts[index]),
+  Widget _grid(BuildContext context, List<Post> posts) => _gridSides(
+    context,
+    SliverGrid(
+      gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+      delegate: SliverChildBuilderDelegate(
+        childCount: posts.length,
+        (context, index) => _GridTile(post: posts[index]),
+      ),
     ),
   );
 
-  Widget _designerList(List<DesignerSummary> designers) => SliverList(
-    delegate: SliverChildBuilderDelegate(
-      childCount: designers.length,
-      (context, index) => _DesignerRow(designer: designers[index]),
-    ),
-  );
+  /// The designers found: a list on a phone; on a medium or expanded window
+  /// as many columns as the page takes at [_designerMinWidth], so each
+  /// Follow stays beside its name.
+  Widget _designerList(BuildContext context, List<DesignerSummary> designers) {
+    if (context.windowClass.isCompact) {
+      return SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            childCount: designers.length,
+            (context, index) => DesignerRow(designer: designers[index]),
+          ),
+        ),
+      );
+    }
+    final inset = _pageInset(context);
+    final content = MediaQuery.sizeOf(context).width - 2 * inset;
+    // Larger text needs wider rows: the narrowest grows with it.
+    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
+    final columns =
+        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
+            .floor()
+            .clamp(1, 4);
+    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
+        .floorToDouble();
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      sliver: SliverToBoxAdapter(
+        child: Wrap(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            for (final designer in designers)
+              SizedBox(
+                width: cell,
+                child: DesignerRow(designer: designer),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The narrowest a designer result gets on a medium or expanded window.
+  static const double _designerMinWidth = 280;
 }
 
-/// The Runways and Events rail: 170 x 260 tiles, 8 px apart, 16 px in.
+/// The Runways and Events rail: 170 wide 3:4 tiles, 8 px apart, 16 px in.
 class _Rail extends StatelessWidget {
   const _Rail({required this.cards});
 
@@ -635,10 +736,12 @@ class _Rail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 260,
+      height: LiveTile.heightFor(LiveTile.phoneWidth),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16 + _pageInset(context),
+        ),
         itemCount: cards.length,
         separatorBuilder: (_, _) => const SizedBox(width: AppSpaceTokens.s8),
         itemBuilder: (_, i) => _RunwayTile(card: cards[i]),
@@ -673,59 +776,6 @@ class _RunwayTile extends StatelessWidget {
                 : LiveViewerRoute(id: card.id))
             .push<void>(context),
       ),
-    );
-  }
-}
-
-class _DesignerRow extends ConsumerWidget {
-  const _DesignerRow({required this.designer});
-
-  final DesignerSummary designer;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The row body opens the profile; the chip carries the MI-7 morph,
-    // optimistic through FollowGraphController's overlay (D02/D19) with
-    // unfollow armed behind the confirm sheet.
-    final l10n = context.l10n;
-    final follows =
-        ref.watch(followGraphControllerProvider)[designer.username] ??
-        designer.viewerFollows;
-    final image = seedMediaImageOrNull(designer.avatarUrl);
-    return PersonRow(
-      name: designer.displayName,
-      meta: designer.locality,
-      image: image,
-      verified: designer.verified,
-      following: follows,
-      followLabel: l10n.exploreFollow,
-      followingLabel: l10n.exploreFollowing,
-      onPressed: () =>
-          PublicProfileRoute(username: designer.username).push<void>(context),
-      onFollowTap: () async {
-        if (!follows) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: true),
-          );
-          return;
-        }
-        final confirmed = await showUnfollowConfirmSheet(
-          context,
-          username: designer.username,
-          image: image,
-        );
-        if (confirmed && context.mounted) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: false),
-          );
-        }
-      },
     );
   }
 }

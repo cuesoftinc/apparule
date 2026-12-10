@@ -6,6 +6,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CodeSnippetBlockProps {
   code?: string;
@@ -16,6 +17,7 @@ export function CodeSnippetBlock({
   code = "docker compose up -d",
   className,
 }: CodeSnippetBlockProps) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -42,7 +44,7 @@ export function CodeSnippetBlock({
       {/* Figma master (Stage 5): labeled Copy pill; ✓ Copied turns success */}
       <button
         type="button"
-        aria-label={copied ? "Copied" : "Copy command"}
+        aria-label={copied ? t("Copied") : t("Copy command")}
         onClick={copy}
         className={clsx(
           "flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-micro font-semibold",
@@ -61,7 +63,7 @@ export function CodeSnippetBlock({
         ) : (
           <Copy size={14} />
         )}
-        {copied ? "Copied" : "Copy"}
+        {copied ? t("Copied") : t("Copy")}
       </button>
     </div>
   );

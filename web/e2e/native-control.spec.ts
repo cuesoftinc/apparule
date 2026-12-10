@@ -1,125 +1,127 @@
-// The walker's <video> paints nothing of its own: it is fully transparent
-// (never visibility hidden, which WebKit on Linux does not decode a frame for).
-// WebKit lays a native start-playback disc over a bare video that is not
-// transparent while scripts are off (and before hydration), so the proof is rendered: the pixels of the walker's
-// box with the video as shipped must equal the pixels with the video removed,
-// in Chromium and WebKit, with scripts off, in the gap before hydration, and
-// once the clip is live, and with no canvas at all (the poster stays up and the
-// bare video is never shown). The page is also scanned for any native select,
-// datalist, date, time or date-time control.
+// A video on the landing never paints a native control: no `controls`, no
+// start-playback disc, no play overlay. It holds for every video of the page,
+// the hero film and the walk of each Fashion Weeks show: with scripts off and in
+// the gap before hydration (the server HTML, where only the hero film is a
+// <video>), and once each walk is live. The `no-native-controls` class is what
+// hides the engine's own controls (WebKit lays a start-playback disc over a bare
+// video), so every video tag carries it, and its pseudo-elements compute to
+// display none. The check can fail: a video that shows its controls, or that
+// has lost the class, is seen by it. The page is also scanned for any native
+// select, datalist, date, time or date-time control.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { RUNWAY_EVENTS } from "../src/components/landing/runway-events";
 import { WIDTHS, viewOptions } from "./slideshow-helpers";
 
 // Phone, both iPad widths and desktop; the touch views carry touch emulation and the device's user agent in WebKit too, where the start-playback control and the coarse-pointer rules differ.
 const VIEWS = WIDTHS.filter((view) =>
   [390, 744, 834, 1440].includes(view.width),
 );
-const BASE_CSS = "nextjs-portal{display:none !important}";
-const NO_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{display:none !important}`;
-const SHOW_VIDEO = `${BASE_CSS}[data-testid="fashion-walker"] video{opacity:1 !important}`;
+const SHOWS = RUNWAY_EVENTS.map((e) => e.id);
+const FIRST = SHOWS[0];
+const HIDE_BADGE = "nextjs-portal{display:none !important}";
 
-// Pixels of the walker's box, as raw RGB.
-async function walkerPixels(page: Page) {
-  const box = await page.getByTestId("fashion-walker").boundingBox();
-  expect(box, "walker box").not.toBeNull();
-  const { x, y, width, height } = box!;
-  const view = page.viewportSize()!;
-  const clip = {
-    x: Math.max(0, Math.floor(x)),
-    y: Math.max(0, Math.floor(y)),
-    width:
-      Math.min(view.width, Math.ceil(x + width)) - Math.max(0, Math.floor(x)),
-    height:
-      Math.min(view.height, Math.ceil(y + height)) - Math.max(0, Math.floor(y)),
-  };
-  const shot = await page.screenshot({ type: "png", clip });
-  const { data, info } = await sharp(shot)
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height };
+/** Every video tag of an HTML string, with its attributes. */
+function videoTags(html: string): string[] {
+  return [...html.matchAll(/<video\b[^>]*>/gi)].map((m) => m[0]);
 }
 
-// Pixels that differ by more than 8 levels between two renders of the same box.
-function changed(
-  a: { data: Buffer; width: number; height: number },
-  b: { data: Buffer; width: number; height: number },
-): { count: number; top: number } {
-  expect([a.width, a.height]).toEqual([b.width, b.height]);
-  let count = 0;
-  // the head box: the top quarter of the walker's box, where the disc sat
-  let top = 0;
-  for (let y = 0; y < a.height; y++) {
-    for (let x = 0; x < a.width; x++) {
-      const k = (y * a.width + x) * 3;
-      const d = Math.max(
-        Math.abs(a.data[k] - b.data[k]),
-        Math.abs(a.data[k + 1] - b.data[k + 1]),
-        Math.abs(a.data[k + 2] - b.data[k + 2]),
-      );
-      if (d > 8) {
-        count += 1;
-        if (y < a.height / 4) top += 1;
+/** What a live page says about each of its videos' native controls. */
+async function audit(page: Page) {
+  return page.evaluate(() => {
+    const pseudos = [
+      "::-webkit-media-controls",
+      "::-webkit-media-controls-enclosure",
+      "::-webkit-media-controls-panel",
+      "::-webkit-media-controls-overlay-play-button",
+      "::-webkit-media-controls-start-playback-button",
+    ];
+    const rules: CSSStyleRule[] = [];
+    const collect = (list: CSSRuleList) => {
+      for (const rule of list) {
+        if ("selectorText" in rule && "style" in rule)
+          rules.push(rule as CSSStyleRule);
+        if ("cssRules" in rule) collect((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        collect(sheet.cssRules);
+      } catch {
+        // a cross-origin sheet is not ours
       }
     }
-  }
-  return { count, top };
+    const hides = (video: Element, pseudo: string) =>
+      rules.some((rule) =>
+        rule.selectorText.split(",").some((part) => {
+          const selector = part.trim();
+          if (!selector.endsWith(pseudo)) return false;
+          const base = selector.slice(0, -pseudo.length);
+          return (
+            base.length > 0 &&
+            video.matches(base) &&
+            rule.style.getPropertyValue("display") === "none" &&
+            rule.style.getPropertyPriority("display") === "important"
+          );
+        }),
+      );
+    return [...document.querySelectorAll("video")].map((v) => ({
+      id:
+        v.getAttribute("data-testid") ??
+        v.closest("[data-event]")?.getAttribute("data-event") ??
+        "video",
+      // the attribute: WebKit reports the property true for a video with scripts off, and the class below is what hides its controls
+      controls: v.hasAttribute("controls"),
+      hasClass: v.classList.contains("no-native-controls"),
+      // an engine's computed style for these pseudo-elements is not a reading of the rules (Chromium answers "block" for all), so the rules are read: each pseudo-element must be display none !important for this video
+      shown: pseudos.filter((p) => !hides(v, p)),
+    }));
+  });
 }
 
-async function render(
+function findings(rows: Awaited<ReturnType<typeof audit>>) {
+  return rows.flatMap((r) => [
+    ...(r.controls ? [`${r.id}: has the controls attribute`] : []),
+    ...(r.hasClass ? [] : [`${r.id}: lacks no-native-controls`]),
+    ...r.shown.map((p) => `${r.id}: ${p} is shown`),
+  ]);
+}
+
+/** Scrolls the stage to a show and waits until its walk is drawn. */
+async function drawShow(page: Page, id: string) {
+  await page.evaluate((show) => {
+    const track = document.querySelector<HTMLElement>(
+      '[data-track="fashion-weeks"]',
+    )!;
+    const stage = track.querySelector<HTMLElement>("[data-stage]")!;
+    const events = [...track.querySelectorAll("[data-event]")];
+    const i = events.findIndex((e) => e.getAttribute("data-event") === show);
+    const pin = parseFloat(getComputedStyle(stage).top);
+    const travel = track.offsetHeight - stage.offsetHeight;
+    window.scrollTo(
+      0,
+      track.getBoundingClientRect().top +
+        window.scrollY -
+        pin +
+        ((i + 0.5) / events.length) * travel,
+    );
+  }, id);
+  await page.waitForSelector(`[data-event="${id}"] video[data-drawn]`, {
+    timeout: 30_000,
+  });
+}
+
+async function openLive(
   browser: Browser,
   baseURL: string | undefined,
   view: (typeof VIEWS)[number],
-  options: { script: boolean; style: string; gap?: boolean },
 ) {
-  const context = await browser.newContext(
-    viewOptions(baseURL, view, { javaScriptEnabled: options.script }),
-  );
+  const context = await browser.newContext(viewOptions(baseURL, view));
   const page = await context.newPage();
-  // With scripts off or held back the style rides in the server HTML; once the
-  // page has hydrated it is added to the document (editing the HTML would
-  // break hydration).
-  const inHtml = !options.script || options.gap;
-  if (inHtml) {
-    await page.route("**/", async (route) => {
-      const response = await route.fetch();
-      const html = (await response.text()).replace(
-        "</head>",
-        `<style>${options.style}</style></head>`,
-      );
-      await route.fulfill({ response, body: html });
-    });
-  }
-  if (options.gap) {
-    // hold the scripts back: the page is server HTML only, as before hydration
-    await page.route("**/_next/static/**/*.js", async (route) => {
-      await new Promise((done) => setTimeout(done, 30_000));
-      await route.abort().catch(() => {});
-    });
-  }
-  const poster = page.waitForResponse(/walker-poster\.webp/);
-  await page.goto("/", { waitUntil: options.gap ? "commit" : "load" });
-  await poster;
-  await page.getByTestId("fashion-walker").waitFor({ state: "attached" });
-  if (!inHtml) {
-    await page.getByTestId("fashion-track").waitFor();
-    await page.addStyleTag({ content: options.style });
-  }
-  await page.waitForTimeout(options.gap ? 1200 : 600);
-  await page
-    .getByTestId("fashion-walker")
-    .scrollIntoViewIfNeeded()
-    .catch(() => {});
+  await page.goto("/");
+  await page.addStyleTag({ content: HIDE_BADGE });
+  await page.locator("[data-events]").waitFor();
   return { context, page };
-}
-
-// With scripts off the page cannot scroll the pin; the walker box is at the top of the stage, below the fold on a phone, so the page is scrolled to it by a fragment-free reload of the screenshot's clip.
-async function pixelsAt(page: Page, script: boolean) {
-  const stage = page.getByTestId("fashion-stage");
-  await stage.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(script ? 400 : 200);
-  return walkerPixels(page);
 }
 
 for (const view of VIEWS) {
@@ -154,162 +156,128 @@ for (const view of VIEWS) {
   });
 
   test.describe(`${view.name}`, () => {
-    test("with scripts off the video paints no pixel of its own", async ({
+    test("with scripts off every video tag of the server HTML hides the engine's controls", async ({
       browser,
       baseURL,
     }) => {
-      const shipped = await render(browser, baseURL, view, {
-        script: false,
-        style: BASE_CSS,
-      });
-      const bare = await render(browser, baseURL, view, {
-        script: false,
-        style: NO_VIDEO,
-      });
-      const a = await pixelsAt(shipped.page, false);
-      const b = await pixelsAt(bare.page, false);
-      const diff = changed(a, b);
-      expect(diff.count, "pixels the video adds").toBe(0);
-      expect(diff.top, "pixels the video adds in the head box").toBe(0);
-      await shipped.context.close();
-      await bare.context.close();
-    });
-
-    test("in the gap before hydration the video paints no pixel of its own", async ({
-      browser,
-      baseURL,
-    }) => {
-      const shipped = await render(browser, baseURL, view, {
-        script: true,
-        gap: true,
-        style: BASE_CSS,
-      });
-      const bare = await render(browser, baseURL, view, {
-        script: true,
-        gap: true,
-        style: NO_VIDEO,
-      });
-      const a = await pixelsAt(shipped.page, false);
-      const b = await pixelsAt(bare.page, false);
-      expect(changed(a, b).count).toBe(0);
-      await shipped.context.close();
-      await bare.context.close();
-    });
-
-    test("once the clip is live the video still paints nothing of its own", async ({
-      browser,
-      baseURL,
-    }) => {
-      // the video is taken out of the layout only once the canvas shows her: WebKit on Linux decodes no frame of a video that is display none
-      const shipped = await render(browser, baseURL, view, {
-        script: true,
-        style: BASE_CSS,
-      });
-      const bare = await render(browser, baseURL, view, {
-        script: true,
-        style: BASE_CSS,
-      });
-      for (const { page } of [shipped, bare]) {
-        await page
-          .locator("video source")
-          .first()
-          .waitFor({ state: "attached" });
-        // the canvas has taken over from the poster once it shows her
-        await page.waitForFunction(
-          () =>
-            document.querySelector<HTMLCanvasElement>(
-              '[data-testid="fashion-walker-canvas"]',
-            )?.style.opacity === "1",
-          undefined,
-          { timeout: 20_000 },
-        );
+      const context = await browser.newContext(
+        viewOptions(baseURL, view, { javaScriptEnabled: false }),
+      );
+      const page = await context.newPage();
+      const response = await page.goto("/", { waitUntil: "load" });
+      const tags = videoTags(await response!.text());
+      expect(tags.length, "video tags read").toBeGreaterThan(0);
+      for (const tag of tags) {
+        expect(tag, tag).toMatch(/class="[^"]*\bno-native-controls\b/);
+        expect(tag, tag).not.toMatch(/\scontrols(\s|=|>)/);
       }
-      await bare.page.addStyleTag({ content: NO_VIDEO });
-      const a = await pixelsAt(shipped.page, true);
-      const b = await pixelsAt(bare.page, true);
-      // both play the same frame (the pin is at the first slide): only grain's frame could differ, and it does not
-      expect(changed(a, b).count).toBe(0);
-      await shipped.context.close();
-      await bare.context.close();
+      expect(findings(await audit(page))).toEqual([]);
+      await context.close();
     });
 
-    test("the check can fail: a visible video is seen by it where the browser paints a control over it", async ({
-      browser,
-      baseURL,
-      browserName,
-    }) => {
-      test.skip(
-        browserName !== "webkit",
-        "only WebKit paints a native control over a bare video",
-      );
-      const shown = await render(browser, baseURL, view, {
-        script: false,
-        style: SHOW_VIDEO,
-      });
-      const bare = await render(browser, baseURL, view, {
-        script: false,
-        style: NO_VIDEO,
-      });
-      const a = await pixelsAt(shown.page, false);
-      const b = await pixelsAt(bare.page, false);
-      expect(changed(a, b).count, "the disc is seen").toBeGreaterThan(200);
-      await shown.context.close();
-      await bare.context.close();
-    });
-
-    test("with no canvas the poster stays up and the bare clip is never shown", async ({
+    test("in the gap before hydration no video shows a native control", async ({
       browser,
       baseURL,
     }) => {
-      const open = async (style: string) => {
-        const context = await browser.newContext(viewOptions(baseURL, view));
-        await context.addInitScript(() => {
-          HTMLCanvasElement.prototype.getContext = () => null;
-        });
-        const page = await context.newPage();
-        const poster = page.waitForResponse(/walker-poster\.webp/);
-        await page.goto("/");
-        await poster;
-        await page.getByTestId("fashion-track").waitFor();
-        await page
-          .locator("video source")
-          .first()
-          .waitFor({ state: "attached" });
-        await page.addStyleTag({ content: style });
-        await page.getByTestId("fashion-stage").scrollIntoViewIfNeeded();
-        await page.evaluate(() => window.scrollBy(0, 40));
-        await page.waitForTimeout(1500);
-        return { context, page };
-      };
-      const shipped = await open(BASE_CSS);
-      const bare = await open(NO_VIDEO);
-      const noPoster = await open(
-        `${BASE_CSS}[data-testid="fashion-walker-poster"]{visibility:hidden !important}`,
+      const context = await browser.newContext(viewOptions(baseURL, view));
+      const page = await context.newPage();
+      // hold the scripts back: the page is server HTML only, as before hydration
+      await page.route("**/_next/static/**/*.js", async (route) => {
+        await new Promise((done) => setTimeout(done, 30_000));
+        await route.abort().catch(() => {});
+      });
+      await page.goto("/", { waitUntil: "commit" });
+      await page.locator("#get-the-app").waitFor({ state: "attached" });
+      await page.waitForTimeout(800);
+      const rows = await audit(page);
+      expect(rows.length, "videos read").toBeGreaterThan(0);
+      expect(findings(rows)).toEqual([]);
+      await context.close();
+    });
+
+    test("once every walk is live no video shows a native control", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await openLive(browser, baseURL, view);
+      // the active show and its neighbours hold a walk: each show is scrolled to and read in turn
+      const all: string[] = [];
+      for (const id of SHOWS) {
+        await drawShow(page, id);
+        const rows = await audit(page);
+        // the hero film and the open show's walk
+        expect(rows.length, `videos read at ${id}`).toBeGreaterThanOrEqual(2);
+        all.push(...findings(rows));
+      }
+      expect(all).toEqual([]);
+      await context.close();
+    });
+
+    test("the check can fail: a walk with controls, or without the class, is seen", async ({
+      browser,
+      baseURL,
+    }) => {
+      const { context, page } = await openLive(browser, baseURL, view);
+      await drawShow(page, FIRST);
+      await page.evaluate((first) => {
+        const v = document.querySelector<HTMLVideoElement>(
+          `[data-event="${first}"] video`,
+        )!;
+        v.controls = true;
+        v.classList.remove("no-native-controls");
+      }, FIRST);
+      const rows = findings(await audit(page));
+      expect(rows.some((r) => r.includes("has the controls attribute"))).toBe(
+        true,
       );
-      const state = await shipped.page.evaluate(() => ({
-        canvas: document.querySelector<HTMLCanvasElement>(
-          '[data-testid="fashion-walker-canvas"]',
-        )!.style.opacity,
-        poster: getComputedStyle(
-          document.querySelector('[data-testid="fashion-walker-poster"]')!,
-        ).opacity,
-        video: getComputedStyle(
-          document.querySelector('[data-testid="fashion-walker"] video')!,
-        ).opacity,
-      }));
-      expect(state.canvas, "no canvas drew her").not.toBe("1");
-      expect(state.poster, "poster is up").toBe("1");
-      expect(state.video, "video is transparent").toBe("0");
-      const a = await walkerPixels(shipped.page);
-      const b = await walkerPixels(bare.page);
-      const c = await walkerPixels(noPoster.page);
-      expect(changed(a, b).count, "pixels the video adds").toBe(0);
-      expect(
-        changed(a, c).count,
-        "pixels the poster adds (the check can fail)",
-      ).toBeGreaterThan(500);
-      for (const { context } of [shipped, bare, noPoster])
-        await context.close();
+      expect(rows.some((r) => r.includes("lacks no-native-controls"))).toBe(
+        true,
+      );
+      // and where the engine draws a bar for a video that asks for one, the pixels differ
+      const clip = await page.evaluate((first) => {
+        const r = document
+          .querySelector(`[data-event="${first}"] video`)!
+          .getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.floor(r.x)),
+          y: Math.max(0, Math.floor(r.y)),
+          width: Math.floor(Math.min(r.width, innerWidth - Math.max(0, r.x))),
+          height: Math.floor(
+            Math.min(r.height, innerHeight - Math.max(0, r.y)),
+          ),
+        };
+      }, FIRST);
+      const shot = async () =>
+        sharp(await page.screenshot({ type: "png", clip }))
+          .removeAlpha()
+          .raw()
+          .toBuffer();
+      await page.evaluate((first) => {
+        document.querySelector<HTMLVideoElement>(
+          `[data-event="${first}"] video`,
+        )!.controls = false;
+      }, FIRST);
+      await page.waitForTimeout(300);
+      const without = await shot();
+      await page.evaluate((first) => {
+        document.querySelector<HTMLVideoElement>(
+          `[data-event="${first}"] video`,
+        )!.controls = true;
+      }, FIRST);
+      await page.waitForTimeout(600);
+      const withBar = await shot();
+      let differing = 0;
+      for (let i = 0; i < without.length; i += 3)
+        if (
+          Math.max(
+            Math.abs(without[i] - withBar[i]),
+            Math.abs(without[i + 1] - withBar[i + 1]),
+            Math.abs(without[i + 2] - withBar[i + 2]),
+          ) > 8
+        )
+          differing += 1;
+      expect(differing, "pixels the control bar adds").toBeGreaterThan(200);
+      await context.close();
     });
   });
 }
@@ -354,7 +322,7 @@ for (const view of VIEWS) {
     const on = await browser.newContext(viewOptions(baseURL, view));
     const page = await on.newPage();
     await page.goto("/");
-    await page.getByTestId("fashion-track").waitFor();
+    await page.locator("[data-events]").waitFor();
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(500);
     expect(

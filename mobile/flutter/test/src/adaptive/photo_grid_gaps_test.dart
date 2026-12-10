@@ -18,9 +18,13 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/models/data/models_repository_fake.dart';
+import 'package:apparule/src/features/models/presentation/models_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_screen.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/shop/data/shop_repository.dart';
+import 'package:apparule/src/features/shop/domain/shop.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/rendering.dart' show MatrixUtils, RenderSliverGrid;
@@ -30,6 +34,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/pump_app.dart';
 import 'adaptive_helpers.dart';
 
 /// Every picture grid is one standard (C86): tiles of the Figma `Reel Grid
@@ -382,8 +387,16 @@ Future<void> _bootDiscover(
 
 Future<void> _openDiscover(WidgetTester tester, Size size) async {
   await _bootDiscover(tester, size);
-  await tester.drag(find.byType(ReelGridTile).first, const Offset(0, -250));
-  await tester.pumpAndSettle();
+  // The rows above the grid can fill the first screen: scroll until two rows
+  // of tiles are built.
+  for (
+    var i = 0;
+    i < 12 && find.byType(ReelGridTile).evaluate().length < 9;
+    i++
+  ) {
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<void> _search(WidgetTester tester, Size size, String query) async {
@@ -404,6 +417,22 @@ List<ProfileTileData> _tabTiles(ProfileTab tab) => <ProfileTileData>[
       reposted: tab == ProfileTab.reposts,
     ),
 ];
+
+/// A connected store with [count] items.
+Shop _shopOf(int count) => Shop(
+  connected: true,
+  storeName: 'Atelier',
+  storefrontUrl: 'https://shop.example.com',
+  items: <ShopItem>[
+    for (var i = 0; i < count; i++)
+      ShopItem(
+        id: 's$i',
+        name: 'Item $i',
+        imageUrl: '',
+        url: 'https://shop.example.com/shop/$i',
+      ),
+  ],
+);
 
 /// Every account has [count] looks and as many saved looks.
 class _ManyPosts extends PostRepositoryFake {
@@ -445,6 +474,7 @@ Future<void> _bootAs(
   PostRepositoryFake? posts,
   ReelDraft? reelDraft,
   bool settle = true,
+  List<Override> extraOverrides = const <Override>[],
 }) async {
   useWindow(tester, size);
   await pumpBootedApp(
@@ -464,6 +494,7 @@ Future<void> _bootAs(
     ),
     overrides: <Override>[
       profileTilesProvider.overrideWith((ref, key) async => _tabTiles(key.tab)),
+      ...extraOverrides,
     ],
   );
   if (reelDraft != null) {
@@ -577,22 +608,33 @@ String _uncommented(String text) =>
 /// face in a row or chip.
 const Map<String, String> _notPictureTiles = <String, String>{
   'Avatar': "a person's round face in a row or chip",
+  'EventRowCard':
+      "an event's row card: the date, title and place beside a 56 px "
+      'thumbnail, laid in a card grid of Events and a Fashion Week, never a '
+      'picture tile',
+  'FashionWeekListCard':
+      "a fashion week's card: its cover over the name, dates and counts, "
+      'laid in a card grid of Fashion Weeks and Runways, never a picture '
+      'tile',
 };
 
 /// The one exemption from C86, by name: layouts of the Figma `Live Tile`
-/// card (282:1715; a fixed 260 high, its badge, viewer count, host chip and
-/// title over a scrim; the web LiveTile's twin). The Figma Runways screen
-/// (419:7653) stretches it to fill the row, 174.5 by 260 two across at 393,
-/// so its shape follows the width and it is a card row, never the picture
-/// grid. Each entry is `path layout` with its reason, and each must be found
-/// exactly once; a Live Tile layout anywhere else, or one that also draws a
+/// card (282:1715; its badge, viewer count, host chip and title over a
+/// scrim; the web LiveTile's twin). It is one 3:4 portrait shape at every
+/// width (R34), more or wider columns on a bigger screen, and it is a card
+/// row, never the picture grid. Each entry is `path layout` with its reason,
+/// and each must be found exactly once; a Live Tile layout anywhere else,
+/// or one that also draws a
 /// picture tile, fails.
 const Map<String, String> _liveTileLayouts = <String, String>{
   'lib/src/features/live_events/presentation/runways_screen.dart Wrap':
       'RunwayTiles: the Runways Live, Upcoming and Replays rows, Live Tiles '
-      'stretched across the row at a fixed 260 high (Figma 419:7653)',
+      'across the row in the one 3:4 shape',
   'lib/src/features/feed/presentation/explore_screen.dart Wrap':
-      'Discover search Live results: Live Tile cards, 170 by 260',
+      'Discover search Live results: Live Tile cards, 170 wide, 3:4',
+  'lib/src/features/live_events/presentation/live_viewer_screen.dart Wrap':
+      'Ended viewer pane: the Runways Live Tiles live now and upcoming, two '
+      'rows at the Runways tile size (LiveLayout)',
 };
 
 /// The marker [_Index.pictures] records for a Live Tile card.
@@ -612,12 +654,18 @@ const Map<String, String> _pictureRows = <String, String>{
   'lib/src/features/measurements/presentation/photo_check_screen.dart':
       'the photo check: the front and side captures as two Photo Thumb '
       'parts (photo, pose label and check result) to compare the poses',
-  'lib/src/features/feed/presentation/post_detail_screen.dart':
-      "post detail on wide windows: the post's media pane beside its "
-      'details and comments pane, a two-pane screen',
   'lib/src/features/orders/presentation/pad/orders_pad.dart':
       'the iPad Orders list across the region: order cards in columns, '
       "each with its look's thumbnail, a card list and not a grid",
+  'lib/src/features/measurements/presentation/capture_screen.dart':
+      'the measuring step: the front and side photos being measured, side '
+      'by side with their pose labels under the line, as the photo check',
+  'lib/src/features/body/presentation/your_body_screen.dart':
+      "the capture result's body pane with no 3D view yet: the front and "
+      'side photos the body is built from, side by side with their labels',
+  'lib/src/features/safety/presentation/under_review_screen.dart':
+      "the iPad Under Review page in portrait: the item's status beside what "
+      'happens next, two columns of one page and not picture cells',
 };
 
 /// What a picture is drawn with.
@@ -842,6 +890,36 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('profile public: the Shop tab of a connected store', (
+        tester,
+      ) async {
+        await _bootAs(
+          tester,
+          size,
+          _ProfileScreen.public.path,
+          persona: ViewerPersona.shopper,
+          extraOverrides: <Override>[
+            shopProvider.overrideWith((ref, username) async => _shopOf(12)),
+          ],
+        );
+        final on = find.byType(PublicProfileScreen);
+        final offered = tester
+            .widget<ProfileTabs>(find.byType(ProfileTabs).first)
+            .tabs;
+        expect(offered, contains(ProfileTab.shop), reason: 'Shop $name');
+        await _showTab(tester, ProfileTab.shop);
+        final grid = _expectStandardGrid(
+          _tiles(tester, on),
+          where: 'Profile Shop $name',
+        );
+        _expectPaintedPictureGrids(tester, where: 'Profile Shop $name');
+        expect(grid.columns, 3);
+        if (phone) {
+          expect(grid.width, closeTo(profileCell, _tolerance));
+        }
+        expect(tester.takeException(), isNull);
+      });
+
       for (final screen in _ProfileScreen.values) {
         testWidgets('profile ${screen.name}: every tab', (tester) async {
           await _bootAs(tester, size, screen.path, persona: screen.persona);
@@ -862,7 +940,12 @@ void main() {
               reason: '${screen.name} $name: the looks pane beside the header',
             );
           }
-          for (final tab in ProfileTab.values) {
+          // The tabs the profile offers: Shop only for a connected store.
+          final offered = tester
+              .widget<ProfileTabs>(find.byType(ProfileTabs).first)
+              .tabs;
+          expect(offered, isNot(contains(ProfileTab.shop)));
+          for (final tab in offered) {
             await _showTab(tester, tab);
             final grid = _expectStandardGrid(
               _tiles(tester, on),
@@ -1183,6 +1266,26 @@ void main() {
       }
       expect(offenders, isEmpty);
     });
+  });
+
+  group('the model grids', () {
+    for (final size in _windows) {
+      testWidgets('Models grid at ${_name(size)}', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpApp(
+          const ModelsScreen(),
+          reducedMotion: true,
+          modelsRepository: ModelsRepositoryFake(),
+        );
+        await tester.pumpAndSettle();
+        _expectPaintedPictureGrids(tester, where: 'Models ${_name(size)}');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   // Runs after every screen test above: each picture grid of lib must have

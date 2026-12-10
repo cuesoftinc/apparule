@@ -72,6 +72,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.HandleFunc("POST /api/v1/auth/proof/attest", sso.ProofAttest)
 		root.HandleFunc("POST /api/v1/auth/email/code", sso.EmailCodeRequest)
 		root.HandleFunc("POST /api/v1/auth/email/verify", sso.EmailCodeVerify)
+		root.HandleFunc("POST /api/v1/auth/phone/code", sso.PhoneCodeRequest)
+		root.HandleFunc("POST /api/v1/auth/phone/verify", sso.PhoneCodeVerify)
 		root.HandleFunc("GET /api/v1/auth/client-address", sso.ClientAddressCheck)
 		root.HandleFunc("GET /api/v1/auth/providers", sso.Providers)
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
@@ -79,12 +81,21 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// The carrier signs its tracking events; no user token.
+	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
+	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
+	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
 	// Cloud Scheduler signs an OIDC token; no user token.
 	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
 	// Cloud Scheduler's invoker and the other services' accounts; it answers
 	// once common has handled what is waiting (S-14).
 	if settle != nil {
 		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
+	}
+	// api/realtime asks who may see a typing frame; only its own account may.
+	if h.RealtimeGuard != nil {
+		root.Handle("POST /internal/realtime/audience", h.RealtimeGuard(http.HandlerFunc(h.RealtimeAudience)))
+		root.Handle("POST /internal/realtime/live-access", h.RealtimeGuard(http.HandlerFunc(h.RealtimeLiveAccess)))
 	}
 	root.Handle("/api/v1/", auth(api))
 
@@ -117,6 +128,8 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/instance-requests": h.RequestInstance,
 
 		// The vault (data-model.md §6.1) and asynchronous capture (§6.1).
+		"GET /api/v1/me/body":                            h.BodyModel,
+		"PUT /api/v1/me/body/look":                       h.SetBodyLook,
 		"GET /api/v1/me/sessions":                        h.Sessions,
 		"POST /api/v1/me/sessions":                       h.CreateSession,
 		"GET /api/v1/sessions/{id}":                      h.Session,
@@ -155,10 +168,37 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
 		"POST /api/v1/media/appeals":                h.AskForReview,
 
+		// Client book (R21) and measurement shares (R5).
+		"GET /api/v1/designer/clients":                   h.Clients,
+		"POST /api/v1/designer/clients":                  h.CreateClient,
+		"GET /api/v1/designer/clients/{id}":              h.Client,
+		"PATCH /api/v1/designer/clients/{id}":            h.UpdateClient,
+		"DELETE /api/v1/designer/clients/{id}":           h.DeleteClient,
+		"POST /api/v1/designer/clients/{id}/sessions":    h.CreateClientSession,
+		"POST /api/v1/designer/clients/{id}/share":       h.RequestClientShare,
+		"DELETE /api/v1/designer/clients/{id}/share":     h.StopClientShare,
+		"GET /api/v1/me/measurement-shares":              h.MyShares,
+		"POST /api/v1/me/measurement-shares":             h.ShareWith,
+		"POST /api/v1/me/measurement-shares/{id}/accept": h.AcceptShare,
+		"DELETE /api/v1/me/measurement-shares/{id}":      h.RevokeShare,
+
 		// Try On (docs/api.md §2.12).
 		"GET /api/v1/posts/{id}/try-on":        h.TryOn,
 		"PUT /api/v1/posts/{id}/try-on":        h.SetTryOnGarment,
 		"PUT /api/v1/posts/{id}/try-on/choice": h.SaveTryOnChoice,
+
+		// Post to 3D and Try On (docs/api.md §2.12).
+		"POST /api/v1/posts/{id}/try-on/fit":      h.FitTryOn,
+		"POST /api/v1/posts/{id}/try-on/render":   h.RenderTryOn,
+		"DELETE /api/v1/posts/{id}/try-on/render": h.DeleteTryOnRender,
+		"POST /api/v1/me/measure/portrait":        h.RenderPortrait,
+		"GET /api/v1/me/measure/portrait":         h.Portrait,
+		"DELETE /api/v1/me/measure/portrait":      h.DeletePortrait,
+		"GET /api/v1/me/try-on-consent":           h.TryOnConsent,
+		"PUT /api/v1/me/try-on-consent":           h.SetTryOnConsent,
+		"POST /api/v1/posts/{id}/garment-3d":      h.AttachGarment3D,
+		"POST /api/v1/designer/garment-sketches":  h.CreateGarmentSketch,
+		"GET /api/v1/designer/garment-sketches":   h.GarmentSketches,
 
 		// Reference data (docs/api.md §2.12).
 		"GET /api/v1/countries": h.Countries,
@@ -185,6 +225,15 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/quote":               h.Quote,
 		"POST /api/v1/requests/{id}/decline":             h.Decline,
 		"POST /api/v1/requests/{id}/status":              h.SetStatus,
+		"PUT /api/v1/requests/{id}/delivery":             h.UpdateDelivery,
+		"POST /api/v1/requests/{id}/shipping/quotes":     h.ShippingQuotes,
+		"POST /api/v1/requests/{id}/shipping/select":     h.SelectShipping,
+		"PUT /api/v1/requests/{id}/shipping/parcel":      h.SetShippingParcel,
+		"PUT /api/v1/requests/{id}/shipping/customs":     h.SetShippingCustoms,
+		"GET /api/v1/shipping/garments":                  h.ShippingGarments,
+		"GET /api/v1/staff/shipping-variance":            h.ShippingVariance,
+		"GET /api/v1/me/ship-from":                       h.ShipFrom,
+		"PUT /api/v1/me/ship-from":                       h.SetShipFrom,
 		"POST /api/v1/requests/{id}/pay":                 h.Pay,
 		"POST /api/v1/requests/{id}/verify-payment":      h.VerifyPayment,
 		"POST /api/v1/requests/{id}/confirm-delivery":    h.ConfirmDelivery,
@@ -193,13 +242,26 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/requests/{id}/messages":            h.AddMessage,
 		"POST /api/v1/requests/{id}/attachments/tickets": h.StartAttachment,
 
+		// Reviews (R48).
+		"POST /api/v1/requests/{id}/review":                h.CreateReview,
+		"POST /api/v1/requests/{id}/review-photos/tickets": h.StartReviewPhoto,
+		"POST /api/v1/reviews/{id}/reply":                  h.ReplyToReview,
+		"GET /api/v1/profiles/{username}/reviews":          h.DesignerReviews,
+		"GET /api/v1/posts/{id}/reviews":                   h.PostReviews,
+
 		// Designer.
-		"POST /api/v1/designer-profile":                h.EnableDesigner,
-		"GET /api/v1/designer/earnings":                h.Earnings,
-		"GET /api/v1/designer/payout-account":          h.PayoutAccount,
-		"POST /api/v1/designer/payout-account":         h.SubmitPayoutAccount,
-		"POST /api/v1/designer/payout-account/resolve": h.SubmitPayoutAccount,
-		"GET /api/v1/designer/banks":                   h.PayoutBanks,
+		"POST /api/v1/designer-profile":                          h.EnableDesigner,
+		"GET /api/v1/designer/earnings":                          h.Earnings,
+		"GET /api/v1/designer/payout-account":                    h.PayoutAccount,
+		"POST /api/v1/designer/payout-account":                   h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/resolve":           h.SubmitPayoutAccount,
+		"POST /api/v1/designer/payout-account/connect":           h.StartConnectOnboarding,
+		"POST /api/v1/designer/payout-account/connect/dashboard": h.ConnectDashboard,
+		"GET /api/v1/designer/banks":                             h.PayoutBanks,
+		"GET /api/v1/designer/cueprise-store":                    h.MyCuepriseStore,
+		"PUT /api/v1/designer/cueprise-store":                    h.ConnectCuepriseStore,
+		"DELETE /api/v1/designer/cueprise-store":                 h.DisconnectCuepriseStore,
+		"GET /api/v1/profiles/{username}/shop":                   h.Shop,
 
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,
@@ -208,37 +270,40 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
 		// (middleware.Authenticate lets those reads through).
-		"GET /api/v1/live":                       h.LiveList,
-		"POST /api/v1/live":                      h.CreateLive,
-		"POST /api/v1/live/{id}/ingest":          h.LiveIngest,
-		"POST /api/v1/live/{id}/start":           h.StartLive,
-		"POST /api/v1/live/{id}/end":             h.EndLive,
-		"GET /api/v1/live/{id}":                  h.Live,
-		"GET /api/v1/live/{id}/summary":          h.LiveSummary,
-		"POST /api/v1/live/{id}/join":            h.JoinLive,
-		"GET /api/v1/live/{id}/comments":         h.LiveComments,
-		"POST /api/v1/live/{id}/comments":        h.PostLiveComment,
-		"POST /api/v1/live/{id}/pin":             h.PinLiveComment,
-		"POST /api/v1/live/{id}/reactions":       h.LiveReact,
-		"POST /api/v1/live/{id}/slow-mode":       h.LiveSlowMode,
-		"POST /api/v1/live/{id}/replay":          h.PublishReplay,
-		"POST /api/v1/moderation/live/{id}/cut":  h.CutLive,
-		"GET /api/v1/events":                     h.Events,
-		"POST /api/v1/events":                    h.CreateEvent,
-		"GET /api/v1/events/{id}":                h.Event, // also {id}.ics
-		"PATCH /api/v1/events/{id}":              h.UpdateEvent,
-		"DELETE /api/v1/events/{id}":             h.DeleteEvent,
-		"POST /api/v1/events/{id}/rsvp":          h.SetRsvp,
-		"DELETE /api/v1/events/{id}/rsvp":        h.ClearRsvp,
-		"GET /api/v1/events/{id}/attendees":      h.Attendees,
-		"GET /api/v1/fashion-weeks":              h.FashionWeeks,
-		"GET /api/v1/fashion-weeks/{slug}":       h.FashionWeek,
-		"POST /api/v1/staff/fashion-weeks":       h.CreateFashionWeek,
-		"PATCH /api/v1/staff/fashion-weeks/{id}": h.UpdateFashionWeek,
+		"GET /api/v1/live":                                        h.LiveList,
+		"POST /api/v1/live":                                       h.CreateLive,
+		"POST /api/v1/live/{id}/ingest":                           h.LiveIngest,
+		"POST /api/v1/live/{id}/start":                            h.StartLive,
+		"POST /api/v1/live/{id}/end":                              h.EndLive,
+		"GET /api/v1/live/{id}":                                   h.Live,
+		"GET /api/v1/live/{id}/summary":                           h.LiveSummary,
+		"POST /api/v1/live/{id}/join":                             h.JoinLive,
+		"GET /api/v1/live/{id}/comments":                          h.LiveComments,
+		"POST /api/v1/live/{id}/comments":                         h.PostLiveComment,
+		"POST /api/v1/live/{id}/pin":                              h.PinLiveComment,
+		"POST /api/v1/live/{id}/reactions":                        h.LiveReact,
+		"POST /api/v1/live/{id}/slow-mode":                        h.LiveSlowMode,
+		"POST /api/v1/live/{id}/replay":                           h.PublishReplay,
+		"POST /api/v1/moderation/live/{id}/cut":                   h.CutLive,
+		"GET /api/v1/events":                                      h.Events,
+		"POST /api/v1/events":                                     h.CreateEvent,
+		"GET /api/v1/events/{id}":                                 h.Event, // also {id}.ics
+		"PATCH /api/v1/events/{id}":                               h.UpdateEvent,
+		"DELETE /api/v1/events/{id}":                              h.DeleteEvent,
+		"POST /api/v1/events/{id}/rsvp":                           h.SetRsvp,
+		"DELETE /api/v1/events/{id}/rsvp":                         h.ClearRsvp,
+		"GET /api/v1/events/{id}/attendees":                       h.Attendees,
+		"GET /api/v1/fashion-weeks":                               h.FashionWeeks,
+		"GET /api/v1/fashion-weeks/{slug}":                        h.FashionWeek,
+		"POST /api/v1/staff/fashion-weeks":                        h.CreateFashionWeek,
+		"PATCH /api/v1/staff/fashion-weeks/{id}":                  h.UpdateFashionWeek,
+		"PUT /api/v1/staff/fashion-weeks/{id}/pictures/{kind}":    h.SetFashionWeekPicture,
+		"DELETE /api/v1/staff/fashion-weeks/{id}/pictures/{kind}": h.ClearFashionWeekPicture,
 		// Ads (flows/ads.md, api.md §2.10).
 		"GET /api/v1/ads/rate-card":                          h.AdRateCard,
 		"POST /api/v1/ads/estimate":                          h.AdEstimate,
@@ -267,6 +332,9 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/moderation/ads/{creative_id}/decision": h.DecideAd,
 	}
 	maps.Copy(routes, messagingRoutes(h))
+	maps.Copy(routes, liveScaleRoutes(h))
 	maps.Copy(routes, glueRoutes(h))
+	maps.Copy(routes, organiserRoutes(h))
+	maps.Copy(routes, pressBuyerRoutes(h))
 	return routes
 }

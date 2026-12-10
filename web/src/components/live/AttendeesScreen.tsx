@@ -16,13 +16,17 @@ import { formatCount } from "@/lib/format";
 import type { Attendee, RsvpState } from "@/models/entities/live";
 import { LiveColumn } from "./live-parts";
 import { copyText } from "@/lib/copy-text";
+import { SearchClearButton } from "@/components/ui/SearchClearButton";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 type Role = "all" | "designers" | "shoppers";
 
 const ROLES: { key: Role; label: string }[] = [
-  { key: "all", label: "Everyone" },
-  { key: "designers", label: "Designers" },
-  { key: "shoppers", label: "Shoppers" },
+  { key: "all", label: N_("Everyone") },
+  { key: "designers", label: N_("Designers") },
+  { key: "shoppers", label: N_("Shoppers") },
 ];
 
 function Skeletons() {
@@ -48,8 +52,9 @@ function Row({
   attendee: Attendee;
   onFollow: (username: string) => void;
 }) {
+  const t = useT();
   const { account } = attendee;
-  const role = account.is_designer ? "Designer" : "Shopper";
+  const role = account.is_designer ? tNow("Designer") : tNow("Shopper");
   return (
     <li data-testid="attendee-row" className="flex items-center gap-3 py-2.5">
       <Avatar size={44} name={account.display_name} src={account.avatar_url} />
@@ -64,11 +69,13 @@ function Row({
       {account.is_designer && !attendee.followed ? (
         <button
           type="button"
-          aria-label={`Follow ${account.display_name}`}
+          aria-label={t("Follow {displayName}", {
+            displayName: account.display_name,
+          })}
           onClick={() => onFollow(account.username)}
           className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
-          Follow
+          {t("Follow")}
         </button>
       ) : null}
     </li>
@@ -76,6 +83,7 @@ function Row({
 }
 
 export function AttendeesScreen({ id }: { id: string }) {
+  const t = useT();
   const [tab, setTab] = useState<RsvpState>("going");
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role>("all");
@@ -102,9 +110,9 @@ export function AttendeesScreen({ id }: { id: string }) {
     const url = `${window.location.origin}${ev?.share_url ?? `/e/${id}`}`;
     try {
       await copyText(url);
-      showToast({ kind: "success", message: "Link copied" });
+      showToast({ kind: "success", message: N_("Link copied") });
     } catch {
-      showToast({ kind: "error", message: "Couldn't copy the link" });
+      showToast({ kind: "error", message: N_("Couldn't copy the link") });
     }
   };
 
@@ -113,9 +121,9 @@ export function AttendeesScreen({ id }: { id: string }) {
   return (
     <LiveColumn testId="attendees" state={empty ? "empty" : state.status}>
       <AdsHeader
-        title="Attendees"
+        title={t("Attendees")}
         backHref={`/dashboard/events/${id}`}
-        backLabel="Back to the event"
+        backLabel={t("Back to the event")}
       />
       {state.status === "denied" ? (
         <AdsStateMessage
@@ -123,39 +131,59 @@ export function AttendeesScreen({ id }: { id: string }) {
           kind="denied"
           icon={Lock}
           className="my-auto"
-          title="This event isn't available"
-          body="Only the host reads the guest list."
-          actionLabel="Browse Events"
+          title={t("This event isn't available")}
+          body={t("Only the host reads the guest list.")}
+          actionLabel={t("Browse Events")}
           actionHref="/dashboard/events"
         />
       ) : (
         <>
-          <div role="group" aria-label="Guest list" className="mt-1 flex gap-2">
+          <div
+            role="group"
+            aria-label={t("Guest list")}
+            className="mt-1 flex gap-2"
+          >
             <ChoiceChip
-              label={`Going${ev ? ` ${formatCount(ev.going_count)}` : ""}`}
+              label={
+                ev
+                  ? t("Going {count}", { count: formatCount(ev.going_count) })
+                  : t("Going")
+              }
               selected={tab === "going"}
               onClick={() => setTab("going")}
             />
             <ChoiceChip
-              label={`Interested${ev ? ` ${formatCount(ev.interested_count)}` : ""}`}
+              label={
+                ev
+                  ? t("Interested {count}", {
+                      count: formatCount(ev.interested_count),
+                    })
+                  : t("Interested")
+              }
               selected={tab === "interested"}
               onClick={() => setTab("interested")}
             />
           </div>
           {state.status === "ready" && !empty ? (
-            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised pl-3 pr-1">
+            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
               <input
-                type="search"
-                aria-label="Search attendees"
-                placeholder="Search attendees"
+                type="text"
+                role="searchbox"
+                aria-label={t("Search attendees")}
+                placeholder={t("Search attendees")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-full min-w-0 flex-1 bg-transparent text-body-lg text-text outline-none placeholder:text-text-2"
               />
+              {query.length > 0 ? (
+                <SearchClearButton size={18} onClear={() => setQuery("")} />
+              ) : null}
               <button
                 type="button"
-                aria-label="Filter attendees"
+                aria-label={t("Filter attendees")}
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((v) => !v)}
                 className={clsx(
@@ -168,7 +196,11 @@ export function AttendeesScreen({ id }: { id: string }) {
             </div>
           ) : null}
           {filtersOpen && state.status === "ready" && !empty ? (
-            <div role="group" aria-label="Show" className="mt-3 flex gap-2">
+            <div
+              role="group"
+              aria-label={t("Show")}
+              className="mt-3 flex gap-2"
+            >
               {ROLES.map((r) => (
                 <ChoiceChip
                   key={r.key}
@@ -185,9 +217,9 @@ export function AttendeesScreen({ id }: { id: string }) {
               bodyClassName="max-w-[280px]"
               kind={state.offline ? "offline" : "error"}
               className="my-auto"
-              title="Couldn't load attendees"
-              body="Check your connection and try again."
-              actionLabel="Try Again"
+              title={t("Couldn't load attendees")}
+              body={t("Check your connection and try again.")}
+              actionLabel={t("Try Again")}
               onAction={list.reload}
             />
           ) : null}
@@ -199,21 +231,21 @@ export function AttendeesScreen({ id }: { id: string }) {
               className="my-auto"
               title={
                 tab === "going"
-                  ? "No one has said Going yet"
-                  : "No one is interested yet"
+                  ? t("No one has said Going yet")
+                  : t("No one is interested yet")
               }
-              body="Share the event so people can RSVP."
-              actionLabel="Share Event"
+              body={t("Share the event so people can RSVP.")}
+              actionLabel={t("Share Event")}
               onAction={() => void share()}
             />
           ) : null}
           {state.status === "ready" && !empty ? (
             rows.length === 0 ? (
               <p className="px-2 py-16 text-center text-body text-text-2">
-                No attendees match
+                {t("No attendees match")}
               </p>
             ) : (
-              <ul className="mt-4" aria-label="Attendees">
+              <ul className="mt-4" aria-label={t("Attendees")}>
                 {rows.map((a) => (
                   <Row
                     key={a.account.id}

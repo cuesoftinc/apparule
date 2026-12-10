@@ -11,7 +11,8 @@ import {
 } from "./landing-content";
 import { GLYPHS } from "./landing-glyphs";
 import { TYPE } from "./landing-type";
-import { DesignerCard, FeedPost, LandingIcon, LookCard } from "./parts";
+import { DesignerCard, FeedPost, LookCard } from "./cards";
+import { LandingIcon } from "./parts";
 
 // The landing cards are hand drawn from the in-app redesigns: these tests pin
 // the small details (icons, ring, type roles, truncation) to the Figma masters.
@@ -95,7 +96,7 @@ describe("landing cards: type roles", () => {
     expect(TYPE.money).toContain("font-medium");
     expect(TYPE.bodyStrong).toContain(body);
     expect(TYPE.bodyStrong).toContain("font-semibold");
-    expect(TYPE.caption).toContain(body);
+    expect(TYPE.cardCaption).toContain(body);
     expect(TYPE.label).toContain(body);
     expect(TYPE.label).toContain("font-semibold");
   });
@@ -171,7 +172,7 @@ describe("landing cards: accessible names and truncation", () => {
     expect(container.textContent).toContain("Abuja · Ankara and aso oke");
   });
 
-  it("the designer card carries the 44 px Follow target around the 32 px chip", () => {
+  it("the designer card's Follow is the 32 px display chip, with no tap target around it", () => {
     const { container } = render(
       <DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />,
     );
@@ -179,6 +180,48 @@ describe("landing cards: accessible names and truncation", () => {
       .filter((s) => s.textContent === "Follow")
       .at(-1)!;
     expect(chip.className).toContain("h-8");
-    expect(chip.parentElement!.className).toContain("h-11");
+    expect(chip.parentElement!.className).not.toContain("h-11");
+  });
+
+  it("look and designer cards share one text block: title, caption, then the pair", () => {
+    const blocks = [
+      render(<LookCard look={LOOKS.kaftan} sizes={SIZES} />).container,
+      render(<DesignerCard designer={MARKET_DESIGNER} sizes={SIZES} />)
+        .container,
+    ].map((c) => c.querySelector("[data-fit]")!);
+    for (const block of blocks) {
+      const kids = [...block.children];
+      expect(kids.map((k) => k.tagName)).toEqual(["H3", "P", "DIV"]);
+      // the caption's two parts can each take a line on a narrow card
+      expect(kids[1].querySelectorAll("span")).toHaveLength(3);
+      expect(kids[2].children).toHaveLength(2);
+    }
+    expect(blocks[0].className).toBe(blocks[1].className);
+  });
+});
+
+// A section header takes the page's own lead measure (900 px, LEAD_MEASURE):
+// no section wraps it in a narrower box, which leaves a short title and lead
+// beside half a row of empty space (the Developers and Self-Host headers did).
+describe("section headers", () => {
+  it("are never wrapped in a fixed-width box", () => {
+    const files = [
+      "ForDesigners.tsx",
+      "GetTheApp.tsx",
+      "HowItWorks.tsx",
+      "Marketplace.tsx",
+      "ScrollScenes.tsx",
+      "Trust.tsx",
+      "open-source/CommunitySection.tsx",
+      "open-source/DevelopersSection.tsx",
+      "open-source/FaqSection.tsx",
+      "open-source/SelfHostSection.tsx",
+    ];
+    const capped = files.filter((file) =>
+      /className="[^"]*max-w-\[\d+px\][^"]*"[^<>]*>\s*<SectionHeader/.test(
+        readFileSync(join(__dirname, file), "utf8"),
+      ),
+    );
+    expect(capped).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import type { AccountRef } from "./reel";
 // POST / POST_MEDIA / COMMENT entities — data-model.md §5, §6.5.
 
 export interface PostMedia {
@@ -41,6 +42,8 @@ export interface Post {
   share_count?: number;
   /** The post fits the viewer's latest measurements (Fits You badge). */
   fits_you?: boolean;
+  /** The post's 3D garment is ready: Try On shows (R10, R16). */
+  try_on_ready?: boolean;
   /** Following tab: reposted by a followed account (api.md §2.3, C43). */
   reposted_by?: {
     account: { username: string; display_name: string };
@@ -48,6 +51,14 @@ export interface Post {
   };
   /** Ad serve (D77): sponsored cards carry no repost control. */
   sponsored?: Sponsored;
+  /** Models tagged in the look; absent when none. */
+  model_tags?: {
+    id: string;
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+    is_designer?: boolean;
+  }[];
   /** Viewer state (optimistic toggles, MI-18). */
   liked: boolean;
   saved: boolean;
@@ -58,7 +69,7 @@ export interface Post {
 export interface Sponsored {
   serve_id: string;
   label: "Sponsored";
-  advertiser: string;
+  advertiser: AccountRef;
   cta: string;
   expires_at: string;
 }

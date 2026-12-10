@@ -16,6 +16,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { rememberReturnPath, safeReturnPath } from "@/lib/return-path";
 import { AppleMark } from "@/components/icons/AppleMark";
 import { Spinner } from "@/components/ui/Spinner";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface AppleAuthButtonProps {
   disabled?: boolean;
@@ -29,6 +30,7 @@ export function AppleAuthButton({
   redirectTo = "/dashboard",
   className,
 }: AppleAuthButtonProps) {
+  const t = useT();
   const router = useRouter();
   const { signInWithApple } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -73,7 +75,7 @@ export function AppleAuthButton({
         {loading ? (
           <Spinner size={20} kind="neutral" className="[--ap-text-2:black]" />
         ) : (
-          <span>Continue with Apple</span>
+          <span>{t("Continue with Apple")}</span>
         )}
       </button>
       {notice ? (

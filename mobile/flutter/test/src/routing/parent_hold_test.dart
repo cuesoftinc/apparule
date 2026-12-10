@@ -6,7 +6,6 @@ import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
-import 'package:apparule/src/features/auth/presentation/first_action_screen.dart';
 import 'package:apparule/src/features/auth/presentation/parent_consent_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -55,7 +54,7 @@ void main() {
     await answerAsTeen(tester);
 
     expect(find.byType(ParentConsentScreen), findsOneWidget);
-    expect(find.byType(FirstActionScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsNothing);
     expect(find.text('Log Out'), findsOneWidget);
     expect(find.text('Delete Account'), findsOneWidget);
     expect(find.text('Contact Support'), findsOneWidget);

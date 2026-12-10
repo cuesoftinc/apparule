@@ -11,7 +11,7 @@
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | App id       | `io.cuesoft.apparule` on both platforms (the `prod` flavor)                                                                     |
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
-| Backend      | `API_URL` in `env/prod.json`, `https://apparule.cuesoft.io` until the commercial site exists                                    |
+| Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                    |
 | Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
 | Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it |
 

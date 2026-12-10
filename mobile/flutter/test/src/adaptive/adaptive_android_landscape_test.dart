@@ -138,21 +138,23 @@ void main() {
           }
         });
 
-        testWidgets('the content frame meets only the cutout it reaches', (
+        testWidgets('a frame with no rail meets the cutouts it reaches', (
           tester,
         ) async {
+          // A held account's page (no rail) spans the window, so it keeps
+          // both side cutouts and the bars (C84: no centred column).
           await _frame(
             tester,
             size.size,
-            '/',
+            '/parent-approval',
             left: cutout.left,
             right: cutout.right,
           );
           final padding = MediaQuery.paddingOf(
             tester.element(find.byKey(_content)),
           );
-          expect(padding.left, 0);
-          expect(padding.right, 0);
+          expect(padding.left, cutout.left);
+          expect(padding.right, cutout.right);
           expect(padding.top, 24);
           expect(padding.bottom, 48);
         });

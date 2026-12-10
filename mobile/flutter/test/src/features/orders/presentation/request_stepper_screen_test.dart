@@ -117,7 +117,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('scan · 17 measurements'), findsOneWidget);
+    expect(find.textContaining('scan · 18 measurements'), findsOneWidget);
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 
     // Submit — the snapshot freezes into a requested order.
@@ -188,7 +188,7 @@ void main() {
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
     // Order: notes · budget · recipient · line1 · city · state ·
-    // country · phone.
+    // country · postal code (optional, never gates) · phone.
     await tester.enterText(fields.at(2), 'Temitope Adeyemi');
     await tester.enterText(fields.at(3), '14 Adeola Odeku St');
     await tester.enterText(fields.at(4), 'Lagos');
@@ -198,7 +198,7 @@ void main() {
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // The sixth lands — the gate opens.
-    await tester.enterText(fields.at(7), '+2348012345678');
+    await tester.enterText(fields.at(8), '+2348012345678');
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isTrue);
   });
@@ -290,11 +290,12 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Snapshot · 17 values'), findsOneWidget);
+    // The newest scan's 18 values, hip included (C24).
+    expect(find.text('Snapshot · 18 values'), findsOneWidget);
     expect(find.text('16.7 in'), findsNothing);
 
     // Canonical 42.5/96.5 cm — inches display by default (A-9).
-    await tester.tap(find.text('Snapshot · 17 values'));
+    await tester.tap(find.text('Snapshot · 18 values'));
     await tester.pumpAndSettle();
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('16.7 in'), findsOneWidget);

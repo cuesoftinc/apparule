@@ -37,7 +37,9 @@ class RsvpControl extends StatelessWidget {
         selected: on,
         builder: (context, state) => ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          // As wide as the pill: a wrap's bounded width must not stretch it.
           child: Center(
+            widthFactor: 1,
             child: AnimatedContainer(
               duration: duration,
               height: 32,
@@ -56,10 +58,16 @@ class RsvpControl extends StatelessWidget {
                     Icon(AppIcons.check, size: 14, color: colors.textOnAccent),
                     const SizedBox(width: 4),
                   ],
-                  Text(
-                    label,
-                    style: context.appType.label.copyWith(
-                      color: on ? colors.textOnAccent : colors.textPrimary,
+                  // Large text in a narrow pane: the label ends in an
+                  // ellipsis inside the pill, never past it.
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.appType.label.copyWith(
+                        color: on ? colors.textOnAccent : colors.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -70,11 +78,13 @@ class RsvpControl extends StatelessWidget {
       );
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // The second pill moves under the first when large text leaves no
+    // room for both on one line.
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
       children: <Widget>[
         pill(Rsvp.interested, interestedLabel),
-        const SizedBox(width: 4),
         pill(Rsvp.going, goingLabel),
       ],
     );

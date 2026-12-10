@@ -68,9 +68,9 @@ class UploadSlot extends StatelessWidget {
             ),
           ),
           if (image != null && onRemove != null)
-            Positioned(
+            PositionedDirectional(
               top: 0,
-              right: 0,
+              end: 0,
               child: AppTapArea(
                 onPressed: onRemove,
                 radius: BorderRadius.circular(context.appRadii.full),

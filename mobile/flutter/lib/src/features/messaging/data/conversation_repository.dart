@@ -15,7 +15,23 @@ abstract class ConversationRepository {
 
   /// Sends optimistically: the returned message is Sending, and moves to
   /// Sent (or Failed on a forced error).
-  Future<Message> send(String conversationId, String text);
+  ///
+  /// [replyToId] quotes that message of the same chat.
+  Future<Message> send(String conversationId, String text, {String? replyToId});
+
+  /// Sends the photos at [paths] (device files or bundled samples) as one
+  /// message with an optional caption; throws when an upload or the send
+  /// fails, and a refused photo throws its refusal.
+  Future<Message> sendPhotos(
+    String conversationId,
+    List<String> paths, {
+    String? text,
+    String? replyToId,
+  });
+
+  /// Sends the look [postId] as a card in the chat [conversationId] (C80);
+  /// throws when the send fails.
+  Future<Message> sendPost(String conversationId, String postId);
 
   /// Retries a Failed message.
   Future<Message> retry(String conversationId, String messageId);

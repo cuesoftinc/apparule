@@ -1,14 +1,21 @@
 "use client";
 
 // Figma file A, Web pages 07 "Measurement History": one radio row per
-// session (date, method, count, two headline values in cm, an Active pill),
-// Delete This Session under the list, and a skeleton while the list loads.
+// session (date, method, count, two headline values in the page's unit), an
+// Active pill on the one session the vault uses (the newest), Delete This
+// Session under the list, and a skeleton while the list loads.
 import clsx from "clsx";
 import { Play, Trash2 } from "lucide-react";
+import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
+import { valueText } from "./vault-data";
 import { VaultDialog } from "./VaultDialog";
+import { useT } from "@/i18n/I18nProvider";
 
-function sessionSummary(session: MeasurementSession): string {
+export function sessionSummary(
+  session: MeasurementSession,
+  system: UnitSystem,
+): string {
   const value = (name: string) =>
     session.measurements.find((m) => m.name === name)?.value_cm;
   const bust = value("bust") ?? value("chest");
@@ -17,8 +24,9 @@ function sessionSummary(session: MeasurementSession): string {
     `${session.measurements.length} measurements`,
   ];
   const shoulder = value("shoulder");
-  if (shoulder !== undefined) parts.push(`shoulder ${shoulder.toFixed(1)}`);
-  if (bust !== undefined) parts.push(`bust ${bust.toFixed(1)}`);
+  if (shoulder !== undefined)
+    parts.push(`shoulder ${valueText(shoulder, system)}`);
+  if (bust !== undefined) parts.push(`bust ${valueText(bust, system)}`);
   return parts.join(" · ");
 }
 
@@ -27,6 +35,10 @@ export interface HistoryDialogProps {
   onOpenChange: (open: boolean) => void;
   sessions: MeasurementSession[];
   loading: boolean;
+  /** The unit the page shows. */
+  system: UnitSystem;
+  /** The session the vault uses (the newest complete one). */
+  activeId: string | null;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDelete: (session: MeasurementSession) => void;
@@ -41,17 +53,20 @@ export function HistoryDialog({
   onOpenChange,
   sessions,
   loading,
+  system,
+  activeId,
   selectedId,
   onSelect,
   onDelete,
   onExport,
 }: HistoryDialogProps) {
+  const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   return (
     <VaultDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Measurement History"
+      title={t("Measurement History")}
       testId="history-dialog"
     >
       {loading ? (
@@ -71,12 +86,14 @@ export function HistoryDialog({
           ))}
         </ul>
       ) : sessions.length === 0 ? (
-        <p className="px-6 py-8 text-body text-text-2">No sessions yet.</p>
+        <p className="px-6 py-8 text-body text-text-2">
+          {t("No sessions yet.")}
+        </p>
       ) : (
         <div className="flex flex-col px-4 pb-3 pt-2">
           <ul
             role="radiogroup"
-            aria-label="Measurement sessions"
+            aria-label={t("Measurement sessions")}
             className="flex flex-col"
             data-testid="history-list"
           >
@@ -90,7 +107,7 @@ export function HistoryDialog({
                     aria-checked={checked}
                     onClick={() => onSelect(session.id)}
                     className={clsx(
-                      "flex w-full cursor-pointer items-center gap-4 px-2 py-4 text-left transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      "flex w-full cursor-pointer items-center gap-4 px-2 py-4 text-start transition-colors duration-120 ease-standard motion-reduce:transition-none",
                       checked
                         ? "bg-accent-start/10"
                         : "hover:bg-border/30 active:bg-border/50",
@@ -111,14 +128,20 @@ export function HistoryDialog({
                       <span className="text-body font-semibold text-text">
                         {formatSessionDate(session.created_at)}
                       </span>
-                      <span className="truncate text-caption text-text-2">
-                        {sessionSummary(session)}
+                      <span className="line-clamp-2 text-caption text-text-2">
+                        {sessionSummary(session, system)}
                       </span>
                     </span>
-                    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text">
-                      <Play size={12} aria-hidden fill="currentColor" />
-                      Active
-                    </span>
+                    {session.id === activeId ? (
+                      <span
+                        data-testid="history-active"
+                        className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill bg-fits-tint px-3 text-caption font-semibold text-success-text"
+                      >
+                        <Play size={12} aria-hidden fill="currentColor" />
+
+                        {t("Active")}
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -133,7 +156,8 @@ export function HistoryDialog({
                 className={clsx(LINK_ROW, "text-error")}
               >
                 <Trash2 size={20} aria-hidden />
-                Delete This Session
+
+                {t("Delete This Session")}
               </button>
               <span className="grow" />
               <button
@@ -141,14 +165,14 @@ export function HistoryDialog({
                 onClick={() => onExport(selected, "csv")}
                 className={clsx(LINK_ROW, "text-link")}
               >
-                Export CSV
+                {t("Export CSV")}
               </button>
               <button
                 type="button"
                 onClick={() => onExport(selected, "pdf")}
                 className={clsx(LINK_ROW, "text-link")}
               >
-                Export PDF
+                {t("Export PDF")}
               </button>
             </div>
           ) : null}

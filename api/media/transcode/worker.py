@@ -13,6 +13,7 @@ from kafka import topics
 from kafka.producer import Producer
 from storage import ObjectStore
 from transcode.ffmpeg import FAILED, Ladder, TranscodeError, make_ladder
+from transcode.gcp import GcpTranscoder
 
 log = logging.getLogger("media")
 
@@ -23,11 +24,12 @@ MakeLadder = Callable[[Settings, bytes, str], Awaitable[Ladder]]
 
 
 class Worker:
-    def __init__(self, settings: Settings, store: ObjectStore, producer: Producer, make: MakeLadder = make_ladder):
+    def __init__(self, settings: Settings, store: ObjectStore, producer: Producer, make: MakeLadder = make_ladder, gcp: GcpTranscoder | None = None):
         self._settings = settings
         self._store = store
         self._producer = producer
         self._make = make
+        self._gcp = gcp
         self._prefix = settings.storage_prefix.rstrip("/")
 
     def output_prefix(self, msg: dict) -> str:
@@ -64,6 +66,13 @@ class Worker:
             await self._fail(msg, FAILED, request_id)
             return
         clip = await self._store.get(msg["source"]["object"]["key"])
+        if self._gcp is not None:
+            try:
+                await self._gcp.submit(msg, request_id, clip, await self._cover(msg, self.output_prefix(msg)))
+            except TranscodeError as exc:
+                log.warning("transcode failed", extra={"step": "transcode", "job_id": job, "code": exc.code, "detail": str(exc)})
+                await self._fail(msg, exc.code, request_id)
+            return
         try:
             ladder = await self._make(self._settings, clip, msg["purpose"])
         except TranscodeError as exc:

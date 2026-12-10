@@ -84,22 +84,22 @@ class TrimBar extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Positioned(
-                      left: 0,
+                    PositionedDirectional(
+                      start: 0,
                       width: left,
                       top: 0,
                       bottom: 0,
                       child: ColoredBox(color: colors.overlayScrim),
                     ),
-                    Positioned(
-                      left: right,
-                      right: 0,
+                    PositionedDirectional(
+                      start: right,
+                      end: 0,
                       top: 0,
                       bottom: 0,
                       child: ColoredBox(color: colors.overlayScrim),
                     ),
-                    Positioned(
-                      left: left,
+                    PositionedDirectional(
+                      start: left,
                       width: right - left,
                       top: 0,
                       bottom: 0,
@@ -193,8 +193,8 @@ class _Handle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: 0,
       bottom: 0,
       width: TrimBar._handle,
@@ -207,7 +207,9 @@ class _Handle extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onHorizontalDragUpdate: (d) => onDrag(d.delta.dx),
             child: Align(
-              alignment: leading ? Alignment.centerLeft : Alignment.centerRight,
+              alignment: leading
+                  ? AlignmentDirectional.centerStart
+                  : AlignmentDirectional.centerEnd,
               child: Container(
                 width: 8,
                 decoration: BoxDecoration(

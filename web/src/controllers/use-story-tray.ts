@@ -3,7 +3,7 @@
 // Story tray controller (D-0 FD1): the ring row above the feed. Loading,
 // error and empty are separate so the view mirrors each Figma state.
 import { useCallback, useEffect, useState } from "react";
-import type { StoryTrayItem } from "@/models";
+import { adKey, type StoryTrayItem } from "@/models";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 import { onPosted } from "./creator-events";
 import { useOnBlockChange } from "./block-events";
@@ -52,14 +52,24 @@ export function useStoryTray() {
   useOnBlockChange(() => void load());
 
   /** The viewer finished (or opened) an account's stories: its ring turns grey. */
-  const markAccountSeen = useCallback((username: string) => {
+  const markAccountSeen = useCallback((key: string) => {
     setState((s) => ({
       ...s,
       items: s.items.map((i) =>
-        i.account.username === username ? { ...i, unseen: false } : i,
+        (i.sponsored ? adKey(i.sponsored.serve_id) : i.account.username) === key
+          ? { ...i, unseen: false }
+          : i,
       ),
     }));
   }, []);
 
-  return { ...state, reload, markAccountSeen };
+  /** The viewer hid an ad: its ring leaves the tray at once. */
+  const removeAd = useCallback((serveId: string) => {
+    setState((s) => ({
+      ...s,
+      items: s.items.filter((i) => i.sponsored?.serve_id !== serveId),
+    }));
+  }, []);
+
+  return { ...state, reload, markAccountSeen, removeAd };
 }

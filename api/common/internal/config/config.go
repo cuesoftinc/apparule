@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
 type Config struct {
@@ -44,6 +46,8 @@ type Config struct {
 	RealtimeURL string
 
 	Paystack Paystack
+	// Shipping picks the carrier of cross-border orders; empty turns shipping quotes off.
+	Shipping Shipping
 
 	// Ads is the ads domain's settings (flows/ads.md §5, api.md §2.11).
 	Ads Ads
@@ -51,6 +55,8 @@ type Config struct {
 	// Capabilities are the switches for the parts a deployment may leave out
 	// (GET /api/v1/capabilities).
 	Capabilities Capabilities
+	// TryOn is the tryon worker (api/tryon) behind POST /posts/{id}/try-on/fit.
+	TryOn TryOn
 
 	Limits Limits
 
@@ -60,6 +66,9 @@ type Config struct {
 	// SettleInvokerEmails are the other service accounts (uploads) that may
 	// call POST /internal/settle, on top of the scheduler's.
 	SettleInvokerEmails []string
+	// RealtimeInvokerEmail is api/realtime's service account, the only caller of
+	// POST /internal/realtime/audience; unset fails the route closed.
+	RealtimeInvokerEmail string
 
 	// OnCloudRun is true where CPU is allocated only while a request runs
 	// (S-14): nothing publishes or consumes in the background there.
@@ -156,6 +165,11 @@ type Mail struct {
 	BrevoFromName  string
 	// BrevoURL overrides Brevo's endpoint (tests).
 	BrevoURL string
+	// BrevoSMSSender is the name phone sign-in codes arrive from: up to 11
+	// letters and digits. Some countries only deliver from a registered name.
+	BrevoSMSSender string
+	// BrevoSMSURL overrides Brevo's SMS endpoint (tests).
+	BrevoSMSURL string
 	// LogOnly logs messages, sign-in codes included, instead of sending them.
 	LogOnly bool
 }
@@ -176,6 +190,12 @@ type Kafka struct {
 type Wake struct {
 	Segmentation string
 	Commerce     string
+	// Live is the live channel provider, which the live webhook is passed to.
+	Live string
+	// TryOn is the try on worker, which consumes the try on requests and sleeps between them.
+	TryOn string
+	// Media is api/media, settled after common publishes a transcode request for it.
+	Media string
 }
 
 type Redis struct {
@@ -206,6 +226,17 @@ type Ticket struct {
 	TTL        time.Duration
 }
 
+// Shipping: SHIPPING_CARRIER is fake or a live carrier's name; the webhook secret signs its tracking events.
+type Shipping struct {
+	Carrier       string
+	WebhookSecret string
+	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
+	APIKey        string
+	APISecret     string
+	AccountNumber string
+	BaseURL       string
+}
+
 // Paystack: common verifies webhook signatures with the secret key and
 // hands the public key to clients for checkout (§8 "Money").
 type Paystack struct {
@@ -219,7 +250,6 @@ type Paystack struct {
 // unchecked.
 type Ads struct {
 	PaystackCurrencies []string
-	StripePublicKey    string
 	Stripe             Stripe
 	PublicWebURL       string
 	ModerationURL      string
@@ -241,14 +271,41 @@ type Capabilities struct {
 	PromotionStores []string
 }
 
+// TryOn is the tryon worker: URL is TRYON_URL (empty means the worker is not
+// deployed and Try On in 3D is off). Render is TRYON_RENDER (on turns the
+// try_on_render capability on: the photo-realistic picture of the shopper in
+// a look); RendersPerDay (TRYON_RENDERS_PER_DAY, 20) caps the pictures one
+// account asks for in 24 hours and RendersPerPostHour (TRYON_RENDERS_PER_POST_HOUR,
+// 5) the pictures it asks for of one post in an hour; portraits count in the
+// day limit too, with RendersPerPortraitHour (TRYON_RENDERS_PER_PORTRAIT_HOUR, 3)
+// of their own.
+type TryOn struct {
+	URL                    string
+	Render                 string
+	RendersPerDay          int
+	RendersPerPostHour     int
+	RendersPerPortraitHour int
+}
+
 // Stripe is the Stripe account behind ad payments in the currencies Paystack
 // does not take (C37, L22): hosted Checkout, signed webhooks and refunds. APIBase
 // is only ever set to a local emulator; empty means Stripe's own API.
 type Stripe struct {
 	SecretKey     string
 	WebhookSecret string
-	APIBase       string
+	// ConnectWebhookSecret signs the endpoint that receives connected-account events (account.updated).
+	ConnectWebhookSecret string
+	APIBase              string
+	// ConnectRecipientAgreement opens designers' Connect accounts under
+	// Stripe's recipient service agreement, which cross-border payouts need
+	// when the platform is in another region than the designer.
+	ConnectRecipientAgreement bool
 }
+
+// Enabled reports whether Stripe is switched on: the secret key (test or live)
+// and the webhook signing secret are both set, as in Cueprise. Hosted Checkout
+// needs no publishable key.
+func (s Stripe) Enabled() bool { return s.SecretKey != "" && s.WebhookSecret != "" }
 
 // PaystackTakes reports whether Paystack settles currency.
 func (a Ads) PaystackTakes(currency string) bool {
@@ -300,6 +357,7 @@ func Load() (*Config, error) {
 		SchedulerAudience:     strings.TrimRight(strings.TrimSpace(os.Getenv("SCHEDULER_AUDIENCE")), "/"),
 		SchedulerInvokerEmail: strings.TrimSpace(os.Getenv("SCHEDULER_INVOKER_EMAIL")),
 		SettleInvokerEmails:   split(os.Getenv("SETTLE_INVOKERS")),
+		RealtimeInvokerEmail:  strings.TrimSpace(os.Getenv("REALTIME_INVOKER")),
 		OnCloudRun:            os.Getenv("K_SERVICE") != "",
 		Kafka: Kafka{
 			Brokers:  split(need("KAFKA_BROKERS")),
@@ -329,6 +387,17 @@ func Load() (*Config, error) {
 		Wake: Wake{
 			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
 			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
+			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
+			TryOn:        strings.TrimSpace(os.Getenv("WAKE_TRYON_URL")),
+			Media:        strings.TrimSpace(os.Getenv("WAKE_MEDIA_URL")),
+		},
+		Shipping: Shipping{
+			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
+			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
+			APIKey:        strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
+			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
+			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
+			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
@@ -336,11 +405,13 @@ func Load() (*Config, error) {
 		},
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
-			StripePublicKey:    strings.TrimSpace(os.Getenv("STRIPE_PUBLIC_KEY")),
 			Stripe: Stripe{
-				SecretKey:     strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
-				WebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
-				APIBase:       strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+				SecretKey:            strings.TrimSpace(os.Getenv("STRIPE_SECRET_KEY")),
+				WebhookSecret:        strings.TrimSpace(os.Getenv("STRIPE_WEBHOOK_SECRET")),
+				ConnectWebhookSecret: strings.TrimSpace(os.Getenv("STRIPE_CONNECT_WEBHOOK_SECRET")),
+				APIBase:              strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
+
+				ConnectRecipientAgreement: os.Getenv("STRIPE_CONNECT_RECIPIENT_AGREEMENT") == "true",
 			},
 			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
@@ -353,6 +424,13 @@ func Load() (*Config, error) {
 			Transcoder:      strings.TrimSpace(os.Getenv("TRANSCODER")),
 			LiveProvider:    strings.TrimSpace(os.Getenv("LIVE_PROVIDER")),
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
+		},
+		TryOn: TryOn{
+			URL:                    strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/"),
+			Render:                 strings.TrimSpace(os.Getenv("TRYON_RENDER")),
+			RendersPerDay:          atoi(os.Getenv("TRYON_RENDERS_PER_DAY"), 20),
+			RendersPerPostHour:     atoi(os.Getenv("TRYON_RENDERS_PER_POST_HOUR"), 5),
+			RendersPerPortraitHour: atoi(os.Getenv("TRYON_RENDERS_PER_PORTRAIT_HOUR"), 3),
 		},
 		Limits: Limits{
 			ImageMaxBytes:                10 << 20, // flows/vault.md §1, pages.md B5
@@ -428,6 +506,8 @@ func Load() (*Config, error) {
 		BrevoFromEmail: strings.TrimSpace(os.Getenv("BREVO_FROM_EMAIL")),
 		BrevoFromName:  or(os.Getenv("BREVO_FROM_NAME"), "Apparule"),
 		BrevoURL:       strings.TrimSpace(os.Getenv("BREVO_API_URL")),
+		BrevoSMSSender: or(strings.TrimSpace(os.Getenv("BREVO_SMS_SENDER")), "Apparule"),
+		BrevoSMSURL:    strings.TrimSpace(os.Getenv("BREVO_SMS_URL")),
 		LogOnly:        os.Getenv("MAIL_LOG_ONLY") == "true",
 	}
 
@@ -534,6 +614,9 @@ func (c *Config) RequireAuth() error {
 	}
 	if c.Mail.BrevoAPIKey != "" && c.Mail.BrevoFromEmail == "" {
 		missing = append(missing, "BREVO_FROM_EMAIL (needed with BREVO_API_KEY)")
+	}
+	if c.Mail.BrevoSMSSender != "" && !sms.ValidSender(c.Mail.BrevoSMSSender) {
+		missing = append(missing, "BREVO_SMS_SENDER (at most 11 letters and digits)")
 	}
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	missing = append(missing, c.Auth.validateReviewSignIn()...)

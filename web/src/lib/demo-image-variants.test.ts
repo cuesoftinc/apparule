@@ -13,7 +13,9 @@ const manifest = JSON.parse(
   read("scripts/demo-image-variants.manifest.json").toString(),
 ) as { inputs: Record<string, string>; outputs: Record<string, string> };
 const demo = readdirSync(resolve("public/demo"));
-const pool = demo.filter((f) => /^outfit-[\w-]+\.jpg$/.test(f)).sort();
+const pool = demo
+  .filter((f) => /^(outfit-[\w-]+|welcome-hero)\.jpg$/.test(f))
+  .sort();
 
 describe("the demo image variants", () => {
   it("record the script and every pool image", () => {

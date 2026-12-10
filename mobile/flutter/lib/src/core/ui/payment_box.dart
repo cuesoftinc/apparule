@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -83,7 +84,7 @@ class PaymentBox extends StatelessWidget {
     const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return Semantics(
-      label: 'Payment',
+      label: context.l10n.copy010,
       container: true,
       child: AppSurface(
         child: Column(
@@ -93,7 +94,7 @@ class PaymentBox extends StatelessWidget {
               children: <Widget>[
                 if (shape.icon != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Icon(shape.icon, size: 18, color: iconColor),
                   ),
                 Expanded(
@@ -175,7 +176,7 @@ class PaymentBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 8),
+                  padding: const EdgeInsetsDirectional.only(top: 2, end: 8),
                   child: Icon(
                     LucideIcons.info,
                     size: 16,
@@ -238,10 +239,14 @@ class PaymentBox extends StatelessWidget {
         return _PaymentShape(
           icon: LucideIcons.shieldCheck,
           iconTone: _IconTone.success,
-          headline: '$price held in escrow',
+          headline: customer
+              ? 'Your payment is held until you receive your order'
+              : '$net is pending until delivery',
           body: customer
-              ? 'Funds release to the designer when you confirm delivery'
-              : '$net releases to you on delivery confirmation',
+              ? '$price is with Apparule. It goes to the designer when you '
+                    'confirm delivery, or 14 days after shipping'
+              : 'It releases to you when the customer confirms delivery, or '
+                    '14 days after shipping',
         );
       case PaymentBoxState.released:
         return customer
@@ -277,7 +282,9 @@ class PaymentBox extends StatelessWidget {
           icon: LucideIcons.triangleAlert,
           iconTone: _IconTone.error,
           headline: 'Funds frozen',
-          body: 'Escrow is on hold while the dispute is reviewed',
+          body: customer
+              ? 'Your payment stays held while support reviews the dispute'
+              : 'The payment stays frozen while support reviews the dispute',
           cta: _PaymentCta(
             customer ? 'View dispute' : 'Respond to dispute',
             ButtonKind.secondary,

@@ -62,6 +62,7 @@ export const TARGET_KINDS = [
   "ad_creative",
   "event_cover",
   "live_cover",
+  "sketch",
 ] as const satisfies readonly TargetKind[];
 
 /**

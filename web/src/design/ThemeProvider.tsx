@@ -25,6 +25,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
   type ReactNode,
@@ -141,6 +142,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     readResolvedTheme,
     getServerResolved,
   );
+
+  // A page React renders on the client from scratch (an error boundary after a
+  // server render error) rebuilds <html> without the attribute the pre-paint
+  // script set; put the stored theme back once mounted.
+  useEffect(() => {
+    if (document.documentElement.getAttribute("data-theme") !== resolvedTheme) {
+      applyResolved(resolvedTheme);
+    }
+  }, [resolvedTheme]);
 
   const setPreference = useCallback((next: ThemePreference) => {
     applyResolved(resolveTheme(next));

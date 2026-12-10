@@ -1,8 +1,12 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/reel_grid_tile.dart'
+    show portraitCardAspect;
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +14,8 @@ import 'package:material_ui/material_ui.dart';
 /// The Figma `Live Tile` Kind axis (282:1715).
 enum LiveTileKind { live, upcoming, replay }
 
-/// LiveTile — the Figma `Live Tile` set (282:1715): a 170 x 260 tile for
+/// LiveTile — the Figma `Live Tile` set (282:1715): a 170 wide tile, 3:4
+/// portrait at every width ([portraitCardAspect], R34), for
 /// the Runways row and Discover. Live shows the red badge and the viewer
 /// count, Upcoming the date chip, Replay the Replay badge and the count.
 /// The host chip (a 32 px avatar, the host name over the title) sits 10 px
@@ -25,7 +30,8 @@ class LiveTile extends StatelessWidget {
     required this.image,
     required this.meta,
     required this.onPressed,
-    this.width = 170,
+    this.width = phoneWidth,
+    this.focus = false,
     super.key,
   });
 
@@ -37,8 +43,19 @@ class LiveTile extends StatelessWidget {
   final String meta;
   final VoidCallback? onPressed;
 
-  /// 170 in the component; the Runways frames stretch two tiles across.
+  /// 170 in the component; the Runways rows stretch the tiles across. The
+  /// height always follows: [heightFor].
   final double width;
+
+  /// The component's width.
+  static const double phoneWidth = 170;
+
+  /// The height of a tile [width] wide: the one 3:4 portrait shape.
+  static double heightFor(double width) => width / portraitCardAspect;
+
+  /// Keeps the person's head in frame (the iPad tiles); the phone tile
+  /// centres its picture.
+  final bool focus;
 
   @override
   Widget build(BuildContext context) {
@@ -51,22 +68,22 @@ class LiveTile extends StatelessWidget {
       semanticLabel: '$title, $host, $meta',
       builder: (context, state) => SizedBox(
         width: width,
-        height: 260,
+        height: heightFor(width),
         child: ClipRRect(
           borderRadius: radius,
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              AppPhoto(image: image),
+              if (focus) FocusPhoto(image: image) else AppPhoto(image: image),
               const Positioned(
                 left: 0,
                 right: 0,
-                top: 140,
+                bottom: 0,
                 height: 120,
                 child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
               ),
-              Positioned(
-                left: AppSpaceTokens.s8,
+              PositionedDirectional(
+                start: AppSpaceTokens.s8,
                 top: AppSpaceTokens.s8,
                 child: switch (kind) {
                   LiveTileKind.live => const LiveBadge(),
@@ -102,13 +119,13 @@ class LiveTile extends StatelessWidget {
                 },
               ),
               if (kind != LiveTileKind.upcoming)
-                Positioned(
-                  right: AppSpaceTokens.s8,
+                PositionedDirectional(
+                  end: AppSpaceTokens.s8,
                   top: AppSpaceTokens.s8,
                   child: ViewerCountChip(count: meta),
                 ),
-              Positioned(
-                left: 10,
+              PositionedDirectional(
+                start: 10,
                 bottom: 10,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -154,4 +171,19 @@ class LiveTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// LiveTileSkeleton — a [LiveTile] [width] wide before it loads: the same
+/// width, height, shape and corners.
+class LiveTileSkeleton extends StatelessWidget {
+  const LiveTileSkeleton({this.width = LiveTile.phoneWidth, super.key});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Skeleton.block(
+    width: width,
+    height: LiveTile.heightFor(width),
+    radius: context.appRadii.lg,
+  );
 }

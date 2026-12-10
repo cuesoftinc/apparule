@@ -360,12 +360,26 @@ const Set<String> _orderPages = <String>{
   '7v',
 };
 
+/// Step 2 lists the look's fabric and colour above its fields, so on a
+/// landscape window its button sits below the fold: the page is read at the
+/// end of the step, where the button spans the pane.
+const Set<String> _scrolledToEnd = <String>{'7ae', '7af'};
+
 final List<_Page> _pages = <_Page>[
   ..._messaging,
   for (final c in ordersCases)
     _Page(
       '${c.code} ${c.name}',
-      c.open,
+      _scrolledToEnd.contains(c.code)
+          ? (t, s) async {
+              await c.open(t, s);
+              await t.drag(
+                find.byKey(RequestPadLayout.stepKey),
+                const Offset(0, -2000),
+              );
+              await t.pumpAndSettle();
+            }
+          : c.open,
       state: _orderStates.contains(c.code),
       nested: _orderNested.contains(c.code),
       looks: _orderLooks.contains(c.code),

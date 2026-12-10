@@ -331,6 +331,36 @@ test.describe("desktop 1440", () => {
     await expect(inboxRow(page, /Tolu Adeyemi/)).toBeVisible();
   });
 
+  test("a Requests answer that lands after Primary is chosen never leaves Primary loading", async ({
+    page,
+  }) => {
+    await openMessages(page);
+    await page.getByRole("tab", { name: "Requests" }).click();
+    await inboxRow(page, /Tolu Adeyemi/).click();
+    // from here every Requests answer is slow, as on a loaded machine
+    await page.route(
+      "**/api/mock/v1/inbox?folder=requests**",
+      async (route) => {
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue().catch(() => undefined);
+      },
+    );
+    await page
+      .getByTestId("request-bar")
+      .getByRole("button", { name: "Accept" })
+      .click();
+    await expect(page.getByTestId("request-bar")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Primary" }).click();
+    await expect(inboxRow(page, /Tolu Adeyemi/)).toBeVisible();
+    await page.waitForTimeout(2500);
+    await expect(inboxRow(page, /Tolu Adeyemi/)).toBeVisible();
+    await expect(
+      page
+        .getByTestId("inbox-pane")
+        .getByRole("status", { name: "Loading messages" }),
+    ).toHaveCount(0);
+  });
+
   test("Requests: decline hides the request", async ({ page }) => {
     await openMessages(page);
     await page.getByRole("tab", { name: "Requests" }).click();
@@ -375,7 +405,7 @@ test.describe("desktop 1440", () => {
     await expect(page.getByTestId("group-no-access")).toContainText(
       "You’re no longer in this group",
     );
-    await page.getByRole("button", { name: "Back to chat" }).click();
+    await page.getByRole("button", { name: "Close Group Info" }).click();
     await expect(page.getByRole("textbox")).toBeDisabled();
     await expect(page.getByRole("textbox")).toHaveAttribute(
       "placeholder",
@@ -422,7 +452,7 @@ test.describe("desktop 1440", () => {
     await page.getByRole("button", { name: "Try Again" }).click();
     await expect(inboxRow(page, /Nneka Obi/)).toBeVisible();
 
-    // Requests error is a single centred column
+    // Requests error stays in the inbox pane, beside the prompt
     await page.route("**/api/mock/v1/inbox?folder=requests**", (route) =>
       route.fulfill(fail500),
     );
@@ -430,8 +460,9 @@ test.describe("desktop 1440", () => {
     await expect(page.getByText("Couldn’t load your requests")).toBeVisible();
     await expect(page.getByTestId("messages")).toHaveAttribute(
       "data-layout",
-      "single",
+      "panes",
     );
+    await expect(page.getByTestId("no-chat-selected")).toBeVisible();
     await page.unroute("**/api/mock/v1/inbox?folder=requests**");
 
     // Chat loading: skeleton bubbles while the thread hangs
@@ -465,6 +496,9 @@ test.describe("desktop 1440", () => {
         body: JSON.stringify({ items: [], next_cursor: null }),
       }),
     );
+    await page.route("**/api/mock/v1/inbox?folder=requests**", (route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
     await page.goto("/dashboard/messages");
     await expect(page.getByText("No messages yet")).toBeVisible();
     await expect(page.getByRole("searchbox")).toHaveCount(0);
@@ -474,6 +508,57 @@ test.describe("desktop 1440", () => {
     );
     await page.getByRole("button", { name: "Find People" }).click();
     await page.waitForURL("**/dashboard/explore");
+  });
+
+  test("an empty Primary with a request waiting keeps Requests in reach", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route("**/api/mock/v1/inbox?folder=primary**", (route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+    await page.goto("/dashboard/messages");
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "panes",
+    );
+    await expect(page.getByText("No messages yet")).toBeVisible();
+    await expect(page.getByText("No requests")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Requests" }).click();
+    await expect(inboxRow(page, /Tolu Adeyemi/)).toBeVisible();
+  });
+
+  test("a request already opened, or an unread count that fails, still keeps Requests in reach", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route("**/api/mock/v1/inbox?folder=primary**", (route) =>
+      route.fulfill({ json: { items: [], next_cursor: null } }),
+    );
+    // nothing unread: the requests have been opened but not answered
+    await page.route("**/api/mock/v1/inbox/unread", (route) =>
+      route.fulfill({ json: { primary: 0, requests: 0 } }),
+    );
+    await page.goto("/dashboard/messages");
+    await expect(page.getByText("No messages yet")).toBeVisible();
+    await expect(page.getByTestId("messages")).toHaveAttribute(
+      "data-layout",
+      "panes",
+    );
+    await page.getByRole("tab", { name: "Requests" }).click();
+    await expect(inboxRow(page, /Femi Adeyemi/)).toBeVisible();
+
+    // the unread count fails and Requests cannot be read: the tabs stay
+    await page.unroute("**/api/mock/v1/inbox/unread");
+    await page.route("**/api/mock/v1/inbox/unread", (route) =>
+      route.fulfill(fail500),
+    );
+    await page.route("**/api/mock/v1/inbox?folder=requests**", (route) =>
+      route.fulfill(fail500),
+    );
+    await page.goto("/dashboard/messages");
+    await expect(page.getByText("No messages yet")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Requests" })).toBeVisible();
   });
 
   test("keyboard: rows are reachable, a dialog traps focus and Escape returns it", async ({

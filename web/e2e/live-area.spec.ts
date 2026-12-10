@@ -74,7 +74,9 @@ test.describe("go live at 1440", () => {
 
   test("a customer is told live is for designers", async ({ page }) => {
     await openAs(page, "/dashboard/live/go");
-    await expect(page.getByText("Live is for designers")).toBeVisible();
+    await expect(
+      page.getByText("Live is for designers and organisers"),
+    ).toBeVisible();
   });
 
   test("a designer names it, goes live, sees the room and ends it", async ({
@@ -132,7 +134,7 @@ test.describe("events at 1440", () => {
   }) => {
     await openAs(page, "/dashboard/events/evt-ankara-night-market");
     await expect(
-      page.getByRole("heading", { name: "Ankara Night Market", level: 1 }),
+      page.getByRole("heading", { name: "Ankara Night Market", level: 2 }),
     ).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Add to Calendar" }).first().click();
@@ -156,13 +158,15 @@ test.describe("events at 1440", () => {
     await page.getByRole("button", { name: "Publish Event" }).click();
     await page.waitForURL(/\/dashboard\/events\/evt-/);
     await expect(
-      page.getByRole("heading", { name: "Studio Night", level: 1 }),
+      page.getByRole("heading", { name: "Studio Night", level: 2 }),
     ).toBeVisible();
   });
 
   test("a customer is told events are for designers", async ({ page }) => {
     await openAs(page, "/dashboard/events/new");
-    await expect(page.getByText("Events are for designers")).toBeVisible();
+    await expect(
+      page.getByText("Events are for organisers and designers"),
+    ).toBeVisible();
   });
 });
 

@@ -206,6 +206,7 @@ class PadSnapshotStep extends StatelessWidget {
 /// Step 2: who it goes to, the budget and the notes, as underlined fields.
 class PadDetailsStep extends StatelessWidget {
   const PadDetailsStep({
+    required this.choices,
     required this.notes,
     required this.budget,
     required this.recipient,
@@ -213,6 +214,7 @@ class PadDetailsStep extends StatelessWidget {
     required this.city,
     required this.state,
     required this.country,
+    required this.postal,
     required this.phone,
     required this.needBy,
     required this.onPickNeedBy,
@@ -224,6 +226,7 @@ class PadDetailsStep extends StatelessWidget {
     super.key,
   });
 
+  final List<Widget> choices;
   final TextEditingController notes;
   final TextEditingController budget;
   final TextEditingController recipient;
@@ -231,9 +234,12 @@ class PadDetailsStep extends StatelessWidget {
   final TextEditingController city;
   final TextEditingController state;
   final TextEditingController country;
+  final TextEditingController postal;
   final TextEditingController phone;
   final DateTime? needBy;
-  final VoidCallback onPickNeedBy;
+
+  /// Opens the need-by picker beside the field (its context).
+  final ValueChanged<BuildContext> onPickNeedBy;
   final VoidCallback onFieldChanged;
   final bool budgetBelowBase;
   final int? turnaroundDays;
@@ -270,6 +276,7 @@ class PadDetailsStep extends StatelessWidget {
       padding: _stepPadding,
       children: <Widget>[
         _StepHeading(l10n.padRequestStep2Heading),
+        ...choices,
         field(
           l10n.requestRecipientName,
           recipient,
@@ -279,6 +286,7 @@ class PadDetailsStep extends StatelessWidget {
         field(l10n.requestCity, city, hint: l10n.padRequestHintCity),
         field(l10n.requestState, state),
         field(l10n.requestCountry, country),
+        field(l10n.shippingPostalCode, postal),
         field(l10n.requestPhone, phone, keyboardType: TextInputType.phone),
         field(
           l10n.requestBudgetLabel,
@@ -292,12 +300,14 @@ class PadDetailsStep extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-          child: PadSelectField(
-            label: l10n.requestNeedByLabel,
-            icon: LucideIcons.calendar,
-            value: needBy == null ? null : formatMonthDayYear(needBy!),
-            hintText: l10n.requestNeedByHint,
-            onPressed: onPickNeedBy,
+          child: Builder(
+            builder: (field) => PadSelectField(
+              label: l10n.requestNeedByLabel,
+              icon: LucideIcons.calendar,
+              value: needBy == null ? null : formatMonthDayYear(needBy!),
+              hintText: l10n.requestNeedByHint,
+              onPressed: () => onPickNeedBy(field),
+            ),
           ),
         ),
         if (turnaroundDays case final days?)
@@ -472,7 +482,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
           if (_open)
             for (final m in session.measurements)
               Padding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: const EdgeInsetsDirectional.fromSTEB(
                   kPadInset + 36,
                   AppSpaceTokens.s4,
                   kPadInset,

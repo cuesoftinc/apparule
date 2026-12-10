@@ -83,7 +83,7 @@ class CommentRow extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onLongPress: onLongPress,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
+        padding: EdgeInsetsDirectional.fromSTEB(
           reply ? AppSpaceTokens.s12 + 44 : AppSpaceTokens.s12,
           AppSpaceTokens.s4,
           AppSpaceTokens.s4,
@@ -173,7 +173,7 @@ class CommentRow extends StatelessWidget {
                           minWidth: 44,
                           minHeight: 44,
                         ),
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Text(
                           replyText,
                           style: type.label.copyWith(color: soft),

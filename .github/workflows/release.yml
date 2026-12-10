@@ -1,7 +1,10 @@
 # Release: API services only (X-6, docs/deployment.md §3).
 #
-# Fires on every merge to main that touches the API services; the deploy job
-# runs in the `Sandbox` environment. No version tags: images carry the sha.
+# Fires on every merge to main that touches the API services, and on a manual run from main (a merge carrying
+# [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. No version tags: images carry the sha.
+# common, moderation, uploads, segmentation and commerce are always deployed. media, realtime and tryon (own images; the tryon image also
+# rolls the apparule-tryon-drape and apparule-tryon-body jobs) and live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
+# until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
 # the rest are retagged to the new sha from that run, so every service has an image at it.
 # The web app is not here: it rides Firebase App Hosting rollouts from main.
@@ -15,6 +18,7 @@ on:
   push:
     branches: [main]
     paths: ["api/**", ".github/workflows/release.yml", ".github/scripts/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,12 +34,16 @@ env:
       {"service":"moderation","image":"cuesoft/apparule-api-moderation","context":".","file":"api/moderation/Dockerfile","paths":["api/moderation","api/common/contract"]},
       {"service":"uploads","image":"cuesoft/apparule-api-uploads","context":".","file":"api/uploads/Dockerfile","paths":["api/uploads","api/common/contract"]},
       {"service":"segmentation","image":"cuesoft/apparule-api-segmentation","context":".","file":"api/segmentation/Dockerfile","paths":["api/segmentation","api/common/contract"],"build_args":"WITH_ANNY=true"},
-      {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]}
+      {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
+      {"service":"media","image":"cuesoft/apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
+      {"service":"realtime","image":"cuesoft/apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
+      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]}
     ]
 
 jobs:
   changes:
     name: images · changes
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -142,6 +150,9 @@ jobs:
       uploads: ${{ steps.digests.outputs.uploads }}
       segmentation: ${{ steps.digests.outputs.segmentation }}
       commerce: ${{ steps.digests.outputs.commerce }}
+      media: ${{ steps.digests.outputs.media }}
+      realtime: ${{ steps.digests.outputs.realtime }}
+      tryon: ${{ steps.digests.outputs.tryon }}
     steps:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
@@ -197,11 +208,24 @@ jobs:
       UPLOADS: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-uploads@${{ needs.images.outputs.uploads }}
       SEGMENTATION: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-segmentation@${{ needs.images.outputs.segmentation }}
       COMMERCE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-commerce@${{ needs.images.outputs.commerce }}
+      MEDIA: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-media@${{ needs.images.outputs.media }}
+      REALTIME: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-realtime@${{ needs.images.outputs.realtime }}
+      TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.images.outputs.tryon }}
+      # The live provider is the common image's second binary: the same digest as common.
+      LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
+      # Kept warm by design (a Kafka consumer with no request open), so the minimum-instances rule does not apply to it. The try on worker is not here:
+      # it scales to zero and common wakes it (WAKE_TRYON_URL).
+      WARM_SERVICES: apparule-api-live-provider
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
+
+      - name: Start the list of optional services deployed
+        run: |
+          echo "DEPLOYED_FILE=${RUNNER_TEMP}/deployed-services.txt" >> "$GITHUB_ENV"
+          : > "${RUNNER_TEMP}/deployed-services.txt"
 
       - name: Authenticate to Google Cloud
         id: auth
@@ -231,7 +255,7 @@ jobs:
       # Cloud Run pulls Docker Hub through mirror.gcr.io, which lags fresh digests: deploy only from the project's registry.
       # Each tag names its commit and digest, so the registry's immutable tags are never re-pointed.
       - name: Copy the images to Artifact Registry
-        run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE"
+        run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$TRYON"
 
       # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
@@ -251,11 +275,36 @@ jobs:
       - name: Deploy api-commerce
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
 
+      # Each of these is deployed only when the stack declares the service in this project (deploy-if-exists.sh).
+      - name: Deploy api-media
+        run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Deploy api-realtime
+        run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      - name: Deploy api-tryon
+        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
+      # The tryon image is also the image of the two Cloud Run jobs the worker starts (the drape on a GPU, the body and fit steps on CPU);
+      # each job is rolled to the same digest only once the stack declares it. A job has no revision to read back below.
+      - name: Deploy api-tryon jobs
+        env:
+          DEPLOY_KIND: jobs
+        run: |
+          for job in apparule-tryon-drape apparule-tryon-body; do
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+          done
+
+      # The common image's /app/liveprovider; the command is set here because the stack's first revision is Google's hello image.
+      - name: Deploy api-live-provider
+        run: .github/scripts/deploy-if-exists.sh apparule-api-live-provider "$LIVE_PROVIDER" gcloud run services update apparule-api-live-provider --region "$REGION" --image "$LIVE_PROVIDER" --command /app/liveprovider --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA}" --quiet
+
       # Don't report success without checking the terminal state: every
       # service's latest revision must be the one serving and Ready.
       - name: Verify revisions are ready
         run: |
-          for svc in apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce; do
+          optional=$(cut -d' ' -f1 "$DEPLOYED_FILE")
+          for svc in apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce $optional; do
             ready=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestReadyRevisionName)')
             created=$(gcloud run services describe "$svc" --region "$REGION" --format 'value(status.latestCreatedRevisionName)')
             echo "$svc: created=$created ready=$ready"
@@ -268,7 +317,10 @@ jobs:
       - name: Record the digests staging runs
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" > staging-digests.txt
+        run: |
+          optional=()
+          while read -r service image; do optional+=("$service" "$image"); done < "$DEPLOYED_FILE"
+          .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" "${optional[@]}" > staging-digests.txt
 
       - name: Upload the digests staging runs
         uses: actions/upload-artifact@v7
@@ -284,4 +336,6 @@ jobs:
           DATADOG_RELEASE_LOOKUP_API_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_API_KEY }}
           DATADOG_RELEASE_LOOKUP_APP_KEY: ${{ secrets.DATADOG_RELEASE_LOOKUP_APP_KEY }}
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: .github/scripts/datadog-release-version.sh created "sha-${GITHUB_SHA::7}" "$GCP_PROJECT_ID" apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce
+        run: |
+          mapfile -t optional < <(cut -d' ' -f1 "$DEPLOYED_FILE")
+          .github/scripts/datadog-release-version.sh created "sha-${GITHUB_SHA::7}" "$GCP_PROJECT_ID" apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce "${optional[@]}"

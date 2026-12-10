@@ -10,6 +10,9 @@ import { freshnessOf } from "@/models";
 import { formatCm } from "@/lib/format";
 import { humanizeMeasureName } from "./ManualMeasureRow";
 import { StatusPill } from "./StatusPill";
+import { useT } from "@/i18n/I18nProvider";
+import { pickLocale } from "@/i18n/active";
+import { N_ } from "@/i18n/marker";
 
 export type SessionRowContext = "history" | "picker";
 
@@ -26,11 +29,11 @@ export interface SessionRowProps {
 
 // Figma master (93:1158): sentence-case method chips.
 const METHOD_LABEL: Record<string, string> = {
-  mediapipe_2d: "Scan",
-  mediapipe_2d_v2: "Scan",
-  anny_fit_v1: "Scan",
-  smpl_v1: "Scan (3D)",
-  manual: "Manual",
+  mediapipe_2d: N_("Scan"),
+  mediapipe_2d_v2: N_("Scan"),
+  anny_fit_v1: N_("Scan"),
+  smpl_v1: N_("Scan (3D)"),
+  manual: N_("Manual"),
 };
 
 export function SessionRow({
@@ -42,6 +45,7 @@ export function SessionRow({
   onExport,
   className,
 }: SessionRowProps) {
+  const t = useT();
   const freshness = freshnessOf(session.created_at);
   const values = session.measurements
     .slice(0, 3)
@@ -75,11 +79,14 @@ export function SessionRow({
             dateTime={session.created_at}
             className="text-body font-semibold text-text"
           >
-            {new Date(session.created_at).toLocaleDateString("en-NG", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
+            {new Date(session.created_at).toLocaleDateString(
+              pickLocale("en-NG"),
+              {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              },
+            )}
           </time>
           {context === "picker" ? null : (
             <span className="rounded-pill border border-border px-2 py-0.5 text-micro font-semibold text-text-2">
@@ -90,7 +97,7 @@ export function SessionRow({
         {context === "picker" ? (
           <p className="tnum mt-0.5 text-micro text-text-2">
             {METHOD_LABEL[session.method] ?? session.method} ·{" "}
-            {session.measurements.length} measurements · {cmValues}
+            {session.measurements.length} {t("measurements ·")} {cmValues}
           </p>
         ) : (
           <p className="tnum mt-0.5 truncate text-caption text-text-2">
@@ -111,7 +118,7 @@ export function SessionRow({
         onClick={onSelect}
         data-context={context}
         className={clsx(
-          "flex w-full cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 text-left",
+          "flex w-full cursor-pointer items-center gap-3 border-b border-border px-4 py-3.5 text-start",
           "transition-colors duration-120 ease-standard motion-reduce:transition-none",
           selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
           className,
@@ -137,28 +144,28 @@ export function SessionRow({
           <FileDown size={16} aria-hidden className="text-text-2" />
           <button
             type="button"
-            aria-label="Export session as CSV"
+            aria-label={t("Export session as CSV")}
             onClick={() => onExport("csv")}
             className="text-caption font-semibold text-link"
           >
-            CSV
+            {t("CSV")}
           </button>
           <span aria-hidden className="text-caption text-text-2">
             ·
           </span>
           <button
             type="button"
-            aria-label="Export session as PDF"
+            aria-label={t("Export session as PDF")}
             onClick={() => onExport("pdf")}
             className="text-caption font-semibold text-link"
           >
-            PDF
+            {t("PDF")}
           </button>
         </span>
       ) : null}
       <button
         type="button"
-        aria-label="Delete session"
+        aria-label={t("Delete session")}
         onClick={onDelete}
         className="shrink-0 text-text-2 hover:text-error"
       >

@@ -19,6 +19,7 @@ import {
   CAPABILITY_COPY,
   type CapabilityName,
 } from "@/models/entities/capabilities";
+import { N_ } from "@/i18n/marker";
 
 type Shown = keyof typeof CAPABILITY_COPY;
 
@@ -34,7 +35,7 @@ export function CapabilityState({
   name,
   className,
   actionHref = "/dashboard",
-  actionLabel = "Back to Home",
+  actionLabel = N_("Back to Home"),
 }: {
   name: Shown;
   className?: string;

@@ -2,12 +2,13 @@
 
 // Centred dialog card of the creators (Figma "Story Creator", "New Reel",
 // "Posting", "Publishing", "Not Accepted"): a header with the title and a
-// close control over a body. 544 wide from 768 px, 16 px off the edges below.
+// close control over a body. 544 wide from 744 px, 16 px off the edges below.
 // Radix dialog supplies the focus trap and ARIA.
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { N_ } from "@/i18n/marker";
 
 export interface CreatorDialogProps {
   open: boolean;
@@ -23,7 +24,7 @@ export interface CreatorDialogProps {
   className?: string;
   /** Stacked over another dialog (the look picker): sits one layer higher. */
   raised?: boolean;
-  /** Width from 768 px: 544 for the creators, 480 for the outfit dialogs. */
+  /** Width from 744 px: 544 for the creators, 480 for the outfit dialogs. */
   width?: "md" | "sm";
 }
 
@@ -32,7 +33,7 @@ export function CreatorDialog({
   onOpenChange,
   title,
   children,
-  closeLabel = "Close",
+  closeLabel = N_("Close"),
   testId,
   busy,
   className,
@@ -46,7 +47,7 @@ export function CreatorDialog({
         <RadixDialog.Overlay
           className={clsx(
             "fixed inset-0 bg-black/50",
-            raised ? "z-[45]" : "z-30",
+            raised ? "z-[45]" : "z-40",
           )}
         />
         <RadixDialog.Content
@@ -66,13 +67,13 @@ export function CreatorDialog({
             if (opener?.isConnected) opener.focus();
           }}
           className={clsx(
-            "fixed left-1/2 top-1/2 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] bg-bg-elev shadow-lg outline-none",
+            "fixed start-[calc(50%+var(--rail-half))] top-1/2 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] bg-bg-elev shadow-lg outline-none",
             width === "md" ? "md:w-[544px]" : "md:w-[480px]",
             raised ? "z-[50]" : "z-40",
             className,
           )}
         >
-          <header className="flex h-[62px] shrink-0 items-center gap-3 border-b border-border pl-4 pr-2">
+          <header className="flex h-[62px] shrink-0 items-center gap-3 border-b border-border ps-4 pe-2">
             <RadixDialog.Title className="flex-1 truncate font-display text-body-lg font-bold text-text">
               {title}
             </RadixDialog.Title>

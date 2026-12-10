@@ -103,7 +103,8 @@ async def lifespan(app: FastAPI):
 
         async def on_transition(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
-            await send(await movements.on_transition(msg), msg["request_id"], "orders.transition", start, request_id)
+            for outcome in await movements.outcomes(msg):
+                await send(outcome, msg["request_id"], "orders.transition", start, request_id)
 
         handlers |= {topics.ORDERS_TRANSITION: on_transition}
 

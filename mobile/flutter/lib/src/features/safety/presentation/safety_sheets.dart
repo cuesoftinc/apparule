@@ -105,6 +105,7 @@ String _title(BuildContext context, ReportSubjectKind kind) {
     ReportSubjectKind.event => l10n.reportSheetTitleEvent,
     ReportSubjectKind.conversation => l10n.reportSheetTitleConversation,
     ReportSubjectKind.ad => l10n.reportSheetTitleAd,
+    ReportSubjectKind.review => l10n.reportSheetTitleReview,
   };
 }
 
@@ -122,6 +123,7 @@ String _noun(BuildContext context, ReportSubjectKind kind) {
     ReportSubjectKind.event => l10n.reportNounEvent,
     ReportSubjectKind.conversation => l10n.reportNounConversation,
     ReportSubjectKind.ad => l10n.reportNounAd,
+    ReportSubjectKind.review => l10n.reportNounReview,
   };
 }
 

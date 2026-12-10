@@ -4,6 +4,8 @@ package app
 
 import (
 	"context"
+	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
@@ -15,9 +17,13 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -51,7 +57,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
 	var appleClient *auth.Apple
 	report := cfg.CapabilityReport()
-	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), Capabilities: &report}
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), SMS: smsSender(cfg), Capabilities: &report}
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}
@@ -59,6 +65,21 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	var rooms *ratelimit.Presence
 	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
 		services.Presence = rooms
+	}
+	services.Shipping = shipping.Open(shipping.Config{Carrier: cfg.Shipping.Carrier, APIKey: cfg.Shipping.APIKey, APISecret: cfg.Shipping.APISecret,
+		AccountNumber: cfg.Shipping.AccountNumber, BaseURL: cfg.Shipping.BaseURL, WebhookSecret: cfg.Shipping.WebhookSecret})
+	if u, ok := services.Shipping.(shipping.Unverified); ok && u.Unverified() {
+		slog.Warn("the shipping carrier adapter has not been run against the live carrier", "step", "startup", "carrier", cfg.Shipping.Carrier)
+	}
+	if cfg.TryOn.URL != "" {
+		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
+	}
+	services.Mesher = segmentationMesher{waker: wake.New(), base: cfg.Wake.Segmentation}
+	if cfg.Wake.Live != "" {
+		live, waker := cfg.Wake.Live, wake.New()
+		services.LiveWebhook = func(ctx context.Context, body []byte, signature string) (*wake.Answer, error) {
+			return waker.Forward(ctx, live, "/webhook", body, http.Header{"Webhook-Signature": {signature}, "Content-Type": {"application/json"}}, 20*time.Second)
+		}
 	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
@@ -107,6 +128,16 @@ func mailer(cfg *config.Config) mail.Sender {
 	return nil
 }
 
+// smsSender is Brevo's transactional SMS when the Brevo key is set, and nothing
+// otherwise: phone sign-in then answers that it is unavailable and
+// /auth/providers does not report phone.
+func smsSender(cfg *config.Config) sms.Sender {
+	if cfg.Mail.BrevoAPIKey == "" {
+		return nil
+	}
+	return sms.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoSMSSender, cfg.Mail.BrevoSMSURL)
+}
+
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.
 // settle is what the captures job runs after its sweep to publish the outbox
 // and drain the consumers; nil where a running server does that itself.
@@ -125,4 +156,14 @@ func (a *App) Close() {
 	if a.Rooms != nil {
 		_ = a.Rooms.Close()
 	}
+}
+
+// segmentationMesher asks api/segmentation for a body .glb.
+type segmentationMesher struct {
+	waker *wake.Waker
+	base  string
+}
+
+func (m segmentationMesher) BodyMesh(ctx context.Context, request []byte) ([]byte, error) {
+	return m.waker.PostJSON(ctx, m.base, "/internal/body-mesh", request, 150*time.Second)
 }

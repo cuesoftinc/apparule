@@ -6,6 +6,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { useT } from "@/i18n/I18nProvider";
 
 export type BannerTone = "info" | "warn" | "error" | "success";
 
@@ -48,6 +49,7 @@ export function Banner({
   onAction,
   className,
 }: BannerProps) {
+  const t = useT();
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
   const Icon = TONE_ICON[tone];
@@ -90,7 +92,7 @@ export function Banner({
       {dismissable ? (
         <button
           type="button"
-          aria-label="Dismiss"
+          aria-label={t("Dismiss")}
           onClick={() => {
             setDismissed(true);
             onDismiss?.();

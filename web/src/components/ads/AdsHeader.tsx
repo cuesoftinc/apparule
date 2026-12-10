@@ -6,9 +6,10 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import clsx from "clsx";
+import { N_ } from "@/i18n/marker";
 
 const ACTION =
-  "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-me-2";
 
 export function AdsHeaderAction({
   href,
@@ -36,7 +37,7 @@ export function AdsHeaderAction({
 export function AdsHeader({
   title,
   backHref,
-  backLabel = "Back",
+  backLabel = N_("Back"),
   action,
   className,
 }: {

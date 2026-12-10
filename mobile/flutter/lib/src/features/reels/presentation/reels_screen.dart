@@ -1,8 +1,9 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
-
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+
+import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -28,20 +29,22 @@ import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
+import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
+import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 /// The least gap between the player card and the window edge or the rail's
 /// side, and the gap to the comments panel on wide windows.
@@ -51,10 +54,19 @@ const double _playerGap = 24;
 /// The Header sits 12 below the card's top edge on the iPad frames.
 const double _playerHeaderTop = 12;
 
+/// The comments panel's width beside the player on a tall portrait window.
+const double _portraitPanel = 380;
+
 /// The card's top and bottom margin on the iPad frames: 24 on a 744 high
 /// window (landscape), 38 on 1133 and 40 on 1194 (portrait).
 double playerInset(double windowHeight) =>
     math.max<double>(24, (24 + (windowHeight - 744) / 28).roundToDouble());
+
+/// The Reel a link or a tile named, read alone so it can lead the feed.
+// ignore: specify_nonobvious_property_types
+final reelByIdProvider = FutureProvider.autoDispose.family<Reel, String>(
+  (ref, id) => ref.watch(reelRepositoryProvider).reel(id),
+);
 
 /// The two Reels tabs in the header.
 enum ReelsTab { reels, following }
@@ -74,7 +86,13 @@ final reelsListProvider = FutureProvider.autoDispose
 /// audio line, and the comments sheet; Loading, Empty and Error. The tab is
 /// always drawn on its dark immersive ground, in Light too.
 class ReelsScreen extends ConsumerStatefulWidget {
-  const ReelsScreen({super.key});
+  const ReelsScreen({this.initialReelId, this.standalone = false, super.key});
+
+  /// Opened over the shell by a link or a tile: the header offers Back.
+  final bool standalone;
+
+  /// A shared or tapped Reel plays first, the feed follows it.
+  final String? initialReelId;
 
   @override
   ConsumerState<ReelsScreen> createState() => _ReelsScreenState();
@@ -83,9 +101,11 @@ class ReelsScreen extends ConsumerStatefulWidget {
 class _ReelsScreenState extends ConsumerState<ReelsScreen>
     with SingleTickerProviderStateMixin {
   final PageController _pages = PageController();
+  // A Reel's clock, not a decoration: Reduce Motion keeps its length.
   late final AnimationController _play = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 24),
+    animationBehavior: AnimationBehavior.preserve,
   );
   ReelsTab _tab = ReelsTab.reels;
   int _index = 0;
@@ -243,14 +263,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (mine) {
       final boost = await Sheet.show<bool>(
         context,
-        title: 'Reel Options',
+        title: context.l10n.copy065,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            MenuItem(
-              icon: AppIcons.megaphone,
-              label: 'Boost Reel',
-              onPressed: () => Navigator.of(context).pop(true),
+            Builder(
+              builder: (sheet) => MenuItem(
+                icon: AppIcons.megaphone,
+                label: context.l10n.copy066,
+                onPressed: () => Navigator.of(sheet).pop(true),
+              ),
             ),
           ],
         ),
@@ -279,18 +301,26 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Future<void> _share(Reel reel) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final copied = context.l10n.feedShareCopied;
-    final link = 'https://apparule.cuesoft.io/reels/${reel.id}';
-    unawaited(_countShare(reel));
-    try {
-      await SharePlus.instance.share(ShareParams(text: link));
-    } on Object {
-      await Clipboard.setData(ClipboardData(text: link));
-      showAppToastOn(messenger, copied, kind: ToastKind.success);
-    }
-  }
+  /// Send To: the reel's link goes into each chosen chat, or out to other
+  /// apps through Share Link.
+  Future<void> _share(Reel reel, BuildContext button) => showSendToSheet(
+    button,
+    ref,
+    ShareTarget(
+      id: reel.id,
+      link: reelShareLink(reel.id),
+      designer: MessagePerson(
+        username: reel.designer,
+        displayName: reel.displayName,
+        city: '',
+        avatarAsset: reel.avatarAsset,
+        isDesigner: true,
+      ),
+      reportKind: null,
+      sendsCard: false,
+    ),
+    onShared: () => _countShare(reel),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +328,23 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
         : dark.extension<AppColors>()!.bgImmersive;
-    final feed = ref.watch(reelsListProvider(_tab));
+    final listed = ref.watch(reelsListProvider(_tab));
+    final firstId = widget.initialReelId;
+    final first = firstId == null || _tab != ReelsTab.reels
+        ? null
+        : ref.watch(reelByIdProvider(firstId));
+    // The named Reel leads; one that cannot be read leaves the feed as is.
+    final lead = first?.value;
+    final rest = listed.value;
+    final feed = lead != null && rest != null
+        ? AsyncData<List<Reel>>(<Reel>[
+            lead,
+            for (final r in rest)
+              if (r.id != lead.id) r,
+          ])
+        : first != null && first.isLoading && rest != null
+        ? const AsyncLoading<List<Reel>>()
+        : listed;
     // The video, its scrims and the rail follow the app's theme (Figma
     // Light and Dark rows differ in the scrim); the header and the states
     // are always on the dark immersive ground.
@@ -352,32 +398,73 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       child: ColoredBox(
         color: ground,
         child: context.windowClass.hasRail
-            ? _wide(context, dark, feed.value, stack)
+            ? _wide(context, dark, feed, stack)
             : stack,
       ),
     );
   }
 
-  /// Medium and expanded windows: a rounded 9:16 player centred beside the
-  /// rail, and on an expanded window the comments in a panel at its side.
+  /// Medium and expanded windows: a rounded 9:16 player beside the rail,
+  /// and on an expanded window the comments in a panel filling the width to
+  /// the page margin (C84). With no Reel to play (Empty, Error) the card
+  /// takes the whole region; Loading mirrors the player and the panel.
   Widget _wide(
     BuildContext context,
     ThemeData dark,
-    List<Reel>? reels,
+    AsyncValue<List<Reel>> feed,
     Widget stack,
   ) {
     final windowClass = context.windowClass;
     final size = MediaQuery.sizeOf(context);
-    final panel = windowClass.isExpanded && _commentsOpen;
-    final inset = playerInset(size.height);
-    final room = size.width - 2 * _playerMargin;
-    final fromHeight = (size.height - 2 * inset) * 9 / 16;
-    final fromWidth = panel ? (room - _playerGap) / 2 : room;
-    final width = math.max<double>(0, math.min(fromHeight, fromWidth));
-    final height = width * 16 / 9;
+    final reels = feed.value;
+    final loading = reels == null && !feed.hasError;
     final current = reels == null || reels.isEmpty
         ? null
         : reels[_index.clamp(0, reels.length - 1)];
+    final panel =
+        windowClass.isExpanded && _commentsOpen && (current != null || loading);
+    final inset = playerInset(size.height);
+    final margin = AdaptiveMetrics.pageMargin(context.windowSize.width);
+    final ios = AppPlatform.resolve(context).isIos;
+    final clear = AdaptiveMetrics.railClear(
+      ios: ios,
+      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
+    );
+    // The region starts at the rail's edge: the card keeps the rail gap at
+    // its left and the page margin at the right.
+    final start = math.max<double>(AdaptiveMetrics.railGap, _playerMargin - 8);
+    final room = size.width - start - margin;
+    final fromHeight = (size.height - 2 * inset) * 9 / 16;
+    double width;
+    double height;
+    if (current == null && !loading) {
+      width = math.max<double>(0, room);
+      height = size.height - 2 * inset;
+    } else if (panel && AdaptiveMetrics.isLandscape(context.windowSize)) {
+      // Landscape splits the width as Figma does.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, (room - _playerGap) / 2),
+      );
+      height = width * 16 / 9;
+    } else if (panel) {
+      // A tall portrait window gives the player all but a 380 panel and the
+      // full height; the 9:16 clip covers it.
+      width = math.max<double>(
+        0,
+        math.min(fromHeight, room - _playerGap - _portraitPanel),
+      );
+      height = size.height - 2 * inset;
+    } else if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
+      // Portrait: the player takes the width beside the rail and the full
+      // height; a 9:16 clip covers it (as a phone's taller screen does).
+      final fromWidth = size.width - 2 * _playerMargin;
+      width = math.max<double>(0, math.min(fromWidth, fromHeight * 1.12));
+      height = size.height - 2 * inset;
+    } else {
+      width = math.max<double>(0, fromHeight);
+      height = width * 16 / 9;
+    }
     final player = SizedBox(
       width: width,
       height: height,
@@ -394,43 +481,62 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ),
       ),
     );
-    // Centred on the whole window when that clears the rail, else in the
-    // space right of it.
-    final ios = AppPlatform.resolve(context).isIos;
-    final clear = AdaptiveMetrics.railClear(
-      ios: ios,
-      leftInset: WindowInfo.maybeOf(context)?.leftInset ?? 0,
-    );
-    final windowWidth = context.windowSize.width;
-    final group = panel ? 2 * width + _playerGap : width;
-    final windowLeft = (windowWidth - group) / 2;
-    final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
-    return Align(
-      alignment: fits ? Alignment.centerLeft : Alignment.center,
-      child: Padding(
-        padding: EdgeInsets.only(left: fits ? windowLeft - clear : 0),
+    if (panel) {
+      // The comments carry their own 16 sides, so their hearts meet the
+      // page margin.
+      return Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: start,
+          end: margin - AppSpaceTokens.s16,
+        ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           spacing: _playerGap,
           children: <Widget>[
             player,
-            if (panel && current != null)
-              SizedBox(
-                width: width,
+            Expanded(
+              child: SizedBox(
                 height: height,
                 child: Theme(
                   data: dark,
-                  child: ReelCommentsSheet(
-                    key: ValueKey<String>(current.id),
-                    reelId: current.id,
-                    now: ref.read(clockProvider)(),
-                    panel: true,
-                    onCommented: () => unawaited(_recount(current.id)),
-                  ),
+                  child: current == null
+                      ? const ReelCommentsPanelLoading()
+                      : ReelCommentsSheet(
+                          key: ValueKey<String>(current.id),
+                          reelId: current.id,
+                          now: ref.read(clockProvider)(),
+                          panel: true,
+                          keyboardLift: math.max<double>(
+                            0,
+                            MediaQuery.viewInsetsOf(context).bottom -
+                                (size.height - height) / 2,
+                          ),
+                          onCommented: () => unawaited(_recount(current.id)),
+                        ),
                 ),
               ),
+            ),
           ],
         ),
+      );
+    }
+    if (current == null && !loading) {
+      return Padding(
+        padding: EdgeInsetsDirectional.only(start: start, end: margin),
+        child: Center(child: player),
+      );
+    }
+    // One player: centred on the whole window when that clears the rail,
+    // else in the space right of it.
+    final windowWidth = context.windowSize.width;
+    final windowLeft = (windowWidth - width) / 2;
+    final fits = windowLeft >= clear + AdaptiveMetrics.railGap;
+    return Align(
+      alignment: fits ? AlignmentDirectional.centerStart : Alignment.center,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: fits ? windowLeft - clear : 0,
+        ),
+        child: player,
       ),
     );
   }
@@ -441,7 +547,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     return AppHeader(
       style: AppHeaderStyle.reels,
       // The rail carries Create from medium windows up.
-      leading: context.windowClass.hasRail
+      leading: widget.standalone
+          ? AppIconButton(
+              icon: AppIcons.arrowBack,
+              size: AppIconButtonSize.l,
+              style: AppIconButtonStyle.bare,
+              iconColor: ink,
+              semanticLabel: l10n.screenBackLabel,
+              onPressed: () => leaveScreen(context),
+            )
+          : context.windowClass.hasRail
           ? null
           : AppIconButton(
               icon: AppIcons.plus,
@@ -459,24 +574,19 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         selected: _tab,
         onChanged: _select,
       ),
-      trailing: AppIconButton(
-        icon: AppIcons.filter,
-        size: AppIconButtonSize.l,
-        style: AppIconButtonStyle.bare,
-        iconColor: ink,
-        semanticLabel: l10n.reelsFilterLabel,
-        onPressed: () {},
-      ),
     );
   }
 
   Widget _stateOf(BuildContext context, {required bool empty}) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
+    // The iPad card centres the state in all its room (C84); the phone
+    // keeps the Figma offset.
+    final wide = context.windowClass.hasRail;
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: wide ? Alignment.center : Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.only(top: ios ? 256 : 287.5),
+        padding: EdgeInsets.only(top: wide ? 0 : (ios ? 256 : 287.5)),
         child: empty
             ? StateMessage(
                 kind: StateMessageKind.empty,
@@ -631,6 +741,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 );
               }
             },
+            onTryOn: reel.tryOnReady
+                ? () => unawaited(
+                    TryOnRoute(
+                      postId: reel.lookPostId ?? reel.id,
+                    ).push<void>(context),
+                  )
+                : null,
+            tryOnLabel: l10n.tryOnPill,
             onLike: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
             ),
@@ -649,7 +767,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               );
             },
             onRepost: () => unawaited(_repost(reel)),
-            onShare: () => unawaited(_share(reel)),
+            onShare: (button) => unawaited(_share(reel, button)),
             onSave: () => unawaited(
               runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
             ),
@@ -684,9 +802,9 @@ class _ReelsLoading extends StatelessWidget {
           required Widget child,
           double? left,
           double? right,
-        }) => Positioned(
-          left: left,
-          right: right,
+        }) => PositionedDirectional(
+          start: left,
+          end: right,
           bottom: height - top - h,
           child: child,
         );

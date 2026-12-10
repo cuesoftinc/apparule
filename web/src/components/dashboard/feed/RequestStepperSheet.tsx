@@ -5,11 +5,11 @@
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
-import { useState } from "react";
+import { pickLocale } from "@/i18n/active";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import {
   Check,
   CreditCard,
@@ -18,7 +18,7 @@ import {
   Shirt,
   StickyNote,
 } from "lucide-react";
-import type { DeliveryAddress, Post } from "@/models";
+import type { DeliveryAddress, OrderChoice, Post } from "@/models";
 import {
   currencySymbol,
   formatMoney,
@@ -26,12 +26,15 @@ import {
   inputToMinor,
   minorToInput,
 } from "@/lib/format";
+import { choiceLine } from "@/lib/order-choice";
 import {
   useRequestStepper,
   type StepperDetails,
 } from "@/controllers/use-request-stepper";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
+import type { LookOptions } from "@/models/repositories/orders-repo";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
@@ -44,6 +47,8 @@ import {
   lineInputClass,
 } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
+import { useT } from "@/i18n/I18nProvider";
+import { N_, tNow } from "@/i18n/marker";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
@@ -54,13 +59,15 @@ const STEP_TITLES = [
 
 /** Delivery fields a person fills; the rest come from their last order. */
 const EXTRA_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
-  { key: "phone", label: "Phone" },
-  { key: "state", label: "State" },
-  { key: "country", label: "Country" },
+  { key: "phone", label: N_("Phone") },
+  { key: "state", label: N_("State") },
+  { key: "country", label: N_("Country") },
 ];
 
 export interface RequestStepperSheetProps {
   post: Post | null;
+  /** From Try On: the fabric and colour the order carries (R14). */
+  choice?: OrderChoice;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -75,7 +82,7 @@ function ConfettiBurst() {
       {Array.from({ length: 12 }, (_, i) => (
         <span
           key={i}
-          className="absolute left-1/2 top-1/3 h-2 w-2 rounded-full"
+          className="absolute start-1/2 top-1/3 h-2 w-2 rounded-full"
           style={{
             background:
               i % 2 === 0 ? "var(--ap-accent-start)" : "var(--ap-accent-end)",
@@ -91,21 +98,41 @@ function ConfettiBurst() {
 
 export function RequestStepperSheet({
   post,
+  choice,
   onOpenChange,
 }: RequestStepperSheetProps) {
+  const t = useT();
   const { account } = useAuth();
   const location = account?.profile_location;
-  const stepper = useRequestStepper(post, {
-    ...(account ? { recipient_name: account.display_name } : {}),
-    ...(location
-      ? {
-          city: location.city,
-          state: location.state,
-          country: location.country,
-        }
-      : {}),
-  });
+  const stepper = useRequestStepper(
+    post,
+    {
+      ...(account ? { recipient_name: account.display_name } : {}),
+      ...(location
+        ? {
+            city: location.city,
+            state: location.state,
+            country: location.country,
+          }
+        : {}),
+    },
+    choice,
+  );
   const router = useRouter();
+  const needsMeasuring =
+    post !== null &&
+    !stepper.sessionsLoading &&
+    !stepper.sessionsError &&
+    stepper.sessions.length === 0;
+  // R7: the first Request with no measurements opens the capture, which
+  // returns here once saved.
+  useEffect(() => {
+    if (!needsMeasuring) return;
+    onOpenChange(false);
+    router.push(
+      `/dashboard/measure?capture=1&next=${encodeURIComponent(window.location.pathname)}`,
+    );
+  }, [needsMeasuring, onOpenChange, router]);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
   const close = (open: boolean) => {
@@ -126,6 +153,7 @@ export function RequestStepperSheet({
     selectedSession,
     details,
     setDetails,
+    look,
     staleWarning,
     budgetWarning,
     turnaroundWarning,
@@ -148,18 +176,18 @@ export function RequestStepperSheet({
     <Sheet
       open={post !== null}
       onOpenChange={close}
-      title={createdOrder ? "Request Sent" : "Request This Outfit"}
+      title={createdOrder ? t("Request Sent") : t("Request This Outfit")}
       centered
       onBack={!createdOrder && step > 0 ? back : undefined}
       stepper={
         createdOrder
           ? undefined
-          : { steps: STEPS, current: step, label: "New Request" }
+          : { steps: STEPS, current: step, label: N_("New Request") }
       }
     >
       {createdOrder ? (
         <section
-          aria-label="Request submitted"
+          aria-label={t("Request submitted")}
           className="relative flex flex-col items-center gap-4 py-8 text-center"
         >
           <ConfettiBurst />
@@ -170,17 +198,18 @@ export function RequestStepperSheet({
             <Check size={24} />
           </span>
           <h3 className="font-display text-body-lg font-bold text-text">
-            Request sent
+            {t("Request sent")}
           </h3>
           <p className="max-w-sm text-body text-text-2">
-            {createdOrder.designer.username} has your measurements for order #
-            {createdOrder.order_number} — you&apos;ll hear back with a quote.
+            {createdOrder.designer.username}{" "}
+            {t("has your measurements for order #")}
+            {createdOrder.order_number} {t("— you'll hear back with a quote.")}
           </p>
           <Link
             href={`/dashboard/orders/${createdOrder.id}`}
             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
           >
-            View Order
+            {t("View Order")}
           </Link>
         </section>
       ) : (
@@ -192,15 +221,15 @@ export function RequestStepperSheet({
               role="alert"
               title={
                 duplicate
-                  ? "You already have an open request for this outfit."
-                  : "Couldn't send your request"
+                  ? t("You already have an open request for this outfit.")
+                  : t("Couldn't send your request")
               }
               line={
                 duplicate
-                  ? "Open it from your orders to follow up."
+                  ? t("Open it from your orders to follow up.")
                   : failure.code === "network_failed" ||
                       failure.code === "unknown_error"
-                    ? "Check your connection and try again."
+                    ? t("Check your connection and try again.")
                     : failure.message
               }
               className="-mx-4 py-0"
@@ -217,14 +246,16 @@ export function RequestStepperSheet({
                   {STEP_TITLES[0]}
                 </span>
                 <span className="mt-1 block text-body text-text-2">
-                  Choose the measurements the designer will use.
+                  {t("Choose the measurements the designer will use.")}
                 </span>
               </legend>
               {staleWarning ? (
                 <NoticeRow
                   icon="alert"
-                  title="This snapshot is over 90 days old"
-                  line="Your fit may have changed. A new scan gives the best result."
+                  title={t("This snapshot is over 90 days old")}
+                  line={t(
+                    "Your fit may have changed. A new scan gives the best result.",
+                  )}
                   className="-mx-4"
                 />
               ) : null}
@@ -232,7 +263,7 @@ export function RequestStepperSheet({
                 <div
                   role="status"
                   aria-busy="true"
-                  aria-label="Loading"
+                  aria-label={t("Loading")}
                   className="flex flex-col"
                 >
                   {Array.from({ length: 3 }, (_, i) => (
@@ -251,21 +282,23 @@ export function RequestStepperSheet({
                 </div>
               ) : sessionsError ? (
                 <PaneError
-                  title="Couldn't load your measurements"
+                  title={t("Couldn't load your measurements")}
                   onRetry={reloadSessions}
                 />
               ) : sessions.length === 0 ? (
                 <EmptyState
                   context="vault"
-                  line="You need measurements first — capture or enter them in your vault."
-                  ctaLabel="Go to vault"
-                  onCta={() => router.push("/dashboard/vault")}
+                  line={t(
+                    "You need measurements first — capture or enter them on the Measure tab.",
+                  )}
+                  ctaLabel={t("Measure Now")}
+                  onCta={() => router.push("/dashboard/measure?capture=1")}
                 />
               ) : (
                 <ul
                   className="flex flex-col"
                   role="radiogroup"
-                  aria-label="Measurement snapshots"
+                  aria-label={t("Measurement snapshots")}
                 >
                   {sessions.map((session) => (
                     <li key={session.id}>
@@ -286,6 +319,7 @@ export function RequestStepperSheet({
             <DeliveryStep
               post={post}
               details={details}
+              look={look}
               setDetail={setDetail}
               budgetWarning={budgetWarning}
               turnaroundWarning={turnaroundWarning}
@@ -311,15 +345,21 @@ export function RequestStepperSheet({
                   <>
                     <SettingsRow
                       icon={Ruler}
-                      title={`Snapshot · ${selectedSession.measurements.length} values`}
-                      subtitle={`${format(new Date(selectedSession.created_at), "MMM d, yyyy")} · scan`}
+                      title={t("Snapshot · {count} values", {
+                        count: selectedSession.measurements.length,
+                      })}
+                      subtitle={t("{date} · scan", {
+                        date: new Intl.DateTimeFormat(pickLocale("en-US"), {
+                          dateStyle: "medium",
+                        }).format(new Date(selectedSession.created_at)),
+                      })}
                       chevron
                       onClick={() => setSnapshotOpen((v) => !v)}
                       testId="snapshot-toggle"
                     />
                     {snapshotOpen ? (
                       <ul
-                        aria-label="Snapshot values"
+                        aria-label={t("Snapshot values")}
                         className="border-t border-border px-4 py-2"
                       >
                         {selectedSession.measurements.map((m) => (
@@ -346,27 +386,34 @@ export function RequestStepperSheet({
                     .filter(Boolean)
                     .join(", ")}
                 />
+                {choiceLine(choice) ? (
+                  <SettingsRow
+                    icon={Shirt}
+                    title={tNow("Fabric and Colour")}
+                    subtitle={choiceLine(choice)}
+                  />
+                ) : null}
                 {details.notes ? (
                   <SettingsRow
                     icon={StickyNote}
-                    title="Notes"
+                    title={t("Notes")}
                     subtitle={details.notes}
                   />
                 ) : null}
                 <SettingsRow
                   icon={CreditCard}
-                  title="Budget"
+                  title={t("Budget")}
                   subtitle={
                     details.budgetCents !== null
                       ? formatMoney(details.budgetCents, post.currency)
-                      : "Open to quote"
+                      : t("Open to quote")
                   }
                 />
               </div>
               <p className="pt-2 text-micro text-text-2">
-                Measurements are AI-assisted estimates — confirm critical fits.
-                Your measurements are shared only with this designer, for this
-                order.
+                {t(
+                  "Measurements are AI-assisted estimates — confirm critical fits. Your measurements are shared only with this designer, for this order.",
+                )}
               </p>
             </div>
           ) : null}
@@ -378,7 +425,7 @@ export function RequestStepperSheet({
                 className="w-full"
                 onClick={() => router.push("/dashboard/orders")}
               >
-                View Orders
+                {t("View Orders")}
               </Button>
             ) : step < 2 ? (
               <Button
@@ -387,7 +434,7 @@ export function RequestStepperSheet({
                 disabled={!canContinue}
                 onClick={next}
               >
-                Continue
+                {t("Continue")}
               </Button>
             ) : (
               <Button
@@ -398,7 +445,7 @@ export function RequestStepperSheet({
                 onClick={() => void submit()}
                 data-testid="stepper-submit"
               >
-                {submitting ? "Submitting…" : "Submit Request"}
+                {submitting ? t("Submitting…") : t("Submit Request")}
               </Button>
             )}
           </footer>
@@ -408,16 +455,48 @@ export function RequestStepperSheet({
   );
 }
 
+/** One of the look's own options, picked from designed chips. */
+function ChoiceRow({
+  label,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
+      <p className="text-micro text-text-2">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <Chip
+            key={option}
+            label={option}
+            kind={option === value ? "selected" : "default"}
+            aria-pressed={option === value}
+            onClick={() => onPick(option)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Step 2: underline fields, the way the Delivery and Notes frame draws them. */
 function DeliveryStep({
   post,
   details,
+  look,
   setDetail,
   budgetWarning,
   turnaroundWarning,
 }: {
   post: Post;
   details: StepperDetails;
+  look: LookOptions;
   setDetail: <K extends keyof StepperDetails>(
     key: K,
     value: StepperDetails[K],
@@ -425,6 +504,7 @@ function DeliveryStep({
   budgetWarning: boolean;
   turnaroundWarning: boolean;
 }) {
+  const t = useT();
   // The fields the last order did not fill stay on the form while typing.
   const [extra] = useState(() =>
     EXTRA_DELIVERY.filter(({ key }) => !details.delivery[key]),
@@ -436,11 +516,27 @@ function DeliveryStep({
       <h3 className="font-display text-body-lg font-bold text-text">
         {STEP_TITLES[1]}
       </h3>
-      <LineField label="Recipient Name">
+      {look.fabrics.length > 0 ? (
+        <ChoiceRow
+          label={t("Fabric")}
+          options={look.fabrics}
+          value={details.fabric}
+          onPick={(v) => setDetail("fabric", v)}
+        />
+      ) : null}
+      {look.colours.length > 0 ? (
+        <ChoiceRow
+          label={t("Colour")}
+          options={look.colours}
+          value={details.colour}
+          onPick={(v) => setDetail("colour", v)}
+        />
+      ) : null}
+      <LineField label={t("Recipient Name")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="Full name"
+            placeholder={t("Full name")}
             autoComplete="name"
             value={details.delivery.recipient_name ?? ""}
             onChange={(e) => setAddress("recipient_name", e.target.value)}
@@ -448,11 +544,11 @@ function DeliveryStep({
           />
         )}
       </LineField>
-      <LineField label="Address">
+      <LineField label={t("Address")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="Street address"
+            placeholder={t("Street address")}
             autoComplete="street-address"
             value={details.delivery.line1 ?? ""}
             onChange={(e) => setAddress("line1", e.target.value)}
@@ -460,11 +556,11 @@ function DeliveryStep({
           />
         )}
       </LineField>
-      <LineField label="City">
+      <LineField label={t("City")}>
         {({ id }) => (
           <input
             id={id}
-            placeholder="City"
+            placeholder={t("City")}
             autoComplete="address-level2"
             value={details.delivery.city ?? ""}
             onChange={(e) => setAddress("city", e.target.value)}
@@ -486,10 +582,12 @@ function DeliveryStep({
         </LineField>
       ))}
       <LineField
-        label="Budget"
+        label={t("Budget")}
         helper={
           post.base_price_cents !== null
-            ? `Designer's base price is ${formatMoney(post.base_price_cents, post.currency)}`
+            ? t("Designer's base price is {money}", {
+                money: formatMoney(post.base_price_cents, post.currency),
+              })
             : undefined
         }
       >
@@ -518,15 +616,15 @@ function DeliveryStep({
       {budgetWarning ? (
         <NoticeRow
           icon="alert"
-          title="Your budget is below the base price"
-          line="The designer may decline or quote higher."
+          title={t("Your budget is below the base price")}
+          line={t("The designer may decline or quote higher.")}
           className="-mx-4 py-0"
         />
       ) : null}
-      <LineField label="Target date (optional)">
+      <LineField label={t("Target date (optional)")}>
         {() => (
           <DateInput
-            aria-label="Target date"
+            aria-label={t("Target date")}
             value={details.targetDate ? new Date(details.targetDate) : null}
             onChange={(date) =>
               setDetail(
@@ -541,18 +639,21 @@ function DeliveryStep({
       {turnaroundWarning ? (
         <NoticeRow
           icon="alert"
-          title="That date may be tight"
-          line={`The designer's typical turnaround is ${post.turnaround_days} days.`}
+          title={t("That date may be tight")}
+          line={t(
+            "The designer's typical turnaround is {turnaroundDays} days.",
+            { turnaroundDays: post.turnaround_days },
+          )}
           className="-mx-4 py-0"
         />
       ) : null}
       <div className="flex flex-col">
-        <p className="text-micro text-text-2">Optional</p>
-        <LineField label="Notes">
+        <p className="text-micro text-text-2">{t("Optional")}</p>
+        <LineField label={t("Notes")}>
           {({ id }) => (
             <input
               id={id}
-              placeholder="Anything the designer should know"
+              placeholder={t("Anything the designer should know")}
               maxLength={500}
               value={details.notes}
               onChange={(e) => setDetail("notes", e.target.value)}

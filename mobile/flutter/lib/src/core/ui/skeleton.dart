@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
-    show photoGridTileAspect;
+    show feedPhotoAspect, photoGridTileAspect;
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Skeleton` set's `kind` axis (54:464).
@@ -72,9 +73,14 @@ class Skeleton extends StatelessWidget {
           child: _Shimmer(radius: 0),
         );
       case SkeletonKind.photo:
+        // The feed photo: the loaded post's ratio, and its rounded corners
+        // on the iPad frames.
         return AspectRatio(
-          aspectRatio: 393 / 491.25,
-          child: _Shimmer(radius: 0, onMedia: tone == SkeletonTone.onMedia),
+          aspectRatio: feedPhotoAspect,
+          child: _Shimmer(
+            radius: context.windowClass.isCompact ? 0 : radii.lg,
+            onMedia: tone == SkeletonTone.onMedia,
+          ),
         );
       case SkeletonKind.card:
         return Column(
@@ -99,7 +105,7 @@ class Skeleton extends StatelessWidget {
                 children: <Widget>[
                   for (var i = 0; i < 3; i++)
                     Padding(
-                      padding: EdgeInsets.only(right: i < 2 ? 16 : 0),
+                      padding: EdgeInsetsDirectional.only(end: i < 2 ? 16 : 0),
                       child: _Shimmer(
                         height: 24,
                         width: 24,

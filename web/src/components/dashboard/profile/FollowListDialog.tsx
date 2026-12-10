@@ -17,16 +17,19 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 import type { UnfollowTarget } from "../UnfollowConfirmSheet";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { tNow } from "@/i18n/marker";
 
 export type FollowListKind = "followers" | "following";
 
 const TABS: { key: FollowListKind; label: string }[] = [
-  { key: "followers", label: "Followers" },
-  { key: "following", label: "Following" },
+  { key: "followers", label: N_("Followers") },
+  { key: "following", label: N_("Following") },
 ];
 
 function rowMeta(row: UserSummary): string | undefined {
-  return row.meta ?? (row.is_designer ? "Designer" : undefined);
+  return row.meta ?? (row.is_designer ? tNow("Designer") : undefined);
 }
 
 function RowsSkeleton() {
@@ -70,6 +73,7 @@ export function FollowListDialog({
   onUnfollow,
   onFollowChanged,
 }: FollowListDialogProps) {
+  const t = useT();
   const open = kind !== null;
   const followers = useFollowList(username, "followers", open);
   const following = useFollowList(username, "following", open);
@@ -94,7 +98,12 @@ export function FollowListDialog({
       .catch(() =>
         showToast({
           kind: "error",
-          message: `Couldn’t ${row.viewer_follows ? "unfollow" : "follow"} ${row.username}`,
+          message: tNow(
+            row.viewer_follows
+              ? "Couldn’t unfollow {username}"
+              : "Couldn’t follow {username}",
+            { username: row.username },
+          ),
         }),
       );
   }
@@ -110,7 +119,7 @@ export function FollowListDialog({
     >
       <div
         role="tablist"
-        aria-label="Followers and Following"
+        aria-label={t("Followers and Following")}
         className="flex items-start justify-center gap-6 pt-1"
       >
         {TABS.map((tab) => {
@@ -158,7 +167,11 @@ export function FollowListDialog({
         ) : list.failed ? (
           <ErrorState
             master
-            title={`Couldn’t load ${active}`}
+            title={
+              active === "followers"
+                ? t("Couldn’t load followers")
+                : t("Couldn’t load following")
+            }
             onRetry={list.retry}
           />
         ) : list.rows.length === 0 ? (
@@ -167,17 +180,17 @@ export function FollowListDialog({
             icon={Users}
             title={
               active === "followers"
-                ? "No followers yet"
-                : "Not following anyone yet"
+                ? t("No followers yet")
+                : t("Not following anyone yet")
             }
             line={
               active === "followers"
                 ? own
-                  ? "People who follow you show up here."
-                  : "People who follow this account show up here."
+                  ? t("People who follow you show up here.")
+                  : t("People who follow this account show up here.")
                 : own
-                  ? "Accounts you follow show up here."
-                  : "Accounts this person follows show up here."
+                  ? t("Accounts you follow show up here.")
+                  : t("Accounts this person follows show up here.")
             }
           />
         ) : (

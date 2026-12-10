@@ -10,6 +10,7 @@ import type {
   EventStatus,
   EventWrite,
   FashionWeek,
+  FashionWeekPicture,
   LiveComment,
   LiveHome,
   LiveIngest,
@@ -19,7 +20,20 @@ import type {
   ReplayState,
   RsvpState,
 } from "@/models/entities/live";
+import type {
+  EventInvite,
+  EventSales,
+  InviteState,
+  IssuedTicket,
+  MyEventInvite,
+  MyTicket,
+  TicketCheckout,
+  TicketOrder,
+  TicketTier,
+  TicketTierWrite,
+} from "@/models/entities/ticketing";
 import { MockApiError } from "./http";
+import { getModelsStore } from "./models-store";
 import { getStore } from "./store";
 
 const KEY = Symbol.for("apparule.mock-live-store");
@@ -137,6 +151,33 @@ interface StoredEvent {
   guests: Attendee[];
   followed_by: Set<string>;
 }
+
+interface StoredOrder {
+  id: string;
+  event_id: string;
+  tier_id: string;
+  buyer: string;
+  quantity: number;
+  amount_minor: number;
+  currency: string;
+  status: TicketOrder["status"];
+  reference: string;
+  tickets: IssuedTicket[];
+}
+
+interface StoredInvite {
+  id: string;
+  event_id: string;
+  invitee: string;
+  invited_by: string;
+  message: string;
+  state: InviteState;
+  created_at: string;
+  responded_at: string | null;
+}
+
+/** Most tickets one checkout takes. */
+export const MAX_TICKETS_PER_ORDER = 6;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -390,6 +431,23 @@ function seedEvents(now: number): StoredEvent[] {
   return events;
 }
 
+/** The strip of a week's page (R55): the API sends only the filled slots, in order. */
+const WEEK_PICTURES: Record<string, FashionWeekPicture[] | undefined> = {
+  "africa-fashion-week-nigeria": [
+    { kind: "runway", url: COVER.show },
+    { kind: "front_row", url: COVER.nigeria },
+    { kind: "pit", url: COVER.edo },
+    {
+      kind: "backstage",
+      url: "/landing/fashion-weeks/accra-fashion-week.webp",
+    },
+  ],
+  "accra-fashion-week": [
+    { kind: "runway", url: "/landing/fashion-weeks/accra-fashion-week.webp" },
+    { kind: "backstage", url: COVER.show },
+  ],
+};
+
 function seedWeeks(now: number): FashionWeek[] {
   const ymd = (ms: number) => iso(ms).slice(0, 10);
   return [
@@ -438,6 +496,10 @@ export class LiveStore {
   private weeks: FashionWeek[];
   private counter = 100;
   private followed = new Map<string, Set<string>>();
+  private tiers: TicketTier[] = [];
+  private orders: StoredOrder[] = [];
+  private invites: StoredInvite[] = [];
+  private checkouts = new Map<string, TicketCheckout>();
 
   constructor(readonly now: () => number = () => Date.now()) {
     const at = this.now();
@@ -448,6 +510,7 @@ export class LiveStore {
       "kiki.adeyemi",
       new Set([HOSTS.zainab.username, HOSTS.ade.username]),
     );
+    this.seedOrganiserData(at);
   }
 
   // -- people ---------------------------------------------------------------
@@ -481,14 +544,28 @@ export class LiveStore {
     };
   }
 
-  /** Designers aged 18 and over host streams and events (D72, D73). */
+  /** Designers and organisers aged 18 and over host streams and events (D72, D73, R31). */
   private host(username: string, what: "live" | "events"): AccountRef {
     const account = getStore().accountByUsername(username);
-    if (!account.designer.enabled || account.age_band === "13_17") {
-      throw new MockApiError("forbidden", "Hosting is for designers", 403, {
-        reason: account.age_band === "13_17" ? "minor" : "designer_required",
+    const organiser = getModelsStore().hasRole(username, "organiser");
+    if (account.age_band === "13_17") {
+      throw new MockApiError("forbidden", "Hosting is for adults", 403, {
+        reason: "minor",
         for: what,
       });
+    }
+    if (!account.designer.enabled && !organiser) {
+      throw new MockApiError(
+        "forbidden",
+        what === "live"
+          ? "Live is for designers and organisers"
+          : "Events are for organiser and designer accounts",
+        403,
+        {
+          reason: what === "live" ? "host_required" : "organiser_required",
+          for: what,
+        },
+      );
     }
     return this.ref(username);
   }
@@ -784,6 +861,12 @@ export class LiveStore {
     const live = this.streams.find(
       (s) => s.stream.event_id === e.event.id && s.stream.status === "live",
     );
+    const invite = this.invites.find(
+      (i) =>
+        i.event_id === e.event.id &&
+        i.invitee === viewer &&
+        i.state !== "withdrawn",
+    );
     return {
       ...copy,
       is_host: copy.host.username === viewer,
@@ -797,6 +880,11 @@ export class LiveStore {
             viewers: live.stream.viewers,
           }
         : undefined,
+      ticketing: this.ticketing(e.event.id),
+      lineup: this.invites
+        .filter((i) => i.event_id === e.event.id && i.state === "accepted")
+        .map((i) => this.ref(i.invitee)),
+      my_invite: invite ? { id: invite.id, state: invite.state } : null,
     };
   }
 
@@ -807,15 +895,21 @@ export class LiveStore {
       week?: string | null;
       from?: string | null;
       to?: string | null;
+      mine?: boolean;
     },
     cursor: string | null,
     limit: number,
   ): Page<EventItem> {
-    let rows = this.events
-      .map((e) => e.event)
-      .filter((e) => e.status === "published" || e.host.username === viewer)
-      .filter((e) => !this.hidden(viewer, e.host.username))
-      .filter((e) => getStore().discoverableBy(viewer, e.host.username));
+    let rows = this.events.map((e) => e.event);
+    if (q.mine) {
+      rows = rows.filter((e) => e.host.username === viewer);
+    } else {
+      rows = rows
+        .filter((e) => e.status === "published")
+        .filter((e) => Date.parse(e.ends_at) >= this.now())
+        .filter((e) => !this.hidden(viewer, e.host.username))
+        .filter((e) => getStore().discoverableBy(viewer, e.host.username));
+    }
     if (q.city) rows = rows.filter((e) => e.venue?.city === q.city);
     if (q.week) rows = rows.filter((e) => e.fashion_week?.slug === q.week);
     if (q.from) rows = rows.filter((e) => e.starts_at >= q.from!);
@@ -840,27 +934,50 @@ export class LiveStore {
     return this.eventView(viewer, e);
   }
 
-  createEvent(viewer: string, body: EventWrite): EventItem {
-    const me = this.host(viewer, "events");
+  /** The contract's rules for a write: a name, a future start, an end after it, and a place. */
+  private checkEventWrite(body: {
+    title?: string;
+    starts_at?: string;
+    ends_at?: string;
+    online?: boolean;
+    venue?: EventWrite["venue"];
+  }) {
     const title = (body.title ?? "").trim();
-    if (!title) {
+    if (!title || title.length > 120) {
       throw new MockApiError("validation_failed", "Add an event name", 422, {
         field: "title",
       });
     }
-    if (
-      Date.parse(body.starts_at) < this.now() ||
-      Date.parse(body.ends_at) < this.now()
-    ) {
+    const starts = Date.parse(body.starts_at ?? "");
+    const ends = Date.parse(body.ends_at ?? "");
+    if (!Number.isFinite(starts) || !Number.isFinite(ends)) {
+      throw new MockApiError("validation_failed", "Pick a time", 422, {
+        field: "starts_at",
+      });
+    }
+    if (starts < this.now() || ends < this.now()) {
       throw new MockApiError(
         "event_in_past",
         "Pick a time in the future",
         422,
-        {
-          field: "starts_at",
-        },
+        { field: "starts_at" },
       );
     }
+    if (ends <= starts) {
+      throw new MockApiError(
+        "validation_failed",
+        "The end must be after the start",
+        422,
+        { field: "ends_at" },
+      );
+    }
+    return title;
+  }
+
+  /** POST /events: a draft the host publishes with a PATCH. */
+  createEvent(viewer: string, body: EventWrite): EventItem {
+    const me = this.host(viewer, "events");
+    const title = this.checkEventWrite(body);
     const week = body.fashion_week
       ? this.weeks.find((w) => w.slug === body.fashion_week)
       : undefined;
@@ -881,7 +998,7 @@ export class LiveStore {
         fashion_week: week
           ? { id: week.id, slug: week.slug, name: week.name }
           : undefined,
-        status: "published",
+        status: "draft",
         going_count: 0,
         interested_count: 0,
         share_url: `/e/${id}`,
@@ -897,17 +1014,101 @@ export class LiveStore {
     return this.eventView(viewer, stored);
   }
 
+  /** PATCH /events/{id}: edits and the one-way status moves (draft, published, cancelled). */
   patchEvent(
     viewer: string,
     id: string,
-    patch: { status?: EventStatus },
+    patch: Partial<EventWrite> & { status?: EventStatus },
   ): EventItem {
     const e = this.findEvent(id);
     if (e.event.host.username !== viewer) {
       throw new MockApiError("forbidden", "Not your event", 403);
     }
+    const was = e.event.status;
+    if (patch.status && patch.status !== was) {
+      const allowed =
+        (was === "draft" && patch.status === "published") ||
+        (was !== "cancelled" && patch.status === "cancelled");
+      if (!allowed) {
+        throw new MockApiError(
+          "invalid_transition",
+          `A ${was} event can't become ${patch.status}`,
+          409,
+        );
+      }
+    }
+    const editing = ["title", "starts_at", "ends_at", "venue", "online"].some(
+      (k) => k in patch,
+    );
+    if (editing) {
+      if (was === "cancelled") {
+        throw new MockApiError(
+          "event_cancelled",
+          "This event was cancelled",
+          409,
+        );
+      }
+      const next = { ...e.event, ...patch };
+      const ends = Date.parse(next.ends_at);
+      if (
+        (patch.title !== undefined && !patch.title.trim()) ||
+        !(Date.parse(next.starts_at) < ends)
+      ) {
+        throw new MockApiError("validation_failed", "Check the event", 422, {
+          field: patch.title !== undefined ? "title" : "ends_at",
+        });
+      }
+      if (
+        ("starts_at" in patch || "ends_at" in patch) &&
+        (Date.parse(next.starts_at) < this.now() || ends < this.now())
+      ) {
+        throw new MockApiError(
+          "event_in_past",
+          "Pick a time in the future",
+          422,
+          { field: "starts_at" },
+        );
+      }
+    }
+    if (patch.title !== undefined) e.event.title = patch.title.trim();
+    if (patch.description !== undefined) {
+      e.event.description = patch.description;
+    }
+    if (patch.starts_at) e.event.starts_at = patch.starts_at;
+    if (patch.ends_at) e.event.ends_at = patch.ends_at;
+    if (patch.timezone) e.event.timezone = patch.timezone;
+    if ("venue" in patch) e.event.venue = patch.venue ?? undefined;
+    if (patch.online !== undefined) e.event.online = patch.online;
+    if (patch.kind) e.event.kind = patch.kind;
+    if (patch.guest_list_visible !== undefined) {
+      e.event.guest_list_visible = patch.guest_list_visible;
+    }
+    if ("fashion_week" in patch) {
+      const week = this.weeks.find((w) => w.slug === patch.fashion_week);
+      e.event.fashion_week = week
+        ? { id: week.id, slug: week.slug, name: week.name }
+        : undefined;
+    }
     if (patch.status) e.event.status = patch.status;
     return this.eventView(viewer, e);
+  }
+
+  /** DELETE /events/{id}: a draft only. */
+  deleteEvent(viewer: string, id: string): void {
+    const e = this.findEvent(id);
+    if (e.event.host.username !== viewer) {
+      throw new MockApiError("forbidden", "Not your event", 403);
+    }
+    if (e.event.status !== "draft") {
+      throw new MockApiError(
+        "event_not_draft",
+        "Only a draft can be deleted",
+        409,
+      );
+    }
+    this.events = this.events.filter((x) => x !== e);
+    this.tiers = this.tiers.filter((t) => t.event_id !== id);
+    this.invites = this.invites.filter((i) => i.event_id !== id);
   }
 
   rsvp(viewer: string, id: string, state: RsvpState | null): EventItem {
@@ -948,27 +1149,658 @@ export class LiveStore {
     return { items: JSON.parse(JSON.stringify(items)), next_cursor: null };
   }
 
+  // -- tickets --------------------------------------------------------------
+
+  private tierView(t: TicketTier): TicketTier {
+    return { ...t, remaining: Math.max(0, t.quantity - t.sold) };
+  }
+
+  private ticketing(eventId: string): EventItem["ticketing"] {
+    const tiers = this.tiers.filter((t) => t.event_id === eventId);
+    if (tiers.length === 0) return null;
+    const open = tiers.filter((t) => t.quantity - t.sold > 0);
+    const cheapest = [...(open.length > 0 ? open : tiers)].sort(
+      (a, b) => a.price_minor - b.price_minor,
+    )[0]!;
+    return {
+      from_minor: cheapest.price_minor,
+      currency: cheapest.currency,
+      sold_out: open.length === 0,
+      has_tiers: true,
+    };
+  }
+
+  private ownEvent(viewer: string, id: string): StoredEvent {
+    const e = this.findEvent(id);
+    if (e.event.host.username !== viewer) {
+      throw new MockApiError("forbidden", "Not your event", 403);
+    }
+    return e;
+  }
+
+  /** The public tier list of a published event, or the host's own at any status. */
+  ticketTiers(viewer: string, eventId: string): { items: TicketTier[] } {
+    const e = this.findEvent(eventId);
+    if (
+      (e.event.status !== "published" && e.event.host.username !== viewer) ||
+      this.hidden(viewer, e.event.host.username)
+    ) {
+      throw new MockApiError("not_found", "Event not found", 404);
+    }
+    return {
+      items: this.tiers
+        .filter((t) => t.event_id === eventId)
+        .map((t) => this.tierView(t)),
+    };
+  }
+
+  private checkTier(body: Partial<TicketTierWrite>, creating: boolean) {
+    if (creating || body.name !== undefined) {
+      const name = (body.name ?? "").trim();
+      if (!name || name.length > 60) {
+        throw new MockApiError("validation_failed", "Name the tier", 422, {
+          field: "name",
+        });
+      }
+    }
+    if (creating || body.price_minor !== undefined) {
+      const price = body.price_minor;
+      if (price === undefined || !Number.isInteger(price) || price < 0) {
+        throw new MockApiError("validation_failed", "Check the price", 422, {
+          field: "price_minor",
+        });
+      }
+    }
+    if (creating && !/^[A-Za-z]{3}$/.test(body.currency ?? "")) {
+      throw new MockApiError("validation_failed", "Choose a currency", 422, {
+        field: "currency",
+      });
+    }
+    if (creating || body.quantity !== undefined) {
+      const qty = body.quantity;
+      if (qty === undefined || !Number.isInteger(qty) || qty < 1) {
+        throw new MockApiError("validation_failed", "Check the quantity", 422, {
+          field: "quantity",
+        });
+      }
+    }
+  }
+
+  addTier(viewer: string, eventId: string, body: TicketTierWrite): TicketTier {
+    const e = this.ownEvent(viewer, eventId);
+    if (e.event.status === "cancelled") {
+      throw new MockApiError(
+        "event_cancelled",
+        "This event was cancelled",
+        409,
+      );
+    }
+    this.checkTier(body, true);
+    const tier: TicketTier = {
+      id: `tier-${(this.counter += 1)}`,
+      event_id: eventId,
+      name: body.name.trim(),
+      price_minor: body.price_minor,
+      currency: body.currency.toUpperCase(),
+      quantity: body.quantity,
+      sold: 0,
+      remaining: body.quantity,
+    };
+    this.tiers.push(tier);
+    return this.tierView(tier);
+  }
+
+  private findTier(id: string): TicketTier {
+    const tier = this.tiers.find((t) => t.id === id);
+    if (!tier) throw new MockApiError("not_found", "Tier not found", 404);
+    return tier;
+  }
+
+  updateTier(
+    viewer: string,
+    tierId: string,
+    patch: Partial<TicketTierWrite>,
+  ): TicketTier {
+    const tier = this.findTier(tierId);
+    this.ownEvent(viewer, tier.event_id);
+    this.checkTier(patch, false);
+    if (patch.quantity !== undefined && patch.quantity < tier.sold) {
+      throw new MockApiError(
+        "tier_oversold",
+        "The quantity can't go under what sold",
+        409,
+      );
+    }
+    if (
+      tier.sold > 0 &&
+      ((patch.price_minor !== undefined &&
+        patch.price_minor !== tier.price_minor) ||
+        (patch.currency !== undefined &&
+          patch.currency.toUpperCase() !== tier.currency))
+    ) {
+      throw new MockApiError(
+        "tier_sold",
+        "The price is fixed once a ticket sold",
+        409,
+      );
+    }
+    if (patch.name !== undefined) tier.name = patch.name.trim();
+    if (patch.price_minor !== undefined) tier.price_minor = patch.price_minor;
+    if (patch.currency !== undefined) {
+      tier.currency = patch.currency.toUpperCase();
+    }
+    if (patch.quantity !== undefined) tier.quantity = patch.quantity;
+    return this.tierView(tier);
+  }
+
+  removeTier(viewer: string, tierId: string): void {
+    const tier = this.findTier(tierId);
+    this.ownEvent(viewer, tier.event_id);
+    if (tier.sold > 0) {
+      throw new MockApiError(
+        "tier_sold",
+        "A tier with sales can't be removed",
+        409,
+      );
+    }
+    this.tiers = this.tiers.filter((t) => t !== tier);
+  }
+
+  private orderView(o: StoredOrder): TicketOrder {
+    return {
+      id: o.id,
+      status: o.status,
+      quantity: o.quantity,
+      amount_minor: o.amount_minor,
+      currency: o.currency,
+      reference: o.reference,
+      tier: this.tierView(this.findTier(o.tier_id)),
+    };
+  }
+
+  private issue(o: StoredOrder) {
+    o.status = "paid";
+    o.tickets = Array.from({ length: o.quantity }, () => ({
+      id: `tkt-${(this.counter += 1)}`,
+      code: `APR-${(this.counter * 7919).toString(36).toUpperCase().padStart(6, "0").slice(-6)}`,
+    }));
+  }
+
+  /** A free tier confirms at once; a paid one waits for verify-payment. Oversell is refused. */
+  checkout(
+    viewer: string,
+    eventId: string,
+    body: { tier_id: string; quantity: number },
+    key?: string | null,
+  ): TicketCheckout {
+    const memo = key ? this.checkouts.get(`${viewer}:${key}`) : undefined;
+    if (memo) return JSON.parse(JSON.stringify(memo)) as TicketCheckout;
+    const e = this.findEvent(eventId);
+    if (
+      e.event.status !== "published" ||
+      this.hidden(viewer, e.event.host.username)
+    ) {
+      throw new MockApiError("not_found", "Event not found", 404);
+    }
+    if (Date.parse(e.event.ends_at) < this.now()) {
+      throw new MockApiError("event_ended", "This event has ended", 409);
+    }
+    const tier = this.tiers.find(
+      (t) => t.id === body.tier_id && t.event_id === eventId,
+    );
+    if (!tier) throw new MockApiError("not_found", "Tier not found", 404);
+    const qty = body.quantity;
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_TICKETS_PER_ORDER) {
+      throw new MockApiError(
+        "validation_failed",
+        `Choose 1 to ${MAX_TICKETS_PER_ORDER} tickets`,
+        422,
+        { field: "quantity" },
+      );
+    }
+    if (tier.sold + qty > tier.quantity) {
+      throw new MockApiError("sold_out", "Not enough tickets left", 409, {
+        remaining: Math.max(0, tier.quantity - tier.sold),
+      });
+    }
+    tier.sold += qty;
+    const order: StoredOrder = {
+      id: `ord-${(this.counter += 1)}`,
+      event_id: eventId,
+      tier_id: tier.id,
+      buyer: viewer,
+      quantity: qty,
+      amount_minor: tier.price_minor * qty,
+      currency: tier.currency,
+      status: "pending",
+      reference: `tkt_test_${this.counter.toString(36)}`,
+      tickets: [],
+    };
+    const free = tier.price_minor === 0;
+    if (free) this.issue(order);
+    this.orders.push(order);
+    const out: TicketCheckout = {
+      order: this.orderView(order),
+      checkout: {
+        provider: free ? "free" : "paystack",
+        url: null,
+      },
+    };
+    if (key) {
+      this.checkouts.set(`${viewer}:${key}`, JSON.parse(JSON.stringify(out)));
+    }
+    return out;
+  }
+
+  /** Settles a pending test order (the emulated hosted checkout always succeeds). */
+  verifyPayment(
+    viewer: string,
+    orderId: string,
+  ): { order: TicketOrder; tickets: IssuedTicket[] } {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order || order.buyer !== viewer) {
+      throw new MockApiError("not_found", "Order not found", 404);
+    }
+    if (order.status === "pending") this.issue(order);
+    return {
+      order: this.orderView(order),
+      tickets: JSON.parse(JSON.stringify(order.tickets)),
+    };
+  }
+
+  myTickets(viewer: string): Page<MyTicket> {
+    const items: MyTicket[] = [];
+    for (const o of this.orders) {
+      if (o.buyer !== viewer || o.status !== "paid") continue;
+      const e = this.findEvent(o.event_id).event;
+      for (const ticket of o.tickets) {
+        items.push({
+          ticket,
+          order: this.orderView(o),
+          event: {
+            id: e.id,
+            title: e.title,
+            starts_at: e.starts_at,
+            ends_at: e.ends_at,
+            timezone: e.timezone,
+            cover_url: e.cover_url,
+            venue: e.venue,
+            online: e.online,
+            host: e.host,
+          },
+        });
+      }
+    }
+    items.sort((a, b) => a.event.starts_at.localeCompare(b.event.starts_at));
+    return { items: JSON.parse(JSON.stringify(items)), next_cursor: null };
+  }
+
+  sales(viewer: string, eventId: string): EventSales {
+    this.ownEvent(viewer, eventId);
+    const tiers = this.tiers.filter((t) => t.event_id === eventId);
+    const paid = this.orders.filter(
+      (o) => o.event_id === eventId && o.status === "paid",
+    );
+    const by_tier = tiers.map((t) => {
+      const rows = paid.filter((o) => o.tier_id === t.id);
+      return {
+        tier_id: t.id,
+        name: t.name,
+        sold: rows.reduce((n, o) => n + o.quantity, 0),
+        quantity: t.quantity,
+        gross_minor: rows.reduce((n, o) => n + o.amount_minor, 0),
+      };
+    });
+    return {
+      sold: by_tier.reduce((n, t) => n + t.sold, 0),
+      gross_minor: by_tier.reduce((n, t) => n + t.gross_minor, 0),
+      currency: tiers[0]?.currency ?? "",
+      by_tier,
+    };
+  }
+
+  // -- designer invites -----------------------------------------------------
+
+  private inviteView(i: StoredInvite): EventInvite {
+    return {
+      id: i.id,
+      event_id: i.event_id,
+      state: i.state,
+      message: i.message,
+      invitee: this.ref(i.invitee),
+      created_at: i.created_at,
+      responded_at: i.responded_at,
+    };
+  }
+
+  /** The host invites a designer: not blocked, not hidden, no repeat while one is open. */
+  invite(
+    viewer: string,
+    eventId: string,
+    body: { username?: string; message?: string },
+  ): EventInvite {
+    const e = this.ownEvent(viewer, eventId);
+    if (e.event.status === "cancelled") {
+      throw new MockApiError(
+        "event_cancelled",
+        "This event was cancelled",
+        409,
+      );
+    }
+    const username = (body.username ?? "").trim().replace(/^@/, "");
+    if (!username) {
+      throw new MockApiError("validation_failed", "Pick a designer", 422, {
+        field: "username",
+      });
+    }
+    const store = getStore();
+    let invitee;
+    try {
+      invitee = store.accountByUsername(username);
+    } catch {
+      throw new MockApiError("not_found", "Designer not found", 404);
+    }
+    if (
+      !invitee.designer.enabled ||
+      invitee.username === viewer ||
+      this.hidden(viewer, username) ||
+      !store.discoverableBy(viewer, username)
+    ) {
+      throw new MockApiError("not_found", "Designer not found", 404);
+    }
+    const message = (body.message ?? "").trim();
+    if (message.length > 300) {
+      throw new MockApiError(
+        "validation_failed",
+        "At most 300 characters",
+        422,
+        {
+          field: "message",
+        },
+      );
+    }
+    const open = this.invites.find(
+      (i) =>
+        i.event_id === eventId &&
+        i.invitee === username &&
+        (i.state === "pending" || i.state === "accepted"),
+    );
+    if (open) {
+      throw new MockApiError(
+        "already_invited",
+        "This designer already has an invite",
+        409,
+      );
+    }
+    // The unique (event, invitee) row is reused when an earlier invite ended.
+    const previous = this.invites.find(
+      (i) => i.event_id === eventId && i.invitee === username,
+    );
+    const stored: StoredInvite = previous ?? {
+      id: `inv-${(this.counter += 1)}`,
+      event_id: eventId,
+      invitee: username,
+      invited_by: viewer,
+      message,
+      state: "pending",
+      created_at: iso(this.now()),
+      responded_at: null,
+    };
+    stored.message = message;
+    stored.state = "pending";
+    stored.responded_at = null;
+    stored.created_at = iso(this.now());
+    if (!previous) this.invites.push(stored);
+    return this.inviteView(stored);
+  }
+
+  eventInvites(viewer: string, eventId: string): Page<EventInvite> {
+    this.ownEvent(viewer, eventId);
+    const items = this.invites
+      .filter((i) => i.event_id === eventId)
+      .map((i) => this.inviteView(i));
+    return { items, next_cursor: null };
+  }
+
+  private findInvite(id: string): StoredInvite {
+    const found = this.invites.find((i) => i.id === id);
+    if (!found) throw new MockApiError("not_found", "Invite not found", 404);
+    return found;
+  }
+
+  withdrawInvite(viewer: string, id: string): void {
+    const invite = this.findInvite(id);
+    this.ownEvent(viewer, invite.event_id);
+    if (invite.state !== "pending") {
+      throw new MockApiError("invite_closed", "This invite was answered", 409);
+    }
+    invite.state = "withdrawn";
+    invite.responded_at = iso(this.now());
+  }
+
+  myInvites(viewer: string, state?: string | null): Page<MyEventInvite> {
+    const items = this.invites
+      .filter(
+        (i) =>
+          i.invitee === viewer &&
+          i.state !== "withdrawn" &&
+          (!state || i.state === state),
+      )
+      .filter((i) => this.findEvent(i.event_id).event.status !== "draft")
+      .map((i) => this.myInviteView(i));
+    return { items, next_cursor: null };
+  }
+
+  private myInviteView(i: StoredInvite): MyEventInvite {
+    const e = this.findEvent(i.event_id).event;
+    return {
+      id: i.id,
+      state: i.state,
+      message: i.message,
+      event: {
+        id: e.id,
+        title: e.title,
+        starts_at: e.starts_at,
+        timezone: e.timezone,
+        cover_url: e.cover_url,
+        host: e.host,
+      },
+      created_at: i.created_at,
+    };
+  }
+
+  /** Only the invited designer answers, and only a pending invite. */
+  respondInvite(
+    viewer: string,
+    id: string,
+    answer: "accepted" | "declined",
+  ): MyEventInvite {
+    const invite = this.findInvite(id);
+    if (invite.invitee !== viewer) {
+      throw new MockApiError("not_found", "Invite not found", 404);
+    }
+    if (invite.state !== "pending") {
+      throw new MockApiError("invite_closed", "This invite was answered", 409);
+    }
+    invite.state = answer;
+    invite.responded_at = iso(this.now());
+    return this.myInviteView(invite);
+  }
+
+  // -- seeds for the organiser flows ----------------------------------------
+
+  /** An event Amara hosts (a draft, one on sale with a line-up, one that ended), and tiers on a seeded event. */
+  private seedOrganiserData(now: number) {
+    const at = (days: number, hour: number) => {
+      const d = new Date(now + days * DAY);
+      d.setUTCHours(hour, 0, 0, 0);
+      return d.getTime();
+    };
+    const host = this.ref("amara.designs");
+    const own = (
+      id: string,
+      title: string,
+      startMs: number,
+      status: EventStatus,
+      cover: string,
+    ) =>
+      this.events.push({
+        event: {
+          id,
+          kind: "runway_show",
+          title,
+          description:
+            "A small evening of made-to-measure looks, with fittings and a runway walk.",
+          cover_url: cover,
+          starts_at: iso(startMs),
+          ends_at: iso(startMs + 3 * HOUR),
+          timezone: "Africa/Lagos",
+          venue: venue("Amara Studio", "Lagos", "Nigeria"),
+          online: false,
+          host,
+          status,
+          going_count: 0,
+          interested_count: 0,
+          share_url: `/e/${id}`,
+          is_host: false,
+          host_followed: false,
+          guest_list_visible: true,
+        },
+        rsvps: new Map(),
+        guests: [],
+        followed_by: new Set(),
+      });
+    own(
+      "evt-amara-evening",
+      "Studio Evening",
+      at(5, 17),
+      "published",
+      COVER.gele,
+    );
+    own(
+      "evt-amara-capsule",
+      "Spring Capsule Preview",
+      at(20, 16),
+      "draft",
+      COVER.couple,
+    );
+    own(
+      "evt-amara-trunk",
+      "Autumn Trunk Show",
+      at(-10, 15),
+      "published",
+      COVER.walk,
+    );
+    const tier = (
+      id: string,
+      eventId: string,
+      name: string,
+      price_minor: number,
+      quantity: number,
+      sold: number,
+    ) =>
+      this.tiers.push({
+        id,
+        event_id: eventId,
+        name,
+        price_minor,
+        currency: "GBP",
+        quantity,
+        sold,
+        remaining: quantity - sold,
+      });
+    tier(
+      "tier-night-general",
+      "evt-ankara-night-market",
+      "General",
+      1500,
+      200,
+      128,
+    );
+    tier(
+      "tier-night-vip",
+      "evt-ankara-night-market",
+      "Front Row",
+      4500,
+      30,
+      29,
+    );
+    tier(
+      "tier-night-community",
+      "evt-ankara-night-market",
+      "Community Pass",
+      0,
+      50,
+      0,
+    );
+    tier("tier-evening-general", "evt-amara-evening", "General", 1200, 60, 12);
+    this.invites.push(
+      {
+        id: "inv-seed-tunde",
+        event_id: "evt-amara-evening",
+        invitee: "tunde.o",
+        invited_by: "amara.designs",
+        message: "Would you show three looks at the evening?",
+        state: "pending",
+        created_at: iso(now - 2 * HOUR),
+        responded_at: null,
+      },
+      {
+        id: "inv-seed-eniola",
+        event_id: "evt-amara-evening",
+        invitee: "eniola.stitches",
+        invited_by: "amara.designs",
+        message: "",
+        state: "accepted",
+        created_at: iso(now - DAY),
+        responded_at: iso(now - 20 * HOUR),
+      },
+    );
+  }
+
   // -- fashion weeks --------------------------------------------------------
 
+  /** The week's runways and events, so its counts always match its page. */
+  private weekShows(slug: string) {
+    return {
+      events: this.events.filter(
+        (e) =>
+          e.event.fashion_week?.slug === slug && e.event.status === "published",
+      ),
+      runways: this.streams.filter(
+        (s) => s.week === slug && s.stream.status === "scheduled",
+      ),
+    };
+  }
+
   fashionWeeks(): FashionWeek[] {
-    return JSON.parse(JSON.stringify(this.weeks));
+    return this.weeks.map((week) => {
+      const { events, runways } = this.weekShows(week.slug);
+      return {
+        ...JSON.parse(JSON.stringify(week)),
+        runway_count: runways.length,
+        event_count: events.length,
+      };
+    });
   }
 
   fashionWeek(viewer: string, slug: string): FashionWeek {
     const week = this.weeks.find((w) => w.slug === slug);
     if (!week) throw new MockApiError("not_found", "Not found", 404);
-    const events = this.events
-      .filter(
-        (e) =>
-          e.event.fashion_week?.slug === slug &&
-          getStore().discoverableBy(viewer, e.event.host.username),
-      )
+    const shows = this.weekShows(slug);
+    const events = shows.events
+      .filter((e) => getStore().discoverableBy(viewer, e.event.host.username))
       .map((e) => this.eventView(viewer, e))
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    const runways = this.streams
-      .filter((s) => s.week === slug && s.stream.status === "scheduled")
-      .map((s) => this.view(viewer, s));
-    return { ...JSON.parse(JSON.stringify(week)), events, runways };
+    const runways = shows.runways.map((s) => this.view(viewer, s));
+    return {
+      ...JSON.parse(JSON.stringify(week)),
+      runway_count: runways.length,
+      event_count: events.length,
+      pictures: WEEK_PICTURES[slug],
+      events,
+      runways,
+    };
   }
 }
 

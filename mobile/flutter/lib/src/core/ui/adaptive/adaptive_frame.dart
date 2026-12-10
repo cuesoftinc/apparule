@@ -6,7 +6,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Frames the router for medium and expanded windows: the ground, the rail
-/// slot and the content column or region. The tree keeps one shape at every
+/// slot and the content region beside it. The tree keeps one shape at every
 /// window class (only numbers change), so the navigator underneath keeps its
 /// state through rotation and window resizes. Compact windows get the phone
 /// layout with nothing around it.
@@ -45,36 +45,6 @@ class AdaptiveFrame extends StatelessWidget {
     return AdaptiveMetrics.railClear(ios: ios, leftInset: leftInset);
   }
 
-  /// A column frame's width in a window [windowWidth] wide whose rail ends
-  /// at [clear]: never under the rail.
-  static double columnWidthFor(
-    AdaptiveSpec spec,
-    double windowWidth,
-    WindowClass windowClass,
-    double clear, {
-    double leftInset = 0,
-  }) {
-    return switch (spec.column) {
-      AdaptiveColumn.standard => AdaptiveMetrics.columnWidth(
-        windowWidth,
-        clear,
-      ),
-      AdaptiveColumn.discover => AdaptiveMetrics.discoverWidth(
-        windowWidth,
-        windowClass,
-        clear,
-      ),
-      AdaptiveColumn.post =>
-        windowClass.isExpanded
-            ? AdaptiveMetrics.postWidth(
-                windowWidth,
-                clear,
-                leftInset: leftInset,
-              )
-            : AdaptiveMetrics.columnWidth(windowWidth, clear),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -85,36 +55,14 @@ class AdaptiveFrame extends StatelessWidget {
     final framed = !windowClass.isCompact;
     final leftInset = ios || !spec.rail || !framed ? 0.0 : media.padding.left;
     final clear = clearFor(spec, ios: ios, leftInset: leftInset);
-    final column = spec.kind == AdaptiveFrameKind.column && framed;
-    // A column is centred on the whole window, the rail floating over the
-    // margin; a region is everything right of the rail.
-    final contentWidth = column
-        ? columnWidthFor(
-            spec,
-            size.width,
-            windowClass,
-            clear,
-            leftInset: leftInset,
-          )
-        : size.width - clear;
-    final post =
-        column && spec.column == AdaptiveColumn.post && windowClass.isExpanded;
-    final columnLeft = post
-        ? AdaptiveMetrics.postLeft(
-            size.width,
-            contentWidth,
-            leftInset: leftInset,
-          )
-        : column
-        ? (size.width - contentWidth) / 2
-        : clear;
-    // Cutouts and bars at the window's sides only reach content that touches
-    // them: the rail covers the left one, a centred column clears both.
-    final rightGap = size.width - columnLeft - contentWidth;
+    // The content is everything right of the rail (C84); cutouts and bars
+    // at the window's left reach it only with no rail over them.
+    final contentWidth = size.width - clear;
+    final contentLeft = clear;
     final inner = media.copyWith(
       size: Size(contentWidth, size.height),
-      padding: _clipSides(media.padding, columnLeft, rightGap),
-      viewPadding: _clipSides(media.viewPadding, columnLeft, rightGap),
+      padding: _clipLeft(media.padding, contentLeft),
+      viewPadding: _clipLeft(media.viewPadding, contentLeft),
     );
     final ground = !framed
         ? null
@@ -131,26 +79,19 @@ class AdaptiveFrame extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            Positioned(
-              left: columnLeft,
+            PositionedDirectional(
+              start: contentLeft,
               top: 0,
               bottom: 0,
               width: contentWidth,
               child: MediaQuery(data: inner, child: child),
             ),
             rail,
-            Positioned(
-              left: 0,
+            PositionedDirectional(
+              start: 0,
               top: 0,
               bottom: 0,
-              width: dim && framed ? columnLeft : 0,
-              child: const IgnorePointer(child: ColoredBox(color: kModalDim)),
-            ),
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: dim && framed ? size.width - columnLeft - contentWidth : 0,
+              width: dim && framed ? contentLeft : 0,
               child: const IgnorePointer(child: ColoredBox(color: kModalDim)),
             ),
             modalHost,
@@ -161,10 +102,7 @@ class AdaptiveFrame extends StatelessWidget {
   }
 }
 
-/// [padding] less what a content frame [left] and [right] clear of the
-/// window's edges no longer meets.
-EdgeInsets _clipSides(EdgeInsets padding, double left, double right) =>
-    padding.copyWith(
-      left: (padding.left - left).clamp(0, padding.left),
-      right: (padding.right - right).clamp(0, padding.right),
-    );
+/// [padding] less what a content frame [left] clear of the window's left
+/// edge no longer meets.
+EdgeInsets _clipLeft(EdgeInsets padding, double left) =>
+    padding.copyWith(left: (padding.left - left).clamp(0, padding.left));

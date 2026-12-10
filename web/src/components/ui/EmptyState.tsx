@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./Button";
+import { N_ } from "@/i18n/marker";
 
 export type EmptyStateContext =
   | "feed"
@@ -39,46 +40,48 @@ const CONTEXT: Record<
 > = {
   feed: {
     icon: Home,
-    line: "Follow designers to fill your feed",
-    cta: "Explore outfits",
+    line: N_("Follow designers to fill your feed"),
+    cta: N_("Explore Outfits"),
     ctaKind: "gradient-primary",
   },
   vault: {
     icon: Ruler,
-    line: "No measurements yet — take your first scan",
-    cta: "Take measurement",
+    line: N_("No measurements yet — take your first scan"),
+    cta: N_("Take Measurement"),
     ctaKind: "gradient-primary",
   },
   orders: {
     icon: ShoppingBag,
-    line: "No orders yet",
-    cta: "Discover designers",
+    line: N_("No orders yet"),
+    cta: N_("Discover Designers"),
     ctaKind: "quiet",
   },
   explore: {
     icon: Search,
-    line: "Nothing matches that search",
-    cta: "Clear search",
+    line: N_("Nothing matches that search"),
+    cta: N_("Clear Search"),
     ctaKind: "quiet",
   },
   notifications: {
     icon: Bell,
-    line: "You're all caught up",
-    cta: "Back to feed",
+    line: N_("You're all caught up"),
+    cta: N_("Back to Feed"),
     ctaKind: "quiet",
   },
   // Profile tabs, lists and dialogs: icon, title and one line, no button.
   profile: {
     icon: User,
-    line: "Nothing here yet",
+    line: N_("Nothing here yet"),
     ctaKind: "quiet",
   },
   "camera-permission": {
     icon: Camera,
-    line: "Camera access is off — enable it in Settings to measure automatically",
-    cta: "Open Settings",
+    line: N_(
+      "Camera access is off — enable it in Settings to measure automatically",
+    ),
+    cta: N_("Open Settings"),
     ctaKind: "gradient-primary",
-    cta2: "Enter manually instead",
+    cta2: "Enter Manually Instead",
   },
 };
 

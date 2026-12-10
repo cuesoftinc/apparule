@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -94,7 +95,7 @@ class CaptureResults extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Button(
-                label: 'Save to Vault',
+                label: context.l10n.resultsSave,
                 loading: saving,
                 onPressed: onSave,
                 expand: true,
@@ -102,7 +103,7 @@ class CaptureResults extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Button(
-              label: 'Retake',
+              label: context.l10n.vaultRetake,
               kind: ButtonKind.quiet,
               onPressed: saving ? null : onRetake,
             ),

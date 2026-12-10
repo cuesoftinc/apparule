@@ -5,6 +5,38 @@ import { Toast } from "./Toast";
 import { ToastProvider, useToasts } from "../dashboard/toast-context";
 
 describe("Toast (§8.2)", () => {
+  // C91: the web takes the iOS shapes, so every toast is the iOS glass pill
+  // (Figma Toast 1148:4248), never the Android ink bar.
+  it.each(["success", "error", "neutral"] as const)(
+    "a %s toast is the glass pill with its icon",
+    (kind) => {
+      render(<Toast kind={kind} message="Look shared" autoDismissMs={0} />);
+      const toast = screen.getByRole("status");
+      const cls = toast.className;
+      expect(cls).toContain("rounded-[26px]");
+      expect(cls).toContain("backdrop-blur-[12px]");
+      expect(cls).toMatch(/\bbg-bg\/72\b/);
+      expect(cls).toContain("border-border");
+      expect(cls).not.toMatch(/\bbg-text\b/);
+      expect(toast.querySelector("svg")).not.toBeNull();
+    },
+  );
+
+  it("an action reads in the accent with hover and pressed states", () => {
+    render(
+      <Toast
+        message="Reposted"
+        action={{ label: "Undo", onClick: () => {} }}
+        autoDismissMs={0}
+      />,
+    );
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(undo.className).toContain("text-accent-pressed");
+    expect(undo.className).toContain("hover:bg-hover");
+    expect(undo.className).toContain("active:bg-pressed");
+    expect(undo.className).toContain("cursor-pointer");
+  });
+
   it("error+retry re-toasts with a Retry action (MI-18)", async () => {
     const onRetry = vi.fn();
     render(

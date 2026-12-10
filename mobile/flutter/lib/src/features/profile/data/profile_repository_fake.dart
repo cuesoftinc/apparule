@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/sample/sample_people.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:flutter/services.dart';
@@ -10,12 +11,22 @@ import 'package:flutter/services.dart';
 /// request all persist for the provider's keepAlive lifetime, so the B7
 /// banner state survives navigation the way the web mock's PATCH does.
 class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
-  ProfileRepositoryFake({AssetBundle? bundle, DateTime Function()? now})
+  ProfileRepositoryFake({
+    AssetBundle? bundle,
+    DateTime Function()? now,
+    this.viewer,
+  })
     // Instance-scoped bundle, never the global rootBundle — its string
     // cache pins futures to the zone that first loaded them, which
     // deadlocks later widget tests (C6 wave finding).
     : _bundle = bundle ?? PlatformAssetBundle(),
-      _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now;
+
+  /// The signed-in sample person (the TEST_MODE persona). When it is not
+  /// the seed account, the account keeps the seed's settings and takes the
+  /// person's own name, avatar, bio and city, so the designer persona's own
+  /// profile is the designer's, not the shopper's.
+  final String? viewer;
 
   static const String _meAsset = 'assets/seed/dev/me.json';
 
@@ -98,6 +109,23 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         deletionPending: me['deletion_state'] == 'deletion_pending',
         signInMethod: SignInMethod.fromWire(me['sign_in_method']),
       );
+      final seeded = _me!;
+      final viewer = this.viewer;
+      if (viewer != null && viewer != seeded.username) {
+        final person = sampleOf(viewer);
+        _me = seeded.copyWith(
+          id: person.username,
+          username: person.username,
+          displayName: person.displayName,
+          email: '${person.username}@example.com',
+          bio: person.bio,
+          avatarUrl: '/social/avatars/${person.username}.jpg',
+          location: seeded.location?.copyWith(city: person.city),
+          measurementTemplate: person.isDesigner
+              ? null
+              : seeded.measurementTemplate,
+        );
+      }
     }
   }
 

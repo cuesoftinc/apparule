@@ -1,25 +1,14 @@
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 
-/// How the window frames the current route once it is medium or expanded.
-enum AdaptiveFrameKind {
-  /// A centred content column of [AdaptiveSpec.column].
-  column,
-
-  /// The whole region beside the rail; the screen lays itself out in it
-  /// (split panes, the Reels player, cards).
-  region,
-}
-
-/// How wide a column frame is: the standard column, Discover's wider one or
-/// the post detail's two panes.
-enum AdaptiveColumn { standard, discover, post }
-
-/// The rail tabs of the iPad frames: seven items in this order.
+/// The rail items of the iPad frames, in this order (R26): the five tabs of
+/// the phone bar, then Messages, Notifications and Create, which the phone
+/// reaches from the top of Home.
 enum AdaptiveDestination {
   home('/'),
+  discover('/discover'),
+  measure('/measure'),
   reels('/reels'),
   messages('/messages'),
-  discover('/discover'),
   notifications('/notifications'),
   create(null),
   you('/profile');
@@ -31,24 +20,20 @@ enum AdaptiveDestination {
 }
 
 /// The frame a route gets at one window class, resolved from its path.
+/// Every route takes the whole region beside the rail (or the whole window
+/// with no rail) and lays itself out in it, never a phone column (C84).
 class AdaptiveSpec {
   const AdaptiveSpec({
     required this.rail,
-    required this.kind,
     required this.active,
-    this.column = AdaptiveColumn.standard,
     this.immersive = false,
     this.grey = false,
   });
 
   final bool rail;
-  final AdaptiveFrameKind kind;
 
   /// The rail item drawn active (null when no item is).
   final AdaptiveDestination? active;
-
-  /// Which width a column frame takes.
-  final AdaptiveColumn column;
 
   /// The route sits on the dark immersive ground (Reels).
   final bool immersive;
@@ -58,11 +43,7 @@ class AdaptiveSpec {
   final bool grey;
 
   /// The compact frame: nothing added around the phone layout.
-  static const AdaptiveSpec phone = AdaptiveSpec(
-    rail: false,
-    kind: AdaptiveFrameKind.region,
-    active: null,
-  );
+  static const AdaptiveSpec phone = AdaptiveSpec(rail: false, active: null);
 }
 
 const List<String> _noRailPrefixes = <String>[
@@ -86,12 +67,21 @@ bool _isAdsForm(String path) =>
 bool _under(String path, String prefix) =>
     path == prefix || path.startsWith('$prefix/');
 
-/// Sign-in and the first-run pages lay themselves out across the whole
-/// window (C84): full-bleed media beside or above the copy and the form.
-bool _isWholeWindow(String path) =>
-    _under(path, '/signin') ||
-    _under(path, '/welcome') ||
-    _under(path, '/onboarding');
+/// The live viewer and the broadcast play on the immersive ground.
+bool _isLiveImmersive(String path) =>
+    _under(path, '/live/go/broadcast') ||
+    (_under(path, '/live') && !_under(path, '/live/go'));
+
+/// New Event is a full-screen form, as New Campaign is.
+bool _isEventForm(String path) => path == '/events/new';
+
+/// The pages of Runways, Events, Fashion Weeks and Go Live draw on the
+/// app's Ground on the iPad frames.
+bool _onLiveGround(String path) =>
+    _under(path, '/runways') ||
+    _under(path, '/events') ||
+    _under(path, '/fashion-weeks') ||
+    (_under(path, '/live/go') && !_under(path, '/live/go/broadcast'));
 
 AdaptiveDestination? _destinationOf(
   String path, {
@@ -103,6 +93,7 @@ AdaptiveDestination? _destinationOf(
   if (path == '/' || _under(path, '/post')) return AdaptiveDestination.home;
   if (_under(path, '/notifications')) return AdaptiveDestination.notifications;
   if (_under(path, '/reels')) return AdaptiveDestination.reels;
+  if (_under(path, '/measure')) return AdaptiveDestination.measure;
   if (_under(path, '/messages')) return AdaptiveDestination.messages;
   if (_under(path, '/discover') ||
       _under(path, '/explore') ||
@@ -115,17 +106,14 @@ AdaptiveDestination? _destinationOf(
       _under(path, '/orders') ||
       _under(path, '/settings') ||
       _under(path, '/vault') ||
+      _under(path, '/studio') ||
       _under(path, '/earnings') ||
+      _under(path, '/designer') ||
       _under(path, '/ads')) {
     return AdaptiveDestination.you;
   }
   return null;
 }
-
-/// The Orders list beside an order, its thread or its pages, or one of them
-/// across the region where two panes do not fit.
-bool _isOrdersPanes(String path) =>
-    _under(path, '/orders') || path.startsWith('/messages/order/');
 
 /// The order pages draw on the app's Ground, not the white Surface.
 bool _onGround(String path) =>
@@ -147,56 +135,23 @@ AdaptiveSpec adaptiveSpecFor(
   final rail =
       results ||
       !(_noRailPrefixes.any((prefix) => _under(path, prefix)) ||
-          _isAdsForm(path));
-  final expanded = windowClass.isExpanded;
-  var kind = AdaptiveFrameKind.column;
-  var column = AdaptiveColumn.standard;
-  var immersive = false;
-  if (_under(path, '/reels') ||
+          _isAdsForm(path) ||
+          _isEventForm(path));
+  final immersive =
+      _under(path, '/reels') ||
       _under(path, '/stories') ||
       _under(path, '/create/story') ||
-      path == '/create/reel') {
-    kind = AdaptiveFrameKind.region;
-    immersive = true;
-  } else if (_isWholeWindow(path)) {
-    kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/messages')) {
-    // Messages, its threads and New Message lay themselves out across the
-    // region: the list beside the thread, or one page across it (C84).
-    kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/request')) {
-    kind = AdaptiveFrameKind.region;
-  } else if (expanded && _under(path, '/settings')) {
-    kind = AdaptiveFrameKind.region;
-  } else if (path == '/notifications') {
-    kind = AdaptiveFrameKind.region;
-  } else if (expanded && (path == '/profile' || path == '/vault')) {
-    kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/discover') || _under(path, '/explore')) {
-    column = AdaptiveColumn.discover;
-  } else if (expanded && _under(path, '/post')) {
-    column = AdaptiveColumn.post;
-  } else if (_isOrdersPanes(path)) {
-    kind = AdaptiveFrameKind.region;
-  } else if (results) {
-    // C84: the measurements fill the region beside the rail.
-    kind = AdaptiveFrameKind.region;
-  } else if (_under(path, '/capture') ||
-      path == '/create/reel/posting' ||
-      _isAdsForm(path)) {
-    // C84: whole-screen pages that draw their own media and panes.
-    kind = AdaptiveFrameKind.region;
-  }
+      path == '/create/reel' ||
+      _isLiveImmersive(path);
   return AdaptiveSpec(
     rail: rail,
-    kind: kind,
     active: _destinationOf(path, captureResults: results),
-    column: column,
     immersive: immersive,
     grey:
         (_under(path, '/capture') && !results) ||
         path == '/create/reel/posting' ||
         _isAdsForm(path) ||
-        _onGround(path),
+        _onGround(path) ||
+        _onLiveGround(path),
   );
 }

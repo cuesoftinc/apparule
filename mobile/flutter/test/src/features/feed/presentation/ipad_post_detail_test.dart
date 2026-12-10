@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/no_share_sheet.dart';
 import '../../../adaptive/adaptive_helpers.dart';
 
 /// Post Detail, the comments card and the share card on the iPad windows:
@@ -18,6 +19,7 @@ void main() {
   const postId = 'post-iyabo-agbada-royal';
   const windows = <Size>[Size(744, 1133), Size(1133, 744), Size(834, 1194)];
 
+  useNoShareSheet();
   final copied = <String>[];
 
   Future<void> boot(WidgetTester tester, Size size) async {
@@ -155,41 +157,41 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('the share icon opens the Share Look card', (tester) async {
+      testWidgets('the share icon opens the Send To card', (tester) async {
         await boot(tester, size);
         await tester.tap(shareButton);
         await tester.pumpAndSettle();
 
-        final title = find.text('Share Look');
+        final title = find.text('Send To');
         expect(title, findsOneWidget);
-        expect(find.text('Send in Message'), findsOneWidget);
-        expect(find.text('Copy Link'), findsOneWidget);
-        expect(find.text('Report'), findsOneWidget);
+        expect(find.text('Search people'), findsOneWidget);
+        expect(find.text('Share Link'), findsOneWidget);
+        expect(find.text('Report Post'), findsOneWidget);
         final rect = cardOf(tester, title);
         expect(rect.width, closeTo(sheetCardWidth(size), 0.5));
         expect(rect.center.dx, closeTo(size.width / 2, 0.5));
         expect(rect.center.dy, closeTo(size.height / 2, 0.5));
       });
 
-      testWidgets('Copy Link copies and closes the card', (tester) async {
+      testWidgets('Share Link copies and closes the card', (tester) async {
         await boot(tester, size);
         await tester.tap(shareButton);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Copy Link'));
+        await tester.tap(find.text('Share Link'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Share Look'), findsNothing);
+        expect(find.text('Send To'), findsNothing);
         expect(copied.single, contains('/p/$postId'));
         expect(find.byType(SnackBar), findsWidgets);
       });
 
-      testWidgets('Report opens the report card and a tap off closes it', (
+      testWidgets('Report Post opens the report card and a tap off closes it', (
         tester,
       ) async {
         await boot(tester, size);
         await tester.tap(shareButton);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Report'));
+        await tester.tap(find.text('Report Post'));
         await tester.pumpAndSettle();
         expect(find.text('Report Post'), findsWidgets);
         await tester.tapAt(const Offset(8, 8));
@@ -206,7 +208,7 @@ void main() {
         // The rail's Home item sits at about (59, size.height / 2 - 150).
         await tester.tapAt(Offset(59, size.height / 2 - 150));
         await tester.pumpAndSettle();
-        expect(find.text('Share Look'), findsNothing);
+        expect(find.text('Send To'), findsNothing);
         expect(find.text('Post'), findsWidgets);
       });
     });

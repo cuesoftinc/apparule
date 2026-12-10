@@ -15,9 +15,11 @@ import {
   LineField,
   lineInputClass,
   ListSkeleton,
+  PANE_FORM,
   PaneHeader,
 } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
+import { useT } from "@/i18n/I18nProvider";
 
 function Sent({
   title,
@@ -28,6 +30,7 @@ function Sent({
   line: string;
   onBack: () => void;
 }) {
+  const t = useT();
   return (
     <div
       role="status"
@@ -42,7 +45,7 @@ function Sent({
       <p className="max-w-64 text-body text-text-2">{line}</p>
       <div className="pt-2">
         <Button kind="quiet" onClick={onBack}>
-          Back to Settings
+          {t("Back to Settings")}
         </Button>
       </div>
     </div>
@@ -50,6 +53,7 @@ function Sent({
 }
 
 export function BecomeDesignerPane() {
+  const t = useT();
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const application = useDesignerApplication(refreshAccount);
@@ -64,30 +68,37 @@ export function BecomeDesignerPane() {
 
   return (
     <section
-      aria-label="Become a Designer"
+      aria-label={t("Become a Designer")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title="Become a Designer" onBack={back} hideBackOnWide />
+      <PaneHeader title={t("Become a Designer")} onBack={back} hideBackOnWide />
       {application.phase === "submitted" ? (
         <Sent
-          title="Application sent"
-          line="We will email you in 2 business days with a decision."
+          title={t("Application sent")}
+          line={t("We will email you in 2 business days with a decision.")}
           onBack={back}
         />
       ) : alreadyDesigner ? (
         <Sent
-          title="Designer profile active"
+          title={t("Designer profile active")}
           line={
             payoutsAvailable(account)
-              ? "Your designer profile is active. Add a payout account to accept requests."
-              : "Payouts aren't available on this account, so its looks don't take requests."
+              ? t(
+                  "Your designer profile is active. Add a payout account to accept requests.",
+                )
+              : t(
+                  "Payouts aren't available on this account, so its looks don't take requests.",
+                )
           }
           onBack={back}
         />
       ) : (
         <form
-          className="flex flex-1 flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-1 flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;
@@ -95,7 +106,9 @@ export function BecomeDesignerPane() {
           }}
         >
           <p className="text-body-lg text-text-2">
-            Tell us about your brand. We review applications in 2 business days.
+            {t(
+              "Tell us about your brand. We review applications in 2 business days.",
+            )}
           </p>
           {application.phase === "error" ? (
             <div
@@ -110,10 +123,10 @@ export function BecomeDesignerPane() {
               />
               <span className="flex flex-col">
                 <span className="text-body-lg text-text">
-                  Couldn&apos;t send your application
+                  {t("Couldn't send your application")}
                 </span>
                 <span className="text-caption text-text-2">
-                  Check your connection and try again.
+                  {t("Check your connection and try again.")}
                 </span>
               </span>
             </div>
@@ -123,7 +136,7 @@ export function BecomeDesignerPane() {
           ) : (
             <>
               <LineField
-                label="Brand Name"
+                label={t("Brand Name")}
                 error={application.fieldError ?? undefined}
               >
                 {({ id, describedBy }) => (
@@ -139,7 +152,7 @@ export function BecomeDesignerPane() {
                   />
                 )}
               </LineField>
-              <LineField label="Location">
+              <LineField label={t("Location")}>
                 {({ id }) => (
                   <input
                     id={id}
@@ -152,8 +165,8 @@ export function BecomeDesignerPane() {
                 )}
               </LineField>
               <LineField
-                label="Instagram or Website"
-                helper="Customers see this on your profile."
+                label={t("Instagram or Website")}
+                helper={t("Customers see this on your profile.")}
               >
                 {({ id, describedBy }) => (
                   <input
@@ -172,7 +185,7 @@ export function BecomeDesignerPane() {
                   type="button"
                   role="checkbox"
                   aria-checked={agreed}
-                  aria-label="I agree to the Designer terms"
+                  aria-label={t("I agree to the Designer terms")}
                   disabled={submitting}
                   onClick={() => setAgreed((v) => !v)}
                   className={clsx(
@@ -187,12 +200,14 @@ export function BecomeDesignerPane() {
                   ) : null}
                 </button>
                 <span className="text-body-lg text-text">
-                  I agree to the Designer terms
+                  {t("I agree to the Designer terms")}
                 </span>
               </div>
             </>
           )}
-          <div className="mt-auto pt-6">
+          {/* Under 744 the submit rests at the pane foot; from 744 it sits
+              12 px under the form, as Payout Account's Continue does. */}
+          <div className="mt-auto pt-6 md:mt-0 md:pt-0">
             <Button
               type="submit"
               kind={canSubmit || submitting ? "gradient-primary" : "quiet"}
@@ -201,8 +216,8 @@ export function BecomeDesignerPane() {
               className="w-full"
             >
               {application.phase === "error"
-                ? "Try Again"
-                : "Submit Application"}
+                ? t("Try Again")
+                : t("Submit Application")}
             </Button>
           </div>
         </form>

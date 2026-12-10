@@ -25,6 +25,7 @@ import {
   type CommentAuthorSeed,
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
+import { useT } from "@/i18n/I18nProvider";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -81,13 +82,14 @@ function Row({
   onReply,
   onReport,
 }: RowProps) {
+  const t = useT();
   return (
     <li
       data-testid="reel-comment"
       data-posting={posting || undefined}
       className={clsx(
         "flex items-start gap-3 px-4 py-3",
-        reply && "pl-[60px]",
+        reply && "ps-[60px]",
         posting && "opacity-50",
       )}
     >
@@ -105,7 +107,7 @@ function Row({
           <span className="text-text-2">{formatAgo(comment.created_at)}</span>
           {isAuthor ? (
             <span className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent-text">
-              Author
+              {t("Author")}
             </span>
           ) : null}
         </div>
@@ -113,27 +115,31 @@ function Row({
         <div className="mt-2 flex items-center gap-4">
           <button
             type="button"
-            aria-label={`Reply to ${comment.author.username}`}
+            aria-label={t("Reply to {username}", {
+              username: comment.author.username,
+            })}
             onClick={onReply}
             className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
           >
-            Reply
+            {t("Reply")}
           </button>
           {onReport && !posting ? (
             <button
               type="button"
-              aria-label={`Report ${comment.author.username}'s comment`}
+              aria-label={t("Report {username}'s comment", {
+                username: comment.author.username,
+              })}
               onClick={onReport}
               className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
             >
-              Report
+              {t("Report")}
             </button>
           ) : null}
         </div>
       </div>
       <button
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onLike}
         className="flex w-9 shrink-0 flex-col items-center gap-0.5 rounded-card py-1 text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
@@ -149,13 +155,14 @@ function Row({
 }
 
 function Skeleton() {
+  const t = useT();
   const bone =
     "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading comments"
+      aria-label={t("Loading comments")}
       className="flex min-h-full flex-col justify-center gap-5 px-4"
     >
       {[0, 1, 2].map((i) => (
@@ -180,6 +187,7 @@ export function ReelCommentsPanel({
   variant = "panel",
   className,
 }: ReelCommentsPanelProps) {
+  const t = useT();
   const titleId = useId();
   const comments = useReelComments(reelId, me, onCountChange);
   const [draft, setDraft] = useState("");
@@ -235,23 +243,33 @@ export function ReelCommentsPanel({
         className,
       )}
     >
-      <header className="relative flex h-[38px] shrink-0 items-center justify-center">
+      {/* The panel beside the player has its own title row and Close, as
+          the sheet does: the reel's comment button is not the only way out. */}
+      <header
+        className={clsx(
+          "relative flex shrink-0 items-center justify-center",
+          variant === "panel"
+            ? "h-14 border-b border-border px-14"
+            : "h-[38px]",
+        )}
+      >
         <h2
           id={titleId}
           className="font-display text-[18px] font-semibold leading-[22px]"
         >
-          Comments
+          {t("Comments")}
         </h2>
-        {variant === "sheet" ? (
-          <button
-            type="button"
-            aria-label="Close comments"
-            onClick={onClose}
-            className="absolute right-2 grid size-11 place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed"
-          >
-            <X size={20} />
-          </button>
-        ) : null}
+        <button
+          type="button"
+          aria-label={t("Close comments")}
+          onClick={onClose}
+          className={clsx(
+            "absolute grid size-11 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none",
+            variant === "panel" ? "end-1.5" : "end-2",
+          )}
+        >
+          <X size={20} />
+        </button>
       </header>
 
       <div
@@ -268,12 +286,12 @@ export function ReelCommentsPanel({
               <CircleAlert size={26} />
             </span>
             <h3 className="font-display text-body-lg font-semibold">
-              Couldn’t load comments
+              {t("Couldn’t load comments")}
             </h3>
             <p className="text-caption text-text-2">
-              Check your connection and try again.
+              {t("Check your connection and try again.")}
             </p>
-            <Button onClick={comments.retry}>Try Again</Button>
+            <Button onClick={comments.retry}>{t("Try Again")}</Button>
           </div>
         ) : null}
         {comments.empty ? (
@@ -282,9 +300,11 @@ export function ReelCommentsPanel({
               <MessageCircle size={26} />
             </span>
             <h3 className="font-display text-body-lg font-semibold">
-              No comments yet
+              {t("No comments yet")}
             </h3>
-            <p className="text-caption text-text-2">Start the conversation.</p>
+            <p className="text-caption text-text-2">
+              {t("Start the conversation.")}
+            </p>
           </div>
         ) : null}
         {comments.status === "ready" && threadCount > 0 ? (
@@ -321,7 +341,7 @@ export function ReelCommentsPanel({
         {comments.hasMore ? (
           <div className="flex justify-center py-3">
             <Button kind="quiet" size="sm" onClick={comments.loadMore}>
-              Show more comments
+              {t("Show More Comments")}
             </Button>
           </div>
         ) : null}
@@ -345,14 +365,14 @@ export function ReelCommentsPanel({
       {comments.status === "ready" && threadCount > 0 ? (
         <div
           role="group"
-          aria-label="Quick reactions"
+          aria-label={t("Quick reactions")}
           className="flex shrink-0 items-center justify-between px-4 py-1"
         >
           {QUICK_REACTIONS.map((emoji) => (
             <button
               key={emoji}
               type="button"
-              aria-label={`React ${emoji}`}
+              aria-label={t("React {emoji}", { emoji: emoji })}
               onClick={() => react(emoji)}
               className="grid size-11 place-items-center rounded-pill text-[22px] transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
             >
@@ -364,10 +384,13 @@ export function ReelCommentsPanel({
 
       {replyTo ? (
         <div className="flex shrink-0 items-center justify-between px-4 pb-1 text-caption text-text-2">
-          <span>Replying to @{replyTo.author.username}</span>
+          <span>
+            {t("Replying to @")}
+            {replyTo.author.username}
+          </span>
           <button
             type="button"
-            aria-label="Cancel reply"
+            aria-label={t("Cancel reply")}
             onClick={() => setReplyTo(null)}
             className="grid size-8 place-items-center rounded-pill hover:bg-hover active:bg-pressed"
           >
@@ -377,7 +400,7 @@ export function ReelCommentsPanel({
       ) : null}
       {comments.sendFailed ? (
         <p role="alert" className="shrink-0 px-4 pb-1 text-caption text-error">
-          Couldn’t post your comment. Try again.
+          {t("Couldn’t post your comment. Try again.")}
         </p>
       ) : null}
       <form
@@ -391,13 +414,13 @@ export function ReelCommentsPanel({
           value={draft}
           maxLength={COMMENT_MAX}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Add a comment…"
-          aria-label="Add a comment"
+          placeholder={t("Add a comment…")}
+          aria-label={t("Add a comment")}
           className="h-11 min-w-0 flex-1 rounded-pill border border-line-strong bg-transparent px-4 text-body text-text placeholder:text-text-2"
         />
         <button
           type="submit"
-          aria-label="Post comment"
+          aria-label={t("Post comment")}
           disabled={!draft.trim()}
           className="grid size-11 place-items-center rounded-pill text-accent-text transition-[transform,background-color] duration-120 ease-standard enabled:hover:bg-hover enabled:active:scale-90 enabled:active:bg-pressed disabled:text-text-2 disabled:opacity-60 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
         >

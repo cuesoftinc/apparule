@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -6,6 +7,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/sound_toggle.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
+import 'package:apparule/src/core/ui/try_on_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,6 +55,8 @@ class ReelPlayer extends StatelessWidget {
     this.onAuthor,
     this.onFollow,
     this.onLook,
+    this.onTryOn,
+    this.tryOnLabel = 'Try On',
     this.onLike,
     this.onComment,
     this.onRepost,
@@ -100,10 +104,18 @@ class ReelPlayer extends StatelessWidget {
   final VoidCallback? onAuthor;
   final VoidCallback? onFollow;
   final VoidCallback? onLook;
+
+  /// The Try On pill beside the look tag; null (the post's 3D garment is not
+  /// ready) draws none.
+  final VoidCallback? onTryOn;
+  final String tryOnLabel;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
-  final VoidCallback? onShare;
+
+  /// Share, with the Share button's own context so the iPad popover points
+  /// at it.
+  final ValueChanged<BuildContext>? onShare;
   final VoidCallback? onSave;
 
   /// The ⋯ on the rail; null draws no ⋯, since a menu with nothing in it
@@ -193,8 +205,8 @@ class ReelPlayer extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             top: 260,
             bottom: 0,
             width: 190,
@@ -226,8 +238,8 @@ class ReelPlayer extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            right: AppSpaceTokens.s4,
+          PositionedDirectional(
+            end: AppSpaceTokens.s4,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -255,7 +267,7 @@ class ReelPlayer extends StatelessWidget {
                   layout: MediaActionLayout.rail,
                   count: commentCount,
                   onPressed: onComment,
-                  semanticLabel: 'Comment',
+                  semanticLabel: context.l10n.reelsComment,
                 ),
                 MediaAction(
                   kind: MediaActionKind.repost,
@@ -265,12 +277,14 @@ class ReelPlayer extends StatelessWidget {
                   onPressed: onRepost,
                   semanticLabel: reposted ? 'Remove repost' : 'Repost',
                 ),
-                MediaAction(
-                  kind: MediaActionKind.share,
-                  layout: MediaActionLayout.rail,
-                  count: shareCount,
-                  onPressed: onShare,
-                  semanticLabel: 'Share',
+                Builder(
+                  builder: (button) => MediaAction(
+                    kind: MediaActionKind.share,
+                    layout: MediaActionLayout.rail,
+                    count: shareCount,
+                    onPressed: onShare == null ? null : () => onShare!(button),
+                    semanticLabel: context.l10n.vaultShare,
+                  ),
                 ),
                 MediaAction(
                   kind: MediaActionKind.save,
@@ -285,26 +299,39 @@ class ReelPlayer extends StatelessWidget {
                     kind: MediaActionKind.menu,
                     layout: MediaActionLayout.rail,
                     onPressed: onMenu,
-                    semanticLabel: 'More options',
+                    semanticLabel: context.l10n.postOptionsLabel,
                   ),
               ],
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 56,
+          PositionedDirectional(
+            start: 0,
+            end: 56,
             bottom: bottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (lookLabel != null)
+                if (lookLabel != null || onTryOn != null)
                   Padding(
-                    padding: const EdgeInsets.only(left: AppSpaceTokens.s16),
-                    child: LookTagChip(label: lookLabel!, onPressed: onLook),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpaceTokens.s16,
+                    ),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        if (lookLabel != null)
+                          LookTagChip(label: lookLabel!, onPressed: onLook),
+                        if (onTryOn != null)
+                          TryOnPill(label: tryOnLabel, onPressed: onTryOn),
+                      ],
+                    ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.only(left: AppSpaceTokens.s12),
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s12,
+                  ),
                   child: Row(
                     children: <Widget>[
                       StoryRing(
@@ -347,8 +374,8 @@ class ReelPlayer extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: AppSpaceTokens.s16,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpaceTokens.s16,
                     top: AppSpaceTokens.s6,
                   ),
                   child: Row(
@@ -381,7 +408,7 @@ class ReelPlayer extends StatelessWidget {
             right: AppSpaceTokens.s16,
             bottom: trackBottom(ios: ios),
             child: Semantics(
-              label: 'Playback position',
+              label: context.l10n.reelsPlaybackPosition,
               value: '${(progress * 100).round()} percent',
               excludeSemantics: true,
               child: Container(
@@ -436,7 +463,7 @@ class _TrackState extends State<_Track> {
       tween: Tween<double>(end: widget.progress),
       duration: glide ? const Duration(milliseconds: 500) : Duration.zero,
       builder: (context, value, _) => FractionallySizedBox(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         widthFactor: value,
         child: ColoredBox(color: widget.color),
       ),

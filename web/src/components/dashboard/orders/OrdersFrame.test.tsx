@@ -105,10 +105,12 @@ describe("OrdersFrame", () => {
 
   it("loading draws a skeleton and no list", () => {
     show([], { loading: true });
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute(
+    expect(screen.getByTestId("orders-list-skeleton")).toHaveAttribute(
       "aria-busy",
       "true",
     );
+    // the open order's pane loads beside it, its title held by a bone
+    expect(screen.getByTestId("order-pane-loading")).toBeInTheDocument();
     expect(screen.queryByTestId("orders-list")).toBeNull();
   });
 
@@ -175,12 +177,27 @@ describe("OrdersFrame", () => {
     expect(paneWrap?.className).not.toContain("hidden");
   });
 
-  it("a list that is loading, failed or empty stands alone and centred", () => {
+  it("an empty or failed list gives the body to one centred state, no pane", () => {
     show([]);
-    const [listWrap, paneWrap] = Array.from(
-      screen.getByTestId("orders-frame").children,
-    );
-    expect(listWrap?.className).toContain("min-[880px]:mx-auto");
-    expect(paneWrap?.className).toContain("min-[880px]:hidden");
+    expect(screen.queryByTestId("orders-frame")).toBeNull();
+    const state = document.querySelector("[data-page-state]")!;
+    expect(state).toHaveTextContent("No orders yet");
+    expect(state.className).toContain("items-center");
+    expect(state.className).toContain("justify-center");
+  });
+
+  it("titles the page Orders; the back arrow is the phone's only", () => {
+    show([order("1")]);
+    const header = document.querySelector("[data-page-header]")!;
+    expect(
+      within(header as HTMLElement).getByRole("heading", {
+        level: 1,
+        name: "Orders",
+      }),
+    ).toBeInTheDocument();
+    const back = within(header as HTMLElement).getByRole("button", {
+      name: "Back to profile",
+    });
+    expect(back.className).toContain("md:hidden");
   });
 });

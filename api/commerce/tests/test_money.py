@@ -271,6 +271,62 @@ async def test_a_stripe_paid_order_is_refunded_through_stripe(contract):
     assert refused["kind"] == "refund_failed" and refused["reason"] == "provider_refused"
 
 
+def _stripe_delivered() -> dict:
+    msg = _delivered()
+    msg["payout_recipient"] = {"provider": "stripe", "account_id": "acct_test1"}
+    msg["payment"] = msg["payment"] | {"provider": "stripe", "provider_transaction_id": "pi_test_1"}
+    return msg
+
+
+def _transfer_client(calls: list, status: int = 200) -> Stripe:
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
+        return httpx.Response(status, json={"id": "tr_test_1"} if status < 400 else {"error": {"message": "no"}})
+
+    return Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+
+
+async def test_delivery_pays_a_connect_account_by_stripe_transfer(contract):
+    msg = _stripe_delivered()
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    calls: list = []
+    paystack = FakePaystack({})
+    out = await Movements(paystack.client(), FEE, _transfer_client(calls)).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    ref = payout_reference(msg["request_id"])
+    assert out["kind"] == "payout_released" and out["provider_ref"] == "tr_test_1" and out["reference"] == ref
+    assert out["amount"]["amount"] == 4_050_000 and out["fee"]["amount"] == 450_000 and sum(line["amount"] for line in out["ledger"]) == 0
+    assert calls == [("/v1/transfers", {"amount": "4050000", "currency": "ngn", "destination": "acct_test1", "transfer_group": ref, "metadata[reference]": ref}, f"transfer-{ref}")]
+    assert paystack.calls == []
+
+
+async def test_a_stripe_payout_is_refused_or_waits_for_a_human(contract):
+    msg = _stripe_delivered()
+    refused = await Movements(None, FEE, _transfer_client([], 400)).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, refused)
+    assert refused["kind"] == "payout_failed" and refused["reason"] == "provider_refused"
+    down = await Movements(None, FEE, _transfer_client([], 503)).on_transition(msg)
+    assert down["kind"] == "payout_failed" and down["reason"] == "provider_error"
+    assert await Movements(FakePaystack({}).client(), FEE).on_transition(msg) is None
+
+
+def test_a_reversed_stripe_transfer_fails_the_payout(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    msg = {
+        "provider_event_id": "11111111-1111-4111-8111-111111111111",
+        "provider": "stripe",
+        "event": "transfer.reversed",
+        "received_at": "2026-12-09T10:00:00Z",
+        "order": None,
+        "payload": {"id": "tr_test_1", "reference": ref, "transfer_code": "tr_test_1", "amount": 4_050_000, "currency": "NGN", "status": "reversed"},
+    }
+    out = settle.decide(msg, FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_failed" and out["request_id"] == _delivered()["request_id"] and out["provider_ref"] == "tr_test_1"
+    msg["event"] = "transfer.created"
+    assert settle.decide(msg, FEE) is None
+
+
 async def test_a_payout_waits_while_there_is_no_paystack_key():
     assert await Movements(None, FEE, _stripe_client([])).on_transition(_delivered()) is None
 
@@ -463,3 +519,233 @@ async def test_only_the_local_emulator_is_told_whose_account_it_resolves():
         client = Paystack("sk_test", base, client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
         await client.resolve_account("0123456789", "058", "Adaeze Okafor")
         assert ("holder" in seen[-1]) is expected
+
+
+# Cross-border shipping (R48): the charge carries shipping, which pays the carrier.
+SHIPPING = 500_000
+
+
+def _with_shipping(msg: dict) -> dict:
+    msg["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    return msg
+
+
+async def test_payout_and_fee_leave_shipping_out(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    out = await Movements(fake.client(), FEE).on_transition(_with_shipping(_delivered()))
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    # 4 500 000 charged: 500 000 shipping, 4 000 000 goods, 10 % fee on the goods.
+    assert out["amount"]["amount"] == 3_600_000 and out["fee"]["amount"] == 400_000
+    assert fake.calls[0][2]["amount"] == 3_600_000
+    ledger = {line["account"]: line["amount"] for line in out["ledger"]}
+    assert ledger == {"escrow": -4_500_000, "designer_payable": 3_600_000, "platform_fee": 400_000, "shipping_payable": SHIPPING}
+    assert sum(ledger.values()) == 0
+
+
+async def test_a_stripe_payout_leaves_shipping_out(contract):
+    msg = _with_shipping(_delivered())
+    msg["payout_recipient"] = {"provider": "stripe", "account_id": "acct_test1"}
+    calls: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(httpx.QueryParams(request.content.decode())))
+        return httpx.Response(200, json={"id": "tr_1"})
+
+    stripe = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    out = await Movements(None, FEE, stripe).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert calls[0]["amount"] == "3600000"
+    assert sum(line["amount"] for line in out["ledger"]) == 0 and out["ledger"][0]["amount"] == -4_500_000
+
+
+async def test_a_refund_returns_the_whole_charge_shipping_included(contract):
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 7})})
+    msg = _with_shipping(_delivered()) | {"to": "refunded", "from": "paid"}
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    assert out["kind"] == "refund_issued" and out["amount"]["amount"] == 4_500_000
+
+
+def test_the_platform_fee_at_settlement_is_a_share_of_the_goods(contract):
+    msg = _event()
+    msg["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    out = settle.decide(msg, FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "charge_settled" and out["amount"]["amount"] == 4_500_000 and out["fee"]["amount"] == 400_000
+
+
+def test_the_contract_carries_shipping_and_refuses_a_negative_amount(contract):
+    from contract import ContractError
+
+    good = _with_shipping(_delivered())
+    contract.validate_data(topics.ORDERS_TRANSITION, good)
+    bad = good | {"shipping": {"amount": -1, "currency": "NGN"}}
+    with pytest.raises(ContractError):
+        contract.validate_data(topics.ORDERS_TRANSITION, bad)
+    event = _event()
+    event["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    contract.validate_data(topics.PROVIDER_EVENT, event)
+
+
+INSURANCE = 60_000
+
+
+async def test_insurance_is_booked_apart_from_the_carrier_rate_and_never_reaches_the_designer(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    msg = _with_shipping(_delivered())
+    msg["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    ledger = {line["account"]: line["amount"] for line in out["ledger"]}
+    assert ledger == {
+        "escrow": -4_500_000,
+        "designer_payable": 3_600_000,
+        "platform_fee": 400_000,
+        "shipping_payable": SHIPPING - INSURANCE,
+        "insurance_payable": INSURANCE,
+    }
+    assert sum(ledger.values()) == 0 and fake.calls[0][2]["amount"] == 3_600_000
+
+
+async def test_insurance_larger_than_shipping_is_refused():
+    msg = _with_shipping(_delivered())
+    msg["insurance"] = {"amount": SHIPPING + 1, "currency": "NGN"}
+    with pytest.raises(ValueError):
+        await Movements(FakePaystack({}).client(), FEE).on_transition(msg)
+
+
+def test_the_contract_carries_insurance_and_refuses_a_negative_amount(contract):
+    from contract import ContractError
+
+    good = _with_shipping(_delivered())
+    good["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    contract.validate_data(topics.ORDERS_TRANSITION, good)
+    with pytest.raises(ContractError):
+        contract.validate_data(topics.ORDERS_TRANSITION, good | {"insurance": {"amount": -1, "currency": "NGN"}})
+    event = _event()
+    event["order"]["shipping"] = {"amount": SHIPPING, "currency": "NGN"}
+    event["order"]["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    contract.validate_data(topics.PROVIDER_EVENT, event)
+
+
+def _settled_in_part(refund: int = 1_000_000, refunded: int = 0) -> dict:
+    msg = _delivered()
+    msg["refund"] = {"amount": refund, "currency": "NGN"}
+    if refunded:
+        msg["payment"] = msg["payment"] | {"refunded": {"amount": refunded, "currency": "NGN"}}
+    return msg
+
+
+async def test_a_dispute_settled_in_part_refunds_the_shopper_then_pays_the_rest(contract):
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 77}), ("POST", "/transfer"): ok({"transfer_code": "TRF_2"})})
+    msg = _settled_in_part()
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    refund, payout = await Movements(fake.client(), FEE).outcomes(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, refund)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, payout)
+    assert refund["kind"] == "refund_issued" and refund["partial"] is True and refund["amount"]["amount"] == 1_000_000
+    # 4,500,000 less the 1,000,000 given back leaves 3,500,000; the fee is 10% of that.
+    assert payout["kind"] == "payout_released" and payout["fee"]["amount"] == 350_000 and payout["amount"]["amount"] == 3_150_000
+    assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 1_000_000}
+    assert fake.calls[1][2]["amount"] == 3_150_000
+    # The whole charge leaves escrow exactly once across the two decisions.
+    escrow = sum(line["amount"] for out in (refund, payout) for line in out["ledger"] if line["account"] == "escrow")
+    assert escrow == -4_500_000
+    assert all(sum(line["amount"] for line in out["ledger"]) == 0 for out in (refund, payout))
+
+
+async def test_a_payout_retried_after_a_partial_refund_does_not_refund_again():
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 77}), ("POST", "/transfer"): ok({"transfer_code": "TRF_2"})})
+    outcomes = await Movements(fake.client(), FEE).outcomes(_settled_in_part(refunded=1_000_000))
+    assert [o["kind"] for o in outcomes] == ["payout_released"]
+    assert outcomes[0]["amount"]["amount"] == 3_150_000
+    assert [path for _, path, _ in fake.calls] == ["/transfer"]
+
+
+async def test_a_failed_partial_refund_holds_the_payout(contract):
+    fake = FakePaystack({("POST", "/refund"): (400, {"status": False, "message": "no"}), ("POST", "/transfer"): ok({"transfer_code": "TRF_2"})})
+    outcomes = await Movements(fake.client(), FEE).outcomes(_settled_in_part())
+    assert [o["kind"] for o in outcomes] == ["refund_failed"]
+    contract.validate_data(topics.PAYMENTS_OUTCOME, outcomes[0])
+    assert [path for _, path, _ in fake.calls] == ["/refund"]
+
+
+@pytest.mark.parametrize("refund", [4_500_000, 5_000_000, -1], ids=["whole", "over", "negative"])
+async def test_a_partial_refund_must_leave_something_to_pay(refund):
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 77}), ("POST", "/transfer"): ok({"transfer_code": "TRF_2"})})
+    outcomes = await Movements(fake.client(), FEE).outcomes(_settled_in_part(refund))
+    assert [o["kind"] for o in outcomes] == ["payout_failed"] and outcomes[0]["reason"] == "invalid_refund"
+    assert fake.calls == []
+
+
+async def test_a_stripe_dispute_settled_in_part_refunds_by_stripe_and_transfers_the_rest(contract):
+    msg = _stripe_delivered() | {"refund": {"amount": 500_000, "currency": "NGN"}}
+    calls: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
+        return httpx.Response(200, json={"id": "re_1" if request.url.path.endswith("refunds") else "tr_1"})
+
+    stripe = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    refund, payout = await Movements(None, FEE, stripe).outcomes(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, refund)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, payout)
+    assert calls[0] == ("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "500000"}, f"refund-part-{msg['request_id']}-500000")
+    assert calls[1][1]["amount"] == "3600000"  # (4,500,000 - 500,000) less 10%
+    assert sum(line["amount"] for out in (refund, payout) for line in out["ledger"] if line["account"] == "escrow") == -4_500_000
+
+
+async def test_a_refund_after_a_card_dispute_took_part_back_refunds_only_the_rest(contract):
+    msg = _delivered() | {"to": "refunded", "from": "disputed"}
+    msg["payment"] = msg["payment"] | {"refunded": {"amount": 1_000_000, "currency": "NGN"}}
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 5})})
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert fake.calls[0][2]["amount"] == 3_500_000
+    assert out["amount"]["amount"] == 3_500_000
+    assert [line["amount"] for line in out["ledger"]] == [-3_500_000, 3_500_000]
+
+
+async def test_nothing_is_refunded_when_the_card_dispute_took_it_all_back():
+    msg = _delivered() | {"to": "refunded", "from": "disputed"}
+    msg["payment"] = msg["payment"] | {"refunded": {"amount": 4_500_000, "currency": "NGN"}}
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 5})})
+    assert await Movements(fake.client(), FEE).on_transition(msg) is None
+    assert fake.calls == []
+
+
+async def test_a_partial_refund_leaves_shipping_out_of_the_payout_base(contract):
+    """Shipping pays the carrier: a settled dispute comes off the goods, and the
+    fee and the payout are worked on what is left of them."""
+    fake = FakePaystack(
+        {
+            ("POST", "/refund"): ok({"id": 9}),
+            ("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"}),
+        }
+    )
+    msg = _with_shipping(_settled_in_part(refund=1_000_000))
+    msg["insurance"] = {"amount": INSURANCE, "currency": "NGN"}
+    outcomes = await Movements(fake.client(), FEE).outcomes(msg)
+    for out in outcomes:
+        contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    refund, payout = outcomes
+    assert refund["amount"]["amount"] == 1_000_000
+    # 4 500 000 charged, 500 000 shipping, 1 000 000 refunded: goods left 3 000 000, fee 300 000.
+    assert payout["amount"]["amount"] == 2_700_000 and payout["fee"]["amount"] == 300_000
+    ledger = {line["account"]: line["amount"] for line in payout["ledger"]}
+    assert ledger == {
+        "escrow": -3_500_000,
+        "designer_payable": 2_700_000,
+        "platform_fee": 300_000,
+        "shipping_payable": SHIPPING - INSURANCE,
+        "insurance_payable": INSURANCE,
+    }
+    assert sum(ledger.values()) == 0
+
+
+async def test_a_settlement_that_leaves_no_goods_for_the_designer_is_refused():
+    """The designer's goods are the charge less shipping; a settlement that
+    refunds all of them is a refund, not a payout."""
+    msg = _with_shipping(_settled_in_part(refund=4_000_000))
+    out = await Movements(FakePaystack({}).client(), FEE).outcomes(msg)
+    assert [o["kind"] for o in out] == ["payout_failed"] and out[0]["reason"] == "invalid_refund"

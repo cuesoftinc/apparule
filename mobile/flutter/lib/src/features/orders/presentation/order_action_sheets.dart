@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -67,11 +68,17 @@ Future<(DeclineReason, String?)?> showDeclineSheet(BuildContext context) {
 /// C8 ship sheet (designer) — resolves with the optional tracking number
 /// (D10 — web `ShipSheet` parity; a null record field means "shipped
 /// without tracking", a null result means dismissed).
-Future<({String? tracking})?> showShipSheet(BuildContext context) {
+///
+/// [labelAuto]: the shopper paid for carrier shipping, so the label and
+/// its tracking number come from the carrier and there is nothing to type.
+Future<({String? tracking})?> showShipSheet(
+  BuildContext context, {
+  bool labelAuto = false,
+}) {
   return Sheet.show<({String? tracking})>(
     context,
     title: context.l10n.shipSheetTitle,
-    child: const _ShipForm(),
+    child: _ShipForm(labelAuto: labelAuto),
   );
 }
 
@@ -167,77 +174,6 @@ class _ReasonSelect<T> extends StatelessWidget {
   }
 }
 
-/// The dashed evidence dropzone (canvas C8-dispute): a visual affordance;
-/// photo evidence upload rides the media wave.
-class _EvidenceDropzone extends StatelessWidget {
-  const _EvidenceDropzone();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return CustomPaint(
-      painter: _DashedRectPainter(color: colors.lineStrong, radius: radii.md),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpaceTokens.s24,
-          horizontal: AppSpaceTokens.s16,
-        ),
-        child: Column(
-          spacing: AppSpaceTokens.s4,
-          children: <Widget>[
-            Icon(LucideIcons.upload, size: 24, color: colors.textSecondary),
-            Text(
-              l10n.disputeEvidenceDrop,
-              style: typography.bodyStrong.copyWith(color: colors.textPrimary),
-            ),
-            Text(
-              l10n.disputeEvidenceMeta,
-              textAlign: TextAlign.center,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedRectPainter extends CustomPainter {
-  const _DashedRectPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRectPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
-}
-
 class _DisputeForm extends StatefulWidget {
   const _DisputeForm();
 
@@ -281,7 +217,6 @@ class _DisputeFormState extends State<_DisputeForm> {
           maxLength: 500,
           hintText: l10n.disputeDetailHint,
         ),
-        const _EvidenceDropzone(),
         Button(
           label: l10n.disputeSubmit,
           kind: ButtonKind.destructive,
@@ -385,11 +320,12 @@ class _QuoteFormState extends State<_QuoteForm> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
+  Future<void> _pickDate(BuildContext anchor) async {
     final l10n = context.l10n;
     final now = DateTime.now();
     final picked = await showAppDateSheet(
       context,
+      anchor: anchor,
       title: l10n.quoteDueLabel,
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
@@ -420,14 +356,16 @@ class _QuoteFormState extends State<_QuoteForm> {
           onChanged: (_) => setState(() {}),
           hintText: '45,000',
         ),
-        AppSelectField(
-          label: l10n.quoteDueLabel,
-          icon: LucideIcons.calendar,
-          value:
-              '${_dueAt.year}-'
-              '${_dueAt.month.toString().padLeft(2, '0')}-'
-              '${_dueAt.day.toString().padLeft(2, '0')}',
-          onPressed: _pickDate,
+        Builder(
+          builder: (field) => AppSelectField(
+            label: l10n.quoteDueLabel,
+            icon: LucideIcons.calendar,
+            value:
+                '${_dueAt.year}-'
+                '${_dueAt.month.toString().padLeft(2, '0')}-'
+                '${_dueAt.day.toString().padLeft(2, '0')}',
+            onPressed: () => _pickDate(field),
+          ),
         ),
         Button(
           label: l10n.quoteSubmit,
@@ -446,7 +384,9 @@ class _QuoteFormState extends State<_QuoteForm> {
 /// `ShipSheet` parity; the CTA is primary, not destructive, since shipping
 /// is the happy path).
 class _ShipForm extends StatefulWidget {
-  const _ShipForm();
+  const _ShipForm({this.labelAuto = false});
+
+  final bool labelAuto;
 
   @override
   State<_ShipForm> createState() => _ShipFormState();
@@ -470,11 +410,20 @@ class _ShipFormState extends State<_ShipForm> {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpaceTokens.s16,
       children: <Widget>[
-        AppTextField(
-          label: l10n.shipTrackingLabel,
-          controller: _tracking,
-          hintText: 'GIG-0000-LAG',
-        ),
+        if (widget.labelAuto)
+          Text(
+            l10n.shipLabelAutoNote,
+            key: const ValueKey<String>('ship-label-note'),
+            style: context.appType.body.copyWith(
+              color: context.appColors.textSecondary,
+            ),
+          )
+        else
+          AppTextField(
+            label: l10n.shipTrackingLabel,
+            controller: _tracking,
+            hintText: 'GIG-0000-LAG',
+          ),
         Button(
           label: l10n.shipSubmit,
           expand: true,

@@ -15,6 +15,7 @@ import { announcePosted } from "./creator-events";
 import { useCamera, type CapturedMedia } from "./use-creator-camera";
 import { useOwnLooks, type OwnLook } from "./use-own-looks";
 import { usePostingJob, type PostJob } from "./use-posting-job";
+import { tNow } from "@/i18n/marker";
 
 export type CreatorStage = "capture" | "edit" | "details" | "posting";
 export type Audience = "followers" | "everyone";
@@ -62,7 +63,10 @@ export function useCreatorFlow({
       announcePosted(kind);
       showToast({
         kind: "success",
-        message: kind === "story" ? "Your story is live" : "Your Reel is live",
+        message:
+          kind === "story"
+            ? tNow("Your story is live")
+            : tNow("Your Reel is live"),
       });
       setPostingOpen(false);
       setPosition(null);
@@ -243,8 +247,8 @@ export function useCreatorFlow({
         kind: "error",
         message:
           job.kind === "story"
-            ? "Couldn’t post your story"
-            : "Couldn’t post your Reel",
+            ? tNow("Couldn’t post your story")
+            : tNow("Couldn’t post your Reel"),
       });
     }
   }, [job, postingOpen, showToast]);

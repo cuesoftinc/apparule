@@ -92,7 +92,7 @@ class ProcessingConstellation extends StatelessWidget {
               children: <Widget>[
                 if (icon != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsetsDirectional.only(end: 4),
                     child: Icon(icon, size: 14, color: statusColor),
                   ),
                 Flexible(

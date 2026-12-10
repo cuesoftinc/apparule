@@ -17,7 +17,8 @@
 // header at md, 32 from lg; header row 40; 16 to the toolbar; 24 to the
 // body; 48 below. Title: Title/24, left-aligned at the content edge; a back
 // arrow only on a drill-in page (`back`), never on a destination the rail
-// opens; `phoneBack` draws the phone header's arrow under 744 only.
+// opens, its visible glyph (not its 40 px hit area) on the content edge;
+// `phoneBack` draws the phone header's arrow under 744 only.
 // States: empty, error, no-access and a spinner load sit in <PageState>,
 // which fills the space left under the header and toolbar and centres its
 // one child on both axes; skeleton loads mirror the loaded layout in
@@ -108,8 +109,8 @@ export function PageHeader({
           aria-label={arrow.label}
           className={clsx(
             backButton,
-            "absolute left-3 top-[26px]",
-            back ? "md:static md:-ml-2" : "md:hidden",
+            "absolute start-3 top-[26px]",
+            back ? "md:static md:-ms-4" : "md:hidden",
           )}
         >
           <ChevronLeft size={24} aria-hidden />

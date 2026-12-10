@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -167,12 +168,12 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
           ),
         ),
         _ActionButton(
-          semanticLabel: 'Comments',
+          semanticLabel: context.l10n.commentsSheetTitle,
           onTap: widget.onComment,
           child: Icon(AppIcons.comment, size: 24, color: colors.text),
         ),
         _ActionButton(
-          semanticLabel: 'Share',
+          semanticLabel: context.l10n.vaultShare,
           onTap: widget.onShare,
           child: Icon(LucideIcons.send, size: 24, color: colors.text),
         ),

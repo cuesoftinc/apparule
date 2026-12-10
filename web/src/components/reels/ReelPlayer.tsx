@@ -36,10 +36,12 @@ import { formatMoney } from "@/lib/format";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
 import styles from "./reels.module.css";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const TABS: { key: ReelsTab; label: string }[] = [
-  { key: "reels", label: "Reels" },
-  { key: "following", label: "Following" },
+  { key: "reels", label: N_("Reels") },
+  { key: "following", label: N_("Following") },
 ];
 
 const CAPTION_LIMIT = 52;
@@ -74,6 +76,7 @@ export interface ReelHeaderProps {
 }
 
 export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
+  const t = useT();
   const { openCreate } = useShellChrome();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -91,7 +94,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
         {showCreate ? (
           <button
             type="button"
-            aria-label="Create"
+            aria-label={t("Create")}
             aria-haspopup="menu"
             onClick={(event) => openCreate(event.currentTarget)}
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
@@ -102,7 +105,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
       </div>
       <div
         role="tablist"
-        aria-label="Reels"
+        aria-label={t("Reels")}
         onKeyDown={onTabKey}
         className="flex items-center gap-3"
       >
@@ -129,7 +132,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
               {active ? (
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-1.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
+                  className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
                 />
               ) : null}
             </button>
@@ -139,7 +142,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
       <div className="flex w-11 justify-end">
         <button
           type="button"
-          aria-label="Filter Reels"
+          aria-label={t("Filter Reels")}
           className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
         >
           <SlidersHorizontal size={22} />
@@ -180,6 +183,7 @@ export function ReelPlayer({
   rail,
   notice,
 }: ReelPlayerProps) {
+  const t = useT();
   const reduced = usePrefersReducedMotion();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -265,11 +269,30 @@ export function ReelPlayer({
   const caption = truncateCaption(reel.caption ?? "");
   const designer = reel.designer;
 
+  const soundToggle = (
+    <button
+      type="button"
+      aria-label={muted ? t("Sound off") : t("Sound on")}
+      aria-pressed={!muted}
+      onClick={onToggleMuted}
+      className={clsx(
+        "grid size-11 place-items-center rounded-pill text-on-media",
+        rail ? "relative" : "absolute end-1 top-[40%]",
+        "transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none",
+        "after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors after:duration-150 hover:after:bg-immersive/80",
+      )}
+    >
+      <span className="relative z-10">
+        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </span>
+    </button>
+  );
+
   return (
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-[767px]:rounded-none"
+      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-md:rounded-none"
     >
       <div
         key={reel.id}
@@ -298,7 +321,7 @@ export function ReelPlayer({
               muted={muted}
               playsInline
               preload="auto"
-              aria-label={reel.caption || "Reel"}
+              aria-label={reel.caption || t("Reel")}
               onTimeUpdate={(e) => {
                 const el = e.currentTarget;
                 if (el.duration > 0) setProgress(el.currentTime / el.duration);
@@ -310,7 +333,7 @@ export function ReelPlayer({
           ) : poster ? (
             <Image
               src={poster}
-              alt={reel.caption || "Reel"}
+              alt={reel.caption || t("Reel")}
               fill
               priority
               sizes="(min-width: 744px) 480px, 100vw"
@@ -343,10 +366,10 @@ export function ReelPlayer({
         {reduced && !failed && !processing ? (
           <button
             type="button"
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing ? t("Pause") : t("Play")}
             onClick={() => setManual(!playing)}
             className={clsx(
-              "absolute left-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
+              "absolute start-1/2 top-[38%] grid size-16 -translate-x-1/2 place-items-center rounded-pill bg-media-pill text-on-media",
               "transition-transform duration-120 ease-standard hover:scale-105 active:scale-95 motion-reduce:transition-none",
               playing && "opacity-60",
             )}
@@ -362,7 +385,7 @@ export function ReelPlayer({
         {failed ? (
           <div className="absolute inset-x-0 top-[38%] flex flex-col items-center gap-3 px-8 text-center">
             <p className="text-body-lg font-semibold">
-              Couldn’t play this video
+              {t("Couldn’t play this video")}
             </p>
             <button
               type="button"
@@ -370,43 +393,38 @@ export function ReelPlayer({
               className="inline-flex h-9 items-center gap-2 rounded-pill bg-media-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35"
             >
               <RotateCw size={14} />
-              Retry
+
+              {t("Retry")}
             </button>
           </div>
         ) : null}
         {processing ? (
           <p className="absolute inset-x-0 top-[38%] px-8 text-center text-body font-medium text-on-media-soft">
-            This Reel is still processing
+            {t("This Reel is still processing")}
           </p>
         ) : null}
       </div>
 
       {header}
 
-      <button
-        type="button"
-        aria-label={muted ? "Sound off" : "Sound on"}
-        aria-pressed={!muted}
-        onClick={onToggleMuted}
-        className={clsx(
-          "absolute right-1 top-[40%] grid size-11 place-items-center rounded-pill text-on-media",
-          "transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none",
-          "after:absolute after:size-8 after:rounded-pill after:bg-media-pill after:transition-colors after:duration-150 hover:after:bg-immersive/80",
-        )}
-      >
-        <span className="relative z-10">
-          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-        </span>
-      </button>
-
       {rail ? (
-        <div className="absolute bottom-[112px] right-2">{rail}</div>
-      ) : null}
+        // The Sound Toggle rides above the rail, so it can never sit over a
+        // count at any width or height.
+        <div
+          data-testid="reel-rail"
+          className="absolute bottom-[112px] end-2 flex flex-col items-center gap-3"
+        >
+          {soundToggle}
+          {rail}
+        </div>
+      ) : (
+        soundToggle
+      )}
 
-      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pr-3 max-[767px]:max-w-[300px]">
+      <div className="absolute inset-x-0 bottom-[112px] max-w-[332px] pe-3 max-md:max-w-[300px]">
         {reel.reposted_by ? (
           <p className="mb-1 flex items-center gap-1.5 px-4 text-caption text-on-media-soft">
-            Reposted by {reel.reposted_by.account.display_name}
+            {t("Reposted by")} {reel.reposted_by.account.display_name}
           </p>
         ) : null}
         {label ? (
@@ -424,7 +442,9 @@ export function ReelPlayer({
         <div className="mt-2 flex items-center gap-2 px-3">
           <Link
             href={`/dashboard/${designer.username}`}
-            aria-label={`${designer.display_name}’s profile`}
+            aria-label={t("{displayName}’s profile", {
+              displayName: designer.display_name,
+            })}
             className="rounded-pill"
           >
             <Avatar
@@ -452,7 +472,7 @@ export function ReelPlayer({
                 : "border-on-media-soft hover:bg-white/15 active:bg-white/25",
             )}
           >
-            {designer.viewer_follows ? "Following" : "Follow"}
+            {designer.viewer_follows ? t("Following") : t("Follow")}
           </button>
         </div>
         {reel.caption ? (
@@ -466,7 +486,7 @@ export function ReelPlayer({
                   onClick={() => setExpanded(true)}
                   className="font-medium hover:underline"
                 >
-                  more
+                  {t("more")}
                 </button>
               </>
             ) : null}
@@ -475,14 +495,14 @@ export function ReelPlayer({
         <p className="mt-1.5 flex items-center gap-2 px-4 text-micro text-on-media-soft">
           <NotepadText size={14} aria-hidden="true" />
           <span className="truncate">
-            Original audio · {designer.display_name}
+            {t("Original audio ·")} {designer.display_name}
           </span>
         </p>
       </div>
 
       <div
         role="progressbar"
-        aria-label="Playback position"
+        aria-label={t("Playback position")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -499,7 +519,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-[767px]:bottom-[110px]">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-md:bottom-[110px]">
           {notice}
         </div>
       ) : null}

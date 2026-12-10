@@ -21,6 +21,7 @@ export async function GET(request: Request) {
           week: q.get("fashion_week"),
           from: q.get("from"),
           to: q.get("to"),
+          mine: q.get("mine") === "true",
         },
         q.get("cursor"),
         parseLimit(url),

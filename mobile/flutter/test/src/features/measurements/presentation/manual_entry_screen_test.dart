@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
@@ -17,10 +18,12 @@ void main() {
   Future<void> bootToManualEntry(
     WidgetTester tester, {
     ProfileRepositoryFake? profileRepository,
+    Size size = const Size(390, 1200),
   }) async {
-    // Tall surface: the template rows + the save CTA overflow the
-    // default 600px test viewport (the ListView virtualizes the CTA).
-    tester.view.physicalSize = const Size(800, 1200);
+    // A tall phone: the template rows + the save CTA overflow a short
+    // viewport (the ListView virtualizes the CTA); a wider window takes the
+    // iPad columns.
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await pumpBootedApp(
@@ -135,6 +138,19 @@ void main() {
     // Persisted (the PATCH /me analogue): the profile now carries it.
     final me = await profileRepository.me();
     expect(me?.measurementTemplate, MeasurementTemplate.men);
+  });
+
+  testWidgets('an iPad lays the rows in columns, the actions at the end', (
+    tester,
+  ) async {
+    await bootToManualEntry(tester, size: const Size(1366, 1024));
+    final shoulder = tester.getRect(find.byType(ManualMeasureRow).at(0));
+    final bust = tester.getRect(find.byType(ManualMeasureRow).at(1));
+    expect(bust.top, closeTo(shoulder.top, 1), reason: 'side by side');
+    expect(shoulder.width, lessThan(600));
+    final save = tester.getRect(find.text('Save to Vault'));
+    expect(save.right, greaterThan(1366 / 2), reason: 'at the end');
+    expect(tester.takeException(), isNull);
   });
 }
 

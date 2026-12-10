@@ -27,6 +27,7 @@ import '../../../helpers/boot_app.dart';
 import '../../../helpers/capabilities_override.dart';
 import '../../../helpers/pump_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
+import 'ads_screens_test.dart' show scrollSettingsToEnd;
 import 'ads_serving_test.dart' show post;
 
 // A store build whose store may not sell promotion (buy_promotion false):
@@ -433,6 +434,7 @@ void main() {
           ads: ads,
         );
         expect(find.text('Account and Data'), findsWidgets);
+        await scrollSettingsToEnd(tester);
         expect(find.text('Ads'), findsNothing);
         routerOf(tester).go('/ads');
         await tester.pumpAndSettle();
@@ -498,6 +500,7 @@ void main() {
         tester,
       ) async {
         await _open(tester, '/settings', report: _storeBuild, size: size);
+        await scrollSettingsToEnd(tester);
         expect(find.text('Ads'), findsOneWidget);
         expect(find.text('Your campaigns and their results'), findsOneWidget);
         expect(find.text('Campaigns, budgets and receipts'), findsNothing);
@@ -514,6 +517,7 @@ void main() {
           ads: _DesignerAds('newdesigner'),
         );
         expect(find.text('Account and Data'), findsWidgets);
+        await scrollSettingsToEnd(tester);
         expect(find.text('Ads'), findsNothing);
       });
     });
@@ -528,6 +532,7 @@ void main() {
       report: Capabilities.all,
       ads: _DesignerAds('newdesigner'),
     );
+    await scrollSettingsToEnd(tester);
     expect(find.text('Ads'), findsOneWidget);
     expect(find.text('Campaigns, budgets and receipts'), findsOneWidget);
   });

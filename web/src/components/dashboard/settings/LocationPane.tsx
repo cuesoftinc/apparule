@@ -4,23 +4,33 @@
 // to recommend nearby designers; never shown on the profile. No country is
 // assumed: a city or state waits for one, and a country alone is a location
 // (payouts need only it). The countries are the API's (GET /countries).
+import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProfileLocation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { LineField, lineInputClass, PaneError, PaneHeader } from "./PaneParts";
+import {
+  LineField,
+  lineInputClass,
+  PaneError,
+  PaneHeader,
+  PANE_FORM,
+} from "./PaneParts";
 import { FormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 /** The select's first option: no country, so no location unless named. */
 const NO_COUNTRY = "none";
 
 export function LocationPane() {
+  const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
@@ -54,7 +64,7 @@ export function LocationPane() {
           : null,
       });
       setDraft(null);
-      showToast({ kind: "success", message: "Location saved" });
+      showToast({ kind: "success", message: N_("Location saved") });
     } catch {
       setSaveError(true);
     } finally {
@@ -64,35 +74,39 @@ export function LocationPane() {
 
   return (
     <section
-      aria-label="Profile Location"
+      aria-label={t("Profile Location")}
       className="flex min-w-0 flex-1 flex-col"
       data-testid="location-pane"
     >
       <PaneHeader
-        title="Profile Location"
+        title={t("Profile Location")}
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton fields={3} />
+        <FormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
         <PaneError
-          title="Couldn't load your location"
+          title={t("Couldn't load your location")}
           onRetry={() => void reload()}
         />
       ) : (
         <form
-          className="flex flex-col gap-3 px-4 pb-8 pt-2"
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
           onSubmit={(e) => {
             e.preventDefault();
             if (draft !== null && complete && !saving) void save();
           }}
         >
           <p className="text-body-lg text-text-2">
-            Optional. Used to recommend designers near you; it is never shown on
-            your profile.
+            {t(
+              "Optional. Used to recommend designers near you; it is never shown on your profile.",
+            )}
           </p>
-          <LineField label="City">
+          <LineField label={t("City")}>
             {({ id }) => (
               <input
                 id={id}
@@ -103,7 +117,7 @@ export function LocationPane() {
               />
             )}
           </LineField>
-          <LineField label="State">
+          <LineField label={t("State")}>
             {({ id }) => (
               <input
                 id={id}
@@ -114,17 +128,17 @@ export function LocationPane() {
               />
             )}
           </LineField>
-          <LineField label="Country">
+          <LineField label={t("Country")}>
             {() => (
               <Select
                 variant="line"
-                aria-label="Country"
+                aria-label={t("Country")}
                 options={[
-                  { value: NO_COUNTRY, label: "Not set" },
+                  { value: NO_COUNTRY, label: N_("Not set") },
                   ...countryOptions(countries, value.country),
                 ]}
                 value={value.country || undefined}
-                placeholder="Select your country"
+                placeholder={t("Select your country")}
                 onValueChange={(country) =>
                   edit({
                     country: country === NO_COUNTRY ? undefined : country,
@@ -135,7 +149,7 @@ export function LocationPane() {
           </LineField>
           {saveError ? (
             <p role="alert" className="text-caption text-error">
-              Couldn&apos;t save your location. Try again.
+              {t("Couldn't save your location. Try again.")}
             </p>
           ) : null}
           <Button
@@ -145,7 +159,7 @@ export function LocationPane() {
             loading={saving}
             className="w-full"
           >
-            Save Location
+            {t("Save Location")}
           </Button>
         </form>
       )}

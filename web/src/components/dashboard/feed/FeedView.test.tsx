@@ -110,10 +110,10 @@ const post: Post = {
   created_at: new Date().toISOString(),
 };
 
-function renderFeed() {
+function renderFeed(initialStory: string | null = null) {
   return render(
     <ToastProvider>
-      <FeedView />
+      <FeedView initialStory={initialStory} />
     </ToastProvider>,
   );
 }
@@ -185,7 +185,7 @@ describe("FeedView — Figma states", () => {
     expect(screen.getAllByText("Amara Designs").length).toBeGreaterThan(0);
     expect(screen.getByText(/all caught up/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Request this outfit" }),
+      screen.getByRole("button", { name: "Request This Outfit" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("tablist", { name: "Feed tabs" })).toBeVisible();
   });
@@ -208,6 +208,12 @@ describe("FeedView — Figma states", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Amara Designs, new story/ }),
     );
+    expect(await screen.findByTestId("story-viewer")).toBeInTheDocument();
+  });
+
+  it("a shared story link opens that account's stories at once", async () => {
+    useFeedMock.mockReturnValue({ ...feedBase, posts: [post] });
+    renderFeed("amara.designs");
     expect(await screen.findByTestId("story-viewer")).toBeInTheDocument();
   });
 });

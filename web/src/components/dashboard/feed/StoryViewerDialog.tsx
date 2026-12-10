@@ -7,18 +7,12 @@
 // tag, and a reply bar (others) or "Seen by N" strip (own, opens the viewers
 // sheet). Loading, error and unavailable have their own frames. Phone: the
 // card fills the screen above a 64px bottom bar.
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import Image from "next/image";
 import { CircleAlert, ChevronRight, Heart, Send, Shirt, X } from "lucide-react";
-import type { Story, StoryAccount } from "@/models";
+import type { Story, StoryStop } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 import {
@@ -31,15 +25,24 @@ import { StoryRing } from "@/components/ui/StoryRing";
 import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
+import { StoryAdBody } from "./StoryAdBody";
+import {
+  IconControl,
+  Segments,
+  SideCard,
+  usePrefersReducedMotion,
+} from "./story-viewer-parts";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
 const PHOTO_MS = 5000;
 const TICK_MS = 50;
 
 export interface StoryViewerDialogProps {
-  /** The account whose stories are open; null closes the modal. */
+  /** The key of the open stop: an account's username, or a sponsored group's ad key; null closes the modal. */
   username: string | null;
-  /** Tray order, for stepping to the previous and next account. */
-  accounts: StoryAccount[];
+  /** Tray order, for stepping to the previous and next stop (an account, or a sponsored group). */
+  accounts: StoryStop[];
   ownUsername: string | null;
   onNavigate: (username: string) => void;
   onClose: () => void;
@@ -49,9 +52,12 @@ export interface StoryViewerDialogProps {
   onAccountSeen: (username: string) => void;
   /** An own story was deleted. */
   onDeleted: () => void;
+  /** The viewer hid a sponsored group's ad: it leaves the tray. */
+  onAdHidden?: (serveId: string) => void;
 }
 
 export function StoryViewerDialog(props: StoryViewerDialogProps) {
+  const t = useT();
   const { username, onClose } = props;
   return (
     <RadixDialog.Root
@@ -67,10 +73,18 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
           className="fixed inset-0 z-40 flex items-center justify-center bg-immersive text-on-media outline-none [--card-h:min(741px,calc(100dvh-108px))]"
         >
           <RadixDialog.Title className="sr-only">
-            {username ? `Story by ${username}` : "Story"}
+            {username
+              ? props.accounts.find((a) => a.username === username)?.ad
+                ? t("Sponsored")
+                : t("Story by {username}", { username: username })
+              : t("Story")}
           </RadixDialog.Title>
           {username ? (
-            <ViewerBody key={username} {...props} username={username} />
+            props.accounts.find((a) => a.username === username)?.ad ? (
+              <StoryAdBody key={username} {...props} username={username} />
+            ) : (
+              <ViewerBody key={username} {...props} username={username} />
+            )
           ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
@@ -78,20 +92,9 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
   );
 }
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return reduced;
-}
-
 /** First story of a neighbouring account, shown dimmed beside the card. */
-function useCoverOf(username: string | undefined) {
+function useCoverOf(stop: StoryStop | undefined) {
+  const username = stop && !stop.ad ? stop.username : undefined;
   const [cover, setCover] = useState<{ username: string; url: string } | null>(
     null,
   );
@@ -111,6 +114,8 @@ function useCoverOf(username: string | undefined) {
       cancelled = true;
     };
   }, [username]);
+  // A sponsored group has no stories to fetch: its own picture is the peek.
+  if (stop?.ad) return stop.ad.media_url ?? null;
   return cover && cover.username === username ? cover.url : null;
 }
 
@@ -124,6 +129,7 @@ function ViewerBody({
   onAccountSeen,
   onDeleted,
 }: StoryViewerDialogProps & { username: string }) {
+  const t = useT();
   const { stories, status, retry, markSeen, remove, reply } =
     useStoryViewer(username);
   const { showToast } = useToasts();
@@ -138,8 +144,12 @@ function ViewerBody({
     position >= 0 && position < names.length - 1
       ? names[position + 1]
       : undefined;
-  const prevCover = useCoverOf(prevName);
-  const nextCover = useCoverOf(nextName);
+  const prevCover = useCoverOf(
+    position > 0 ? accounts[position - 1] : undefined,
+  );
+  const nextCover = useCoverOf(
+    position >= 0 ? accounts[position + 1] : undefined,
+  );
 
   const [stepped, setIndex] = useState<number | null>(null);
   const [progress, setProgressState] = useState(0);
@@ -247,10 +257,10 @@ function ViewerBody({
       if (input.reaction) setHearted(true);
       if (input.body) {
         setReplyText("");
-        showToast({ kind: "success", message: "Reply sent" });
+        showToast({ kind: "success", message: N_("Reply sent") });
       }
     } catch {
-      showToast({ kind: "error", message: "Couldn't send your reply" });
+      showToast({ kind: "error", message: N_("Couldn't send your reply") });
     }
   };
 
@@ -295,10 +305,10 @@ function ViewerBody({
           >
             <Image
               src={story.media_url}
-              alt={story.text_overlay ?? "Story"}
+              alt={story.text_overlay ?? t("Story")}
               fill
               priority
-              sizes="(max-width: 768px) 100vw, 420px"
+              sizes="(max-width: 743px) 100vw, 420px"
               className="object-cover"
             />
             <div
@@ -313,15 +323,15 @@ function ViewerBody({
             {/* tap zones: left third back, the rest forward */}
             <button
               type="button"
-              aria-label="Previous story"
+              aria-label={t("Previous story")}
               onClick={prev}
-              className="absolute inset-y-24 left-0 z-10 w-1/3 cursor-pointer"
+              className="absolute inset-y-24 start-0 z-10 w-1/3 cursor-pointer"
             />
             <button
               type="button"
-              aria-label="Next story"
+              aria-label={t("Next story")}
               onClick={next}
-              className="absolute inset-y-24 right-0 z-10 w-2/3 cursor-pointer"
+              className="absolute inset-y-24 end-0 z-10 w-2/3 cursor-pointer"
             />
 
             <Segments
@@ -346,7 +356,7 @@ function ViewerBody({
                 </span>
               </div>
               <IconControl
-                label="More options"
+                label={t("More options")}
                 onClick={() => setMenuOpen((v) => !v)}
               >
                 <svg
@@ -362,7 +372,7 @@ function ViewerBody({
                   <path d="M5 9h14M11 15h8" />
                 </svg>
               </IconControl>
-              <IconControl label="Close" onClick={onClose}>
+              <IconControl label={t("Close")} onClick={onClose}>
                 <X size={24} aria-hidden />
               </IconControl>
             </header>
@@ -434,23 +444,23 @@ function ViewerBody({
                 </span>
                 <h2 className="font-display text-body-lg font-bold text-text">
                   {isOwn
-                    ? "Couldn't load your story"
-                    : "Couldn't load this story"}
+                    ? t("Couldn't load your story")
+                    : t("Couldn't load this story")}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
-                  Check your connection and try again.
+                  {t("Check your connection and try again.")}
                 </p>
                 <Button size="sm" className="mt-4" onClick={retry}>
-                  Try Again
+                  {t("Try Again")}
                 </Button>
               </>
             ) : (
               <>
                 <h2 className="font-display text-body-lg font-bold text-text">
-                  This story isn&apos;t available
+                  {t("This story isn't available")}
                 </h2>
                 <p className="mt-1 text-body text-text-2">
-                  It may have ended, or it is only for followers.
+                  {t("It may have ended, or it is only for followers.")}
                 </p>
                 <Button
                   kind="tonal"
@@ -458,7 +468,7 @@ function ViewerBody({
                   className="mt-4"
                   onClick={onClose}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
               </>
             )}
@@ -472,7 +482,7 @@ function ViewerBody({
               type="button"
               onClick={() => setViewersOpen(true)}
               className={clsx(
-                "flex cursor-pointer items-center gap-3 text-left text-on-media",
+                "flex cursor-pointer items-center gap-3 text-start text-on-media",
                 "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-16 max-md:bg-immersive max-md:px-4",
                 "md:mt-3 md:w-[calc(var(--card-h)*0.5625)]",
               )}
@@ -493,10 +503,10 @@ function ViewerBody({
               </span>
               <span className="flex flex-col">
                 <span className="font-display text-body font-bold">
-                  Seen by {viewerCount}
+                  {t("Seen by")} {viewerCount}
                 </span>
                 <span className="text-micro text-on-media-soft">
-                  {viewers.data?.reaction_count ?? 0} reactions
+                  {viewers.data?.reaction_count ?? 0} {t("reactions")}
                 </span>
               </span>
             </button>
@@ -514,8 +524,8 @@ function ViewerBody({
               }}
             >
               <input
-                aria-label="Send message"
-                placeholder="Send message"
+                aria-label={t("Send message")}
+                placeholder={t("Send message")}
                 value={replyText}
                 maxLength={500}
                 onChange={(e) => setReplyText(e.target.value)}
@@ -524,7 +534,7 @@ function ViewerBody({
                 className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none placeholder:text-on-media-soft focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
               />
               <IconControl
-                label={hearted ? "Reaction sent" : "Send a heart"}
+                label={hearted ? t("Reaction sent") : t("Send a heart")}
                 pressed={hearted}
                 onClick={() => void sendReply({ reaction: "heart" })}
               >
@@ -535,7 +545,7 @@ function ViewerBody({
                 />
               </IconControl>
               <IconControl
-                label="Send reply"
+                label={t("Send reply")}
                 disabled={!replyText.trim()}
                 onClick={() => {
                   if (replyText.trim())
@@ -551,7 +561,7 @@ function ViewerBody({
 
       {status === "error" || status === "unavailable" ? (
         <div
-          className="absolute left-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
+          className="absolute start-1/2 top-[calc(50%-var(--card-h)/2+8px)] w-[calc(var(--card-h)*0.5625-32px)] -translate-x-1/2 max-md:top-2 max-md:w-[calc(100%-32px)]"
           aria-hidden
         >
           <Segments count={5} current={2} progress={0.25} reduced floating />
@@ -561,9 +571,9 @@ function ViewerBody({
       {status !== "ready" ? (
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("Close")}
           onClick={onClose}
-          className="absolute right-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
+          className="absolute end-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
         >
           <X size={24} aria-hidden />
         </button>
@@ -593,121 +603,19 @@ function ViewerBody({
               const left = await remove(story.id);
               setViewersOpen(false);
               onDeleted();
-              showToast({ kind: "neutral", message: "Story deleted" });
+              showToast({ kind: "neutral", message: N_("Story deleted") });
               if (left === 0) onClose();
               else setProgress(0);
             } catch {
               showToast({
                 kind: "error",
-                message: "Couldn't delete the story",
+                message: N_("Couldn't delete the story"),
               });
             }
           }}
         />
       ) : null}
     </>
-  );
-}
-
-function Segments({
-  count,
-  current,
-  progress,
-  reduced,
-  floating = false,
-}: {
-  count: number;
-  current: number;
-  progress: number;
-  reduced: boolean;
-  floating?: boolean;
-}) {
-  return (
-    <div
-      role="progressbar"
-      aria-label="Story progress"
-      aria-valuemin={0}
-      aria-valuemax={count}
-      aria-valuenow={current + 1}
-      className={clsx(
-        "z-20 flex gap-1.5",
-        floating ? "relative" : "absolute inset-x-4 top-2",
-      )}
-    >
-      {Array.from({ length: count }, (_, i) => {
-        const fill = i < current ? 1 : i === current ? progress : 0;
-        return (
-          <span
-            key={i}
-            className="h-0.5 flex-1 overflow-hidden rounded-pill bg-media-track"
-          >
-            <span
-              data-testid={i === current ? "segment-current" : undefined}
-              style={{
-                width: `${(reduced && i === current ? 1 : fill) * 100}%`,
-              }}
-              className="block h-full bg-on-media"
-            />
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function IconControl({
-  label,
-  onClick,
-  disabled,
-  pressed,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  pressed?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className="relative z-20 grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-on-media/10 active:bg-on-media/20 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
-    >
-      {children}
-    </button>
-  );
-}
-
-function SideCard({
-  url,
-  side,
-  onClick,
-}: {
-  url: string | null;
-  side: "left" | "right";
-  onClick: () => void;
-}) {
-  if (!url) return null;
-  return (
-    <button
-      type="button"
-      aria-label={side === "left" ? "Previous account" : "Next account"}
-      onClick={onClick}
-      className={clsx(
-        "absolute top-1/2 hidden -translate-y-1/2 cursor-pointer overflow-hidden rounded-card opacity-60 transition-opacity duration-120 ease-standard hover:opacity-80 motion-reduce:transition-none md:block",
-        "h-[calc(var(--card-h)*0.77)] w-[calc(var(--card-h)*0.77*0.5625)]",
-        side === "left"
-          ? "right-[calc(50%+var(--card-h)*0.5625/2+48px)]"
-          : "left-[calc(50%+var(--card-h)*0.5625/2+48px)]",
-      )}
-    >
-      <Image src={url} alt="" fill sizes="320px" className="object-cover" />
-      <span aria-hidden className="absolute inset-0 bg-immersive/40" />
-    </button>
   );
 }
 
@@ -722,13 +630,14 @@ function StoryMenu({
   onViewers: () => void;
   onReport: () => void;
 }) {
+  const t = useT();
   const item =
-    "flex h-11 w-full cursor-pointer items-center px-4 text-left text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+    "flex h-11 w-full cursor-pointer items-center px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       role="menu"
-      aria-label="Story options"
-      className="absolute right-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
+      aria-label={t("Story options")}
+      className="absolute end-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (
         <button
@@ -737,7 +646,7 @@ function StoryMenu({
           className={item}
           onClick={onViewers}
         >
-          Viewers
+          {t("Viewers")}
         </button>
       ) : (
         <button
@@ -746,11 +655,11 @@ function StoryMenu({
           className={clsx(item, "text-error")}
           onClick={onReport}
         >
-          Report Story
+          {t("Report Story")}
         </button>
       )}
       <button role="menuitem" type="button" className={item} onClick={onClose}>
-        Cancel
+        {t("Cancel")}
       </button>
     </div>
   );

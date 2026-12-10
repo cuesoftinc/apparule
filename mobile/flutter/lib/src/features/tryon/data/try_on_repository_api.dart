@@ -2,11 +2,14 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:dio/dio.dart';
 
 /// Try On over the API: `GET /posts/{id}/try-on` reads the look with the
-/// caller's saved choice, `PUT /posts/{id}/try-on/choice` saves one.
+/// caller's saved choice, `PUT /posts/{id}/try-on/choice` saves one,
+/// `POST /posts/{id}/try-on/render` makes the photo-realistic picture.
 class TryOnRepositoryApi implements TryOnRepository {
   const TryOnRepositoryApi(this._dio);
 
@@ -15,10 +18,101 @@ class TryOnRepositoryApi implements TryOnRepository {
   static String lookPath(String postId) =>
       '/api/v1/posts/${Uri.encodeComponent(postId)}/try-on';
 
+  static const String consentPath = '/api/v1/me/try-on-consent';
+
   @override
   Future<TryOnLook> look(String postId) => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(lookPath(postId));
     return tryOnLookFromJson(response.data ?? <String, dynamic>{}, postId);
+  });
+
+  /// `POST /posts/{id}/try-on/fit`: 200 with the glb of the shopper's body in
+  /// the garment, 202 while it is made. A 409 `no_measurements` is
+  /// [NoMeasurementsError]; a 404 is the API's not-found.
+  @override
+  Future<TryOnFit> fit(String postId) async {
+    try {
+      final response = await mapApiErrors(
+        () => _dio.post<Map<String, dynamic>>(
+          '${lookPath(postId)}/fit',
+          options: Options(
+            validateStatus: (status) => status != null && status < 300,
+          ),
+        ),
+      );
+      final data = response.data ?? <String, dynamic>{};
+      final glb = data['glb_url'];
+      if (response.statusCode == 200 && data['status'] == 'ready') {
+        if (glb is String && glb.isNotEmpty) return TryOnFit.ready(glb);
+      }
+      return const TryOnFit.processing();
+    } on Object catch (error) {
+      if (error is ApiFailure &&
+          error.status == 409 &&
+          error.code == 'no_measurements') {
+        throw const NoMeasurementsError();
+      }
+      rethrow;
+    }
+  }
+
+  /// `POST /posts/{id}/try-on/render`: 200 with the picture, 202 while it is
+  /// made. A 409 `no_person` is [NoPersonError], a 409 `consent_required` is
+  /// [ConsentRequiredError] and a 503 `capability_unavailable` is
+  /// [RenderUnavailableError]; a 429 is the API's rate limit.
+  @override
+  Future<TryOnRender> render(
+    String postId, {
+    String? fabricId,
+    String? colourId,
+  }) async {
+    try {
+      final response = await mapApiErrors(
+        () => _dio.post<Map<String, dynamic>>(
+          '${lookPath(postId)}/render',
+          data: <String, Object?>{
+            'fabric_id': ?fabricId,
+            'colour_id': ?colourId,
+          },
+        ),
+      );
+      final render = tryOnRenderFromJson(response.data);
+      if (render == null) throw StateError('render without a picture');
+      return render;
+    } on Object catch (error) {
+      if (error is ApiFailure) {
+        if (error.status == 409 && error.code == 'no_person') {
+          throw const NoPersonError();
+        }
+        if (error.status == 409 && error.code == 'consent_required') {
+          throw const ConsentRequiredError();
+        }
+        if (error.status == 503 && error.code == 'capability_unavailable') {
+          throw const RenderUnavailableError();
+        }
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> photoConsent() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>(consentPath);
+    return response.data?['try_on_photo_consent'] == true;
+  });
+
+  @override
+  Future<void> setPhotoConsent({required bool allowed}) =>
+      mapApiErrors(() async {
+        await _dio.put<Map<String, dynamic>>(
+          consentPath,
+          data: <String, Object?>{'try_on_photo_consent': allowed},
+        );
+      });
+
+  @override
+  Future<void> deleteRender(String postId) => mapApiErrors(() async {
+    await _dio.delete<Object>('${lookPath(postId)}/render');
   });
 
   @override
@@ -84,6 +178,8 @@ TryOnLook tryOnLookFromJson(Map<String, dynamic> json, String postId) {
     },
     savedFabricId: choice?['fabric_id'] as String?,
     savedColourId: choice?['colour_id'] as String?,
+    garment3d: garment3dFromJson(json['garment_3d']),
+    render: tryOnRenderFromJson(json['render']),
   );
 }
 
