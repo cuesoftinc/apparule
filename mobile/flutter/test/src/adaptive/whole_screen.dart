@@ -36,11 +36,9 @@ bool _blankColumn(
   int x,
   List<int> grounds,
 ) {
-  var samples = 0;
   var other = 0;
   for (var y = 0; y < height; y += 2) {
     final i = (y * width + x) * 4;
-    samples++;
     var ground = false;
     for (final g in grounds) {
       if ((rgba[i] - ((g >> 16) & 0xFF)).abs() <= 2 &&
