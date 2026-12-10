@@ -32,9 +32,9 @@ interface Measured {
 async function measureGrids(page: Page): Promise<Measured[]> {
   return page.evaluate(() => {
     const out: Measured[] = [];
-    // card sets only: a `.ln-grid` is a layout on the columns, which G3 measures
+    // card sets only: a `.ln-grid` is a layout on the columns, which G3 measures, and a scene is one framed card, which landing-scenes measures
     for (const grid of document.querySelectorAll<HTMLElement>(
-      "[data-grid]:not(.ln-grid)",
+      "[data-grid]:not(.ln-grid):not([data-grid^='scene-'])",
     )) {
       if (grid.getBoundingClientRect().height === 0) continue;
       const box = grid.getBoundingClientRect();

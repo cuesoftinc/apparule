@@ -1088,8 +1088,8 @@ class _LateResultRepository extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
-    double? userWeightKg,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -1122,8 +1122,8 @@ class _FailedFitRepository extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
-    double? userWeightKg,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) {
@@ -1174,8 +1174,8 @@ class _Refusing extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
-    double? userWeightKg,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {
@@ -1194,8 +1194,8 @@ class _Starting extends MeasurementRepositoryFake {
     required CapturePhoto front,
     required CapturePhoto side,
     required double userHeightCm,
-    double? userWeightKg,
     required MeasurementTemplate template,
+    double? userWeightKg,
     void Function()? onSafetyCheckStarting,
     String? idempotencyKey,
   }) async {

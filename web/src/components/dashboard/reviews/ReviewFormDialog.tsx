@@ -4,6 +4,7 @@
 // to three photos, once. Photos go up through the same upload path as a
 // thread attachment and the safety check.
 import { useRef, useState } from "react";
+import { blobSrc } from "@/lib/blob-url";
 import { ImagePlus, X } from "lucide-react";
 import type { Review } from "@/models";
 import { REVIEW_MAX_CHARS, REVIEW_MAX_PHOTOS } from "@/models";
@@ -127,7 +128,7 @@ export function ReviewFormDialog({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
                 <img
-                  src={URL.createObjectURL(file)}
+                  src={blobSrc(URL.createObjectURL(file))}
                   alt={t("Photo {number} of your review", { number: i + 1 })}
                   className="size-full object-cover"
                 />

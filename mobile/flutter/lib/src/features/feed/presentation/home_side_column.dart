@@ -11,7 +11,6 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/presentation/designer_row.dart';
-import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -100,7 +99,7 @@ class _FreshnessCard extends ConsumerWidget {
     final type = context.appType;
     final sessions = ref.watch(vaultViewModelProvider).value;
     final profile = ref.watch(profileViewModelProvider).value?.profile;
-    final MeasurementSession? latest = (sessions == null || sessions.isEmpty)
+    final latest = (sessions == null || sessions.isEmpty)
         ? null
         : sessions.first;
     final days = latest == null
@@ -138,7 +137,6 @@ class _FreshnessCard extends ConsumerWidget {
           children: <Widget>[
             Avatar(
               name: profile?.displayName ?? '',
-              size: AvatarSize.s44,
               ring: ring,
               image: seedMediaImageOrNull(profile?.avatarUrl),
             ),

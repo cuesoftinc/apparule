@@ -10,7 +10,6 @@ import 'package:apparule/src/features/measurements/presentation/capture_screen.d
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/photo_check_screen.dart';
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

@@ -314,12 +314,12 @@ describe("PayoutAccountPane", () => {
     it("opens the Stripe dashboard once an account exists, never before", async () => {
       banks.mockResolvedValue(US);
       payoutAccount.mockResolvedValue(account({ state: "none", due: [] }));
-      const none = render(<PayoutAccountPane />);
+      const view = render(<PayoutAccountPane />);
       await screen.findByRole("button", { name: "Set Up Payouts" });
       expect(
         screen.queryByRole("button", { name: "Open Stripe Dashboard" }),
       ).not.toBeInTheDocument();
-      none.unmount();
+      view.unmount();
 
       payoutAccount.mockResolvedValue(account({ state: "active", due: [] }));
       connectDashboard.mockRejectedValue(

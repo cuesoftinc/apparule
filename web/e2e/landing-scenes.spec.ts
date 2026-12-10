@@ -460,7 +460,7 @@ for (const width of WIDTHS)
             (s.card.bottom - s.stage.top),
         };
       });
-      if (doc.length === 3) {
+      if (doc.length === SCENE_IDS.length && doc.length > 1) {
         counts.gaps += 1;
         const lead = doc[0].first - rhythm.header;
         if (Math.abs(lead - rhythm.headerGap) > 1)

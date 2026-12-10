@@ -179,7 +179,7 @@ export function EventPictures({
               aria-haspopup="dialog"
               onClick={() => setOpen(i)}
               className={clsx(
-                "block size-11 overflow-hidden rounded-lg border border-white/60 bg-black/40 p-0 hover:border-white active:opacity-80 min-[744px]:h-11 min-[744px]:w-16",
+                "block size-11 overflow-hidden rounded-lg border border-white/60 bg-black/40 p-0 hover:border-white active:bg-black/70 active:opacity-80 min-[744px]:h-11 min-[744px]:w-16",
                 CONTROL,
               )}
             >

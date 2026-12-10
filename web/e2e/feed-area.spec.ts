@@ -27,7 +27,7 @@ const emptyPage = { items: [], next_cursor: null };
 test.describe("desktop 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the rail carries the nine items and the three footer controls", async ({
+  test("the rail carries the eight items and the three footer controls", async ({
     page,
   }) => {
     await signIn(page);
@@ -36,14 +36,13 @@ test.describe("desktop 1440", () => {
     await rail.hover();
     for (const name of [
       "Home",
-      "Explore",
+      "Discover",
+      "Measure",
       "Reels",
       "Messages",
       "Notifications",
       "Create",
-      "Orders",
-      "Vault",
-      "Profile",
+      "You",
       "Settings",
       "Appearance",
       "Help and Support",

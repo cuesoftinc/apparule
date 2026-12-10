@@ -23,8 +23,8 @@ import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
 
-/** The Settings list's sections: Account 6 rows, App 3, Designers 4. */
-const LIST_SECTIONS = [6, 3, 4];
+/** The Settings list's sections: Account 9 rows, App 3, Designers 7 and Log Out. */
+const LIST_SECTIONS = [9, 3, 8];
 /** Account and Data, the pane the index shows: Your Data 3, Delete 1. */
 const ACCOUNT_SECTIONS = [3, 1];
 

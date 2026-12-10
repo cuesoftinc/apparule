@@ -5,7 +5,7 @@ test.describe("TEST_MODE auth smoke", () => {
   test("signin → dashboard redirect", async ({ page }) => {
     await page.goto("/signin");
 
-    // Three ways in (flows/auth.md): Google, Apple and the emailed code —
+    // Four ways in (flows/auth.md): Google, Apple, the emailed code and the texted code —
     // scoped to the screen content (the Next dev-tools overlay adds its own
     // button in dev). No password field anywhere (X-1).
     const cta = page.getByRole("button", { name: /continue with google/i });
@@ -16,7 +16,10 @@ test.describe("TEST_MODE auth smoke", () => {
     await expect(
       page.getByRole("button", { name: /continue with email/i }),
     ).toBeVisible();
-    expect(await page.locator("main").getByRole("button").count()).toBe(3);
+    await expect(
+      page.getByRole("button", { name: /continue with phone/i }),
+    ).toBeVisible();
+    expect(await page.locator("main").getByRole("button").count()).toBe(4);
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
     await cta.click();

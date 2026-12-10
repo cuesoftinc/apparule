@@ -58,7 +58,7 @@ void main() {
   group('the book', () {
     test('asks for the search and the sort, and reads the clients', () async {
       reply = <String, Object?>{
-        'items': <Object?>[_client(share: null)],
+        'items': <Object?>[_client()],
       };
       final clients = await repository.clients(
         query: ' zain ',
@@ -165,7 +165,7 @@ void main() {
     });
 
     test(
-      'another designer\'s client is not found; a refusal is typed',
+      "another designer's client is not found; a refusal is typed",
       () async {
         status = 404;
         reply = <String, Object?>{
@@ -191,7 +191,7 @@ void main() {
   });
 
   group('shares', () {
-    test('asks and stops through the client\'s own route', () async {
+    test("asks and stops through the client's own route", () async {
       reply = _client();
       await repository.requestShare('c-1', 'kiki');
       var request = adapter.requests.last;

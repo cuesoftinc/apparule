@@ -266,7 +266,7 @@ describe("states", () => {
   it("the loading grid is the loaded grid: its columns, tile shape and whole rows (R35)", () => {
     exploreMock.mockReturnValue({ ...base, posts: [], loading: true });
     liveMock.mockReturnValue({ tiles: [], loading: true });
-    const loading = show();
+    const view = show();
     const skeleton = screen.getByTestId("looks-loading");
     const skeletonColumns = columnsOf(skeleton);
     const skeletonTile = skeleton.querySelectorAll("li");
@@ -277,7 +277,7 @@ describe("states", () => {
       .className.split(" ")
       .filter((c) => /^(h|w)-\[/.test(c))
       .sort();
-    loading.unmount();
+    view.unmount();
 
     exploreMock.mockReturnValue({ ...base });
     liveMock.mockReturnValue({ tiles, loading: false });

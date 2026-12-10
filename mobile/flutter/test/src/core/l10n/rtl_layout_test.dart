@@ -1,4 +1,3 @@
-import 'package:apparule/l10n/generated/app_localizations.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -7,7 +6,6 @@ import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,7 +94,7 @@ void main() {
     await _pump(
       tester,
       const Locale('ar'),
-      Directionality(
+      const Directionality(
         textDirection: TextDirection.rtl,
         child: Icon(AppIcons.chevronRight),
       ),

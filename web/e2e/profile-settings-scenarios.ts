@@ -33,7 +33,7 @@ const empty = (route: Route) =>
 
 const PROFILE = "**/api/mock/v1/profiles/amara.designs";
 const QUEUE = "**/api/mock/v1/moderation/queue*";
-const REVIEW = "**/api/mock/v1/posts/*/review";
+const REVIEW = "**/api/mock/v1/me/under-review/*";
 const CONSENT = "**/api/mock/v1/consent";
 
 const grid = (page: Page) =>

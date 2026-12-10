@@ -7,6 +7,7 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
+import { addPickup, chooseShipping } from "./shipping-choice";
 
 // the dev server compiles routes on first visit, so waits are generous
 const expect = baseExpect.configure({ timeout: 15_000 });
@@ -199,13 +200,15 @@ test.describe("a request goes through its steps", () => {
       },
     );
     expect(quote.status()).toBe(200);
+    await addPickup(request, order.designer.username);
 
     await signIn(page);
     await page.goto(`/dashboard/orders/${order.id}`);
     await expect(page.getByTestId("order-banner")).toContainText(
       "Quote received",
     );
-    await page.getByRole("button", { name: /^Pay ₦90,000/ }).click();
+    await chooseShipping(page);
+    await page.getByRole("button", { name: /^Pay ₦/ }).click();
     await expect(page.getByTestId("order-banner")).toContainText(
       "Payment received",
     );
@@ -264,9 +267,11 @@ test.describe("a request goes through its steps", () => {
       headers: designer,
       data: { quote_cents: 4_000_000, currency: "NGN", due_at: "2026-12-30" },
     });
+    await addPickup(request, order.designer.username);
     await signIn(page);
     await page.goto(`/dashboard/orders/${order.id}`);
-    await page.getByRole("button", { name: /^Pay ₦40,000/ }).click();
+    await chooseShipping(page);
+    await page.getByRole("button", { name: /^Pay ₦/ }).click();
     await expect(page.getByTestId("order-banner")).toContainText(
       "Payment received",
     );
@@ -288,9 +293,13 @@ test.describe("a request goes through its steps", () => {
       .locator("[data-dot]")
       .evaluateAll((els) => els.map((el) => el.getAttribute("data-dot")));
     expect(new Set(dots)).toEqual(new Set(["done"]));
+    // a delivered order is closed to disputes and asks for a rating
+    await expect(
+      page.getByRole("button", { name: "Rate This Order" }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Open a Dispute" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   });
 
   test("the designer declines with a reason from the centred dialog", async ({

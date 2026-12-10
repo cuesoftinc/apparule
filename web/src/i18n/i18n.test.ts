@@ -2,7 +2,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LOCALES, dirOf, isLocale, negotiate } from "./config";
+import {
+  LOCALES,
+  LOCALE_STORAGE_KEY,
+  dirOf,
+  isLocale,
+  localeInitScript,
+  negotiate,
+} from "./config";
 import { ENGLISH, keyForEnglish, render } from "./messages";
 import ar from "./messages/ar.json";
 import en from "./messages/en.json";
@@ -99,5 +106,15 @@ describe("messages", () => {
     expect(render(fr.homeAgoHours, "fr", { count: 5 })).toBe("il y a 5 heures");
     expect(render(pt.homeAgoHours, "pt", { count: 1 })).toBe("há 1 hora");
     expect(render(sw.homeAgoHours, "sw", { count: 1 })).toBe("saa 1 iliyopita");
+  });
+});
+
+describe("the first-paint script", () => {
+  it("reads the stored language by a key that needs no escaping, and lists every locale", () => {
+    expect(LOCALE_STORAGE_KEY).toMatch(/^[\w.-]+$/);
+    expect(localeInitScript).toContain(`getItem("${LOCALE_STORAGE_KEY}")`);
+    for (const locale of LOCALES)
+      expect(localeInitScript).toContain(`"${locale}"`);
+    expect(() => new Function(localeInitScript)).not.toThrow();
   });
 });

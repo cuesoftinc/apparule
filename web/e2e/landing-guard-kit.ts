@@ -189,14 +189,27 @@ export async function openLanding(page: Page) {
   );
 }
 
-/** Scroll positions in half-viewport steps from the top to the end of the page. */
+/**
+ * Scroll positions in half-viewport steps from the top to the end of the page, and an eighth of a viewport apart through the pinned
+ * Fashion Weeks track, where each show is reachable for about a fifth of a viewport of scroll.
+ */
 export async function stops(page: Page): Promise<number[]> {
-  const { total, view } = await page.evaluate(() => ({
-    total: document.documentElement.scrollHeight,
-    view: window.innerHeight,
-  }));
-  const out: number[] = [];
-  for (let y = 0; y < total - view; y += Math.round(view / 2)) out.push(y);
-  out.push(total - view);
-  return out;
+  const { total, view, track } = await page.evaluate(() => {
+    const el = document.querySelector('[data-track="fashion-weeks"]');
+    const box = el?.getBoundingClientRect();
+    return {
+      total: document.documentElement.scrollHeight,
+      view: window.innerHeight,
+      track: box ? { top: box.top + window.scrollY, height: box.height } : null,
+    };
+  });
+  const out = new Set<number>();
+  for (let y = 0; y < total - view; y += Math.round(view / 2)) out.add(y);
+  out.add(total - view);
+  if (track) {
+    const end = Math.min(track.top + track.height, total - view);
+    for (let y = Math.max(track.top, 0); y < end; y += Math.round(view / 8))
+      out.add(Math.round(y));
+  }
+  return [...out].sort((a, b) => a - b);
 }

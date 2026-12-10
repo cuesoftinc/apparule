@@ -45,7 +45,7 @@ void main() {
             id: 'z',
             kind: EarningsEntryKind.escrowFrozen,
             amountCents: 4_050_000,
-            createdAt: DateTime(2026, 12, 1),
+            createdAt: DateTime(2026, 12),
             currency: 'NGN',
             orderNumber: '#APR-1042',
             held: true,

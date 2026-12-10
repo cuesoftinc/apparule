@@ -100,7 +100,7 @@ void main() {
 
 /// `EdgeInsets.only(left: 12, right: 12, ...)` reads the same both ways.
 bool _symmetric(String line) {
-  final left = RegExp(r'left: ([^,)]+)').firstMatch(line)?.group(1);
-  final right = RegExp(r'right: ([^,)]+)').firstMatch(line)?.group(1);
+  final left = RegExp('left: ([^,)]+)').firstMatch(line)?.group(1);
+  final right = RegExp('right: ([^,)]+)').firstMatch(line)?.group(1);
   return left != null && left == right && !line.contains('Alignment.');
 }

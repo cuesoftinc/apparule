@@ -271,7 +271,7 @@ describe("RunwaysScreen skeleton matches the loaded page (R35)", () => {
 
   it("the tile grid, the tile shape and the week row are the loaded ones", async () => {
     home.mockReturnValue(new Promise(() => undefined));
-    const loading = render(<RunwaysScreen />);
+    const view = render(<RunwaysScreen />);
     const skeleton = screen.getByTestId("runways-skeleton");
     const skeletonGrid = layoutOf(
       skeleton.querySelector('[role="list"]'),
@@ -282,7 +282,7 @@ describe("RunwaysScreen skeleton matches the loaded page (R35)", () => {
       '[data-testid="fashion-week-card-skeleton"]',
     );
     const skeletonCover = aspectOf(skeletonWeek!.firstElementChild);
-    loading.unmount();
+    view.unmount();
 
     home
       .mockReset()

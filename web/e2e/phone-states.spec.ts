@@ -59,9 +59,15 @@ const read = (page: Page) =>
       (h) => h.getBoundingClientRect().height > 0,
     );
     const toolbar = document.querySelector("[data-page-toolbar]");
+    // Events keeps its My Tickets row under the header: the state is centred in the room below it
+    const yours = document.querySelector('[data-testid="your-events"]');
+    const headerBottom = header ? header.getBoundingClientRect().bottom : null;
     return {
       centre: block.top + block.height / 2,
-      headerBottom: header ? header.getBoundingClientRect().bottom : null,
+      headerBottom:
+        headerBottom !== null && yours
+          ? Math.max(headerBottom, yours.getBoundingClientRect().bottom)
+          : headerBottom,
       toolbarBottom: toolbar ? toolbar.getBoundingClientRect().bottom : null,
     };
   });

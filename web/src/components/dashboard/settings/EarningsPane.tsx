@@ -140,6 +140,7 @@ function EarningsSkeleton() {
             >
               <LineBone line="h-[18px]" bone="h-3 w-20" />
               <LineBone line="h-[26px]" bone="h-5 w-32" />
+              {i === 1 ? <LineBone line="h-4" bone="h-2.5 w-44" /> : null}
             </div>
           ))}
         </div>

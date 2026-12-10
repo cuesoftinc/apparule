@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// baseline holds the literals still to move; a file may only go down.
 void main() {
   final pattern = RegExp(
-    r"(?:Text\(|title: |label: |detail: |hintText: |heading: |message: |"
+    r'(?:Text\(|title: |label: |detail: |hintText: |heading: |message: |'
     r"semanticLabel: |tooltip: )'([A-Z][a-z][^'\\$]*)'",
   );
 

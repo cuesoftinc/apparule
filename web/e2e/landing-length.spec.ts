@@ -21,7 +21,7 @@ import {
 } from "./landing-guard-kit";
 
 /** The hero film's poster, the runway clip's own first frame (Hero.tsx). */
-const HERO_POSTER = "/landing/runway/runway-first.avif";
+const HERO_POSTER = "/landing/runway/hero-walk-first.avif";
 /** §1.10: the largest paint within 2.0 s; the poster file at most 120 KB. */
 const PAINT_BUDGET_MS = 2000;
 const POSTER_BUDGET_BYTES = 120 * 1024;

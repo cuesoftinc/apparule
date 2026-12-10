@@ -1,6 +1,6 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';

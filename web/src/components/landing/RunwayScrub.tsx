@@ -38,7 +38,9 @@ export function RunwayScrub({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const done = useRef({ onFrame, onFail });
-  done.current = { onFrame, onFail };
+  useEffect(() => {
+    done.current = { onFrame, onFail };
+  });
 
   useEffect(() => {
     const el = video.current;

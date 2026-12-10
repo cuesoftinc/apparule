@@ -47,22 +47,19 @@ describe("TicketService", () => {
     "event_cover",
     "live_cover",
     "sketch",
-  ])(
-    "accepts a %s ticket, which api/common issues for one item",
-    (kind) => {
-      const claims = service.verify(
-        signer.issue({
-          target: {
-            kind: kind as never,
-            id: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
-          },
-          poses: undefined,
-          max_files: 1,
-        }),
-      );
-      expect(claims.target.kind).toBe(kind);
-    },
-  );
+  ])("accepts a %s ticket, which api/common issues for one item", (kind) => {
+    const claims = service.verify(
+      signer.issue({
+        target: {
+          kind: kind as never,
+          id: "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6",
+        },
+        poses: undefined,
+        max_files: 1,
+      }),
+    );
+    expect(claims.target.kind).toBe(kind);
+  });
 
   it("rejects a ticket for a kind it does not know", () => {
     expect(

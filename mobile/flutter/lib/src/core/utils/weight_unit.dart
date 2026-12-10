@@ -32,5 +32,6 @@ String weightBoxText(double kg, {required bool pounds}) =>
 
 /// `25 to 300 kg` or `55 to 661 lb`.
 String weightRangeText({required bool pounds}) => pounds
-    ? '${(kMinWeightKg * lbPerKg).round()} to ${(kMaxWeightKg * lbPerKg).round()} lb'
+    ? '${(kMinWeightKg * lbPerKg).round()} to '
+          '${(kMaxWeightKg * lbPerKg).round()} lb'
     : '${kMinWeightKg.round()} to ${kMaxWeightKg.round()} kg';

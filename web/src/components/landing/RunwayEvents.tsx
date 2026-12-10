@@ -55,8 +55,6 @@ const TEXT_SPAN = 0.12;
 /** The cross-fade runs between 0.42 and 0.58 of the way from one show to the next. */
 const CROSSFADE_START = 0.42;
 const CROSSFADE_SPAN = 0.16;
-/** Across a cross-fade a picture grows this much further while it leaves and settles in from it. */
-const PUSH = 0.03;
 /** The walk's time moves this far (seconds) before a new seek is asked for. */
 const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
@@ -313,7 +311,6 @@ function Stage() {
       if (layer) {
         layer.style.opacity = weight.toFixed(3);
         layer.style.visibility = weight > 0.001 ? "visible" : "hidden";
-        layer.style.transform = `scale(${(1 + PUSH * (1 - weight)).toFixed(4)})`;
       }
       const caption = captions.current[i];
       if (caption) {
@@ -435,7 +432,7 @@ function Stage() {
                   height={720}
                   alt=""
                   decoding="async"
-                  loading={i === 0 ? "eager" : "lazy"}
+                  loading="lazy"
                   draggable={false}
                   data-scene-poster="end"
                   className={FILL}

@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from . import post3d
-from .fitstore import FitStore, LocalFitStore, open_store
+from .fitstore import FitStore, LocalFitStore, open_store, under
 
 SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 BodyFor = Callable[[dict[str, float], str], tuple[np.ndarray, np.ndarray]]  # measures, wearer -> body vertices (cm), faces
@@ -53,7 +53,7 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_body_for)
     design = store.get(key, stem, "design.json")
     meta = json.loads(design.read_text()) if design else {}
     with tempfile.TemporaryDirectory(prefix="fit-") as tmp:
-        out = Path(tmp) / f"{post}-{h}.glb"
+        out = under(Path(tmp), f"{post}-{h}.glb")
         post3d.refit(cloth, v, f, meta.get("base_colour", "#cccccc"), out)
         return {"status": "ready", "glb_key": store.put_fit(post, h, key, out)}
 

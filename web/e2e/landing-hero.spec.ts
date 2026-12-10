@@ -392,14 +392,14 @@ test(`P2 ${EDITION}: under Reduce Motion the film shows its poster and Play, and
   });
   await noWebGL(page);
   const poster = page.waitForResponse((r) =>
-    r.url().endsWith("/landing/runway/runway-first.avif"),
+    r.url().endsWith("/landing/runway/hero-walk-first.avif"),
   );
   await openLanding(page);
   expect((await poster).status()).toBe(200);
   await page.waitForTimeout(1500);
   const video = page.locator("#top video[data-testid='runway-video']");
   expect(await video.getAttribute("poster")).toBe(
-    "/landing/runway/runway-first.avif",
+    "/landing/runway/hero-walk-first.avif",
   );
   expect(
     await video.evaluate((v: HTMLVideoElement) => [v.paused, v.currentTime]),

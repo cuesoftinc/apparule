@@ -245,7 +245,7 @@ describe("FashionWeeksScreen", () => {
 describe("FashionWeeksScreen skeleton matches the loaded page (R35)", () => {
   it("the list, the cover shape and the pane's tile grid are the loaded ones", async () => {
     list.mockReturnValue(new Promise(() => undefined));
-    const loading = render(<FashionWeeksScreen />);
+    const view = render(<FashionWeeksScreen />);
     const skeletonList = screen.getByTestId("fashion-weeks-skeleton");
     const skeletonCover = aspectOf(
       skeletonList.querySelector('[data-testid="fashion-week-card-skeleton"]')!
@@ -260,7 +260,7 @@ describe("FashionWeeksScreen skeleton matches the loaded page (R35)", () => {
     const skeletonTileAspect = aspectOf(
       skeletonTiles!.querySelector('[role="listitem"]')!.firstElementChild,
     );
-    loading.unmount();
+    view.unmount();
 
     list.mockReset().mockResolvedValue({ items: weeks() });
     render(<FashionWeeksScreen />);

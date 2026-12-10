@@ -47,7 +47,7 @@ final class EmailSignInDraftProvider
   }
 }
 
-String _$emailSignInDraftHash() => r'90bf443098120b57bc334d8f3e938cb1ffa4901a';
+String _$emailSignInDraftHash() => r'78ec828080c651482edb90c31bf4b4076eac1103';
 
 /// Carries the request step's result to the code step (kept in memory only,
 /// cleared once the code is redeemed).

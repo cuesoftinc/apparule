@@ -1,7 +1,7 @@
-import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';

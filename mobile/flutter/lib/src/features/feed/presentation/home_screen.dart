@@ -52,9 +52,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Home: the Figma `Feed` frames. The header (R16: create plus on the left,
 /// the wordmark centred, the notifications heart and the messages icon on
-/// the right, each with its unread dot; then Following and For You tabs), the story tray and the
-/// list of posts, Reels and sponsored cards, in Default, Loading, Empty and
-/// Error. On iOS the list runs on behind the floating glass tab bar.
+/// the right, each with its unread dot; then Following and For You tabs), the
+/// story tray and the list of posts, Reels and sponsored cards, in Default,
+/// Loading, Empty and Error. On iOS the list runs on behind the floating
+/// glass tab bar.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -297,8 +298,8 @@ class _HomeList extends ConsumerWidget {
 
 /// Home on a medium or expanded window (C84): the story tray across the
 /// page and the feed as ONE column at the web card width (C121).
-/// Loading mirrors the column (the loaded rings stay above the loading cards); Empty and Error sit
-/// centred in the room under the tray.
+/// Loading mirrors the column (the loaded rings stay above the loading
+/// cards); Empty and Error sit centred in the room under the tray.
 class _WideHomeList extends ConsumerWidget {
   const _WideHomeList({
     required this.tab,
