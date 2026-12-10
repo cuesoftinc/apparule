@@ -400,6 +400,13 @@ func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Du
 	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
+// OverdueOrders lists paid and in-progress orders whose due_at passed more than
+// age ago (order-lifecycle.md §1: the due_at, due_at+7 and due_at+14 clocks).
+func OverdueOrders(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status IN ('paid', 'in_progress') AND r.due_at IS NOT NULL AND `+notSeeded+`
+		AND r.due_at < now() - make_interval(secs => $1) ORDER BY r.due_at`, age.Seconds())
+}
+
 // UnpaidDeliveries lists delivered orders whose payment is still held although
 // the delivery is older than wait: the payout failed or never came back. An
 // order is retried at most `tries` times, wait apart.

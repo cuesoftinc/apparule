@@ -199,6 +199,32 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
 			return err
 		}
+		overdue := func(age time.Duration, name string, fn func(id string) error) error {
+			ids, err := repository.OverdueOrders(ctx, tx, age)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := fn(id); err != nil {
+					var apiErr *service.Error
+					if errors.As(err, &apiErr) {
+						continue // the order moved since the lookup
+					}
+					return err
+				}
+				counts[name]++
+			}
+			return nil
+		}
+		if err := overdue(0, "due_reminder", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder") }); err != nil {
+			return err
+		}
+		if err := overdue(7*day, "due_reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder_7") }); err != nil {
+			return err
+		}
+		if err := overdue(service.RefundOpenAfter, "refund_open", func(id string) error { return s.Services.OpenRefund(ctx, tx, id) }); err != nil {
+			return err
+		}
 		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
 			return err
 		}

@@ -542,7 +542,10 @@ type Order struct {
 	Review   *Review `json:"review,omitempty"`
 	// AutoReleaseAt is when a shipped order confirms itself and the payment is released.
 	AutoReleaseAt *time.Time `json:"auto_release_at"`
-	CreatedAt     time.Time  `json:"created_at"`
+	// RefundOpen is true once a paid or in-progress order is 14 days past its due_at: the shopper may
+	// ask for a refund with one tap (a dispute of reason overdue).
+	RefundOpen bool      `json:"refund_open"`
+	CreatedAt  time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
