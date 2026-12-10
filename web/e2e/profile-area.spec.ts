@@ -3,6 +3,9 @@
 // followers and following dialog, and the tab states at 1440, 1024 and 390.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 

@@ -49,7 +49,7 @@ function ReportPaneHeader() {
       <Link
         href={MODERATION_HOME}
         aria-label={t("Back to reports")}
-        className="absolute start-3 top-[26px] grid size-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
+        className="absolute start-3 top-[26px] grid size-10 cursor-pointer place-items-center rounded-pill md:size-11 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>

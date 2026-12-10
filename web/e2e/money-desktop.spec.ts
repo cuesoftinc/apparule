@@ -14,6 +14,9 @@
 // submit away from the form, or draws its empty and error states unlike the
 // rest. Each check was broken once and seen to fail (see the falsify tests).
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 const DESIGNER = "amara.designs";
 const ORDER = "/dashboard/orders/req-apr-1042";
