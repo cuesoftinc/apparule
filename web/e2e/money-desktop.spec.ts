@@ -487,6 +487,9 @@ test("834: sibling money pages share their content edge and title line", async (
     "/dashboard/earnings",
   ]) {
     await page.goto(route);
+    await expect(
+      page.locator("main h1:visible, main h2:visible").first(),
+    ).toBeVisible();
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
     await page.waitForTimeout(300);
     seen[route] = await read();
