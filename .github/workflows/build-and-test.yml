@@ -160,6 +160,9 @@ jobs:
       - name: Test the observability check
         run: make test-observability-check
 
+      - name: Test the Cloud Run Node check wrapper
+        run: make test-check-observability-node
+
       - name: Check Python telemetry parity
         run: make check-python-telemetry-parity
 

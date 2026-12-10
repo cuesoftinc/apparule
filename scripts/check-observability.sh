@@ -43,7 +43,9 @@ for s in "${node_services[@]}"; do
   ok
   grep -Eq '"dd-trace": "' "$pkg" || fail "$pkg" "dd-trace is not a dependency"
   ok
-  grep -Eq '"check:observability": "observability-check-node"' "$pkg" || fail "$pkg" "no check:observability script"
+  grep -Eq '"check:observability": "bash ../../scripts/check-observability-node.sh \."' "$pkg" || fail "$pkg" "no check:observability script"
+  ok
+  grep -Eq '"lint": "[^"]*npm run check:observability' "$pkg" || fail "$pkg" "lint does not run check:observability"
 done
 
 ok

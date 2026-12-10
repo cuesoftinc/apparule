@@ -54,6 +54,7 @@ expect_break "ddtrace unpinned" api/commerce/requirements.txt '^ddtrace==[0-9.]*
 expect_break "ddtrace-run dropped" api/media/Dockerfile '^CMD \["ddtrace-run", ' 'CMD ['
 expect_break "node library caret" api/realtime/package.json '"@cuesoftinc/observability-node": "' '"@cuesoftinc/observability-node": "^'
 expect_break "node check script gone" api/uploads/package.json '"check:observability"' '"check-observability"'
+expect_break "node check left out of lint" api/realtime/package.json ' && npm run check:observability"' '"'
 expect_break "web library caret" web/package.json '"@cuesoftinc/observability-react": "' '"@cuesoftinc/observability-react": "^'
 expect_break "server obs.Init gone" api/common/cmd/server/main.go 'obs\.Init(' 'obsInit('
 expect_break "liveprovider tracer setup gone" api/common/cmd/liveprovider/main.go 'logging\.Setup(' 'logging.Start('
