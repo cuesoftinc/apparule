@@ -215,6 +215,10 @@ test(`P3 ${EDITION}: the Marketplace holds its geometry from 320 to 1920`, async
   });
   await noWebGL(page);
   await openLanding(page);
+  // Linux Chromium rounds every glyph advance to a whole pixel (a 14 px title reads 145 px, not 138), which cuts a title the design fits: the sweep reads the design's own unrounded advances
+  await page.addStyleTag({
+    content: "* { text-rendering: geometricPrecision !important; }",
+  });
   const out: string[] = [];
   let read = 0;
   for (const width of SWEEP) {
