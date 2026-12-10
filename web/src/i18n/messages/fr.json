@@ -4428,5 +4428,7 @@
   "webText1636": "Annonce masquée. Vous ne la verrez plus.",
   "webText1637": "Impossible de masquer cette annonce. Réessayez.",
   "webPicturePrevious": "Photo précédente",
-  "webPictureNext": "Photo suivante"
+  "webPictureNext": "Photo suivante",
+  "webSessionEndedTitle": "Votre session a pris fin",
+  "webSessionEndedUnsaved": "Les photos de votre éditeur ne sont pas enregistrées et seront perdues. Les détails de votre brouillon restent sur cet appareil."
 }

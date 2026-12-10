@@ -4428,5 +4428,7 @@
   "webText1636": "Anúncio ocultado. Você não o verá novamente.",
   "webText1637": "Não foi possível ocultar este anúncio. Tente novamente.",
   "webPicturePrevious": "Foto anterior",
-  "webPictureNext": "Próxima foto"
+  "webPictureNext": "Próxima foto",
+  "webSessionEndedTitle": "A sua sessão terminou",
+  "webSessionEndedUnsaved": "As fotos do seu editor não estão guardadas e serão perdidas. Os detalhes do seu rascunho ficam neste dispositivo."
 }

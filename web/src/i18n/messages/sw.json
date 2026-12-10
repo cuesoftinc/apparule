@@ -4428,5 +4428,7 @@
   "webText1636": "Tangazo limefichwa. Hutaliona tena.",
   "webText1637": "Imeshindwa kuficha tangazo hili. Jaribu tena.",
   "webPicturePrevious": "Picha Iliyotangulia",
-  "webPictureNext": "Picha Inayofuata"
+  "webPictureNext": "Picha Inayofuata",
+  "webSessionEndedTitle": "Kipindi chako kimeisha",
+  "webSessionEndedUnsaved": "Picha ulizoweka kwenye kihariri hazijahifadhiwa na zitapotea. Maelezo ya rasimu yako yanabaki kwenye kifaa hiki."
 }

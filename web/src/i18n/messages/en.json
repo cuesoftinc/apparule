@@ -4428,5 +4428,7 @@
   "webText1636": "Ad hidden. You will not see it again.",
   "webText1637": "Could not hide this ad. Try again.",
   "webPicturePrevious": "Previous Picture",
-  "webPictureNext": "Next Picture"
+  "webPictureNext": "Next Picture",
+  "webSessionEndedTitle": "Your session ended",
+  "webSessionEndedUnsaved": "The photos in your composer are not saved and will be lost. Your draft details stay on this device."
 }

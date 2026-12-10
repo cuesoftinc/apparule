@@ -14,6 +14,7 @@ import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { composerDraftKey } from "@/lib/composer-draft";
+import { registerUnsavedWork } from "@/lib/unsaved-work";
 import { tNow } from "@/i18n/marker";
 
 /**
@@ -218,6 +219,12 @@ export function useComposer({
       return false;
     }
   }, [username, details]);
+
+  // Photos stay on this device only; a session that ends warns before they go.
+  useEffect(() => {
+    if (photos.length === 0) return;
+    return registerUnsavedWork("composer", saveDraft);
+  }, [photos.length, saveDraft]);
 
   const publish = useCallback(async () => {
     if (!canPublish) return null;
