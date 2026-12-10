@@ -17,7 +17,10 @@
 
 `make mobile-store-env` writes `env/prod.json` with `API_URL` and
 `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
-`DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` when both are known. The pair lives in
+`DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` when both are known, and the Firebase
+project values push needs (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`,
+`FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`)
+when each is known. The values live in
 the Doppler project `apparule-mobile` (configs `stg` and `prd`), which holds only
 public values (`DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`, `DD_ENV`, `DD_SITE`) and no
 server secret; cuesoft-iac writes it. The script reads each key by name with

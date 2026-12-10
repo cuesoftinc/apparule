@@ -30,12 +30,9 @@ class PendingOrders extends OrderRepositoryFake {
 /// a kept order of a deleted customer.
 class ErasedSnapshotOrders extends OrderRepositoryFake {
   @override
-  Future<Order> order(String id) async =>
-      (await super.order(
-        id,
-      )).copyWith(
-        snapshot: const OrderSnapshot(method: '', measurements: []),
-      );
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(method: '', measurements: []),
+  );
 }
 
 /// Orders that fail to load (the error frames).
@@ -88,6 +85,7 @@ class SlowSubmitOrders extends OrderRepositoryFake {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   }) => gate.future;
 }
 

@@ -42,6 +42,13 @@ export class ApiError extends Error {
  */
 export const PARENT_CONSENT_PENDING = "parent_consent_pending";
 
+/**
+ * Dispatched on `window` when the API answers a request that carried a
+ * session with `token_expired` or `unauthenticated`: the session has ended.
+ */
+export const SESSION_EXPIRED = "apparule:session-expired";
+const SESSION_ENDED_CODES = new Set(["token_expired", "unauthenticated"]);
+
 export function apiBasePath(): string {
   return env.testMode ? "/api/mock" : "/api";
 }
@@ -176,6 +183,14 @@ export async function apiFetch<T>(
         typeof window !== "undefined"
       ) {
         window.dispatchEvent(new Event(PARENT_CONSENT_PENDING));
+      }
+      if (
+        res.status === 401 &&
+        !ticketed &&
+        SESSION_ENDED_CODES.has(envelope.error.code) &&
+        typeof window !== "undefined"
+      ) {
+        window.dispatchEvent(new Event(SESSION_EXPIRED));
       }
       // A failure always carries a message: an empty one reads as no error
       // to every `error ? … : …` view and drew the empty state on a 500.

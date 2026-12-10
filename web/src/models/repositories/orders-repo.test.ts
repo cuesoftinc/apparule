@@ -21,3 +21,27 @@ describe("ordersRepo.quote", () => {
     });
   });
 });
+
+describe("ordersRepo.sendMessage", () => {
+  it("names uploaded photos by media_ids, in order, and sends no image_url", async () => {
+    await ordersRepo.sendMessage("r1", {
+      body: "",
+      mediaIds: ["m-1", "m-2"],
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/v1/requests/r1/messages", {
+      method: "POST",
+      json: { body: "", image_url: null, media_ids: ["m-1", "m-2"] },
+    });
+  });
+
+  it("a text message carries no media_ids", async () => {
+    await ordersRepo.sendMessage("r1", {
+      body: "Ankle length",
+      replyToId: "q1",
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/v1/requests/r1/messages", {
+      method: "POST",
+      json: { body: "Ankle length", image_url: null, reply_to_id: "q1" },
+    });
+  });
+});

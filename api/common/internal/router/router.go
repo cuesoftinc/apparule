@@ -36,6 +36,9 @@ func ParentOpen(pattern string) bool { return parentOpen[pattern] }
 func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
 	api := http.NewServeMux()
 	for pattern, fn := range apiRoutes(h) {
+		if check := refusal(pattern, CapabilityOf(pattern)); check != nil {
+			fn = h.Refusing(check, fn)
+		}
 		if !parentOpen[pattern] {
 			fn = h.AwaitingParent(fn)
 		}
@@ -268,11 +271,16 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,
 		"POST /api/v1/notifications/read":               h.MarkRead,
+		"DELETE /api/v1/notifications/{id}":             h.DismissNotification,
 		"POST /api/v1/reports":                          h.FileReport,
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
 		"GET /api/v1/moderation/disputes":               h.Disputes,
+
+		// Designer pause (flows/designer.md §3): staff list and clear it.
+		"GET /api/v1/moderation/paused-designers":                  h.PausedDesigners,
+		"POST /api/v1/moderation/designers/{username}/clear-pause": h.ClearDesignerPause,
 
 		// Live, events and fashion weeks (api.md §2.9). The event page, its
 		// calendar and the fashion weeks are readable without signing in
@@ -339,5 +347,6 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	maps.Copy(routes, organiserRoutes(h))
 	maps.Copy(routes, pressBuyerRoutes(h))
 	maps.Copy(routes, staffMoneyRoutes(h))
+	maps.Copy(routes, instanceRequestRoutes(h))
 	return routes
 }

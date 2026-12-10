@@ -124,7 +124,7 @@ export function StoreBadge({
 /** The two badges in one row, 12 apart on phones and 16 from 744 (P2); they wrap only where the row is narrower than both. */
 export function StoreBadges({ className }: { className?: string }) {
   return (
-    <div className={clsx("flex flex-wrap gap-3 min-[744px]:gap-4", className)}>
+    <div className={clsx("flex flex-wrap gap-4", className)}>
       <StoreBadge store="appStore" />
       <StoreBadge store="googlePlay" />
     </div>

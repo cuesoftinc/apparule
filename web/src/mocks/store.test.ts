@@ -1969,3 +1969,69 @@ describe("staff read and write a disputed order", () => {
     );
   });
 });
+
+describe("overdue refund and paused designers (#395)", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+
+  it("seeds one in-progress order past due_at+14 with the refund open", () => {
+    const open = store.orders.filter((o) => o.refund_open);
+    expect(open.map((o) => o.id)).toEqual(["req-apr-1027"]);
+    expect(open[0].status).toBe("in_progress");
+    expect(new Date(open[0].due_at ?? "").getTime()).toBeLessThan(
+      Date.now() - 14 * 24 * 3_600_000,
+    );
+  });
+
+  it("the shopper's overdue refund opens a dispute and closes the refund window", () => {
+    const order = store.dispute("req-apr-1027", "kiki.adeyemi", "overdue");
+    expect(order.status).toBe("disputed");
+    expect(order.refund_open).toBe(false);
+  });
+
+  it("an overdue refund is refused while the order is not 14 days late", () => {
+    expect(() =>
+      store.dispute("req-apr-1042", "kiki.adeyemi", "overdue"),
+    ).toThrow(expect.objectContaining({ code: "refund_not_open" }));
+  });
+
+  it("only the shopper can ask for the overdue refund", () => {
+    expect(() => store.dispute("req-apr-1027", "tunde.o", "overdue")).toThrow(
+      expect.objectContaining({ code: "refund_not_open" }),
+    );
+  });
+
+  it("a paused designer's posts take no new requests until staff clear it", () => {
+    const post = store.posts.find(
+      (p) => p.designer.username === "amara.designs",
+    )!;
+    const session = store.sessionsFor("kiki.adeyemi")[0];
+    const input = {
+      session_id: session.id,
+      delivery: { method: "pickup" } as never,
+    };
+    store.pauseDesigner("amara.designs");
+    expect(
+      store.accountByUsername("amara.designs").designer.paused_at,
+    ).toBeTruthy();
+    expect(() => store.createRequest("kiki.adeyemi", post.id, input)).toThrow(
+      expect.objectContaining({ code: "post_unavailable", status: 409 }),
+    );
+    expect(store.pausedDesigners(staff()).map((d) => d.username)).toEqual([
+      "amara.designs",
+    ]);
+    store.clearDesignerPause(staff(), "amara.designs");
+    expect(
+      store.accountByUsername("amara.designs").designer.paused_at,
+    ).toBeNull();
+    expect(store.pausedDesigners(staff())).toEqual([]);
+  });
+
+  it("the pause list and the clear are staff only, and clearing an unpaused designer is refused", () => {
+    expect(() => store.pausedDesigners("kiki.adeyemi")).toThrow(
+      expect.objectContaining({ status: 403 }),
+    );
+    expect(() => store.clearDesignerPause(staff(), "amara.designs")).toThrow(
+      expect.objectContaining({ code: "not_paused" }),
+    );
+  });
+});

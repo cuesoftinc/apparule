@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 import { ApiError } from "@/lib/api";
 import { useComposer } from "./use-composer";
+import { hasUnsavedWork, saveUnsavedWork } from "@/lib/unsaved-work";
 
 function imageFile(name: string, type = "image/jpeg", size = 1024): File {
   return new File([new ArrayBuffer(size)], name, { type });
@@ -53,6 +54,32 @@ beforeEach(() => {
     "URL",
     Object.assign(URL, { createObjectURL: () => "blob:mock" }),
   );
+});
+
+describe("useComposer and a session that ends", () => {
+  it("holds unsaved work while photos are added, and keeps the draft on request", () => {
+    const { result, unmount } = setup();
+    expect(hasUnsavedWork()).toBe(false);
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    act(() => result.current.update({ caption: "First drop" }));
+    expect(hasUnsavedWork()).toBe(true);
+    saveUnsavedWork();
+    expect(
+      JSON.parse(
+        window.localStorage.getItem("apparule.composer.draft.amara") ?? "{}",
+      ).caption,
+    ).toBe("First drop");
+    unmount();
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it("holds none once the photos are removed", () => {
+    const { result } = setup();
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    const [photo] = result.current.photos;
+    act(() => result.current.removePhoto(photo.localId));
+    expect(hasUnsavedWork()).toBe(false);
+  });
 });
 
 describe("useComposer", () => {

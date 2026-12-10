@@ -7,8 +7,10 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -24,10 +26,12 @@ import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
@@ -397,6 +401,16 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 const SizedBox(height: AppSpaceTokens.s16),
                 _DisputeNote(key: _disputeSectionKey, dispute: dispute),
               ],
+              if (refundNotice(context.l10n, order)
+                  case final notice?) ...<Widget>[
+                const SizedBox(height: AppSpaceTokens.s16),
+                AppBannerRow(
+                  title: notice.title,
+                  message: notice.body,
+                  icon: AppIcons.alertCircle,
+                  tone: BannerTone.warn,
+                ),
+              ],
               const SizedBox(height: AppSpaceTokens.s16),
               _Actions(order: order, viewModel: _viewModel),
               OrderReviewSection(order: order),
@@ -686,7 +700,7 @@ class _Timeline extends StatelessWidget {
       'declined' => l10n.timelineDeclined,
       'refunded' => l10n.timelineRefunded,
       'cancelled' => l10n.timelineCancelled,
-      final other => other,
+      final other => clockEventLabel(l10n, other) ?? other,
     };
   }
 
@@ -881,6 +895,24 @@ class _Actions extends StatelessWidget {
     }
   }
 
+  /// The shopper's one-tap refund 14 days past the due date: asked first,
+  /// then sent as an overdue dispute that support reviews.
+  Future<void> _requestRefund(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showOrderConfirmSheet(
+      context,
+      title: l10n.requestRefundTitle,
+      body: l10n.requestRefundBody(order.designer.username),
+      confirmLabel: l10n.requestRefundButton,
+    );
+    if ((confirmed ?? false) && context.mounted) {
+      await runAction(
+        context,
+        () => viewModel.openDispute(DisputeReason.overdue),
+      );
+    }
+  }
+
   Future<void> _decline(BuildContext context) async {
     final result = await showDeclineSheet(context);
     if (result != null && context.mounted) {
@@ -959,6 +991,15 @@ class _Actions extends StatelessWidget {
     final children = <Widget>[];
 
     if (customer) {
+      if (order.refundOpen) {
+        children.add(
+          Button(
+            label: l10n.requestRefundButton,
+            expand: true,
+            onPressed: () => unawaited(_requestRefund(context)),
+          ),
+        );
+      }
       if (order.status == OrderStatus.shipped) {
         children.add(
           Button(
@@ -1137,14 +1178,16 @@ class _MessageBubble extends StatelessWidget {
                           fit: BoxFit.cover,
                         ),
                       ),
-                      const SizedBox(height: AppSpaceTokens.s8),
+                      if (message.body.isNotEmpty)
+                        const SizedBox(height: AppSpaceTokens.s8),
                     ],
-                    Text(
-                      message.body,
-                      style: typography.body.copyWith(
-                        color: own ? colors.textOnAccent : colors.textPrimary,
+                    if (message.body.isNotEmpty)
+                      Text(
+                        message.body,
+                        style: typography.body.copyWith(
+                          color: own ? colors.textOnAccent : colors.textPrimary,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -1158,18 +1201,21 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
-class _Composer extends StatefulWidget {
+class _Composer extends ConsumerStatefulWidget {
   const _Composer({required this.order, required this.viewModel});
 
   final Order order;
   final OrderDetailViewModel viewModel;
 
   @override
-  State<_Composer> createState() => _ComposerState();
+  ConsumerState<_Composer> createState() => _ComposerState();
 }
 
-class _ComposerState extends State<_Composer> {
+class _ComposerState extends ConsumerState<_Composer> {
   final TextEditingController _controller = TextEditingController();
+
+  /// The photo waiting to go with the next message.
+  String? _staged;
 
   @override
   void dispose() {
@@ -1179,22 +1225,35 @@ class _ComposerState extends State<_Composer> {
 
   Future<void> _send() async {
     final body = _controller.text;
-    if (body.trim().isEmpty) return;
+    final photo = _staged;
+    if (body.trim().isEmpty && photo == null) return;
     // MI-18 (D40): the optimistic bubble takes custody of the text in
     // the same frame (web parity: the composer clears at send; a failed
     // send keeps the text alive in the failed bubble with retry, so
     // nothing is ever silently lost).
     _controller.clear();
-    await widget.viewModel.sendMessage(body);
+    setState(() => _staged = null);
+    await widget.viewModel.sendMessage(body, photoPath: photo);
+  }
+
+  Future<void> _pickPhoto() async {
+    final picked = await ref
+        .read(mediaPickerServiceProvider)
+        .pickImages(limit: 1);
+    if (mounted && picked.isNotEmpty) {
+      setState(() => _staged = picked.first.url);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).extension<AppColors>()!;
+    final radii = Theme.of(context).extension<AppRadii>()!;
     final counterparty = widget.order.viewerRole == OrderRole.customer
         ? widget.order.designer.username
         : widget.order.customer.username;
+    final staged = _staged;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1210,21 +1269,62 @@ class _ComposerState extends State<_Composer> {
             AppSpaceTokens.s12,
             AppSpaceTokens.s8,
           ),
-          child: Row(
-            spacing: AppSpaceTokens.s8,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Expanded(
-                child: AppTextField(
-                  controller: _controller,
-                  hintText: l10n.orderThreadHint(counterparty),
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => unawaited(_send()),
+              if (staged != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(radii.md),
+                        child: Image(
+                          key: const ValueKey<String>('order-staged-photo'),
+                          image: seedMediaImage(staged),
+                          width: 60,
+                          height: 60,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      PositionedDirectional(
+                        top: -6,
+                        start: 46,
+                        child: AppIconButton(
+                          icon: LucideIcons.x,
+                          size: AppIconButtonSize.s,
+                          semanticLabel: l10n.chatPhotoRemove,
+                          onPressed: () => setState(() => _staged = null),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              AppIconButton(
-                icon: LucideIcons.send,
-                semanticLabel: l10n.orderThreadSendLabel,
-                onPressed: () => unawaited(_send()),
+              Row(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  AppIconButton(
+                    icon: LucideIcons.image,
+                    style: AppIconButtonStyle.bare,
+                    semanticLabel: l10n.chatAttachLibrary,
+                    onPressed: () => unawaited(_pickPhoto()),
+                  ),
+                  Expanded(
+                    child: AppTextField(
+                      controller: _controller,
+                      hintText: l10n.orderThreadHint(counterparty),
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => unawaited(_send()),
+                    ),
+                  ),
+                  AppIconButton(
+                    icon: LucideIcons.send,
+                    semanticLabel: l10n.orderThreadSendLabel,
+                    onPressed: () => unawaited(_send()),
+                  ),
+                ],
               ),
             ],
           ),

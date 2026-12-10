@@ -29,6 +29,7 @@ import {
 } from "./QueueList";
 import { ReportDetail, ReportSkeleton } from "./ReportDetail";
 import { actionPast } from "./labels";
+import { INSTANCE_QUEUE_PATH } from "@/lib/cloud";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -148,18 +149,26 @@ export function ModerationView() {
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           {t("Open reports first, then the audit trail.")}
         </p>
-        <Link
-          href="/dashboard/admin/disputes"
-          className="mx-4 w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline md:mx-0 md:mt-1"
-        >
-          {t("Disputes")}
-        </Link>
-        <Link
-          href="/dashboard/admin/money"
-          className="mx-4 w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline md:mx-0 md:mt-1"
-        >
-          {t("Money")}
-        </Link>
+        <div className="mx-4 flex gap-4 md:mx-0 md:mt-1">
+          <Link
+            href="/dashboard/admin/disputes"
+            className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+          >
+            {t("Disputes")}
+          </Link>
+          <Link
+            href="/dashboard/admin/money"
+            className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+          >
+            {t("Money")}
+          </Link>
+          <Link
+            href={INSTANCE_QUEUE_PATH}
+            className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+          >
+            {t("Instance Requests")}
+          </Link>
+        </div>
         {ready ? (
           <PageToolbar label={t("Report lists")}>
             <QueueTabs tab={tab} openCount={open.length} onChange={setTab} />

@@ -404,6 +404,13 @@ func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Du
 	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
+// OverdueOrders lists paid and in-progress orders whose due_at passed more than
+// age ago (order-lifecycle.md §1: the due_at, due_at+7 and due_at+14 clocks).
+func OverdueOrders(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status IN ('paid', 'in_progress') AND r.due_at IS NOT NULL AND `+notSeeded+`
+		AND r.due_at < now() - make_interval(secs => $1) ORDER BY r.due_at`, age.Seconds())
+}
+
 // UnpaidDeliveries lists delivered orders whose payment is still held although
 // the delivery is older than wait: the payout failed or never came back. An
 // order is retried at most `tries` times, wait apart.
@@ -496,4 +503,78 @@ func RecordCarrierDelivery(ctx context.Context, tx pgx.Tx, id string, at time.Ti
 	_, err := tx.Exec(ctx, `UPDATE request SET carrier_delivered_at = $2
 		WHERE id = $1 AND status = 'shipped' AND (carrier_delivered_at IS NULL OR carrier_delivered_at > $2)`, id, at)
 	return err
+}
+
+// ── Designer strikes (flows/designer.md §3) ─────────────────────────────
+
+// StrikesBeforePause is how many uncleared strikes inside StrikeWindowDays pause a designer.
+const (
+	StrikesBeforePause = 3
+	StrikeWindowDays   = 90
+)
+
+// RecordDesignerStrike stores a strike for the order, once, and returns the
+// designer's uncleared strikes of the last 90 days.
+func RecordDesignerStrike(ctx context.Context, tx pgx.Tx, designerID, requestID string) (int, error) {
+	if _, err := tx.Exec(ctx, `INSERT INTO designer_strike (designer_id, request_id) VALUES ($1, $2) ON CONFLICT (request_id) DO NOTHING`,
+		designerID, requestID); err != nil {
+		return 0, err
+	}
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM designer_strike WHERE designer_id = $1 AND cleared_at IS NULL
+		AND created_at > now() - make_interval(days => $2)`, designerID, StrikeWindowDays).Scan(&n)
+	return n, err
+}
+
+// PauseDesigner opens a pause unless one is open; it reports whether it opened one.
+func PauseDesigner(ctx context.Context, tx pgx.Tx, designerID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO designer_pause (designer_id) VALUES ($1) ON CONFLICT DO NOTHING`, designerID)
+	return tag.RowsAffected() == 1, err
+}
+
+// DesignerPausedAt is when the open pause began, nil when the designer is not paused.
+func DesignerPausedAt(ctx context.Context, tx pgx.Tx, designerID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT (SELECT paused_at FROM designer_pause WHERE designer_id = $1 AND cleared_at IS NULL)`, designerID).Scan(&at)
+	return at, err
+}
+
+// DesignerPausedAtByAccount is DesignerPausedAt for the designer profile of an account.
+func DesignerPausedAtByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT (SELECT p.paused_at FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = $1 AND d.kind = 'designer' AND p.cleared_at IS NULL)`, accountID).Scan(&at)
+	return at, err
+}
+
+// ClearDesignerStrikes lifts the open pause and clears the uncleared strikes of
+// the designer with this username; it reports false when the designer is not paused.
+func ClearDesignerStrikes(ctx context.Context, tx pgx.Tx, username, staffAccountID string) (bool, error) {
+	var designerID string
+	if err := tx.QueryRow(ctx, `SELECT d.id FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer'`, username).Scan(&designerID); err != nil {
+		return false, translate(err)
+	}
+	tag, err := tx.Exec(ctx, `UPDATE designer_pause SET cleared_at = now(), cleared_by = $2 WHERE designer_id = $1 AND cleared_at IS NULL`,
+		designerID, staffAccountID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE designer_strike SET cleared_at = now() WHERE designer_id = $1 AND cleared_at IS NULL`, designerID)
+	return true, err
+}
+
+// PausedDesigners lists the paused designers for staff, longest paused first.
+func PausedDesigners(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.PausedDesigner, error) {
+	rows, err := tx.Query(ctx, `SELECT a.username, d.display_name, p.paused_at,
+			(SELECT count(*) FROM designer_strike s WHERE s.designer_id = d.id AND s.cleared_at IS NULL)
+		FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE p.cleared_at IS NULL ORDER BY p.paused_at, p.id OFFSET $1 LIMIT $2`, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.PausedDesigner, error) {
+		var d model.PausedDesigner
+		return &d, r.Scan(&d.Username, &d.DisplayName, &d.PausedAt, &d.Strikes)
+	})
 }

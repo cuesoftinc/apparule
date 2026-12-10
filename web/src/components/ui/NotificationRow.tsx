@@ -12,11 +12,18 @@
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { CircleAlert, Clock, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  CircleAlert,
+  Clock,
+  ShieldCheck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { Notification } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { useT } from "@/i18n/I18nProvider";
 
 /** The trailing icon of a parent approval notice. */
@@ -32,6 +39,8 @@ export interface NotificationRowProps {
   onOpen?: () => void;
   /** follow-kind rows render the Follow Back trailing action (MI-7). */
   onFollowBack?: () => void;
+  /** Clears the row (the activity sheet's dismiss); without it the row has no clear control. */
+  onDismiss?: () => void;
   /** The row whose post is open beside the list. */
   selected?: boolean;
   className?: string;
@@ -41,6 +50,7 @@ export function NotificationRow({
   notification,
   onOpen,
   onFollowBack,
+  onDismiss,
   selected = false,
   className,
 }: NotificationRowProps) {
@@ -83,6 +93,16 @@ export function NotificationRow({
         <Button kind="secondary" size="sm" onClick={onFollowBack}>
           {t("Follow Back")}
         </Button>
+      ) : null}
+      {onDismiss ? (
+        <IconButton
+          size="sm"
+          tone="muted"
+          aria-label={t("Clear notification")}
+          onClick={onDismiss}
+        >
+          <X size={20} strokeWidth={1.5} aria-hidden />
+        </IconButton>
       ) : null}
     </div>
   );

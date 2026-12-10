@@ -386,6 +386,27 @@ describe("states", () => {
     expect(detail.retry).toHaveBeenCalled();
   });
 
+  it("a post the API cannot find says so and leads home, with no retry", async () => {
+    const onClose = vi.fn();
+    postMock.mockReturnValue({
+      ...detail,
+      post: null,
+      error: "Not found",
+      notFound: true,
+    });
+    show({ variant: "dialog", onClose });
+    expect(screen.getByText("This post isn't available")).toBeInTheDocument();
+    expect(
+      screen.getByText("It may have been removed or made private."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Try Again" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Home" }));
+    expect(onClose).toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+
   it("comments loading, empty and error each have their own copy", async () => {
     threadMock.mockReturnValue({ ...thread, status: "loading", threads: [] });
     const { unmount: unmountA } = show();

@@ -13,6 +13,7 @@ import {
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
+import { useOnPostDeleted } from "./post-events";
 
 export interface FeedState {
   posts: Post[];
@@ -112,6 +113,11 @@ export function useFeed(
       ...s,
       posts: s.posts.map((p) => withModelTags(p, change)),
     })),
+  );
+
+  // A deleted look leaves every list without a reload.
+  useOnPostDeleted((postId) =>
+    setState((s) => ({ ...s, posts: s.posts.filter((p) => p.id !== postId) })),
   );
 
   const loadMore = useCallback(async () => {

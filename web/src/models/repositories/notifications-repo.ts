@@ -1,4 +1,4 @@
-// Notifications repository — api.md §5 (GET /notifications, POST /notifications/read).
+// Notifications repository — api.md §5 (GET /notifications, POST /notifications/read, DELETE /notifications/{id}).
 import { apiFetch, type Page } from "@/lib/api";
 import type { Notification } from "../entities/notification";
 
@@ -14,5 +14,11 @@ export const notificationsRepo = {
     apiFetch<void>("/v1/notifications/read", {
       method: "POST",
       json: ids ? { ids } : {},
+    }),
+
+  /** DELETE /api/v1/notifications/{id} — dismisses one of the caller's rows. */
+  dismiss: (id: string) =>
+    apiFetch<void>(`/v1/notifications/${encodeURIComponent(id)}`, {
+      method: "DELETE",
     }),
 };

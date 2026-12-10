@@ -23,6 +23,8 @@ import { ParentHold } from "@/components/parent-consent/ParentHold";
 import { waitingForParent } from "@/components/parent-consent/parent-consent-copy";
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { PhoneTabBar } from "./PhoneChrome";
+import { SessionExpiryGuard } from "./SessionExpiryGuard";
+import { takeSignInLocation } from "@/lib/session-expiry";
 import { ToastProvider } from "./toast-context";
 import { PARENT_CONSENT_PENDING } from "@/lib/api";
 import { ShellChromeProvider } from "./shell-chrome";
@@ -104,6 +106,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <CapabilitiesProvider>
       <ToastProvider>
         <CreatorsProvider>
+          <SessionExpiryGuard />
           <ShellGate>{children}</ShellGate>
         </CreatorsProvider>
       </ToastProvider>
@@ -135,7 +138,7 @@ function ShellGate({ children }: { children: ReactNode }) {
   // §4) — signed-out visitors land on /signin.
   useEffect(() => {
     if (status === "signed_out") {
-      router.replace("/signin");
+      router.replace(takeSignInLocation());
     }
   }, [status, router]);
 

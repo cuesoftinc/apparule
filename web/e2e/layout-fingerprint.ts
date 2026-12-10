@@ -99,13 +99,19 @@ export function compare(expected: string[], actual: string[]) {
   for (const [k, n] of a) for (let i = e.get(k) ?? 0; i < n; i++) extra.push(k);
   // A box within 1 px of its baseline is the same paint (sub-pixel rounding).
   const BOX = [2, 3, 4, 5];
+  // Arabic and Hebrew text is set in each platform's own system face (a language's own name in the language list), so its width is the platform's, not the design's.
+  const OWN_FACE = /[\u0590-\u08FF]/;
   const near = (x: string, y: string) => {
     const p = x.split(" | ");
     const q = y.split(" | ");
     return (
       p.length === q.length &&
       p.every((v, i) =>
-        BOX.includes(i) ? Math.abs(Number(v) - Number(q[i])) <= 1 : v === q[i],
+        i === 4 && OWN_FACE.test(p[1])
+          ? true
+          : BOX.includes(i)
+            ? Math.abs(Number(v) - Number(q[i])) <= 1
+            : v === q[i],
       )
     );
   };

@@ -1,18 +1,12 @@
 // G4, fallbacks (spec C85 §1.9, §1.5, §1.8): with no WebGL, with Reduce
 // Motion and with Save-Data, at 1440 and 393, in the edition the server was
-// built for: every 3D stage shows a loaded picture, no "Loading" or "cannot
-// draw" text appears, Fashion Weeks keeps its still and one gallery card per
-// event, and every device shows its still or poster (and, for a recording,
-// its Play control when it may not play on its own). It prints what it read.
+// built for: every scroll scene keeps its title and sentence, says so when the
+// device cannot draw it (no WebGL) and never stays on "Loading" (the other
+// modes), Fashion Weeks keeps its still and one gallery card per event, and
+// every device shows its still or poster (and, for a recording, its Play
+// control when it may not play on its own). It prints what it read.
 import { expect, test, type Page } from "@playwright/test";
-import {
-  EDITION,
-  VIEWS,
-  newView,
-  openLanding,
-  pending,
-  pendingLine,
-} from "./landing-guard-kit";
+import { EDITION, VIEWS, newView, openLanding } from "./landing-guard-kit";
 import { noWebGL } from "./slideshow-helpers";
 
 const MODES = ["no WebGL", "Reduce Motion", "Save-Data"] as const;
@@ -45,7 +39,7 @@ async function visit(page: Page, selector: string) {
 
 for (const width of [1440, 393] as const)
   for (const mode of MODES)
-    test(`G4 ${EDITION} ${VIEWS[width].name} ${mode}: every stage, device and the Fashion Weeks section keep a picture`, async ({
+    test(`G4 ${EDITION} ${VIEWS[width].name} ${mode}: every scene, device and the Fashion Weeks section keep a picture or a message`, async ({
       browser,
     }) => {
       test.setTimeout(5 * 60_000);
@@ -55,9 +49,8 @@ for (const width of [1440, 393] as const)
       if (mode === "no WebGL") await noWebGL(page);
       if (mode === "Save-Data") await saveData(page);
       await openLanding(page);
-      console.info(pendingLine("g4"));
       const out: string[] = [];
-      const read = { pages: 0, stages: 0, devices: 0, events: 0 };
+      const read = { pages: 0, stages: 0, scenes: 0, devices: 0, events: 0 };
 
       // devices: the still or poster of the theme shown, loaded; a recording waits on Play
       read.devices = await visit(page, ".landing [data-device]");
@@ -77,7 +70,12 @@ for (const width of [1440, 393] as const)
                 "[data-device-control]",
               );
               return {
-                name: el.querySelector("img")?.alt ?? "device",
+                name:
+                  el.querySelector("video")?.getAttribute("aria-label") ??
+                  el
+                    .querySelector("img[alt]:not([alt=''])")
+                    ?.getAttribute("alt") ??
+                  "device",
                 picture: !!img && img.naturalWidth > 0,
                 play:
                   !recording ||
@@ -92,7 +90,7 @@ for (const width of [1440, 393] as const)
         if (!d.play) out.push(`${d.name}: no Play control`);
       }
 
-      // 3D stages show a loaded picture; under Reduce Motion the pinned Fashion Weeks stage is replaced by the still gallery
+      // the Fashion Weeks stage shows a loaded picture; under Reduce Motion it is replaced by the still gallery
       read.stages = await visit(page, ".landing [data-stage]");
       const stages = await page
         .locator(".landing [data-stage]")
@@ -116,9 +114,6 @@ for (const width of [1440, 393] as const)
         }
         if (!s.picture) out.push(`stage ${s.id}: no loaded picture`);
       }
-      const sceneStages = stages.filter((s) => s.id.startsWith("scene")).length;
-      if (sceneStages === 0 && !pending("g4.stage.scenes"))
-        out.push("no scene stage found");
       const shows = stages.filter((s) => s.id === "fashion-weeks").length;
       if (shows === 0) out.push("no Fashion Weeks show stage found");
       if (reduced) {
@@ -151,6 +146,27 @@ for (const width of [1440, 393] as const)
           );
       }
 
+      // the scroll scenes: each keeps its title and sentence; with no WebGL it says the device cannot draw it, otherwise it stops saying "Loading" once its engine is up
+      read.scenes = await visit(page, ".landing [data-scene]");
+      const scenes = page.locator(".landing [data-scene]");
+      if (read.scenes === 0) out.push("no scene found");
+      for (let i = 0; i < read.scenes; i += 1) {
+        const scene = scenes.nth(i);
+        const id = (await scene.getAttribute("data-scene")) ?? `scene ${i}`;
+        if (!(await scene.getByRole("heading").first().isVisible()))
+          out.push(`scene ${id}: no title`);
+        if (mode === "no WebGL") {
+          if ((await scene.getByText("cannot draw").count()) !== 1)
+            out.push(`scene ${id}: does not say the device cannot draw it`);
+        } else {
+          await expect(scene.getByText("Loading the 3D scene")).toHaveCount(0, {
+            timeout: 30_000,
+          });
+          if ((await scene.getByText("cannot draw").count()) !== 0)
+            out.push(`scene ${id}: says the device cannot draw it`);
+        }
+      }
+
       // Fashion Weeks: every show keeps its still (Reduce Motion) or first frame, and its four pictures
       const fw = await page.evaluate(() => {
         const cards = [
@@ -168,18 +184,17 @@ for (const width of [1440, 393] as const)
       if (fw.bare > 0)
         out.push(`${fw.bare} Fashion Weeks shows lack their poster`);
 
-      // no status text stands in for a scene
+      // no status text stands in for anything else
       await page.evaluate(() => window.scrollTo(0, 0));
       const text = await page.locator(".landing").innerText();
       read.pages = 1;
-      for (const word of ["Loading", "cannot draw"])
-        if (text.includes(word)) out.push(`the page says "${word}"`);
+      if (text.includes("Loading")) out.push('the page says "Loading"');
 
       console.info(
         `G4 ${EDITION} ${VIEWS[width].name} ${mode}: read ${JSON.stringify(read)}; ${out.length} findings`,
       );
       expect(
-        read.devices + read.stages + read.pages,
+        read.devices + read.stages + read.scenes + read.pages,
         "items read",
       ).toBeGreaterThan(0);
       expect(read.devices, "devices read").toBeGreaterThan(0);

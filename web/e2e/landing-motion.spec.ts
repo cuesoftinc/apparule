@@ -1,9 +1,8 @@
-// The landing's motion layer (spec C85 §1.5): nothing is hidden without
-// script, every reveal is a fade and a rise of at most 24 px that runs once
-// and ends at rest, the hero is painted in place, Reduce Motion moves and
-// hides nothing, and every device shows one still or poster. Prices count up
-// once when reached, the hero cards and the phones drift a few pixels against
-// the scroll, and nothing shakes: no pointer effect, no reversal while scrolling.
+// The landing's motion layer: nothing is hidden without script, every reveal
+// ends visible with its animated properties released, Reduce Motion moves
+// nothing, cards tilt only under a hovering mouse, shake on a tap and slide
+// out through the top, and the phones (the app's recordings) float, tilt and
+// shake only while seen, and rest on their last frame under Reduce Motion.
 import { expect, test, type Page } from "@playwright/test";
 import { noWebGL } from "./slideshow-helpers";
 
@@ -23,12 +22,13 @@ async function scrollThrough(page: Page) {
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2500);
 }
 
 const AT_REST = () =>
   [...document.querySelectorAll<HTMLElement>("[data-reveal]")]
     .filter((el) => {
+      if (el.dataset.exit === "out" || el.dataset.wiggling) return false;
       const cs = getComputedStyle(el);
       return (
         el.getClientRects().length > 0 &&
@@ -49,83 +49,36 @@ test("without script every reveal is visible and at rest", async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(`${baseURL}/`, { waitUntil: "load" });
-  await page.waitForTimeout(1500);
-  expect(await page.locator("[data-reveal]").count()).toBeGreaterThan(25);
+  await page.waitForTimeout(3000);
+  expect(await page.locator("[data-reveal]").count()).toBeGreaterThan(40);
   expect(await page.evaluate(AT_REST)).toEqual([]);
   await context.close();
 });
 
-test("the hero is painted in place: nothing animates for the first 2 s", async ({
+test("scrolling reveals everything, ends visible and releases will-change", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    (window as unknown as { __early: string[] }).__early = seen;
-    const scan = () => {
-      for (const a of document.getAnimations())
-        seen.push(
-          (a as CSSTransition).transitionProperty ??
-            (a as CSSAnimation).animationName ??
-            "animation",
-        );
-      if (performance.now() < 2000) requestAnimationFrame(scan);
-    };
-    requestAnimationFrame(scan);
-  });
-  await page.goto("/");
-  await page.waitForTimeout(2200);
-  const early = await page.evaluate(
-    () => (window as unknown as { __early: string[] }).__early,
-  );
-  expect(early).toEqual([]);
-  expect(
-    await page.locator("#top [data-reveal]:not([data-state='done'])").count(),
-  ).toBe(0);
-});
-
-test("scrolling reveals everything once, as a fade and a rise of at most 24 px, and ends at rest", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
-    const moves: string[] = [];
-    (window as unknown as { __moves: string[] }).__moves = moves;
-    document.addEventListener("transitionstart", (event) => {
-      const el = event.target as HTMLElement;
-      if (!el.matches?.("[data-reveal]")) return;
-      const cs = getComputedStyle(el);
-      moves.push(`${event.propertyName}:${cs.translate}`);
-    });
-  });
   await page.goto("/");
   await expect(page.locator(".landing")).toHaveAttribute("data-motion", "on");
   await scrollThrough(page);
   expect(
     await page
-      .locator("[data-reveal]:not([data-state='done'])")
+      .locator("[data-reveal='view']:not([data-state='done'])")
       .evaluateAll(
         (els) => els.filter((el) => el.getClientRects().length > 0).length,
       ),
     "reveals still waiting after a full scroll",
   ).toBe(0);
   expect(await page.evaluate(AT_REST)).toEqual([]);
-  const moves = await page.evaluate(
-    () => (window as unknown as { __moves: string[] }).__moves,
+  const overflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
-  expect(moves.length, "reveals ran").toBeGreaterThan(10);
-  for (const move of moves) {
-    const [property] = move.split(":");
-    expect(["opacity", "translate"]).toContain(property);
-  }
-  // scrolling back up never replays a reveal
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  expect(
-    await page.locator("[data-reveal]:not([data-state='done'])").count(),
-  ).toBe(0);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("Reduce Motion: nothing is hidden, nothing moves", async ({
+test("Reduce Motion: reveals are opacity fades only and nothing tilts or drifts", async ({
   browser,
   baseURL,
 }) => {
@@ -135,14 +88,17 @@ test("Reduce Motion: nothing is hidden, nothing moves", async ({
   });
   const page = await context.newPage();
   await page.addInitScript(() => {
-    let count = 0;
-    (window as unknown as { __count: () => number }).__count = () => count;
+    const seen = new Set<string>();
+    (window as unknown as { __props: Set<string> }).__props = seen;
     const scan = () => {
-      count += document
-        .getAnimations()
-        .filter((a) =>
-          (a.effect as KeyframeEffect | null)?.target?.closest?.(".landing"),
-        ).length;
+      for (const a of document.getAnimations())
+        for (const k of (a.effect as KeyframeEffect | null)?.getKeyframes() ??
+          [])
+          for (const p of Object.keys(k))
+            if (
+              !["offset", "easing", "composite", "computedOffset"].includes(p)
+            )
+              seen.add(p);
       requestAnimationFrame(scan);
     };
     requestAnimationFrame(scan);
@@ -152,215 +108,214 @@ test("Reduce Motion: nothing is hidden, nothing moves", async ({
     "data-motion",
     "reduced",
   );
+  await page.mouse.move(900, 400);
+  await page.mouse.move(930, 430);
   await scrollThrough(page);
+  const props = await page.evaluate(() => [
+    ...(window as unknown as { __props: Set<string> }).__props,
+  ]);
+  expect(props.filter((p) => p !== "opacity")).toEqual([]);
+  expect(await page.locator("[data-tilting]").count()).toBe(0);
   expect(
-    await page.evaluate(() =>
-      (window as unknown as { __count: () => number }).__count(),
-    ),
-  ).toBe(0);
-  expect(await page.evaluate(AT_REST)).toEqual([]);
+    await page
+      .locator("[data-parallax]")
+      .evaluateAll((els) =>
+        els.map((el) => (el as HTMLElement).style.transform),
+      ),
+  ).toEqual(
+    expect.not.arrayContaining([expect.stringContaining("translate3d")]),
+  );
   await context.close();
 });
 
-test("devices show one still or poster, in the page's theme, at rest", async ({
+test("a card tilts under a mouse and springs back on leave", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   await scrollThrough(page);
-  const devices = page.locator("[data-device]");
-  expect(await devices.count()).toBeGreaterThan(6);
-  const shown = await devices.evaluateAll((els) =>
-    // the devices this width shows (How It Works shows one set per band)
-    els
-      .filter((el) => el.getClientRects().length > 0)
-      .map((el) => {
-        // the screen shown: a still, or a recording's poster; a screen faded
-        // out under another (How It Works) is not shown
-        const imgs = [
-          ...el.querySelectorAll<HTMLImageElement>(
-            "img[data-still], img[data-poster]",
-          ),
-        ].filter(
-          (img) =>
-            img.getClientRects().length > 0 &&
-            !img.closest('[data-layer="hidden"]'),
-        );
-        const cs = getComputedStyle(el);
-        return {
-          stills: imgs.length,
-          loaded: imgs.every((img) => img.naturalWidth > 0),
-          at: cs.transform === "none" && cs.rotate === "none",
-        };
+  const card = page.locator("#marketplace [data-tilt]").nth(1);
+  await card.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2, {
+    steps: 5,
+  });
+  await expect(card).toHaveAttribute("data-tilting", "true");
+  await expect
+    .poll(() => card.evaluate((el) => getComputedStyle(el).transform))
+    .toContain("matrix3d");
+  await page.mouse.move(2, 2, { steps: 4 });
+  await expect(card).not.toHaveAttribute("data-tilting", "true");
+  await expect
+    .poll(() => card.evaluate((el) => getComputedStyle(el).transform), {
+      timeout: 4000,
+    })
+    .toBe("none");
+});
+
+test("cards slide out through the top and come back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await scrollThrough(page);
+  await expect
+    .poll(() => page.locator("[data-leave][data-exit='out']").count())
+    .toBeGreaterThan(3);
+  await page.locator("#marketplace").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2200);
+  expect(
+    await page.locator("#marketplace [data-exit='out']").count(),
+    "cards still out after scrolling back to them",
+  ).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#marketplace [data-reveal]")]
+        .filter((el) => getComputedStyle(el).opacity !== "1")
+        .map((el) => el.className),
+    ),
+  ).toEqual([]);
+});
+
+test("a tap shakes a card (touch, iPad portrait)", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 744, height: 1133 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await page
+    .locator("#marketplace [data-tilt]")
+    .nth(1)
+    .scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2200);
+  const card = page.locator("#marketplace [data-tilt]").nth(1);
+  const box = (await card.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  expect(
+    await card.evaluate((el) =>
+      el
+        .getAnimations()
+        .some(
+          (a) =>
+            (a.effect as KeyframeEffect).composite === "add" &&
+            a.playState === "running",
+        ),
+    ),
+  ).toBe(true);
+  await context.close();
+});
+
+test("phones float only while on screen, one recording at a time", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.evaluate(() =>
+    document
+      .querySelector("#how-it-works [data-grid='strip']")
+      ?.scrollIntoView({
+        block: "center",
       }),
   );
-  for (const device of shown)
-    expect(device).toEqual({ stills: 1, loaded: true, at: true });
-});
-
-test("prices count up once when reached, end on their own text and never count under Reduce Motion", async ({
-  browser,
-  baseURL,
-}) => {
-  for (const reducedMotion of ["no-preference", "reduce"] as const) {
-    const context = await browser.newContext({
-      reducedMotion,
-      viewport: { width: 1440, height: 900 },
-    });
-    const page = await context.newPage();
-    await noWebGL(page);
-    await page.addInitScript(() => {
-      const seen = { counting: 0 };
-      (window as unknown as { __count: typeof seen }).__count = seen;
-      new MutationObserver((records) => {
-        for (const record of records) {
-          const el = (record.target as Element).closest?.("[data-counter]");
-          if (el?.hasAttribute("data-counting")) seen.counting += 1;
-        }
-      }).observe(document, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ["data-counting"],
-      });
-    });
-    await page.goto(`${baseURL}/`);
-    const final = await page
-      .locator("#marketplace [data-counter]")
-      .evaluateAll((els) => els.map((el) => el.textContent));
-    expect(final.length, "counting figures in the Marketplace").toBeGreaterThan(
-      4,
-    );
-    await page.locator("#marketplace").scrollIntoViewIfNeeded();
-    await page.waitForTimeout(2200);
-    const seen = await page.evaluate(
+  // the five phones of the strip are in the window: each is on
+  await expect
+    .poll(() => page.locator("#how-it-works .ln-live[data-live='on']").count())
+    .toBe(5);
+  expect(
+    await page.locator("#get-the-app .ln-live[data-live='off']").count(),
+  ).toBeGreaterThan(0);
+  const floating = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) =>
+        el
+          .getAnimations()
+          .filter((a) => (a as CSSAnimation).animationName === "lp-float")
+          .map((a) => a.playState),
+      );
+  // A jump this large reads as a flick, which holds the phones still until the scroll settles.
+  await expect
+    .poll(() => floating("#how-it-works .ln-live[data-live='on']"))
+    .toEqual(["running"]);
+  // no more than one recording plays at a time on the whole page
+  expect(
+    await page.evaluate(
       () =>
-        (window as unknown as { __count: { counting: number } }).__count
-          .counting,
-    );
-    if (reducedMotion === "reduce") expect(seen, "counted").toBe(0);
-    else expect(seen, "never counted").toBeGreaterThan(0);
-    // every figure ends on its own text, at rest
-    expect(
-      await page
-        .locator("#marketplace [data-counter]")
-        .evaluateAll((els) => els.map((el) => el.textContent)),
-    ).toEqual(final);
-    expect(await page.locator("[data-counter][data-counting]").count()).toBe(0);
-    await context.close();
-  }
+        [...document.querySelectorAll("video")].filter(
+          (v) => !v.paused && !v.ended,
+        ).length,
+    ),
+  ).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect
+    .poll(() => page.locator("#how-it-works .ln-live[data-live='off']").count())
+    .toBe(5);
+  await expect
+    .poll(() => floating("#how-it-works .ln-live[data-live='off']"))
+    .toEqual(["paused"]);
 });
 
-test("the hero cards and the phones drift a few pixels, a translate alone, and Reduce Motion holds them still", async ({
+test("Reduce Motion: phones rest on their last frame, offer Play and never float", async ({
   browser,
   baseURL,
 }) => {
-  const read = (page: Page) =>
-    page.locator("[data-parallax]").evaluateAll((els) =>
-      els
-        .filter((el) => el.getClientRects().length > 0)
-        .map((el) => {
-          const cs = getComputedStyle(el);
-          const m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
-          const n = m ? m[1].split(",").map(Number) : null;
-          return {
-            id: (el as HTMLElement).dataset.testid ?? el.id ?? "",
-            pure:
-              cs.transform === "none" ||
-              (n !== null &&
-                n[0] === 1 &&
-                n[3] === 1 &&
-                n[1] === 0 &&
-                n[2] === 0),
-            y: n ? n[5] : 0,
-            willChange: cs.willChange,
-          };
-        }),
-    );
-  const moving = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  });
-  const page = await moving.newPage();
-  await noWebGL(page);
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await context.newPage();
   await page.goto(`${baseURL}/`);
-  await expect(page.locator(".landing")).toHaveAttribute("data-motion", "on");
-  expect(await page.locator("[data-parallax]").count()).toBeGreaterThanOrEqual(
-    4,
-  );
-  // at the top of the page the hero cards are exactly in place
-  const top = await page
-    .locator("[data-testid='hero-art']")
-    .evaluate((el) => getComputedStyle(el).transform);
-  expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(top);
-  // scrolled down in steps: every layer only ever translates, never more than
-  // 24 px, never holds will-change, and never reverses against the scroll
-  const last = new Map<string, number>();
-  const total = await page.evaluate(
-    () => document.documentElement.scrollHeight,
-  );
-  let steps = 0;
-  for (let y = 0; y < total; y += 160) {
-    await page.evaluate((to) => window.scrollTo(0, to), y);
-    await page.waitForTimeout(40);
-    for (const [index, layer] of (await read(page)).entries()) {
-      const key = `${layer.id}#${index}`;
-      expect(layer.pure, `${key} translates only`).toBe(true);
-      expect(
-        Math.abs(layer.y),
-        `${key} stays within its amplitude`,
-      ).toBeLessThanOrEqual(24.5);
-      expect(layer.willChange, `${key} holds no will-change`).toBe("auto");
-      const before = last.get(key);
-      if (before !== undefined && layer.id === "hero-art")
-        expect(layer.y, `${key} never reverses`).toBeGreaterThanOrEqual(
-          before - 0.01,
-        );
-      last.set(key, layer.y);
-    }
-    steps += 1;
-  }
-  expect(steps).toBeGreaterThan(10);
-  await moving.close();
-
-  const still = await browser.newContext({
-    reducedMotion: "reduce",
-    viewport: { width: 1440, height: 900 },
-  });
-  const calm = await still.newPage();
-  await noWebGL(calm);
-  await calm.goto(`${baseURL}/`);
-  await scrollThrough(calm);
-  for (const layer of await read(calm)) expect(layer.y).toBe(0);
-  await still.close();
-});
-
-test("nothing shakes: a hovered card stays put, and no layer or figure changes while the page is still", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await noWebGL(page);
-  await page.goto("/");
   await scrollThrough(page);
-  const card = page.locator("#marketplace article").first();
-  await card.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(1500);
-  const read = () =>
-    card.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      const box = el.getBoundingClientRect();
-      return `${cs.transform}|${cs.translate}|${cs.rotate}|${cs.scale}|${box.x.toFixed(2)},${box.y.toFixed(2)}`;
-    });
-  const rest = await read();
-  const box = (await card.boundingBox())!;
-  for (let i = 0; i < 12; i += 1)
-    await page.mouse.move(
-      box.x + box.width * ((i % 4) / 4 + 0.1),
-      box.y + box.height * ((i % 3) / 3 + 0.1),
-    );
-  await page.waitForTimeout(300);
-  expect(await read()).toBe(rest);
-  // with the page still, nothing is animating or counting
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-  expect(await page.locator("[data-counting], [data-tilting]").count()).toBe(0);
+  const phones = await page.locator(".ln-live").count();
+  expect(phones, "phones read").toBeGreaterThan(8);
+  expect(await page.locator(".ln-live[data-live]").count()).toBe(0);
+  expect(
+    await page
+      .locator(".ln-live")
+      .evaluateAll(
+        (els) =>
+          els.filter((el) =>
+            el
+              .getAnimations()
+              .some((a) => (a as CSSAnimation).animationName === "lp-float"),
+          ).length,
+      ),
+    "phones floating",
+  ).toBe(0);
+  // no recording starts: every video rests where it began
+  expect(
+    await page.evaluate(
+      () =>
+        [...document.querySelectorAll("video[data-clip-video]")].filter(
+          (v) => !(v as HTMLVideoElement).paused,
+        ).length,
+    ),
+  ).toBe(0);
+  // a recorded phone shows its last frame, never its first, and offers Play
+  const posters = await page
+    .locator(".ln-live [data-poster]")
+    .evaluateAll((els) => ({
+      first: els.filter(
+        (el) =>
+          (el as HTMLElement).dataset.poster === "first" &&
+          getComputedStyle(el).display !== "none",
+      ).length,
+      last: els.filter(
+        (el) =>
+          (el as HTMLElement).dataset.poster === "last" &&
+          getComputedStyle(el).display !== "none",
+      ).length,
+    }));
+  expect(posters.first, "first frames shown").toBe(0);
+  expect(posters.last, "last frames shown").toBeGreaterThan(0);
+  expect(
+    await page
+      .locator(".ln-live [data-device-control]")
+      .evaluateAll((els) => [
+        ...new Set(els.map((el) => el.getAttribute("aria-label"))),
+      ]),
+  ).toEqual(["Play"]);
+  await context.close();
 });

@@ -161,6 +161,23 @@ void main() {
     },
   );
 
+  test('status carries paused_at off /me for a paused designer only', () async {
+    expect((await build().status()).pausedAt, isNull);
+
+    payoutReads = [
+      {'kyc_state': 'none'},
+    ];
+    me = {
+      ...me,
+      'designer': {
+        'enabled': true,
+        'kyc_complete': false,
+        'paused_at': '2026-12-01T09:00:00Z',
+      },
+    };
+    expect((await build().status()).pausedAt, DateTime.utc(2026, 12, 1, 9));
+  });
+
   test('status maps an unattached account to none', () async {
     payoutReads = [
       {'kyc_state': 'none'},
@@ -383,11 +400,7 @@ void main() {
     final earnings = await build().earnings();
     expect(earnings.currency, 'NGN');
     // Each entry keeps the currency the server names for it.
-    expect(earnings.transactions.map((t) => t.currency), [
-      'NGN',
-      'NGN',
-      'NGN',
-    ]);
+    expect(earnings.transactions.map((t) => t.currency), ['NGN', 'NGN', 'NGN']);
 
     dio.httpClientAdapter = StubAdapter(
       (options, body) => stubJson(200, {

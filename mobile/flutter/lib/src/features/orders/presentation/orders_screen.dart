@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -197,8 +198,24 @@ class _OrdersBody extends ConsumerWidget {
         ref.watch(designerStatusProvider).value?.payoutAccount?.kycState ==
             KycState.lapsed;
 
+    // Three escrow-timeout strikes in 90 days hold the designer's posts from
+    // new requests until staff clear it.
+    final paused =
+        hasDesignerSide &&
+        ref.watch(designerStatusProvider).value?.pausedAt != null;
+
     return Column(
       children: <Widget>[
+        if (paused)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+            child: AppBannerRow(
+              title: l10n.pausedBannerTitle,
+              message: l10n.pausedBannerLine,
+              icon: AppIcons.alertCircle,
+              tone: BannerTone.warn,
+            ),
+          ),
         if (kycLapsed)
           Padding(
             padding: const EdgeInsets.fromLTRB(

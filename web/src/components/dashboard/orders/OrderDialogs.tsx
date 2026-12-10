@@ -34,6 +34,8 @@ export const DISPUTE_REASONS: { value: DisputeReason; label: string }[] = [
   { value: "not_as_described", label: N_("Not as described") },
   { value: "size_wrong", label: N_("Outfit does not match my measurements") },
   { value: "other", label: N_("Other") },
+  // The one-tap refund, never picked from the form (OrderDisputePane leaves it out); staff read it here.
+  { value: "overdue", label: N_("Refund requested, order overdue") },
 ];
 
 export function QuoteDialog({
