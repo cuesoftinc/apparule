@@ -52,7 +52,9 @@ bool _blankColumn(
     }
     if (!ground) other++;
   }
-  final limit = (samples * 0.01).ceil() < 3 ? 3 : (samples * 0.01).ceil();
+  // A thin glyph (a 12 px icon stroke) is content: more than two samples off
+  // the ground mark the column.
+  const limit = 2;
   return other <= limit;
 }
 
@@ -124,8 +126,10 @@ Future<BlankBands> measureBlankBands(WidgetTester tester) async {
     image.dispose();
   });
   final leftGround = <int>[_edgeGround(rgba, width, height, start, grounds)];
-  var left = 0;
-  for (var x = start; x < width; x++) {
+  // The rail's own shadow may spill [_edgeSlack] px past its box (the
+  // engine draws the blur's edge on some hosts only): it is not page content.
+  var left = math.min(_edgeSlack, width - start);
+  for (var x = start + left; x < width; x++) {
     if (!_blankColumn(rgba, width, height, x, leftGround)) break;
     left++;
   }
