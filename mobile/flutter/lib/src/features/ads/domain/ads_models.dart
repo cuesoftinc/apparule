@@ -194,6 +194,8 @@ class AdCheckout {
     required this.reference,
     required this.cost,
     this.url,
+    this.productId,
+    this.appAccountToken,
   });
 
   final Campaign campaign;
@@ -203,6 +205,68 @@ class AdCheckout {
 
   /// The provider's hosted page; null when the provider needs no page.
   final String? url;
+
+  /// The App Store product that pays it ([appleProvider] only).
+  final String? productId;
+
+  /// The account token the App Store purchase must carry, so Apple's signed
+  /// transaction names this charge ([appleProvider] only).
+  final String? appAccountToken;
+
+  /// Paid with the App Store, not a hosted page.
+  bool get paidWithApple => provider == appleProvider;
+}
+
+/// The provider an iOS campaign is paid through (Apple In-App Purchase).
+const String appleProvider = 'apple_iap';
+
+/// One consumable promotion tier: the App Store product that buys
+/// [budgetMinor] (USD cents) of budget.
+@immutable
+class IapTier {
+  const IapTier({
+    required this.tier,
+    required this.productId,
+    required this.budgetMinor,
+  });
+
+  final int tier;
+  final String productId;
+  final int budgetMinor;
+}
+
+/// The tiers an iOS build buys a budget with, and whether the server
+/// accepts them now.
+@immutable
+class IapCatalog {
+  const IapCatalog({
+    required this.currency,
+    required this.available,
+    required this.tiers,
+  });
+
+  final String currency;
+  final bool available;
+  final List<IapTier> tiers;
+
+  /// The tier that credits exactly [budgetMinor], if any.
+  IapTier? tierFor(int budgetMinor) =>
+      tiers.where((t) => t.budgetMinor == budgetMinor).firstOrNull;
+}
+
+/// Where a transaction sent to the server stands: [settled] once the budget
+/// is credited, so the app may finish the purchase.
+@immutable
+class IapTransactionState {
+  const IapTransactionState({
+    required this.settled,
+    required this.campaignId,
+    required this.reference,
+  });
+
+  final bool settled;
+  final String campaignId;
+  final String reference;
 }
 
 /// What paying came to once the provider answered.

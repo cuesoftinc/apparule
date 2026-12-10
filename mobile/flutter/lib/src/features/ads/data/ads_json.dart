@@ -55,6 +55,7 @@ Campaign campaignFromJson(Map<String, dynamic> json) {
     pausedReason: json['paused_reason'] as String?,
     paid: json['paid'] as bool? ?? false,
     vat: vatFromJson(json['vat']),
+    paidVia: json['paid_via'] as String?,
     audience: audienceFromJson(json['audience']),
     ctaKey: creative['cta'] as String?,
     mediaId: creative['media_id'] as String?,

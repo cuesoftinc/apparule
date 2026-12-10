@@ -65,6 +65,7 @@ class Campaign {
     this.pausedReason,
     this.paid = true,
     this.vat = AdVat.none,
+    this.paidVia,
     this.audience,
     this.ctaKey,
     this.mediaId,
@@ -101,11 +102,17 @@ class Campaign {
   /// VAT on the budget (C67), zero until the engine computes it.
   final AdVat vat;
 
+  /// How the budget was first paid (`paystack`, `stripe` or `apple_iap`).
+  final String? paidVia;
+
   /// The audience rule, the button key and the story photo's media id: what
   /// Edit Ad puts back in the form. Null on the sample campaigns.
   final AudienceDraft? audience;
   final String? ctaKey;
   final String? mediaId;
+
+  /// Paid with the App Store: Apple, not Apparule, returns what is unspent.
+  bool get paidWithApple => paidVia == 'apple_iap';
 
   int get remainingMinor => budgetMinor - spentMinor;
 
@@ -142,6 +149,7 @@ class Campaign {
     pausedReason: pausedReason,
     paid: paid,
     vat: vat,
+    paidVia: paidVia,
     audience: audience,
     ctaKey: ctaKey,
     mediaId: mediaId,
