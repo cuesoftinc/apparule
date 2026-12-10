@@ -4003,6 +4003,7 @@
   "webText1200": "Início de sessão com Apple e Google",
   "webText1201": "Não foi possível eliminar a tua conta. Tenta novamente.",
   "webText1202": "Usar as minhas fotos e medidas para treinar o modelo. Desligado até o ativares, e podes retirar o consentimento a qualquer momento.",
+  "webModelTrainingMinor": "Só as contas com 18 anos ou mais o podem ativar.",
   "webText1203": "Permitir que as pessoas abram os looks que partilhas por ligação",
   "webText1204": "Aceite em {value}",
   "webConsentWithdrawn": "Retirado em {value}",

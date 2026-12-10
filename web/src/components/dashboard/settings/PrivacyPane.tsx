@@ -122,12 +122,18 @@ export function PrivacyPane() {
             icon={User}
             title={t("Help Improve Measurements")}
             subtitle={t(
-              "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+              account.age_band === "13_17"
+                ? "Only accounts aged 18 and over can switch this on."
+                : "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
             )}
             trailing={
               <Switch
                 aria-label={t("Help Improve Measurements")}
                 checked={account.privacy_prefs.model_training}
+                disabled={
+                  account.age_band === "13_17" &&
+                  !account.privacy_prefs.model_training
+                }
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
             }

@@ -245,6 +245,17 @@ describe("PrivacyPane", () => {
     expect(data.setPrivacyPref).toHaveBeenCalledWith("ai_processing", false);
   });
 
+  it("a 13 to 17 account cannot switch model training on", () => {
+    data = settingsData({ account: baseAccount({ age_band: "13_17" }) });
+    render(<PrivacyPane />);
+    expect(
+      screen.getByRole("switch", { name: "Help Improve Measurements" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Only accounts aged 18 and over can switch this on."),
+    ).toBeInTheDocument();
+  });
+
   it("shows a withdrawn training consent in the history", () => {
     data = settingsData({
       consent: [

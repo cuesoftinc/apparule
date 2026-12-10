@@ -4003,6 +4003,7 @@
   "webText1200": "Connexion Apple et Google",
   "webText1201": "Impossible de supprimer votre compte. Réessayez.",
   "webText1202": "Utiliser mes photos et mensurations pour entraîner le modèle. Désactivé tant que vous ne l’activez pas, et vous pouvez retirer votre accord à tout moment.",
+  "webModelTrainingMinor": "Seuls les comptes de 18 ans et plus peuvent l’activer.",
   "webText1203": "Autoriser l’ouverture des looks que vous partagez par lien",
   "webText1204": "Accepté le {value}",
   "webConsentWithdrawn": "Retiré le {value}",

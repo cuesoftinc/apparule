@@ -826,6 +826,15 @@ export class MockStore {
       patch.privacy_prefs.model_training !==
         account.privacy_prefs.model_training
     ) {
+      // Only 18 and over can grant it (api accounts.go: minor_not_eligible).
+      if (patch.privacy_prefs.model_training && account.age_band === "13_17") {
+        throw new MockApiError(
+          "forbidden",
+          "Model training is for accounts aged 18 and over",
+          403,
+          { reason: "minor_not_eligible" },
+        );
+      }
       // A change is a new consent record; the latest decision wins (api accounts.go).
       account.consent = [
         ...account.consent.filter((c) => c.document !== "model_training"),

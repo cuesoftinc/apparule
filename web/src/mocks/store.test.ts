@@ -497,6 +497,22 @@ describe("profile", () => {
     expect(withdrawn[0]).toMatchObject({ granted: false });
   });
 
+  it("model training cannot be granted by a 13 to 17 account", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    // The seed has no band; set the teen band on the stored account.
+    store.accountByUsername("kiki.adeyemi").age_band = "13_17";
+    expect(() =>
+      store.updateMe("kiki.adeyemi", {
+        privacy_prefs: { model_training: true },
+      }),
+    ).toThrow(expect.objectContaining({ code: "forbidden", status: 403 }));
+    expect(
+      store
+        .consentFor("kiki.adeyemi")
+        .some((c) => c.document === "model_training"),
+    ).toBe(false);
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),

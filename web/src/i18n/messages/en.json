@@ -4003,6 +4003,7 @@
   "webText1200": "Apple and Google sign-in",
   "webText1201": "Couldn't delete your account. Try again.",
   "webText1202": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+  "webModelTrainingMinor": "Only accounts aged 18 and over can switch this on.",
   "webText1203": "Let people open looks you share by link",
   "webText1204": "Accepted {value}",
   "webConsentWithdrawn": "Withdrawn {value}",
