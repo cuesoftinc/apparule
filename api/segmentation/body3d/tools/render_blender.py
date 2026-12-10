@@ -29,6 +29,9 @@ import pr_scene as ps  # noqa: E402
 from body3d.params import SKIN_TONES  # noqa: E402
 
 
+BACKDROPS = {"light": (0.42, 0.405, 0.39), "dark": (0.012, 0.012, 0.016), "white": (0.80, 0.79, 0.77)}
+
+
 def luminance(rgb: tuple[int, int, int]) -> float:
     lin = [(c / 255.0) ** 2.2 for c in rgb]
     return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
@@ -67,6 +70,7 @@ def main() -> None:
     parser.add_argument("--hdri-rotation", type=float, default=200.0)
     parser.add_argument("--hdri-strength", type=float, default=0.9)
     parser.add_argument("--exposure", type=float, default=0.0)
+    parser.add_argument("--backdrop", choices=sorted(BACKDROPS), default="light", help="paper colour: light (studio grey), dark (the Dark theme ground), white")
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
     parser.add_argument("--no-vellus", action="store_true")
@@ -145,7 +149,7 @@ def main() -> None:
 
     # studio
     # BACKDROP_Y moves the paper wall back (the wide 2400x1280 frames).
-    ps.add_backdrop(floor_z, back_y=float(os.environ.get("BACKDROP_Y", "1.5")))
+    ps.add_backdrop(floor_z, back_y=float(os.environ.get("BACKDROP_Y", "1.5")), colour=BACKDROPS[args.backdrop])
     cam = ps.add_camera(85.0)
     lights = ps.add_studio_lights(Vector((0, 0, body_h * 0.5)))
     portrait_lights = ps.add_studio_lights(Vector((0, 0, floor_z + body_h * 0.93)), portrait=True)
