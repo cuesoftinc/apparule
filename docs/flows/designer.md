@@ -24,7 +24,11 @@ flowchart TD
   designers build a portfolio before banking details.
 - KYC lapse (provider invalidates account): posts stop accepting requests
   (same `post_unavailable`), open orders continue, payouts queue until
-  re-verification; designer sees a persistent banner.
+  re-verification; designer sees a persistent banner. A payout the provider
+  refuses because it no longer accepts the account (commerce reason
+  `account_invalid`) sets `kyc_state` to `lapsed` once and sends the designer a
+  `payout` notice; delivered orders are not paid or retried while the state is
+  `lapsed` or `pending`, and verifying the account again sends them all.
 
 ## 2. Quoting
 

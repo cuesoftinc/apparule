@@ -30,6 +30,8 @@ type OrderRow struct {
 	PaymentUpdatedAt *time.Time
 	PaymentAbandoned bool
 	DesignerCountry  string
+	// DesignerKYC is the designer's kyc_state: none, pending, verified or lapsed.
+	DesignerKYC string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
 }
@@ -43,7 +45,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
 	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
 	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id),
-	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
+	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL, d.kyc_state`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -71,7 +73,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
 		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
 		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed,
-		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
+		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned, &o.DesignerKYC)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -411,6 +413,16 @@ func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries 
 				AND e.created_at > now() - make_interval(secs => $1))
 			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $2
 		ORDER BY r.terminal_at LIMIT 50`, wait.Seconds(), tries)
+}
+
+// QueuedPayouts lists a designer's delivered orders whose payment is still
+// held, the payouts that wait for the designer's payout account to be
+// verified; an open card dispute keeps its hold.
+func QueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
+		WHERE r.designer_id = $1 AND r.status = 'delivered' AND p.state = 'held'
+			AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost' AND `+notSeeded+`
+		ORDER BY r.terminal_at`, designerID)
 }
 
 // PruneWithdrawnSnapshots erases the measurement copy of every cancelled or

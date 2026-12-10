@@ -400,6 +400,9 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
 		return nil
 	}
+	if to == "delivered" && payoutQueued(o) {
+		return nil // the payout waits for the designer's payout account to be verified again
+	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
@@ -1278,7 +1281,12 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if err != nil {
 					return err
 				}
-				return repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef)
+				if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef); err != nil {
+					return err
+				}
+				if deref(m.Reason) == reasonAccountInvalid {
+					return s.lapsePayoutAccount(ctx, tx, o)
+				}
 			}
 			return nil
 		}
@@ -1427,8 +1435,48 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if m.Recipient != nil {
 		code, name, bank, last4 = &m.Recipient.RecipientCode, &m.Recipient.AccountName, &m.Recipient.BankName, &m.Recipient.Last4
 	}
-	_, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
-	return err
+	applied, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
+	if err != nil || !applied || !verified {
+		return err
+	}
+	return s.releaseQueuedPayouts(ctx, tx, *m.DesignerID)
+}
+
+// reasonAccountInvalid is commerce's reason for a payout the provider refused
+// because it no longer accepts the account.
+const reasonAccountInvalid = "account_invalid"
+
+// payoutQueued says a delivered order's payout waits: the designer's payout
+// account lapsed or is being verified again (flows/designer.md §1).
+func payoutQueued(o *repository.OrderRow) bool {
+	return o.DesignerKYC == "lapsed" || o.DesignerKYC == "pending"
+}
+
+// lapsePayoutAccount marks the designer's verified payout account lapsed after
+// the provider rejected it, and tells them; their posts stop taking requests
+// and delivered orders wait until the account is verified again.
+func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *repository.OrderRow) error {
+	lapsed, err := repository.LapseKYC(ctx, tx, o.Designer.ID, reasonAccountInvalid)
+	if err != nil || !lapsed {
+		return err
+	}
+	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
+		Text: "Your payout account was rejected. Verify it again to receive your payouts", Email: true})
+}
+
+// releaseQueuedPayouts sends the payouts that waited for the designer's
+// account to be verified again.
+func (s *Services) releaseQueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) error {
+	queued, err := repository.QueuedPayouts(ctx, tx, designerID)
+	if err != nil {
+		return err
+	}
+	for _, id := range queued {
+		if err := s.RetryPayout(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func deref(s *string) string {
