@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,6 +115,8 @@ class CaptureResults extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        const AccuracyDisclaimer(),
       ],
     );
   }
