@@ -14,7 +14,9 @@ for f in "$@"; do
     *.avif) type=image/avif ;;
     *) echo "skipping $name" >&2; continue ;;
   esac
-  code=$(curl -sS -m 600 -o /dev/null -w "%{http_code}" -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: $type" --data-binary @"$f" "https://api.cloudflare.com/client/v4/accounts/$account/r2/buckets/$bucket/objects/events/$name")
-  [ "$code" = 200 ] || { echo "$name: HTTP $code" >&2; exit 1; }
+  if ! printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS --fail -m 600 --config - -o /dev/null -X PUT -H "Content-Type: $type" --data-binary @"$f" "https://api.cloudflare.com/client/v4/accounts/$account/r2/buckets/$bucket/objects/events/$name"; then
+    echo "$name: upload failed" >&2
+    exit 1
+  fi
   echo "$name"
 done
