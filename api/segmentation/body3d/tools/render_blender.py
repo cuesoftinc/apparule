@@ -116,9 +116,10 @@ def main() -> None:
         bpy.data.objects.remove(card_hair, do_unlink=True)
     if args.hair:
         data = np.load(args.hair)
-        pts = pm.gltf_to_blender(data["points"].astype(np.float32))
-        mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
-        pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
+        if "points" in data:
+            pts = pm.gltf_to_blender(data["points"].astype(np.float32))
+            mat = pm.build_hair_material("hair_strands", params.get("hair_colour", "black"))
+            pm.make_curves("hair_curves", pts, data["radius"], mat, parent=root)
         if "fuzz_points" in data and not args.no_vellus:
             pm.make_vellus("vellus", data, pm.build_vellus_materials(tone, params.get("hair_colour", "black")), parent=root)
 
