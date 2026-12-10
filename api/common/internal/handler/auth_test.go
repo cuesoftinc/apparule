@@ -119,7 +119,7 @@ func (fakeGoogle) ExchangeCode(context.Context, string, string, string) (*auth.I
 func testAuthHandler(svc *fakeAuthService) *AuthHandler {
 	cfg := &config.Config{WebURL: testWeb, CORSOrigins: []string{testWeb, "https://second.example.com"}, AppReturnURLs: []string{"apparule://app"}}
 	cfg.Auth = config.Auth{
-		GoogleRedirectURI: "https://api.example.com/api/v1/auth/sso/google/callback",
+		GoogleRedirectURI: "https://example.com/api/v1/auth/sso/google/callback",
 		JWTSecret:         "secret", JWTAccessTTL: time.Hour, EmailCodeTTL: 10 * time.Minute, EmailCodeResendGap: 30 * time.Second,
 		SessionCookieName: "sess", OAuthStateCookie: "state",
 		StartSourceRate: 2, StartGlobalRate: 100, StartSourcePending: 10, StartGlobalPending: 100,
@@ -431,17 +431,14 @@ func TestSourceBucketKeyGroupsIPv6By64(t *testing.T) {
 	}
 }
 
-func TestGoogleStateCookieReachesTheCallbackHost(t *testing.T) {
-	cases := []struct{ host, forwarded, want string }{
-		{"api.example.com", "", "example.com"},
-		{"example.com", "", ""},
-		{"run.internal.app", "example.com", ""},
-		{"run.internal.app", "api.example.com", "example.com"},
-		{"evil.test", "", ""},
+func TestGoogleLoginHopsToTheCallbackHost(t *testing.T) {
+	cases := []struct{ host, forwarded, query string }{
+		{"api.example.com", "", ""},
+		{"run.internal.app", "staging-api.example.org", ""},
 	}
 	for _, tc := range cases {
 		h := testAuthHandler(&fakeAuthService{})
-		h.cfg.Auth.GoogleRedirectURI = "https://example.com/api/v1/auth/sso/google/callback"
+		h.cfg.Auth.GoogleRedirectURI = "https://web.example.net/api/v1/auth/sso/google/callback"
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?return_to=apparule://app&cv="+strings.Repeat("a", 43), nil)
 		req.Host = tc.host
 		if tc.forwarded != "" {
@@ -449,37 +446,39 @@ func TestGoogleStateCookieReachesTheCallbackHost(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		h.GoogleLogin(rec, req)
-		c := cookieNamed(rec, "state")
-		if c == nil || c.Domain != tc.want {
-			t.Fatalf("%s/%s: state cookie = %+v, want domain %q", tc.host, tc.forwarded, c, tc.want)
+		loc, err := url.Parse(rec.Header().Get("Location"))
+		if rec.Code != http.StatusTemporaryRedirect || err != nil || loc.Host != "web.example.net" || loc.Path != "/api/v1/auth/sso/google" {
+			t.Fatalf("%s: status %d location %q", tc.host, rec.Code, rec.Header().Get("Location"))
+		}
+		if q := loc.Query(); q.Get("via") != "callback" || q.Get("return_to") != "apparule://app" || q.Get("cv") != strings.Repeat("a", 43) {
+			t.Fatalf("%s: hop query = %v", tc.host, q)
+		}
+		if cookieNamed(rec, "state") != nil {
+			t.Fatalf("%s: the hop set a state cookie on the wrong host", tc.host)
 		}
 	}
 }
 
-func TestGoogleCallbackClearsDomainStateCookie(t *testing.T) {
-	h := testAuthHandler(&fakeAuthService{})
-	h.cfg.Auth.GoogleRedirectURI = "https://example.com/api/v1/auth/sso/google/callback"
-	start := httptest.NewRecorder()
-	startReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?return_to=apparule://app&cv="+strings.Repeat("a", 43), nil)
-	startReq.Host = "api.example.com"
-	h.GoogleLogin(start, startReq)
-	state := cookieNamed(start, "state").Value
-
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google/callback?code=abc&state="+state, nil)
-	req.Host = "example.com"
-	req.AddCookie(&http.Cookie{Name: "state", Value: state})
-	rec := httptest.NewRecorder()
-	h.GoogleCallback(rec, req)
-	if want := "apparule://app/auth/callback?handoff=" + strings.Repeat("b", 43); rec.Header().Get("Location") != want {
-		t.Fatalf("location = %q, want %q", rec.Header().Get("Location"), want)
+func TestGoogleLoginStartsOnTheCallbackHost(t *testing.T) {
+	cases := []struct{ host, forwarded, query string }{
+		{"web.example.net", "", ""},
+		{"run.internal.app", "web.example.net", ""},
+		{"run.internal.app", "", "&via=callback"},
 	}
-	cleared := map[string]bool{}
-	for _, c := range rec.Result().Cookies() {
-		if c.Name == "state" && c.MaxAge < 0 {
-			cleared[c.Domain] = true
+	for _, tc := range cases {
+		h := testAuthHandler(&fakeAuthService{})
+		h.cfg.Auth.GoogleRedirectURI = "https://web.example.net/api/v1/auth/sso/google/callback"
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?return_to=apparule://app&cv="+strings.Repeat("a", 43)+tc.query, nil)
+		req.Host = tc.host
+		if tc.forwarded != "" {
+			req.Header.Set("X-Forwarded-Host", tc.forwarded)
 		}
-	}
-	if !cleared[""] || !cleared["example.com"] {
-		t.Fatalf("cleared = %v, want host-only and example.com", cleared)
+		rec := httptest.NewRecorder()
+		h.GoogleLogin(rec, req)
+		loc, _ := url.Parse(rec.Header().Get("Location"))
+		c := cookieNamed(rec, "state")
+		if rec.Code != http.StatusTemporaryRedirect || loc == nil || loc.Host != "accounts.example.test" || c == nil || c.Domain != "" {
+			t.Fatalf("%s/%s%s: status %d location %q cookie %+v", tc.host, tc.forwarded, tc.query, rec.Code, rec.Header().Get("Location"), c)
+		}
 	}
 }

@@ -166,8 +166,8 @@ runs after a response: no background publisher, consumer loop or timer
   Cloud Scheduler gives each job a 60 s attempt deadline and runs `captures`
   at `*/15`, `orders` at `0 * * * *` and `reconcile` at `15 * * * *`; there is
   no `payments` job there.
-- `commerce` and `segmentation` reach the Kafka brokers through a small gate
-  (`kafka/startup.py`): Direct VPC egress through Cloud NAT can delay the
+- `commerce`, `segmentation`, `media` and `tryon` reach the Kafka brokers through a small gate
+  (`kafka/startup.py`, `worker/startup.py` in `tryon`): Direct VPC egress through Cloud NAT can delay the
   first connections of a new instance by a minute or more, and an unanswered
   connect holds one of the instance's NAT ports (64 by default) for about 30 s
   (`tcpTransitoryIdleTimeoutSec` 30 on `static-egress-us-central1`). Before
@@ -184,6 +184,8 @@ runs after a response: no background publisher, consumer loop or timer
   for 120 s (`tcpTimeWaitTimeoutSec`) once per host, and so does every connect
   that completes TCP and then fails (TLS, SASL or API version error): with the
   4 s backoff about 30 such ports are held at once per host.
+  `uploads` (kafkajs) has no gate: its client waits 10 s per connect (the
+  library default is 1 s) and logs `kafka connected` with the time taken.
 - A probe that answered does not carry the next connect: on 26 of 54
   commerce cold starts (5 to 7 Dec 2026) the first connect after it lost its
   first packets for 1.3 to 31.4 s, and 5 connects waited out the whole 40 s
