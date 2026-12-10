@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
@@ -11,7 +12,6 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show portraitCardAspect;
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:flutter/rendering.dart';

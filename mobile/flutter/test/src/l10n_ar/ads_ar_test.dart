@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
@@ -11,9 +13,11 @@ import '../features/ads/ads_screens_test.dart' show open;
 /// Boots the designer on [path], then switches the app to Arabic.
 Future<void> openArabic(WidgetTester tester, String path) async {
   await open(tester, '/ads');
-  ProviderScope.containerOf(
-    tester.element(find.byType(ApparuleApp)),
-  ).read(localeControllerProvider.notifier).set('ar');
+  unawaited(
+    ProviderScope.containerOf(
+      tester.element(find.byType(ApparuleApp)),
+    ).read(localeControllerProvider.notifier).set('ar'),
+  );
   await tester.pumpAndSettle();
   routerOf(tester).go(path);
   await tester.pumpAndSettle();

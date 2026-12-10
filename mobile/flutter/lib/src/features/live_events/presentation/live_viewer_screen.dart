@@ -703,7 +703,18 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ],
       );
     }
-    return Row(
+    // At large text the live badge and the viewer count do not fit beside
+    // the host and the buttons: they take a line of their own under them.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.25;
+    final pills = <Widget>[
+      if (_ended)
+        LiveBadge(kind: LiveBadgeKind.replay, label: l10n.liveViewerReplay)
+      else
+        const LiveBadge(),
+      const SizedBox(width: AppSpaceTokens.s8),
+      ViewerCountChip(count: formatCount(stream.watching)),
+    ];
+    final top = Row(
       children: <Widget>[
         Avatar(
           name: stream.hostName,
@@ -730,16 +741,22 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
             ],
           ),
         ),
-        const SizedBox(width: AppSpaceTokens.s8),
-        if (_ended)
-          LiveBadge(kind: LiveBadgeKind.replay, label: l10n.liveViewerReplay)
-        else
-          const LiveBadge(),
-        const SizedBox(width: AppSpaceTokens.s8),
-        ViewerCountChip(count: formatCount(stream.watching)),
+        if (!large) ...<Widget>[
+          const SizedBox(width: AppSpaceTokens.s8),
+          ...pills,
+        ],
         if (ref.watch(signedInViewerProvider).value?.username != stream.host)
           _reportButton(context, stream),
         _closeButton(context),
+      ],
+    );
+    if (!large) return top;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        top,
+        Row(children: pills),
       ],
     );
   }
@@ -822,36 +839,46 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
       );
     }
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 56),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          for (final c in shown)
-            // Long press reports another viewer's comment, as on a post
-            // (D81); the host's lines and the viewer's own offer nothing.
-            GestureDetector(
-              key: ValueKey<String>(c.id),
-              behavior: HitTestBehavior.opaque,
-              onLongPress: _reportable(c)
-                  ? () => unawaited(_reportLine(c))
-                  : null,
-              child: Semantics(
-                onLongPressHint: _reportable(c)
-                    ? l10n.reportSheetTitleComment
-                    : null,
-                child: LiveCommentRow(
-                  name: c.author,
-                  image: livePicture(c.avatarAsset),
-                  text: c.text,
-                  kind: c.isHost
-                      ? LiveCommentKind.host
-                      : LiveCommentKind.comment,
+    // The newest lines stay in view; at large text the list scrolls inside
+    // a third of the screen instead of pushing the composer off it.
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.34,
+      ),
+      child: SingleChildScrollView(
+        reverse: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 56),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (final c in shown)
+                // Long press reports another viewer's comment, as on a post
+                // (D81); the host's lines and the viewer's own offer nothing.
+                GestureDetector(
+                  key: ValueKey<String>(c.id),
+                  behavior: HitTestBehavior.opaque,
+                  onLongPress: _reportable(c)
+                      ? () => unawaited(_reportLine(c))
+                      : null,
+                  child: Semantics(
+                    onLongPressHint: _reportable(c)
+                        ? l10n.reportSheetTitleComment
+                        : null,
+                    child: LiveCommentRow(
+                      name: c.author,
+                      image: livePicture(c.avatarAsset),
+                      text: c.text,
+                      kind: c.isHost
+                          ? LiveCommentKind.host
+                          : LiveCommentKind.comment,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

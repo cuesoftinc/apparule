@@ -218,8 +218,9 @@ class ProfileTabSliver extends ConsumerWidget {
   }
 
   Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
-    if (tiles.isEmpty)
+    if (tiles.isEmpty) {
       return _Centered(_empty(context), aboveTabBar: aboveTabBar);
+    }
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
       sliver: SliverGrid(

@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -403,7 +404,7 @@ class _QuoteChip extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
+            UserText(
               quote.author,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -412,7 +413,7 @@ class _QuoteChip extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            Text(
+            UserText(
               quote.deleted ? context.l10n.chatQuoteDeleted : quote.text,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -570,7 +571,7 @@ class _TextBubble extends StatelessWidget {
         ),
         border: failed ? Border.all(color: colors.stateDanger) : null,
       ),
-      child: Text(
+      child: UserText(
         text,
         style: context.appType.body.copyWith(
           color: sent ? colors.textOnAccent : colors.textPrimary,

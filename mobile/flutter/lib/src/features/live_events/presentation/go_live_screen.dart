@@ -11,7 +11,6 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';

@@ -1,8 +1,8 @@
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `GuidePage` set's `step` axis (526:33) — the C6 guide's five

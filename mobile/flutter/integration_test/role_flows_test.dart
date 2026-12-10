@@ -16,11 +16,13 @@ import '../test/helpers/in_memory_persistence.dart';
 /// Role flows: each role fills its own forms and submits them, then reloads
 /// the screen to read the answer back. Prints `FLOW` lines with the visible
 /// text after each step for a person to read, and fails on any framework
-/// error. Select with `--dart-define=FLOWS=<persona>:<theme>:<scale>:<lang>,...`.
+/// error. Select with
+/// `--dart-define=FLOWS=<persona>:<theme>:<scale>:<lang>,...`.
 const String flowVariants = String.fromEnvironment(
   'FLOWS',
   defaultValue:
-      'shopper:light:1.0:en,shopper:dark:2.0:ar,press:light:1.0:en,buyer:light:1.0:en,model:light:1.0:en,'
+      'shopper:light:1.0:en,shopper:dark:2.0:ar,press:light:1.0:en,'
+      'buyer:light:1.0:en,model:light:1.0:en,'
       'organiser:light:1.0:en,staff:light:1.0:en,'
       'press:dark:2.0:ar,buyer:dark:2.0:ar,model:dark:2.0:ar,'
       'organiser:dark:2.0:ar,staff:dark:2.0:ar',
@@ -29,7 +31,10 @@ const String flowVariants = String.fromEnvironment(
 /// A step: go to [route], fill every text field, then tap the first of
 /// [taps] found. A route with no taps only reads.
 class _Step {
-  const _Step(this.route, [this.taps = const <String>[], this.fill = true]);
+  const _Step(this.route, [this.taps = const <String>[]]) : fill = true;
+
+  /// A step that only reads [route]: no field is filled, nothing is tapped.
+  const _Step.readOnly(this.route) : taps = const <String>[], fill = false;
 
   final String route;
   final List<String> taps;
@@ -38,8 +43,8 @@ class _Step {
 
 const Map<String, List<_Step>> _plans = <String, List<_Step>>{
   'shopper': <_Step>[
-    _Step('/messages/conv-obi', <String>[], false),
-    _Step('/messages/order/1042', <String>[], false),
+    _Step.readOnly('/messages/conv-obi'),
+    _Step.readOnly('/messages/order/1042'),
     _Step('/orders'),
   ],
   'press': <_Step>[

@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 
-import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -8,6 +7,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_composer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -529,8 +529,8 @@ class _PostPortrait extends StatelessWidget {
                     margin,
                     0,
                   ),
-                  sliver: SliverToBoxAdapter(
-                    child: const AppDivider(),
+                  sliver: const SliverToBoxAdapter(
+                    child: AppDivider(),
                   ),
                 ),
                 SliverToBoxAdapter(child: commentsTitle),

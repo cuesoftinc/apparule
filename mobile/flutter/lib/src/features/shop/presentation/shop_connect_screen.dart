@@ -65,8 +65,9 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
     } on ShopConnectException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = context.l10n.miscSomethingWrongTryAgain);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

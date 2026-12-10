@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart' show feedPhotoAspect;
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Feed Post` Kind axis (290:2491).
@@ -604,7 +605,7 @@ class _FeedPostState extends State<FeedPost> {
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         if (!overflows || _expanded) {
-          return Text(widget.caption, style: style);
+          return UserText(widget.caption, style: style);
         }
         final cut = painter
             .getPositionForOffset(
@@ -616,6 +617,7 @@ class _FeedPostState extends State<FeedPost> {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Text.rich(
+              textDirection: contentDirection(widget.caption),
               TextSpan(
                 children: <InlineSpan>[
                   TextSpan(
