@@ -8,6 +8,13 @@ files=(.github/workflows/*.yml .github/workflows/*.yaml .github/scripts/*.sh)
 checked=0
 bad=0
 for file in "${files[@]}"; do
+  # The rollback puts a service back on a digest it ran before; it must hold the same three rules the statement checks enforce.
+  if [ "$file" = .github/scripts/rollback-cloud-run.sh ]; then
+    for needle in '-docker.pkg.dev/' '@sha256:' 'DD_VERSION='; do
+      grep -qF -- "$needle" "$file" || { bad=$((bad + 1)); echo "$file: does not hold $needle"; }
+    done
+    continue
+  fi
   # Join backslash-continued lines into one logical statement per line.
   joined=$(sed -e ':a' -e '/\\$/{N;s/\\\n[[:space:]]*/ /;ba' -e '}' "$file") || { echo "cannot read $file" >&2; exit 1; }
   while IFS= read -r line; do

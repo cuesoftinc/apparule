@@ -150,18 +150,27 @@ Routes that need more than a signed-in account:
 | Contract | error catalog | every documented code producible by a test |
 | Integration | api/common against a real Postgres as a non-superuser (embedded, or a CI service) | RLS isolation proven cross-account; idempotency under retries; the capture flow with a per-pose retake; the commission flow from webhook to payout |
 | E2E smoke (per deploy) | auth → capture → save → request → quote → pay(sandbox) → deliver | runs against sandbox before the deploy completes (release.yml gate) |
+| Web performance | the home page in TEST_MODE, Lighthouse mobile, median of three runs | performance and accessibility of 90 or more (`web/lighthouserc.json`, the `web-e2e` job); the scores are in the run summary and the `lighthouse-reports` artifact |
 | Money invariants | platform ledger | each outcome's lines sum to zero (a deferred trigger rejects anything else); escrow returns to zero after payout |
 
 Row-level security tests: vault, order and notification rows unreadable
 cross-account by construction (the Postgres integration suite runs in CI,
 not optional). Every service validates the Kafka contract's examples.
 
+Dependency audit (build-and-test.yml): `govulncheck` on api/common (a
+vulnerability the code reaches), `pip-audit` on each Python service's
+requirements and `npm audit --omit=dev` on web, uploads and realtime (high or
+critical) fail the PR that changes what they read; a push to main and a manual
+run read every dependency again. A finding the repository accepts is a row of
+`scripts/audit-accepted.txt` with its reason and an expiry date; an expired or
+unmatched row fails too. `make test-dependency-audit` runs the parsers offline.
+
 ## 5. Logging & observability
 
 - slog JSON (Go) / structlog-style (Python); every request logs one line:
   `request_id, route, status, duration_ms, account_id?` — **account id only,
   never email**.
-- **Never-log list** (CI grep-gated): measurement values, capture image
+- **Never-log list** (CI grep-gated by `make check-never-log`; the fields are `scripts/never-log.txt`, accepted uses `scripts/never-log-allowlist.txt`): measurement values, capture image
   bytes/URLs with tokens, session tokens, handoff codes, payment provider payloads,
   message bodies, and a credential in a path. No route carries a token, code
   or secret in its path, since the load balancer and the web host log the raw
@@ -179,7 +188,7 @@ not optional). Every service validates the Kafka contract's examples.
 - [x] Authz matrix encoded as a router capability table + tests per row (`router/capabilities_test.go`)
 - [x] Postgres RLS integration tests in CI
 - [x] Money invariant enforced by the database and tested
-- [ ] Never-log grep gate wired into build-and-test.yml
+- [x] Never-log grep gate wired into build-and-test.yml
 
 ## CORS contract (ecosystem standard)
 

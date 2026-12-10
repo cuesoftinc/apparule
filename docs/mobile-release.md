@@ -11,7 +11,7 @@
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | App id       | `io.cuesoft.apparule` on both platforms (the `prod` flavor)                                                                     |
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
-| Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                    |
+| Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                                                        |
 | Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
 | Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it |
 
@@ -66,6 +66,26 @@ local runs; `mobile-android-bundle` refuses a bundle the debug key signed.
 | --------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | iPhone and iPad | `make mobile-store-env mobile-ios-release`     | a signed archive, uploaded to App Store Connect; it appears in TestFlight once processed  |
 | Android         | `make mobile-store-env mobile-android-release` | a signed bundle on the `internal` track as a draft (`TRACK=`, `RELEASE_STATUS=` override) |
+
+### From GitHub Actions
+
+Both stores can also be released from a manual run on `main`, which calls the same
+`make` targets: `mobile-android-store.yml` (Actions, mobile-android-store, Run workflow;
+pick the Play track and release status) and `mobile-ios-store.yml`. Each needs these
+repository secrets and variables, created by the account owner and never by the workflow:
+
+| Where                          | Name                                                                     | For                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Repository secrets             | `APPARULE_ANDROID_KEYSTORE_BASE64`, `APPARULE_ANDROID_KEYSTORE_PASSWORD` | the Android upload keystore                                                                                                       |
+| Repository secrets             | `APPARULE_ANDROID_KEY_ALIAS`, `APPARULE_ANDROID_KEY_PASSWORD`            | its alias and key password                                                                                                        |
+| Repository secret              | `ASC_KEY_P8`                                                             | the App Store Connect API key text                                                                                                |
+| Repository variables           | `ASC_KEY_ID`, `ASC_ISSUER_ID`                                            | that key's id and issuer                                                                                                          |
+| Repository variables           | `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT`                | a Workload Identity provider that trusts this repo, and the Play service account it impersonates (a Play token is minted from it) |
+| Repository variables, optional | `DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`                                   | public Datadog RUM values; RUM stays off without both                                                                             |
+
+Still the owner's: the Play Console account with the app created, the upload keystore
+and its SHA-256 fingerprint registered, the service account invited to the console,
+and the Apple Developer account with the `io.cuesoft.apparule` record.
 
 Google Play takes only draft releases until the app is first published. If
 the Play API cannot find the new app, upload the first bundle by hand in the
