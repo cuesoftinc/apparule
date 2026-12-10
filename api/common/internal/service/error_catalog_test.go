@@ -241,16 +241,7 @@ var computed = map[pair]struct {
 // knownUntested are documented codes with a producer and no test naming them
 // yet. A code leaves the list when a test names it (the stale entry fails); a
 // new documented code with no test fails at once.
-var knownUntested = map[string]bool{
-	"accreditation_not_requested": true,
-	"appeal_closed":               true,
-	"body_unavailable":            true,
-	"inquiry_closed":              true,
-	"payout_country_unavailable":  true,
-	"snapshot_invalid":            true,
-	"too_many_inquiries":          true,
-	"verification_not_open":       true,
-}
+var knownUntested = map[string]bool{}
 
 // TestEveryDocumentedErrorCodeIsProducedWithItsStatus: a code the docs promise
 // is one the source answers, with the status the docs give.

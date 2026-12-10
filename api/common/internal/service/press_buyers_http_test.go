@@ -114,8 +114,8 @@ func TestPressProfileVerificationAndBadge(t *testing.T) {
 		r.json(t)["verification"].(map[string]any)["status"] != "pending" {
 		t.Fatalf("request: %d %s", r.Status, r.Body)
 	}
-	if r := e.call(t, ada, "POST", "/me/press-profile/verification", map[string]any{"note": "again"}); r.Status != 409 {
-		t.Fatalf("second request: %d", r.Status)
+	if r := e.call(t, ada, "POST", "/me/press-profile/verification", map[string]any{"note": "again"}); r.Status != 409 || r.errCode(t) != "verification_not_open" {
+		t.Fatalf("second request: %d %s", r.Status, r.Body)
 	}
 	if r := e.call(t, ada, "POST", "/staff/verifications/press/"+ada.Username, map[string]any{"decision": "approve"}); r.Status != 403 {
 		t.Fatalf("a journalist approves herself: %d", r.Status)
@@ -255,8 +255,8 @@ func TestPressAccreditationForAnEvent(t *testing.T) {
 	if got := e.notes(t, press, "press_accreditation_decision"); len(got) != 1 || !strings.Contains(got[0], "approved") {
 		t.Fatalf("the journalist notice: %v", got)
 	}
-	if r := e.call(t, host, "POST", "/accreditations/"+id+"/decline", map[string]any{}); r.Status != 409 {
-		t.Fatalf("deciding twice: %d", r.Status)
+	if r := e.call(t, host, "POST", "/accreditations/"+id+"/decline", map[string]any{}); r.Status != 409 || r.errCode(t) != "accreditation_not_requested" {
+		t.Fatalf("deciding twice: %d %s", r.Status, r.Body)
 	}
 	mine := e.call(t, press, "GET", "/me/accreditations?state=approved", nil)
 	got := mine.json(t)["items"].([]any)
@@ -663,16 +663,16 @@ func TestWholesaleInquiryThread(t *testing.T) {
 	if r := e.call(t, designer, "POST", "/wholesale-inquiries/"+id+"/close", nil); r.Status != 200 || r.json(t)["state"] != "closed" {
 		t.Fatalf("close: %d %s", r.Status, r.Body)
 	}
-	if r := e.call(t, buyer, "POST", "/wholesale-inquiries/"+id+"/messages", map[string]any{"body": "More"}); r.Status != 409 {
-		t.Fatalf("a closed thread takes messages: %d", r.Status)
+	if r := e.call(t, buyer, "POST", "/wholesale-inquiries/"+id+"/messages", map[string]any{"body": "More"}); r.Status != 409 || r.errCode(t) != "inquiry_closed" {
+		t.Fatalf("a closed thread takes messages: %d %s", r.Status, r.Body)
 	}
 	for i := 0; i < 3; i++ {
 		if r := e.call(t, buyer, "POST", "/designers/"+designer.Username+"/wholesale-inquiries", ask); r.Status != 201 {
 			t.Fatalf("inquiry %d: %d %s", i, r.Status, r.Body)
 		}
 	}
-	if r := e.call(t, buyer, "POST", "/designers/"+designer.Username+"/wholesale-inquiries", ask); r.Status != 409 {
-		t.Fatalf("a fourth open inquiry: %d", r.Status)
+	if r := e.call(t, buyer, "POST", "/designers/"+designer.Username+"/wholesale-inquiries", ask); r.Status != 409 || r.errCode(t) != "too_many_inquiries" {
+		t.Fatalf("a fourth open inquiry: %d %s", r.Status, r.Body)
 	}
 
 	// A block ends the conversation.

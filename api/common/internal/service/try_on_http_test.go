@@ -205,6 +205,17 @@ func TestReferenceDataServesCountriesRatesAndTheProvidersBanks(t *testing.T) {
 		}
 	}
 
+	// A country no provider pays (route none) refuses the submit with its own code and names the country.
+	g.exec(t, `UPDATE account SET profile_location = '{"city":"Tehran","state":"","country":"IR"}' WHERE id = $1`, ada.AccountID)
+	if st, page = g.call(t, ada, "GET", "/designer/banks", nil); st != 200 || page["available"] != false || page["route"] != "none" {
+		t.Fatalf("a country with no route: %d %v", st, page)
+	}
+	st, body := g.call(t, ada, "POST", "/designer/payout-account", submit)
+	details, _ := body["error"].(map[string]any)["details"].(map[string]any)
+	if st != 422 || glueErrCode(body) != "payout_country_unavailable" || details["country"] != "IR" {
+		t.Fatalf("submit where no provider pays: %d %v", st, body)
+	}
+
 	g.exec(t, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, ada.AccountID)
 	st, page = g.call(t, ada, "GET", "/designer/banks?country=GH", nil)
 	banks := glueItems(t, page)
