@@ -8,4 +8,6 @@ Start (track progress 0) and finished (progress 1) frames of each scene, per the
 | tablet  | 834 × 1112 at 2×                                                              | 463.75 × 580 | 928 × 1160  |
 | phone   | 393 × 852, the box drawn at 722 × 902 at 1× (the phone renderer caps at 1.5×) | 361 × 451    | 722 × 902   |
 
-Rendered on 8 Dec 2026 from today's scenes (integration 720cbd19 plus web/landing-rebuild-p5a). The runway posters were rendered again the same day from the merged runway venue scene (the venue plates and the 3D walker, d298bb88), on the same GPU path, so the fallback shows the scene the canvas draws. They are re-rendered when candidate B's scenes land (P5b), with the D4 bounding-box file `body-end-bounds.json`.
+Rendered again on 10 Dec 2026 from integration `871ea69db`, so the body shows the chosen model (`models/chosen.glb`, R108 and R111) and no afro body is left. The scene canvases of the restored 8 Dec landing are read with their canvas forced to the box above (CSS `width` and `height`), so every file keeps the size and shape of the poster it replaces. Chromium on the Apple GPU (Metal), dev server of the same tree, progress 0 and 1 of each track after the smoothing settles. The runway posters were dropped with the runway scene.
+
+Remake: `~/work/apparule-chosen-media/tools/render-posters.cjs` (needs the web app serving; `BASE`, `OUT` and `ONLY=desktop-light` style filters).
