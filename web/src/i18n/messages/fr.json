@@ -489,6 +489,19 @@
   "disputeReasonNotAsDescribed": "Non conforme à la description",
   "disputeReasonSizeWrong": "La taille ne convient pas",
   "disputeReasonOther": "Autre chose",
+  "disputeReasonOverdue": "Remboursement demandé, commande en retard",
+  "refundAvailableTitle": "Remboursement possible",
+  "refundAvailableLine": "Cette commande a plus de 14 jours de retard sur sa date prévue. Vous pouvez demander à être remboursé, ou continuer d’attendre {name}.",
+  "refundOpenTitle": "Remboursement ouvert",
+  "refundOpenLine": "Cette commande a plus de 14 jours de retard sur sa date prévue : {customer} peut demander un remboursement. Expédiez-la, ou écrivez-lui.",
+  "requestRefundButton": "Demander un remboursement",
+  "requestRefundTitle": "Demander un remboursement ?",
+  "requestRefundBody": "L’assistance l’examinera et votre paiement reste retenu jusqu’à sa décision. {designer} est prévenu.",
+  "pausedBannerTitle": "Vos publications sont en pause",
+  "pausedBannerLine": "Trois commandes ont été remboursées faute de démarrage en 90 jours : les nouvelles demandes sont suspendues. L’assistance examinera votre profil.",
+  "timelineDueDateReached": "Date prévue atteinte",
+  "timelineOneWeekOverdue": "Une semaine de retard",
+  "timelineRefundOpened": "Remboursement ouvert",
   "declineTitle": "Refuser cette demande",
   "declineReasonLabel": "Motif",
   "declineNoteLabel": "Ajouter une note (facultatif)",
@@ -4423,5 +4436,6 @@
   "webText1636": "Annonce masquée. Vous ne la verrez plus.",
   "webText1637": "Impossible de masquer cette annonce. Réessayez.",
   "webPicturePrevious": "Photo précédente",
-  "webPictureNext": "Photo suivante"
+  "webPictureNext": "Photo suivante",
+  "webRequestRefundAction": "demander le remboursement"
 }

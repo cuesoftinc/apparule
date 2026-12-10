@@ -11583,5 +11583,12 @@
     "pt": "Próxima foto",
     "sw": "Picha Inayofuata",
     "ar": "الصورة التالية"
+  },
+  "webRequestRefundAction": {
+    "en": "request the refund",
+    "fr": "demander le remboursement",
+    "pt": "pedir o reembolso",
+    "sw": "kuomba kurejeshewa pesa",
+    "ar": "طلب الاسترداد"
   }
 }

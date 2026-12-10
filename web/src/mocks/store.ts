@@ -26,6 +26,7 @@ import type {
   OrderStatus,
   ParentConsentLink,
   PayoutBanks,
+  PausedDesigner,
   Post,
   PublicProfile,
   RatingSummary,
@@ -2299,6 +2300,14 @@ export class MockStore {
         409,
       );
     }
+    // Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+    if (this.accountByUsername(post.designer.username).designer.paused_at) {
+      throw new MockApiError(
+        "post_unavailable",
+        "This outfit is no longer available",
+        409,
+      );
+    }
     const session = this.sessions.find(
       (s) => s.id === input.session_id && s.customer_id === customer.id,
     );
@@ -2448,6 +2457,8 @@ export class MockStore {
       );
     }
     order.status = to;
+    // The refund opens only while the order is unshipped.
+    order.refund_open = false;
     order.events.push({
       id: id("evt"),
       request_id: order.id,
@@ -2956,6 +2967,17 @@ export class MockStore {
           (designer !== undefined && o.designer.id === designer.id)),
     );
     if (!order) throw new MockApiError("not_found", "Order not found", 404);
+    // The one-tap refund: the shopper's, once the order is 14 days past due_at.
+    if (
+      reason === "overdue" &&
+      (order.customer.id !== account.id || !order.refund_open)
+    ) {
+      throw new MockApiError(
+        "refund_not_open",
+        "A refund can be requested 14 days after the due date",
+        409,
+      );
+    }
     this.transition(
       order,
       "disputed",
@@ -3687,6 +3709,35 @@ export class MockStore {
   }
 
   /** Staff: orders under dispute with the payment held on each. */
+  /** Test and demo hook: the designer's posts stop taking requests, as after three strikes. */
+  pauseDesigner(username: string): void {
+    this.accountByUsername(username).designer.paused_at =
+      new Date().toISOString();
+  }
+
+  /** Staff: designers whose posts are paused. */
+  pausedDesigners(moderatorUsername: string): PausedDesigner[] {
+    this.requireStaff(moderatorUsername);
+    return this.accounts
+      .filter((a) => a.designer.paused_at)
+      .map((a) => ({
+        username: a.username,
+        display_name: a.display_name,
+        paused_at: a.designer.paused_at as string,
+        strikes: 3,
+      }));
+  }
+
+  /** Staff: lift a designer's pause. */
+  clearDesignerPause(moderatorUsername: string, username: string): void {
+    this.requireStaff(moderatorUsername);
+    const account = this.accountByUsername(username);
+    if (!account.designer.paused_at) {
+      throw new MockApiError("not_paused", "This designer is not paused", 409);
+    }
+    account.designer.paused_at = null;
+  }
+
   disputedOrders(moderatorUsername: string): StaffDispute[] {
     this.requireStaff(moderatorUsername);
     return this.orders

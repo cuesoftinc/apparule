@@ -34,6 +34,7 @@ import {
   PageToolbar,
 } from "@/components/dashboard/page-scaffold";
 import { moneyOptionsFor } from "@/lib/format";
+import { PausedBanner } from "../safety/PausedBanner";
 import { OrderPaneLoading } from "./OrderPane";
 import { OrdersListSkeleton } from "./OrdersSkeletons";
 import {
@@ -200,6 +201,7 @@ function FrameBody({ children }: { children: ReactNode }) {
             title={t("Orders")}
             phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
           />
+          <PausedBanner className="mx-4 mb-2 md:mx-0" />
           {listless ? toolbar : null}
         </div>
         {listless ? (

@@ -489,6 +489,19 @@
   "disputeReasonNotAsDescribed": "غير مطابق للوصف",
   "disputeReasonSizeWrong": "المقاس غير مناسب",
   "disputeReasonOther": "شيء آخر",
+  "disputeReasonOverdue": "طُلب استرداد، الطلب متأخر",
+  "refundAvailableTitle": "الاسترداد متاح",
+  "refundAvailableLine": "تجاوز هذا الطلب موعده بأكثر من 14 يومًا. يمكنك طلب استرداد دفعتك، أو مواصلة انتظار {name}.",
+  "refundOpenTitle": "الاسترداد مفتوح",
+  "refundOpenLine": "تجاوز هذا الطلب موعده بأكثر من 14 يومًا، لذا يمكن لـ {customer} طلب استرداد. أرسله، أو راسله.",
+  "requestRefundButton": "طلب استرداد",
+  "requestRefundTitle": "طلب استرداد؟",
+  "requestRefundBody": "سيراجعه الدعم وتبقى دفعتك محجوزة حتى يقرروا. سيُخطَر {designer}.",
+  "pausedBannerTitle": "منشوراتك متوقفة مؤقتًا",
+  "pausedBannerLine": "استُرددت ثلاثة طلبات لعدم بدء العمل خلال 90 يومًا، لذا أُوقفت الطلبات الجديدة. سيراجع الدعم ملفك.",
+  "timelineDueDateReached": "حان موعد التسليم",
+  "timelineOneWeekOverdue": "تأخر أسبوعًا",
+  "timelineRefundOpened": "فُتح الاسترداد",
   "declineTitle": "رفض هذا الطلب",
   "declineReasonLabel": "السبب",
   "declineNoteLabel": "أضف ملاحظة (اختياري)",
@@ -4423,5 +4436,6 @@
   "webText1636": "تم إخفاء الإعلان. لن تراه مرة أخرى.",
   "webText1637": "تعذر إخفاء هذا الإعلان. حاول مرة أخرى.",
   "webPicturePrevious": "الصورة السابقة",
-  "webPictureNext": "الصورة التالية"
+  "webPictureNext": "الصورة التالية",
+  "webRequestRefundAction": "طلب الاسترداد"
 }
