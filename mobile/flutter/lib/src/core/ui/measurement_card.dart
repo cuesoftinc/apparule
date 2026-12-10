@@ -78,7 +78,7 @@ class MeasurementCard extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      humanizeMeasureName(name),
+                      humanizeMeasureName(name, context.l10n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: typography.caption13.copyWith(color: colors.text2),

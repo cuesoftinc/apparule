@@ -254,6 +254,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
   IconData _icon(String reason) {
     final r = reason.toLowerCase();
     if (r.contains('follow')) return AppIcons.users;
+    // l10n-ok
     if (r.contains('you are in') || r.contains('region')) {
       return AppIcons.mapPin;
     }

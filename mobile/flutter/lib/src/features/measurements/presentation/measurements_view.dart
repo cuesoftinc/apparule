@@ -275,7 +275,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppMeasurementRow(
-      label: humanizeMeasureName(entry.name),
+      label: humanizeMeasureName(entry.name, context.l10n),
       value: formatCm(entry.valueCm, unit),
       verify: entry.verify,
       verifyLabel: entry.verify ? context.l10n.resultsVerify : null,

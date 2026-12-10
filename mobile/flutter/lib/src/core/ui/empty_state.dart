@@ -251,7 +251,7 @@ class NotFoundState extends StatelessWidget {
     : assert(
         kind == EmptyStateKind.postUnavailable ||
             kind == EmptyStateKind.profileUnavailable,
-        'NotFoundState takes an unavailable kind',
+        'NotFoundState takes an unavailable kind', // l10n-ok
       );
 
   final EmptyStateKind kind;

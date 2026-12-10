@@ -6201,5 +6201,37 @@
         "type": "String"
       }
     }
-  }
+  },
+  "measureBodyModelAlt": "A 3D model of the body",
+  "measureNameShoulder": "Shoulder",
+  "measureNameBust": "Bust",
+  "measureNameUnderBust": "Under bust",
+  "measureNameBustSpan": "Bust span",
+  "measureNameWaist": "Waist",
+  "measureNameHip": "Hip",
+  "measureNameShoulderToBustPoint": "Shoulder to bust point",
+  "measureNameShoulderToUnderBust": "Shoulder to under bust",
+  "measureNameShoulderToWaist": "Shoulder to waist",
+  "measureNameHalfLength": "Half length",
+  "measureNameWaistToKnee": "Waist to knee",
+  "measureNameGownLength": "Gown length",
+  "measureNameSkirtLength": "Skirt length",
+  "measureNameTrouserLength": "Trouser length",
+  "measureNameThigh": "Thigh",
+  "measureNameKnee": "Knee",
+  "measureNameSleeveLength": "Sleeve length",
+  "measureNameSleeveWidth": "Sleeve width",
+  "measureNameChest": "Chest",
+  "measureNameTopLength": "Top length",
+  "measureNameShin": "Shin",
+  "measureNameTrouserInseam": "Trouser inseam",
+  "measureNameBiceps": "Biceps",
+  "measureNameNeck": "Neck",
+  "adsRejectNotFashion": "The ad is not about fashion",
+  "adsRejectUnsafe": "The ad is not safe to show",
+  "adsRejectMisleading": "The ad makes a claim it cannot keep",
+  "adsRejectProhibitedProduct": "The ad is for a product we do not allow",
+  "adsRejectTextPolicy": "The words in the ad break our text policy",
+  "adsRejectLowQuality": "The picture is too low quality",
+  "adsRejectReviewFailed": "The ad did not pass review"
 }

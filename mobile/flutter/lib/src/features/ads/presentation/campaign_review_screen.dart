@@ -272,7 +272,10 @@ class _Body extends StatelessWidget {
             result: result,
             title: title,
             body: body,
-            reasons: c.rejectionReasons,
+            reasons: <String>[
+              for (final r in c.rejectionReasons)
+                rejectionReasonText(context.l10n, r),
+            ],
           ),
         ),
         // A draft has not been sent, so nothing happens next. In a store

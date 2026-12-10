@@ -89,7 +89,7 @@ class ManualMeasureRow extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  humanizeMeasureName(name),
+                  humanizeMeasureName(name, context.l10n),
                   style: typography.body14.copyWith(
                     fontWeight: FontWeight.w600,
                     color: colors.text,
@@ -101,7 +101,7 @@ class ManualMeasureRow extends StatelessWidget {
                 display: display,
                 unit: unit,
                 semanticLabel: context.l10n.measureRowValueLabel(
-                  humanizeMeasureName(name),
+                  humanizeMeasureName(name, context.l10n),
                 ),
                 onSubmitted: (raw) => onChanged(_parse(raw)),
                 onUnitChanged: onUnitChanged,
@@ -114,7 +114,7 @@ class ManualMeasureRow extends StatelessWidget {
           // Slider) — the master's ruler look, no overlay machinery.
           _TapeSlider(
             semanticLabel: context.l10n.measureRowSliderLabel(
-              humanizeMeasureName(name),
+              humanizeMeasureName(name, context.l10n),
             ),
             value: (valueCm ?? min).clamp(min, max),
             min: min,

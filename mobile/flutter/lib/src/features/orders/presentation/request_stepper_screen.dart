@@ -1033,7 +1033,10 @@ class _ReviewStepState extends State<_ReviewStep> {
                             children: <Widget>[
                               Expanded(
                                 child: Text(
-                                  humanizeMeasureName(measurement.name),
+                                  humanizeMeasureName(
+                                    measurement.name,
+                                    context.l10n,
+                                  ),
                                   style: typography.body.copyWith(
                                     color: colors.textSecondary,
                                   ),

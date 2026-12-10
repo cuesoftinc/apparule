@@ -1135,7 +1135,7 @@ class _Details extends StatelessWidget {
         for (final measurement in snapshot.measurements)
           row(
             AppIcons.ruler,
-            humanizeMeasureName(measurement.name),
+            humanizeMeasureName(measurement.name, context.l10n),
             '${formatCm(measurement.valueCm)} · '
             '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
           ),

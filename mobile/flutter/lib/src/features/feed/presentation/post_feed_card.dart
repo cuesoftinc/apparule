@@ -173,7 +173,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           );
     final card = FeedPost(
       kind: ad == null ? FeedPostKind.organic : FeedPostKind.sponsored,
-      ctaLabel: ad == null ? null : adCtaLabel(ad.cta),
+      ctaLabel: ad == null ? null : adCtaLabel(ad.cta, context.l10n),
       onCta: ad == null
           ? null
           : () {

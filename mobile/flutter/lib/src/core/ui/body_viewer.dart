@@ -134,7 +134,7 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     final spec = widget.spec;
     return ModelViewer(
       src: spec.modelSource,
-      alt: 'A 3D model of the body',
+      alt: context.l10n.measureBodyModelAlt,
       environmentImage: spec.environmentImage,
       disablePan: true,
       cameraOrbit: _orbitFor(spec.angle),

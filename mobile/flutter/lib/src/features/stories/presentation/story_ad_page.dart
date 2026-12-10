@@ -131,7 +131,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
         advertiser: ad.advertiser,
         advertiserImage: seedMediaImageOrNull(ad.advertiserAvatar),
         headline: ad.headline,
-        ctaLabel: adCtaLabel(ad.cta),
+        ctaLabel: adCtaLabel(ad.cta, context.l10n),
         onCta: _cta,
         onClose: widget.onClose,
         segments: 1,

@@ -492,7 +492,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        humanizeMeasureName(m.name),
+                        humanizeMeasureName(m.name, context.l10n),
                         style: type.body.copyWith(color: colors.textSecondary),
                       ),
                     ),

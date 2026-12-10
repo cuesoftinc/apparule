@@ -34,7 +34,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     assert(
       segments.any((segment) => segment.$1 == selected),
-      'selected must name one of the segments',
+      'selected must name one of the segments', // l10n-ok
     );
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;

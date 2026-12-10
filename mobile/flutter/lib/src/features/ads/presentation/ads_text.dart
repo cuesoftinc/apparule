@@ -155,7 +155,7 @@ String adsDayMonthYear(AppLocalizations l10n, DateTime d) => _dated(
 /// as itself.
 String adsInterestLabel(AppLocalizations l10n, String tag) => switch (tag) {
   'Ankara' => l10n.adsInterestAnkara,
-  'Aso Oke' => l10n.adsInterestAsoOke,
+  'Aso Oke' => l10n.adsInterestAsoOke, // l10n-ok
   'Bridal' => l10n.adsInterestBridal,
   'Menswear' => l10n.adsInterestMenswear,
   'Lace' => l10n.adsInterestLace,
@@ -170,3 +170,17 @@ String adsCtaName(AppLocalizations l10n, String key) => switch (key) {
   'view_profile' => l10n.adsCtaViewProfile,
   _ => key,
 };
+
+/// The sentence for a review rejection code from the engine; any other text
+/// (a fake's own sentence) reads as it is.
+String rejectionReasonText(AppLocalizations l10n, String code) =>
+    switch (code) {
+      'not_fashion' => l10n.adsRejectNotFashion,
+      'unsafe' => l10n.adsRejectUnsafe,
+      'misleading' => l10n.adsRejectMisleading,
+      'prohibited_product' => l10n.adsRejectProhibitedProduct,
+      'text_policy' => l10n.adsRejectTextPolicy,
+      'low_quality' => l10n.adsRejectLowQuality,
+      'review_failed' => l10n.adsRejectReviewFailed,
+      _ => code,
+    };
