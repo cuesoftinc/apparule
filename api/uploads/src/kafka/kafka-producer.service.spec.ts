@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { Config } from "../config/config";
 import type { ContractService } from "../contract/contract.service";
 import type { StorageService } from "../storage/storage.service";
@@ -31,11 +32,13 @@ describe("KafkaProducerService startup connect", () => {
       .mockRejectedValueOnce(new Error("Connection timeout"))
       .mockRejectedValueOnce(new Error("Connection timeout"))
       .mockResolvedValueOnce(undefined);
+    const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
     const service = build();
 
     await service.onModuleInit();
     await jest.advanceTimersByTimeAsync(0);
     expect(service.isConnected).toBe(false);
+    expect(log).not.toHaveBeenCalled();
 
     await jest.advanceTimersByTimeAsync(5_000);
     expect(service.isConnected).toBe(false);
@@ -43,6 +46,11 @@ describe("KafkaProducerService startup connect", () => {
     await jest.advanceTimersByTimeAsync(5_000);
     expect(service.isConnected).toBe(true);
     expect(connect).toHaveBeenCalledTimes(3);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "kafka connected" }),
+    );
+    log.mockRestore();
   });
 
   it("stops retrying once the module is destroyed", async () => {
