@@ -95,7 +95,7 @@ class Asc:
         self.expires = now + 1100
         return self.token
 
-    def call(self, method, path, body=None, raw=None, headers=None):
+    def call(self, method, path, body=None, raw=None, headers=None, missing_ok=False):
         url = path if path.startswith("http") else API + path
         data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
         h = {"Authorization": "Bearer " + self._jwt()} if url.startswith(API) else {}
@@ -108,6 +108,8 @@ class Asc:
                 payload = r.read()
                 return json.loads(payload) if payload and r.headers.get("Content-Type", "").startswith("application/json") else {}
         except urllib.error.HTTPError as e:
+            if missing_ok and e.code == 404:
+                return {}
             detail = e.read().decode(errors="replace")
             raise SystemExit(f"{method} {path} -> {e.code} {detail}") from None
 
@@ -153,7 +155,7 @@ def localize(asc, iap_id, t):
 
 
 def ensure_price(asc, iap_id, t, base):
-    cur = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule?include=baseTerritory,manualPrices")
+    cur = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule?include=baseTerritory,manualPrices", missing_ok=True)
     if cur.get("data") and cur.get("included"):
         have = asc.pages(f"/v1/inAppPurchasePriceSchedules/{cur['data']['id']}/manualPrices?include=inAppPurchasePricePoint&limit=50")
         if have:
@@ -175,12 +177,8 @@ def ensure_price(asc, iap_id, t, base):
 
 
 def ensure_availability(asc, iap_id, territories):
-    try:
-        cur = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/inAppPurchaseAvailability")
-        if cur.get("data"):
-            return
-    except SystemExit:
-        pass
+    if asc.call("GET", f"/v2/inAppPurchases/{iap_id}/inAppPurchaseAvailability", missing_ok=True).get("data"):
+        return
     asc.call("POST", "/v1/inAppPurchaseAvailabilities", {"data": {
         "type": "inAppPurchaseAvailabilities",
         "attributes": {"availableInNewTerritories": True},
@@ -189,7 +187,7 @@ def ensure_availability(asc, iap_id, territories):
 
 
 def ensure_screenshot(asc, iap_id, png):
-    cur = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot")
+    cur = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot", missing_ok=True)
     if cur.get("data"):
         return
     raw = Path(png).read_bytes()
@@ -240,16 +238,13 @@ def status():
         state = p["attributes"].get("state")
         price = "-"
         try:
-            sched = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule")
+            sched = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/iapPriceSchedule", missing_ok=True)
             mp = asc.call("GET", f"/v1/inAppPurchasePriceSchedules/{sched['data']['id']}/manualPrices?include=inAppPurchasePricePoint")
             price = mp["included"][0]["attributes"]["customerPrice"]
         except (SystemExit, KeyError, IndexError, TypeError):
             pass
-        try:
-            shot = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot")
-            has = (shot.get("data") or {}).get("attributes", {}).get("assetDeliveryState", {}).get("state", "none")
-        except SystemExit:
-            has = "none"
+        shot = asc.call("GET", f"/v2/inAppPurchases/{iap_id}/appStoreReviewScreenshot", missing_ok=True)
+        has = ((shot.get("data") or {}).get("attributes") or {}).get("assetDeliveryState", {}).get("state", "none")
         print(f"{t['product_id']:36} {state:28} {price:>8} {has}")
     if missing:
         raise SystemExit(f"{missing} products missing")
