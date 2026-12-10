@@ -567,8 +567,9 @@ On `cuesoftinc/apparule`:
    `roles/iam.workloadIdentityUser`.
    **Environment secret `SMOKE_SESSION_TOKEN`** (Sandbox): a session token for a seeded
    sandbox account, for the post-deploy smoke journey (one capture, one feed read). Until it
-   exists the journey is reported as not run, never as passed; the token is minted by the
-   test-only session command of #430, which does not exist yet.
+   exists the journey is reported as not run, never as passed. `make mint-session` (#430) cannot make it: it
+   refuses any database but the local compose stack and any seeded account, and the sandbox `sandbox-db` accepts only the
+   project's own egress address, the office and the other staging projects, so a GitHub-hosted runner cannot reach it.
 4. **Environment `Production`** (made by the cuesoft-iac apparule stack, project `apparule-website`) with the same four
    variables plus `FIREBASE_APPHOSTING_BACKEND_ID` (`apparule-website`) and `FIREBASE_PROJECT_ID` (`apparule-website`);
    its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
