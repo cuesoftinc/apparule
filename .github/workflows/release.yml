@@ -1,13 +1,14 @@
-# Release: API services only (X-6, docs/deployment.md §3).
+# Release: API services and the web image (X-6, docs/deployment.md §3).
 #
-# Fires on every merge to main that touches the API services, and on a manual run from main (a merge carrying
-# [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. No version tags: images carry the sha.
+# Fires on every merge to main that touches the API services or the web app, and on a manual run from main (a merge carrying
+# [skip ci] starts nothing); the deploy job runs in the `Sandbox` environment. Images carry the sha.
 # common, moderation, uploads, segmentation and commerce are always deployed. media, realtime and tryon (own images; the tryon image also
 # rolls the apparule-tryon-drape and apparule-tryon-body jobs) and live-provider (the common image's /app/liveprovider) are deployed only once the stack declares them in the project;
 # until then they are built and skipped.
 # Only services whose inputs changed since the last successful release run are rebuilt;
 # the rest are retagged to the new sha from that run, so every service has an image at it.
-# The web app is not here: it rides Firebase App Hosting rollouts from main.
+# The web image (cuesoft/apparule-web, built with no TEST_MODE) is built and pushed here for the self-hosted Helm chart and docker compose;
+# nothing deploys it to Cloud Run: the hosted web app rides Firebase App Hosting rollouts from main.
 #
 # The Cloud Run resources (services, jobs, env, secrets, IAM) are created by
 # the infrastructure-as-code stack (docs/deploy-runbook.md). This workflow only builds
@@ -17,7 +18,7 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ["api/**", ".github/workflows/release.yml", ".github/scripts/**"]
+    paths: ["api/**", "web/**", "docs/api/openapi.yaml", ".github/workflows/release.yml", ".github/scripts/**"]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +38,8 @@ env:
       {"service":"commerce","image":"cuesoft/apparule-api-commerce","context":".","file":"api/commerce/Dockerfile","paths":["api/commerce","api/common/contract"]},
       {"service":"media","image":"cuesoft/apparule-api-media","context":".","file":"api/media/Dockerfile","paths":["api/media","api/common/contract"]},
       {"service":"realtime","image":"cuesoft/apparule-api-realtime","context":".","file":"api/realtime/Dockerfile","paths":["api/realtime"]},
-      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]}
+      {"service":"tryon","image":"cuesoft/apparule-api-tryon","context":".","file":"api/tryon/Dockerfile","paths":["api/tryon","api/common/contract"]},
+      {"service":"web","image":"cuesoft/apparule-web","context":".","file":"web/Dockerfile","paths":["web","docs/api/openapi.yaml"]}
     ]
 
 jobs:
@@ -156,6 +158,7 @@ jobs:
       media: ${{ steps.digests.outputs.media }}
       realtime: ${{ steps.digests.outputs.realtime }}
       tryon: ${{ steps.digests.outputs.tryon }}
+      web: ${{ steps.digests.outputs.web }}
     steps:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
