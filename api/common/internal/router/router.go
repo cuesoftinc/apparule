@@ -36,6 +36,9 @@ func ParentOpen(pattern string) bool { return parentOpen[pattern] }
 func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
 	api := http.NewServeMux()
 	for pattern, fn := range apiRoutes(h) {
+		if check := refusal(pattern, CapabilityOf(pattern)); check != nil {
+			fn = h.Refusing(check, fn)
+		}
 		if !parentOpen[pattern] {
 			fn = h.AwaitingParent(fn)
 		}
