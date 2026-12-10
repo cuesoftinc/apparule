@@ -6,9 +6,19 @@ written to `<env>/media/garment3d/fit/<post>/<garment job>-<hash>.glb`, which is
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 from typing import Protocol
+
+
+def under(root: Path, *parts: str) -> Path:
+    """`root/parts` resolved, or ValueError when it leaves `root`."""
+    base = os.path.realpath(root)
+    full = os.path.realpath(os.path.join(base, *parts))
+    if not full.startswith(base + os.sep):
+        raise ValueError("path outside the store")
+    return Path(full)
 
 
 class FitStore(Protocol):
@@ -29,11 +39,14 @@ class LocalFitStore:
         self._root = Path(root)
 
     def get(self, glb_key: str, stem: str, suffix: str) -> Path | None:
-        path = self._root / f"{stem}.{suffix}"
+        try:
+            path = under(self._root, f"{stem}.{suffix}")
+        except ValueError:
+            return None
         return path if path.exists() else None
 
     def _out(self, post: str, digest: str) -> Path:
-        return self._root / "fit" / f"{post}-{digest}.glb"
+        return under(self._root, "fit", f"{post}-{digest}.glb")
 
     def existing_fit(self, post: str, digest: str, glb_key: str) -> str | None:
         out = self._out(post, digest)
@@ -73,7 +86,10 @@ class GcsFitStore:
             key = f"{self._base(glb_key)}.{suffix}"
         except ValueError:
             return None
-        dest = self._scratch / f"{stem}.{suffix}"
+        try:
+            dest = under(self._scratch, f"{stem}.{suffix}")
+        except ValueError:
+            return None
         if not dest.exists():
             if not self._blobs.exists(key):
                 return None

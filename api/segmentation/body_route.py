@@ -36,8 +36,8 @@ def router(mesher: BodyMesher, audience: str, invokers: Sequence[str], verify=ve
             girths = clean(measures)
             sex = parse_sex(doc.get("sex"))
             look = parse_look(doc, sex)
-        except NotEnoughMeasures as e:
-            return _error(422, "not_enough_measures", str(e))
+        except NotEnoughMeasures:
+            return _error(422, "not_enough_measures", "a body needs the waist and one other girth")
         except (ValueError, KeyError, TypeError):
             return _error(422, "validation_failed", "height_cm and measurements are needed")
         try:

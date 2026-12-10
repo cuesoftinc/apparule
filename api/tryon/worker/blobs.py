@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Protocol
 
@@ -24,10 +25,11 @@ class LocalBlobs:
         self._root = Path(root).resolve()
 
     def _path(self, key: str) -> Path:
-        path = (self._root / key).resolve()
-        if self._root not in path.parents:
+        root = os.path.realpath(self._root)
+        full = os.path.realpath(os.path.join(root, key))
+        if not full.startswith(root + os.sep):
             raise ValueError("key outside the store")
-        return path
+        return Path(full)
 
     def get(self, key: str) -> bytes:
         try:
