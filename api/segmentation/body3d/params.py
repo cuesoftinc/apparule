@@ -310,5 +310,5 @@ PRESETS: dict[str, BodyParams] = {
     ),
 }
 
-# The one chosen model of the product (ruling R108): the amara body in a black head wrap, the figure every sample, demo and landing scene shows.
-PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="head_wrap", hair_colour="black")
+# The one chosen model of the product (ruling R108): the woman of the Live tile picture (Figma 282:1603), short cropped black hair and deep brown skin, the figure every sample, demo and landing scene shows.
+PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hair_colour="black", skin_tone="deep")
