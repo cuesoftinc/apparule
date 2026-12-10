@@ -149,8 +149,21 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
     final below = minor != null && minimum > 0 && minor < minimum;
     // The App Store collects any tax on iOS: no VAT, and its own price.
     final vat = apple ? AdVat.none : (_estimate?.vat ?? AdVat.none);
-    final total = minor == null ? 0 : minor + vat.amountMinor;
-    final price = apple && minor != null
+    final split = c == null || minor == null
+        ? null
+        : creditSplitFor(
+            ref,
+            currency: c.currency,
+            budgetMinor: minor,
+            vatRateBps: c.vat.rateBps,
+            apple: apple,
+          );
+    final total = minor == null
+        ? 0
+        : split != null && split.used
+        ? split.cash + (apple ? 0 : split.vatMinor)
+        : minor + vat.amountMinor;
+    final price = apple && minor != null && !(split?.used ?? false)
         ? offers.where((o) => o.budgetMinor == minor).firstOrNull?.price
         : null;
     final minimumText = c == null
@@ -237,12 +250,23 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpaceTokens.s20,
                       ),
-                      child: EstimatePanel(
-                        currency: c.currency,
-                        budgetMinor: minor ?? 0,
-                        estimate: below ? null : _estimate,
-                        loading: _estimating,
-                        price: price,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          EstimatePanel(
+                            currency: c.currency,
+                            budgetMinor: minor ?? 0,
+                            estimate: below ? null : _estimate,
+                            loading: _estimating,
+                            price: price,
+                            credit: split,
+                          ),
+                          AdCreditNote(
+                            currency: c.currency,
+                            budgetMinor: below ? 0 : (minor ?? 0),
+                            vatRateBps: c.vat.rateBps,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s20),

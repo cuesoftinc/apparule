@@ -451,7 +451,15 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     final offers = apple
         ? (ref.watch(iapOffersProvider).value?.offers ?? const <IapOffer>[])
         : const <IapOffer>[];
-    final price = apple
+    final split = creditSplitFor(
+      ref,
+      currency: cur,
+      budgetMinor: budget.round(),
+      vatRateBps: _estimate?.vat.rateBps ?? 0,
+      apple: apple,
+    );
+    // Credit that pays a tier whole needs no store price.
+    final price = apple && !split.used
         ? offers
               .where((o) => o.budgetMinor == budget.round())
               .firstOrNull
@@ -459,7 +467,9 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         : null;
     // The App Store collects any tax on iOS: no VAT line, and its own price.
     final vat = apple ? AdVat.none : (_estimate?.vat ?? AdVat.none);
-    final total = budget.round() + vat.amountMinor;
+    final total = split.used
+        ? split.cash + (apple ? 0 : split.vatMinor)
+        : budget.round() + vat.amountMinor;
     final max = (card.minimumMinor * 4).toDouble();
     final controls = <Widget>[
       Row(
@@ -598,6 +608,12 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         estimate: _estimate,
         loading: _estimating && _estimate == null,
         price: price,
+        credit: split,
+      ),
+      AdCreditNote(
+        currency: cur,
+        budgetMinor: budget.round(),
+        vatRateBps: _estimate?.vat.rateBps ?? 0,
       ),
       if (_error != null) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s8),
@@ -608,12 +624,15 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       ],
     ];
     final boost = Button(
-      label: context.l10n.adsBoostFor(
-        price ?? formatMoney(total, currency: cur),
-      ),
+      label: split.covers
+          ? context.l10n.adsBoostWithCredit
+          : context.l10n.adsBoostFor(
+              price ?? formatMoney(total, currency: cur),
+            ),
       expand: true,
       loading: _sending,
-      onPressed: _sending || _estimating || (apple && price == null)
+      onPressed:
+          _sending || _estimating || (apple && !split.used && price == null)
           ? null
           : _boost,
     );

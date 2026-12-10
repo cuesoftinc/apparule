@@ -3130,5 +3130,13 @@
   "adsIapUnavailable": "App Store غير متاح حاليًا. حاول مرة أخرى بعد قليل.",
   "adsPaidVia": "تم الدفع عبر",
   "adsPaidWithAppStore": "App Store",
-  "adsIapNotATier": "لا يمكن شراء هذه الميزانية عبر App Store. اختر أحد المبالغ المعروضة."
+  "adsIapNotATier": "لا يمكن شراء هذه الميزانية عبر App Store. اختر أحد المبالغ المعروضة.",
+  "adsPromotionCredit": "رصيد الترويج",
+  "adsCreditPays": "يغطي رصيد الترويج {credit} من هذا. تدفع أنت {cash}.",
+  "adsCreditPaysAll": "يغطي رصيد الترويج كل هذا.",
+  "adsCreditHeld": "لديك {amount} من رصيد الترويج. يدفع حملة كاملة عندما يغطيها.",
+  "adsPayWithCredit": "الدفع بالرصيد",
+  "adsPaidWithCredit": "رصيد الترويج",
+  "adsEndCredit": "يعود مبلغ {amount} غير المُنفق كرصيد ترويج لحملتك القادمة.",
+  "adsBoostWithCredit": "الترويج بالرصيد"
 }

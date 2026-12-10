@@ -3130,5 +3130,13 @@
   "adsIapUnavailable": "App Store haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.",
   "adsPaidVia": "Imelipwa kwa",
   "adsPaidWithAppStore": "App Store",
-  "adsIapNotATier": "Bajeti hii haiwezi kununuliwa kupitia App Store. Chagua moja ya kiasi kilichoorodheshwa."
+  "adsIapNotATier": "Bajeti hii haiwezi kununuliwa kupitia App Store. Chagua moja ya kiasi kilichoorodheshwa.",
+  "adsPromotionCredit": "Salio la matangazo",
+  "adsCreditPays": "Salio la matangazo linalipa {credit}. Unalipa {cash}.",
+  "adsCreditPaysAll": "Salio la matangazo linalipa yote.",
+  "adsCreditHeld": "Una salio la matangazo la {amount}. Hulipa kampeni nzima inapolishughulikia.",
+  "adsPayWithCredit": "Lipa kwa Salio",
+  "adsPaidWithCredit": "Salio la matangazo",
+  "adsEndCredit": "{amount} ambazo hazijatumika zinarudi kama salio la matangazo kwa kampeni yako ijayo.",
+  "adsBoostWithCredit": "Boresha kwa Salio"
 }

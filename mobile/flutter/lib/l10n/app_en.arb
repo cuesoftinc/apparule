@@ -6922,5 +6922,37 @@
   "adsIapUnavailable": "The App Store isn’t available right now. Try again in a moment.",
   "adsPaidVia": "Paid with",
   "adsPaidWithAppStore": "App Store",
-  "adsIapNotATier": "This budget can’t be bought with the App Store. Choose one of the listed amounts."
+  "adsIapNotATier": "This budget can’t be bought with the App Store. Choose one of the listed amounts.",
+  "adsPromotionCredit": "Promotion credit",
+  "adsCreditPays": "Promotion credit pays {credit} of this. You pay {cash}.",
+  "@adsCreditPays": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      },
+      "cash": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCreditPaysAll": "Promotion credit pays all of this.",
+  "adsCreditHeld": "You have {amount} in promotion credit. It pays a campaign in full when it covers it.",
+  "@adsCreditHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsPayWithCredit": "Pay with Credit",
+  "adsPaidWithCredit": "Promotion credit",
+  "adsEndCredit": "Unspent {amount} comes back as promotion credit for your next campaign.",
+  "@adsEndCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBoostWithCredit": "Boost with Credit"
 }

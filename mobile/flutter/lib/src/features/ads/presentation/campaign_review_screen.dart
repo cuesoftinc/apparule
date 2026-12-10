@@ -130,13 +130,22 @@ class CampaignReviewScreen extends ConsumerWidget {
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
     // On iOS the App Store takes the payment and its price is the total.
     final apple = ref.watch(iapActiveProvider);
-    final price = apple
+    final split = creditSplitFor(
+      ref,
+      currency: c.currency,
+      budgetMinor: c.budgetMinor,
+      vatRateBps: c.vat.rateBps,
+      apple: apple,
+    );
+    final price = apple && !split.used
         ? ref.watch(iapOffersProvider).value?.forBudget(c.budgetMinor)?.price
         : null;
     final total =
         price ??
         formatMoney(
-          c.budgetMinor + (apple ? 0 : c.vat.amountMinor),
+          split.used
+              ? split.cash + (apple ? 0 : split.vatMinor)
+              : c.budgetMinor + (apple ? 0 : c.vat.amountMinor),
           currency: c.currency,
         );
     // A store build that may not sell promotion shows the review only: no
@@ -148,7 +157,9 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
         Button(
-          label: context.l10n.adsPayAmount(total),
+          label: split.covers
+              ? context.l10n.adsPayWithCredit
+              : context.l10n.adsPayAmount(total),
           expand: true,
           onPressed: () => AdPaymentRoute(id: c.id).push<void>(context),
         ),

@@ -12,8 +12,14 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 class AdsRepositoryFake implements AdsRepository {
   /// With [apple], the fake sells like the iOS build: USD only, paid with the
   /// App Store tiers (the Settings of an iOS dev run).
-  AdsRepositoryFake({String viewer = 'maisonadaora', this.apple = false})
-    : _viewerName = viewer {
+  ///
+  /// [credit] is the promotion credit the account holds, by currency.
+  AdsRepositoryFake({
+    String viewer = 'maisonadaora',
+    this.apple = false,
+    Map<String, int> credit = const <String, int>{},
+  }) : _viewerName = viewer,
+       _credit = <String, int>{...credit} {
     for (final c in sampleCampaigns) {
       _all.add(
         Campaign(
@@ -42,6 +48,10 @@ class AdsRepositoryFake implements AdsRepository {
 
   final String _viewerName;
   final bool apple;
+
+  /// The promotion credit by currency, and what each payment started counts on.
+  final Map<String, int> _credit;
+  final Map<String, int> _creditOn = <String, int>{};
   final List<Campaign> _all = <Campaign>[];
 
   static const int minimumMinor = 200000;
@@ -285,6 +295,28 @@ class AdsRepositoryFake implements AdsRepository {
   @override
   Future<AdCheckout> pay(String id) async {
     final c = await campaign(id);
+    final vatRate = _vatOf(c.budgetMinor).rateBps;
+    final split = splitCredit(
+      availableMinor: _credit[c.currency] ?? 0,
+      budgetMinor: c.budgetMinor,
+      vatRateBps: vatRate,
+      apple: apple,
+    );
+    _creditOn[id] = split.credit;
+    if (split.covers) {
+      return AdCheckout(
+        campaign: c,
+        provider: creditProvider,
+        reference: 'adc_fake_$id',
+        cost: AdCost(
+          budgetMinor: c.budgetMinor,
+          vat: AdVat.none,
+          totalMinor: 0,
+          currency: c.currency,
+          creditMinor: c.budgetMinor,
+        ),
+      );
+    }
     if (apple) {
       final tier = appleTiers.where((t) => t.budgetMinor == c.budgetMinor);
       if (tier.isEmpty) {
@@ -310,7 +342,7 @@ class AdsRepositoryFake implements AdsRepository {
         ),
       );
     }
-    final vat = _vatOf(c.budgetMinor);
+    final vat = _vatOf(split.cash);
     return AdCheckout(
       campaign: c,
       provider: 'paystack',
@@ -318,11 +350,18 @@ class AdsRepositoryFake implements AdsRepository {
       cost: AdCost(
         budgetMinor: c.budgetMinor,
         vat: vat,
-        totalMinor: c.budgetMinor + vat.amountMinor,
+        totalMinor: split.cash + vat.amountMinor,
         currency: c.currency,
+        creditMinor: split.credit,
       ),
     );
   }
+
+  @override
+  Future<AdCredit> credit() async => AdCredit(<String, int>{
+    for (final e in _credit.entries)
+      if (e.value > 0) e.key: e.value,
+  });
 
   @override
   Future<IapCatalog> iapProducts() async =>
@@ -360,6 +399,11 @@ class AdsRepositoryFake implements AdsRepository {
 
   @override
   Future<AdPaymentState> verifyPayment(String id, String reference) async {
+    final used = _creditOn.remove(id) ?? 0;
+    if (used > 0) {
+      final cur = (await campaign(id)).currency;
+      _credit[cur] = (_credit[cur] ?? 0) - used;
+    }
     _swap(
       id,
       (c) => c.copyWith(

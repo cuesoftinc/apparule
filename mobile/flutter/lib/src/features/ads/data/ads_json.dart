@@ -91,7 +91,14 @@ Receipt receiptFromJson(Map<String, dynamic> json) => Receipt(
   vat: vatFromJson(json['vat']),
   provider: json['provider'] as String?,
   pdfUrl: json['pdf_url'] as String?,
+  creditMinor: (json['credit_minor'] as num?)?.toInt() ?? 0,
 );
+
+AdCredit creditFromJson(Map<String, dynamic> json) => AdCredit(<String, int>{
+  for (final b in (json['balances'] as List<dynamic>? ?? <dynamic>[]))
+    (b as Map<String, dynamic>)['currency'] as String:
+        (b['balance_minor'] as num).toInt(),
+});
 
 AdCost costFromJson(Map<String, dynamic> checkout, int budgetFallback) {
   final vat = vatFromJson(checkout['vat']);
@@ -101,6 +108,7 @@ AdCost costFromJson(Map<String, dynamic> checkout, int budgetFallback) {
     vat: vat,
     totalMinor: total,
     currency: checkout['currency'] as String,
+    creditMinor: (checkout['credit_minor'] as num?)?.toInt() ?? 0,
   );
 }
 

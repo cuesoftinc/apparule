@@ -10,8 +10,11 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart'
+    show iapActiveProvider;
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
+import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -127,6 +130,54 @@ class CampaignHeaderRow extends ConsumerWidget {
   );
 }
 
+/// Says what the account's promotion credit does for a payment of
+/// [budgetMinor] in [currency]: pays all or part of it, or, on iOS where a
+/// tier cannot be split, waits for a campaign it covers. Nothing without
+/// credit.
+class AdCreditNote extends ConsumerWidget {
+  const AdCreditNote({
+    required this.currency,
+    required this.budgetMinor,
+    this.vatRateBps = 0,
+    super.key,
+  });
+
+  final String currency;
+  final int budgetMinor;
+  final int vatRateBps;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final available = ref.watch(adsCreditProvider).value?.of(currency) ?? 0;
+    if (available <= 0 || budgetMinor <= 0) return const SizedBox.shrink();
+    final split = creditSplitFor(
+      ref,
+      currency: currency,
+      budgetMinor: budgetMinor,
+      vatRateBps: vatRateBps,
+      apple: ref.watch(iapActiveProvider),
+    );
+    final l10n = context.l10n;
+    final text = split.covers
+        ? l10n.adsCreditPaysAll
+        : split.used
+        ? l10n.adsCreditPays(
+            formatMoney(split.credit, currency: currency),
+            formatMoney(split.cash + split.vatMinor, currency: currency),
+          )
+        : l10n.adsCreditHeld(formatMoney(available, currency: currency));
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Text(
+        text,
+        style: context.appType.caption.copyWith(
+          color: context.appColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
 /// A label and a value on one line, under a hairline: the Review and Pay
 /// summary rows.
 class AdSummaryRow extends StatelessWidget {
@@ -195,6 +246,7 @@ class EstimatePanel extends StatelessWidget {
     required this.estimate,
     this.loading = false,
     this.price,
+    this.credit,
     super.key,
   });
 
@@ -202,6 +254,10 @@ class EstimatePanel extends StatelessWidget {
   final int budgetMinor;
   final Estimate? estimate;
   final bool loading;
+
+  /// How promotion credit shares the payment; its cash and the VAT on that
+  /// cash are the total when it pays any of it.
+  final CreditSplit? credit;
 
   /// Set when the App Store takes the payment (iOS): the price it shows is
   /// the total, and no VAT line appears because Apple collects the tax.
@@ -228,8 +284,13 @@ class EstimatePanel extends StatelessWidget {
         ? l10n.adsReachUnder(count(under))
         : count(e.reachHigh);
     final impressions = loading || e == null ? '–' : count(e.impressionsHigh);
-    final total =
-        price ?? formatMoneyOf(budgetMinor + vat.amountMinor, currency);
+    final split = credit;
+    final total = split != null && split.used
+        ? formatMoneyOf(
+            split.cash + (price != null ? 0 : split.vatMinor),
+            currency,
+          )
+        : price ?? formatMoneyOf(budgetMinor + vat.amountMinor, currency);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[

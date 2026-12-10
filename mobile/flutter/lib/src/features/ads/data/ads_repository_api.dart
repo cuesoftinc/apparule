@@ -248,6 +248,12 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
+  Future<AdCredit> credit() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('$_ads/credit');
+    return creditFromJson(response.data!);
+  });
+
+  @override
   Future<IapCatalog> iapProducts() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>('$_ads/iap/products');
     final json = response.data!;

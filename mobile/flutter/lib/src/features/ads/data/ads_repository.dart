@@ -67,6 +67,9 @@ abstract class AdsRepository {
   /// VAT (C67).
   Future<AdCheckout> pay(String id);
 
+  /// The promotion credit the account can spend, per currency.
+  Future<AdCredit> credit();
+
   /// The App Store consumables an iOS build buys a budget with.
   Future<IapCatalog> iapProducts();
 

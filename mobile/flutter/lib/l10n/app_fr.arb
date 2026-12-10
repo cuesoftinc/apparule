@@ -3130,5 +3130,13 @@
   "adsIapUnavailable": "L’App Store n’est pas disponible pour le moment. Réessayez dans un instant.",
   "adsPaidVia": "Payé avec",
   "adsPaidWithAppStore": "App Store",
-  "adsIapNotATier": "Ce budget ne peut pas être acheté avec l’App Store. Choisissez l’un des montants proposés."
+  "adsIapNotATier": "Ce budget ne peut pas être acheté avec l’App Store. Choisissez l’un des montants proposés.",
+  "adsPromotionCredit": "Crédit de promotion",
+  "adsCreditPays": "Le crédit de promotion couvre {credit}. Vous payez {cash}.",
+  "adsCreditPaysAll": "Le crédit de promotion couvre tout.",
+  "adsCreditHeld": "Vous avez {amount} de crédit de promotion. Il règle une campagne en entier lorsqu’il la couvre.",
+  "adsPayWithCredit": "Payer avec le crédit",
+  "adsPaidWithCredit": "Crédit de promotion",
+  "adsEndCredit": "Les {amount} non dépensés reviennent en crédit de promotion pour votre prochaine campagne.",
+  "adsBoostWithCredit": "Booster avec le crédit"
 }

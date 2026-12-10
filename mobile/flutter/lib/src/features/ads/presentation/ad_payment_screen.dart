@@ -100,7 +100,21 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final apple = ref.watch(iapActiveProvider);
+    final iap = ref.watch(iapActiveProvider);
+    final campaign = ref.watch(adsCampaignProvider(widget.id)).value;
+    // Promotion credit pays first, wherever it was earned (R112).
+    final split = campaign == null
+        ? null
+        : creditSplitFor(
+            ref,
+            currency: campaign.currency,
+            budgetMinor: campaign.budgetMinor,
+            vatRateBps: campaign.vat.rateBps,
+            apple: iap,
+          );
+    // A tier bought whole is the only App Store payment; credit that pays
+    // any of it takes the payment off the store.
+    final apple = iap && !(split?.used ?? false);
     final price = apple
         ? ref
               .watch(iapOffersProvider)
@@ -116,7 +130,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     // The App Store takes the payment on iOS and collects any tax itself: no
     // VAT line, and the amount is the price the store shows.
     final vat = apple ? AdVat.none : (c?.vat ?? AdVat.none);
-    final total = c == null ? 0 : c.budgetMinor + vat.amountMinor;
+    final total = c == null
+        ? 0
+        : split != null && split.used
+        ? split.cash + (iap ? 0 : split.vatMinor)
+        : c.budgetMinor + vat.amountMinor;
     final amount =
         price ?? (c == null ? '' : formatMoney(total, currency: c.currency));
     return YouMediaScaffold(
@@ -181,17 +199,23 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                         children: <Widget>[
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _summary(context, c, apple, amount),
+                            children: _summary(context, c, apple, amount, split),
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _payment(context, c, amount, apple),
+                            children: _payment(
+                              context,
+                              c,
+                              amount,
+                              apple,
+                              split,
+                            ),
                           ),
                         ],
                       )
                     else ...<Widget>[
-                      ..._summary(context, c, apple, amount),
-                      ..._payment(context, c, amount, apple),
+                      ..._summary(context, c, apple, amount, split),
+                      ..._payment(context, c, amount, apple, split),
                     ],
                     const AppScreenTail(),
                   ],
@@ -206,12 +230,23 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     Campaign c,
     bool apple,
     String appleTotal,
+    CreditSplit? split,
   ) {
     final colors = context.appColors;
     final type = context.appType;
-    final vat = c.vat;
+    final used = split != null && split.used;
+    final iap = ref.read(iapActiveProvider);
+    final vat = used
+        ? AdVat(
+            rateBps: c.vat.rateBps,
+            amountMinor: iap ? 0 : split.vatMinor,
+            reason: c.vat.reason,
+          )
+        : c.vat;
     final amount = apple
         ? appleTotal
+        : used
+        ? formatMoney(split.cash + vat.amountMinor, currency: c.currency)
         : formatMoney(c.budgetMinor + vat.amountMinor, currency: c.currency);
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s8),
@@ -222,12 +257,17 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           currency: c.currency,
         ),
       ),
-      if (!apple)
+      if (used)
+        AdSummaryRow(
+          label: context.l10n.adsPromotionCredit,
+          value: '−${formatMoney(split.credit, currency: c.currency)}',
+        ),
+      if (!apple && !(used && iap))
         AdSummaryRow(
           label: vatLabel(context.l10n, vat),
           value: formatMoney(vat.amountMinor, currency: c.currency),
         ),
-      if (!apple && vatReasonLine(vat) != null)
+      if (!apple && !(used && iap) && vatReasonLine(vat) != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpaceTokens.s16,
@@ -253,9 +293,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     Campaign c,
     String amount,
     bool apple,
+    CreditSplit? split,
   ) {
     final colors = context.appColors;
     final type = context.appType;
+    final covers = split?.covers ?? false;
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s16),
       Padding(
@@ -270,7 +312,10 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             actionLabel: switch (_state) {
               CheckoutState.paid => context.l10n.copy039,
               CheckoutState.error => context.l10n.adsTryAgain,
-              _ => context.l10n.adsPayAmount(amount),
+              _ =>
+                covers
+                    ? context.l10n.adsPayWithCredit
+                    : context.l10n.adsPayAmount(amount),
             },
             message: _message,
             onAction: _state == CheckoutState.paying
@@ -289,7 +334,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           0,
         ),
         child: Text(
-          apple ? context.l10n.adsIapNote : context.l10n.adsCardDetailsNote,
+          covers
+              ? context.l10n.adsCreditPaysAll
+              : apple
+              ? context.l10n.adsIapNote
+              : context.l10n.adsCardDetailsNote,
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),

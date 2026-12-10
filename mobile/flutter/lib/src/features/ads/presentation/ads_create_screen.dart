@@ -1205,6 +1205,18 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         estimate: below ? null : _estimate,
         loading: _estimating && !below,
         price: price,
+        credit: creditSplitFor(
+          ref,
+          currency: _currency,
+          budgetMinor: below ? 0 : (minor ?? 0),
+          vatRateBps: _estimate?.vat.rateBps ?? 0,
+          apple: ref.watch(iapActiveProvider),
+        ),
+      ),
+      AdCreditNote(
+        currency: _currency,
+        budgetMinor: below ? 0 : (minor ?? 0),
+        vatRateBps: _estimate?.vat.rateBps ?? 0,
       ),
     ];
   }
@@ -1215,8 +1227,23 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minor = _budgetMinor ?? 0;
     final apple = ref.watch(iapActiveProvider);
     // The App Store collects any tax on iOS: no VAT line, and its own price.
-    final vat = apple ? AdVat.none : (_estimate?.vat ?? AdVat.none);
-    final applePrice = apple
+    final split = creditSplitFor(
+      ref,
+      currency: _currency,
+      budgetMinor: minor,
+      vatRateBps: _estimate?.vat.rateBps ?? 0,
+      apple: apple,
+    );
+    final vat = apple
+        ? AdVat.none
+        : split.used
+        ? AdVat(
+            rateBps: _estimate?.vat.rateBps ?? 0,
+            amountMinor: split.vatMinor,
+            reason: _estimate?.vat.reason ?? '',
+          )
+        : (_estimate?.vat ?? AdVat.none);
+    final applePrice = apple && !split.used
         ? _iapOffers.where((o) => o.budgetMinor == minor).firstOrNull?.price
         : null;
     final headline = _headline.text.trim();
@@ -1295,12 +1322,22 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           label: vatLabel(context.l10n, vat),
           value: formatMoney(vat.amountMinor, currency: _currency),
         ),
+      if (split.used)
+        AdSummaryRow(
+          label: context.l10n.adsPromotionCredit,
+          value: '−${formatMoney(split.credit, currency: _currency)}',
+        ),
       AdSummaryRow(
         label: context.l10n.ticketTotal,
         emphasis: true,
         value:
             applePrice ??
-            formatMoney(minor + vat.amountMinor, currency: _currency),
+            formatMoney(
+              split.used
+                  ? split.cash + vat.amountMinor
+                  : minor + vat.amountMinor,
+              currency: _currency,
+            ),
       ),
       if (vatReasonLine(vat) != null)
         Padding(
