@@ -22,7 +22,7 @@ for s in "${services[@]}"; do
   file="api/$s/Dockerfile"
   [ -f "$file" ] || { fail "$file" "missing"; continue; }
   ok
-  grep -Eq '^COPY --from=gcr\.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init' "$file" || fail "$file" "does not copy serverless-init to /app/datadog-init"
+  grep -Eq '^COPY --from=gcr\.io/datadoghq/serverless-init:1(-alpine)? /datadog-init /app/datadog-init' "$file" || fail "$file" "does not copy serverless-init to /app/datadog-init"
   ok
   grep -Eq '^ENTRYPOINT \["/app/datadog-init"\]' "$file" || fail "$file" "ENTRYPOINT is not /app/datadog-init, so logs and traces have no agent"
 done
