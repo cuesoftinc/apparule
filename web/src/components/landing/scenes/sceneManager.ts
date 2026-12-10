@@ -34,7 +34,7 @@ export interface Surface {
 }
 
 export const SCENE_ASSETS = {
-  model: "/landing/models/amara.glb",
+  model: "/landing/models/chosen.glb",
   hdri: "/landing/models/studio.hdr",
   fabric: "/landing/models/ankara-print.webp",
   photoFront: "/landing/models/photo-front.jpg",

@@ -110,12 +110,18 @@ def test_proxy_fit_applies_weights_and_scaled_offsets(tmp_path: Path) -> None:
 
 
 def test_presets_are_valid_and_distinct() -> None:
-    assert set(PRESETS) == {"amara", "chidi", "mei", "tom"}
+    assert set(PRESETS) == {"amara", "chidi", "mei", "tom", "chosen"}
     for preset in PRESETS.values():
         preset.validate()
     tones = {p.skin_tone for p in PRESETS.values()}
     assert len(tones) >= 3
     assert len({p.gender for p in PRESETS.values()}) == 2
+
+
+def test_the_chosen_model_is_the_live_tile_woman_not_the_afro_body() -> None:
+    chosen = PRESETS["chosen"]
+    assert (chosen.hair, chosen.hair_colour, chosen.skin_tone) == ("low_cut", "black", "deep")
+    assert chosen.face == PRESETS["amara"].face
 
 
 @pytest.mark.parametrize(

@@ -323,6 +323,10 @@ def build_glb(
 
         prims = [shell_primitive(shells, mat), shell_primitive(lining, lining_mat)]
         children.append(gltf.add_node("hair", mesh=gltf.add_mesh("hair", prims)))
+    elif hair_npz:
+        from .vellus import build_vellus
+
+        np.savez_compressed(hair_npz, **build_vellus(geom, params))
 
     # --- measurements and rings ---
     measurements = {"height_cm": round(geom.height_cm, 1), **{f"{k}_cm": round(r.circumference_cm, 1) for k, r in ring_map.items()}}

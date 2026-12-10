@@ -15,7 +15,7 @@ import { uuid } from "@/lib/uuid";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
 
-export const MOCK_GLB = "/dev-assets/amara-garment.glb";
+export const MOCK_GLB = "/dev-assets/chosen-garment.glb";
 /** A labelled stand-in for the diffusion picture: public/dev-assets. */
 export const MOCK_RENDER = "/dev-assets/try-on-render-standin.svg";
 const BASE_COLOUR = "#C9A14A";
