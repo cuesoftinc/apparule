@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -32,7 +33,7 @@ class AppSwitch extends StatelessWidget {
     final motion = theme.extension<AppMotion>()!;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final duration = reduceMotion ? Duration.zero : motion.fast;
-    const radius = BorderRadius.all(Radius.circular(14));
+    const radius = BorderRadius.all(Radius.circular(AppRadiusTokens.full));
 
     return AppPressable(
       onPressed: onChanged == null ? null : () => onChanged!(!value),

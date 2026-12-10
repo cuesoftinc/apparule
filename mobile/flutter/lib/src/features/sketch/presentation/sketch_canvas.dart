@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -25,7 +26,7 @@ class SketchStroke {
 /// widget and the PNG both read it.
 class SketchController extends ChangeNotifier {
   SketchController({
-    this.colour = const Color(0xFF1E2433),
+    this.colour = AppFixedColors.darkInk,
     this.width = 4,
   });
 
@@ -84,7 +85,7 @@ class SketchController extends ChangeNotifier {
   Future<Uint8List> toPng(Size size, {double pixelRatio = 2}) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
-    SketchPainter(this, paper: const Color(0xFFFFFFFF)).paint(canvas, size);
+    SketchPainter(this, paper: AppFixedColors.paper).paint(canvas, size);
     final picture = recorder.endRecording();
     final image = await picture.toImage(
       (size.width * pixelRatio).round(),
@@ -180,7 +181,7 @@ class SketchCanvas extends StatelessWidget {
               child: CustomPaint(
                 painter: SketchPainter(
                   controller,
-                  paper: const Color(0xFFFFFFFF),
+                  paper: AppFixedColors.paper,
                 ),
                 child: const SizedBox.expand(),
               ),

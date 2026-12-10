@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -125,15 +126,11 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
   }) => LayoutBuilder(
     builder: (context, constraints) {
       final listWidth = (constraints.maxWidth * 0.42).clamp(300.0, 420.0);
-      final colors = context.appColors;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SizedBox(width: listWidth, child: list),
-          ColoredBox(
-            color: colors.lineHairline,
-            child: const SizedBox(width: 1),
-          ),
+          const AppDivider(vertical: true),
           Expanded(child: detail),
         ],
       );

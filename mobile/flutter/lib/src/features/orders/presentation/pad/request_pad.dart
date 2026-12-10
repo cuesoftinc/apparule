@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -184,7 +185,7 @@ class PadSnapshotStep extends StatelessWidget {
           ColoredBox(
             color: session.id == selectedId
                 ? colors.accentTint.withValues(alpha: 0.5)
-                : const Color(0x00000000),
+                : AppFixedColors.clear,
             child: AppChoiceRow(
               title: formatMonthDayYear(session.createdAt),
               detail: detailOf(session),

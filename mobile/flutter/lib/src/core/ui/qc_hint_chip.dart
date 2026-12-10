@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -137,7 +138,7 @@ class QCHintChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(radii.pill),
           boxShadow: const <BoxShadow>[
             BoxShadow(
-              color: Color(0x40000000),
+              color: AppFixedColors.shadowChip,
               offset: Offset(0, 4),
               blurRadius: 6,
             ),

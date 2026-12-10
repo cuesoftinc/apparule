@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/stories/presentation/story_player.dart';
@@ -64,7 +65,7 @@ class OwnStoryScreen extends ConsumerWidget {
     };
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(child: view),
     );
   }

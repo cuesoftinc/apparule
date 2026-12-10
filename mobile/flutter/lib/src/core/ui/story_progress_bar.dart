@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +37,7 @@ class StoryProgressBar extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: colors.overlayMediaTrack,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                   ),
                   child: FractionallySizedBox(
                     alignment: AlignmentDirectional.centerStart,

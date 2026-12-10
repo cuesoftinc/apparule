@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -529,10 +530,7 @@ class _PostPortrait extends StatelessWidget {
                     0,
                   ),
                   sliver: SliverToBoxAdapter(
-                    child: ColoredBox(
-                      color: colors.lineHairline,
-                      child: const SizedBox(height: 1),
-                    ),
+                    child: const AppDivider(),
                   ),
                 ),
                 SliverToBoxAdapter(child: commentsTitle),

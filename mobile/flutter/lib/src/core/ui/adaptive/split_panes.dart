@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -62,11 +63,7 @@ class SplitPanes extends StatelessWidget {
                     child: ScaffoldMessenger(child: primary),
                   ),
                 ),
-                if (divider)
-                  ColoredBox(
-                    color: colors.lineHairline,
-                    child: const SizedBox(width: 1, height: double.infinity),
-                  ),
+                if (divider) const AppDivider(vertical: true),
                 Expanded(
                   child: MediaQuery(
                     data: inner.copyWith(

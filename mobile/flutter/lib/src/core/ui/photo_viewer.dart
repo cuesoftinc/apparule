@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -53,7 +54,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: Stack(
         children: <Widget>[
           PageView.builder(
@@ -84,7 +85,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   if (widget.photos.length > 1)
                     Text(
                       l10n.chatPhotoIndex(_index + 1, widget.photos.length),
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: AppFixedColors.mediaWhite),
                     ),
                   const Spacer(),
                   const SizedBox(width: 44),

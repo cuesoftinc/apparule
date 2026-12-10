@@ -165,8 +165,6 @@ void main() {
       expect(find.byType(Body3D), findsOneWidget);
       expect(find.byKey(const Key('surface')), findsOneWidget);
       // the body fills the room between the header and the peeking sheet.
-      final screen =
-          tester.view.physicalSize.height / tester.view.devicePixelRatio;
       expect(
         tester.getSize(find.byType(BodyViewer3D)).height,
         greaterThan(300),

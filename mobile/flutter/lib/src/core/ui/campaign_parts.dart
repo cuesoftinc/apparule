@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -62,7 +63,7 @@ class SpendBar extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: colors.lineHairline,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(AppRadiusTokens.full),
             ),
             child: FractionallySizedBox(
               alignment: AlignmentDirectional.centerStart,
@@ -270,7 +271,7 @@ class EstimateCard extends StatelessWidget {
               width: 160,
               decoration: BoxDecoration(
                 color: colors.lineHairline,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadiusTokens.sm),
               ),
             ),
             const SizedBox(height: AppSpaceTokens.s8),
@@ -279,7 +280,7 @@ class EstimateCard extends StatelessWidget {
               width: 220,
               decoration: BoxDecoration(
                 color: colors.lineHairline,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppRadiusTokens.full),
               ),
             ),
           ] else if (below)

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'dart:async';
 
@@ -94,7 +95,7 @@ class _KitReader extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadiusTokens.sm),
                     child: image.url == null
-                        ? const ColoredBox(color: Color(0x14000000))
+                        ? const ColoredBox(color: AppFixedColors.imageWash)
                         : Image.network(
                             image.url!,
                             fit: BoxFit.cover,

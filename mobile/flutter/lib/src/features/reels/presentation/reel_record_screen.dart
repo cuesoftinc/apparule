@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -228,7 +229,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     final status = ref.watch(designerStatusProvider);
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.black,
+      backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
         child: Builder(
           builder: (context) {

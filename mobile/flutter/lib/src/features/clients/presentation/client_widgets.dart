@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -97,7 +98,9 @@ class ClientRow extends StatelessWidget {
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.accentTint,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(
+                            AppRadiusTokens.full,
+                          ),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

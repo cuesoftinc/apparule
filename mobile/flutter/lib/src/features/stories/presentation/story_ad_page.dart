@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
@@ -120,13 +121,14 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
           image: seedMediaImage(url),
           fit: BoxFit.cover,
           excludeFromSemantics: true,
-          loadingBuilder: (context, child, event) =>
-              event == null ? child : const ColoredBox(color: Colors.black),
+          loadingBuilder: (context, child, event) => event == null
+              ? child
+              : const ColoredBox(color: AppFixedColors.mediaBlack),
           errorBuilder: (context, error, stack) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) setState(() => _failed = true);
             });
-            return const ColoredBox(color: Colors.black);
+            return const ColoredBox(color: AppFixedColors.mediaBlack);
           },
         ),
         advertiser: ad.advertiser,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
@@ -249,7 +250,7 @@ class _ShimmerState extends State<_Shimmer>
                   end: Alignment(AppSpaceTokens.s2 * _controller.value, 0),
                   colors: <Color>[
                     base,
-                    Color.alphaBlend(const Color(0x14FFFFFF), base),
+                    Color.alphaBlend(AppFixedColors.skeletonSheen, base),
                     base,
                   ],
                 ),

@@ -151,7 +151,7 @@ class ReviewsEntry extends ConsumerWidget {
           onPressed: () => unawaited(
             showReviewsSheet(context, scope: scope, designerName: designerName),
           ),
-          radius: BorderRadius.circular(22),
+          radius: BorderRadius.circular(AppRadiusTokens.full),
           semanticLabel: l10n.reviewsTitle,
           builder: (context, state) => Padding(
             padding: const EdgeInsets.symmetric(

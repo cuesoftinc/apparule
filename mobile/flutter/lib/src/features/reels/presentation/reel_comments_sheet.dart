@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
@@ -536,7 +537,7 @@ class _Composer extends StatelessWidget {
                 ),
                 alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(AppRadiusTokens.full),
                   border: Border.all(color: colors.glassRim),
                 ),
                 child: TextField(

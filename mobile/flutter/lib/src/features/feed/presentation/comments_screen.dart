@@ -182,7 +182,9 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
                                       alignment: Alignment.topCenter,
                                       child: Padding(
                                         padding: EdgeInsets.only(
-                                          top: ios ? 13 : 22,
+                                          top: ios
+                                              ? AppSpaceTokens.s12
+                                              : AppSpaceTokens.s24,
                                         ),
                                         child: Container(
                                           width: ios ? 36 : 32,

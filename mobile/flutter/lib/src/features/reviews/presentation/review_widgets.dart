@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/progress.dart';
@@ -69,7 +70,7 @@ class StarPicker extends StatelessWidget {
             for (var n = 1; n <= 5; n++)
               AppTapArea(
                 onPressed: () => onChanged(n),
-                radius: BorderRadius.circular(22),
+                radius: BorderRadius.circular(AppRadiusTokens.full),
                 semanticLabel: l10n.reviewStarsLabel(n),
                 selected: value == n,
                 builder: (context, state) => SizedBox(
@@ -122,7 +123,7 @@ class ReviewCard extends StatelessWidget {
     Widget action(IconData icon, String label, VoidCallback onTap) =>
         AppTapArea(
           onPressed: onTap,
-          radius: BorderRadius.circular(18),
+          radius: BorderRadius.circular(AppRadiusTokens.lg),
           semanticLabel: label,
           builder: (context, state) => Padding(
             padding: const EdgeInsets.symmetric(

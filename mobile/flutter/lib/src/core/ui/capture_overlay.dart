@@ -105,7 +105,7 @@ class CaptureOverlay extends StatelessWidget {
               padding: EdgeInsets.only(
                 left: AppSpaceTokens.s16,
                 right: AppSpaceTokens.s16,
-                top: card ? 7 : 0,
+                top: card ? AppSpaceTokens.s8 : 0,
               ),
               child: AppBadge(
                 label: pose == CapturePose.side

@@ -183,7 +183,9 @@ class StoryViewersSheet extends ConsumerWidget {
                   child: Align(
                     alignment: ios ? Alignment.center : Alignment.topCenter,
                     child: Padding(
-                      padding: EdgeInsets.only(top: ios ? 0 : 22),
+                      padding: EdgeInsets.only(
+                        top: ios ? 0 : AppSpaceTokens.s24,
+                      ),
                       child: Container(
                         width: ios ? 36 : AppSpaceTokens.s32,
                         height: ios ? 5 : AppSpaceTokens.s4,
@@ -374,7 +376,7 @@ class _ViewersCardState extends State<_ViewersCard> {
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpaceTokens.s16,
-                          3,
+                          AppSpaceTokens.s4,
                           AppSpaceTokens.s16,
                           0,
                         ),

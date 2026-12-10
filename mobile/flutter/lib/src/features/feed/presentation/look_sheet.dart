@@ -115,7 +115,7 @@ class _LookSheetState extends ConsumerState<LookSheet> {
       compactHead: true,
       bodyPadding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s16,
-        5,
+        AppSpaceTokens.s6,
         AppSpaceTokens.s16,
         0,
       ),

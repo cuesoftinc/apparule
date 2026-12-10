@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async' show unawaited;
 
@@ -71,7 +72,7 @@ class LiveCommentRow extends StatelessWidget {
                         child: Text(
                           hostLabel,
                           style: type.caption.copyWith(
-                            color: const Color(0xFF1E2433),
+                            color: AppFixedColors.darkInk,
                           ),
                         ),
                       ),

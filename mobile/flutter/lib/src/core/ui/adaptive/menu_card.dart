@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -12,7 +13,7 @@ Future<T?> showMenuCard<T>(
   double width = 320,
 }) => Sheet.showCard<T>(
   context,
-  barrierColor: const Color(0x00000000),
+  barrierColor: AppFixedColors.clear,
   (context) => MenuCard(width: width, child: child),
 );
 

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -28,7 +29,7 @@ class SheetStepper {
 
 /// The Figma `overlay/modal-dim` scrim: black at 36%, behind every sheet and
 /// modal layer.
-const Color kModalDim = Color(0x5C000000);
+const Color kModalDim = AppFixedColors.modalDim;
 
 /// The Figma `size` axis: `default` (480px secondary-flow panel) / `wide`
 /// (the 896px two-column post-detail panel). On phone widths both fill the
@@ -249,7 +250,7 @@ class Sheet extends StatelessWidget {
                 // Android a 32 x 4 drag handle with more room above.
                 Padding(
                   padding: EdgeInsets.only(
-                    top: ios ? 11.5 : AppSpaceTokens.s16,
+                    top: ios ? AppSpaceTokens.s12 : AppSpaceTokens.s16,
                   ),
                   child: Container(
                     width: ios ? 36 : 32,
@@ -573,7 +574,7 @@ class _Popover extends StatelessWidget {
         borderRadius: radius,
         boxShadow: const <BoxShadow>[
           BoxShadow(
-            color: Color(0x1F000000),
+            color: AppFixedColors.shadowSheet,
             blurRadius: 24,
             offset: Offset(0, 8),
           ),

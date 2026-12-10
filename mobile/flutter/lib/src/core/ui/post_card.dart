@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -206,9 +207,12 @@ class _PostCardState extends State<PostCard> {
                         child: Icon(
                           Icons.favorite,
                           size: 96,
-                          color: Color(0xFFFFFFFF),
+                          color: AppFixedColors.mediaWhite,
                           shadows: <Shadow>[
-                            Shadow(blurRadius: 12, color: Color(0x66000000)),
+                            Shadow(
+                              blurRadius: 12,
+                              color: AppFixedColors.shadowGlyph,
+                            ),
                           ],
                         ),
                       ),

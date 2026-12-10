@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
@@ -59,7 +60,7 @@ class ProcessingConstellation extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                const ColoredBox(color: Color(0xFF000000)),
+                const ColoredBox(color: AppFixedColors.mediaBlack),
                 if (image != null)
                   // Paint-level opacity (not an Opacity layer) so the dim
                   // survives alchemist's blocked-text golden pass.
