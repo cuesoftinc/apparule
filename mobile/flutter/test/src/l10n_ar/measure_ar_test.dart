@@ -165,7 +165,7 @@ void main() {
 
     testWidgets('body viewer controls', (tester) async {
       await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: _surface),
+        const BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: _surface),
         locale: _ar,
       );
       expect(find.text('3D Preview'), findsNothing);

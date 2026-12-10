@@ -178,7 +178,8 @@ List<Finding> scanButtons(String file, String raw) {
           'B1-many-filled',
           file,
           line,
-          '$filled filled buttons in one group (${calls.map((c) => c.kind).join(', ')})',
+          '$filled filled buttons in one group '
+              '(${calls.map((c) => c.kind).join(', ')})',
         ),
       );
     }
@@ -277,7 +278,7 @@ List<Finding> scanOversized(String file, String raw) {
       );
     }
   }
-  for (final m in RegExp(r'minimumSize:|fixedSize:').allMatches(s)) {
+  for (final m in RegExp('minimumSize:|fixedSize:').allMatches(s)) {
     out.add(
       Finding(
         'B7-oversized-button',
@@ -303,7 +304,7 @@ List<Finding> scanFields(String file, String raw) {
     add(
       'F1-raw-field',
       RegExp(
-        r'(?<![A-Za-z_.])(TextField|TextFormField|CupertinoTextField|'
+        '(?<![A-Za-z_.])(TextField|TextFormField|CupertinoTextField|'
         r'DropdownButton|DropdownButtonFormField|DropdownMenu)(<[\w?]+>)?\(',
       ),
       'raw text field or dropdown, use AppTextField / AppSelectField',
@@ -311,7 +312,7 @@ List<Finding> scanFields(String file, String raw) {
   }
   add(
     'F2-underline-field',
-    RegExp(r'UnderlineSelect|UnderlineInputBorder'),
+    RegExp('UnderlineSelect|UnderlineInputBorder'),
     'underline field, use the boxed AppSelectField / AppTextField',
   );
   return out;
@@ -322,15 +323,15 @@ List<Finding> scanRawControls(String file, String raw) {
   final s = stripNoise(raw);
   final out = <Finding>[];
   final re = RegExp(
-    r'(?<![A-Za-z_.])(ElevatedButton|TextButton|OutlinedButton|FilledButton|'
-    r'IconButton|Switch|SwitchListTile|Checkbox|Radio|Slider|AlertDialog|'
-    r'SnackBar|Card|ListTile|Chip|ChoiceChip|FilterChip|ActionChip|'
-    r'CircleAvatar|BottomNavigationBar|NavigationBar|TabBar|AppBar|'
-    r'CupertinoButton|CupertinoSwitch|CupertinoAlertDialog|'
-    r'CupertinoActionSheet|CupertinoNavigationBar|CupertinoTabBar|'
-    r'CircularProgressIndicator|LinearProgressIndicator|'
-    r'CupertinoActivityIndicator|Divider|PopupMenuButton|'
-    r'showDialog|showModalBottomSheet|showCupertinoDialog|'
+    '(?<![A-Za-z_.])(ElevatedButton|TextButton|OutlinedButton|FilledButton|'
+    'IconButton|Switch|SwitchListTile|Checkbox|Radio|Slider|AlertDialog|'
+    'SnackBar|Card|ListTile|Chip|ChoiceChip|FilterChip|ActionChip|'
+    'CircleAvatar|BottomNavigationBar|NavigationBar|TabBar|AppBar|'
+    'CupertinoButton|CupertinoSwitch|CupertinoAlertDialog|'
+    'CupertinoActionSheet|CupertinoNavigationBar|CupertinoTabBar|'
+    'CircularProgressIndicator|LinearProgressIndicator|'
+    'CupertinoActivityIndicator|Divider|PopupMenuButton|'
+    'showDialog|showModalBottomSheet|showCupertinoDialog|'
     r'showCupertinoModalPopup)(<[\w?]+>)?\(',
   );
   for (final m in re.allMatches(s)) {
@@ -382,7 +383,7 @@ List<Finding> scanTokens(String file, String raw, [List<Edit>? edits]) {
   // Spacing: numeric literals in EdgeInsets / SizedBox / gap / spacing.
   final spaceRe = RegExp(
     r'(EdgeInsets(?:Directional)?\.(?:all|symmetric|only|fromLTRB|directional)'
-    r'|SizedBox|spacing:|runSpacing:)',
+    '|SizedBox|spacing:|runSpacing:)',
   );
   for (final m in spaceRe.allMatches(s)) {
     final start = m.end;
@@ -412,13 +413,15 @@ List<Finding> scanTokens(String file, String raw, [List<Edit>? edits]) {
           Edit(start + n.start, start + n.end, _spaceName(v)),
         );
       }
+      final scaleNote = spaceScale.contains(v)
+          ? ' (on scale, use AppSpaceTokens)'
+          : ' (off scale)';
       out.add(
         Finding(
           'T2-spacing-literal',
           file,
           lineOf(s, m.start),
-          '${m.group(0)} ${v.toStringAsFixed(v % 1 == 0 ? 0 : 1)}'
-              '${spaceScale.contains(v) ? ' (on scale, use AppSpaceTokens)' : ' (off scale)'}',
+          '${m.group(0)} ${v.toStringAsFixed(v % 1 == 0 ? 0 : 1)}$scaleNote',
         ),
       );
     }
@@ -509,7 +512,7 @@ void main(List<String> args) {
       '//   T2 36, 44, 48, 56, 64, 72: control, touch-target and header-slot sizes.\n'
       '//   T2 34: the iOS home-indicator inset.\n'
       '//   T2 60 to 287: clearances over bars, rails and the camera shutter, and\n'
-      '//     fixed art boxes, each tied to a neighbouring part\'s height.\n'
+      "//     fixed art boxes, each tied to a neighbouring part's height.\n"
       '//   T2 15, 18, 19, 22, 35, 47, 58, 62: camera and side-rail glyph boxes.\n'
       '//   T3 6 to 32 left: the reel comments panel card (32) and the campaign\n'
       '//     skeleton block (8 after mapping).\n'
@@ -542,7 +545,7 @@ void main(List<String> args) {
         final line = "import 'package:apparule/src/core/theme/tokens/$path';";
         if (text.contains(name) && !text.contains(line)) {
           text = text.replaceFirst(
-            RegExp(r"^import ", multiLine: true),
+            RegExp('^import ', multiLine: true),
             '$line\nimport ',
           );
         }
@@ -565,7 +568,5 @@ void main(List<String> args) {
     stdout.writeln('${e.key}: ${e.value}');
   }
   stdout.writeln('---');
-  for (final f in findings) {
-    stdout.writeln(f);
-  }
+  findings.forEach(stdout.writeln);
 }

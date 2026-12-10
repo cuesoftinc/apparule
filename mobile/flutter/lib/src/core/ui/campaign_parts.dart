@@ -111,7 +111,8 @@ class DailyChart extends StatelessWidget {
   final int selected;
   final DailyChartKind kind;
 
-  /// The line of an empty chart; null reads "No data yet" in the app's language.
+  /// The line of an empty chart; null reads "No data yet" in the app's
+  /// language.
   final String? emptyLabel;
   final ValueChanged<int>? onSelect;
 

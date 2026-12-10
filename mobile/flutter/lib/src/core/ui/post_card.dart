@@ -1,8 +1,7 @@
-import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/user_text.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -10,6 +9,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:lucide_icons_flutter/lucide_icons.dart';

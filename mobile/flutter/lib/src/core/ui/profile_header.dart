@@ -1,11 +1,11 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Profile Header` Kind axis (528:4038).
@@ -194,7 +194,6 @@ class ProfileHeader extends StatelessWidget {
                       kind: designer && !following && !loading
                           ? ButtonKind.primary
                           : ButtonKind.secondary,
-                      size: ButtonSize.md,
                       expand: true,
                       platform: platform,
                     ),
@@ -207,7 +206,6 @@ class ProfileHeader extends StatelessWidget {
                   label: secondaryLabel,
                   onPressed: onSecondary,
                   kind: ButtonKind.secondary,
-                  size: ButtonSize.md,
                   expand: true,
                   platform: platform,
                 ),

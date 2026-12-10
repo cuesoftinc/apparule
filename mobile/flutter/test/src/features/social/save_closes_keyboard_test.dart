@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:flutter/widgets.dart';

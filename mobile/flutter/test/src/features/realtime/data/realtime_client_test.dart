@@ -3,8 +3,6 @@ import 'dart:convert';
 
 import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:dio/dio.dart';
-// flutter_test already depends on it; the tests drive the client's timers.
-// ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
