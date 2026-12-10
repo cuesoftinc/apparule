@@ -3,6 +3,7 @@
 // Go Live · Summary (LV5, pages.md D-4): who went live and for how long, the
 // viewer, comment and heart totals, the replay's progress, and Post as Reel
 // or Discard.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import { CircleAlert } from "lucide-react";
 import Image from "next/image";
@@ -89,7 +90,7 @@ function Loaded({
         </p>
       ) : null}
       {stream ? (
-        <div className="mt-[21px] flex items-center gap-3 px-1">
+        <div className="mt-5 flex items-center gap-3 px-1">
           <Avatar
             size={44}
             name={stream.host.display_name}
@@ -178,7 +179,7 @@ function Loaded({
         <Link
           href={HOME}
           className={clsx(
-            "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+            "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
           )}
         >
           {t("Discard")}
@@ -203,12 +204,14 @@ export function LiveSummaryScreen({ id }: { id: string }) {
         <>
           <SummarySkeleton />
           <div className="mt-10 flex flex-col gap-3">
-            <Button kind="tonal" disabled>
-              {t("Post as Reel")}
-            </Button>
-            <Button kind="tonal" disabled>
-              {t("Discard")}
-            </Button>
+            <ButtonGroup fill>
+              <Button kind="secondary" disabled>
+                {t("Post as Reel")}
+              </Button>
+              <Button kind="secondary" disabled>
+                {t("Discard")}
+              </Button>
+            </ButtonGroup>
           </div>
         </>
       ) : null}

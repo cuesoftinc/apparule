@@ -3,6 +3,8 @@
 // Go Live · Broadcast (LV4, pages.md D-4): the host's room: LIVE badge and
 // viewer count over the camera, the chat, and the control bar (flip, mute,
 // camera, End). Ending asks first, then opens the summary.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Mic, MicOff, Radio, RefreshCw, Video, VideoOff } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -15,7 +17,8 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { useHostRunway } from "@/controllers/use-live-scale";
-import { LiveBadge, LiveColumn, ViewerCount } from "./live-parts";
+import { LiveColumn, ViewerCount } from "./live-parts";
+import { LiveBadge } from "@/components/ui/StoryRing";
 import { RunwayControls, RunwayNote } from "./LiveScale";
 import {
   CameraVideo,
@@ -97,7 +100,7 @@ export function BroadcastScreen({ id }: { id: string }) {
               <div className="absolute inset-x-4 top-[88px] flex flex-col gap-3">
                 <RoomBanner>{t("Couldn’t reach your live")}</RoomBanner>
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   size="sm"
                   onClick={retry}
                   className="self-start"
@@ -139,7 +142,7 @@ export function BroadcastScreen({ id }: { id: string }) {
               {REACTIONS.map((r) => (
                 <li
                   key={r.kind}
-                  className="grid size-9 place-items-center text-[18px]"
+                  className="grid size-9 place-items-center text-body-lg"
                 >
                   <span aria-hidden>{r.glyph}</span>
                   <span className="sr-only">
@@ -167,17 +170,17 @@ export function BroadcastScreen({ id }: { id: string }) {
             <div
               role="toolbar"
               aria-label={t("Broadcast controls")}
-              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
+              className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-7"
             >
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Flip camera")}
                 onClick={camera.flip}
                 className={CONTROL}
               >
                 <RefreshCw size={22} aria-hidden />
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 aria-label={
                   camera.muted ? t("Unmute microphone") : t("Mute microphone")
@@ -191,8 +194,8 @@ export function BroadcastScreen({ id }: { id: string }) {
                 ) : (
                   <Mic size={22} aria-hidden />
                 )}
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 aria-label={
                   camera.cameraOff ? t("Turn camera on") : t("Turn camera off")
@@ -206,16 +209,16 @@ export function BroadcastScreen({ id }: { id: string }) {
                 ) : (
                   <Video size={22} aria-hidden />
                 )}
-              </button>
+              </Pressable>
               <RunwayControls runway={runway} />
               <span className="flex-1" />
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setConfirming(true)}
                 className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 {t("End")}
-              </button>
+              </Pressable>
             </div>
           </>
         )}
@@ -237,27 +240,29 @@ export function BroadcastScreen({ id }: { id: string }) {
           </p>
         ) : null}
         <div className="mt-4 flex flex-col gap-2">
-          <Button
-            kind="destructive"
-            loading={ending}
-            onClick={async () => {
-              setEnding(true);
-              setEndFailed(false);
-              try {
-                await end();
-                router.push(summary);
-              } catch {
-                setEndFailed(true);
-              } finally {
-                setEnding(false);
-              }
-            }}
-          >
-            {t("End Live")}
-          </Button>
-          <Button kind="tonal" onClick={() => setConfirming(false)}>
-            {t("Keep Going")}
-          </Button>
+          <ButtonGroup fill>
+            <Button
+              kind="destructive"
+              loading={ending}
+              onClick={async () => {
+                setEnding(true);
+                setEndFailed(false);
+                try {
+                  await end();
+                  router.push(summary);
+                } catch {
+                  setEndFailed(true);
+                } finally {
+                  setEnding(false);
+                }
+              }}
+            >
+              {t("End Live")}
+            </Button>
+            <Button kind="secondary" onClick={() => setConfirming(false)}>
+              {t("Keep Going")}
+            </Button>
+          </ButtonGroup>
         </div>
       </Sheet>
     </RoomDialog>

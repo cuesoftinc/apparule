@@ -3,6 +3,7 @@
 // The signed-in model's own portfolio editor (R24): headline, bio, height,
 // sizes, city, whether bookings are open, and the portfolio list with Add and
 // Remove. A model-role switch off sends the account to Settings to turn it on.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CalendarDays, Camera, Plus } from "lucide-react";
@@ -14,7 +15,7 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { useToasts } from "@/components/dashboard/toast-context";
-import { LineArea, LineInput } from "@/components/create/fields";
+import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { EventDateDialog } from "@/components/live/EventDateDialog";
 import { MediaDropzone } from "@/components/ui/MediaDropzone";
 import { Banner } from "@/components/ui/Banner";
@@ -226,7 +227,7 @@ function AddItemDialog({
               {t("Picture added:")} {picture.name}
             </p>
           ) : null}
-          <LineInput
+          <TextField
             label={t("Title")}
             value={title}
             maxLength={80}
@@ -236,14 +237,14 @@ function AddItemDialog({
             <span className="text-micro font-semibold text-text">
               {t("Date")}
             </span>
-            <button
+            <Pressable
               type="button"
               onClick={() => setPicking(true)}
               className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
             >
               <CalendarDays size={18} className="text-text-2" aria-hidden />
               {labelYmd(day)}
-            </button>
+            </Pressable>
           </div>
           <Button type="submit" loading={busy} disabled={title.trim() === ""}>
             {t("Add")}
@@ -347,20 +348,20 @@ export function ModelEditorScreen() {
             {editor.failure ? (
               <Banner tone="warn">{editor.failure.message}</Banner>
             ) : null}
-            <LineInput
+            <TextField
               label={t("Headline")}
               value={draft.headline}
               maxLength={80}
               error={field === "headline" ? editor.failure?.message : null}
               onChange={(event) => set({ headline: event.target.value })}
             />
-            <LineArea
+            <TextAreaField
               label={t("Bio")}
               value={draft.bio}
               maxLength={500}
               onChange={(event) => set({ bio: event.target.value })}
             />
-            <LineInput
+            <TextField
               label={t("Height")}
               suffix="cm"
               inputMode="numeric"
@@ -369,46 +370,46 @@ export function ModelEditorScreen() {
               onChange={(event) => set({ height: event.target.value })}
             />
             <div className="grid grid-cols-2 gap-4">
-              <LineInput
+              <TextField
                 label={t("Bust")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.bust}
                 onChange={(e) => set({ bust: e.target.value })}
               />
-              <LineInput
+              <TextField
                 label={t("Waist")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.waist}
                 onChange={(e) => set({ waist: e.target.value })}
               />
-              <LineInput
+              <TextField
                 label={t("Hip")}
                 suffix="cm"
                 inputMode="numeric"
                 value={draft.hip}
                 onChange={(e) => set({ hip: e.target.value })}
               />
-              <LineInput
+              <TextField
                 label={t("Shoe (EU)")}
                 inputMode="numeric"
                 value={draft.shoe}
                 onChange={(e) => set({ shoe: e.target.value })}
               />
-              <LineInput
+              <TextField
                 label={t("Dress")}
                 value={draft.dress}
                 maxLength={8}
                 onChange={(e) => set({ dress: e.target.value })}
               />
-              <LineInput
+              <TextField
                 label={t("City")}
                 value={draft.city}
                 onChange={(e) => set({ city: e.target.value })}
               />
             </div>
-            <LineInput
+            <TextField
               label={t("Rate Note")}
               value={draft.rate_note}
               maxLength={120}
@@ -447,7 +448,7 @@ export function ModelEditorScreen() {
                 {t("Portfolio")}
               </h2>
               <Button
-                kind="tonal"
+                kind="secondary"
                 size="sm"
                 onClick={() => setAdding(true)}
                 data-testid="portfolio-add"

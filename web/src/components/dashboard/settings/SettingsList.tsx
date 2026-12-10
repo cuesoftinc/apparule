@@ -2,8 +2,8 @@
 
 // The Settings list (Figma Web 09): Account, App and Designers rows with the
 // pane each opens highlighted, the Height Unit switch and Log Out.
+import { Button } from "@/components/ui/Button";
 import { useRouter } from "next/navigation";
-import clsx from "clsx";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
@@ -18,7 +18,7 @@ import {
   waitingForParent,
 } from "@/components/parent-consent/parent-consent-copy";
 import { PaneHeader } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import {
   ACCOUNT_SECTION,
   APPEARANCE_ITEM,
@@ -52,22 +52,17 @@ function HeightUnitSwitch() {
       className="flex shrink-0 items-center gap-1"
     >
       {options.map((option) => (
-        <button
+        <Button
+          kind={unit === option.value ? "secondary" : "secondary"}
+          size="sm"
           key={option.value}
           type="button"
           role="radio"
           aria-checked={unit === option.value}
           onClick={() => setUnit(option.value)}
-          className={clsx(
-            "h-10 min-w-12 cursor-pointer rounded-pill px-3 text-caption font-semibold",
-            "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-            unit === option.value
-              ? "bg-accent-start/12 text-text"
-              : "text-text-2 hover:bg-text/5 active:bg-text/10",
-          )}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -123,7 +118,7 @@ export function SettingsList({
             </Banner>
           </div>
         ) : null}
-        <SectionHead>{t(ACCOUNT_SECTION.title)}</SectionHead>
+        <GroupTitle>{t(ACCOUNT_SECTION.title)}</GroupTitle>
         {parentConsent ? (
           <SettingsRow
             icon={ShieldCheck}
@@ -135,7 +130,7 @@ export function SettingsList({
           />
         ) : null}
         {ACCOUNT_SECTION.items.map(row)}
-        <SectionHead>{t("settingsAppSection")}</SectionHead>
+        <GroupTitle>{t("settingsAppSection")}</GroupTitle>
         <SettingsRow
           icon={APPEARANCE_ITEM.icon}
           title={t(APPEARANCE_ITEM.title)}
@@ -157,7 +152,7 @@ export function SettingsList({
           href={SUPPORT_HREF}
           external
         />
-        <SectionHead>{t(DESIGNER_SECTION.title)}</SectionHead>
+        <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
         {payoutsAvailable(auth.account)
           ? DESIGNER_SECTION.items.map(row)
           : DESIGNER_SECTION.items

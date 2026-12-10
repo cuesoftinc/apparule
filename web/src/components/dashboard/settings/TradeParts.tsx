@@ -1,13 +1,14 @@
 "use client";
 
 // Shared by the press and buyer panes: the staff check and a labelled input.
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import { useState } from "react";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 import type { Verification } from "@/models/entities/trade";
-import { LineField, lineInputClass } from "./PaneParts";
-import { SectionHead } from "./SettingsRow";
+import { GroupTitle } from "./SettingsRow";
 
 const STATUS_KEY = {
   unverified: "verificationUnverified",
@@ -34,31 +35,33 @@ export function TextLine({
   multiline?: boolean;
 }) {
   return (
-    <LineField label={label} error={error}>
+    <Field label={label} error={error}>
       {({ id, describedBy }) =>
         multiline ? (
-          <textarea
+          <Input
+            kind="textarea"
+            counter={false}
+            invalid={Boolean(error)}
             id={id}
             aria-describedby={describedBy}
             value={value}
             maxLength={maxLength}
             rows={3}
             onChange={(e) => onChange(e.target.value)}
-            className={`${lineInputClass(Boolean(error))} h-auto py-3`}
           />
         ) : (
-          <input
+          <Input
+            invalid={Boolean(error)}
             id={id}
             type={type}
             aria-describedby={describedBy}
             value={value}
             maxLength={maxLength}
             onChange={(e) => onChange(e.target.value)}
-            className={lineInputClass(Boolean(error))}
           />
         )
       }
-    </LineField>
+    </Field>
   );
 }
 
@@ -79,7 +82,7 @@ export function VerificationBlock({
     verification.status === "unverified" || verification.status === "rejected";
   return (
     <section data-testid="verification-block" className="flex flex-col">
-      <SectionHead>{t("verificationSection")}</SectionHead>
+      <GroupTitle>{t("verificationSection")}</GroupTitle>
       <div className="flex flex-col gap-3 px-4 pb-4">
         <p
           className="text-body-lg font-semibold text-text"
@@ -106,7 +109,7 @@ export function VerificationBlock({
               multiline
             />
             <Button
-              kind="tonal"
+              kind="secondary"
               loading={busy}
               onClick={() => void onRequest(url.trim(), note.trim())}
             >

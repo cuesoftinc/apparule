@@ -3,6 +3,9 @@
 // CommentComposer — Figma "Reactions Row" and "Composer": eight quick
 // reactions (they add to the draft), a "Replying to" line, then the avatar,
 // a 44 px pill field and Send. Signed-out viewers get no composer.
+import { IconButton } from "@/components/ui/IconButton";
+import { BareInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import { type FormEvent, type RefObject } from "react";
 import { Send, User, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -55,15 +58,16 @@ export function CommentComposer({
           className="flex h-[52px] items-center justify-between px-5"
         >
           {QUICK_REACTIONS.map((emoji) => (
-            <button
+            <IconButton
+              size="md"
               key={emoji}
               type="button"
               aria-label={t("React {emoji}", { emoji: emoji })}
               onClick={() => react(emoji)}
-              className="grid size-11 cursor-pointer place-items-center rounded-pill font-display text-[20px] font-medium transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
+              className="font-display text-title font-medium active:scale-90 motion-reduce:active:scale-100"
             >
               {emoji}
-            </button>
+            </IconButton>
           ))}
         </div>
       ) : null}
@@ -73,14 +77,14 @@ export function CommentComposer({
             {t("Replying to @")}
             {replyingTo}
           </span>
-          <button
+          <Pressable
             type="button"
             aria-label={t("Cancel reply")}
             onClick={onCancelReply}
             className="grid size-8 cursor-pointer place-items-center rounded-pill hover:bg-hover active:bg-pressed"
           >
             <X size={16} />
-          </button>
+          </Pressable>
         </div>
       ) : null}
       {sendFailed ? (
@@ -99,7 +103,7 @@ export function CommentComposer({
             <User size={16} aria-hidden />
           </span>
         )}
-        <input
+        <BareInput
           ref={inputRef}
           type="text"
           value={draft}
@@ -107,16 +111,17 @@ export function CommentComposer({
           onChange={(e) => onDraftChange(e.target.value)}
           placeholder={t("Add a comment…")}
           aria-label={t("Add a comment")}
-          className="h-11 min-w-0 flex-1 rounded-[22px] border border-border bg-transparent px-4 text-body text-text placeholder:text-text-2 focus-visible:border-accent-start focus-visible:outline-none"
+          className="h-11 min-w-0 flex-1 rounded-3xl border border-border bg-transparent px-4 text-body text-text placeholder:text-text-2 focus-visible:border-accent-start focus-visible:outline-none"
         />
-        <button
+        <IconButton
+          size="md"
           type="submit"
           aria-label={t("Post comment")}
           disabled={!draft.trim()}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-[transform,background-color] duration-120 ease-standard enabled:hover:bg-hover enabled:active:scale-90 enabled:active:bg-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
+          className="shrink-0  enabled:active:scale-90  disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:enabled:active:scale-100"
         >
           <Send size={24} />
-        </button>
+        </IconButton>
       </form>
     </div>
   );

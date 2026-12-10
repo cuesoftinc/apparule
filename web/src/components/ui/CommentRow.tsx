@@ -5,6 +5,7 @@
 // posting-optimistic (MI-18) / reply-indent. Entity-navigation rule
 // (Decided 2026-07-22): consumers pass authorHref so the avatar and
 // username are real links; gallery renders omit it.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Link from "next/link";
 import { Heart } from "lucide-react";
@@ -95,19 +96,19 @@ export function CommentRow({
                 </span>
               ) : null}
               {onReply ? (
-                <button
+                <Pressable
                   type="button"
                   onClick={onReply}
                   className="font-semibold"
                 >
                   {t("Reply")}
-                </button>
+                </Pressable>
               ) : null}
             </>
           )}
         </div>
       </div>
-      <button
+      <Pressable
         type="button"
         aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
@@ -119,7 +120,7 @@ export function CommentRow({
           size={14}
           className={comment.liked ? "fill-like text-like" : undefined}
         />
-      </button>
+      </Pressable>
     </div>
   );
 }

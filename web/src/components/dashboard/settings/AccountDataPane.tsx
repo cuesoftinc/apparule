@@ -7,7 +7,7 @@ import { Ban, Link2, Ruler, Send } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
-import { SectionHead, SettingsRow } from "./SettingsRow";
+import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
@@ -65,7 +65,7 @@ export function AccountDataPane() {
               </Banner>
             </div>
           ) : null}
-          <SectionHead>{t("Your Data")}</SectionHead>
+          <GroupTitle>{t("Your Data")}</GroupTitle>
           <SettingsRow
             icon={Send}
             title={t("Download My Data")}
@@ -86,7 +86,7 @@ export function AccountDataPane() {
             value={METHOD_LABEL[account.sign_in_method ?? "google"]}
             chevron={false}
           />
-          <SectionHead>{t("Delete")}</SectionHead>
+          <GroupTitle>{t("Delete")}</GroupTitle>
           <SettingsRow
             icon={Ban}
             title={t("Delete Account")}

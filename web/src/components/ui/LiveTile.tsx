@@ -50,10 +50,7 @@ export function LiveTile({
     return (
       <Skeleton
         kind="media"
-        className={clsx(
-          "h-[260px] w-[170px] shrink-0 rounded-[16px]",
-          className,
-        )}
+        className={clsx("h-[260px] w-[170px] shrink-0 rounded-2xl", className)}
       />
     );
   }
@@ -73,7 +70,7 @@ export function LiveTile({
         host: hostName,
       })}
       className={clsx(
-        "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-[16px] bg-border/30",
+        "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-border/30",
         "transition-transform duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         className,
       )}

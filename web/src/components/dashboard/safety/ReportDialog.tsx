@@ -4,11 +4,12 @@
 // Report, then Sent, with Loading while it sends and Error with Try Again.
 // When an account stands behind the subject, Sent offers "Block {name}",
 // which opens the Block Confirm.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportSubjectKind } from "@/models";
-import { DialogAction } from "../vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "../vault/VaultDialog";
 import { BannerRow } from "./BannerRow";
 import { BlockDialog, type BlockTarget } from "./BlockDialog";
@@ -94,30 +95,23 @@ export function ReportDialog({
             <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-pressed">
               <Check size={24} aria-hidden />
             </span>
-            <h3 className="pt-2.5 font-display text-[18px] font-semibold leading-6 text-text">
+            <h3 className="pt-2.5 font-display text-body-lg font-semibold leading-6 text-text">
               {t("Report sent")}
             </h3>
-            <p className="max-w-[290px] pb-[45px] pt-3 text-center text-body leading-[21px] text-text-2">
+            <p className="max-w-[290px] pb-11 pt-3 text-center text-body leading-[21px] text-text-2">
               {t("Thanks for helping keep Apparule safe. We will review this")}{" "}
               {noun} {t("and let you know what we decide.")}
             </p>
-            <DialogAction
-              size="xl"
-              className="w-full"
-              onClick={() => change(false)}
-            >
-              {t("Done")}
-            </DialogAction>
-            {blockTarget ? (
-              <DialogAction
-                kind="secondary"
-                size="xl"
-                className="mt-3.5 w-full"
-                onClick={() => setBlocking(true)}
-              >
-                {t("Block")} {blockTarget.name}
-              </DialogAction>
-            ) : null}
+            <ButtonGroup fill>
+              <Button kind="primary" onClick={() => change(false)}>
+                {t("Done")}
+              </Button>
+              {blockTarget ? (
+                <Button kind="secondary" onClick={() => setBlocking(true)}>
+                  {t("Block")} {blockTarget.name}
+                </Button>
+              ) : null}
+            </ButtonGroup>
           </div>
         ) : (
           <form
@@ -127,7 +121,7 @@ export function ReportDialog({
               void submit();
             }}
           >
-            <p className="pb-[15px] pt-[7px] text-body text-text-2">
+            <p className="pb-4 pt-2 text-body text-text-2">
               {t("Why are you reporting this")} {noun}
               {t("? Your report is private.")}
             </p>
@@ -150,14 +144,14 @@ export function ReportDialog({
                 onChange={setChoiceKey}
               />
             )}
-            <DialogAction
+            <Button
+              kind="primary"
               type="submit"
-              size="xl"
               className="mt-3.5 w-full"
               disabled={choiceKey === null || sending}
             >
               {failed ? t("Try Again") : t("Submit Report")}
-            </DialogAction>
+            </Button>
           </form>
         )}
       </VaultDialog>

@@ -27,7 +27,7 @@ export function SharedLookCard({
   const t = useT();
   const { post, loading } = useSharedPost(postId);
   const box = clsx(
-    "relative h-80 w-[180px] shrink-0 overflow-hidden rounded-[20px]",
+    "relative h-80 w-[180px] shrink-0 overflow-hidden rounded-2xl",
     side === "sent" ? "self-end" : "self-start",
   );
   if (loading) {

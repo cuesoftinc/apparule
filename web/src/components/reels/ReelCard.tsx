@@ -5,6 +5,7 @@
 // row, the price and the caption. The Sponsored variant carries the chip and
 // never a Repost control (SI-6). Loading mirrors the loaded layout; an error
 // reads "Couldn't load this Reel", a failed clip "Tap to retry".
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
@@ -24,7 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
-import { HangerIcon } from "./icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { truncateCaption } from "./ReelPlayer";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
@@ -55,7 +56,7 @@ function CountButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -66,7 +67,7 @@ function CountButton({
       {count !== undefined ? (
         <span className="tabular-nums">{formatCount(count)}</span>
       ) : null}
-    </button>
+    </Pressable>
   );
 }
 
@@ -235,13 +236,13 @@ export function ReelCard({
           />
         ) : null}
         {clipFailed ? (
-          <button
+          <Pressable
             type="button"
             onClick={() => setClipFailed(false)}
             className="absolute inset-0 grid place-items-center bg-immersive/50 text-body font-semibold text-on-media"
           >
             {t("Tap to retry")}
-          </button>
+          </Pressable>
         ) : null}
         {sponsored ? (
           <span className="absolute start-3 top-1/2 inline-flex h-7 items-center gap-1.5 rounded-pill bg-media-pill px-3 text-micro font-semibold text-on-media">
@@ -250,7 +251,7 @@ export function ReelCard({
             {t("Sponsored")}
           </span>
         ) : null}
-        <button
+        <Pressable
           type="button"
           aria-label={muted ? t("Sound off") : t("Sound on")}
           aria-pressed={!muted}
@@ -260,7 +261,7 @@ export function ReelCard({
           <span className="relative z-10">
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </span>
-        </button>
+        </Pressable>
       </div>
 
       <div className="flex items-center gap-3 px-4 pt-1">
@@ -303,15 +304,15 @@ export function ReelCard({
           <Send size={24} />
         </CountButton>
         <span className="flex-1" />
-        <button
+        <Pressable
           type="button"
           aria-label={reel.saved ? t("Remove from saved") : t("Save")}
           aria-pressed={reel.saved}
           onClick={onSave}
           className="grid size-11 place-items-center rounded-pill text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none"
         >
-          <HangerIcon width={24} height={24} filled={reel.saved} />
-        </button>
+          <HangerIcon size={24} filled={reel.saved} />
+        </Pressable>
       </div>
 
       <div className="px-4 pb-4">
@@ -322,13 +323,13 @@ export function ReelCard({
             {caption.truncated && !expanded ? (
               <>
                 …{" "}
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setExpanded(true)}
                   className="text-text-2 hover:underline"
                 >
                   {t("more")}
-                </button>
+                </Pressable>
               </>
             ) : null}
           </p>

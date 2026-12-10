@@ -86,7 +86,7 @@ export function ParentConsentView({ token }: { token: string }) {
                 title={t("Couldn't load this link")}
                 body={t("Check your connection and try again.")}
               />
-              <Button kind="quiet" onClick={() => void reload()}>
+              <Button kind="secondary" onClick={() => void reload()}>
                 {t("Try Again")}
               </Button>
             </div>
@@ -176,7 +176,7 @@ function LinkBody({
           </p>
         ) : null}
         <Button
-          kind="quiet"
+          kind="secondary"
           className="w-full"
           loading={deciding === "withdraw"}
           disabled={deciding !== null}
@@ -280,7 +280,7 @@ function LinkBody({
           {t("Approve")}
         </Button>
         <Button
-          kind="quiet"
+          kind="secondary"
           className="w-full sm:flex-1"
           loading={deciding === "decline"}
           disabled={deciding !== null}

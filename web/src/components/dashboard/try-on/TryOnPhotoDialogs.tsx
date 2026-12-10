@@ -3,7 +3,7 @@
 // The two questions the Photo tab asks: may the shopper's own photo go to the
 // try-on provider (once), and delete their pictures of this look.
 import { useState } from "react";
-import { DialogAction } from "@/components/dashboard/vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { tNow, N_ } from "@/i18n/marker";
 
@@ -54,15 +54,16 @@ export function TryOnConsentDialog({
       <div className="flex flex-col gap-5 p-6">
         <p className="text-body text-text">{body}</p>
         <div className="flex flex-col gap-3 sm:flex-row-reverse">
-          <DialogAction
+          <Button
+            kind="primary"
             className="flex-1"
             loading={busy === "allow"}
             disabled={busy !== null}
             onClick={() => void run("allow", onAllow)}
           >
             {tNow("Allow")}
-          </DialogAction>
-          <DialogAction
+          </Button>
+          <Button
             kind="secondary"
             className="flex-1"
             loading={busy === "not_now"}
@@ -70,7 +71,7 @@ export function TryOnConsentDialog({
             onClick={() => void run("not_now", onNotNow)}
           >
             {tNow("Not Now")}
-          </DialogAction>
+          </Button>
         </div>
       </div>
     </VaultDialog>
@@ -104,8 +105,8 @@ export function TryOnDeleteDialog({
       <div className="flex flex-col gap-5 p-6">
         <p className="text-body text-text">{body}</p>
         <div className="flex flex-col gap-3 sm:flex-row-reverse">
-          <DialogAction
-            kind="danger"
+          <Button
+            kind="destructive"
             className="flex-1"
             loading={busy}
             onClick={async () => {
@@ -119,15 +120,15 @@ export function TryOnDeleteDialog({
             }}
           >
             {tNow("Delete")}
-          </DialogAction>
-          <DialogAction
+          </Button>
+          <Button
             kind="secondary"
             className="flex-1"
             disabled={busy}
             onClick={() => onOpenChange(false)}
           >
             {tNow("Cancel")}
-          </DialogAction>
+          </Button>
         </div>
       </div>
     </VaultDialog>

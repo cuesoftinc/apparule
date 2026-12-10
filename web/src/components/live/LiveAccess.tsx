@@ -3,6 +3,7 @@
 // Who can watch a live (Go Live setup): free, or ticketed through one of the
 // host's published events. The event's ticket tiers are shown, with a way to
 // add them; a ticketed show needs at least one.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Link from "next/link";
 import { Sheet } from "@/components/ui/Sheet";
@@ -124,7 +125,7 @@ export function AccessDialog({
         aria-label={tNow("Who can watch")}
         className="flex flex-col"
       >
-        <button
+        <Pressable
           type="button"
           role="radio"
           aria-checked={value.kind === "free"}
@@ -141,7 +142,7 @@ export function AccessDialog({
           <span className="text-caption text-text-2">
             {tNow("Anyone can watch")}
           </span>
-        </button>
+        </Pressable>
         <p className="mt-3 px-2 text-caption font-semibold text-text-2">
           {tNow("Ticketed, through one of your events")}
         </p>
@@ -163,7 +164,7 @@ export function AccessDialog({
             const on = value.kind === "ticketed" && value.event.id === event.id;
             return (
               <div key={event.id}>
-                <button
+                <Pressable
                   type="button"
                   role="radio"
                   aria-checked={on}
@@ -174,7 +175,7 @@ export function AccessDialog({
                   <span className="min-w-0 truncate text-body font-semibold text-text">
                     {event.title}
                   </span>
-                </button>
+                </Pressable>
                 {on ? <Tiers eventId={event.id} state={tiers.state} /> : null}
               </div>
             );
@@ -182,14 +183,14 @@ export function AccessDialog({
         )}
       </div>
       {value.kind === "ticketed" ? (
-        <button
+        <Pressable
           type="button"
           disabled={!ready}
           onClick={() => onOpenChange(false)}
-          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent motion-reduce:transition-none"
+          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent motion-reduce:transition-none"
         >
           {tNow("Done")}
-        </button>
+        </Pressable>
       ) : null}
     </Sheet>
   );

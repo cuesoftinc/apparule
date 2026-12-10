@@ -2,6 +2,7 @@
 
 // Portfolio viewer: a portfolio picture full screen with its title, Close,
 // Escape and Previous or Next (arrow keys too) across the portfolio.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -84,7 +85,7 @@ export function PortfolioViewer({
             </RadixDialog.Close>
           </div>
           <div className="pointer-events-none absolute inset-y-0 inset-x-0 flex items-center justify-between px-3">
-            <button
+            <Pressable
               type="button"
               aria-label={t("Previous picture")}
               disabled={at === 0}
@@ -92,8 +93,8 @@ export function PortfolioViewer({
               className={`pointer-events-auto ${ROUND}`}
             >
               <ChevronLeft size={24} aria-hidden />
-            </button>
-            <button
+            </Pressable>
+            <Pressable
               type="button"
               aria-label={t("Next picture")}
               disabled={at >= items.length - 1}
@@ -101,7 +102,7 @@ export function PortfolioViewer({
               className={`pointer-events-auto ${ROUND}`}
             >
               <ChevronRight size={24} aria-hidden />
-            </button>
+            </Pressable>
           </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>

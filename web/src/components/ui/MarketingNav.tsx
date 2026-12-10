@@ -11,12 +11,13 @@
 // hamburger disclosure; the bar keeps the Try Cloud CTA beside the
 // hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
+import { Pressable } from "./Pressable";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
 import { Menu, Star, X } from "lucide-react";
 import { BrandWordmark } from "./BrandWordmark";
-import { Button } from "./Button";
+import { Button, ButtonLink } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -150,17 +151,18 @@ export function MarketingNav({
             </a>
           ))}
           {/* link 4/4 — GitHub as the compact star badge (canon revision) */}
-          <a
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={githubHref}
             target="_blank"
             rel="noreferrer"
             data-testid="star-badge"
             aria-label={githubAriaLabel}
             onClick={onGithubClick}
-            className="flex h-9 items-center gap-2 rounded-pill border border-border px-3 text-caption font-semibold text-text hover:bg-border/30"
           >
             <StarBadgeLabel starCount={starCount} />
-          </a>
+          </ButtonLink>
         </div>
         <div className="ms-auto hidden items-center gap-3 md:flex">
           {trailing}
@@ -171,7 +173,7 @@ export function MarketingNav({
             {t("Sign in")}
           </Link>
           {/* the one primary CTA — Try Cloud on apparule's gradient */}
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
             {t("Try Cloud")}
           </Button>
         </div>
@@ -179,10 +181,10 @@ export function MarketingNav({
             beside the hamburger; the text links collapse into the
             disclosure panel. */}
         <div className="ms-auto flex items-center gap-2 md:hidden">
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
             {t("Try Cloud")}
           </Button>
-          <button
+          <Pressable
             type="button"
             aria-label={menuOpen ? t("Close menu") : t("Open menu")}
             aria-expanded={menuOpen}
@@ -192,7 +194,7 @@ export function MarketingNav({
             className="grid size-11 place-items-center rounded-card text-text"
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          </Pressable>
         </div>
       </div>
       {menuOpen ? (

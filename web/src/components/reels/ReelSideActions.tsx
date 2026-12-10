@@ -3,6 +3,7 @@
 // ReelSideActions — Figma `Reel Side Actions` 1080:20931: Like, Comment,
 // Repost (RP1), Share and Save, 44 px circles with a count below. The sponsored
 // card carries no Repost control (SI-6, RP1). More reports the Reel (D81).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Bookmark,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
-import { HangerIcon } from "./icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelSideActionsProps {
@@ -51,7 +52,7 @@ function Action({
 }: ActionProps) {
   return (
     <div className="flex w-11 flex-col items-center gap-1">
-      <button
+      <Pressable
         type="button"
         aria-label={label}
         aria-pressed={pressed}
@@ -65,7 +66,7 @@ function Action({
         )}
       >
         {children}
-      </button>
+      </Pressable>
       {count !== undefined ? (
         <span
           className={clsx(
@@ -98,7 +99,7 @@ export function ReelSideActions({
     <div
       role="group"
       aria-label={t("Reel actions")}
-      className={clsx("flex flex-col items-center gap-[14px]", className)}
+      className={clsx("flex flex-col items-center gap-4", className)}
     >
       <Action
         tone={tone}
@@ -152,7 +153,7 @@ export function ReelSideActions({
         onClick={onSave}
       >
         {tone === "media" ? (
-          <HangerIcon filled={reel.saved} />
+          <HangerIcon size={22} filled={reel.saved} />
         ) : (
           <Bookmark size={22} className={clsx(reel.saved && "fill-current")} />
         )}

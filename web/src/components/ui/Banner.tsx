@@ -3,6 +3,7 @@
 // Banner / InlineAlert — design.md §8.2b: tone info / warn / error /
 // success · persistent / dismissable · action-link slot (Retry, support,
 // explainer). Used for KYC-lapse, offline retry, consent notices.
+import { Pressable } from "./Pressable";
 import { useState } from "react";
 import clsx from "clsx";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
@@ -78,7 +79,7 @@ export function Banner({
       />
       <div className="flex-1">{children}</div>
       {actionLabel ? (
-        <button
+        <Pressable
           type="button"
           onClick={onAction}
           className={clsx(
@@ -87,10 +88,10 @@ export function Banner({
           )}
         >
           {actionLabel}
-        </button>
+        </Pressable>
       ) : null}
       {dismissable ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("Dismiss")}
           onClick={() => {
@@ -100,7 +101,7 @@ export function Banner({
           className="shrink-0 text-text-2 hover:text-text"
         >
           <X size={16} />
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );

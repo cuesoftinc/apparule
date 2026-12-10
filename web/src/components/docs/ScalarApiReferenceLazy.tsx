@@ -78,7 +78,7 @@ export function ScalarApiReferenceLazy() {
 
   return (
     <div className={RESERVED_BOX}>
-      <Button kind="quiet" size="sm" onClick={() => setWanted(true)}>
+      <Button kind="secondary" size="sm" onClick={() => setWanted(true)}>
         {t("Load the Interactive API Reference")}
       </Button>
     </div>

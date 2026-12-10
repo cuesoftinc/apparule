@@ -7,6 +7,8 @@
 // and drag-reorder, the Add Photos tile (it lights while a file is dragged
 // over it) and the count line. Click or Enter opens the file picker; a photo moves
 // with the mouse, or with Alt and the arrow keys.
+import { FileInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Upload, X } from "lucide-react";
 import {
@@ -89,7 +91,7 @@ function DropTarget({
         onFiles([...event.dataTransfer.files]);
       }}
       className={clsx(
-        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[16px] border-[1.5px] border-dashed text-center",
+        "flex cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border-[1.5px] border-dashed text-center",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         dragging
           ? "border-accent bg-accent-tint"
@@ -119,7 +121,7 @@ function CoverStage({ src }: { src: string }) {
   return (
     <figure
       data-testid="composer-stage"
-      className="relative hidden aspect-[4/5] w-full overflow-hidden rounded-[16px] bg-raised md:block"
+      className="relative hidden aspect-[4/5] w-full overflow-hidden rounded-2xl bg-raised md:block"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
       <img
@@ -199,7 +201,7 @@ export const ComposerMedia = forwardRef<
               {t("Drop a photo or choose a file")}
             </span>
             <Button
-              kind="tonal"
+              kind="secondary"
               size="sm"
               tabIndex={-1}
               aria-hidden
@@ -251,7 +253,7 @@ export const ComposerMedia = forwardRef<
                   setOver(null);
                 }}
                 className={clsx(
-                  "relative aspect-[3/4] overflow-hidden rounded-[16px] bg-raised",
+                  "relative aspect-[3/4] overflow-hidden rounded-2xl bg-raised",
                   over === index && "ring-2 ring-accent",
                 )}
               >
@@ -265,7 +267,7 @@ export const ComposerMedia = forwardRef<
                   draggable={false}
                   className="size-full cursor-grab object-cover"
                 />
-                <button
+                <Pressable
                   type="button"
                   aria-label={t(
                     "Photo {number}: press Alt and an arrow key to move it",
@@ -286,9 +288,9 @@ export const ComposerMedia = forwardRef<
                     onMove(index, to);
                     setNote(`Photo moved to position ${to + 1}`);
                   }}
-                  className="absolute inset-0 cursor-grab rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="absolute inset-0 cursor-grab rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Remove photo {number}", { number: index + 1 })}
                   disabled={disabled}
@@ -298,7 +300,7 @@ export const ComposerMedia = forwardRef<
                   <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
                     <X size={16} strokeWidth={2} aria-hidden />
                   </span>
-                </button>
+                </Pressable>
               </li>
             ))}
             {!full ? (
@@ -334,9 +336,8 @@ export const ComposerMedia = forwardRef<
       <p role="status" aria-live="polite" className="sr-only">
         {note}
       </p>
-      <input
+      <FileInput
         ref={input}
-        type="file"
         accept={ACCEPT}
         multiple
         hidden

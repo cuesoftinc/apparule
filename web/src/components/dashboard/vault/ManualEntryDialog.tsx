@@ -19,8 +19,9 @@ import {
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Banner } from "@/components/ui/Banner";
-import { DialogAction } from "./DialogAction";
-import { HeightField, UnderlineField, UnitSwitch } from "./fields";
+import { Button } from "@/components/ui/Button";
+import { HeightField, UnitSwitch } from "./fields";
+import { UnitField } from "@/components/ui/FormFields";
 import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
@@ -164,7 +165,7 @@ export function ManualEntryDialog({
             const advisory = manualAdvisory(cm, metric.min, metric.max, system);
             return (
               <div key={metric.name} className="flex flex-col gap-1">
-                <UnderlineField
+                <UnitField
                   label={humanizeMeasureName(metric.name)}
                   unit={unitWord(system)}
                   value={values[metric.name] ?? ""}
@@ -183,18 +184,18 @@ export function ManualEntryDialog({
           })}
         </div>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-          <DialogAction kind="secondary" onClick={() => onOpenChange(false)}>
+          <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("Cancel")}
-          </DialogAction>
-          <DialogAction
-            type="submit"
+          </Button>
+          <Button
             kind="primary"
+            type="submit"
             disabled={!canSave}
             loading={busy}
             data-testid="manual-save"
           >
             {t("Save Measurements")}
-          </DialogAction>
+          </Button>
         </div>
       </form>
     </VaultDialog>

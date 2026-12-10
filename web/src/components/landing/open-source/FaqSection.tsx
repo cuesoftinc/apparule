@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
@@ -37,7 +38,7 @@ function FaqRow({
       data-state={open ? "expanded" : "collapsed"}
       className="scroll-mt-(--landing-nav-h) border-b border-ln-line"
     >
-      <button
+      <Pressable
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-panel`}
@@ -57,7 +58,7 @@ function FaqRow({
           name={open ? "chevron-up" : "chevron-down"}
           data-testid="faq-chevron"
         />
-      </button>
+      </Pressable>
       {/* Open and close (§1.5): the panel's row grows from 0fr to 1fr and fades in 200 ms; the chevron flips at once. */}
       <div
         id={`${id}-panel`}

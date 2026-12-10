@@ -5,13 +5,16 @@
 // designer accounts aged 18 and over (R23, R31). With `editId` the same form
 // edits one of the host's events. While the event is being saved the form
 // shows as skeleton fields.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import { FileInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
-import { DialogField, LineInput } from "@/components/ads/AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
@@ -77,7 +80,7 @@ const COVER_SHAPE = `${TILE_ASPECT} relative w-full max-w-[280px] overflow-hidde
 const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
-function FormSkeleton() {
+function PaneFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -104,22 +107,14 @@ function FormSkeleton() {
         <SkeletonField row="place" className="mt-2" />
         <SkeletonField row="week" className="mt-2" />
         <SkeletonToggle row="guests" className="mt-4" />
-        <Button
-          kind="tonal"
-          className="mt-6 w-full"
-          disabled
-          data-form-row="submit"
-        >
-          {t("Publish Event")}
-        </Button>
-        <Button
-          kind="quiet"
-          className="mt-2 w-full"
-          disabled
-          data-form-row="draft"
-        >
-          {t("Save Draft")}
-        </Button>
+        <ButtonGroup fill>
+          <Button kind="secondary" disabled data-form-row="submit">
+            {t("Publish Event")}
+          </Button>
+          <Button kind="secondary" disabled data-form-row="draft">
+            {t("Save Draft")}
+          </Button>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -337,7 +332,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy || loadingEdit ? (
-          <FormSkeleton />
+          <PaneFormSkeleton />
         ) : (
           <form
             className={CREATOR_FORM_GRID}
@@ -366,9 +361,8 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                 </div>
               </div>
             ) : null}
-            <input
+            <FileInput
               ref={picker}
-              type="file"
               accept="image/jpeg,image/png,image/webp"
               hidden
               data-testid="event-cover-input"
@@ -378,7 +372,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               }}
             />
             <div className="flex min-w-0 flex-col">
-              <button
+              <Pressable
                 type="button"
                 data-form-row="picture"
                 onClick={() => picker.current?.click()}
@@ -420,7 +414,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                       : t("Change Cover Photo")
                     : t("Add Cover Photo")}
                 </span>
-              </button>
+              </Pressable>
               {coverError ? (
                 <p role="alert" className="mt-1 text-caption text-error">
                   {t("Couldn’t upload this photo")}
@@ -429,8 +423,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
             </div>
             <div className="flex min-w-0 flex-col">
               <div data-form-row="name" className="mt-4 min-[900px]:mt-0">
-                <LineInput
-                  valueSize="md"
+                <TextField
                   label={t("Event Name")}
                   value={name}
                   maxLength={120}
@@ -443,14 +436,12 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               </div>
               <div data-form-row="when" className="mt-2 grid grid-cols-2 gap-4">
                 <DialogField
-                  valueSize="md"
                   label={t("Date")}
                   value={dayLabel(day)}
                   onOpen={() => setOpen("date")}
                   error={whenError}
                 />
                 <DialogField
-                  valueSize="md"
                   label={t("Time")}
                   value={timeLabel(time)}
                   onOpen={() => setOpen("time")}
@@ -458,7 +449,6 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               </div>
               <div data-form-row="place" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={t("Location")}
                   value={placeLabel(place) || "Choose"}
                   onOpen={() => setOpen("place")}
@@ -466,7 +456,6 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               </div>
               <div data-form-row="week" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={t("Fashion Week (Optional)")}
                   value={week?.name ?? "Choose"}
                   onOpen={() => setOpen("week")}
@@ -487,25 +476,22 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                   onCheckedChange={setGuestList}
                 />
               </div>
-              <Button
-                type="submit"
-                className="mt-6 w-full"
-                data-form-row="submit"
-              >
-                {editId && loaded?.status !== "draft"
-                  ? t("Save Event")
-                  : t("Publish Event")}
-              </Button>
-              {editId && loaded?.status !== "draft" ? null : (
-                <Button
-                  kind="quiet"
-                  className="mt-2 w-full"
-                  data-form-row="draft"
-                  onClick={() => void submit(true)}
-                >
-                  {t("Save Draft")}
+              <ButtonGroup fill>
+                <Button type="submit" data-form-row="submit">
+                  {editId && loaded?.status !== "draft"
+                    ? t("Save Event")
+                    : t("Publish Event")}
                 </Button>
-              )}
+                {editId && loaded?.status !== "draft" ? null : (
+                  <Button
+                    kind="secondary"
+                    data-form-row="draft"
+                    onClick={() => void submit(true)}
+                  >
+                    {t("Save Draft")}
+                  </Button>
+                )}
+              </ButtonGroup>
             </div>
           </form>
         )}

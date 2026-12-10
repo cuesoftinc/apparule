@@ -13,7 +13,7 @@ import {
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
 import {
-  SectionHead,
+  GroupTitle,
   SettingsRow,
 } from "@/components/dashboard/settings/SettingsRow";
 import { TextLine } from "@/components/dashboard/settings/TradeParts";
@@ -94,7 +94,7 @@ function Looks({
           <Banner tone="info">{t("wholesalePricesLocked")}</Banner>
         </div>
       ) : null}
-      <SectionHead>{t("wholesaleLooks")}</SectionHead>
+      <GroupTitle>{t("wholesaleLooks")}</GroupTitle>
       {data.looks.length === 0 ? (
         <p className="px-4 text-body text-text-2">{t("wholesaleLooksEmpty")}</p>
       ) : (
@@ -113,7 +113,7 @@ function Looks({
           />
         ))
       )}
-      <SectionHead>{t("wholesaleAsk")}</SectionHead>
+      <GroupTitle>{t("wholesaleAsk")}</GroupTitle>
       <InquiryForm collection={collection} />
     </div>
   );

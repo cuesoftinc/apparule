@@ -3,6 +3,7 @@
 // Stripe Connect payouts (R39): where Paystack does not pay, the designer
 // finishes Stripe's hosted onboarding and comes back to this pane, which
 // shows what Stripe last said (pending, needs info, active).
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check } from "lucide-react";
@@ -10,7 +11,7 @@ import { ApiError } from "@/lib/api";
 import type { ConnectStatus } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { Button } from "@/components/ui/Button";
-import { FormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
+import { PaneFormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -113,7 +114,7 @@ export function ConnectPayouts({ country }: { country: string }) {
   }, [state, start]);
 
   if (state.phase === "loading") {
-    return <FormSkeleton intro={2} fields={0} />;
+    return <PaneFormSkeleton intro={2} fields={0} />;
   }
   if (state.phase === "failed") {
     return (
@@ -162,34 +163,33 @@ export function ConnectPayouts({ country }: { country: string }) {
           {error}
         </p>
       ) : null}
-      {copy.action ? (
-        <Button
-          kind="gradient-primary"
-          loading={starting}
-          onClick={() => void start()}
-          className="w-full"
-        >
-          {copy.action}
-        </Button>
-      ) : (
-        <Button
-          kind="gradient-primary"
-          onClick={() => router.push("/dashboard/earnings")}
-          className="w-full"
-        >
-          {t("Done")}
-        </Button>
-      )}
-      {connect.state !== "none" ? (
-        <Button
-          kind="quiet"
-          loading={openingDashboard}
-          onClick={() => void openDashboard()}
-          className="w-full"
-        >
-          {t("Open Stripe Dashboard")}
-        </Button>
-      ) : null}
+      <ButtonGroup fill>
+        {copy.action ? (
+          <Button
+            kind="primary"
+            loading={starting}
+            onClick={() => void start()}
+          >
+            {copy.action}
+          </Button>
+        ) : (
+          <Button
+            kind="primary"
+            onClick={() => router.push("/dashboard/earnings")}
+          >
+            {t("Done")}
+          </Button>
+        )}
+        {connect.state !== "none" ? (
+          <Button
+            kind="secondary"
+            loading={openingDashboard}
+            onClick={() => void openDashboard()}
+          >
+            {t("Open Stripe Dashboard")}
+          </Button>
+        ) : null}
+      </ButtonGroup>
     </div>
   );
 }

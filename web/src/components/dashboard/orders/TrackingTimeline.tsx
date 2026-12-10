@@ -6,7 +6,7 @@
 import { Truck } from "lucide-react";
 import type { Shipment } from "@/models";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
-import { Bone } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { tNow, N_ } from "@/i18n/marker";
 
 const STATUS_LABEL: Record<string, string> = {

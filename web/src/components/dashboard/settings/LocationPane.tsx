@@ -4,6 +4,8 @@
 // to recommend nearby designers; never shown on the profile. No country is
 // assumed: a city or state waits for one, and a country alone is a location
 // (payouts need only it). The countries are the API's (GET /countries).
+import { Field } from "@/components/ui/FormRow";
+import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,14 +13,8 @@ import type { ProfileLocation } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import {
-  LineField,
-  lineInputClass,
-  PaneError,
-  PaneHeader,
-  PANE_FORM,
-} from "./PaneParts";
-import { FormSkeleton } from "./PaneParts";
+import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PaneFormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useCountries } from "@/controllers/use-countries";
@@ -84,7 +80,7 @@ export function LocationPane() {
         hideBackOnWide
       />
       {loading ? (
-        <FormSkeleton intro={2} fields={3} />
+        <PaneFormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
         <PaneError
           title={t("Couldn't load your location")}
@@ -106,32 +102,29 @@ export function LocationPane() {
               "Optional. Used to recommend designers near you; it is never shown on your profile.",
             )}
           </p>
-          <LineField label={t("City")}>
+          <Field label={t("City")}>
             {({ id }) => (
-              <input
+              <Input
                 id={id}
                 value={value.city ?? ""}
                 autoComplete="address-level2"
                 onChange={(e) => edit({ city: e.target.value })}
-                className={lineInputClass()}
               />
             )}
-          </LineField>
-          <LineField label={t("State")}>
+          </Field>
+          <Field label={t("State")}>
             {({ id }) => (
-              <input
+              <Input
                 id={id}
                 value={value.state ?? ""}
                 autoComplete="address-level1"
                 onChange={(e) => edit({ state: e.target.value })}
-                className={lineInputClass()}
               />
             )}
-          </LineField>
-          <LineField label={t("Country")}>
+          </Field>
+          <Field label={t("Country")}>
             {() => (
               <Select
-                variant="line"
                 aria-label={t("Country")}
                 options={[
                   { value: NO_COUNTRY, label: N_("Not set") },
@@ -146,7 +139,7 @@ export function LocationPane() {
                 }
               />
             )}
-          </LineField>
+          </Field>
           {saveError ? (
             <p role="alert" className="text-caption text-error">
               {t("Couldn't save your location. Try again.")}
@@ -154,7 +147,7 @@ export function LocationPane() {
           ) : null}
           <Button
             type="submit"
-            kind="gradient-primary"
+            kind="primary"
             disabled={draft === null || !complete}
             loading={saving}
             className="w-full"

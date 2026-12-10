@@ -11,7 +11,11 @@ import type { OwnLook } from "@/controllers/use-own-looks";
 import { CoverPicker } from "./CoverPicker";
 import { CreatorDialog } from "./CreatorDialog";
 import { CreatorState } from "./CreatorState";
-import { DialogField, LineArea, LineInput } from "./fields";
+import {
+  DialogField,
+  TextAreaField,
+  TextField,
+} from "@/components/ui/FormFields";
 import { LIMITS, REEL_CAPTION_MAX, type Trim } from "@/lib/creator-limits";
 import { TrimBar } from "./TrimBar";
 import { useT } from "@/i18n/I18nProvider";
@@ -168,7 +172,7 @@ export function ReelDetailsDialog({
               onUpload={onUploadCover}
             />
           </div>
-          <LineArea
+          <TextAreaField
             label={t("Caption")}
             value={caption}
             maxLength={REEL_CAPTION_MAX}
@@ -177,16 +181,14 @@ export function ReelDetailsDialog({
               count: caption.length,
               max: REEL_CAPTION_MAX,
             })}
-            fieldClassName="min-h-11"
           />
           <DialogField
             label={t("Tagged Look")}
             value={look?.title ?? null}
             placeholder={t("Choose a look")}
             onOpen={onTagLook}
-            fieldClassName="h-11"
           />
-          <LineInput
+          <TextField
             label={t("Price")}
             prefix={look?.priceMinor != null ? symbolOf(look) : undefined}
             value={look?.priceMinor != null ? amountOf(look) : ""}
@@ -194,14 +196,13 @@ export function ReelDetailsDialog({
             readOnly
             disabled={look === null}
             helper={t("Buyers also see it in their own currency.")}
-            fieldClassName="h-11"
           />
           <div className="flex flex-col gap-3 pt-1">
             <p className="text-center text-micro text-text-2">
               {t("Your Reel is checked against our rules before it goes live.")}
             </p>
             <Button
-              className="h-[50px] w-full"
+              className="w-full"
               disabled={tooShort}
               onClick={onPost}
               data-testid="reel-post"

@@ -3,8 +3,8 @@
 // ReelStateMessage — the empty, error and loading states of the stage
 // (Figma `Reels · Empty`, `· Error`, `· Loading`). Text sits on the always
 // dark ground, so it takes the on-media colours in both themes.
+import { ButtonLink } from "@/components/ui/Button";
 import { CircleAlert, Play } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import type { ReelsTab } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";
@@ -28,7 +28,7 @@ export function ReelsLoading() {
             <span className={`h-3 w-20 ${bone}`} />
           </div>
         </div>
-        <div className="mt-[26px] flex flex-col gap-2">
+        <div className="mt-7 flex flex-col gap-2">
           <span className={`h-3 w-[268px] ${bone}`} />
           <span className={`h-3 w-[200px] ${bone}`} />
         </div>
@@ -49,11 +49,11 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   const t = useT();
   const following = tab === "following";
   return (
-    <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]">
+    <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-19 text-center text-on-media max-md:pb-25">
       <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
         <Play size={26} />
       </span>
-      <h2 className="font-display text-[18px] font-medium leading-[22px]">
+      <h2 className="font-display text-body-lg font-medium leading-[22px]">
         {following
           ? t("Follow designers to see their Reels")
           : t("No Reels yet")}
@@ -63,12 +63,14 @@ export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
           ? t("Reels from the designers you follow show up here.")
           : t("New Reels from designers show up here.")}
       </p>
-      <Link
+      <ButtonLink
+        kind="secondary"
+        size="md"
         href="/dashboard/explore"
-        className="inline-flex h-11 w-40 items-center justify-center rounded-card bg-raised text-body font-semibold text-text transition-transform duration-120 ease-standard hover:bg-hover active:scale-[0.98] motion-reduce:transition-none"
+        className="w-40 transition-transform"
       >
         {following ? t("Find Designers") : t("Discover")}
-      </Link>
+      </ButtonLink>
     </div>
   );
 }
@@ -78,12 +80,12 @@ export function ReelsError({ onRetry }: { onRetry: () => void }) {
   return (
     <div
       role="alert"
-      className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-[76px] text-center text-on-media max-md:pb-[100px]"
+      className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-19 text-center text-on-media max-md:pb-25"
     >
       <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
         <CircleAlert size={26} />
       </span>
-      <h2 className="font-display text-[18px] font-medium leading-[22px]">
+      <h2 className="font-display text-body-lg font-medium leading-[22px]">
         {t("Couldn’t load Reels")}
       </h2>
       <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">

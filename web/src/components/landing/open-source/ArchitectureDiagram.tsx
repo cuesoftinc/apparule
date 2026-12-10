@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
   useEffect,
@@ -561,7 +562,7 @@ export function ArchitectureDiagram() {
           !unavailable && height ? { height: height + reserve } : undefined
         }
         className={clsx(
-          "relative w-full overflow-hidden rounded-[20px] border border-ln-line bg-ln-raised",
+          "relative w-full overflow-hidden rounded-2xl border border-ln-line bg-ln-raised",
           !unavailable && !height && "h-[640px] lg:h-[620px]",
         )}
       >
@@ -647,7 +648,7 @@ export function ArchitectureDiagram() {
             >
               {NODES.map((node) => (
                 <li key={node.id} className="contents">
-                  <button
+                  <Pressable
                     type="button"
                     ref={(el) => {
                       if (el) names.current.set(node.id, el);
@@ -678,7 +679,7 @@ export function ArchitectureDiagram() {
                     )}
                   >
                     {node.label}
-                  </button>
+                  </Pressable>
                   <span id={`${cardId}-${node.id}`} className="sr-only">
                     {describe(node)}
                   </span>

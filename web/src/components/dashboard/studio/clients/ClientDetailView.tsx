@@ -5,6 +5,8 @@
 // (shared from the client's account, typed by hand, or two photos taken on
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
+import { Chip } from "@/components/ui/Chip";
+import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -34,9 +36,8 @@ import {
 import { useToasts } from "../../toast-context";
 import { CaptureFlow, type CaptureStage } from "../../vault/CaptureFlow";
 import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
-import { DialogAction } from "../../vault/DialogAction";
 import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
-import { Pill } from "../../vault/MeasurementsPanel";
+
 import { swavesPasteText } from "../../vault/swaves-paste";
 import { valueText } from "../../vault/vault-data";
 import { VaultDialog } from "../../vault/VaultDialog";
@@ -137,7 +138,7 @@ function SharingPanel({
         </p>
         {active || pending ? (
           <Button
-            kind="quiet"
+            kind="secondary"
             size="sm"
             className="self-start"
             onClick={onStop}
@@ -149,7 +150,7 @@ function SharingPanel({
           </Button>
         ) : (
           <Button
-            kind="tonal"
+            kind="secondary"
             size="sm"
             className="self-start"
             onClick={onAsk}
@@ -194,16 +195,18 @@ function HistoryRow({
         ) : null}
       </span>
       {session.source === "tailor" ? (
-        <button
+        <IconButton
+          size="sm"
           type="button"
           onClick={onDelete}
           aria-label={t("Delete the {date} session", {
             date: DATE().format(new Date(session.created_at)),
           })}
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
+          tone="muted"
+          className="shrink-0"
         >
           <Trash2 size={18} aria-hidden />
-        </button>
+        </IconButton>
       ) : null}
     </li>
   );
@@ -383,15 +386,15 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             ))}
           </ul>
           <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-            <DialogAction
+            <Button
               kind="secondary"
               onClick={() => {
                 void capture.retake().then(() => setStage("photos"));
               }}
             >
               {t("Retake")}
-            </DialogAction>
-            <DialogAction
+            </Button>
+            <Button
               kind="primary"
               loading={capture.phase === "saving"}
               data-testid="client-capture-save"
@@ -400,7 +403,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               }}
             >
               {t("Save")}
-            </DialogAction>
+            </Button>
           </div>
         </VaultDialog>
       ) : null}
@@ -446,11 +449,11 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           )}
         </p>
         <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-          <DialogAction kind="secondary" onClick={() => setCard(null)}>
+          <Button kind="secondary" onClick={() => setCard(null)}>
             {t("Keep")}
-          </DialogAction>
-          <DialogAction
-            kind="danger"
+          </Button>
+          <Button
+            kind="destructive"
             data-testid="client-delete-confirm"
             onClick={() =>
               void client
@@ -462,7 +465,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
             }
           >
             {t("Delete")}
-          </DialogAction>
+          </Button>
         </div>
       </VaultDialog>
     </>
@@ -476,7 +479,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         back={back}
         actions={
           <Button
-            kind="tonal"
+            kind="secondary"
             size="sm"
             onClick={() => setCard("edit")}
             data-testid="client-edit"
@@ -517,7 +520,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 </p>
               ) : null}
               <Button
-                kind="quiet-danger"
+                kind="quietDanger"
                 size="sm"
                 className="self-start"
                 onClick={() => setCard("delete")}
@@ -579,20 +582,18 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               title={t("Measurements")}
               actions={
                 <div role="group" aria-label={t("Unit")} className="flex gap-1">
-                  <Pill
-                    selected={units.system === "imperial"}
+                  <Chip
+                    kind={units.system === "imperial" ? "selected" : "default"}
                     onClick={() => units.setSystem("imperial")}
-                    label={t("Inches")}
-                  >
-                    {t("in")}
-                  </Pill>
-                  <Pill
-                    selected={units.system === "metric"}
+                    aria-label={t("Inches")}
+                    label={t("in")}
+                  />
+                  <Chip
+                    kind={units.system === "metric" ? "selected" : "default"}
                     onClick={() => units.setSystem("metric")}
-                    label={t("Centimetres")}
-                  >
-                    {t("cm")}
-                  </Pill>
+                    aria-label={t("Centimetres")}
+                    label={t("cm")}
+                  />
                 </div>
               }
             >
@@ -616,7 +617,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 ))}
               </ul>
               <div className="flex flex-wrap items-center gap-3">
-                <DialogAction
+                <Button
                   kind="primary"
                   onClick={() => setCard("options")}
                   data-testid="client-measure"
@@ -624,19 +625,19 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   {detail.latest.length === 0
                     ? t("Take Measurements")
                     : t("Measure Again")}
-                </DialogAction>
+                </Button>
               </div>
               {swavesText ? (
                 <div className="-ms-3 flex flex-wrap items-center gap-x-2">
                   <Button
-                    kind="link"
+                    kind="ghost"
                     data-testid="client-copy-swaves"
                     onClick={copyForSwaves}
                   >
                     {t("Copy Measurements")}
                   </Button>
                   <Button
-                    kind="link"
+                    kind="ghost"
                     data-testid="client-share"
                     onClick={share}
                   >

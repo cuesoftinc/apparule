@@ -76,14 +76,14 @@ export function CaptureResults({
 
       <div className="flex gap-2">
         <Button
-          kind="gradient-primary"
+          kind="primary"
           loading={saving}
           onClick={onSave}
           className="flex-1"
         >
           {t("Save to Vault")}
         </Button>
-        <Button kind="quiet" disabled={saving} onClick={onRetake}>
+        <Button kind="secondary" disabled={saving} onClick={onRetake}>
           {t("Retake")}
         </Button>
       </div>

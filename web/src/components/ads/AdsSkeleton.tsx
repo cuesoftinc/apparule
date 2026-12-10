@@ -1,14 +1,9 @@
 "use client";
 
 // Loading skeletons of the console: bones in the loaded layout.
+import { Bone } from "@/components/ui/Skeleton";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
-
-const BONE = "animate-pulse rounded-card bg-border motion-reduce:animate-none";
-
-export function Bone({ className }: { className?: string }) {
-  return <span aria-hidden className={clsx("block", BONE, className)} />;
-}
 
 /** A text line's box at its line height, holding a bone of the given width. */
 export function LineBone({ line, bone }: { line: string; bone: string }) {

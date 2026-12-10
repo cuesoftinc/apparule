@@ -4,6 +4,7 @@
 // vault manual entry): tape-measure slider + numeric field + cm/in toggle ·
 // state default / active / error (MI-13). Value changes animate the
 // caller's sparkline preview via onChange.
+import { RangeInput } from "@/components/ui/Input";
 import { N_, translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { CM_PER_IN } from "@/lib/format";
@@ -145,8 +146,7 @@ export function ManualMeasureRow({
             />
           ))}
         </div>
-        <input
-          type="range"
+        <RangeInput
           aria-label={t("{name} slider", { name: humanizeMeasureName(name) })}
           min={min}
           max={max}

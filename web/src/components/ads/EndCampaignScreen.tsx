@@ -153,7 +153,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
                 </Button>
                 <Link
                   href={`${ADS_HOME}/${campaign.id}`}
-                  className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                  className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 >
                   {t("Keep Running")}
                 </Link>

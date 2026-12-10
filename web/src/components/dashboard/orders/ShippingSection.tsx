@@ -4,6 +4,7 @@
 // added to the designer's price and shown before the shopper pays, with the
 // duties note. Asks for rates once when the quoted order opens; a deployment
 // with no carrier answers 404 and the section steps aside.
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
@@ -13,7 +14,7 @@ import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { AddressDialog } from "./AddressDialog";
-import { Bone } from "./OrdersSkeletons";
+import { Bone } from "@/components/ui/Skeleton";
 import { PaneSection } from "./OrderPane";
 import { tNow } from "@/i18n/marker";
 
@@ -152,8 +153,8 @@ export function ShippingSection({
           />
           <div className="px-4 md:px-0">
             <Button
-              kind="tonal"
-              className="h-11 self-start px-5"
+              kind="secondary"
+              className="self-start"
               onClick={() => setEditing(true)}
             >
               {tNow("Edit Address")}
@@ -164,7 +165,7 @@ export function ShippingSection({
       {!asking && problem?.kind === "again" ? (
         <div className="flex flex-col gap-3 px-4 md:px-0">
           <p className="text-body text-text-2">{problem.message}</p>
-          <Button kind="tonal" className="h-11 self-start px-5" onClick={ask}>
+          <Button kind="secondary" className="self-start" onClick={ask}>
             {tNow("Try Again")}
           </Button>
         </div>
@@ -179,7 +180,7 @@ export function ShippingSection({
             {shipping.rates.map((rate) => {
               const on = selected?.id === rate.id;
               return (
-                <button
+                <Pressable
                   key={rate.id}
                   type="button"
                   role="radio"
@@ -220,7 +221,7 @@ export function ShippingSection({
                   <span className="tnum text-body font-semibold text-text">
                     {formatMoney(rate.amount_cents, rate.currency)}
                   </span>
-                </button>
+                </Pressable>
               );
             })}
           </div>

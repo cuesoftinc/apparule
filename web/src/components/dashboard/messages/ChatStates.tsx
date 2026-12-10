@@ -3,8 +3,8 @@
 // The states of a chat pane besides the thread: the Loading skeleton
 // (alternating bubbles), the "Say hello" intro of an empty chat and the
 // "Couldn’t load new messages" banner above saved messages.
+import { ButtonLink } from "@/components/ui/Button";
 import { CircleAlert } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
 import { useT } from "@/i18n/I18nProvider";
@@ -30,8 +30,8 @@ export function ChatSkeleton() {
           <span
             className={
               sent
-                ? "h-8 w-[142px] rounded-[20px] bg-border"
-                : "h-8 w-[156px] rounded-[20px] bg-border"
+                ? "h-8 w-[142px] rounded-2xl bg-border"
+                : "h-8 w-[156px] rounded-2xl bg-border"
             }
           />
         </div>
@@ -66,12 +66,14 @@ export function ChatIntro({
       </p>
       <p className="text-micro text-text-2">{handle}</p>
       {profileHref ? (
-        <Link
+        <ButtonLink
+          kind="secondary"
+          size="md"
           href={profileHref}
-          className="mt-3 inline-flex h-11 w-40 items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className="mt-3 w-40"
         >
           {t("View Profile")}
-        </Link>
+        </ButtonLink>
       ) : null}
       <p className="mt-3 text-body font-semibold text-text">{t("Say hello")}</p>
       <p className="text-micro text-text-2">
@@ -98,7 +100,7 @@ export function StaleBanner({ onRetry }: { onRetry: () => void }) {
           {t("Showing the messages we saved.")}
         </p>
       </div>
-      <Button kind="tonal" size="sm" className="h-9 px-4" onClick={onRetry}>
+      <Button kind="secondary" size="sm" onClick={onRetry}>
         {t("Try Again")}
       </Button>
     </div>

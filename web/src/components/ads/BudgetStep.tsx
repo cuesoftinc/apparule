@@ -14,7 +14,7 @@ import { currencySymbol } from "@/lib/format";
 import { AdsContinue } from "./AdsContinue";
 import { AdsCurrencyDialog } from "./AdsCurrencyDialog";
 import { AdsDateDialog, MAX_RUN_DAYS } from "./AdsDateDialog";
-import { DialogField, LineInput } from "./AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import { AdsStepFrame } from "./AdsStepFrame";
 import { AdsTimeDialog } from "./AdsTimeDialog";
 import { EstimateCard } from "./EstimateCard";
@@ -105,7 +105,7 @@ export function BudgetStep() {
           onOpen={() => setDialog("currency")}
         />
         {priced ? (
-          <LineInput
+          <TextField
             className="mt-2"
             label={t("Total Budget")}
             prefix={currencySymbol(draft.currency)}
@@ -118,7 +118,7 @@ export function BudgetStep() {
               update({ budgetText: e.target.value.replace(/[^\d.,]/g, "") });
             }}
             error={budgetError}
-            hint={t("Minimum {amountPlain}", {
+            helper={t("Minimum {amountPlain}", {
               amountPlain: formatAmountPlain(minMinor, draft.currency),
             })}
           />

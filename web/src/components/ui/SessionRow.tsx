@@ -3,6 +3,7 @@
 // SessionRow — design.md §8.2b: context history (date + method chip +
 // values + delete) / picker (radio select + freshness warning fresh /
 // aging / stale) · state default / selected.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { FileDown, Trash2 } from "lucide-react";
 import type { MeasurementSession } from "@/models";
@@ -111,7 +112,7 @@ export function SessionRow({
 
   if (context === "picker") {
     return (
-      <button
+      <Pressable
         type="button"
         role="radio"
         aria-checked={selected}
@@ -125,7 +126,7 @@ export function SessionRow({
         )}
       >
         {body}
-      </button>
+      </Pressable>
     );
   }
 
@@ -142,35 +143,35 @@ export function SessionRow({
         // F2-9: per-session export, both documented formats (api.md §2).
         <span className="flex shrink-0 items-center gap-1">
           <FileDown size={16} aria-hidden className="text-text-2" />
-          <button
+          <Pressable
             type="button"
             aria-label={t("Export session as CSV")}
             onClick={() => onExport("csv")}
             className="text-caption font-semibold text-link"
           >
             {t("CSV")}
-          </button>
+          </Pressable>
           <span aria-hidden className="text-caption text-text-2">
             ·
           </span>
-          <button
+          <Pressable
             type="button"
             aria-label={t("Export session as PDF")}
             onClick={() => onExport("pdf")}
             className="text-caption font-semibold text-link"
           >
             {t("PDF")}
-          </button>
+          </Pressable>
         </span>
       ) : null}
-      <button
+      <Pressable
         type="button"
         aria-label={t("Delete session")}
         onClick={onDelete}
         className="shrink-0 text-text-2 hover:text-error"
       >
         <Trash2 size={18} />
-      </button>
+      </Pressable>
     </div>
   );
 }

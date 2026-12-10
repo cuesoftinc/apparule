@@ -3,6 +3,7 @@
 // Book a model (R24): dates from the designed date dialog, an optional event,
 // a note and an optional rate offer. A clash with an accepted booking comes
 // back as the date_taken message in the dialog.
+import { Pressable } from "@/components/ui/Pressable";
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { labelYmd, ymd } from "@/components/ads/calendar-days";
@@ -35,10 +36,10 @@ function DateField({
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-micro font-semibold text-text">{label}</span>
-      <button type="button" onClick={onOpen} className={FIELD}>
+      <Pressable type="button" onClick={onOpen} className={FIELD}>
         <CalendarDays size={18} className="shrink-0 text-text-2" aria-hidden />
         <span className="truncate">{labelYmd(value)}</span>
-      </button>
+      </Pressable>
     </div>
   );
 }

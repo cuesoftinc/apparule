@@ -122,7 +122,7 @@ describe("the Measure tab", () => {
     expect(screen.getByTestId("vault-retake")).toHaveTextContent(
       "Measure Again",
     );
-    expect(screen.getByTestId("vault-copy-swaves")).toBeInTheDocument();
+    expect(screen.getByTestId("more-menu")).toBeInTheDocument();
     expect(screen.getByTestId("vault-share")).toBeInTheDocument();
   });
 

@@ -8,6 +8,8 @@
 // two-line block — the rendered `$ ` prompts are decorative (select-none)
 // and stay out of the payload. Tablist semantics: roving tabindex +
 // Arrow/Home/End focus.
+import { Button } from "./Button";
+import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
@@ -78,7 +80,7 @@ export function CodeSnippetTabs({
           {tabs.map((tab, i) => {
             const isActive = i === active;
             return (
-              <button
+              <Pressable
                 key={tab.label}
                 ref={(el) => {
                   tabRefs.current[i] = el;
@@ -90,7 +92,7 @@ export function CodeSnippetTabs({
                 onClick={() => select(i)}
                 onKeyDown={(event) => onTabKeyDown(event, i)}
                 className={clsx(
-                  "flex flex-col gap-[5px] text-micro font-semibold",
+                  "flex flex-col gap-1 text-micro font-semibold",
                   "transition-colors duration-120 ease-standard motion-reduce:transition-none",
                   isActive ? "text-bg" : "text-bg/60 hover:text-bg",
                 )}
@@ -103,22 +105,18 @@ export function CodeSnippetTabs({
                     isActive ? "bg-link" : "bg-transparent",
                   )}
                 />
-              </button>
+              </Pressable>
             );
           })}
         </div>
         {/* Figma master (Stage 5): labeled Copy pill; ✓ Copied turns success */}
-        <button
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           aria-label={copied ? t("Copied") : t("Copy commands")}
           onClick={copy}
-          className={clsx(
-            "flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-micro font-semibold",
-            "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-            copied
-              ? "border-success text-success"
-              : "border-bg/30 text-bg hover:bg-bg/10",
-          )}
+          className="shrink-0 gap-1.5"
         >
           {copied ? (
             <Check
@@ -129,8 +127,10 @@ export function CodeSnippetTabs({
           ) : (
             <Copy size={14} />
           )}
-          {copied ? t("Copied") : t("Copy")}
-        </button>
+          <span className={copied ? "text-success" : undefined}>
+            {copied ? t("Copied") : t("Copy")}
+          </span>
+        </Button>
       </div>
       <div className="flex flex-col gap-1 overflow-x-auto px-5 pb-3.5 pt-3 font-mono text-body text-bg">
         {tabs[active].code.split("\n").map((line) => (

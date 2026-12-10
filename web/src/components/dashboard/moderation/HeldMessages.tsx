@@ -4,6 +4,7 @@
 // (flows/trust-safety.md §2): the held lines, the reported one marked. On a
 // conversation report staff pick the lines Remove Messages takes and the
 // member the account actions act on.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, MessageSquare, User } from "lucide-react";
 import type { EvidenceLine } from "@/models";
@@ -34,7 +35,7 @@ const pickable = clsx(
 
 function LineBody({ line }: { line: EvidenceLine }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="text-body text-text">{lineText(line)}</span>
       <span className="truncate text-micro text-text-2">
         {[line.sender ? `@${line.sender}` : "Deleted account"]
@@ -60,7 +61,7 @@ export function HeldMessages({
       {lines.map((line) => (
         <li key={line.id}>
           {onToggle && selected ? (
-            <button
+            <Pressable
               type="button"
               aria-pressed={selected.has(line.id)}
               onClick={() => onToggle(line.id)}
@@ -81,7 +82,7 @@ export function HeldMessages({
                   selected.has(line.id) ? "opacity-100" : "opacity-0",
                 )}
               />
-            </button>
+            </Pressable>
           ) : (
             <div
               className={clsx(rowClass, line.reported && "bg-accent-start/12")}
@@ -128,7 +129,7 @@ export function MemberPicker({
       className="mt-2 flex flex-col gap-1"
     >
       {members.map((username) => (
-        <button
+        <Pressable
           key={username}
           type="button"
           role="radio"
@@ -153,7 +154,7 @@ export function MemberPicker({
               picked === username ? "opacity-100" : "opacity-0",
             )}
           />
-        </button>
+        </Pressable>
       ))}
     </div>
   );

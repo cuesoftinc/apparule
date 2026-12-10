@@ -3,6 +3,7 @@
 // FeedTabs — Figma "Feed Tabs" (Following · For You): two text tabs under the
 // header, the selected one ink with a short violet bar. Roving tabindex with
 // arrow keys; hover, pressed and focus states.
+import { Pressable } from "./Pressable";
 import { useRef } from "react";
 import clsx from "clsx";
 import { N_ } from "@/i18n/marker";
@@ -40,7 +41,7 @@ export function FeedTabs<T extends string>({
       {tabs.map((tab, i) => {
         const selected = tab.key === value;
         return (
-          <button
+          <Pressable
             key={tab.key}
             ref={(el) => {
               refs.current[i] = el;
@@ -74,7 +75,7 @@ export function FeedTabs<T extends string>({
                 className="absolute start-1/2 bottom-1 h-0.5 w-5 -translate-x-1/2 rounded-pill bg-accent"
               />
             ) : null}
-          </button>
+          </Pressable>
         );
       })}
     </div>

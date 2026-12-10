@@ -2,6 +2,7 @@
 
 // Appearance (B7): System, Light or Dark, kept on the device. Radio rows
 // with arrow-key movement; no native radio.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -37,7 +38,7 @@ function ChoiceRow({
   tabIndex?: number;
 }) {
   return (
-    <button
+    <Pressable
       ref={innerRef}
       type="button"
       role="radio"
@@ -67,7 +68,7 @@ function ChoiceRow({
           <span className="text-caption text-text-2">{detail}</span>
         ) : null}
       </span>
-    </button>
+    </Pressable>
   );
 }
 

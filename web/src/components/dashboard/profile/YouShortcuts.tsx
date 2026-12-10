@@ -3,6 +3,7 @@
 // The You shortcuts (R15): one row of pills under your own profile header:
 // Orders, Saved (a shopper's Looks tab is their saved looks), the Try-On
 // Vault and, for a designer, the Designer Studio.
+import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import clsx from "clsx";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -34,9 +35,9 @@ export function YouShortcuts({
         {t("Orders")}
       </Link>
       {designer ? null : (
-        <button type="button" onClick={onSaved} className={PILL}>
+        <Pressable type="button" onClick={onSaved} className={PILL}>
           {t("Saved")}
-        </button>
+        </Pressable>
       )}
       <Link href="/dashboard/vault" prefetch={false} className={PILL}>
         {t("Try-On Vault")}

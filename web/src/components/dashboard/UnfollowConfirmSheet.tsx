@@ -1,6 +1,7 @@
 "use client";
 
 // MI-7: unfollow always goes through a confirm sheet (prevents accidental).
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -28,19 +29,21 @@ export function UnfollowConfirmSheet({
           {t("Their new outfits will stop showing in your feed.")}
         </p>
         <div className="flex w-full flex-col gap-2">
-          <Button
-            kind="destructive"
-            onClick={() => {
-              void target.unfollow();
-              onOpenChange(false);
-            }}
-          >
-            {t("Unfollow @")}
-            {target.username}
-          </Button>
-          <Button kind="quiet" onClick={() => onOpenChange(false)}>
-            {t("Cancel")}
-          </Button>
+          <ButtonGroup fill>
+            <Button
+              kind="destructive"
+              onClick={() => {
+                void target.unfollow();
+                onOpenChange(false);
+              }}
+            >
+              {t("Unfollow @")}
+              {target.username}
+            </Button>
+            <Button kind="secondary" onClick={() => onOpenChange(false)}>
+              {t("Cancel")}
+            </Button>
+          </ButtonGroup>
         </div>
       </div>
     </Sheet>

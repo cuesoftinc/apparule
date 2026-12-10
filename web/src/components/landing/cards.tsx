@@ -272,7 +272,7 @@ export function LookCard({
           position={look.position}
         />
         {sponsored ? (
-          <Pill className="absolute bottom-1.5 start-2 px-2 py-[3px]">
+          <Pill className="absolute bottom-1.5 start-2 px-2 py-1">
             Sponsored
           </Pill>
         ) : null}

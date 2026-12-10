@@ -54,7 +54,7 @@ export function ClientBookView() {
   };
   const addButton = (
     <Button
-      kind="gradient-primary"
+      kind="primary"
       size="sm"
       onClick={() => setAdding(true)}
       data-testid="add-client"
@@ -171,7 +171,7 @@ export function ClientBookView() {
           {list.hasMore && !list.loadingMore ? (
             <div ref={sentinel} className="flex justify-center py-4">
               <Button
-                kind="quiet"
+                kind="secondary"
                 onClick={() => list.loadMore()}
                 data-testid="clients-show-more"
               >

@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
   useEffectEvent,
@@ -272,14 +273,14 @@ export function NavMenu({
           >
             <BrandWordmark className="block h-7 w-auto" />
           </a>
-          <button
+          <Pressable
             type="button"
             aria-label="Close"
             onClick={close}
             className={MENU_CONTROL}
           >
             <CloseGlyph />
-          </button>
+          </Pressable>
         </Container>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

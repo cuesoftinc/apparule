@@ -5,10 +5,12 @@
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
+import { ButtonLink } from "@/components/ui/Button";
+import { Field } from "@/components/ui/FormRow";
+import { Input, BareInput } from "@/components/ui/Input";
 import { pickLocale } from "@/i18n/active";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -40,12 +42,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
 import { SessionRow } from "@/components/ui/SessionRow";
 import { Sheet } from "@/components/ui/Sheet";
-import { Bone } from "../orders/OrdersSkeletons";
-import {
-  LineField,
-  PaneError,
-  lineInputClass,
-} from "@/components/dashboard/settings/PaneParts";
+import { Bone } from "@/components/ui/Skeleton";
+import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
@@ -205,12 +203,14 @@ export function RequestStepperSheet({
             {t("has your measurements for order #")}
             {createdOrder.order_number} {t("— you'll hear back with a quote.")}
           </p>
-          <Link
+          <ButtonLink
+            kind="secondary"
+            size="md"
             href={`/dashboard/orders/${createdOrder.id}`}
-            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-card bg-raised px-5 text-body font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {t("View Order")}
-          </Link>
+          </ButtonLink>
         </section>
       ) : (
         <div className="flex flex-col gap-3">
@@ -421,7 +421,7 @@ export function RequestStepperSheet({
           <footer className="sticky bottom-0 bg-bg-elev pb-2 pt-3">
             {duplicate ? (
               <Button
-                kind="gradient-primary"
+                kind="primary"
                 className="w-full"
                 onClick={() => router.push("/dashboard/orders")}
               >
@@ -429,7 +429,7 @@ export function RequestStepperSheet({
               </Button>
             ) : step < 2 ? (
               <Button
-                kind={canContinue ? "gradient-primary" : "tonal"}
+                kind={canContinue ? "primary" : "secondary"}
                 className="w-full"
                 disabled={!canContinue}
                 onClick={next}
@@ -438,7 +438,7 @@ export function RequestStepperSheet({
               </Button>
             ) : (
               <Button
-                kind={submitting ? "tonal" : "gradient-primary"}
+                kind={submitting ? "secondary" : "primary"}
                 className="w-full"
                 loading={false}
                 disabled={submitting}
@@ -532,56 +532,52 @@ function DeliveryStep({
           onPick={(v) => setDetail("colour", v)}
         />
       ) : null}
-      <LineField label={t("Recipient Name")}>
+      <Field label={t("Recipient Name")}>
         {({ id }) => (
-          <input
+          <Input
             id={id}
             placeholder={t("Full name")}
             autoComplete="name"
             value={details.delivery.recipient_name ?? ""}
             onChange={(e) => setAddress("recipient_name", e.target.value)}
-            className={lineInputClass()}
           />
         )}
-      </LineField>
-      <LineField label={t("Address")}>
+      </Field>
+      <Field label={t("Address")}>
         {({ id }) => (
-          <input
+          <Input
             id={id}
             placeholder={t("Street address")}
             autoComplete="street-address"
             value={details.delivery.line1 ?? ""}
             onChange={(e) => setAddress("line1", e.target.value)}
-            className={lineInputClass()}
           />
         )}
-      </LineField>
-      <LineField label={t("City")}>
+      </Field>
+      <Field label={t("City")}>
         {({ id }) => (
-          <input
+          <Input
             id={id}
             placeholder={t("City")}
             autoComplete="address-level2"
             value={details.delivery.city ?? ""}
             onChange={(e) => setAddress("city", e.target.value)}
-            className={lineInputClass()}
           />
         )}
-      </LineField>
+      </Field>
       {extra.map(({ key, label }) => (
-        <LineField key={key} label={label}>
+        <Field key={key} label={label}>
           {({ id }) => (
-            <input
+            <Input
               id={id}
               placeholder={label}
               value={details.delivery[key] ?? ""}
               onChange={(e) => setAddress(key, e.target.value)}
-              className={lineInputClass()}
             />
           )}
-        </LineField>
+        </Field>
       ))}
-      <LineField
+      <Field
         label={t("Budget")}
         helper={
           post.base_price_cents !== null
@@ -596,7 +592,7 @@ function DeliveryStep({
             <span aria-hidden className="text-body-lg text-text-2">
               {currencySymbol(post.currency)}
             </span>
-            <input
+            <BareInput
               id={id}
               aria-describedby={describedBy}
               inputMode="decimal"
@@ -612,7 +608,7 @@ function DeliveryStep({
             />
           </span>
         )}
-      </LineField>
+      </Field>
       {budgetWarning ? (
         <NoticeRow
           icon="alert"
@@ -621,7 +617,7 @@ function DeliveryStep({
           className="-mx-4 py-0"
         />
       ) : null}
-      <LineField label={t("Target date (optional)")}>
+      <Field label={t("Target date (optional)")}>
         {() => (
           <DateInput
             aria-label={t("Target date")}
@@ -635,7 +631,7 @@ function DeliveryStep({
             minDate={new Date()}
           />
         )}
-      </LineField>
+      </Field>
       {turnaroundWarning ? (
         <NoticeRow
           icon="alert"
@@ -649,18 +645,17 @@ function DeliveryStep({
       ) : null}
       <div className="flex flex-col">
         <p className="text-micro text-text-2">{t("Optional")}</p>
-        <LineField label={t("Notes")}>
+        <Field label={t("Notes")}>
           {({ id }) => (
-            <input
+            <Input
               id={id}
               placeholder={t("Anything the designer should know")}
               maxLength={500}
               value={details.notes}
               onChange={(e) => setDetail("notes", e.target.value)}
-              className={lineInputClass()}
             />
           )}
-        </LineField>
+        </Field>
       </div>
     </div>
   );

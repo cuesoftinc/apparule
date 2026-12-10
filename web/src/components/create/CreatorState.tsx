@@ -2,9 +2,9 @@
 
 // The state message of a creator dialog: a 62 px circle with a glyph, a
 // title, one line and one button (camera trouble, no access, a refusal).
+import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
 import { Camera, CircleAlert, Lock, type LucideIcon } from "lucide-react";
-import Link from "next/link";
 import type { ComponentType } from "react";
 import { Button } from "@/components/ui/Button";
 
@@ -52,7 +52,7 @@ export function CreatorState({
       data-state={state}
       className={clsx(
         "flex flex-col items-center gap-2 px-6 text-center",
-        className ?? "py-[70px]",
+        className ?? "py-18",
       )}
     >
       <span
@@ -68,24 +68,21 @@ export function CreatorState({
       </h2>
       <p className="max-w-[290px] text-body text-text-2">{body}</p>
       {actionHref ? (
-        <Link
+        <ButtonLink
+          kind="primary"
+          size="md"
           href={actionHref}
           data-testid={actionTestId}
           onClick={onAction}
-          className={clsx(
-            "mt-2 inline-flex h-11 cursor-pointer items-center justify-center rounded-card px-5 text-[15px] font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-            primary
-              ? "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
-              : "bg-raised text-text hover:bg-hover active:bg-pressed",
-          )}
+          className={clsx("mt-2", primary ? "" : "")}
         >
           {actionLabel}
-        </Link>
+        </ButtonLink>
       ) : (
         <Button
-          kind={primary ? "gradient-primary" : "tonal"}
+          kind={primary ? "primary" : "secondary"}
           size="sm"
-          className="mt-2 h-11 min-w-[156px]"
+          className="mt-2 min-w-40"
           data-testid={actionTestId}
           onClick={onAction}
         >

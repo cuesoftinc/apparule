@@ -102,12 +102,12 @@ export function ComparisonTable({
             <tr data-testid="cta-row">
               <td className="h-25 px-6" />
               <td className="h-25 text-center">
-                <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
+                <Button kind="primary" size="sm" onClick={onTryCloud}>
                   {t("Start on Cloud")}
                 </Button>
               </td>
               <td className="h-25 px-6 ps-0 text-center">
-                <Button kind="quiet" size="sm" onClick={onSelfHost}>
+                <Button kind="secondary" size="sm" onClick={onSelfHost}>
                   {t("Self-Host It")}
                 </Button>
               </td>

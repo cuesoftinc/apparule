@@ -6,7 +6,7 @@
 // composer that stays under it.
 import { Camera } from "lucide-react";
 import { formatDateUtc } from "@/lib/format";
-import { DialogAction } from "../vault/DialogAction";
+import { Button } from "@/components/ui/Button";
 import { BannerRow } from "./BannerRow";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -34,14 +34,9 @@ export function MessagingRestrictedBanner({
         {t("after reports from other members. You can still read your chats.")}
       </BannerRow>
       {onAskForReview ? (
-        <DialogAction
-          kind="secondary"
-          size="xl"
-          className="w-full"
-          onClick={onAskForReview}
-        >
+        <Button kind="secondary" className="w-full" onClick={onAskForReview}>
           {t("Ask for Review")}
-        </DialogAction>
+        </Button>
       ) : null}
     </div>
   );

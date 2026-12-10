@@ -3,6 +3,8 @@
 // Model parts: the 3:4 discovery tile and its skeleton, the portfolio tile, the
 // chip that names a tagged model, and the booking state pill. One tile shape
 // at every width; only the column count changes.
+import { IconButton } from "@/components/ui/IconButton";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -136,7 +138,7 @@ export function PortfolioTile({
   );
   if (onOpen) {
     return (
-      <button
+      <Pressable
         type="button"
         data-testid="portfolio-tile"
         aria-label={t("Open {title}", { title: item.title })}
@@ -148,21 +150,23 @@ export function PortfolioTile({
         )}
       >
         {body}
-      </button>
+      </Pressable>
     );
   }
   return (
     <div data-testid="portfolio-tile" className={shape}>
       {body}
       {onRemove ? (
-        <button
+        <IconButton
+          size="sm"
           type="button"
           aria-label={t("Remove {title}", { title: item.title })}
           onClick={onRemove}
-          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          tone="scrim"
+          className="absolute end-2 top-2"
         >
           <X size={18} aria-hidden />
-        </button>
+        </IconButton>
       ) : null}
     </div>
   );

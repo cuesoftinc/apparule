@@ -10,7 +10,7 @@ import { PageToolbar } from "@/components/dashboard/page-scaffold";
 import { AdsBody, AdsPage, AdsState } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReceiptChipsSkeleton, ReceiptsSkeleton } from "./AdsSkeleton";
-import { ChoiceChip } from "./ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { ReceiptRow, ReceiptTableHead } from "./ReceiptRow";
 import { CURRENCY_NAMES } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
@@ -104,19 +104,19 @@ export function AdReceiptsScreen() {
           aria-label={t("Filter by currency")}
           className="mt-2 flex flex-wrap gap-2 px-3 md:mt-0 md:px-0"
         >
-          <ChoiceChip
+          <Chip
             label={t("All")}
-            selected={currency === ALL}
+            kind={currency === ALL ? "selected" : "default"}
             onClick={() => setCurrency(ALL)}
           />
           {currencies.map((code) => (
-            <ChoiceChip
+            <Chip
               key={code}
               label={currencySymbol(code)}
               aria-label={t("Receipts in {symbol}", {
                 symbol: currencySymbol(code),
               })}
-              selected={currency === code}
+              kind={currency === code ? "selected" : "default"}
               onClick={() => setCurrency(code)}
             />
           ))}

@@ -59,16 +59,16 @@ export function RequestBar({
           className="flex items-start gap-2 @[560px]:w-[296px] @[560px]:shrink-0"
         >
           <Button
-            kind="gradient-primary"
-            className="h-[52px] flex-1 rounded-card px-5 @[560px]:h-11"
+            kind="primary"
+            className="flex-1"
             loading={working}
             onClick={onAccept}
           >
             {t("Accept")}
           </Button>
           <Button
-            kind="tonal"
-            className="h-[52px] flex-1 rounded-card px-5 @[560px]:h-11"
+            kind="secondary"
+            className="flex-1"
             disabled={working}
             onClick={onDecline}
           >

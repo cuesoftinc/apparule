@@ -4,6 +4,7 @@
 // search field once it holds text. Search fields are text inputs with
 // enterKeyHint="search", never type="search", whose clear glyph is the
 // browser's own (scripts/check-boundaries.mjs fails the build on one).
+import { IconButton } from "./IconButton";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { N_ } from "@/i18n/marker";
@@ -20,16 +21,15 @@ export function SearchClearButton({
   className?: string;
 }) {
   return (
-    <button
+    <IconButton
+      size="sm"
       type="button"
       aria-label={label}
       onClick={onClear}
-      className={clsx(
-        "grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none",
-        className,
-      )}
+      tone="muted"
+      className={clsx("shrink-0", className)}
     >
       <X size={size} aria-hidden />
-    </button>
+    </IconButton>
   );
 }

@@ -2,6 +2,7 @@
 
 // The menu of a sponsored post (the phone app's Ad menu): Why You See This Ad,
 // Hide This Ad and Report Ad.
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useState } from "react";
 import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
@@ -44,7 +45,7 @@ function Reasons({ serveId }: { serveId: string }) {
         <p className="text-body text-text-2">
           {t("Couldn't load this. Try again in a moment.")}
         </p>
-        <button
+        <Pressable
           type="button"
           className="cursor-pointer text-body font-semibold text-accent-text hover:underline"
           onClick={() => {
@@ -53,7 +54,7 @@ function Reasons({ serveId }: { serveId: string }) {
           }}
         >
           {t("Try Again")}
-        </button>
+        </Pressable>
       </div>
     );
   }

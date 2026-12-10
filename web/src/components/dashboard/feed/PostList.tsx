@@ -241,7 +241,7 @@ export function PostList({
             {t("Couldn't load more posts.")}
           </span>
           <Button
-            kind="tonal"
+            kind="secondary"
             size="sm"
             data-testid={`${testId}-load-more-retry`}
             onClick={() => void feed.loadMore()}

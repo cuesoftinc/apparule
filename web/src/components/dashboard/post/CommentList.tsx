@@ -4,6 +4,7 @@
 // threaded rows (Author tag, @mention colour, Reply, like with count; a reply
 // indents 56 px), and the loading, empty and error states. Renders inside the
 // scroll area its parent owns.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -106,7 +107,7 @@ function Row({
         </div>
         <Body text={comment.body} author={isAuthor} />
         <div className="flex items-center gap-3">
-          <button
+          <Pressable
             type="button"
             aria-label={t("Reply to {username}", {
               username: comment.author.username,
@@ -116,9 +117,9 @@ function Row({
             className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
           >
             {t("Reply")}
-          </button>
+          </Pressable>
           {onReport && !posting ? (
-            <button
+            <Pressable
               type="button"
               aria-label={t("Report {username}'s comment", {
                 username: comment.author.username,
@@ -127,11 +128,11 @@ function Row({
               className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
             >
               {t("Report")}
-            </button>
+            </Pressable>
           ) : null}
         </div>
       </div>
-      <button
+      <Pressable
         type="button"
         aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
@@ -146,7 +147,7 @@ function Row({
         <span className="tnum font-display text-body font-medium">
           {formatCount(comment.like_count)}
         </span>
-      </button>
+      </Pressable>
     </li>
   );
 }
@@ -213,7 +214,7 @@ export function CommentList({
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
       <h2
         id="post-comments-title"
-        className="px-4 py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text"
+        className="px-4 py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
       >
         {t("Comments")}
       </h2>
@@ -283,7 +284,7 @@ export function CommentList({
       ) : null}
       {hasMore ? (
         <div className="flex justify-center py-3">
-          <Button kind="quiet" size="sm" onClick={onLoadMore}>
+          <Button kind="secondary" size="sm" onClick={onLoadMore}>
             {t("Show More Comments")}
           </Button>
         </div>

@@ -13,6 +13,7 @@
 // Support. State default / active / hover / pressed / focus.
 "use client";
 
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import {
   useEffect,
@@ -265,7 +266,7 @@ export function NavRail({
           />
         </li>
         <li>
-          <button
+          <Pressable
             type="button"
             onClick={() => setPreference(THEME_CYCLE[preference])}
             aria-label={themeToggleLabel(preference)}
@@ -279,7 +280,7 @@ export function NavRail({
                 {t("Appearance")}
               </span>
             ) : null}
-          </button>
+          </Pressable>
         </li>
         <li>
           <a
@@ -346,7 +347,7 @@ export function NavRailItem({
         {item.badge ? (
           <span
             data-testid="nav-badge"
-            className="tnum absolute -end-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent"
+            className="tnum absolute -end-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent"
           >
             {item.badge}
           </span>
@@ -373,7 +374,7 @@ export function NavRailItem({
   if (item.onSelect) {
     // Action pillar (Create → its menu), not navigation.
     return (
-      <button
+      <Pressable
         type="button"
         onClick={(event) => item.onSelect?.(event.currentTarget)}
         aria-haspopup="menu"
@@ -382,7 +383,7 @@ export function NavRailItem({
         className={clsx("w-full", itemClasses(active, expanded))}
       >
         {content}
-      </button>
+      </Pressable>
     );
   }
   return (

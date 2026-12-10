@@ -7,7 +7,7 @@ import { CalendarPlus, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { useAuth } from "@/auth/AuthContext";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { hostingAccess } from "@/controllers/use-events";
@@ -182,10 +182,10 @@ export function MyEventsScreen() {
             className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
           >
             {TABS.map((t) => (
-              <ChoiceChip
+              <Chip
                 key={t.key}
                 label={t.label}
-                selected={active === t.key}
+                kind={active === t.key ? "selected" : "default"}
                 aria-disabled={status === "loading" || undefined}
                 tabIndex={status === "loading" ? -1 : undefined}
                 className={

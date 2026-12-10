@@ -6,6 +6,8 @@
 // shows likes and comments), the Filters card (D93), sectioned search
 // results (Designers above Looks), loading and offline states, and the post
 // dialog. Render-only over useExplore and useLiveBoard.
+import { ButtonLink } from "@/components/ui/Button";
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,14 +97,16 @@ function LooksSkeleton({
 function ModelsLink() {
   const t = useT();
   return (
-    <Link
+    <ButtonLink
+      kind="ghost"
+      size="md"
       href="/dashboard/models"
       data-testid="models-link"
-      className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-card px-4 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+      className="gap-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {t("Models")}
       <ChevronRight size={16} aria-hidden />
-    </Link>
+    </ButtonLink>
   );
 }
 
@@ -130,10 +134,10 @@ function SectionHead({
           <ChevronRight size={16} aria-hidden />
         </Link>
       ) : seeAll?.onClick ? (
-        <button type="button" onClick={seeAll.onClick} className={link}>
+        <Pressable type="button" onClick={seeAll.onClick} className={link}>
           {seeAll.label ?? t("See All")}
           <ChevronRight size={16} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );
@@ -405,7 +409,7 @@ export function ExploreView() {
             role="group"
             aria-label={t("Search results")}
             data-testid="scope-chips"
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${PAD}`}
           >
             {scopes.map((key) => (
               <Chip
@@ -420,7 +424,7 @@ export function ExploreView() {
           <div
             role="group"
             aria-label={t("Filters")}
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-[14px] md:py-0 ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${PAD}`}
           >
             {CHIP_ORDER.map((key) => (
               <Chip

@@ -3,6 +3,7 @@
 // StoryTray — Figma "Story Tray" (276:975): the ring row above the feed.
 // Default (rings), Loading (skeleton rings), Empty (only Your Story plus a
 // hint); an error hides the tray (D-0 FD1). Items open the story viewer.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { adKey, type StoryTrayItem } from "@/models";
 import type { ReactNode } from "react";
@@ -65,7 +66,7 @@ export function StoryTray({
     const label = item.account.display_name;
     const sponsored = item.sponsored !== undefined;
     return (
-      <button
+      <Pressable
         type="button"
         onClick={() => onOpen(item)}
         data-kind={kind}
@@ -91,7 +92,7 @@ export function StoryTray({
         >
           {sponsored ? t("Sponsored") : label}
         </span>
-      </button>
+      </Pressable>
     );
   };
   const keyOf = (i: StoryTrayItem) =>
@@ -102,7 +103,7 @@ export function StoryTray({
         {lead.map((i) => cell(keyOf(i), itemButton(i)))}
         {cell(
           "own",
-          <button
+          <Pressable
             type="button"
             onClick={() => onOpenOwn(ownItem !== undefined)}
             data-kind={ownItem ? "own" : "own-add"}
@@ -118,7 +119,7 @@ export function StoryTray({
             <span className="w-full truncate text-center text-micro text-text">
               {t("Your Story")}
             </span>
-          </button>,
+          </Pressable>,
         )}
         {rest.map((i) => cell(keyOf(i), itemButton(i)))}
         {others.every((i) => i.sponsored) ? (

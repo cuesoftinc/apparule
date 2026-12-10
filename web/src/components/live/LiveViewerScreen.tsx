@@ -4,6 +4,8 @@
 // over the immersive ground. Connecting, live, ended and the reconnecting
 // banner are the room; "not live yet", "couldn't load" and "isn't available"
 // are pages with the rail.
+import { MediaInput } from "@/components/ui/Input";
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Check,
@@ -32,8 +34,9 @@ import { formatMoney } from "@/lib/format";
 import type { LiveComment, LiveLook, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
-import { LiveBadge, ViewerCount } from "./live-parts";
-import { LoadNotice, LookCard, LookRail, TicketGate } from "./LiveScale";
+import { ViewerCount } from "./live-parts";
+import { LiveBadge } from "@/components/ui/StoryRing";
+import { LoadNotice, LiveLookCard, LookRail, TicketGate } from "./LiveScale";
 import { StatePage } from "./live-page";
 import {
   REACTIONS,
@@ -89,13 +92,13 @@ function HostHeader({
         </p>
       </div>
       {!stream.followed && leading === "live" ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => onFollow(true)}
           className="inline-flex h-7 cursor-pointer items-center rounded-pill border border-on-media-soft px-3 text-micro font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           {t("Follow")}
-        </button>
+        </Pressable>
       ) : null}
       {leading === "live" ? (
         <LiveBadge />
@@ -111,23 +114,23 @@ function HostHeader({
       )}
       <ViewerCount count={stream.viewers} plain className="px-1" />
       {onMore ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("More")}
           onClick={onMore}
           className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           <Ellipsis size={22} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
-      <button
+      <Pressable
         type="button"
         aria-label={t("Close")}
         onClick={onClose}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
         <X size={22} aria-hidden />
-      </button>
+      </Pressable>
     </header>
   );
 }
@@ -219,7 +222,7 @@ function EndedRoom({
           </p>
           <Link
             href={RUNWAYS}
-            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
             {t("Back to Runways")}
           </Link>
@@ -307,7 +310,7 @@ function LiveRoom({
         <LoadNotice load={stream.load} />
         <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
-            <button
+            <Pressable
               key={r.kind}
               type="button"
               aria-label={r.label}
@@ -315,10 +318,10 @@ function LiveRoom({
                 onReact(r.kind);
                 if (r.kind === "heart") hearts.add();
               }}
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+              className="grid size-9 cursor-pointer place-items-center rounded-pill text-body-lg transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
             >
               <span aria-hidden>{r.glyph}</span>
-            </button>
+            </Pressable>
           ))}
         </div>
         {looks.length > 0 ? (
@@ -372,14 +375,14 @@ function LiveRoom({
           ) : null}
           <div className="flex items-center gap-3">
             {stream.comments_enabled && (own || chat === "open") ? (
-              <input
+              <MediaInput
                 type="text"
                 aria-label={t("Add a comment")}
                 placeholder={t("Add a comment")}
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
               />
             ) : (
               <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
@@ -391,7 +394,7 @@ function LiveRoom({
               </p>
             )}
             <span className="relative">
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Send a heart")}
                 onClick={() => {
@@ -401,7 +404,7 @@ function LiveRoom({
                 className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 <Heart size={22} aria-hidden />
-              </button>
+              </Pressable>
               {hearts.bursts.map((b) => (
                 <Heart
                   key={b}
@@ -411,7 +414,7 @@ function LiveRoom({
                 />
               ))}
             </span>
-            <button
+            <Pressable
               type="submit"
               aria-label={t("Send comment")}
               disabled={
@@ -423,11 +426,11 @@ function LiveRoom({
               className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
             >
               <Send size={22} aria-hidden />
-            </button>
+            </Pressable>
           </div>
         </form>
         {opened ? (
-          <LookCard look={opened} onClose={() => setOpened(null)} />
+          <LiveLookCard look={opened} onClose={() => setOpened(null)} />
         ) : null}
       </RoomCard>
       {reporting ? (

@@ -8,8 +8,8 @@
 // at a time: the list at /dashboard/ads, the detail alone at its own route.
 // Loading mirrors that layout; empty, failed and not-available centre in
 // the space left. Under 744 the phone layout stands.
+import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
-import Link from "next/link";
 import { useState } from "react";
 import { Megaphone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -24,7 +24,7 @@ import { CampaignDetailSkeleton, ManagerListSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
 import { CampaignDetailPane } from "./CampaignDetail";
 import { CampaignRow } from "./CampaignRow";
-import { ChoiceChip } from "./ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import {
   STATUS_FILTERS,
   formatReach,
@@ -42,14 +42,16 @@ function NewCampaignButton() {
   // Without the ad checks no campaign can be submitted: no button to start one.
   if (!useCapability("ads_media")) return null;
   return (
-    <Link
+    <ButtonLink
+      kind="primary"
+      size="md"
       href={NEW_CAMPAIGN}
-      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+      className="w-full gap-2"
     >
       <Plus size={18} aria-hidden />
 
       {t("New Campaign")}
-    </Link>
+    </ButtonLink>
   );
 }
 
@@ -220,10 +222,10 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                     className="mt-6 flex flex-wrap gap-2 px-2 md:px-0"
                   >
                     {STATUS_FILTERS.map((f) => (
-                      <ChoiceChip
+                      <Chip
                         key={f.key}
                         label={f.label}
-                        selected={filter === f.key}
+                        kind={filter === f.key ? "selected" : "default"}
                         onClick={() => setFilter(f.key)}
                       />
                     ))}
@@ -259,7 +261,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
               </div>
             ) : adsOn ? (
               <div className="mt-8 md:px-0 min-[880px]:mt-4">
-                <Button kind="tonal" className="w-full" disabled>
+                <Button kind="secondary" className="w-full" disabled>
                   <Plus size={18} aria-hidden />
 
                   {t("New Campaign")}
