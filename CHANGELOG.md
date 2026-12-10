@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-10
+
+### Fixed
+
+- Apple and Google sign-in on Android returns to the app signed in.
+- Uploads reach the event bus instead of timing out.
+- The try-on worker waits for the event bus instead of exiting.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
