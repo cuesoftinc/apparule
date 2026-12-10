@@ -13,6 +13,7 @@ import { announceModelTags } from "@/controllers/model-tag-events";
 import type { ModelSummary } from "@/models/entities/modelling";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
 import { ReportDialog } from "../safety/ReportDialog";
+import { DeletePostDialog } from "./DeletePostDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
@@ -50,6 +51,8 @@ export interface PostOptionsSheetProps {
    * their own (block-events), a page that is only this post leaves.
    */
   onBlocked?: () => void;
+  /** The author deleted the post; a page that is only this post leaves. */
+  onDeleted?: (post: Post) => void;
 }
 
 export function PostOptionsSheet({
@@ -58,12 +61,14 @@ export function PostOptionsSheet({
   onCopied,
   onSend,
   onBlocked,
+  onDeleted,
 }: PostOptionsSheetProps) {
   const t = useT();
   const { showToast } = useToasts();
   const { account } = useAuth();
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [tagPost, setTagPost] = useState<Post | null>(null);
+  const [deletePost, setDeletePost] = useState<Post | null>(null);
 
   const saveTags = async (target: Post, picked: ModelSummary[]) => {
     try {
@@ -99,6 +104,8 @@ export function PostOptionsSheet({
     post !== null &&
     account != null &&
     post.designer.username === account.username;
+  // Edit Tags and Delete are the author's; the same test gates both.
+  const canDelete = canEditTags;
 
   return (
     <>
@@ -139,8 +146,25 @@ export function PostOptionsSheet({
               }}
             />
           ) : null}
+          {canDelete ? (
+            <MenuItem
+              label={t("Delete Post")}
+              destructive
+              onSelect={() => {
+                setDeletePost(post);
+                onOpenChange(false);
+              }}
+            />
+          ) : null}
         </div>
       </Sheet>
+      <DeletePostDialog
+        post={deletePost}
+        onOpenChange={(open) => {
+          if (!open) setDeletePost(null);
+        }}
+        onDeleted={onDeleted}
+      />
       <TagModelsDialog
         open={tagPost !== null}
         onOpenChange={(open) => {

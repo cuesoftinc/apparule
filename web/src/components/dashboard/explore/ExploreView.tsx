@@ -711,6 +711,7 @@ export function ExploreView() {
         // The grid reloads through the post-block step; an open post of the
         // blocked author closes with it.
         onBlocked={() => setOpenPostId(null)}
+        onDeleted={() => setOpenPostId(null)}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}
