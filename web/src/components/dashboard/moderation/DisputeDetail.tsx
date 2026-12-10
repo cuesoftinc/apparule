@@ -103,7 +103,7 @@ function Detail({
         </h4>
         <dl
           data-testid="dispute-measurements"
-          className="grid grid-cols-2 gap-x-4 gap-y-1 text-body text-text"
+          className="grid grid-cols-2 gap-2 text-body text-text"
         >
           {order.snapshot.values.measurements.map((m) => (
             <div key={m.name} className="flex justify-between gap-2">
@@ -122,14 +122,18 @@ function Detail({
           {order.delivery.country}
         </p>
       </section>
-      <section aria-label={t("Thread")} className="flex flex-col gap-2">
+      <section
+        aria-label={t("Thread")}
+        className="flex flex-col gap-2"
+        data-testid="dispute-thread"
+      >
         <h4 className="text-caption font-semibold text-text-2">
           {t("Thread")}
         </h4>
         {messages.length === 0 ? (
           <p className="text-body text-text-2">{t("No messages yet.")}</p>
         ) : (
-          <ul className="flex flex-col gap-2" data-testid="dispute-thread">
+          <ul className="flex flex-col gap-2">
             {messages.map((m) => (
               <li
                 key={m.id}
