@@ -34,7 +34,7 @@ export function CommunityCard({
     >
       {/* Discord brand blurple — documented raw-hex exception (brand glyph
           color, not a UI token; identical both themes, as on the canvas) */}
-      <DiscordMark size={32} className="shrink-0 text-[#5865F2]" />
+      <DiscordMark size={32} className="shrink-0 text-discord" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-body-lg font-semibold text-text">
           {t("Join the apparule Discord")}

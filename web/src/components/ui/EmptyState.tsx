@@ -2,6 +2,7 @@
 // CTA; contexts feed / vault / orders / explore / notifications (every list
 // defines one). The Afrocentric pattern asset (§2) is still a design-prep
 // item — until it ships, a low-opacity geometric line pattern stands in.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import {
   Bell,
@@ -143,7 +144,7 @@ export function EmptyState({
           className={clsx(
             "font-display text-text",
             master
-              ? "text-[18px] font-medium leading-[22px]"
+              ? "text-body-lg font-medium leading-[22px]"
               : "text-body-lg font-bold",
           )}
         >
@@ -160,21 +161,24 @@ export function EmptyState({
       >
         {line ?? spec.line}
       </p>
-      {cta ? (
-        <Button
-          kind={spec.ctaKind === "primary" && !tonal ? "primary" : "tonal"}
-          size="sm"
-          onClick={onCta}
-          className="mt-2"
-        >
-          {cta}
-        </Button>
-      ) : null}
-      {spec.cta2 ? (
-        <Button kind="tonal" size="sm" onClick={onSecondaryCta}>
-          {spec.cta2}
-        </Button>
-      ) : null}
+      <ButtonGroup fill>
+        {cta ? (
+          <Button
+            kind={
+              spec.ctaKind === "primary" && !tonal ? "primary" : "secondary"
+            }
+            size="sm"
+            onClick={onCta}
+          >
+            {cta}
+          </Button>
+        ) : null}
+        {spec.cta2 ? (
+          <Button kind="secondary" size="sm" onClick={onSecondaryCta}>
+            {spec.cta2}
+          </Button>
+        ) : null}
+      </ButtonGroup>
     </div>
   );
 }

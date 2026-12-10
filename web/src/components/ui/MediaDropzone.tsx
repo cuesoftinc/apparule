@@ -4,6 +4,7 @@
 // uploading (progress) / error (size · type) · tiles ×≤10 with drag-reorder
 // handle, alt-text indicator, remove. Create flow limits [Decided]: images
 // only, ≤10 items, ≤10MB each, JPEG/PNG/WebP.
+import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "./Pressable";
 import { useRef } from "react";
 import clsx from "clsx";
@@ -102,9 +103,8 @@ export function MediaDropzone({
           </>
         )}
       </Pressable>
-      <input
+      <FileInput
         ref={inputRef}
-        type="file"
         accept="image/jpeg,image/png,image/webp"
         multiple
         hidden

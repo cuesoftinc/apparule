@@ -95,7 +95,7 @@ export function ProfileTabs({
             onClick={() => onSelect(tab.key)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={clsx(
-              "relative grid flex-1 place-items-center rounded-[4px]",
+              "relative grid flex-1 place-items-center rounded-sm",
               "transition-colors duration-120 ease-standard motion-reduce:transition-none",
               "hover:bg-hover active:bg-pressed",
               active ? "text-text" : "text-text-2 hover:text-text",

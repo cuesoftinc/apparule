@@ -22,7 +22,7 @@ import { getT } from "@/i18n/server";
 // out for each width (the photograph beside or above the form on tablet and
 // desktop, the phone column under 744).
 const LEGAL_LINK =
-  "rounded-[4px] text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none";
+  "rounded-sm text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none";
 
 export function generateMetadata(): Metadata {
   return pageMetadata(

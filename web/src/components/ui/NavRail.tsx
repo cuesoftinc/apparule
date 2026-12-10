@@ -347,7 +347,7 @@ export function NavRailItem({
         {item.badge ? (
           <span
             data-testid="nav-badge"
-            className="tnum absolute -end-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent"
+            className="tnum absolute -end-2 -top-1.5 grid min-w-4 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent"
           >
             {item.badge}
           </span>

@@ -17,7 +17,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { Menu, Star, X } from "lucide-react";
 import { BrandWordmark } from "./BrandWordmark";
-import { Button } from "./Button";
+import { Button, ButtonLink } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -151,17 +151,18 @@ export function MarketingNav({
             </a>
           ))}
           {/* link 4/4 — GitHub as the compact star badge (canon revision) */}
-          <a
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={githubHref}
             target="_blank"
             rel="noreferrer"
             data-testid="star-badge"
             aria-label={githubAriaLabel}
             onClick={onGithubClick}
-            className="flex h-9 items-center gap-2 rounded-pill border border-border px-3 text-caption font-semibold text-text hover:bg-border/30"
           >
             <StarBadgeLabel starCount={starCount} />
-          </a>
+          </ButtonLink>
         </div>
         <div className="ms-auto hidden items-center gap-3 md:flex">
           {trailing}

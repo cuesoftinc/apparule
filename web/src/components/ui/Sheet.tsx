@@ -5,7 +5,7 @@
 // dialog supplies focus trap/ARIA; visuals are token-built. On <md screens
 // the panel docks to the bottom; ≥md it centers (desktop modal) in the
 // dimmed room beside the nav rail (--rail-half, globals.css).
-import { Pressable } from "./Pressable";
+import { IconButton } from "./IconButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
@@ -107,7 +107,7 @@ export function Sheet({
               ? [
                   "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 -translate-y-1/2",
                   compact
-                    ? "w-[calc(100vw-32px)] rounded-[16px] shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
+                    ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
                     : size === "filters"
                       ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
                       : "w-[calc(100vw-48px)] rounded-card shadow-lg",
@@ -126,7 +126,7 @@ export function Sheet({
           {/* Figma master (50:296): mobile grabber, centered 16px title */}
           {card ? null : (
             <div className="flex justify-center pt-2 md:hidden" aria-hidden>
-              <span className="h-1 w-9 rounded-[2px] bg-border" />
+              <span className="h-1 w-9 rounded-xs bg-border" />
             </div>
           )}
           <header
@@ -138,14 +138,15 @@ export function Sheet({
             )}
           >
             {onBack ? (
-              <Pressable
+              <IconButton
+                size="sm"
                 type="button"
                 aria-label={t("Back")}
                 onClick={onBack}
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+                className="shrink-0"
               >
                 <ChevronLeft size={24} />
-              </Pressable>
+              </IconButton>
             ) : card ? null : (
               <span className="size-9 shrink-0" aria-hidden />
             )}
@@ -153,7 +154,7 @@ export function Sheet({
               className={clsx(
                 "flex-1 font-display font-bold text-text",
                 compact
-                  ? "truncate text-[17px] leading-[22px]"
+                  ? "truncate text-body-lg leading-[22px]"
                   : "text-body-lg",
                 card ? "text-start" : "text-center",
               )}

@@ -45,7 +45,7 @@ const ICON_TONE: Record<ToastKind, string> = {
   neutral: "text-accent",
 };
 const ACTION =
-  "-me-2 inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-card px-3 text-[15px] font-bold leading-5 text-accent-pressed transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+  "-me-2 inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-card px-3 text-body font-bold leading-5 text-accent-pressed transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function Toast({
   kind = "neutral",
@@ -82,7 +82,7 @@ export function Toast({
       data-kind={kind}
       data-toast=""
       className={clsx(
-        "z-50 flex min-h-[52px] w-full max-w-[361px] items-center gap-2.5 rounded-[26px] border border-border bg-bg/72 px-4 py-1 text-body text-text shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-[12px]",
+        "z-50 flex min-h-[52px] w-full max-w-[361px] items-center gap-2.5 rounded-3xl border border-border bg-bg/72 px-4 py-1 text-body text-text shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-[12px]",
         "md:w-max md:min-w-[320px] md:max-w-[480px]",
         "animate-[toast-in_250ms_var(--ap-ease-standard)] motion-reduce:animate-none",
         className,

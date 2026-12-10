@@ -339,8 +339,8 @@ export function ComponentGallery() {
           <Button kind="destructive">Delete session</Button>
           {/* danger ladder: quiet-danger = row rung; filled destructive
               only on armed/confirm surfaces (Figma 501:2) */}
-          <Button kind="danger">Delete all</Button>
-          <Button kind="text">View order</Button>
+          <Button kind="quietDanger">Delete all</Button>
+          <Button kind="ghost">View order</Button>
         </Row>
         <Row label="size sm · loading · disabled">
           <Button kind="primary" size="sm">

@@ -98,7 +98,7 @@ export function TabBar({
               active ? "text-text" : "text-text-2 hover:text-text",
             )}
           >
-            <span className="relative flex flex-col items-center gap-[3px]">
+            <span className="relative flex flex-col items-center gap-1">
               {item.key === "create" ? (
                 // Figma master: 40px accent-gradient FAB with a white plus
                 // and the pink glow shadow.
@@ -113,7 +113,7 @@ export function TabBar({
                   key={badge}
                   data-testid="tab-badge"
                   className={clsx(
-                    "tnum absolute -top-2.5 start-1/2 ms-[5.5px] grid min-w-4 -translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-[10px] font-semibold leading-4 text-on-accent",
+                    "tnum absolute -top-2.5 start-1/2 ms-1 grid min-w-4 -translate-x-1/2 place-items-center rounded-pill bg-like px-1 text-micro font-semibold leading-4 text-on-accent",
                     "animate-[pop-in_300ms_var(--ap-ease-standard)] motion-reduce:animate-none",
                   )}
                 >

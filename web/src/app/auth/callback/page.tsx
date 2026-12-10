@@ -164,7 +164,7 @@ export default function AuthCallbackPage() {
           <Link
             href="/signin"
             onClick={clearSsoClientState}
-            className="self-center rounded-[4px] text-micro text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 motion-reduce:transition-none"
+            className="self-center rounded-sm text-micro text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 motion-reduce:transition-none"
           >
             {t("Back to Sign In")}
           </Link>

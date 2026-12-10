@@ -27,7 +27,7 @@ export default function NotFound() {
       <p className="max-w-sm text-body text-text-2">
         {t("The link may be old, or the outfit may have been taken down.")}
       </p>
-      <AppHomeLink className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card bg-accent px-4 text-[15px] font-bold text-on-accent transition-[background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:scale-[0.98] active:bg-accent-pressed motion-reduce:transition-none motion-reduce:active:scale-100">
+      <AppHomeLink className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-card bg-accent px-4 text-body font-bold text-on-accent transition-[background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:scale-[0.98] active:bg-accent-pressed motion-reduce:transition-none motion-reduce:active:scale-100">
         {t("Back to Apparule")}
       </AppHomeLink>
     </main>

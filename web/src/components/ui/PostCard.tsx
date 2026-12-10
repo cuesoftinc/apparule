@@ -8,6 +8,8 @@
 // repost control; Following-tab reposts add a "Reposted by" line. MI-1:
 // double-tap / double-click media → 96px heart burst + like.
 // Entity-navigation rule: surfaces pass authorHref so names are real links.
+import { ButtonLink } from "./Button";
+import { Button } from "./Button";
 import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
@@ -322,29 +324,28 @@ export function PostCard({
           </span>
         ) : null}
         {post.try_on_ready && tryOnHref ? (
-          <Link
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={tryOnHref}
             data-testid="try-on-action"
-            className={clsx(
-              "ms-auto flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill bg-accent-tint px-4 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none",
-            )}
+            className="ms-auto gap-1.5"
           >
             <Shirt size={14} aria-hidden />
 
             {tNow("Try On")}
-          </Link>
+          </ButtonLink>
         ) : null}
         {onRequest ? (
-          <Pressable
+          <Button
+            kind="secondary"
+            size="sm"
             type="button"
             onClick={onRequest}
-            className={clsx(
-              post.try_on_ready && tryOnHref ? "" : "ms-auto",
-              "h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-            )}
+            className={clsx(post.try_on_ready && tryOnHref ? "" : "ms-auto")}
           >
             {t("Request This Outfit")}
-          </Pressable>
+          </Button>
         ) : null}
       </div>
 

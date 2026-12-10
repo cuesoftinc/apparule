@@ -2,7 +2,7 @@
 
 // CodeSnippetBlock — design.md §8.2b Home section kit: `docker compose up`
 // snippet with copy button → ✓ morph (pages.md A7/A7c; shared asset).
-import { Pressable } from "./Pressable";
+import { Button } from "./Button";
 import { useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
@@ -43,17 +43,13 @@ export function CodeSnippetBlock({
         {code}
       </code>
       {/* Figma master (Stage 5): labeled Copy pill; ✓ Copied turns success */}
-      <Pressable
+      <Button
+        kind="secondary"
+        size="sm"
         type="button"
         aria-label={copied ? t("Copied") : t("Copy command")}
         onClick={copy}
-        className={clsx(
-          "flex h-7 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-micro font-semibold",
-          "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          copied
-            ? "border-success text-success"
-            : "border-bg/30 text-bg hover:bg-bg/10",
-        )}
+        className="shrink-0 gap-1.5"
       >
         {copied ? (
           <Check
@@ -64,8 +60,10 @@ export function CodeSnippetBlock({
         ) : (
           <Copy size={14} />
         )}
-        {copied ? t("Copied") : t("Copy")}
-      </Pressable>
+        <span className={copied ? "text-success" : undefined}>
+          {copied ? t("Copied") : t("Copy")}
+        </span>
+      </Button>
     </div>
   );
 }

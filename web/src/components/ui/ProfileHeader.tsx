@@ -10,6 +10,7 @@
 // grows to 120 px at the left and everything else stacks beside it, left
 // aligned: the stats in one row ("126 Looks"), the name, bio and meta, then
 // the buttons at their own width.
+import { Button } from "./Button";
 import { Pressable } from "./Pressable";
 import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
@@ -52,23 +53,17 @@ export interface ProfileHeaderProps {
 function ActionButton({ action }: { action: ProfileAction }) {
   const accent = action.tone === "accent";
   return (
-    <Pressable
+    <Button
+      kind={accent ? "primary" : "secondary"}
+      size="md"
       type="button"
       onClick={action.onClick}
       disabled={action.disabled}
       data-tone={action.tone ?? "soft"}
-      className={clsx(
-        "h-11 min-w-11 flex-1 cursor-pointer whitespace-nowrap rounded-card px-5 text-[15px] font-bold leading-5 md:min-w-[160px] md:flex-none md:px-6",
-        "transition-[background-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100",
-        accent
-          ? "bg-accent text-on-accent enabled:hover:bg-accent-pressed enabled:active:bg-accent-pressed"
-          : "bg-raised text-text enabled:hover:bg-hover enabled:active:bg-pressed",
-        "disabled:cursor-not-allowed disabled:text-text-2",
-      )}
+      className="flex-1 md:min-w-40 md:flex-none"
     >
       {action.label}
-    </Pressable>
+    </Button>
   );
 }
 
