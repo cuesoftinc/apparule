@@ -11,10 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the default is the fake: nothing is sent', () {
+  test('the default is off: nothing is sent', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final service = container.read(telemetryServiceProvider);
+    expect(service, isA<TelemetryServiceOff>());
     expect(service.isActive, isFalse);
     expect(service.navigatorObserver, isNull);
     final dio = Dio();
@@ -22,8 +23,16 @@ void main() {
       ..instrumentHttp(dio)
       ..setAccount('acct_1')
       ..setAccount(null);
-    expect(service, isA<TelemetryServiceFake>());
-    final fake = service as TelemetryServiceFake;
+    expect(dio.interceptors.length, Dio().interceptors.length);
+  });
+
+  test('the fake remembers the calls', () {
+    final fake = TelemetryServiceFake();
+    final dio = Dio();
+    fake
+      ..instrumentHttp(dio)
+      ..setAccount('acct_1')
+      ..setAccount(null);
     expect(fake.accounts, <String?>['acct_1', null]);
     expect(fake.instrumented, <Dio>[dio]);
   });
