@@ -683,7 +683,7 @@ paths:
   /api/v1/notifications:
     get:
       tags: ["notifications"]
-      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1)"
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1); instance_request tells a requester their cloud instance request changed status (payload the request id)"
       x-domain: "safety-feed-glue"
       parameters:
         - {"$ref": "#/components/parameters/Cursor"}
@@ -695,7 +695,20 @@ paths:
 
   /api/v1/instance-requests:
     post: { tags: [cloud], parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }], summary: Request a cloud instance (consent-gated), responses: { "202": { description: Queued } } }
-    get: { tags: [cloud], summary: Own requests + status (queued|provisioning|active|rejected|cancelled|deprovisioned), responses: { "200": { description: List } } }
+    get: { tags: [cloud], summary: "Own requests + status (queued|provisioning|active|rejected|cancelled|deprovisioned); each carries instance_url (set once active) and staff_note", responses: { "200": { description: List } } }
+  /api/v1/moderation/instance-requests:
+    get:
+      tags: [cloud]
+      summary: "Staff only: every workspace's cloud instance requests, open (queued, provisioning) first and oldest first, each with who asked (requester: account_id, username, display_name, email); ?status= narrows to one status"
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [queued, provisioning, active, rejected, cancelled, deprovisioned] } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses: { "200": { description: Queue page (items, next_cursor) }, "403": { description: forbidden (not staff) }, "422": { description: validation_failed (unknown status) } }
+  /api/v1/moderation/instance-requests/{id}/status:
+    post:
+      tags: [cloud]
+      summary: "Staff only: move a request along the status enum (queued to provisioning, rejected or cancelled; provisioning to active, rejected or cancelled; active to deprovisioned; the rest are final). Active needs instance_url (http or https); rejected needs a note. The requester gets one instance_request notification, mirrored by email"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [provisioning, active, rejected, cancelled, deprovisioned] }, instance_url: { type: string, maxLength: 300 }, note: { type: string, maxLength: 500 } } } } } }
+      responses: { "200": { description: The request as the queue lists it }, "403": { description: forbidden (not staff) }, "404": { description: not_found }, "409": { description: invalid_transition }, "422": { description: validation_failed } }
 
   /webhooks/payments:
     post:

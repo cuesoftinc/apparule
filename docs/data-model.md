@@ -95,8 +95,10 @@ erDiagram
     INSTANCE_REQUEST {
         uuid id PK
         uuid workspace_id FK
-        string status "queued | provisioning | active | rejected"
+        string status "queued | provisioning | active | rejected | cancelled | deprovisioned"
         string notes
+        string instance_url "set when staff make it active"
+        string staff_note "what staff tell the requester"
         datetime created_at
     }
     CONSENT_RECORD {

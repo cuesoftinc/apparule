@@ -14,11 +14,12 @@ import (
 // (capture results) exist only to drive a push.
 // The social set adds message, message_request, story_reply, event_reminder,
 // live_started, ad_review, ad_budget_used and ad_ended (D82); report_update
-// tells a reporter what staff decided (flows/trust-safety.md §2); and a 13 to
+// tells a reporter what staff decided (flows/trust-safety.md §2); instance_request
+// tells a requester their cloud instance request changed status; and a 13 to
 // 17 account gets its parent approval notices (ParentConsentKinds).
 var VisibleKinds = append([]string{"like", "follow", "comment", "quote", "status_change", "payout", "payout_ready",
 	"message", "message_request", "story_reply", "event_reminder", "live_started", "ad_review", "ad_budget_used", "ad_ended",
-	"report_update", "measurement_share_request", "measurement_share_revoked"},
+	"report_update", "measurement_share_request", "measurement_share_revoked", "instance_request"},
 	ParentConsentKinds...)
 
 // ParentConsentKinds are the notices a parent's answer or an expired link
