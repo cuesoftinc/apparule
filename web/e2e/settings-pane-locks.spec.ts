@@ -136,6 +136,13 @@ const actionGap = (page: Page, selector: string) =>
         action.parentElement.querySelectorAll("button").length > 1
       )
         action = action.parentElement;
+      // the footer wrapper around a button row (R87: side by side in one group)
+      while (
+        action.parentElement &&
+        action.parentElement.children.length === 1 &&
+        !action.parentElement.matches("form, section")
+      )
+        action = action.parentElement;
       let before = action.previousElementSibling;
       while (before && before.getBoundingClientRect().height === 0)
         before = before.previousElementSibling;
