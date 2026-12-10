@@ -99,7 +99,7 @@ func (h *AuthHandler) AppleCallback(w http.ResponseWriter, r *http.Request) {
 		h.redirectError(w, r, "", "invalid_state", descInvalidState)
 		return
 	}
-	h.clearStateCookie(w, h.cfg.Auth.AppleRedirectURI)
+	http.SetCookie(w, h.stateCookie("", -1))
 
 	if oauthErr := form.Get("error"); oauthErr != "" {
 		rec := h.discardState(r.Context(), formState)
