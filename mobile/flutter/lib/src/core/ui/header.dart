@@ -113,8 +113,8 @@ class AppHeader extends StatelessWidget {
         color: colors.bgSurface,
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
-      child: SizedBox(
-        height: 56,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(
             start: AppSpaceTokens.s4,
@@ -187,8 +187,8 @@ class AppHeader extends StatelessWidget {
     // between back, identity and menu; the identity sits left on both
     // platforms.
     if (chat) {
-      return SizedBox(
-        height: 56,
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: const EdgeInsetsDirectional.only(
             start: AppSpaceTokens.s4,

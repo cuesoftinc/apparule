@@ -67,7 +67,7 @@ class StoryTray extends StatelessWidget {
     final extra =
         MediaQuery.textScalerOf(context).scale(captionLine) - captionLine;
     return SizedBox(
-      height: 100 + (extra > 0 ? extra : 0),
+      height: 100 + (extra > 0 ? extra.ceilToDouble() : 0),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(

@@ -127,7 +127,7 @@ void main() {
       final failures = <String>[];
       final previous = FlutterError.onError;
       FlutterError.onError = (details) {
-        errors.add(details.exceptionAsString().split('\n').first);
+        errors.add(_describe(details));
       };
       binding.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(binding.platformDispatcher.clearTextScaleFactorTestValue);
@@ -202,4 +202,12 @@ Future<void> _settle(WidgetTester tester) async {
         const Duration(seconds: 4),
       )
       .catchError((Object _) => 0);
+}
+
+String _describe(FlutterErrorDetails details) {
+  final first = details.exceptionAsString().split('\n').first;
+  final where = RegExp(
+    r'lib/src/\S+\.dart:\d+:\d+',
+  ).firstMatch(details.toString())?.group(0);
+  return where == null ? first : '$first @ $where';
 }
