@@ -7,11 +7,11 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
-import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
@@ -232,6 +232,45 @@ void main() {
       expect(live.calls, contains('comment Lovely'));
       expect(find.text('Lovely'), findsOneWidget);
     });
+
+    testWidgets(
+      'large text keeps the composer on screen and scrolls the chat',
+      (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view
+          ..physicalSize = const Size(412, 900)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final live = StubLive()
+          ..streams = <LiveStream>[
+            aStream('s1', manifest: 'http://host:8888/live/s1/index.m3u8'),
+          ]
+          ..comments0 = <LiveComment>[
+            for (var i = 0; i < 6; i++)
+              _comment(
+                'c$i',
+                'That Ankara suit is beautiful, how long to make it?',
+              ),
+          ];
+        await _pump(
+          tester,
+          const LiveViewerScreen(id: 's1'),
+          live: live,
+          settle: false,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(find.byType(EditableText)).bottom,
+          lessThanOrEqualTo(900),
+        );
+      },
+    );
 
     testWidgets('a pinned look shows its chip and a quiet chat says so', (
       tester,

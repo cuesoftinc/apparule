@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// PersonRow — the Figma `Person Row` (527:4010): a 64 px row with a 44 px
@@ -68,7 +69,7 @@ class PersonRow extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
+                    UserText(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

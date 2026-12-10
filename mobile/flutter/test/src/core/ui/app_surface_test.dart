@@ -1,5 +1,5 @@
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

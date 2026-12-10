@@ -255,7 +255,8 @@ void main() {
     test('says it plainly and never promises a date', () {
       for (final capability in Capability.values) {
         final text =
-            '${capability.unavailableTitle(_en)} ${capability.unavailableBody(_en)}'
+            '${capability.unavailableTitle(_en)} '
+                    '${capability.unavailableBody(_en)}'
                 .toLowerCase();
         expect(text, isNot(contains('soon')), reason: '$capability');
         expect(text, isNot(contains('coming')), reason: '$capability');

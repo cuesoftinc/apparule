@@ -7,13 +7,13 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart'
-    show MeasureStage;
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart'
+    show MeasureStage;
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -293,7 +293,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 : EdgeInsets.zero,
             children: <Widget>[
               if (top != null) ...<Widget>[
-                stage != null ? top : _side(top),
+                if (stage != null) top else _side(top),
                 ?readout,
                 switches,
               ],

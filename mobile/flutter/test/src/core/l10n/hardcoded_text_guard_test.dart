@@ -35,7 +35,7 @@ void main() {
       '\\b(?:$labelled)\\s*:\\s*(?:const\\s+)?($literal)',
     ),
     'default literal': RegExp(
-      "\\bthis\\.\\w*(?:Label|Title|Hint|Text|Message|Body)\\s*=\\s*($literal)",
+      '\\bthis\\.\\w*(?:Label|Title|Hint|Text|Message|Body)\\s*=\\s*($literal)',
     ),
   };
   final words = RegExp('[A-Za-z]{2}');
@@ -79,9 +79,9 @@ void main() {
             if (!inner.contains(' ')) continue;
             if (_notDisplay(inner)) continue;
             if (!RegExp('[A-Za-z]{3}').hasMatch(inner)) continue;
-            if (RegExp('[<>{};=#%\\\\]').hasMatch(inner)) continue;
+            if (RegExp(r'[<>{};=#%\\]').hasMatch(inner)) continue;
             if (!RegExp('^[A-Z]').hasMatch(inner) &&
-                !RegExp('\\s[a-z]{3,}').hasMatch(inner)) {
+                !RegExp(r'\s[a-z]{3,}').hasMatch(inner)) {
               continue;
             }
             found.add('$path:${i + 1}: sentence literal: $inner');

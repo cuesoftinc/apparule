@@ -126,7 +126,8 @@ void main() {
         run(
           one(
             'Row(children: [Button(label: "a", kind: ButtonKind.secondary), '
-            'Button(label: "b", kind: ButtonKind.secondary, size: ButtonSize.sm)])',
+            'Button(label: "b", kind: ButtonKind.secondary, '
+            'size: ButtonSize.sm)])',
           ),
           'B4',
         ),
@@ -141,7 +142,8 @@ void main() {
       expect(
         run(
           one(
-            'Row(children: [AppTextField(), Button(label: "a", matchField: true)])',
+            'Row(children: [AppTextField(), '
+            'Button(label: "a", matchField: true)])',
           ),
           'B6',
         ),

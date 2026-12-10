@@ -20,7 +20,6 @@ import 'package:apparule/src/features/measurements/presentation/measure_body_pan
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
-import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';

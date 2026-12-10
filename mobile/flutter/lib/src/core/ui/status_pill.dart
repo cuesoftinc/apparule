@@ -1,8 +1,8 @@
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `StatusPill` set's `status` axis (47:135) — the 10 order

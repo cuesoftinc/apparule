@@ -22,7 +22,8 @@ const String walkVariants = String.fromEnvironment(
   'WALK',
   defaultValue:
       'shopper:light:1.0:en,designer:dark:1.0:en,shopper:light:2.0:en,'
-      'designer:dark:2.0:en,shopper:light:1.0:ar,designer:dark:1.3:ar,shopper:dark:2.0:ar',
+      'designer:dark:2.0:en,shopper:light:1.0:ar,designer:dark:1.3:ar,'
+      'shopper:dark:2.0:ar',
 );
 
 const List<String> _paths = <String>[

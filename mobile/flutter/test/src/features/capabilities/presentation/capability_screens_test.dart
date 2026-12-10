@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:apparule/l10n/generated/app_localizations.dart';
-import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/l10n/generated/app_localizations_ar.dart';
-import 'package:apparule/src/core/l10n/locale_controller.dart';
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/profile_header.dart';
@@ -130,9 +130,11 @@ void main() {
         Capabilities.fromJson(<String, dynamic>{Capability.reels.wire: false}),
       ),
     );
-    ProviderScope.containerOf(
-      tester.element(find.byType(ApparuleApp)),
-    ).read(localeControllerProvider.notifier).set('ar');
+    unawaited(
+      ProviderScope.containerOf(
+        tester.element(find.byType(ApparuleApp)),
+      ).read(localeControllerProvider.notifier).set('ar'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text(Capability.reels.unavailableTitle(_en)), findsNothing);

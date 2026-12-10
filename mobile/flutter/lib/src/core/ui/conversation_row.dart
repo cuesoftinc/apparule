@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Conversation Row` Kind axis (278:2451).
@@ -83,7 +84,7 @@ class ConversationRow extends StatelessWidget {
                       Row(
                         children: <Widget>[
                           Flexible(
-                            child: Text(
+                            child: UserText(
                               name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -110,7 +111,7 @@ class ConversationRow extends StatelessWidget {
                       Row(
                         children: <Widget>[
                           Expanded(
-                            child: Text(
+                            child: UserText(
                               preview,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

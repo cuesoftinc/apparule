@@ -53,7 +53,8 @@ List<String> prodEnvViolations(
     final kind = appDefines[entry.key];
     if (kind == null) {
       problems.add(
-        '${entry.key} is not on the store allowlist (the defines the app reads)',
+        '${entry.key} is not on the store allowlist '
+        '(the defines the app reads)',
       );
     } else if (kind == StoreDefine.refused) {
       problems.add('${entry.key} is a dev-phone switch, not for a store build');

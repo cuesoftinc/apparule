@@ -1,11 +1,11 @@
+import 'dart:ui' show Tristate;
+
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
-import 'dart:ui' show Tristate;
-
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -225,8 +225,9 @@ void main() {
             }
             if (at != root && !canBack && !_tabs.contains(at)) {
               debugPrint('CRAWL NOBACK $tag');
-              if (crawlShots)
+              if (crawlShots) {
                 await _shot(tester, '${variant}_noback_${root}_$i');
+              }
             }
             if (crawlShots && at != root) {
               await _shot(tester, '${variant}_${root}_$i');

@@ -108,10 +108,10 @@ void main() {
       SingleChildScrollView(
         child: Column(
           children: <Widget>[
-            FeedPost(
+            const FeedPost(
               kind: FeedPostKind.sponsored,
               authorName: 'Atelier Ifeoma',
-              media: const SizedBox(height: 100),
+              media: SizedBox(height: 100),
               caption: 'Cut to your measure',
               age: '19 hours ago',
             ),

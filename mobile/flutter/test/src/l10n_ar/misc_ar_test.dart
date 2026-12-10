@@ -2,10 +2,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
-import 'package:apparule/src/features/clients/domain/client_book.dart';
 import 'package:apparule/src/features/clients/presentation/client_screen.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
-import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/my_tickets_screen.dart';
@@ -19,7 +17,6 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/features/shop/presentation/shop_connect_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -172,7 +169,7 @@ void main() {
   testWidgets('order action sheets: ship sheet is Arabic', (tester) async {
     _phone(tester, const Size(393, 1000));
     await tester.pumpApp(
-      _opener((context) => showShipSheet(context)),
+      _opener(showShipSheet),
       locale: _ar,
       reducedMotion: true,
     );
