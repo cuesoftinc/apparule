@@ -610,4 +610,27 @@ void main() {
       ),
     );
   });
+
+  test('deletePost sends DELETE /posts/{id}', () async {
+    arrange((_, _) => _empty());
+
+    await repository.deletePost('post-1');
+
+    final sent = adapter.requests.single;
+    expect(sent.options.method, 'DELETE');
+    expect(sent.options.path, '/api/v1/posts/post-1');
+  });
+
+  test("deleting someone else's post throws the no-access error", () async {
+    arrange(
+      (_, _) => _json(403, {
+        'error': {'code': 'forbidden', 'message': 'Only the author can delete'},
+      }),
+    );
+
+    await expectLater(
+      repository.deletePost('post-1'),
+      throwsA(isA<NoAccessError>()),
+    );
+  });
 }

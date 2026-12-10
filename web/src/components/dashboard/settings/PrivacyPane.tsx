@@ -5,7 +5,7 @@
 // retention note.
 import { useRouter } from "next/navigation";
 import { User } from "lucide-react";
-import type { ConsentRecord } from "@/models";
+import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
@@ -26,10 +26,10 @@ const DAY = () =>
     timeZone: "UTC",
   });
 
-/** Terms and privacy are one line; capture consent is its own. */
+/** Terms and privacy are one line; capture consent and model training are their own. */
 export function historyRows(
   consent: ConsentRecord[],
-): { title: string; accepted_at: string }[] {
+): { title: string; accepted_at: string; withdrawn?: boolean }[] {
   const latest = (docs: ConsentRecord["document"][]) =>
     consent
       .filter((c) => docs.includes(c.document))
@@ -38,12 +38,25 @@ export function historyRows(
       .at(-1);
   const terms = latest(["tos", "privacy"]);
   const capture = latest(["capture"]);
+  const training = consent
+    .filter((c) => c.document === "model_training")
+    .sort((a, b) => a.accepted_at.localeCompare(b.accepted_at))
+    .at(-1);
   return [
     ...(terms
       ? [{ title: N_("Terms and Privacy Policy"), accepted_at: terms }]
       : []),
     ...(capture
       ? [{ title: N_("Measurement Capture"), accepted_at: capture }]
+      : []),
+    ...(training
+      ? [
+          {
+            title: N_("Help Improve Measurements"),
+            accepted_at: training.accepted_at,
+            withdrawn: training.granted === false,
+          },
+        ]
       : []),
   ];
 }
@@ -54,7 +67,7 @@ export function PrivacyPane() {
     useSettingsData();
   const router = useRouter();
   const { showToast } = useToasts();
-  const toggle = (key: "model_training" | "share_links", value: boolean) =>
+  const toggle = (key: keyof PrivacyPrefs, value: boolean) =>
     setPrivacyPref(key, value).catch(() =>
       showToast({ kind: "error", message: N_("Couldn't save the preference") }),
     );
@@ -72,7 +85,7 @@ export function PrivacyPane() {
         hideBackOnWide
       />
       {loading ? (
-        <RowsSkeleton sections={[2, 2]} trailing="switch" />
+        <RowsSkeleton sections={[4, 2]} trailing="switch" />
       ) : error || !account ? (
         <PaneError
           title={t("Couldn't load privacy settings")}
@@ -83,14 +96,44 @@ export function PrivacyPane() {
           <GroupTitle>{t("Consent")}</GroupTitle>
           <SettingsRow
             icon={User}
+            title={t("privacyAiToggle")}
+            subtitle={t("privacyAiHelper")}
+            trailing={
+              <Switch
+                aria-label={t("privacyAiToggle")}
+                checked={account.privacy_prefs.ai_processing}
+                onCheckedChange={(v) => toggle("ai_processing", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={User}
+            title={t("privacyNearbyToggle")}
+            subtitle={t("privacyNearbyHelper")}
+            trailing={
+              <Switch
+                aria-label={t("privacyNearbyToggle")}
+                checked={account.privacy_prefs.nearby_recommendations}
+                onCheckedChange={(v) => toggle("nearby_recommendations", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={User}
             title={t("Help Improve Measurements")}
             subtitle={t(
-              "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+              account.age_band === "13_17"
+                ? "Only accounts aged 18 and over can switch this on."
+                : "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
             )}
             trailing={
               <Switch
                 aria-label={t("Help Improve Measurements")}
                 checked={account.privacy_prefs.model_training}
+                disabled={
+                  account.age_band === "13_17" &&
+                  !account.privacy_prefs.model_training
+                }
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
             }
@@ -120,9 +163,10 @@ export function PrivacyPane() {
                   <SettingsRow
                     icon={User}
                     title={row.title}
-                    subtitle={t("Accepted {value}", {
-                      value: DAY().format(new Date(row.accepted_at)),
-                    })}
+                    subtitle={t(
+                      row.withdrawn ? "Withdrawn {value}" : "Accepted {value}",
+                      { value: DAY().format(new Date(row.accepted_at)) },
+                    )}
                   />
                 </li>
               ))}

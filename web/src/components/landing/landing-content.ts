@@ -6,6 +6,7 @@
 import {
   CHILD_SAFETY_PATH,
   DELETE_ACCOUNT_PATH,
+  PRIVACY_PATH,
   PRIVACY_NOTICE_URL,
   SUPPORT_PATH,
   TERMS_URL,
@@ -338,6 +339,7 @@ export const FOOTER = {
       links: [
         { label: "Help centre", href: "https://cuesoft.gitbook.io/apparule" },
         { label: "Contact us", href: SUPPORT_PATH },
+        { label: "Photos and privacy", href: PRIVACY_PATH },
         { label: "Delete my account", href: DELETE_ACCOUNT_PATH },
         { label: "Child safety", href: CHILD_SAFETY_PATH },
       ],

@@ -211,6 +211,68 @@ describe("PrivacyPane", () => {
     expect(historyRows([])).toEqual([]);
   });
 
+  it("the latest model-training record is the history line, a withdrawal included", () => {
+    expect(
+      historyRows([
+        {
+          document: "model_training",
+          version: "1",
+          granted: false,
+          accepted_at: "2026-12-02T00:00:00Z",
+        },
+      ]),
+    ).toEqual([
+      {
+        title: "Help Improve Measurements",
+        accepted_at: "2026-12-02T00:00:00Z",
+        withdrawn: true,
+      },
+    ]);
+  });
+
+  it("carries photo processing and nearby recommendations, on until switched off", async () => {
+    render(<PrivacyPane />);
+    const photos = screen.getByRole("switch", {
+      name: "Process My Photos to Estimate Measurements",
+    });
+    expect(photos).toBeChecked();
+    expect(
+      screen.getByRole("switch", {
+        name: "Use My City for Nearby Recommendations",
+      }),
+    ).toBeChecked();
+    await userEvent.click(photos);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith("ai_processing", false);
+  });
+
+  it("a 13 to 17 account cannot switch model training on", () => {
+    data = settingsData({ account: baseAccount({ age_band: "13_17" }) });
+    render(<PrivacyPane />);
+    expect(
+      screen.getByRole("switch", { name: "Help Improve Measurements" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Only accounts aged 18 and over can switch this on."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a withdrawn training consent in the history", () => {
+    data = settingsData({
+      consent: [
+        {
+          document: "model_training",
+          version: "1",
+          granted: false,
+          accepted_at: "2026-11-02T00:00:00Z",
+        },
+      ],
+    });
+    render(<PrivacyPane />);
+    expect(screen.getByTestId("consent-history")).toHaveTextContent(
+      "Help Improve MeasurementsWithdrawn 2 Nov 2026",
+    );
+  });
+
   it("starts both consents off and saves a switch", async () => {
     render(<PrivacyPane />);
     const training = screen.getByRole("switch", {

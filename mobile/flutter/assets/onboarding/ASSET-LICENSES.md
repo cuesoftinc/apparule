@@ -10,6 +10,4 @@ Generated 2026-12-09. The same walk seeds the dev reel `reel-salimata-runway` (a
 
 | Files | Name | Source | Licence | Replace before commercial release |
 | --- | --- | --- | --- | --- |
-| body.jpg | Body capture picture, front, fitted grey tee and shorts | Rendered in Blender Cycles from the Apparule body3d export (Anny, NAVER Labs, code Apache-2.0, assets CC0) wearing the default look: the skin colours and face of Microsoft Rocketbox Business_Female_01, MIT licence, Copyright (c) 2020 Microsoft (https://github.com/microsoft/Microsoft-Rocketbox), with a sleek low bun | MIT, Copyright (c) 2020 Microsoft (face and skin); CC0 and Apache-2.0 (body model) | no |
-
-The MIT licence text is in `../seed/dev/demo/LICENSE-Rocketbox.md`.
+| body.jpg | Body capture picture, front, fitted grey tee and shorts | Rendered in Blender Cycles from the Apparule body3d export of the `chosen` preset (Anny, NAVER Labs, code Apache-2.0, assets CC0) | Apache-2.0 (code), CC0 (assets) | no |

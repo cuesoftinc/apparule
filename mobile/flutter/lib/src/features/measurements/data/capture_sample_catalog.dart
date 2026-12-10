@@ -15,6 +15,7 @@ class CaptureSample {
     required this.label,
     required this.pose,
     required this.metrics,
+    this.heightSuspect = false,
   });
 
   final String id;
@@ -26,6 +27,10 @@ class CaptureSample {
   final CapturePose pose;
 
   final CaptureFrameMetrics metrics;
+
+  /// Whether the simulated results do not fit the typed height (capture-qc.md
+  /// §3): the session comes back with `height_suspect` set.
+  final bool heightSuspect;
 }
 
 /// The dev seam's sample-frame catalog: a seeded happy path plus every
@@ -57,6 +62,7 @@ class CaptureSampleCatalog {
             metrics: CaptureFrameMetrics.fromJson(
               entry['metrics'] as Map<String, dynamic>,
             ),
+            heightSuspect: entry['height_suspect'] as bool? ?? false,
           ),
       ],
     );
@@ -74,6 +80,15 @@ class CaptureSampleCatalog {
     for (final sample in samples)
       if (sample.pose == pose) sample,
   ];
+
+  /// Whether the scenario behind a captured photo's `sampleId` flags the
+  /// results against the typed height.
+  bool heightSuspectFor(String? sampleId) {
+    for (final sample in samples) {
+      if (sample.id == sampleId) return sample.heightSuspect;
+    }
+    return false;
+  }
 
   /// Metrics for a captured photo's `sampleId`; unknown/`null` ids (live
   /// camera) evaluate as [pose]'s passing defaults — the side table

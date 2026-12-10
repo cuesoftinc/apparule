@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
-import { motionMode, watchReducedMotion } from "./env";
+import { motionMode } from "./env";
+import { watch } from "./reveal-observer";
 import { subscribeScroll } from "./scroll-loop";
 
 export interface ParallaxOptions {
@@ -11,9 +12,8 @@ export interface ParallaxOptions {
 
 // The layer's offset comes from the position of its (untransformed) host
 // section, so writing the transform never feeds back into the measurement.
-// Only `transform` is written, only while the host is on screen, in a single
-// frame per scroll burst, and it follows the scroll exactly (no easing, no
-// momentum, nothing that can overshoot or shake). Reduce Motion writes none.
+// Only `transform` is written, only while the host is on screen, in a
+// single frame per scroll burst; will-change is held only while it moves.
 export function useParallax(
   ref: RefObject<HTMLElement | null>,
   { amplitude, origin = "center" }: ParallaxOptions,
@@ -36,38 +36,26 @@ export function useParallax(
     };
 
     let stopScroll: (() => void) | null = null;
-    const start = () => {
-      if (!stopScroll) stopScroll = subscribeScroll(write);
-    };
-    const stop = () => {
-      stopScroll?.();
-      stopScroll = null;
-    };
-    let visible = false;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        visible = entries[entries.length - 1]?.isIntersecting ?? false;
-        if (motionMode() !== "on") return;
-        if (visible) start();
-        else {
-          stop();
+    const stopWatch = watch(
+      host,
+      ({ isIntersecting }) => {
+        if (isIntersecting && !stopScroll) {
+          el.style.willChange = "transform";
+          stopScroll = subscribeScroll(write);
+        } else if (!isIntersecting && stopScroll) {
+          stopScroll();
+          stopScroll = null;
           write();
+          el.style.removeProperty("will-change");
         }
       },
-      { threshold: 0 },
+      { ranked: false, once: false },
     );
-    observer.observe(host);
-    const stopWatching = watchReducedMotion(() => {
-      if (motionMode() !== "on") {
-        stop();
-        el.style.removeProperty("transform");
-      } else if (visible) start();
-    });
     return () => {
-      observer.disconnect();
-      stopWatching();
-      stop();
+      stopWatch();
+      stopScroll?.();
       el.style.removeProperty("transform");
+      el.style.removeProperty("will-change");
     };
   }, [ref, amplitude, origin]);
 }

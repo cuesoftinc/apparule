@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:apparule/src/core/data/api_client.dart';
 import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
+import 'package:apparule/src/core/data/session_ended.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,5 +117,99 @@ void main() {
     }
 
     expect(container.read(parentConsentRefusalsProvider), 0);
+  });
+
+  group('a session the API ended', () {
+    ResponseBody unauthorized(String code) => ResponseBody.fromString(
+      jsonEncode(<String, Object?>{
+        'error': <String, Object?>{'code': code, 'message': 'no'},
+      }),
+      401,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>[Headers.jsonContentType],
+      },
+    );
+
+    setUp(() {
+      when(() => persistence.clearSessionToken()).thenAnswer((_) async {});
+    });
+
+    for (final code in <String>['token_expired', 'unauthenticated']) {
+      test(
+        'a 401 $code clears the token and counts the ended session',
+        () async {
+          when(
+            () => persistence.readSessionToken(),
+          ).thenAnswer((_) async => 'tok-1');
+          final dio = container.read(apiClientProvider)
+            ..httpClientAdapter = _CapturingAdapter(() => unauthorized(code));
+
+          await expectLater(
+            dio.get<void>('https://api.example.com/api/v1/me'),
+            throwsA(isA<DioException>()),
+          );
+
+          verify(() => persistence.clearSessionToken()).called(1);
+          expect(container.read(sessionEndedProvider), 1);
+        },
+      );
+    }
+
+    test('other 401s and other codes leave the session alone', () async {
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => 'tok-1');
+      for (final reply in <ResponseBody Function()>[
+        () => unauthorized('code_invalid'),
+        () => unauthorized('handoff_invalid'),
+        () => ResponseBody.fromString('', 401),
+        () => refusal(403, 'age_band'),
+      ]) {
+        final dio = container.read(apiClientProvider)
+          ..httpClientAdapter = _CapturingAdapter(reply);
+        await expectLater(
+          dio.get<void>('https://api.example.com/api/v1/me'),
+          throwsA(isA<DioException>()),
+        );
+      }
+
+      verifyNever(() => persistence.clearSessionToken());
+      expect(container.read(sessionEndedProvider), 0);
+    });
+
+    test('a request that carried no token ends no session', () async {
+      when(() => persistence.readSessionToken()).thenAnswer((_) async => null);
+      final dio = container.read(apiClientProvider)
+        ..httpClientAdapter = _CapturingAdapter(
+          () => unauthorized('unauthenticated'),
+        );
+
+      await expectLater(
+        dio.get<void>('https://api.example.com/api/v1/me'),
+        throwsA(isA<DioException>()),
+      );
+
+      verifyNever(() => persistence.clearSessionToken());
+      expect(container.read(sessionEndedProvider), 0);
+    });
+
+    test('a late 401 for an old token leaves a newer sign-in alone', () async {
+      final tokens = <String?>['old', 'new'];
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => tokens.removeAt(0));
+      final dio = container.read(apiClientProvider)
+        ..httpClientAdapter = _CapturingAdapter(
+          () => unauthorized('token_expired'),
+        );
+
+      await expectLater(
+        dio.get<void>('https://api.example.com/api/v1/me'),
+        throwsA(isA<DioException>()),
+      );
+
+      verifyNever(() => persistence.clearSessionToken());
+      expect(container.read(sessionEndedProvider), 0);
+    });
   });
 }

@@ -69,7 +69,7 @@ final class OrderDetailViewModelProvider
 }
 
 String _$orderDetailViewModelHash() =>
-    r'a61adae52517ffe6add6e931ef6748c2daf2f51b';
+    r'ba8289495ed16acbad21a52589b87c66d17ea2fa';
 
 /// C8's detail ViewModel — every action is a REAL lifecycle transition on
 /// the repository (validated against order-lifecycle.md §1); the updated

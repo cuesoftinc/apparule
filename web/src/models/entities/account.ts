@@ -9,8 +9,10 @@ export interface ProfileLocation {
 }
 
 export interface ConsentRecord {
-  document: "tos" | "privacy" | "capture";
+  document: "tos" | "privacy" | "capture" | "model_training";
   version: string;
+  /** False for a withdrawal; the latest record of a document wins. */
+  granted?: boolean;
   accepted_at: string;
 }
 
@@ -33,10 +35,14 @@ export interface NotificationPrefs {
 }
 
 /**
- * Privacy toggles (C-rulings 6 Nov 2026): both off until switched on, both
- * withdrawable. Carried on the account the way notification_prefs is.
+ * Privacy toggles (C-rulings 6 Nov 2026). Model training and share links are
+ * opt-ins, off until switched on and withdrawable; photo processing and
+ * nearby recommendations are on until switched off. Carried on the account the
+ * way notification_prefs is.
  */
 export interface PrivacyPrefs {
+  ai_processing: boolean;
+  nearby_recommendations: boolean;
   model_training: boolean;
   share_links: boolean;
 }
@@ -102,6 +108,8 @@ export interface Account {
     kyc_complete: boolean;
     /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
     payouts_available?: boolean;
+    /** Set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it. */
+    paused_at?: string | null;
   };
   /** Organiser and model roles switched on; absent on older mocks. */
   roles?: AccountRole[];

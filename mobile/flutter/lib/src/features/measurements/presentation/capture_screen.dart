@@ -47,6 +47,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_state_page.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_view_model.dart';
+import 'package:apparule/src/features/measurements/presentation/height_suspect_note.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
@@ -1342,6 +1343,7 @@ class _ResultsStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
+          HeightSuspectNote(session: session),
           WeightAccuracyNote(session: session),
           Text(
             l10n.captureResultsPrivacyNote,

@@ -26,6 +26,7 @@ import type {
   OrderStatus,
   ParentConsentLink,
   PayoutBanks,
+  PausedDesigner,
   Post,
   PublicProfile,
   RatingSummary,
@@ -47,6 +48,8 @@ import { currencyExponent } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
+import { MoneyOutcomes } from "./money-outcomes";
+import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
 import { modelTagsFor } from "./model-tags";
 import {
@@ -557,6 +560,9 @@ export class MockStore {
   notifications: Notification[] = deepClone(seedNotifications);
   /** The tailor client book and its measurement shares (R21, R5). */
   clientBook = new ClientBook(this);
+  money = new MoneyOutcomes(this);
+  /** Cloud instance requests and their staff queue (APP-002). */
+  cloudRequests = new CloudRequests(this);
   /** Report id → every account whose report joined that open row. */
   private reporters = new Map<string, Set<string>>();
   reports: Report[] = deepClone(seedReports);
@@ -820,6 +826,31 @@ export class MockStore {
         ...account.notification_prefs,
         ...patch.notification_prefs,
       };
+    }
+    if (
+      patch.privacy_prefs?.model_training !== undefined &&
+      patch.privacy_prefs.model_training !==
+        account.privacy_prefs.model_training
+    ) {
+      // Only 18 and over can grant it (api accounts.go: minor_not_eligible).
+      if (patch.privacy_prefs.model_training && account.age_band === "13_17") {
+        throw new MockApiError(
+          "forbidden",
+          "Model training is for accounts aged 18 and over",
+          403,
+          { reason: "minor_not_eligible" },
+        );
+      }
+      // A change is a new consent record; the latest decision wins (api accounts.go).
+      account.consent = [
+        ...account.consent.filter((c) => c.document !== "model_training"),
+        {
+          document: "model_training",
+          version: "1",
+          granted: patch.privacy_prefs.model_training,
+          accepted_at: new Date().toISOString(),
+        },
+      ];
     }
     if (patch.privacy_prefs !== undefined) {
       account.privacy_prefs = {
@@ -1921,7 +1952,14 @@ export class MockStore {
       })),
       pipeline_meta: {
         model_version: "mp2d-v2.3",
-        qc: "pass",
+        // capture-qc.md §3: a photo named height_suspect stands for results
+        // that do not fit the typed height.
+        qc: {
+          thresholds_version: "mock",
+          height_suspect: `${input.filenameFront} ${input.filenameSide}`
+            .toLowerCase()
+            .includes("height_suspect"),
+        },
         weight_missing: input.input_weight_kg == null,
       },
       created_at: new Date().toISOString(),
@@ -2007,6 +2045,14 @@ export class MockStore {
       (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
+    // flows/vault.md §2: the API holds every value to 10-200 cm.
+    if (corrections.some((c) => !(c.value_cm >= 10 && c.value_cm <= 200))) {
+      throw new MockApiError(
+        "validation_failed",
+        "Values must be 10-200 cm",
+        422,
+      );
+    }
     for (const c of corrections) {
       session.measurements.push({
         id: id("m"),
@@ -2299,6 +2345,14 @@ export class MockStore {
         409,
       );
     }
+    // Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+    if (this.accountByUsername(post.designer.username).designer.paused_at) {
+      throw new MockApiError(
+        "post_unavailable",
+        "This outfit is no longer available",
+        409,
+      );
+    }
     const session = this.sessions.find(
       (s) => s.id === input.session_id && s.customer_id === customer.id,
     );
@@ -2448,6 +2502,8 @@ export class MockStore {
       );
     }
     order.status = to;
+    // The refund opens only while the order is unshipped.
+    order.refund_open = false;
     order.events.push({
       id: id("evt"),
       request_id: order.id,
@@ -2956,6 +3012,17 @@ export class MockStore {
           (designer !== undefined && o.designer.id === designer.id)),
     );
     if (!order) throw new MockApiError("not_found", "Order not found", 404);
+    // The one-tap refund: the shopper's, once the order is 14 days past due_at.
+    if (
+      reason === "overdue" &&
+      (order.customer.id !== account.id || !order.refund_open)
+    ) {
+      throw new MockApiError(
+        "refund_not_open",
+        "A refund can be requested 14 days after the due date",
+        409,
+      );
+    }
     this.transition(
       order,
       "disputed",
@@ -3127,6 +3194,19 @@ export class MockStore {
         n.read_at = now;
       }
     }
+  }
+
+  /** DELETE /notifications/{id}: own rows only; a missing or foreign id is a no-op. */
+  deleteNotification(username: string, id: string): void {
+    const account = this.accountByUsername(username);
+    const designerId = this.designerByUsername(username)?.id;
+    this.notifications = this.notifications.filter(
+      (n) =>
+        !(
+          n.id === id &&
+          (n.account_id === account.id || n.account_id === designerId)
+        ),
+    );
   }
 
   // -- designer & earnings --------------------------------------------------
@@ -3687,6 +3767,35 @@ export class MockStore {
   }
 
   /** Staff: orders under dispute with the payment held on each. */
+  /** Test and demo hook: the designer's posts stop taking requests, as after three strikes. */
+  pauseDesigner(username: string): void {
+    this.accountByUsername(username).designer.paused_at =
+      new Date().toISOString();
+  }
+
+  /** Staff: designers whose posts are paused. */
+  pausedDesigners(moderatorUsername: string): PausedDesigner[] {
+    this.requireStaff(moderatorUsername);
+    return this.accounts
+      .filter((a) => a.designer.paused_at)
+      .map((a) => ({
+        username: a.username,
+        display_name: a.display_name,
+        paused_at: a.designer.paused_at as string,
+        strikes: 3,
+      }));
+  }
+
+  /** Staff: lift a designer's pause. */
+  clearDesignerPause(moderatorUsername: string, username: string): void {
+    this.requireStaff(moderatorUsername);
+    const account = this.accountByUsername(username);
+    if (!account.designer.paused_at) {
+      throw new MockApiError("not_paused", "This designer is not paused", 409);
+    }
+    account.designer.paused_at = null;
+  }
+
   disputedOrders(moderatorUsername: string): StaffDispute[] {
     this.requireStaff(moderatorUsername);
     return this.orders
@@ -3787,6 +3896,94 @@ export class MockStore {
       });
     }
     return deepClone(order);
+  }
+
+  /** What staff read or wrote of an order under dispute, kept as the API keeps it. */
+  staffReads: { staff: string; order_id: string; action: string }[] = [];
+
+  private disputedOrderFor(orderId: string, moderatorUsername: string) {
+    this.requireStaff(moderatorUsername);
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order || (order.status !== "disputed" && !order.dispute)) {
+      throw new MockApiError("not_found", "Not found", 404);
+    }
+    return order;
+  }
+
+  /** Staff read an order that has or had a dispute, with its measurement snapshot. */
+  staffOrder(orderId: string, moderatorUsername: string): CommissionRequest {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_order",
+    });
+    return deepClone(order);
+  }
+
+  /** Staff read that order's thread, oldest first. */
+  staffMessages(orderId: string, moderatorUsername: string): ThreadMessage[] {
+    this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_thread",
+    });
+    return deepClone(
+      this.messages
+        .filter((m) => m.request_id === orderId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    );
+  }
+
+  /** Support writes into the thread of an order whose dispute is open. */
+  staffPostMessage(
+    orderId: string,
+    moderatorUsername: string,
+    body: string,
+  ): ThreadMessage {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    const text = body.trim();
+    if (text.length < 1 || text.length > 1000) {
+      throw new MockApiError(
+        "validation_failed",
+        "Message body must be 1-1000 characters",
+        422,
+      );
+    }
+    if (order.status !== "disputed") {
+      throw new MockApiError(
+        "dispute_closed",
+        "Support writes only into the thread of an order under dispute",
+        409,
+      );
+    }
+    const message: ThreadMessage = {
+      id: id("msg"),
+      request_id: orderId,
+      author_id: "support",
+      body: text,
+      image_url: null,
+      staff: true,
+      created_at: new Date().toISOString(),
+    };
+    this.messages.push(message);
+    for (const to of [order.customer.id, order.designer.id]) {
+      this.notify({
+        account_id: to,
+        kind: "status_change",
+        payload_ref: order.id,
+        text: `Support wrote in the thread of order #${order.order_number}`,
+        actor: { username: "support", avatar_url: null },
+        thumb_url: order.post.thumb_url,
+      });
+    }
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "post_thread",
+    });
+    return deepClone(message);
   }
 
   moderationQueue(moderatorUsername: string): Report[] {

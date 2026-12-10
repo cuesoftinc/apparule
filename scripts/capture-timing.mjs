@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Times capture on the sandbox: from the upload's 202 to a terminal session status (pending_save or failed_qc), the
-// figure of the 15 s p95 SLO (docs/system-design.md §9.1). Procedure: docs/deploy-runbook.md §10.2 (issue 456).
+// figure of the 15 s p95 SLO (docs/system-design.md §9.1). Procedure: docs/deploy-runbook.md §10.3 (issue 456).
 // It creates real capture sessions for the account the token belongs to, so use a test account on the sandbox.
 //
 //   node scripts/capture-timing.mjs --api https://<sandbox api> --uploads https://<sandbox uploads> \

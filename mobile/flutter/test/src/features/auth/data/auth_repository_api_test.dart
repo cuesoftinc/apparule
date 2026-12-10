@@ -551,6 +551,30 @@ void main() {
       expect(changes, [null]);
     });
 
+    test(
+      'runs the hook while the session still speaks for the account',
+      () async {
+        final order = <String>[];
+        useReply((options, body) {
+          order.add(options.path);
+          return ResponseBody.fromString('', 204);
+        });
+        final repository = AuthRepositoryApi(
+          dio: dio,
+          persistenceService: persistence,
+          beforeSignOut: () async {
+            order.add('hook');
+            verifyNever(() => persistence.clearSessionToken());
+          },
+        );
+
+        await repository.signOut();
+
+        expect(order, ['hook', '/api/v1/auth/logout']);
+        verify(() => persistence.clearSessionToken()).called(1);
+      },
+    );
+
     test('clears the token even when logout fails', () async {
       useReply((options, body) {
         throw DioException.connectionError(

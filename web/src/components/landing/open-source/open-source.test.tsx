@@ -7,6 +7,7 @@ import {
   type AnalyticsEvent,
 } from "@/controllers/use-analytics";
 import { resetGithubStarsCache } from "@/controllers/use-github-stars";
+import { TRY_CLOUD_HREF } from "@/lib/cloud";
 
 const github = vi.hoisted(() => ({ stars: null as number | null }));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
@@ -398,6 +399,24 @@ describe("CommunitySection", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the live member count in front of the neutral line", () => {
+    render(<CommunitySection memberCount={1642} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent(
+      "1,642 members · Fit checks & dev chat, daily",
+    );
+  });
+
+  it("OpenSourceSections hands the count to the card, and none keeps it neutral", () => {
+    const { unmount } = render(<OpenSourceSections discordMembers={164} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent("164 members");
+    unmount();
+    render(<OpenSourceSections discordMembers={null} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent(
+      COMMUNITY.card.line,
+    );
+    expect(screen.getByTestId("member-badge")).not.toHaveTextContent("members");
+  });
+
   it("puts Join and Roadmap inside the one card, with the note under it", () => {
     render(<CommunitySection />);
     const card = screen.getByTestId("community-card");
@@ -441,7 +460,7 @@ describe("FinalCallSection", () => {
       ),
     ).toBeInTheDocument();
     const cloud = screen.getByRole("link", { name: "Try Cloud" });
-    expect(cloud).toHaveAttribute("href", "/signin");
+    expect(cloud).toHaveAttribute("href", TRY_CLOUD_HREF);
     cloud.addEventListener("click", (e) => e.preventDefault());
     await userEvent.click(cloud);
     expect(names()).toContain("try_cloud_click");

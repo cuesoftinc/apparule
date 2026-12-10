@@ -22,6 +22,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
@@ -159,6 +160,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		}
 		// A-2: posts of designers without verified KYC don't take requests.
 		if designer.PayoutAccount.KYCState != "verified" || author.AccountID == p.AccountID {
+			return conflict("post_unavailable", "This outfit is no longer available")
+		}
+		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
+		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
+			return err
+		} else if paused != nil {
 			return conflict("post_unavailable", "This outfit is no longer available")
 		}
 		session, err := repository.GetSession(ctx, tx, in.SessionID)
@@ -399,6 +406,10 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	// refunded while it is open, and a lost one already took the money back.
 	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
 		return nil
+	}
+	if to == "delivered" && payoutQueued(o) {
+		// The payout waits for the designer's payout account to be verified again.
+		return repository.QueuePayout(ctx, tx, o.ID)
 	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
@@ -672,7 +683,25 @@ func (s *Services) deliver(ctx context.Context, tx pgx.Tx, o *repository.OrderRo
 		fmt.Sprintf("Order #%s was delivered; your payout is on its way", o.OrderNumber), nil)
 }
 
-var disputeReasons = map[string]bool{"not_received": true, "not_as_described": true, "size_wrong": true, "other": true}
+var disputeReasons = map[string]bool{"not_received": true, "not_as_described": true, "size_wrong": true, "other": true, "overdue": true}
+
+// RefundOpenAfter is how long past its due_at an unshipped order waits before
+// the shopper may ask for a refund (order-lifecycle.md §1).
+const RefundOpenAfter = 14 * 24 * time.Hour
+
+// refundOpen is true while the sweep's refund_open event stands on a paid or
+// in-progress order.
+func refundOpen(o *repository.OrderRow) bool {
+	if o.Status != "paid" && o.Status != "in_progress" {
+		return false
+	}
+	for _, e := range o.Events {
+		if e.Kind == "refund_open" {
+			return true
+		}
+	}
+	return false
+}
 
 // Dispute freezes the payout (either party, before delivery confirm).
 func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string, detail *string) (*model.Order, error) {
@@ -683,6 +712,9 @@ func (s *Services) Dispute(ctx context.Context, p *Principal, id, reason string,
 		actor, other := "customer", o.DesignerAccountID
 		if o.DesignerAccountID == p.AccountID {
 			actor, other = "designer", o.CustomerAccountID
+		}
+		if reason == "overdue" && (actor != "customer" || !refundOpen(o)) {
+			return conflict("refund_not_open", "A refund can be requested 14 days after the due date")
 		}
 		if err := s.move(ctx, tx, o, "disputed", actor, repository.OrderChange{DisputeReason: &reason, DisputeDetail: detail}); err != nil {
 			return err
@@ -760,7 +792,9 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 	}
 	var authors []string
 	for _, q := range quoted {
-		authors = append(authors, q.AuthorAccountID)
+		if !q.Staff {
+			authors = append(authors, q.AuthorAccountID)
+		}
 	}
 	peers, err := repository.PeersByID(ctx, tx, authors)
 	if err != nil {
@@ -776,7 +810,7 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 			row.Body = &q.Body
 		}
 		quote := &model.ReplyQuote{ID: id, Kind: row.Kind, Preview: quotePreview(row, false)}
-		if peer, ok := peers[q.AuthorAccountID]; ok {
+		if peer, ok := peers[q.AuthorAccountID]; ok && !q.Staff { // support's quote names no sender
 			ref := peer.AccountRef
 			quote.Sender = &ref
 		}
@@ -809,8 +843,13 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 	if err != nil {
 		return page([]model.ThreadMessage(nil), pg), err
 	}
+	return s.messagesOut(ctx, rows, quotes, pg)
+}
+
+// messagesOut signs each message's photos and attaches its quote, after the transaction has closed.
+func (s *Services) messagesOut(ctx context.Context, rows []repository.MessageRow, quotes map[string]*model.ReplyQuote, pg Paging) (any, error) {
 	var list []model.ThreadMessage
-	for _, m := range rows { // signed after the transaction closes
+	for _, m := range rows {
 		msg := m.ThreadMessage
 		msg.Attachments = []model.MessageAttachment{}
 		keys := m.AttachKeys
@@ -849,6 +888,10 @@ type ThreadInput struct {
 	ReplyToID string   `json:"reply_to_id"`
 }
 
+// threadMessagesPerMin bounds one account's order thread messages (a dated
+// default, 10 Dec 2026).
+const threadMessagesPerMin = 30
+
 // AddMessage posts to an order thread (≤ 1000 chars, or photos alone; photos
 // only as attachments uploaded through a ticket; order-lifecycle.md §5).
 func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in ThreadInput) (*model.ThreadMessage, error) {
@@ -871,6 +914,9 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 	replyTo := strings.ToLower(strings.TrimSpace(in.ReplyToID))
 	if replyTo != "" && !validID(replyTo) {
 		return nil, invalid("reply_to_id must be a message id")
+	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "thread_messages", Max: threadMessagesPerMin, Window: time.Minute}); err != nil {
+		return nil, err
 	}
 	var out *model.ThreadMessage
 	var keys []string        // each photo's object key, in order
@@ -1278,7 +1324,12 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if err != nil {
 					return err
 				}
-				return repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef)
+				if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef); err != nil {
+					return err
+				}
+				if deref(m.Reason) == reasonAccountInvalid {
+					return s.lapsePayoutAccount(ctx, tx, o, m.OutcomeID)
+				}
 			}
 			return nil
 		}
@@ -1427,8 +1478,58 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if m.Recipient != nil {
 		code, name, bank, last4 = &m.Recipient.RecipientCode, &m.Recipient.AccountName, &m.Recipient.BankName, &m.Recipient.Last4
 	}
-	_, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
-	return err
+	applied, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
+	if err != nil || !applied || !verified {
+		return err
+	}
+	return s.releaseQueuedPayouts(ctx, tx, *m.DesignerID)
+}
+
+// reasonAccountInvalid is commerce's reason for a payout the provider refused
+// because it no longer accepts the account.
+const reasonAccountInvalid = "account_invalid"
+
+// payoutQueued says a delivered order's payout waits: the designer's payout
+// account lapsed or is being verified again (flows/designer.md §1).
+func payoutQueued(o *repository.OrderRow) bool {
+	return o.DesignerKYC == "lapsed" || o.DesignerKYC == "pending"
+}
+
+// lapsePayoutAccount marks the designer's verified payout account lapsed after
+// the provider rejected it, and tells them; their posts stop taking requests
+// and delivered orders wait until the account is verified again.
+func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcomeID string) error {
+	lapsed, err := repository.LapseKYC(ctx, tx, o.Designer.ID, reasonAccountInvalid)
+	if err != nil {
+		return err
+	}
+	if !lapsed && !payoutQueued(o) {
+		return nil // the account was not verified: a human reads the failure
+	}
+	// The payout waits in the queue, which sends it once the account is verified.
+	if err := repository.QueuePayout(ctx, tx, o.ID); err != nil {
+		return err
+	}
+	if err := repository.CloseOutcome(ctx, tx, outcomeID); err != nil || !lapsed {
+		return err
+	}
+	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
+		Text: "Your payout account was rejected. Verify it again to receive your payouts", Email: true})
+}
+
+// releaseQueuedPayouts sends the payouts that waited for the designer's
+// account to be verified again.
+func (s *Services) releaseQueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) error {
+	queued, err := repository.QueuedPayouts(ctx, tx, designerID, PayoutRetryAfter, PayoutRetries)
+	if err != nil {
+		return err
+	}
+	for _, id := range queued {
+		if err := s.RetryPayout(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func deref(s *string) string {
@@ -1445,8 +1546,14 @@ func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, 
 	}
 	var list []model.StaffDispute
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1)
-		return err
+		if list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1); err != nil {
+			return err
+		}
+		ids := make([]string, len(list))
+		for i, d := range list {
+			ids[i] = d.OrderID
+		}
+		return repository.RecordStaffListed(ctx, tx, p.AccountID, ids)
 	})
 	for i := range list {
 		if list[i].PostThumbKey != nil {

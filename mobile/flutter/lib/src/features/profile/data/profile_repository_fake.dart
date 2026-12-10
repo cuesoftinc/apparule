@@ -94,6 +94,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
             aiProcessing: prefs['ai_processing'] as bool? ?? true,
             nearbyRecommendations:
                 prefs['nearby_recommendations'] as bool? ?? true,
+            modelTraining: prefs['model_training'] as bool? ?? false,
           ),
           _ => const PrivacyPrefs(),
         },
@@ -179,7 +180,25 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
   Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs) async {
     await _ensureLoaded();
     maybeFailNext();
-    _me = _loadedMe.copyWith(privacyPrefs: prefs);
+    final before = _loadedMe;
+    // A change of the model-training opt-in is a new consent record; the
+    // latest decision wins (the API's rule).
+    final trainingChanged =
+        prefs.modelTraining != before.privacyPrefs.modelTraining;
+    _me = before.copyWith(
+      privacyPrefs: prefs,
+      consent: trainingChanged
+          ? <ConsentRecord>[
+              for (final record in before.consent)
+                if (record.document != 'model_training') record,
+              ConsentRecord(
+                document: 'model_training',
+                version: '1',
+                acceptedAt: _now(),
+              ),
+            ]
+          : before.consent,
+    );
     return _loadedMe;
   }
 

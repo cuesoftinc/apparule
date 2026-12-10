@@ -234,6 +234,7 @@ class MeasurementRepositoryFake
       status: SessionStatus.pendingSave,
       inputHeightCm: userHeightCm,
       inputWeightKg: userWeightKg,
+      heightSuspectFlag: catalog.heightSuspectFor(front.sampleId),
       createdAt: _now(),
       measurements: <Measurement>[
         for (final (:name, :cm, :confidence) in kScanResultsCm[template]!)

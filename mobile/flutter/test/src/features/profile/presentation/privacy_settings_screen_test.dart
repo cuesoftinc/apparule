@@ -59,6 +59,39 @@ void main() {
     expect((await repository.me())!.privacyPrefs.aiProcessing, isFalse);
   });
 
+  testWidgets('model training is off until switched on, then shows in the '
+      'consent history, and a withdrawal says so', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final repository = ProfileRepositoryFake(now: () => pinned);
+    await tester.pumpApp(
+      const PrivacySettingsScreen(),
+      profileRepository: repository,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Help Improve Measurements'), findsOneWidget);
+    expect((await repository.me())!.privacyPrefs.modelTraining, isFalse);
+    expect(find.textContaining('Help Improve Measurements —'), findsNothing);
+
+    // AI processing, model training, nearby recommendations, in that order.
+    await tester.tap(find.byType(AppSwitch).at(1));
+    await tester.pumpAndSettle();
+    expect((await repository.me())!.privacyPrefs.modelTraining, isTrue);
+    expect(
+      find.text('Help Improve Measurements — granted Jul 22, 2026'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byType(AppSwitch).at(1));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Help Improve Measurements — withdrawn Jul 22, 2026'),
+      findsOneWidget,
+    );
+  });
+
   group('Privacy settings in every variant', () {
     for (final variant in kScreenVariants) {
       testWidgets(variant.name, (tester) async {
@@ -75,7 +108,7 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
           colors.bgSurface,
         );
-        expect(find.byType(AppSwitch), findsNWidgets(2));
+        expect(find.byType(AppSwitch), findsNWidgets(3));
         expect(tester.takeException(), isNull);
       });
     }

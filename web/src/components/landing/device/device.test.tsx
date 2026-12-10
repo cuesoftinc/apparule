@@ -139,11 +139,29 @@ describe("DeviceFrame", () => {
     expect(device.querySelector("[data-device-controls]")).not.toBeNull();
   });
 
-  it("has only the two band sizes, each never under 260 (§1.7)", () => {
-    expect(Object.keys(DEVICE_SIZES)).toEqual(["single", "pair"]);
-    for (const sizes of Object.values(DEVICE_SIZES))
-      for (const px of sizes.match(/\d+px/g) ?? [])
+  it("has the two band sizes, each never under 260 (§1.7), and the fluid size of the phone strips", () => {
+    expect(Object.keys(DEVICE_SIZES).sort()).toEqual([
+      "fluid",
+      "pair",
+      "single",
+    ]);
+    for (const size of ["single", "pair"] as const)
+      for (const px of DEVICE_SIZES[size].match(/\d+px/g) ?? [])
         expect(parseInt(px, 10)).toBeGreaterThanOrEqual(260);
+  });
+
+  it("a fluid device fills the width its row gives it and sets no width of its own", () => {
+    const { container } = render(
+      <DeviceFrame kind="iphone" size="fluid">
+        <span>screen</span>
+      </DeviceFrame>,
+    );
+    const device = container.querySelector<HTMLElement>("[data-device]")!;
+    expect(device.dataset.deviceSize).toBe("fluid");
+    expect(device.style.width).toBe("");
+    expect(device.className).toContain("w-full");
+    expect(device.className).toContain("min-w-0");
+    expect(device.className).not.toContain("shrink-0");
   });
 });
 

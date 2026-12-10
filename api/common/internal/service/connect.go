@@ -405,8 +405,15 @@ func (s *Services) applyConnectState(ctx context.Context, stripeAccountID, state
 		if err != nil || !found || state != "active" || was == "active" {
 			return err
 		}
-		return notify(ctx, tx, note{To: designerAccount, Kind: kindPayoutsActive, PayloadRef: designerAccount, RefKind: "account",
-			Text: "Payouts are on. Your earnings will now be paid to your Stripe account.", Email: true})
+		if err := notify(ctx, tx, note{To: designerAccount, Kind: kindPayoutsActive, PayloadRef: designerAccount, RefKind: "account",
+			Text: "Payouts are on. Your earnings will now be paid to your Stripe account.", Email: true}); err != nil {
+			return err
+		}
+		d, err := repository.DesignerByAccount(ctx, tx, designerAccount)
+		if err != nil {
+			return err
+		}
+		return s.releaseQueuedPayouts(ctx, tx, d.ID)
 	})
 }
 

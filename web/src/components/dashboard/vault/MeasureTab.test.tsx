@@ -52,7 +52,7 @@ vi.mock("@/components/body-viewer/Body3D", () => ({
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
 import { VaultView, safeReturnTo } from "./VaultView";
-import { weightMissing } from "./vault-data";
+import { heightSuspect, weightMissing } from "./vault-data";
 
 const daysAgo = (n: number) =>
   new Date(Date.now() - n * 86_400_000).toISOString();
@@ -182,6 +182,32 @@ describe("the Measure tab", () => {
     expect(screen.queryByTestId("less-accurate")).toBeNull();
   });
 
+  it("asks to double-check the height when the scan is flagged", () => {
+    useVaultMock.mockReturnValue(
+      state({
+        sessions: [
+          { ...scan, pipeline_meta: { qc: { height_suspect: true } } },
+        ],
+      }),
+    );
+    view();
+    expect(screen.getByTestId("height-suspect")).toHaveTextContent(
+      "Double-check your height",
+    );
+  });
+
+  it("says nothing about height when the scan is not flagged", () => {
+    useVaultMock.mockReturnValue(
+      state({
+        sessions: [
+          { ...scan, pipeline_meta: { qc: { height_suspect: false } } },
+        ],
+      }),
+    );
+    view();
+    expect(screen.queryByTestId("height-suspect")).toBeNull();
+  });
+
   it("with none measured it is the empty state with a way in", () => {
     useVaultMock.mockReturnValue(state({ sessions: [] }));
     view();
@@ -196,6 +222,31 @@ describe("the Measure tab", () => {
     expect(
       screen.getByRole("dialog", { name: "Take Measurements" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("heightSuspect", () => {
+  it("reads the API's qc flag and the plain flag, never on a tape entry", () => {
+    expect(
+      heightSuspect({
+        ...scan,
+        pipeline_meta: { qc: { height_suspect: true } },
+      }),
+    ).toBe(true);
+    expect(
+      heightSuspect({ ...scan, pipeline_meta: { height_suspect: true } }),
+    ).toBe(true);
+    expect(heightSuspect({ ...scan, pipeline_meta: { qc: "pass" } })).toBe(
+      false,
+    );
+    expect(heightSuspect({ ...scan, pipeline_meta: {} })).toBe(false);
+    expect(
+      heightSuspect({
+        ...scan,
+        method: "manual",
+        pipeline_meta: { qc: { height_suspect: true } },
+      }),
+    ).toBe(false);
   });
 });
 

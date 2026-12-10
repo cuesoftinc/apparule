@@ -157,6 +157,15 @@ class _NotificationsBody extends ConsumerWidget {
     }
 
     final now = ref.watch(clockProvider)();
+    // The body outlives a dismissed row, so its context carries the failure
+    // toast and the reload that puts the row back.
+    void clear(String id) => unawaited(
+      runAction(
+        context,
+        () => ref.read(notificationsViewModelProvider.notifier).clear(id),
+        rollback: () => ref.invalidate(notificationsViewModelProvider),
+      ),
+    );
     final fresh = <AppNotification>[
       for (final n in notifications)
         if (n.unread) n,
@@ -178,12 +187,22 @@ class _NotificationsBody extends ConsumerWidget {
         if (fresh.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsNew),
           for (final n in fresh)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
         if (earlier.isNotEmpty) ...<Widget>[
           AppSectionHead(l10n.notificationsEarlier),
           for (final n in earlier)
-            _NotificationRow(notification: n, now: now, inPanes: inPanes),
+            _NotificationRow(
+              notification: n,
+              now: now,
+              inPanes: inPanes,
+              onClear: clear,
+            ),
         ],
       ],
     );
@@ -220,11 +239,13 @@ class _NotificationRow extends ConsumerWidget {
     required this.notification,
     required this.now,
     required this.inPanes,
+    required this.onClear,
   });
 
   final AppNotification notification;
   final DateTime now;
   final bool inPanes;
+  final void Function(String id) onClear;
 
   void _open(BuildContext context, WidgetRef ref) {
     // One exhaustive kind to route mapping: payout can never silently ride a
@@ -291,9 +312,7 @@ class _NotificationRow extends ConsumerWidget {
     return Dismissible(
       key: ValueKey<String>(notification.id),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => ref
-          .read(notificationsViewModelProvider.notifier)
-          .clear(notification.id),
+      onDismissed: (_) => onClear(notification.id),
       background: Container(
         color: colors.stateDanger.withValues(alpha: 0.12),
         alignment: AlignmentDirectional.centerEnd,

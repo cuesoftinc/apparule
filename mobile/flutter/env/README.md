@@ -30,9 +30,17 @@ Keys the prod flavor file carries:
   as `production`. Release builds upload their symbols with
   `tool/upload_datadog_symbols.sh <version>`.
 
+- `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`,
+  `FIREBASE_APP_ID_IOS` and `FIREBASE_APP_ID_ANDROID` (optional): the public
+  values of the flavor's Firebase project, read from its app registrations in
+  the Firebase console. With the key, the project, the sender and the
+  platform's app id set, the app registers the phone for push; with any
+  missing, push is off for that platform. `make mobile-store-env` reads each
+  key from the Doppler project `apparule-mobile` like the Datadog pair.
+
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
 prod build made without `API_URL` cannot sign anyone in.
 
 A store build's `env/prod.json` comes from `make mobile-store-env` and holds
-exactly these two keys; `make mobile-store-preflight` refuses any other
-(docs/mobile-release.md).
+only keys on the store allowlist; `make mobile-store-preflight` refuses any
+other (docs/mobile-release.md).

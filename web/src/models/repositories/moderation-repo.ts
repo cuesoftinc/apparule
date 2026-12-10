@@ -1,5 +1,6 @@
 // Trust & safety repository — api.md §5 (reports, blocks, moderation queue).
 import { apiFetch, type Page } from "@/lib/api";
+import type { CommissionRequest, ThreadMessage } from "../entities/order";
 import type {
   BlockedAccount,
   ModerationAction,
@@ -10,6 +11,7 @@ import type {
   ReviewStatus,
   DisputeOutcome,
   StaffDispute,
+  StaffMoneyOutcome,
   UnderReviewItem,
 } from "../entities/moderation";
 
@@ -60,6 +62,36 @@ export const moderationRepo = {
     apiFetch<Page<StaffDispute>>(
       `/v1/moderation/disputes${cursor ? `?cursor=${cursor}` : ""}`,
     ),
+
+  /** GET /api/v1/moderation/money — staff only; money outcomes nobody has resolved. */
+  moneyOutcomes: (cursor?: string) =>
+    apiFetch<Page<StaffMoneyOutcome>>(
+      `/v1/moderation/money${cursor ? `?cursor=${cursor}` : ""}`,
+    ),
+
+  /** POST /api/v1/moderation/money/{id}/resolve — closes it with a note (1 to 500 characters). */
+  resolveMoney: (id: string, note: string) =>
+    apiFetch<StaffMoneyOutcome>(`/v1/moderation/money/${id}/resolve`, {
+      method: "POST",
+      json: { note },
+    }),
+
+  /** GET /api/v1/moderation/requests/{id} — staff only; an order with a dispute, with its snapshot. */
+  disputeOrder: (orderId: string) =>
+    apiFetch<CommissionRequest>(`/v1/moderation/requests/${orderId}`),
+
+  /** GET /api/v1/moderation/requests/{id}/messages — staff only; the order's thread. */
+  disputeMessages: (orderId: string) =>
+    apiFetch<Page<ThreadMessage>>(
+      `/v1/moderation/requests/${orderId}/messages`,
+    ),
+
+  /** POST /api/v1/moderation/requests/{id}/messages — support writes into an open dispute's thread. */
+  postDisputeMessage: (orderId: string, body: string) =>
+    apiFetch<ThreadMessage>(`/v1/moderation/requests/${orderId}/messages`, {
+      method: "POST",
+      json: { body },
+    }),
 
   /**
    * POST /api/v1/moderation/requests/{id}/resolve — release the payout to the

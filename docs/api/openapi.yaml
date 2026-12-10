@@ -10,12 +10,16 @@ info:
     Apple sign-in or an emailed one-time code (X-1 hardened), sent as a bearer token or the session cookie. Errors use
     the ecosystem envelope (engineering.md §1); codes are snake_case and stable.
     The social set (stories, Reels, messages, live, events, ads, safety) is
-    specified here ahead of the code (docs/social-contract.md); every such
-    operation carries x-domain, the build domain that owns it.
+    built (docs/social-contract.md); every such operation carries x-domain,
+    the build domain that owns it. scripts/check-api-contract.py fails CI when
+    a route api/common serves is missing here or an operation here is not served.
 servers:
-  - url: https://api.apparule.cuesoft.io
-    description: sandbox (the only environment, X-6)
+  - url: https://api.apparule.com
+    description: production
+  - url: https://staging-api.apparule.com
+    description: staging
   - url: http://localhost:8080
+    description: a local api/common (make run-common)
 security: [{ session: [] }]
 tags:
   - { name: auth, description: Account resolution + consent (flows/auth.md) }
@@ -24,19 +28,48 @@ tags:
   - { name: social, description: "Posts, feed, engagement (pages.md B1-B6)" }
   - { name: stories, description: "24-hour stories, tray, viewers, replies (D67) [Built locally 2026-12-05]" }
   - { name: reels, description: "Short video: Reels, views, replays (D68) [Built locally 2026-12-05; transcoding waits for api/media]" }
-  - { name: messages, description: "Direct and group messages, requests, realtime ticket (D70, D71) [Specified, not built]" }
-  - { name: live, description: "Live runway streams (D73) [Specified, not built]" }
-  - { name: events, description: "Events, RSVPs, fashion weeks (D74) [Specified, not built]" }
-  - { name: ads, description: "Promoted posts and story ads, rate card, billing (D75-D80) [Specified, not built]" }
+  - { name: messages, description: "Direct and group messages, requests, realtime ticket (D70, D71)" }
+  - { name: live, description: "Live runway streams (D73)" }
+  - { name: events, description: "Events, RSVPs, fashion weeks (D74)" }
+  - { name: ads, description: "Promoted posts and story ads, rate card, billing (D75-D80)" }
   - { name: requests, description: Commission lifecycle (order-lifecycle.md) }
   - { name: designer, description: "Designer profile, earnings (flows/designer.md)" }
   - { name: safety, description: Trust & safety (data-model §6.2) }
   - { name: notifications }
   - { name: cloud, description: Instance requests (APP-002) }
   - { name: webhooks }
-  - { name: system, description: "Which optional parts a deployment runs" }
+  - { name: system, description: "Which optional parts a deployment runs, and the probes and version" }
+  - { name: try-on, description: "Try On, Post to 3D, garment sketches, photo consent and the Measure portrait (api.md §2.12)" }
+  - { name: reference, description: "Countries and exchange rates" }
+  - { name: press, description: "Press profile, verification, accreditation, press kits and replays" }
+  - { name: wholesale, description: "Buyer profile, wholesale terms and inquiries" }
+  - { name: models, description: "Model profile, portfolio, bookings and model tags" }
+  - { name: roles, description: "Organiser and model role switches" }
+  - { name: ticketing, description: "Event ticket tiers, checkout, tickets and sales" }
 
 paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Liveness probe; answers while the process runs
+      security: []
+      responses:
+        "200": { description: Healthy, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: healthy } } } } } }
+  /ready:
+    get:
+      tags: [system]
+      summary: Readiness probe; Postgres reachable and the consumers running (checked for up to 3 seconds)
+      security: []
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: ready } } } } } }
+        "503": { description: Not ready, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: not_ready } } } } } }
+  /version:
+    get:
+      tags: [system]
+      summary: The release this instance runs, stamped by CI
+      security: []
+      responses:
+        "200": { description: Version, content: { application/json: { schema: { type: object, required: [service, version, commit, env], properties: { service: { type: string }, version: { type: string }, commit: { type: string }, env: { type: string } } } } } }
   /api/v1/auth/sso/google:
     get:
       tags: [auth]
@@ -322,7 +355,7 @@ paths:
   /api/v1/sessions/{id}/measurements:
     patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction)", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/exports:
-    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) } } }
+    post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export, requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] } } } } } }, responses: { "201": { description: Signed URL (TTL) }, "429": { description: "rate_limited: 20 exports a day per account (Retry-After)" } } }
 
   /api/v1/feed:
     get:
@@ -378,6 +411,30 @@ paths:
   /api/v1/posts/{id}/comments:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Comment (<=500 chars); body {body, parent_id?} makes a reply", responses: { "201": { description: Comment } } }
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], security: [], summary: "List comments (no session needed for a post anyone may read, with no comment liked; 404 otherwise; 429 past 120 a minute per caller address)", responses: { "200": { description: Page }, "401": { description: A credential was sent and is not valid }, "404": { description: not_found }, "429": { description: rate_limited (Retry-After); an anonymous reader only } } }
+  /api/v1/profiles/{username}:
+    get:
+      tags: [social]
+      summary: "A profile, designer or regular account (public profile page /u/{username})"
+      description: "Needs no session. Without one, only an account anyone may read is answered (active, not deleting the account and not private); any other is 404 not_found. The answer carries no viewer state (no viewer_follows, viewer_is_self false) and is Cache-Control no-store. Counted per caller address: 429 rate_limited (Retry-After) past 120 a minute, shared with the post and comments reads. A bad or expired credential is 401. Signed in, a blocked or blocking account is 404."
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }]
+      security: []
+      responses:
+        "200": { description: Profile }
+        "401": { description: "unauthenticated | token_expired (a credential was sent and is not valid)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After); an anonymous reader only", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/profiles/{username}/posts:
+    get:
+      tags: [social]
+      summary: "A designer's looks, newest first; a regular account has none"
+      description: "Needs no session, on the same terms as the profile above: only an account anyone may read is answered, with no look liked or saved, and the same per-address limit."
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }]
+      security: []
+      responses:
+        "200": { description: Page }
+        "401": { description: "unauthenticated | token_expired (a credential was sent and is not valid)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After); an anonymous reader only", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/comments/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like a comment (idempotent), responses: { "200": { description: Comment } } }
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unlike a comment, responses: { "200": { description: Comment } } }
@@ -472,9 +529,13 @@ paths:
   /api/v1/posts/{id}/reviews:
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: "Reviews of orders placed from a look", responses: { "200": { description: ReviewPage } } }
   /api/v1/requests/{id}/dispute:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Open dispute (freezes payout), requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Open dispute (freezes payout); reason overdue is the shopper's one-tap refund on an order 14 days past its due_at (the order reads refund_open true), else 409 refund_not_open", requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other, overdue] }, detail: { type: string } } } } } }, responses: { "200": { description: Request } } }
+  /api/v1/moderation/paused-designers:
+    get: { tags: [requests], summary: "Staff: designers whose posts are paused after three escrow-timeout strikes in 90 days, longest paused first: items [{username, display_name, paused_at, strikes}]", parameters: [{ $ref: "#/components/parameters/Cursor" }], responses: { "200": { description: Page }, "403": { description: forbidden } } }
+  /api/v1/moderation/designers/{username}/clear-pause:
+    post: { tags: [requests], summary: "Staff: lift a designer's pause and clear the strikes behind it; 409 not_paused when they are not paused", parameters: [{ name: username, in: path, required: true, schema: { type: string } }], responses: { "200": { description: OK }, "403": { description: forbidden }, "409": { description: not_paused } } }
   /api/v1/requests/{id}/messages:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Thread message: text (<=1000 chars) and/or up to 10 photos uploaded through /attachments/tickets (media_ids in order; image_url names one), optionally replying to an earlier message of the thread (reply_to_id); text is required without photos. Each message lists attachments [{id, url}], image_url (the first) and reply_to {id, kind, preview, sender?, deleted}; 422 for an empty message, a photo not yours or already posted, or a reply to a message of another thread; 403 for photos in a blocked thread", requestBody: { content: { application/json: { schema: { type: object, properties: { body: { type: string, maxLength: 1000 }, image_url: { type: [string, "null"] }, media_ids: { type: array, maxItems: 10, items: { type: string } }, reply_to_id: { type: string } } } } } }, responses: { "201": { description: Message }, "429": { description: "rate_limited: 30 thread messages a minute per account (Retry-After)" } } }
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: Thread, responses: { "200": { description: Page } } }
 
   /api/v1/requests/{id}/attachments/tickets:
@@ -680,10 +741,20 @@ paths:
         "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 
+  /api/v1/moderation/money:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], summary: "Money outcomes that need a human (staff only): unresolved payment_outcome rows of kind mismatch, charge_rejected, payout_failed, refund_failed, ad_charge_rejected or ad_refund_failed, and any flagged refund_needed or not_applied, longest waiting first; each names its kind, attention, reason, order (id and number) or ad campaign, the amount it names (else the order's held payment) and when it arose", responses: { "200": { description: "Page of {id, kind, attention, reason, order_id, order_number, campaign_id, amount_cents, currency, created_at, resolved_at, resolved_note}" }, "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } } } }
+  /api/v1/moderation/money/{id}/resolve:
+    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Close a money outcome (staff only) after settling it with the provider: body {note} 1 to 500 characters; sets resolved_at and records who closed it and why; 403 forbidden, 404 not_found (also for an outcome that needs nobody), 409 already_resolved, 422 validation_failed", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string, minLength: 1, maxLength: 500 } } } } } }, responses: { "200": { description: The closed outcome } } }
+
+  /api/v1/moderation/requests/{id}:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Read an order that has or had a dispute (staff only): the order with its measurement snapshot, delivery, payment and timeline; every read is kept in staff_read_audit; 403 forbidden, 404 not_found for an order with no dispute", responses: { "200": { description: Order }, "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } } } }
+  /api/v1/moderation/requests/{id}/messages:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: "Read the thread of an order that has or had a dispute (staff only), oldest first; every read is kept in staff_read_audit", responses: { "200": { description: Page }, "403": { description: forbidden }, "404": { description: not_found } } }
+    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Support writes into the thread of an order under dispute (staff only): body {body} 1 to 1000 characters; the message carries staff true and author_id support, both parties are notified; 403 forbidden, 404 not_found, 409 dispute_closed, 422 validation_failed", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 1000 } } } } } }, responses: { "201": { description: The message } } }
   /api/v1/notifications:
     get:
       tags: ["notifications"]
-      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1)"
+      summary: "Activity list (90d retention); the social set adds the kinds message, message_request, story_reply, event_reminder, live_started, ad_review, ad_budget_used and ad_ended (D82), and a 13_17 account gets parent_consent_approved, parent_consent_declined (also sent when a parent withdraws an approval) and parent_consent_expired. A held account (13_17, not approved) lists only those three kinds, for its Parent Approval screen; report_update tells a reporter what staff decided (flows/trust-safety.md §1); instance_request tells a requester their cloud instance request changed status (payload the request id)"
       x-domain: "safety-feed-glue"
       parameters:
         - {"$ref": "#/components/parameters/Cursor"}
@@ -692,10 +763,25 @@ paths:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
     post: { tags: [notifications], summary: Mark read (clears badges), responses: { "204": { description: OK } } }
+  /api/v1/notifications/{id}:
+    delete: { tags: [notifications], summary: "Dismiss one of the caller's own notifications (idempotent: 204 whether or not it is still there; a row of another account is never touched). Not open to a held 13_17 account", parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "204": { description: Dismissed } } }
 
   /api/v1/instance-requests:
     post: { tags: [cloud], parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }], summary: Request a cloud instance (consent-gated), responses: { "202": { description: Queued } } }
-    get: { tags: [cloud], summary: Own requests + status (queued|provisioning|active|rejected|cancelled|deprovisioned), responses: { "200": { description: List } } }
+    get: { tags: [cloud], summary: "Own requests + status (queued|provisioning|active|rejected|cancelled|deprovisioned); each carries instance_url (set once active) and staff_note", responses: { "200": { description: List } } }
+  /api/v1/moderation/instance-requests:
+    get:
+      tags: [cloud]
+      summary: "Staff only: every workspace's cloud instance requests, open (queued, provisioning) first and oldest first, each with who asked (requester: account_id, username, display_name, email); ?status= narrows to one status"
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [queued, provisioning, active, rejected, cancelled, deprovisioned] } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses: { "200": { description: Queue page (items, next_cursor) }, "403": { description: forbidden (not staff) }, "422": { description: validation_failed (unknown status) } }
+  /api/v1/moderation/instance-requests/{id}/status:
+    post:
+      tags: [cloud]
+      summary: "Staff only: move a request along the status enum (queued to provisioning, rejected or cancelled; provisioning to active, rejected or cancelled; active to deprovisioned; the rest are final). Active needs instance_url (http or https); rejected needs a note. The requester gets one instance_request notification, mirrored by email"
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [provisioning, active, rejected, cancelled, deprovisioned] }, instance_url: { type: string, maxLength: 300 }, note: { type: string, maxLength: 500 } } } } } }
+      responses: { "200": { description: The request as the queue lists it }, "403": { description: forbidden (not staff) }, "404": { description: not_found }, "409": { description: invalid_transition }, "422": { description: validation_failed } }
 
   /webhooks/payments:
     post:
@@ -1613,6 +1699,1165 @@ paths:
         "200": {"description": "Reels and posts page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReelPage"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 
+  /api/v1/conversations/{id}/messages/{message_id}/reaction:
+    put:
+      tags: [messages]
+      summary: "Set the caller's one reaction on a message of a chat they are in (replaces the earlier one); an empty emoji takes it back; the other members are pinged"
+      x-domain: "messaging"
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MessageReactionSet" } } } }
+      responses:
+        "204": { description: Reaction set (or taken back when emoji is empty) }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (a bad id, a chat the caller is not in or has blocked, a deleted message, or a system line)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "messaging_unavailable (the caller's membership is not active: still a request, left or removed)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (emoji is not one of the eight quick reactions, or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [messages]
+      summary: "Take back the caller's reaction on a message (also 204 when there is none); the other members are pinged"
+      x-domain: "messaging"
+      parameters: [{ $ref: "#/components/parameters/Id" }, { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "204": { description: Reaction removed }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (same cases as PUT)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "messaging_unavailable", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/countries:
+    get:
+      tags: [reference]
+      summary: "Every country the locale data names, by name, with the currency each uses (the ads audience picker and the app's own currency); any signed-in caller"
+      responses:
+        "200":
+          description: "Cache-Control private, max-age=86400. next_cursor is always null (one page)"
+          content: { application/json: { schema: { $ref: "#/components/schemas/CountryList" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/designer/banks:
+    get:
+      tags: [designer]
+      summary: "A designer's payout banks for the country on their own profile: whether a payout account can be added there and the provider's banks when it can"
+      responses:
+        "200": { description: "Items are empty unless route is paystack and available is true; without a provider key a server off the cloud lists a seeded local set", content: { application/json: { schema: { $ref: "#/components/schemas/PayoutBanks" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "designer_profile_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "payouts_unavailable (no provider key on a cloud deployment)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/designer/garment-sketches:
+    post:
+      tags: [designer, try-on]
+      summary: "A designer sends an uploaded sketch (media kind sketch, one image) to be made into a 3D garment; answers the sketch while it is queued"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/GarmentSketchCreate" } } } }
+      responses:
+        "201": { description: Sketch queued, content: { application/json: { schema: { $ref: "#/components/schemas/GarmentSketch" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "designer_profile_required | account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (title over 80 characters or wearer_hint not female or male, with details.field; or the upload is not the caller's unused sketch)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): the per-minute social limit, or 20 sketches a day", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    get:
+      tags: [designer, try-on]
+      summary: "The caller's sketches, newest first (up to 100, no paging); files are signed for an hour once ready"
+      responses:
+        "200": { description: Sketches, content: { application/json: { schema: { $ref: "#/components/schemas/GarmentSketchList" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "designer_profile_required", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/designers:
+    get:
+      tags: [social]
+      summary: "Designer search by username, display name or bio (case-insensitive contains), by username; follows the discovery rule (api.md section 2.3) and leaves out blocked pairs, held and suspended accounts"
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: "text to find; empty matches every discoverable designer" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: Designers page, content: { application/json: { schema: { $ref: "#/components/schemas/UserSummaryPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/designers/suggested:
+    get:
+      tags: [social]
+      summary: "Designers the caller may like: adult designers they do not follow, same city first when the nearby-recommendations switch is on, then by followers; never an account that is 13 to 17 or has no age band"
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Designers page, content: { application/json: { schema: { $ref: "#/components/schemas/UserSummaryPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/fx-rates:
+    get:
+      tags: [reference]
+      summary: "Indicative exchange rates (the ones the ads rate card is derived from), with the base currency at 1; any signed-in caller"
+      responses:
+        "200": { description: Rates, content: { application/json: { schema: { $ref: "#/components/schemas/FxRates" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/me/body:
+    get:
+      tags: [vault]
+      summary: "The caller's 3D body, fitted to their newest saved session that has a height, a waist and one other girth; built once per measurement set, sex and look and kept; status no_measurements before then"
+      responses:
+        "200": { description: Body, content: { application/json: { schema: { $ref: "#/components/schemas/BodyModel" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { description: "rate_limited (Retry-After): 30 reads a minute, 40 fits a day, or the fit slots are busy (10 s)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "502": { description: "body_unavailable (the fit failed)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "body_unavailable (the measuring service is not reachable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/body/look:
+    put:
+      tags: [vault]
+      summary: "Set the hair, hair colour and skin tone the 3D body wears; fields sent replace the stored choice, the others stay; the next read of the body builds it again"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/BodyLookInput" } } } }
+      responses:
+        "200": { description: "The look as resolved against the defaults of the body's sex", content: { application/json: { schema: { $ref: "#/components/schemas/BodyLook" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { description: "validation_failed (a value outside the lists, or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/export:
+    get:
+      tags: [auth]
+      summary: "Download my data: the caller's account, sessions, consent, saved post ids and orders as one JSON object"
+      responses:
+        "200": { description: Export, content: { application/json: { schema: { $ref: "#/components/schemas/DataExport" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/me/measure/portrait:
+    post:
+      tags: [vault, try-on]
+      summary: "Make the Measure tab's body-panel picture: the caller in stock base clothing, from their own front photo in the latest saved session (never from the body); the photo goes to a try-on provider only with consent"
+      responses:
+        "200": { description: "Picture ready (or failed: status failed with reason)", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
+        "202": { description: "Being made (status rendering); ask again or read GET", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_person (no front photo in the latest saved session; details.next capture_photo) | consent_required (details.consent try_on_photo when the consent is off, photo_processing when photo processing is off in Privacy)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): 20 pictures a day shared with Try On, or 3 portraits an hour (limits are configurable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "capability_unavailable (details.capability try_on_render)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    get:
+      tags: [vault, try-on]
+      summary: "The caller's portrait of their current front photo and wearer, or null before one is asked for and after they measure again (an older photo's portrait is never returned)"
+      responses:
+        "200": { description: "The portrait or JSON null; never a refusal for a missing photo or consent", content: { application/json: { schema: { oneOf: [{ $ref: "#/components/schemas/TryOnRender" }, { type: "null" }] } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    delete:
+      tags: [vault, try-on]
+      summary: "Delete the caller's portraits, rows and files"
+      responses:
+        "204": { description: Deleted (also when there are none) }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/me/saved:
+    get:
+      tags: [social]
+      summary: "The caller's saved looks (image posts), newest save first; hidden and blocked posts are left out"
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Posts page, content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/v1/me/try-on-consent:
+    get:
+      tags: [try-on]
+      summary: "Whether the caller allows their own measurement photo to be sent to a try-on provider (default false); one consent covers Try On pictures and the Measure portrait"
+      responses:
+        "200": { description: Consent, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnConsent" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+    put:
+      tags: [try-on]
+      summary: "Allow or withdraw sending the caller's photo to a try-on provider; withdrawing deletes every picture made from their photo (files included) and keeps body pictures"
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnConsentSet" } } } }
+      responses:
+        "200": { description: Consent as stored, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnConsent" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "account_disabled (turning it on while the account is pending deletion)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (try_on_photo_consent missing or not true or false, or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/moderation/disputes:
+    get:
+      tags: [requests, safety]
+      summary: "Staff only: orders under dispute (status disputed, or a card dispute open with the provider), longest waiting first, with who disputed, why and the held payment"
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Disputes page, content: { application/json: { schema: { $ref: "#/components/schemas/StaffDisputePage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "forbidden (not staff)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/moderation/requests/{id}/resolve:
+    post:
+      tags: [requests, safety]
+      summary: "Staff only: settle a disputed order: delivered releases the payout, refunded refunds the shopper, partial_refund gives refund_cents back and releases the rest"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DisputeResolve" } } } }
+      responses:
+        "200": { description: "The order after the settlement", content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "forbidden (not staff)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "invalid_transition (the order is not disputed, including a card dispute alone) | no_held_payment (partial_refund with no held payment)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (outcome not one of the three, refund_cents sent without partial_refund or missing with it, or not above 0 and below the payment)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/posts/{id}/garment-3d:
+    post:
+      tags: [try-on]
+      summary: "The post's designer makes a ready sketch the post's 3D garment, in place of the one made from its pictures"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Garment3DAttach" } } } }
+      responses:
+        "200": { description: The post's garment (kind sketch, status ready), content: { application/json: { schema: { $ref: "#/components/schemas/Garment3D" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "designer_profile_required | account_disabled | forbidden (details.reason not_author)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "sketch_not_ready (the sketch is not a ready 3D garment yet)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (details.field sketch_id: not a sketch of the caller's)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/posts/{id}/try-on:
+    get:
+      tags: [try-on]
+      summary: "The look Try On draws for the caller: the garment the designer described, the post's made-to-measure terms, the caller's saved choice, the post's 3D garment and the caller's own latest picture"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: "Look; title falls back to the caption's first line; city follows the profile rule (adult designer's business city only); render is the caller's own picture only", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnLook" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [try-on]
+      summary: "The post's designer describes its garment (fabrics, colours, fit points, size); replaces the earlier description; answers the look"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnGarment" } } } }
+      responses:
+        "200": { description: The look as the caller reads it, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnLook" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "designer_profile_required | account_disabled | forbidden (details.reason not_author)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "validation_failed (details.field names title, size_label, size_note, fabrics, colours or fit_points; or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/posts/{id}/try-on/choice:
+    put:
+      tags: [try-on]
+      summary: "Save the caller's fabric and colour for a look; each must be one the garment offers, or null"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnChoiceInput" } } } }
+      responses:
+        "200": { description: Choice saved, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnChoice" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { description: "validation_failed (details.field fabric_id or colour_id: not one of the look's options)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): the per-minute social limit", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/posts/{id}/try-on/fit:
+    post:
+      tags: [try-on]
+      summary: "Fit the caller's own 3D body (from their latest complete session) to the post's ready 3D garment; a fit made before for the same measurements, garment and wearer is returned at once"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: "Fit ready (status ready, glb_url signed for an hour, body_included true)", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnFit" } } } }
+        "202": { description: "Still being made (status processing); ask again", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnFit" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "not_found (hidden or blocked post) | garment_not_ready (the post has no ready 3D garment)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_measurements (the vault has no saved session with measurements; the app hands off to Measure)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): 30 a minute per account", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "capability_unavailable (details.capability try_on_3d, no try-on worker) | tryon_unavailable (the worker failed; try again)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/posts/{id}/try-on/render:
+    post:
+      tags: [try-on]
+      summary: "A picture of the caller wearing the look (their front photo if they consented, else their 3D body when its look is chosen); a picture made before for the same person, garment, fabric and colour is returned"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: false, description: "Optional: the whole body may be empty", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRenderInput" } } } }
+      responses:
+        "200": { description: "Picture ready (or failed: status failed with reason); image_url is signed for an hour and only in the owner's own answer", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
+        "202": { description: "Being made (status rendering); read render on GET /posts/{id}/try-on or ask again", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { description: "not_found (bad id, hidden or blocked post) | garment_not_ready (no ready 3D garment, or no picture to dress the person in)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_person (nobody to draw: no usable photo and no chosen body look with measures; details.next capture_photo)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "validation_failed (details.field fabric_id or colour_id: not one of the look's options; or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "rate_limited (Retry-After): 20 pictures in 24 hours per account (portraits count) or 5 an hour per post (limits are configurable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "capability_unavailable (details.capability try_on_render)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    delete:
+      tags: [try-on]
+      summary: "Delete the caller's own pictures of the post, rows and files; another account's are never touched; allowed while the render capability is off"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted (also when there are none) }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (the id is not a post id)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/profiles/{username}:
+    get:
+      tags: [social]
+      summary: "A public profile, designer or regular account, with derived counts; a stranger reads a designer's city only and the owner reads the full location"
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: "kind designer carries designer and viewer_follows; kind user carries account", content: { application/json: { schema: { $ref: "#/components/schemas/PublicProfile" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (a missing, suspended, held or blocked profile)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/profiles/{username}/followers:
+    get:
+      tags: [social]
+      summary: "Accounts following a designer, newest first; another account's list holds only accounts the discovery rule lets the viewer find; a regular account has none"
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Accounts page (empty items for a regular account), content: { application/json: { schema: { $ref: "#/components/schemas/UserSummaryPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (same rule as GET /profiles/{username})", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/profiles/{username}/following:
+    get:
+      tags: [social]
+      summary: "Designers an account follows; the same visibility rule as followers"
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Accounts page, content: { application/json: { schema: { $ref: "#/components/schemas/UserSummaryPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (same rule as GET /profiles/{username})", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/profiles/{username}/posts:
+    get:
+      tags: [social]
+      summary: "A designer's looks (image posts, not Reels), newest first; hidden and blocked posts are left out; a regular account has none"
+      parameters: [{ name: username, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: Posts page (empty items for a regular account), content: { application/json: { schema: { $ref: "#/components/schemas/PostPage" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (same rule as GET /profiles/{username})", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/requests/{id}/cancel:
+    post:
+      tags: [requests]
+      summary: "Customer withdraws a request before it is paid (requested or quoted); notifies the designer"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: The order, status cancelled, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { description: "not_found (no such order, or the caller is not its customer)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "invalid_transition (the order is past quoted)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /webhooks/live:
+    post:
+      tags: [webhooks]
+      summary: "The live channel provider's signed event (Webhook-Signature), passed with its raw body to the live provider service, whose status and body come back; signature-auth only, never bearer"
+      security: []
+      parameters: [{ name: Webhook-Signature, in: header, required: true, schema: { type: string }, description: "the provider's signature header, checked by the live provider service" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, description: "the provider's event, read as raw bytes (up to 64 KB) and not parsed here" } } } }
+      responses:
+        "204": { description: Processed }
+        "400": { description: "invalid_body (the body is over 64 KB or unreadable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { description: "invalid_signature (no header, answered by common as the error envelope) or a bad signature (the provider's own plain-text answer)" }
+        "403": { description: "The provider's plain-text refusal where no webhook secret is set (it polls instead)" }
+        "500": { description: "The provider's plain-text answer when it could not handle the event" }
+        "502": { description: "live_unreachable (the live provider did not answer)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { description: "live_unavailable (no live provider is configured)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/me/roles/{role}:
+    put:
+      tags: ["roles"]
+      summary: "Turn the organiser or model role on for the caller; idempotent"
+      parameters: [{"name": "role", "in": "path", "required": true, "schema": {"enum": ["organiser", "model"]}, "description": "organiser or model; the press and buyer roles are turned on and off through their own profile routes"}]
+      responses:
+        "200": {"description": "Every role the account now holds, including press and buyer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Roles"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason age_band: the organiser role is for accounts aged 18 and over; the role is held back for a minor or an account that has not answered)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: role is not organiser or model", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["roles"]
+      summary: "Turn the organiser or model role off for the caller; idempotent"
+      parameters: [{"name": "role", "in": "path", "required": true, "schema": {"enum": ["organiser", "model"]}, "description": "organiser or model; the press and buyer roles are turned on and off through their own profile routes"}]
+      responses:
+        "200": {"description": "Every role the account now holds, including press and buyer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Roles"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: role is not organiser or model", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/press-profile:
+    get:
+      tags: ["press"]
+      summary: "The caller's own press profile with its verification state and evidence"
+      responses:
+        "200": {"description": "Press profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required: the press role is off)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    put:
+      tags: ["press"]
+      summary: "Turn the press role on and replace the outlet details; changing the outlet or its address while verified or pending sets the status back to unverified"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressWrite"}}}}
+      responses:
+        "200": {"description": "Press profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason age_band: press accounts are for people aged 18 and over)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: outlet missing or over 120 characters, outlet_url not an http or https address, job_title or country over 80, bio over 600, control characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["press"]
+      summary: "Turn the press role off; the details stay for a return and open or approved accreditations are withdrawn"
+      responses:
+        "204": {"description": "Role off"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+  /api/v1/me/press-profile/verification:
+    post:
+      tags: ["press"]
+      summary: "Ask staff to verify the caller's press account with a link or a note; moves unverified or rejected to pending"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerificationRequest"}}}}
+      responses:
+        "200": {"description": "Press profile with status pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason press_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "verification_not_open (the status is already pending or verified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: evidence_url not an http or https address, note over 500 characters, or neither given", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/press/replays:
+    get:
+      tags: ["press"]
+      summary: "Replays still held for verified press (newest first); verified press and staff only"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Held replays", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReplayReelPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required: the press role is off | press_unverified: staff have not verified the account)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/press/{username}:
+    get:
+      tags: ["press"]
+      summary: "A journalist's outlet and badge; the evidence and decision note are shown only to the journalist"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      responses:
+        "200": {"description": "Press profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/staff/verifications:
+    get:
+      tags: ["press", "wholesale"]
+      summary: "Staff list press and buyer verification requests in a state, oldest request first"
+      parameters: [{"name": "kind", "in": "query", "schema": {"enum": ["press", "buyer"]}, "description": "both kinds when omitted"}, {"name": "state", "in": "query", "schema": {"enum": ["pending", "verified", "rejected", "unverified"], "default": "pending"}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Queue page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerificationItemPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (staff only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: kind is not press or buyer, or state is not pending, verified, rejected or unverified", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/staff/verifications/{kind}/{username}:
+    post:
+      tags: ["press", "wholesale"]
+      summary: "Staff approve or reject a pending press or buyer verification; the account is notified"
+      parameters: [{"name": "kind", "in": "path", "required": true, "schema": {"enum": ["press", "buyer"]}}, {"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerificationDecision"}}}}
+      responses:
+        "200": {"description": "The decided queue row", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerificationItem"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (staff only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "verification_not_pending (no pending request, or the outlet or address changed after the request so an approval cannot stand)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: kind is not press or buyer, decision is not approve or reject, note over 500 characters, or a rejection has no note", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/accreditations:
+    get:
+      tags: ["press", "events"]
+      summary: "The event's host or staff list press accreditation requests with each journalist's outlet and badge, never the evidence"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "state", "in": "query", "schema": {"enum": ["requested", "approved", "declined", "withdrawn"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Accreditation page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccreditationPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: state is not requested, approved, declined or withdrawn", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    post:
+      tags: ["press", "events"]
+      summary: "A press account asks the event's host for a pass; asking again after a decline or withdrawal reopens the request"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccreditationRequest"}}}}
+      responses:
+        "201": {"description": "Accreditation, state requested", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accreditation"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason press_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "already_requested (a request is open or approved) | event_cancelled | event_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: note over 500 characters, or the caller hosts the event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/accreditations/{id}/approve:
+    post:
+      tags: ["press", "events"]
+      summary: "The event's host or staff approves and issues a pass code; a request is answered once and the journalist is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccreditationDecision"}}}, "description": "optional; an empty body is accepted"}
+      responses:
+        "200": {"description": "Accreditation with its pass_code", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accreditation"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "accreditation_not_requested (already answered or withdrawn) | event_cancelled | event_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: note over 500 characters or malformed JSON", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/accreditations/{id}/decline:
+    post:
+      tags: ["press", "events"]
+      summary: "The event's host or staff declines; a request is answered once and the journalist is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccreditationDecision"}}}, "description": "optional; an empty body is accepted"}
+      responses:
+        "200": {"description": "Accreditation", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Accreditation"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "accreditation_not_requested (already answered or withdrawn)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: note over 500 characters or malformed JSON", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/accreditations/{id}:
+    delete:
+      tags: ["press"]
+      summary: "The journalist withdraws a request or hands back a pass"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "204": {"description": "Withdrawn"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "accreditation_closed (already declined or withdrawn)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/accreditations:
+    get:
+      tags: ["press"]
+      summary: "The journalist's own requests and passes with the event of each (drafts and hidden events left out)"
+      parameters: [{"name": "state", "in": "query", "schema": {"enum": ["requested", "approved", "declined", "withdrawn"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Accreditation page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccreditationPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason press_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: state is not requested, approved, declined or withdrawn", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/posts/{id}/press-early-access:
+    put:
+      tags: ["press"]
+      summary: "The designer holds a replay for verified press for 0 to 168 hours; 0 releases it"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressEarlyAccessSet"}}}}
+      responses:
+        "200": {"description": "The hold", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressEarlyAccess"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "designer_profile_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: hours outside 0 to 168", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/designers/{username}/press-kit:
+    get:
+      tags: ["press", "designer"]
+      summary: "A designer's press kit; unpublished is the owner's and staff's; contacts show to the owner, staff and verified press (others get contact_held)"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      responses:
+        "200": {"description": "Press kit; the owner with no kit yet reads an empty one with an empty id", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKit"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/me/press-kit:
+    put:
+      tags: ["press", "designer"]
+      summary: "The designer creates or replaces their press kit text and published switch"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitWrite"}}}}
+      responses:
+        "200": {"description": "Press kit", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKit"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | designer_profile_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: bio over 1500 characters, contact name over 80, email over 200 or not an address, phone over 40, control characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/press-kits/{id}/images:
+    post:
+      tags: ["press"]
+      summary: "The kit's owner adds an uploaded picture to it (at most 24)"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitImageCreate"}}}}
+      responses:
+        "201": {"description": "Image", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitImage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "kit_full (24 images)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: media_id is not an event_cover upload of the caller that is still unused, or caption over 200 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/press-kits/{id}/images/{image}:
+    delete:
+      tags: ["press"]
+      summary: "The kit's owner removes one picture"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "image", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the image id"}]
+      responses:
+        "204": {"description": "Removed"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/me/buyer-profile:
+    get:
+      tags: ["wholesale"]
+      summary: "The caller's own buyer profile with its verification state and evidence"
+      responses:
+        "200": {"description": "Buyer profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BuyerProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason buyer_required: the buyer role is off)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    put:
+      tags: ["wholesale"]
+      summary: "Turn the buyer role on and replace the store details; renaming the store or changing its website while verified or pending sets the status back to unverified"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BuyerWrite"}}}}
+      responses:
+        "200": {"description": "Buyer profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BuyerProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason age_band: buyer accounts are for people aged 18 and over)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: store_name missing or over 120, store_type not retail_buyer or boutique, city or country over 80, website not an http or https address, about over 600", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["wholesale"]
+      summary: "Turn the buyer role off; the details stay for a return and open inquiries close"
+      responses:
+        "204": {"description": "Role off"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+  /api/v1/me/buyer-profile/verification:
+    post:
+      tags: ["wholesale"]
+      summary: "Ask staff to verify the caller's buyer account with a link or a note; moves unverified or rejected to pending"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerificationRequest"}}}}
+      responses:
+        "200": {"description": "Buyer profile with status pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BuyerProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason buyer_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "verification_not_open (the status is already pending or verified)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: evidence_url not an http or https address, note over 500 characters, or neither given", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/wholesale:
+    get:
+      tags: ["wholesale", "designer"]
+      summary: "The designer's wholesale terms and every look they set a price on, hidden ones included (up to 200)"
+      responses:
+        "200": {"description": "Terms and looks", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleOverview"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "designer_profile_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    put:
+      tags: ["wholesale", "designer"]
+      summary: "The designer replaces their wholesale terms; wholesale is offered to buyers only while enabled"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleTermsWrite"}}}}
+      responses:
+        "200": {"description": "Terms", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleTerms"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | designer_profile_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: min_order_units outside 1 to 100000, lead_time_days outside 1 to 365, min_order_minor not above zero, currency not three capital letters or missing with min_order_minor, terms over 1000 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/wholesale/looks/{post_id}:
+    put:
+      tags: ["wholesale", "designer"]
+      summary: "The designer prices one of their looks (image or Reel) for buyers; idempotent"
+      parameters: [{"name": "post_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the look's post id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleLookWrite"}}}}
+      responses:
+        "204": {"description": "Saved"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | designer_profile_required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: price_minor not above zero, currency not three capital letters, min_units outside 1 to 100000", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["wholesale", "designer"]
+      summary: "The designer takes one look off the wholesale list"
+      parameters: [{"name": "post_id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the look's post id"}]
+      responses:
+        "204": {"description": "Removed"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/designers/{username}/wholesale:
+    get:
+      tags: ["wholesale"]
+      summary: "A verified-or-not buyer's view of a designer's wholesale collection; the designer reads their own without the buyer role; prices stay locked until the buyer is verified"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Collection; cursor and limit page the looks and no next cursor is returned", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleCollection"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason buyer_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/designers/{username}/wholesale-inquiries:
+    post:
+      tags: ["wholesale"]
+      summary: "A buyer opens an inquiry thread with a designer who offers wholesale; the designer is notified"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InquiryCreate"}}}}
+      responses:
+        "201": {"description": "The thread with its first message", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleInquiry"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason buyer_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "too_many_inquiries (three are already open to this designer)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: subject missing or over 120, message not 1 to 2000 characters, more than 20 post_ids or one that is not an id, or the caller is the designer", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/wholesale-inquiries:
+    get:
+      tags: ["wholesale"]
+      summary: "The inquiry threads the caller is a party to, as buyer or as designer, newest activity first; messages are left off"
+      parameters: [{"name": "state", "in": "query", "schema": {"enum": ["open", "closed"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Inquiry page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleInquiryPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "422": {"description": "validation_failed: state is not open or closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-inquiries/{id}:
+    get:
+      tags: ["wholesale"]
+      summary: "One inquiry thread with its messages; its buyer and designer only"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Thread", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleInquiry"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/wholesale-inquiries/{id}/messages:
+    post:
+      tags: ["wholesale"]
+      summary: "The buyer or the designer replies in an open thread; only the designer attaches a quote; the other party is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleReply"}}}}
+      responses:
+        "201": {"description": "Message", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleMessage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason quote_designer_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "inquiry_closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: body not 1 to 2000 characters, or a quote missing min_units (1 to 100000), unit_price_minor (above zero), a three-letter currency or lead_time_days (1 to 365)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/wholesale-inquiries/{id}/close:
+    post:
+      tags: ["wholesale"]
+      summary: "Either party closes the thread; closing a closed thread returns it unchanged"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Thread", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WholesaleInquiry"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/me/model-profile:
+    get:
+      tags: ["models"]
+      summary: "The caller's own model profile; an empty one until the model fills it in"
+      responses:
+        "200": {"description": "Model profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden (details.reason model_required: the model role is off)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    put:
+      tags: ["models"]
+      summary: "The model replaces their profile; fields left out are cleared and bookable defaults to true"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelProfileWrite"}}}}
+      responses:
+        "200": {"description": "Model profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason model_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: headline over 80, bio over 600, city over 80, rate_note over 200, dress over 10, height_cm outside 120 to 230, bust, waist or hip outside 40 to 200, shoe_eu outside 30 to 55, control characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/model-profile/portfolio:
+    post:
+      tags: ["models"]
+      summary: "The model adds a walk or shoot to their portfolio (at most 100)"
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PortfolioItemCreate"}}}}
+      responses:
+        "201": {"description": "Portfolio item", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PortfolioItem"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason model_required)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "portfolio_full (100 items)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: kind is not walk or shoot, title not 1 to 120 characters, occurred_on not a date, event_id not a visible event, media_id not an unused event_cover upload of the caller", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/model-profile/portfolio/{id}:
+    delete:
+      tags: ["models"]
+      summary: "The model removes one of their portfolio items"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "204": {"description": "Removed"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/models:
+    get:
+      tags: ["models"]
+      summary: "Discover adult models, newest profile first; minors, suspended accounts and blocked pairs are left out and a model who is not bookable is listed with bookable false"
+      parameters: [{"name": "city", "in": "query", "schema": {"type": "string"}, "description": "matches part of the city, case-insensitive"}, {"name": "q", "in": "query", "schema": {"type": "string"}, "description": "matches part of the username, display name or headline"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Model page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelCardPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+  /api/v1/models/{username}:
+    get:
+      tags: ["models"]
+      summary: "A model's page with portfolio and counts; 404 for a minor (except to the minor), a suspended or held account, a blocked pair, or an account with no model profile"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}]
+      responses:
+        "200": {"description": "Model profile", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelProfile"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/models/{username}/tagged-posts:
+    get:
+      tags: ["models"]
+      summary: "The looks whose designer tagged this model as wearing them, newest tag first, as feed items"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Feed item page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FeedItemPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/models/{username}/bookings:
+    post:
+      tags: ["models"]
+      summary: "A designer or organiser aged 18 and over asks a model for a booking; the model is notified"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the model's username, with or without a leading @"}, {"name": "Idempotency-Key", "in": "header", "required": false, "schema": {"type": "string", "format": "uuid"}, "description": "optional; same key and same body replays the first answer, a different body is 409 idempotency_conflict (api.md §4)"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookingCreate"}}}}
+      responses:
+        "201": {"description": "Booking, state pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason booker_required: not a designer or organiser | age_band)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "not_bookable | already_requested (same dates already asked) | date_taken (an accepted booking overlaps) | idempotency_conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: starts_on or ends_on not a date or before today, ends_on before starts_on, more than 30 days, note over 500, rate_offer_minor and currency not given together or not a supported amount, event_id not one of the caller's events, or the caller is the model", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/bookings:
+    get:
+      tags: ["models"]
+      summary: "The caller's bookings as a model, as a requester or both, latest start first"
+      parameters: [{"name": "as", "in": "query", "schema": {"enum": ["model", "requester"]}, "description": "both roles when omitted"}, {"name": "state", "in": "query", "schema": {"enum": ["pending", "accepted", "declined", "cancelled"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Booking page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookingPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "422": {"description": "validation_failed: as is not model or requester, or state is not pending, accepted, declined or cancelled", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/bookings/{id}/accept:
+    post:
+      tags: ["models"]
+      summary: "The model accepts a pending booking after the dates are re-checked; the other side is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Booking", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (also for a caller who is not a party, or not the model on accept and decline)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "booking_not_pending | date_taken", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/bookings/{id}/decline:
+    post:
+      tags: ["models"]
+      summary: "The model declines a pending booking; the other side is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Booking", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (also for a caller who is not a party, or not the model on accept and decline)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "booking_not_pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/bookings/{id}/cancel:
+    post:
+      tags: ["models"]
+      summary: "The model or the requester cancels a pending or accepted booking; the other side is notified"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Booking", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Booking"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"description": "not_found (also for a caller who is not a party, or not the model on accept and decline)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "booking_not_open", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/posts/{id}/model-tags:
+    put:
+      tags: ["models", "social"]
+      summary: "The look's designer replaces the models tagged on it (at most 5; each holds the model role, is an adult and not blocked)"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelTagsSet"}}}}
+      responses:
+        "200": {"description": "The post with its model_tags", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Post"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled (the account is being deleted) | forbidden (details.reason author_only)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: more than 5 usernames, or a username that is not a model, is the caller, is a minor or held, or is blocked", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/posts/{id}/model-tags/me:
+    delete:
+      tags: ["models", "social"]
+      summary: "A tagged model takes their own model tag off a look; 404 when they have none"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "204": {"description": "Removed"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/profiles/{username}/tagged:
+    get:
+      tags: ["social"]
+      summary: "The Tagged tab: looks designers tagged the account in, newest tag first, as feed items; 404 for a missing, suspended or blocked profile"
+      x-domain: "safety-feed-glue"
+      parameters: [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}, "description": "the account's username, with or without a leading @"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Feed item page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FeedItemPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/posts/{id}/tags/me:
+    delete:
+      tags: ["social"]
+      summary: "A tagged account takes its own tag off a look; 404 when it has none"
+      x-domain: "safety-feed-glue"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "204": {"description": "Removed"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/live/{id}/settings:
+    patch:
+      tags: ["live"]
+      summary: "Host chooses free or ticketed access and automatic highlights before the stream goes live; a field left out is kept"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveSettings"}}}}
+      responses:
+        "200": {"description": "Stream with its access and load", "content": {"application/json": {"schema": {"allOf": [{"$ref": "#/components/schemas/LiveStream"}, {"$ref": "#/components/schemas/LiveScale"}]}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "live_in_progress (access cannot change while live) | no_ticket_tiers (a ticketed show needs a tier on its event)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "live_ended: the stream has ended or was cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: access is not free or ticketed, or a ticketed show has no event", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/looks:
+    get:
+      tags: ["live"]
+      summary: "The running order of looks for anyone the room admits (host, staff, a viewer; a ticketed room needs a ticket)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Running order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveLookList"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "forbidden: details.reason ticket_required (with details.event_id) in a ticketed room", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+    put:
+      tags: ["live"]
+      summary: "Host replaces the running order with up to 40 looks, each the host's own or a designer's from the event's accepted line-up"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveLooksSet"}}}}
+      responses:
+        "200": {"description": "Running order", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveLookList"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "410": {"description": "live_ended: the stream has ended or was cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: more than 40 looks, a repeated or malformed post id, or a look the host may not show", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/looks/{look}/show:
+    post:
+      tags: ["live"]
+      summary: "Host marks a look as on the runway now while the stream is live; viewers are told over the realtime channel"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "look", "in": "path", "required": true, "description": "A look id from the running order (live_look id, not the post id)", "schema": {"type": "string", "format": "uuid"}}]
+      responses:
+        "204": {"description": "Shown"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "stream_not_ready: the stream has not started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "live_ended: the stream has ended or was cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/comments/{cid}/hide:
+    post:
+      tags: ["live"]
+      summary: "Host removes a comment from the room (hidden by moderation, unpinned)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "cid", "in": "path", "required": true, "description": "Comment id", "schema": {"type": "string", "format": "uuid"}}]
+      responses:
+        "204": {"description": "Hidden"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "410": {"description": "live_ended: the stream has ended or was cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: the comment id is malformed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/mutes:
+    post:
+      tags: ["live"]
+      summary: "Host mutes a viewer: they cannot post in this room and the comments they wrote there are hidden"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveMuteCreate"}}}}
+      responses:
+        "204": {"description": "Muted"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "410": {"description": "live_ended: the stream has ended or was cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: account_id is malformed or is the host", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/mutes/{account}:
+    delete:
+      tags: ["live"]
+      summary: "Host lifts a mute (idempotent; the hidden comments stay hidden)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "account", "in": "path", "required": true, "description": "Account id of the muted viewer", "schema": {"type": "string", "format": "uuid"}}]
+      responses:
+        "204": {"description": "Unmuted"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: the account id is malformed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/highlights:
+    get:
+      tags: ["live"]
+      summary: "Host lists the stream's highlight clips (discarded ones left out), oldest first"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Highlights", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveHighlightList"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+    post:
+      tags: ["live"]
+      summary: "Host clips 3 to 90 seconds of a live or ended stream; the clip is cut asynchronously, and repeating the same window returns the same highlight"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveHighlightCreate"}}}}
+      responses:
+        "202": {"description": "Highlight, status requested until the clip is cut", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveHighlight"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "recording_unavailable (the stream was cut) | live_not_started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: window outside 3 to 90 seconds, past the end of the stream, or caption over 500 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/highlights/{hid}:
+    delete:
+      tags: ["live"]
+      summary: "Host discards a highlight that is not yet posted"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "hid", "in": "path", "required": true, "description": "Highlight id", "schema": {"type": "string", "format": "uuid"}}]
+      responses:
+        "204": {"description": "Discarded"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "highlight_posted: a posted highlight is a reel; delete the reel instead", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/live/{id}/highlights/{hid}/post:
+    post:
+      tags: ["live"]
+      summary: "Host turns a ready highlight into a reel (transcoded asynchronously); an already posted highlight is returned as is"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "hid", "in": "path", "required": true, "description": "Highlight id", "schema": {"type": "string", "format": "uuid"}}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveHighlightPost"}}}}
+      responses:
+        "202": {"description": "Highlight, status posting or posted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LiveHighlight"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "highlight_not_ready: the clip is not cut yet or failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: caption over 500 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "capability_unavailable: details.capability reels", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/ticket-tiers:
+    get:
+      tags: ["ticketing"]
+      summary: "A published event's ticket tiers, oldest first; public (a draft is 404 to everyone but its host)"
+      x-domain: "live-events"
+      description: "An event holds at most 10 tiers; cursor and limit are accepted but every tier is returned in one page."
+      security: []
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Tiers", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketTierPage"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+    post:
+      tags: ["ticketing"]
+      summary: "Host or staff adds a ticket tier (at most 10 per event)"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketTierCreate"}}}}
+      responses:
+        "201": {"description": "Tier", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketTier"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "event_cancelled | too_many_tiers", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: name, price_minor, currency and quantity are all required; name 1 to 60 characters, price_minor 0 or more, a supported currency, quantity 1 to 100000", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ticket-tiers/{tid}:
+    patch:
+      tags: ["ticketing"]
+      summary: "Host or staff edits a tier; a field left out is kept"
+      x-domain: "live-events"
+      parameters: [{"name": "tid", "in": "path", "required": true, "description": "Ticket tier id", "schema": {"type": "string", "format": "uuid"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketTierPatch"}}}}
+      responses:
+        "200": {"description": "Tier", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketTier"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "tier_sold: the price and currency are fixed once tickets sold, and the quantity cannot go below the tickets sold", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: ["ticketing"]
+      summary: "Host or staff deletes a tier that has sold nothing"
+      x-domain: "live-events"
+      parameters: [{"name": "tid", "in": "path", "required": true, "description": "Ticket tier id", "schema": {"type": "string", "format": "uuid"}}]
+      responses:
+        "204": {"description": "Deleted"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "tier_sold: a tier with tickets sold cannot be deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/tickets/checkout:
+    post:
+      tags: ["ticketing"]
+      summary: "Buy 1 to 6 tickets of a tier of a published event: a free tier is paid at once, a paid tier opens the provider's hosted checkout and holds the seats for 30 minutes"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "Idempotency-Key", "in": "header", "required": false, "description": "Optional; scope account and endpoint, 24h window; same key and same payload replays the response; a different payload answers 409 idempotency_conflict", "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketCheckoutCreate"}}}}
+      responses:
+        "201": {"description": "Order, checkout and, for a free tier, the issued tickets", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketCheckoutResult"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "event_cancelled | event_ended | sold_out | idempotency_conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: tier_id is not a tier of this event, quantity outside 1 to 6, or no email address to pay with", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "502": {"description": "provider_unavailable: the hosted checkout could not start; the seats are released", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "provider_unavailable: no payment provider is configured for the tier's currency", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/ticket-orders/{id}/verify-payment:
+    post:
+      tags: ["ticketing"]
+      summary: "Buyer asks the order's provider whether the charge was paid; a paid charge of the order's amount settles the order once and issues the tickets"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": false, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketVerify"}}}}
+      responses:
+        "200": {"description": "Order and tickets; an unpaid charge returns the order still pending with no tickets", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TicketVerified"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "payment_reference_mismatch | payment_not_pending | payment_amount_mismatch", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "502": {"description": "provider_unavailable: the payment status could not be confirmed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/tickets:
+    get:
+      tags: ["ticketing"]
+      summary: "The caller's tickets with their order and event, newest first"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Tickets", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MyTicketPage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+  /api/v1/events/{id}/sales:
+    get:
+      tags: ["ticketing"]
+      summary: "Host or staff reads the paid ticket totals of an event, by tier"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Sales", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventSales"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+  /api/v1/events/{id}/invites:
+    get:
+      tags: ["events"]
+      summary: "Host lists the designers invited to a published or draft event it hosts, newest first, in every state"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Invites", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventInvitePage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+    post:
+      tags: ["events"]
+      summary: "Host invites a designer, by username or designer id, to a published event that has not ended; the invite is idempotent per key and a withdrawn or declined invite is reopened"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}, {"name": "Idempotency-Key", "in": "header", "required": false, "description": "Optional; scope account and endpoint, 24h window; same key and same payload replays the response; a different payload answers 409 idempotency_conflict", "schema": {"type": "string"}}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventInviteCreate"}}}}
+      responses:
+        "201": {"description": "Invite", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventInvite"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "event_not_published | event_cancelled | event_ended | already_invited | idempotency_conflict", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed: neither username nor designer_id, the invitee is not a designer the host may find, the host itself, or message over 500 characters", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/event-invites/{id}:
+    delete:
+      tags: ["events"]
+      summary: "Host withdraws a pending invite"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "204": {"description": "Withdrawn"}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "invite_not_pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/me/event-invites:
+    get:
+      tags: ["events"]
+      summary: "The caller's invites with their event, newest first (withdrawn ones are left out)"
+      x-domain: "live-events"
+      parameters: [{"name": "state", "in": "query", "description": "Only invites in this state; every state but withdrawn when left out", "schema": {"enum": ["pending", "accepted", "declined"]}}, {"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}]
+      responses:
+        "200": {"description": "Invites", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MyEventInvitePage"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "422": {"description": "validation_failed: state is not pending, accepted or declined", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/event-invites/{id}/accept:
+    post:
+      tags: ["events"]
+      summary: "Invitee accepts a pending invite once and joins the line-up; the host is notified"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Invite, state accepted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventInvite"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "invite_not_pending | event_cancelled | event_ended", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/event-invites/{id}/decline:
+    post:
+      tags: ["events"]
+      summary: "Invitee declines a pending invite once; the host is notified"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Invite, state declined", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/EventInvite"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "409": {"description": "invite_not_pending", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/events/{id}/press-kit:
+    get:
+      tags: ["events", "press"]
+      summary: "An event's press kit: the host and staff always read it (empty before the first save), others only once published; contacts show to the host, staff and verified press"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      responses:
+        "200": {"description": "Press kit", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKit"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "404": {"$ref": "#/components/responses/NotFound"}
+    put:
+      tags: ["events", "press"]
+      summary: "Host replaces the event's press kit text and published switch"
+      x-domain: "live-events"
+      parameters: [{"$ref": "#/components/parameters/Id"}]
+      requestBody: {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKitWrite"}}}}
+      responses:
+        "200": {"description": "Press kit", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PressKit"}}}}
+        "401": {"$ref": "#/components/responses/Unauthenticated"}
+        "403": {"description": "account_disabled: the account is being deleted", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "404": {"$ref": "#/components/responses/NotFound"}
+        "422": {"description": "validation_failed: bio over 1500 characters, a contact field over its limit (name 80, email 200, phone 40) or with control characters, or an email address that is not one", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 components:
   securitySchemes:
     session: { type: http, scheme: bearer, bearerFormat: "Session JWT issued by api/common after Google sign-in" }
@@ -1688,8 +2933,8 @@ components:
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }
         parent_consent: { $ref: "#/components/schemas/ParentConsent" }
         messaging_restricted_until: { type: string, format: date-time, nullable: true, description: "set while a staff restriction on messaging runs; null otherwise" }
-        designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" } } }
-        roles: { type: array, items: { enum: [organiser, model] }, description: "the extra roles the account holds; set by PUT and DELETE /me/roles/{role}" }
+        designer: { type: object, properties: { enabled: { type: boolean }, kyc_complete: { type: boolean }, payouts_available: { type: boolean, description: "false for an account the API never pays (the store review account); the apps then offer no payout setup" }, paused_at: { type: [string, "null"], format: date-time, description: "set while three escrow-timeout strikes in 90 days pause the designer's posts, until staff clear it" } } }
+        roles: { type: array, items: { enum: [organiser, model, press, buyer] }, description: "the extra roles the account holds; set by PUT and DELETE /me/roles/{role}" }
         consent: { type: array, items: { type: object, properties: { document: { type: string }, version: { type: string } } } }
     MeasurementSession:
       type: object
@@ -1863,3 +3108,500 @@ components:
     StaffAction: {"type": "object", "description": "Each stores actioned_by and the time (D86). restrict_messaging: the account may not start conversations or send to non-followers. remove_message: the message becomes the tombstone the sender's own delete leaves (participants read it as deleted, its photo is no longer served, nothing is pushed again); the evidence hold keeps it for staff for its 30 days. remove_member: a group only; the group reads \"Apparule removed {name}\". Dismissing another report on a subject leaves a minor_safety report open.", "required": ["action"], "properties": {"action": {"enum": ["hide_post", "hide_story", "hide_event", "cut_live", "pause_ad", "restrict_messaging", "suspend_account", "remove_message", "remove_member", "dismiss", "approve_upload"]}, "days": {"type": "integer", "enum": [7, 30], "description": "restrict_messaging only"}, "account": {"type": "string", "description": "conversation reports only, and required there for restrict_messaging, suspend_account and remove_member: the id or username of someone who is or was a member"}, "message_ids": {"type": "array", "maxItems": 20, "items": {"type": "string", "format": "uuid"}, "description": "remove_message on a conversation report only, and required there: messages its evidence hold keeps"}}}
     ModerationQueueItem: {"type": "object", "description": "Child safety (minor_safety) rows first, then by due_at (D86), then by report count.", "required": ["id", "subject_kind", "subject_id", "reason", "report_count", "due_at", "status"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject_kind": {"type": "string"}, "subject_id": {"type": "string"}, "reason": {"type": "string", "description": "a ReportCreate reason, appeal (a person asking for review of a restriction, source system), or blocked (the staff signal of a block: the blocker as reporter, the blocked account as subject, detail the content it was made from)"}, "source": {"enum": ["user", "system"]}, "report_count": {"type": "integer"}, "due_at": {"type": "string", "format": "date-time"}, "preview": {"type": "object", "description": "the subject as staff see it; message and conversation reports show only the evidence hold: messages, each {id, sender, kind, body, reported, created_at, shared_ref}, kept after a removal; a conversation report adds conversation_kind (direct or group)"}, "evidence_hold_until": {"type": ["string", "null"]}, "status": {"enum": ["open", "actioned", "dismissed"]}}}
     LiveCut: {"type": "object", "properties": {"reason": {"type": "string", "maxLength": 500, "description": "internal, never shown to the host"}}}
+    Roles: {"type": "object", "description": "Answer of PUT and DELETE /me/roles/{role}", "required": ["roles"], "properties": {"roles": {"type": "array", "items": {"enum": ["organiser", "model", "press", "buyer"]}, "description": "every role the account holds, sorted by name"}}}
+    PersonRef: {"type": "object", "required": ["id", "username", "display_name", "avatar_url", "is_designer", "verified"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"], "description": "signed picture address, or null for initials"}, "is_designer": {"type": "boolean"}, "verified": {"type": "boolean", "description": "the designer badge; false for a non-designer"}}}
+    Verification: {"type": "object", "description": "Staff's check of a press or buyer account; other readers never receive the evidence or decision note", "required": ["status", "badge", "requested_at", "decided_at"], "properties": {"status": {"enum": ["unverified", "pending", "verified", "rejected"]}, "badge": {"type": "boolean", "description": "true while status is verified"}, "evidence_url": {"type": "string", "description": "left off when empty; the journalist's or buyer's own read only"}, "evidence_note": {"type": "string", "description": "left off when empty; own read only"}, "decision_note": {"type": "string", "description": "left off when empty; own read only"}, "requested_at": {"type": ["string", "null"], "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}}}
+    PressProfile: {"type": "object", "description": "A journalist's outlet and badge", "required": ["person", "outlet", "outlet_url", "job_title", "country", "bio", "verification"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "outlet": {"type": "string"}, "outlet_url": {"type": "string"}, "job_title": {"type": "string"}, "country": {"type": "string"}, "bio": {"type": "string"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
+    PressWrite: {"type": "object", "description": "Replaces the outlet details; text is trimmed and holds no control characters", "required": ["outlet"], "properties": {"outlet": {"type": "string", "minLength": 1, "maxLength": 120}, "outlet_url": {"type": "string", "maxLength": 300, "description": "empty, or an http or https address"}, "job_title": {"type": "string", "maxLength": 80}, "country": {"type": "string", "maxLength": 80}, "bio": {"type": "string", "maxLength": 600}}}
+    BuyerProfile: {"type": "object", "description": "A retail buyer's or boutique's store details", "required": ["person", "store_name", "store_type", "city", "country", "website", "about", "verification"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "store_name": {"type": "string"}, "store_type": {"enum": ["retail_buyer", "boutique"]}, "city": {"type": "string"}, "country": {"type": "string"}, "website": {"type": "string"}, "about": {"type": "string"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
+    BuyerWrite: {"type": "object", "description": "Replaces the store details", "required": ["store_name", "store_type"], "properties": {"store_name": {"type": "string", "minLength": 1, "maxLength": 120}, "store_type": {"enum": ["retail_buyer", "boutique"]}, "city": {"type": "string", "maxLength": 80}, "country": {"type": "string", "maxLength": 80}, "website": {"type": "string", "maxLength": 300, "description": "empty, or an http or https address"}, "about": {"type": "string", "maxLength": 600}}}
+    VerificationRequest: {"type": "object", "description": "At least one of evidence_url and note is needed (422 otherwise)", "properties": {"evidence_url": {"type": "string", "maxLength": 300, "description": "an http or https address"}, "note": {"type": "string", "maxLength": 500}}}
+    VerificationItem: {"type": "object", "description": "A row of the staff verification queue; staff read the evidence", "required": ["kind", "person", "name", "verification"], "properties": {"kind": {"enum": ["press", "buyer"]}, "person": {"$ref": "#/components/schemas/PersonRef"}, "name": {"type": "string", "description": "the outlet or the store name"}, "verification": {"$ref": "#/components/schemas/Verification"}}}
+    VerificationItemPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/VerificationItem"}}, "next_cursor": {"type": ["string", "null"]}}}
+    VerificationDecision: {"type": "object", "required": ["decision"], "properties": {"decision": {"enum": ["approve", "reject"]}, "note": {"type": "string", "maxLength": 500, "description": "required for reject"}}}
+    EventBrief: {"type": "object", "description": "The event a pass is for", "required": ["id", "title", "starts_at", "ends_at", "cover_url"], "properties": {"id": {"type": "string", "format": "uuid"}, "title": {"type": "string"}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}, "venue": {"$ref": "#/components/schemas/Venue"}, "cover_url": {"type": ["string", "null"], "description": "signed thumbnail address"}}}
+    Accreditation: {"type": "object", "description": "A press request for an event; the pass exists once it is approved", "required": ["id", "event_id", "state", "note", "decision_note", "pass_code", "created_at", "decided_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "event_id": {"type": "string", "format": "uuid"}, "state": {"enum": ["requested", "approved", "declined", "withdrawn"]}, "note": {"type": "string", "description": "the journalist's request note"}, "decision_note": {"type": "string"}, "pass_code": {"type": ["string", "null"], "pattern": "^PRESS-[A-Z2-9]{4}-[A-Z2-9]{4}$", "description": "set exactly while state is approved"}, "created_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "press": {"description": "on the host's list: the journalist's outlet and badge without evidence", "$ref": "#/components/schemas/PressProfile"}, "event": {"description": "on GET /me/accreditations only", "$ref": "#/components/schemas/EventBrief"}}}
+    AccreditationPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Accreditation"}}, "next_cursor": {"type": ["string", "null"]}}}
+    AccreditationRequest: {"type": "object", "properties": {"note": {"type": "string", "maxLength": 500}}}
+    AccreditationDecision: {"type": "object", "properties": {"note": {"type": "string", "maxLength": 500}}}
+    PressEarlyAccessSet: {"type": "object", "required": ["hours"], "properties": {"hours": {"type": "integer", "minimum": 0, "maximum": 168, "description": "0 releases the replay"}}}
+    PressEarlyAccess: {"type": "object", "required": ["post_id", "press_until"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "press_until": {"type": ["string", "null"], "format": "date-time", "description": "null once released"}}}
+    ReplayPlayback: {"type": "object", "description": "Playback of a replay; the addresses are left off until ready", "required": ["state"], "properties": {"state": {"enum": ["processing", "ready", "failed"]}, "manifest_url": {"type": "string"}, "poster_url": {"type": "string"}, "error_code": {"type": ["string", "null"]}}}
+    ReplayReel: {"type": "object", "description": "The part of a Reel payload a replay carries", "required": ["id", "kind", "designer", "caption", "style_tags", "duration_ms", "playback", "like_count", "comment_count", "repost_count", "save_count", "share_count", "view_count", "liked", "saved", "reposted", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"const": "replay"}, "designer": {"$ref": "#/components/schemas/PersonRef"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "duration_ms": {"type": "integer"}, "playback": {"$ref": "#/components/schemas/ReplayPlayback"}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "save_count": {"type": "integer"}, "share_count": {"type": "integer"}, "view_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "reposted": {"type": "boolean"}, "created_at": {"type": "string", "format": "date-time"}}}
+    ReplayReelPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ReplayReel"}}, "next_cursor": {"type": ["string", "null"]}}}
+    PressContact: {"type": "object", "required": ["name", "email", "phone"], "properties": {"name": {"type": "string"}, "email": {"type": "string"}, "phone": {"type": "string"}}}
+    PressKitImage: {"type": "object", "required": ["id", "caption", "url"], "properties": {"id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "url": {"type": ["string", "null"], "description": "signed thumbnail address"}}}
+    PressKit: {"type": "object", "description": "What a designer or an event offers journalists", "required": ["id", "published", "bio", "contact", "contact_held", "images", "can_edit", "updated_at"], "properties": {"id": {"type": "string", "description": "empty until the owner's first save; images need the saved kit's id"}, "published": {"type": "boolean"}, "bio": {"type": "string"}, "contact": {"oneOf": [{"$ref": "#/components/schemas/PressContact"}, {"type": "null"}], "description": "shown to the owner, staff and verified press; null for others"}, "contact_held": {"type": "boolean", "description": "true when contact is null because the reader is not verified press and a contact exists"}, "images": {"type": "array", "items": {"$ref": "#/components/schemas/PressKitImage"}}, "can_edit": {"type": "boolean"}, "updated_at": {"type": ["string", "null"], "format": "date-time"}}}
+    PressKitWrite: {"type": "object", "description": "Replaces the kit text; an omitted field clears it and published falls back to false", "properties": {"bio": {"type": "string", "maxLength": 1500}, "contact_name": {"type": "string", "maxLength": 80}, "contact_email": {"type": "string", "maxLength": 200, "description": "empty, or holds an @ and no spaces or angle brackets"}, "contact_phone": {"type": "string", "maxLength": 40}, "published": {"type": "boolean", "default": false}}}
+    PressKitImageCreate: {"type": "object", "required": ["media_id"], "properties": {"media_id": {"type": "string", "format": "uuid", "description": "an unused upload of kind event_cover that the caller made"}, "caption": {"type": "string", "maxLength": 200}}}
+    WholesaleTerms: {"type": "object", "description": "What a designer offers buyers; defaults (disabled, 1 unit, 30 days) until first saved", "required": ["enabled", "min_order_units", "min_order_minor", "currency", "lead_time_days", "terms", "updated_at"], "properties": {"enabled": {"type": "boolean"}, "min_order_units": {"type": "integer"}, "min_order_minor": {"type": ["integer", "null"], "format": "int64"}, "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$"}, "lead_time_days": {"type": "integer"}, "terms": {"type": "string"}, "updated_at": {"type": ["string", "null"], "format": "date-time"}}}
+    WholesaleTermsWrite: {"type": "object", "description": "Replaces the terms; an omitted enabled is false", "required": ["min_order_units", "lead_time_days"], "properties": {"enabled": {"type": "boolean"}, "min_order_units": {"type": "integer", "minimum": 1, "maximum": 100000}, "min_order_minor": {"type": ["integer", "null"], "format": "int64", "exclusiveMinimum": 0}, "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$", "description": "required with min_order_minor"}, "lead_time_days": {"type": "integer", "minimum": 1, "maximum": 365}, "terms": {"type": "string", "maxLength": 1000}}}
+    WholesaleLook: {"type": "object", "required": ["post_id", "caption", "image_url", "price_minor", "currency", "min_units", "visible"], "properties": {"post_id": {"type": "string", "format": "uuid"}, "caption": {"type": "string"}, "image_url": {"type": ["string", "null"], "description": "signed thumbnail address"}, "price_minor": {"type": ["integer", "null"], "format": "int64", "description": "null while prices are locked for an unverified buyer"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "three capital letters"}, "min_units": {"type": "integer"}, "visible": {"type": "boolean", "description": "buyers see only visible looks; the designer sees all"}}}
+    WholesaleLookWrite: {"type": "object", "required": ["price_minor", "currency", "min_units"], "properties": {"price_minor": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "three capital letters"}, "min_units": {"type": "integer", "minimum": 1, "maximum": 100000}, "visible": {"type": "boolean", "default": true}}}
+    WholesaleOverview: {"type": "object", "description": "GET /me/wholesale", "required": ["terms", "looks"], "properties": {"terms": {"$ref": "#/components/schemas/WholesaleTerms"}, "looks": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleLook"}}}}
+    WholesaleCollection: {"type": "object", "description": "A buyer's view of a designer's collection", "required": ["designer", "terms", "looks", "prices_locked"], "properties": {"designer": {"$ref": "#/components/schemas/PersonRef"}, "terms": {"$ref": "#/components/schemas/WholesaleTerms"}, "looks": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleLook"}}, "prices_locked": {"type": "boolean", "description": "true until the buyer is verified; price_minor is then null"}}}
+    WholesaleQuote: {"type": "object", "description": "The designer's priced answer inside a thread", "required": ["min_units", "unit_price_minor", "currency", "lead_time_days"], "properties": {"min_units": {"type": "integer", "minimum": 1, "maximum": 100000}, "unit_price_minor": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "three capital letters"}, "lead_time_days": {"type": "integer", "minimum": 1, "maximum": 365}}}
+    WholesaleMessage: {"type": "object", "required": ["id", "sender_id", "body", "quote", "post_ids", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "sender_id": {"type": "string", "format": "uuid"}, "body": {"type": "string"}, "quote": {"oneOf": [{"$ref": "#/components/schemas/WholesaleQuote"}, {"type": "null"}]}, "post_ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "description": "the looks named; only the opening message carries any"}, "created_at": {"type": "string", "format": "date-time"}}}
+    WholesaleInquiry: {"type": "object", "description": "A wholesale thread between a buyer and a designer", "required": ["id", "subject", "state", "as", "buyer", "buyer_status", "store_name", "designer", "created_at", "last_message_at", "last_message"], "properties": {"id": {"type": "string", "format": "uuid"}, "subject": {"type": "string"}, "state": {"enum": ["open", "closed"]}, "as": {"enum": ["buyer", "designer"], "description": "the caller's side of the thread"}, "buyer": {"$ref": "#/components/schemas/PersonRef"}, "buyer_status": {"enum": ["unverified", "pending", "verified", "rejected"], "description": "the buyer's verification status"}, "store_name": {"type": "string"}, "designer": {"$ref": "#/components/schemas/PersonRef"}, "created_at": {"type": "string", "format": "date-time"}, "last_message_at": {"type": "string", "format": "date-time"}, "last_message": {"type": "string"}, "messages": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleMessage"}, "description": "present on the single-thread reads and the opening call, left off the list"}}}
+    WholesaleInquiryPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/WholesaleInquiry"}}, "next_cursor": {"type": ["string", "null"]}}}
+    InquiryCreate: {"type": "object", "required": ["subject", "message"], "properties": {"subject": {"type": "string", "minLength": 1, "maxLength": 120}, "message": {"type": "string", "minLength": 1, "maxLength": 2000}, "post_ids": {"type": "array", "items": {"type": "string", "format": "uuid"}, "maxItems": 20, "description": "looks to ask about"}}}
+    WholesaleReply: {"type": "object", "required": ["body"], "properties": {"body": {"type": "string", "minLength": 1, "maxLength": 2000}, "quote": {"oneOf": [{"$ref": "#/components/schemas/WholesaleQuote"}, {"type": "null"}], "description": "designer only (403 quote_designer_only otherwise)"}}}
+    ModelSizes: {"type": "object", "description": "Left-off fields are unset", "properties": {"bust_cm": {"type": "integer", "minimum": 40, "maximum": 200}, "waist_cm": {"type": "integer", "minimum": 40, "maximum": 200}, "hip_cm": {"type": "integer", "minimum": 40, "maximum": 200}, "shoe_eu": {"type": "integer", "minimum": 30, "maximum": 55}, "dress": {"type": "string", "maxLength": 10}}}
+    PortfolioItem: {"type": "object", "required": ["id", "kind", "title", "occurred_on", "event_id", "media_id", "media_url", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "kind": {"enum": ["walk", "shoot"]}, "title": {"type": "string"}, "occurred_on": {"type": "string", "format": "date"}, "event_id": {"type": ["string", "null"], "format": "uuid"}, "media_id": {"type": ["string", "null"], "format": "uuid"}, "media_url": {"type": ["string", "null"], "description": "signed thumbnail address"}, "created_at": {"type": "string", "format": "date-time"}}}
+    PortfolioItemCreate: {"type": "object", "required": ["kind", "title", "occurred_on"], "properties": {"kind": {"enum": ["walk", "shoot"]}, "title": {"type": "string", "minLength": 1, "maxLength": 120}, "occurred_on": {"type": "string", "format": "date"}, "event_id": {"type": ["string", "null"], "format": "uuid", "description": "an event the caller may see"}, "media_id": {"type": ["string", "null"], "format": "uuid", "description": "an unused upload of kind event_cover that the caller made"}}}
+    ModelProfile: {"type": "object", "description": "A model's page", "required": ["person", "headline", "bio", "height_cm", "sizes", "city", "bookable", "rate_note", "walks_count", "shoots_count", "portfolio", "tagged_posts_count", "my_booking_open", "updated_at"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "headline": {"type": "string"}, "bio": {"type": "string"}, "height_cm": {"type": ["integer", "null"]}, "sizes": {"$ref": "#/components/schemas/ModelSizes"}, "city": {"type": "string"}, "bookable": {"type": "boolean"}, "rate_note": {"type": "string"}, "walks_count": {"type": "integer"}, "shoots_count": {"type": "integer"}, "portfolio": {"type": "array", "items": {"$ref": "#/components/schemas/PortfolioItem"}}, "tagged_posts_count": {"type": "integer"}, "my_booking_open": {"type": "boolean", "description": "true when the reader may book this model now"}, "updated_at": {"type": "string", "format": "date-time"}}}
+    ModelProfileWrite: {"type": "object", "description": "Replaces the profile; an omitted field is cleared", "properties": {"headline": {"type": "string", "maxLength": 80}, "bio": {"type": "string", "maxLength": 600}, "height_cm": {"type": ["integer", "null"], "minimum": 120, "maximum": 230}, "sizes": {"$ref": "#/components/schemas/ModelSizes"}, "city": {"type": "string", "maxLength": 80}, "bookable": {"type": "boolean", "default": true}, "rate_note": {"type": "string", "maxLength": 200}}}
+    ModelCard: {"type": "object", "required": ["person", "headline", "height_cm", "city", "bookable", "walks_count", "shoots_count"], "properties": {"person": {"$ref": "#/components/schemas/PersonRef"}, "headline": {"type": "string"}, "height_cm": {"type": ["integer", "null"]}, "city": {"type": "string"}, "bookable": {"type": "boolean"}, "walks_count": {"type": "integer"}, "shoots_count": {"type": "integer"}}}
+    ModelCardPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ModelCard"}}, "next_cursor": {"type": ["string", "null"]}}}
+    EventSummary: {"type": "object", "required": ["id", "title", "starts_at", "cover_url"], "properties": {"id": {"type": "string", "format": "uuid"}, "title": {"type": "string"}, "starts_at": {"type": "string", "format": "date-time"}, "cover_url": {"type": ["string", "null"]}, "host": {"$ref": "#/components/schemas/PersonRef"}}}
+    Booking: {"type": "object", "required": ["id", "state", "starts_on", "ends_on", "note", "rate_offer_minor", "currency", "model", "requester", "event", "created_at", "responded_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["pending", "accepted", "declined", "cancelled"]}, "starts_on": {"type": "string", "format": "date"}, "ends_on": {"type": "string", "format": "date"}, "note": {"type": "string"}, "rate_offer_minor": {"type": ["integer", "null"], "format": "int64"}, "currency": {"type": ["string", "null"]}, "model": {"$ref": "#/components/schemas/PersonRef"}, "requester": {"$ref": "#/components/schemas/PersonRef"}, "event": {"oneOf": [{"$ref": "#/components/schemas/EventSummary"}, {"type": "null"}]}, "created_at": {"type": "string", "format": "date-time"}, "responded_at": {"type": ["string", "null"], "format": "date-time"}}}
+    BookingPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Booking"}}, "next_cursor": {"type": ["string", "null"]}}}
+    BookingCreate: {"type": "object", "required": ["starts_on"], "properties": {"starts_on": {"type": "string", "format": "date", "description": "today or later (UTC)"}, "ends_on": {"type": "string", "format": "date", "description": "defaults to starts_on; at most 30 days after it"}, "event_id": {"type": ["string", "null"], "format": "uuid", "description": "one of the caller's events"}, "note": {"type": "string", "maxLength": 500}, "rate_offer_minor": {"type": ["integer", "null"], "format": "int64", "minimum": 0, "description": "given together with currency or not at all"}, "currency": {"type": ["string", "null"], "description": "a supported three-letter code, case-insensitive"}}}
+    ModelTagsSet: {"type": "object", "required": ["usernames"], "properties": {"usernames": {"type": "array", "items": {"type": "string"}, "maxItems": 5, "description": "replaces the set; empty clears it; a leading @ is dropped and repeats collapse"}}}
+    PostDesigner: {"type": "object", "required": ["id", "username", "display_name", "avatar_url", "verified"], "properties": {"id": {"type": "string", "format": "uuid"}, "username": {"type": "string"}, "display_name": {"type": "string"}, "avatar_url": {"type": ["string", "null"]}, "verified": {"type": "boolean"}}}
+    PostMedia: {"type": "object", "required": ["id", "post_id", "url", "position", "alt_text", "width", "height"], "properties": {"id": {"type": "string", "format": "uuid"}, "post_id": {"type": "string", "format": "uuid"}, "url": {"type": "string", "description": "signed"}, "position": {"type": "integer"}, "alt_text": {"type": "string"}, "width": {"type": "integer"}, "height": {"type": "integer"}}}
+    Post: {"type": "object", "description": "A look post", "required": ["id", "designer", "caption", "style_tags", "base_price_cents", "currency", "turnaround_days", "media", "like_count", "comment_count", "save_count", "share_count", "liked", "saved", "try_on_ready", "created_at", "model_tags"], "properties": {"id": {"type": "string", "format": "uuid"}, "designer": {"$ref": "#/components/schemas/PostDesigner"}, "caption": {"type": "string"}, "style_tags": {"type": "array", "items": {"type": "string"}}, "base_price_cents": {"type": ["integer", "null"], "format": "int64"}, "currency": {"type": "string"}, "turnaround_days": {"type": "integer"}, "media": {"type": "array", "items": {"$ref": "#/components/schemas/PostMedia"}}, "like_count": {"type": "integer"}, "comment_count": {"type": "integer"}, "save_count": {"type": "integer"}, "share_count": {"type": "integer"}, "liked": {"type": "boolean"}, "saved": {"type": "boolean"}, "try_on_ready": {"type": "boolean", "description": "true once the post's 3D garment is ready"}, "created_at": {"type": "string", "format": "date-time"}, "model_tags": {"type": "array", "items": {"$ref": "#/components/schemas/PersonRef"}, "description": "the models the designer tagged as wearing the look"}}}
+    FeedItem: {"description": "A post card as on the feed; Reel cards also carry kind reel, duration_ms and playback", "allOf": [{"$ref": "#/components/schemas/Post"}, {"type": "object", "required": ["kind", "view_count", "repost_count", "reposted"], "properties": {"kind": {"enum": ["image", "reel", "replay"]}, "duration_ms": {"type": "integer"}, "view_count": {"type": "integer"}, "repost_count": {"type": "integer"}, "reposted": {"type": "boolean"}, "reposted_by": {"$ref": "#/components/schemas/RepostedBy"}, "playback": {"$ref": "#/components/schemas/Playback"}, "sponsored": {"$ref": "#/components/schemas/Sponsored"}}}]}
+    FeedItemPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/FeedItem"}}, "next_cursor": {"type": ["string", "null"]}}}
+    Location:
+      type: object
+      description: "A profile location. A stranger reads only city on a designer's profile (state and country are empty strings); the owner reads all three."
+      required: [city, state, country]
+      properties:
+        city: { type: string }
+        state: { type: string }
+        country: { type: string }
+    PostPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Post" } }
+        next_cursor: { type: [string, "null"] }
+    UserSummary:
+      type: object
+      description: One row of a search, suggestion, followers or following list.
+      required: [username, display_name, avatar_url, verified, is_designer, meta, viewer_follows]
+      properties:
+        username: { type: string }
+        display_name: { type: string }
+        avatar_url: { type: [string, "null"], description: signed }
+        verified: { type: boolean }
+        is_designer: { type: boolean }
+        meta: { type: [string, "null"], description: "the first sentence of the designer's bio (cut at the first full stop or middle dot); null when empty" }
+        viewer_follows: { type: boolean, description: "true when the caller follows this designer; false for a regular account" }
+    UserSummaryPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/UserSummary" } }
+        next_cursor: { type: [string, "null"] }
+    RatingSummary:
+      type: object
+      required: [average, count, stars]
+      properties:
+        average: { type: number }
+        count: { type: integer }
+        stars: { type: array, minItems: 5, maxItems: 5, items: { type: integer }, description: "review counts for 1 to 5 stars, in that order" }
+    DesignerProfile:
+      type: object
+      description: "A designer as a profile reads it. payout_account carries only kyc_state with a value; the other payout fields are null and the payout details are never sent."
+      required: [id, account_id, username, display_name, bio, avatar_url, payout_account, verified, location, followers_count, following_count, posts_count]
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        bio: { type: string }
+        avatar_url: { type: [string, "null"], description: signed }
+        payout_account:
+          type: object
+          required: [kyc_state]
+          properties:
+            provider_ref: { type: [string, "null"] }
+            bank_code: { type: [string, "null"] }
+            bank_name: { type: [string, "null"] }
+            account_last4: { type: [string, "null"] }
+            kyc_state: { enum: [none, pending, verified, lapsed] }
+        verified: { type: boolean }
+        location: { oneOf: [{ $ref: "#/components/schemas/Location" }, { type: "null" }] }
+        followers_count: { type: integer }
+        following_count: { type: integer }
+        posts_count: { type: integer }
+        rating: { $ref: "#/components/schemas/RatingSummary" }
+    ProfileAccount:
+      type: object
+      description: "A regular (non-designer) account's public face; followers_count and posts_count are 0, location is the owner's only."
+      required: [username, display_name, avatar_url, bio, location, followers_count, following_count, posts_count]
+      properties:
+        username: { type: string }
+        display_name: { type: string }
+        avatar_url: { type: [string, "null"], description: signed }
+        bio: { type: string }
+        location: { oneOf: [{ $ref: "#/components/schemas/Location" }, { type: "null" }] }
+        followers_count: { type: integer }
+        following_count: { type: integer }
+        posts_count: { type: integer }
+    PublicProfile:
+      type: object
+      required: [kind, viewer_is_self]
+      properties:
+        kind: { enum: [designer, user] }
+        designer: { $ref: "#/components/schemas/DesignerProfile", description: "kind designer only" }
+        account: { $ref: "#/components/schemas/ProfileAccount", description: "kind user only" }
+        viewer_follows: { type: boolean, description: "kind designer only" }
+        viewer_is_self: { type: boolean }
+    DataExport:
+      type: object
+      description: "Download my data. account is the whole account record and carries more fields than the Account schema lists (see notes)."
+      required: [account, sessions, consent, saved_post_ids, orders, exported_at]
+      properties:
+        account: { $ref: "#/components/schemas/Account" }
+        sessions: { type: array, items: { $ref: "#/components/schemas/MeasurementSession" } }
+        consent: { type: array, items: { type: object, required: [document, version, accepted_at], properties: { document: { type: string }, version: { type: string }, accepted_at: { type: string, format: date-time } } } }
+        saved_post_ids: { type: array, items: { type: string, format: uuid } }
+        orders: { type: array, items: { $ref: "#/components/schemas/Order" }, description: "the caller's orders as customer (up to 10000)" }
+        exported_at: { type: string, format: date-time }
+    Country:
+      type: object
+      required: [code, name, currency]
+      properties:
+        code: { type: string, description: ISO 3166 alpha-2, pattern: "^[A-Z]{2}$" }
+        name: { type: string, description: English name }
+        currency: { type: string, description: "ISO 4217 code; an empty string where the locale data names none" }
+    CountryList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Country" }, description: by name }
+        next_cursor: { type: "null" }
+    FxRate:
+      type: object
+      required: [currency, per_unit, as_of]
+      properties:
+        currency: { type: string, description: ISO 4217 }
+        per_unit: { type: number, description: "the price of one whole unit of currency in the base currency" }
+        as_of: { type: string, format: date-time }
+    FxRates:
+      type: object
+      description: "Indicative rates until the daily rate lands; the base currency is listed first at 1."
+      required: [base, rates]
+      properties:
+        base: { type: string, description: "ISO 4217: the currency every rate is priced in (fixed by the service)" }
+        rates: { type: array, items: { $ref: "#/components/schemas/FxRate" } }
+    Bank:
+      type: object
+      required: [code, name, country]
+      properties:
+        code: { type: string, description: the provider's bank code }
+        name: { type: string }
+        country: { type: string, description: ISO 3166 alpha-2 }
+    PayoutBanks:
+      type: object
+      required: [country, available, route, items]
+      properties:
+        country: { type: string, description: "the profile's country as ISO 3166 alpha-2; an empty string when the profile names none" }
+        available: { type: boolean, description: whether a payout account can be added there end to end today }
+        route: { enum: [paystack, stripe, none], description: "how a designer in country is paid; banks are listed only for paystack" }
+        items: { type: array, items: { $ref: "#/components/schemas/Bank" }, description: "by name; empty when unavailable" }
+    BodyLook:
+      type: object
+      required: [hair, hair_colour, skin_tone, skin_tone_chosen]
+      properties:
+        hair: { enum: [afro, twists, locs, braids, low_cut, fade, bald, straight, wavy, bob, side_part, crop, hijab, head_wrap] }
+        hair_colour: { enum: [black, dark_brown, brown, auburn, burgundy, blonde, grey, white, ivory, navy, sage, terracotta, dusty_rose], description: "hair colours for a style, or fabric colours (ivory, black, navy, sage, terracotta, dusty_rose) for hijab and head_wrap" }
+        skin_tone: { enum: [very_light, light, light_medium, medium, medium_deep, deep, very_deep, ebony] }
+        skin_tone_chosen: { type: boolean, description: "false until the caller picks a tone" }
+    BodyLookInput:
+      type: object
+      description: Any of the three; a field sent replaces the stored choice, the others stay.
+      properties:
+        hair: { type: [string, "null"], enum: [afro, twists, locs, braids, low_cut, fade, bald, straight, wavy, bob, side_part, crop, hijab, head_wrap, null] }
+        hair_colour: { type: [string, "null"], enum: [black, dark_brown, brown, auburn, burgundy, blonde, grey, white, ivory, navy, sage, terracotta, dusty_rose, null] }
+        skin_tone: { type: [string, "null"], enum: [very_light, light, light_medium, medium, medium_deep, deep, very_deep, ebony, null] }
+    BodyModel:
+      type: object
+      required: [status, sex, look]
+      properties:
+        status: { enum: [ready, no_measurements] }
+        model_url: { type: string, description: "ready only: a signed .glb, valid for an hour" }
+        key: { type: string, description: "ready only: names the build" }
+        session_id: { type: string, format: uuid, description: "ready only: the saved session the body is fitted to" }
+        measured_at: { type: string, format: date-time, description: "ready only" }
+        sex: { enum: [women, men, neutral], description: "the template the body is built for: the caller's measurement template, else the session's, else neutral" }
+        look: { $ref: "#/components/schemas/BodyLook" }
+    TryOnFabric:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,39}$" }
+        name: { type: string, maxLength: 40 }
+    TryOnColour:
+      type: object
+      required: [id, name, tone]
+      properties:
+        id: { type: string, pattern: "^[a-z0-9][a-z0-9-]{0,39}$" }
+        name: { type: string, maxLength: 40 }
+        tone: { enum: [indigo, rose, sage, ivory], description: names the garment colour variable the app draws it with }
+    TryOnFitPoint:
+      type: object
+      description: "How far the garment goes round one body region; a body at or under garment_max_cm fits."
+      required: [region, garment_max_cm]
+      properties:
+        region: { enum: [bust, chest, waist, hips] }
+        garment_max_cm: { type: number, minimum: 20, maximum: 300 }
+    TryOnGarment:
+      type: object
+      description: "What the post's designer says about the garment; replaces the earlier description. Fabric and colour ids are unique within their own list."
+      properties:
+        title: { type: string, maxLength: 80 }
+        fabrics: { type: array, maxItems: 12, items: { $ref: "#/components/schemas/TryOnFabric" } }
+        colours: { type: array, maxItems: 12, items: { $ref: "#/components/schemas/TryOnColour" } }
+        fit_points: { type: array, maxItems: 4, items: { $ref: "#/components/schemas/TryOnFitPoint" }, description: one per region }
+        size_label: { type: string, maxLength: 40 }
+        size_note: { type: string, maxLength: 140 }
+    TryOnChoice:
+      type: object
+      required: [fabric_id, colour_id, saved_at]
+      properties:
+        fabric_id: { type: [string, "null"] }
+        colour_id: { type: [string, "null"] }
+        saved_at: { type: string, format: date-time }
+    TryOnChoiceInput:
+      type: object
+      description: Each is an id the garment offers, or null.
+      properties:
+        fabric_id: { type: [string, "null"] }
+        colour_id: { type: [string, "null"] }
+    Garment3D:
+      type: object
+      description: "A post's 3D garment; glb_url and preview_url are signed for an hour and null until status is ready."
+      required: [status, kind, glb_url, preview_url, wearer, base_colour]
+      properties:
+        status: { enum: [queued, processing, ready, failed] }
+        kind: { enum: [post, sketch], description: "post: made from the post's pictures; sketch: attached from a designer's sketch" }
+        glb_url: { type: [string, "null"] }
+        preview_url: { type: [string, "null"] }
+        wearer: { enum: [female, male, null] }
+        base_colour: { type: [string, "null"], description: "#rrggbb" }
+    Garment3DAttach:
+      type: object
+      required: [sketch_id]
+      properties:
+        sketch_id: { type: string, format: uuid, description: one of the caller's sketches, ready }
+    GarmentSketchCreate:
+      type: object
+      description: "Send either media_id or image_key (media_id wins); the upload is the caller's unused media of kind sketch."
+      properties:
+        media_id: { type: string, format: uuid, description: "the id of an item of a media batch of kind sketch" }
+        image_key: { type: string, description: "the media id, or the stored key of the upload" }
+        title: { type: string, maxLength: 80 }
+        wearer_hint: { enum: [female, male] }
+    GarmentSketch:
+      type: object
+      required: [id, title, wearer_hint, status, reason, base_colour, preview_url, glb_url, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        wearer_hint: { enum: [female, male, null] }
+        status: { enum: [queued, processing, ready, failed] }
+        reason: { type: [string, "null"], description: "why a conversion failed" }
+        base_colour: { type: [string, "null"] }
+        preview_url: { type: [string, "null"], description: signed for an hour once ready }
+        glb_url: { type: [string, "null"], description: signed for an hour once ready }
+        created_at: { type: string, format: date-time }
+    GarmentSketchList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/GarmentSketch" } }
+        next_cursor: { type: "null" }
+    TryOnRender:
+      type: object
+      description: "A picture of the caller wearing a look, or their portrait. Only ever in the owner's own answers."
+      required: [status, image_url, person_kind]
+      properties:
+        status: { enum: [rendering, ready, failed], description: "a render open for 15 minutes reads as failed with reason timed_out" }
+        image_url: { type: [string, "null"], description: "signed for an hour; set only when ready" }
+        person_kind: { enum: [photo, body], description: "photo: the caller's own photo; body: a render of their 3D body (Try On only)" }
+        reason: { type: [string, "null"], description: "failed only, such as timed_out, render_failed or result_rejected" }
+    TryOnRenderInput:
+      type: object
+      description: Each is an id the look offers; either may be absent.
+      properties:
+        fabric_id: { type: [string, "null"] }
+        colour_id: { type: [string, "null"] }
+    TryOnFit:
+      type: object
+      required: [status]
+      properties:
+        status: { enum: [ready, processing] }
+        glb_url: { type: string, description: "ready only: the caller's body wearing the garment, signed for an hour" }
+        body_included: { type: boolean, description: "ready only: always true" }
+    TryOnConsent:
+      type: object
+      required: [try_on_photo_consent, updated_at]
+      properties:
+        try_on_photo_consent: { type: boolean }
+        updated_at: { type: [string, "null"], format: date-time }
+    TryOnConsentSet:
+      type: object
+      required: [try_on_photo_consent]
+      properties:
+        try_on_photo_consent: { type: boolean }
+    TryOnLook:
+      type: object
+      required: [post_id, title, designer, city, fabrics, colours, fit_points, size_label, size_note, lead_days, price, render_url, choice, garment_3d, render]
+      properties:
+        post_id: { type: string, format: uuid }
+        title: { type: string, description: "the designer's title, else the caption's first line cut at 80 characters" }
+        designer: { $ref: "#/components/schemas/PostDesigner" }
+        city: { type: string, description: "the designer's business city on the profile rule (adult designer only); empty otherwise" }
+        fabrics: { type: array, items: { $ref: "#/components/schemas/TryOnFabric" } }
+        colours: { type: array, items: { $ref: "#/components/schemas/TryOnColour" } }
+        fit_points: { type: array, items: { $ref: "#/components/schemas/TryOnFitPoint" } }
+        size_label: { type: string }
+        size_note: { type: string }
+        lead_days: { type: integer, description: "the post's turnaround_days" }
+        price: { oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }], description: "the post's base price; null when it has none" }
+        render_url: { type: [string, "null"], description: "always null: no draped render of the garment is stored" }
+        choice: { oneOf: [{ $ref: "#/components/schemas/TryOnChoice" }, { type: "null" }], description: "the caller's saved choice" }
+        garment_3d: { oneOf: [{ $ref: "#/components/schemas/Garment3D" }, { type: "null" }], description: "null until the post has a garment row" }
+        render: { oneOf: [{ $ref: "#/components/schemas/TryOnRender" }, { type: "null" }], description: "the caller's own latest picture of themselves in the look, only while it still shows them as they are now" }
+    MessageReactionSet:
+      type: object
+      properties:
+        emoji: { enum: ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌", ""], description: "one of the eight quick reactions; empty or absent takes the reaction back" }
+    OrderParty:
+      type: object
+      required: [id, username, avatar_url]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        avatar_url: { type: [string, "null"] }
+    Order:
+      type: object
+      description: "A commission as a party reads it. Money is in minor units of currency."
+      required: [id, order_number, post, customer, designer, status, notes, fabric, colour, budget_cents, quote_cents, currency, due_at, target_date, tracking, decline_reason, dispute, delivery, snapshot, events, payment, refund_cents, reviewed, auto_release_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        order_number: { type: string }
+        post: { type: object, required: [id, caption, thumb_url], properties: { id: { type: string, format: uuid }, caption: { type: string }, thumb_url: { type: string, description: signed } } }
+        customer: { $ref: "#/components/schemas/OrderParty" }
+        designer: { $ref: "#/components/schemas/OrderParty" }
+        status: { enum: [requested, quoted, paid, in_progress, shipped, delivered, declined, cancelled, refunded, disputed] }
+        notes: { type: string }
+        fabric: { type: string }
+        colour: { type: string }
+        budget_cents: { type: [integer, "null"] }
+        quote_cents: { type: [integer, "null"] }
+        currency: { type: string, description: ISO 4217 }
+        due_at: { type: [string, "null"], format: date-time }
+        target_date: { type: [string, "null"] }
+        tracking: { type: [string, "null"] }
+        decline_reason: { type: [string, "null"], enum: [workload, out_of_specialty, budget_too_low, timeline_too_tight, other, null] }
+        dispute: { type: [object, "null"], properties: { reason: { enum: [not_received, not_as_described, size_wrong, other] }, detail: { type: [string, "null"] } } }
+        delivery:
+          type: object
+          required: [recipient_name, phone, line1, city, state, country]
+          properties:
+            recipient_name: { type: string }
+            phone: { type: string }
+            line1: { type: string }
+            line2: { type: string }
+            city: { type: string }
+            state: { type: string }
+            postal_code: { type: string }
+            country: { type: string }
+        snapshot:
+          type: object
+          description: "The frozen measurement copy; an erased copy has no method or measured_at."
+          required: [id, request_id, values, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            request_id: { type: string, format: uuid }
+            values: { type: object, required: [measurements], properties: { method: { type: string }, measured_at: { type: string, format: date-time }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number } } } } } }
+            created_at: { type: string, format: date-time }
+        events: { type: array, items: { type: object, required: [id, request_id, kind, actor, created_at], properties: { id: { type: string, format: uuid }, request_id: { type: string, format: uuid }, kind: { type: string }, actor: { type: string }, created_at: { type: string, format: date-time } } } }
+        payment:
+          type: [object, "null"]
+          properties:
+            id: { type: string, format: uuid }
+            request_id: { type: string, format: uuid }
+            provider: { type: string }
+            state: { type: string }
+            currency: { type: string }
+            amount_cents: { type: integer }
+            platform_fee_cents: { type: integer }
+            shipping_cents: { type: integer, description: "the part of amount_cents that paid shipping" }
+            insurance_cents: { type: integer, description: "the part of shipping_cents that insured the parcel" }
+            refunded_cents: { type: integer }
+            chargeback: { enum: [open, won, lost], description: "absent when none" }
+        shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier, tracking_number, label_url, status, events." }
+        refund_cents: { type: integer, description: "the part of the payment a dispute settlement gave back to the shopper" }
+        reviewed: { type: boolean }
+        review: { type: object, description: "The shopper's review; on the one-order read only." }
+        auto_release_at: { type: [string, "null"], format: date-time, description: "set while shipped: when the order confirms itself and the payment is released" }
+        created_at: { type: string, format: date-time }
+        checkout: { type: object, description: "Only on the answer of POST /requests/{id}/pay: provider, reference, amount_cents, currency, shipping_cents, insurance_cents, email, public_key, url." }
+    StaffDispute:
+      type: object
+      required: [order_id, order_number, customer, designer, disputed_by, reason, detail, currency, amount_cents, fee_cents, payment_state, opened_at, post_caption, order_status, post_thumb_url]
+      properties:
+        order_id: { type: string, format: uuid }
+        order_number: { type: string }
+        customer: { type: string, description: username }
+        designer: { type: string, description: username }
+        disputed_by: { type: string, description: "customer, designer or card issuer" }
+        reason: { type: string, description: "the dispute reason, or card_dispute" }
+        detail: { type: [string, "null"] }
+        currency: { type: string }
+        amount_cents: { type: integer, description: the held payment }
+        fee_cents: { type: integer }
+        payment_state: { type: string }
+        chargeback: { enum: [open, won, lost], description: "absent when none" }
+        opened_at: { type: string, format: date-time }
+        post_caption: { type: string }
+        order_status: { type: string, description: "disputed when support can settle it; another status means a card dispute alone" }
+        post_thumb_url: { type: [string, "null"], description: signed }
+    StaffDisputePage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/StaffDispute" } }
+        next_cursor: { type: [string, "null"] }
+    DisputeResolve:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { enum: [delivered, refunded, partial_refund] }
+        refund_cents: { type: integer, exclusiveMinimum: 0, description: "with partial_refund and nothing else: more than 0 and less than the held payment" }
+    LiveLoad: {"type": "object", "description": "How the room degrades under its audience: levels start at 5,000, 25,000 and 100,000 viewers (busy, heavy, overflow).", "required": ["level", "chat", "poll_comments_ms", "reaction_batch_ms", "slow_mode_s"], "properties": {"level": {"enum": ["normal", "busy", "heavy", "overflow"]}, "chat": {"enum": ["open", "followers", "closed"], "description": "followers: followers, ticket holders and staff post; closed: the host only"}, "poll_comments_ms": {"type": "integer"}, "reaction_batch_ms": {"type": "integer", "description": "how long a client gathers taps before it sends them"}, "slow_mode_s": {"type": "integer", "description": "the slow mode in force: the host's, raised to the level's floor"}}}
+    LiveScale: {"type": "object", "description": "The access and scale fields a stream carries beside LiveStream (GET /live/{id}, join, and the answers of the live scale routes).", "required": ["access", "auto_highlights", "playback_kind", "current_look_id", "load"], "properties": {"access": {"enum": ["free", "ticketed"]}, "auto_highlights": {"type": "boolean"}, "playback_kind": {"enum": ["hls", "ll_hls"]}, "current_look_id": {"type": ["string", "null"], "format": "uuid", "description": "the live look on the runway now"}, "load": {"$ref": "#/components/schemas/LiveLoad"}}}
+    LiveSettings: {"type": "object", "description": "A field left out is kept. access ticketed needs a stream that belongs to one of the host's events and an event with at least one ticket tier; access cannot change while the stream is live.", "properties": {"access": {"enum": ["free", "ticketed"]}, "auto_highlights": {"type": "boolean"}}}
+    LiveLook: {"type": "object", "description": "One look of a stream's running order; looks whose post is hidden or whose designer is suspended or held are left out.", "required": ["id", "post_id", "position", "shown_at", "current", "caption", "cover_url", "designer", "price_minor", "currency", "orderable", "try_on_ready"], "properties": {"id": {"type": "string", "format": "uuid", "description": "the live look id, used by POST /live/{id}/looks/{look}/show"}, "post_id": {"type": "string", "format": "uuid"}, "position": {"type": "integer"}, "shown_at": {"type": ["string", "null"], "format": "date-time"}, "current": {"type": "boolean"}, "caption": {"type": "string"}, "cover_url": {"type": ["string", "null"]}, "designer": {"$ref": "#/components/schemas/AccountRef"}, "price_minor": {"type": ["integer", "null"]}, "currency": {"type": ["string", "null"]}, "orderable": {"type": "boolean", "description": "the look has a price, so Order This is offered"}, "try_on_ready": {"type": "boolean"}}}
+    LiveLookList: {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/LiveLook"}}}}
+    LiveLooksSet: {"type": "object", "required": ["post_ids"], "properties": {"post_ids": {"type": "array", "maxItems": 40, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}, "description": "the whole running order, in order; an empty list clears it"}}}
+    LiveMuteCreate: {"type": "object", "required": ["account_id"], "properties": {"account_id": {"type": "string", "format": "uuid"}}}
+    LiveHighlight: {"type": "object", "description": "A clip of a stream. source auto: picked from the per-minute activity when the recording arrives, and posted at once on a free stream.", "required": ["id", "source", "start_s", "end_s", "caption", "status", "post_id", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "source": {"enum": ["host", "auto"]}, "start_s": {"type": "integer"}, "end_s": {"type": "integer"}, "caption": {"type": "string"}, "status": {"enum": ["requested", "ready", "posting", "posted", "failed"]}, "post_id": {"type": ["string", "null"], "format": "uuid", "description": "the reel once posting starts"}, "created_at": {"type": "string", "format": "date-time"}}}
+    LiveHighlightList: {"type": "object", "required": ["items"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/LiveHighlight"}}}}
+    LiveHighlightCreate: {"type": "object", "required": ["start_s", "end_s"], "description": "The window runs 3 to 90 seconds, starts at 0 or later and ends no more than 2 seconds past the stream's length so far.", "properties": {"start_s": {"type": "integer", "minimum": 0}, "end_s": {"type": "integer"}, "caption": {"type": "string", "maxLength": 500}}}
+    LiveHighlightPost: {"type": "object", "description": "The caption falls back to the highlight's, then to the stream title.", "properties": {"caption": {"type": "string", "maxLength": 500}}}
+    TicketTier: {"type": "object", "required": ["id", "event_id", "name", "price_minor", "currency", "quantity", "sold", "remaining"], "properties": {"id": {"type": "string", "format": "uuid"}, "event_id": {"type": "string", "format": "uuid"}, "name": {"type": "string"}, "price_minor": {"type": "integer", "minimum": 0, "description": "minor units; 0 is a free tier"}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}, "quantity": {"type": "integer"}, "sold": {"type": "integer"}, "remaining": {"type": "integer"}}}
+    TicketTierPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/TicketTier"}}, "next_cursor": {"type": ["string", "null"]}}}
+    TicketTierCreate: {"type": "object", "required": ["name", "price_minor", "currency", "quantity"], "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 60}, "price_minor": {"type": "integer", "minimum": 0}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "a supported currency; lower case is upper-cased"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 100000}}}
+    TicketTierPatch: {"type": "object", "description": "Any field of TicketTierCreate; a field left out is kept. Once tickets sold, price_minor and currency are fixed and quantity cannot go below sold.", "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 60}, "price_minor": {"type": "integer", "minimum": 0}, "currency": {"type": "string", "pattern": "^[A-Z]{3}$", "description": "a supported currency; lower case is upper-cased"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 100000}}}
+    TicketOrder: {"type": "object", "required": ["id", "status", "quantity", "amount_minor", "currency", "reference", "event_id", "created_at", "paid_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "status": {"enum": ["pending", "paid", "failed", "refunded"]}, "quantity": {"type": "integer", "minimum": 1, "maximum": 6}, "amount_minor": {"type": "integer"}, "currency": {"type": "string"}, "reference": {"type": "string", "description": "tkt_ and 24 hex characters, the provider reference"}, "tier": {"$ref": "#/components/schemas/TicketTier"}, "event_id": {"type": "string", "format": "uuid"}, "created_at": {"type": "string", "format": "date-time"}, "paid_at": {"type": ["string", "null"], "format": "date-time"}}}
+    TicketCode: {"type": "object", "required": ["id", "code"], "properties": {"id": {"type": "string", "format": "uuid"}, "code": {"type": "string"}}}
+    TicketCheckoutCreate: {"type": "object", "required": ["tier_id", "quantity"], "properties": {"tier_id": {"type": "string", "format": "uuid"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 6}}}
+    TicketCheckoutResult: {"type": "object", "required": ["order", "checkout", "tickets"], "properties": {"order": {"$ref": "#/components/schemas/TicketOrder"}, "checkout": {"type": "object", "required": ["provider", "url"], "properties": {"provider": {"enum": ["free", "paystack", "stripe"], "description": "free for a free tier; otherwise chosen by the tier's currency"}, "url": {"type": ["string", "null"], "description": "the provider's hosted checkout page; null for a free tier"}}}, "tickets": {"type": "array", "items": {"$ref": "#/components/schemas/TicketCode"}, "description": "issued at once for a free tier; empty until payment for a paid one"}}}
+    TicketVerify: {"type": "object", "properties": {"reference": {"type": "string", "description": "the order's reference; a different one answers 409 payment_reference_mismatch"}}}
+    TicketVerified: {"type": "object", "required": ["order", "tickets"], "properties": {"order": {"$ref": "#/components/schemas/TicketOrder"}, "tickets": {"type": "array", "items": {"$ref": "#/components/schemas/TicketCode"}}}}
+    MyTicket: {"type": "object", "required": ["ticket", "order", "event", "created_at"], "properties": {"ticket": {"$ref": "#/components/schemas/TicketCode"}, "order": {"$ref": "#/components/schemas/TicketOrder"}, "event": {"$ref": "#/components/schemas/EventSummary"}, "created_at": {"type": "string", "format": "date-time"}}}
+    MyTicketPage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/MyTicket"}}, "next_cursor": {"type": ["string", "null"]}}}
+    TierSales: {"type": "object", "required": ["tier", "sold", "gross_minor"], "properties": {"tier": {"$ref": "#/components/schemas/TicketTier"}, "sold": {"type": "integer"}, "gross_minor": {"type": "integer"}}}
+    EventSales: {"type": "object", "description": "Paid orders only. currency is the first tier's and is empty when the event has no tier.", "required": ["sold", "gross_minor", "currency", "by_tier"], "properties": {"sold": {"type": "integer"}, "gross_minor": {"type": "integer"}, "currency": {"type": "string"}, "by_tier": {"type": "array", "items": {"$ref": "#/components/schemas/TierSales"}}}}
+    EventInviteCreate: {"type": "object", "description": "One of username (a leading @ is dropped) or designer_id.", "properties": {"username": {"type": "string"}, "designer_id": {"type": "string", "format": "uuid"}, "message": {"type": "string", "maxLength": 500}}}
+    EventInvite: {"type": "object", "required": ["id", "event_id", "state", "message", "invitee", "invited_by", "created_at", "responded_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "event_id": {"type": "string", "format": "uuid"}, "state": {"enum": ["pending", "accepted", "declined", "withdrawn"]}, "message": {"type": "string"}, "invitee": {"$ref": "#/components/schemas/AccountRef"}, "invited_by": {"type": "string", "format": "uuid", "description": "account id of the inviting host"}, "created_at": {"type": "string", "format": "date-time"}, "responded_at": {"type": ["string", "null"], "format": "date-time"}}}
+    EventInvitePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/EventInvite"}}, "next_cursor": {"type": ["string", "null"]}}}
+    MyEventInvite: {"type": "object", "required": ["id", "state", "message", "event", "created_at"], "properties": {"id": {"type": "string", "format": "uuid"}, "state": {"enum": ["pending", "accepted", "declined"]}, "message": {"type": "string"}, "event": {"$ref": "#/components/schemas/EventSummary"}, "created_at": {"type": "string", "format": "date-time"}}}
+    MyEventInvitePage: {"type": "object", "required": ["items", "next_cursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/MyEventInvite"}}, "next_cursor": {"type": ["string", "null"]}}}

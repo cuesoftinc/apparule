@@ -816,7 +816,7 @@ as bool,
 /// @nodoc
 mixin _$PrivacyPrefs {
 
- bool get aiProcessing; bool get nearbyRecommendations;
+ bool get aiProcessing; bool get nearbyRecommendations; bool get modelTraining;
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -827,16 +827,16 @@ $PrivacyPrefsCopyWith<PrivacyPrefs> get copyWith => _$PrivacyPrefsCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations);
+int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations,modelTraining);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations)';
+  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
 }
 
 
@@ -847,7 +847,7 @@ abstract mixin class $PrivacyPrefsCopyWith<$Res>  {
   factory $PrivacyPrefsCopyWith(PrivacyPrefs value, $Res Function(PrivacyPrefs) _then) = _$PrivacyPrefsCopyWithImpl;
 @useResult
 $Res call({
- bool aiProcessing, bool nearbyRecommendations
+ bool aiProcessing, bool nearbyRecommendations, bool modelTraining
 });
 
 
@@ -864,10 +864,11 @@ class _$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
   return _then(PrivacyPrefs(
 aiProcessing: null == aiProcessing ? _self.aiProcessing : aiProcessing // ignore: cast_nullable_to_non_nullable
 as bool,nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
+as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1009,11 +1010,12 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
 
 
 class _PrivacyPrefs implements PrivacyPrefs {
-  const _PrivacyPrefs({this.aiProcessing = true, this.nearbyRecommendations = true});
+  const _PrivacyPrefs({this.aiProcessing = true, this.nearbyRecommendations = true, this.modelTraining = false});
   
 
 @override@JsonKey() final  bool aiProcessing;
 @override@JsonKey() final  bool nearbyRecommendations;
+@override@JsonKey() final  bool modelTraining;
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
@@ -1025,16 +1027,16 @@ _$PrivacyPrefsCopyWith<_PrivacyPrefs> get copyWith => __$PrivacyPrefsCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations);
+int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations,modelTraining);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations)';
+  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
 }
 
 
@@ -1045,7 +1047,7 @@ abstract mixin class _$PrivacyPrefsCopyWith<$Res> implements $PrivacyPrefsCopyWi
   factory _$PrivacyPrefsCopyWith(_PrivacyPrefs value, $Res Function(_PrivacyPrefs) _then) = __$PrivacyPrefsCopyWithImpl;
 @override @useResult
 $Res call({
- bool aiProcessing, bool nearbyRecommendations
+ bool aiProcessing, bool nearbyRecommendations, bool modelTraining
 });
 
 
@@ -1062,10 +1064,11 @@ class __$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
   return _then(_PrivacyPrefs(
 aiProcessing: null == aiProcessing ? _self.aiProcessing : aiProcessing // ignore: cast_nullable_to_non_nullable
 as bool,nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
+as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

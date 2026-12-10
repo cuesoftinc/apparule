@@ -81,7 +81,7 @@
 | F5-4 | GPU deploy (cloud) | inference node pool / GPU Cloud Run | deployment.md | F5-3 |
 | F5-5 | Landing demo media upgrade | real-pipeline demo replaces preview | pages.md A5 | F5-3 |
 
-## Phase 6 — Media pipeline and Reels **[Specified 2026-12-04, not built]**
+## Phase 6 — Media pipeline and Reels **[Built]**
 
 Social set (ruling C38, build order D64): starts after the phones carry the new design (C35). Rules: D68, D69, D80.
 
@@ -100,7 +100,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F6-11 | Repost | `REPOST` table, `POST/DELETE /posts/{id}/repost`, `repost_count` in the post's transaction, attribution in the Following feed and `GET /reels/following`, `GET /profiles/{username}/reposts`; never for sponsored, stories, messages or live | data-model.md §7.9, api.md §2.3, pages.md D-3b, C43 | F6-5, F3-3 |
 | F6-12 | Repost UI (phone and web) | Repost Control in the post action row and Reels rail, Reposted attribution row, Reposts profile tab, Undo toasts | pages.md D-3b | F6-11, F6-8 |
 
-## Phase 7 — Stories **[Specified 2026-12-04, not built]**
+## Phase 7 — Stories **[Built]**
 
 | ID | Unit | Delivers | Refs | Deps |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F7-6 | Stories UI (web) | tray on `/app`, viewer modal, creator modal | pages.md D-1 | F7-5 |
 | F7-7 | Story trust and safety | audience rules, minors (followers only), evidence hold, reports | flows/trust-safety.md §1, §3 | F3-7, F7-2 |
 
-## Phase 8 — Messages **[Specified 2026-12-04, not built]**
+## Phase 8 — Messages **[Built]**
 
 | ID | Unit | Delivers | Refs | Deps |
 | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F8-10 | Chat UI (web) | `/app/messages` two-pane | pages.md D-2 | F8-9 |
 | F8-11 | DM abuse controls | per-hour new-conversation caps, fan-out throttle, link and image holds, minors rules | flows/trust-safety.md §4 | F8-3, FX-9 |
 
-## Phase 9 — Live and events **[Specified 2026-12-04, not built]**
+## Phase 9 — Live and events **[Built]**
 
 | ID | Unit | Delivers | Refs | Deps |
 | --- | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ Social set (ruling C38, build order D64): starts after the phones carry the new 
 | F9-11 | Event UI (phone) | Event, Event Create, Event Attendees, Fashion Week | pages.md D-4 | F9-7, F9-8 |
 | F9-12 | Live and events (web) | `/app/live`, `/app/events` | pages.md D-4 | F9-9..11 |
 
-## Phase 10 — Ads and the ads manager **[Specified 2026-12-04, not built]**
+## Phase 10 — Ads and the ads manager **[Built]**
 
 After public launch (wave 9). Rules: D75 to D80; flow: [flows/ads.md](flows/ads.md). Money needs L22 (an ISO currency on every amount) first.
 
@@ -176,7 +176,7 @@ After public launch (wave 9). Rules: D75 to D80; flow: [flows/ads.md](flows/ads.
 | FX-5 | build-and-test.yml + release.yml (deploys on merge) | deployment.md, X-6 |
 | FX-6 | infrastructure-as-code stack (Cloud Run ×2, WIF, your secrets manager) | deployment.md §2 |
 | FX-7 | E2E smoke suite (release gate) | engineering §4 |
-| FX-8 | OTel instrumentation (traces/metrics/log bridge, env-gated export → the monitoring service) | engineering §Telemetry, X-9 |
+| FX-8 | Datadog APM instrumentation (dd-trace in every service, `DD_VERSION` on every deploy, RUM on web and mobile) | engineering §Telemetry, X-9, R103 |
 | FX-9 | Age band middleware: reads `age_band` once per request and exposes it to every social handler (no ads, followers-only stories, DM and live limits); the field itself comes with the Age and Parent Consent screen | flows/trust-safety.md §3, D72 |
 | FX-10 | Social rate limits: stories, messages, conversations, live comments, campaigns, events | api.md §3 |
 | FX-11 | Counter flush sweeps: one-minute Redis to Postgres flush for views, impressions and live viewers | D80 |

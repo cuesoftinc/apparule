@@ -5,8 +5,8 @@ from pathlib import Path
 import pygltflib
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "public/landing/models/amara.glb"
-DST = ROOT / "public/dev-assets/amara-garment.glb"
+SRC = ROOT / "public/landing/models/chosen.glb"
+DST = ROOT / "public/dev-assets/chosen-garment.glb"
 
 glb = pygltflib.GLTF2().load(str(SRC))
 cloth = [m for m in glb.materials if m.name == "cloth"]

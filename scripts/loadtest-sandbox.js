@@ -1,4 +1,4 @@
-// k6 load test of capture, feed and pay against the sandbox (issue 457). Procedure and where the numbers go: docs/deploy-runbook.md §10.3.
+// k6 load test of capture, feed and pay against the sandbox (issue 457). Procedure and where the numbers go: docs/deploy-runbook.md §10.4.
 //
 // Each virtual user is one signed-in customer and loops over three journeys:
 //   feed     GET /feed (for_you), then up to FEED_PAGES more pages by cursor

@@ -188,7 +188,7 @@ func TestPermalinkOfAPrivateAccountIsStillReadableToSignedInReaders(t *testing.T
 	}
 }
 
-func TestAnonymousReadsStopAtTheTwoPermalinkEndpoints(t *testing.T) {
+func TestAnonymousReadsStopAtThePublicPages(t *testing.T) {
 	g := glueSetup(t)
 	ada := g.maker(t, "ada")
 	post := g.post(t, ada, "ankara dress", 2)
@@ -206,8 +206,9 @@ func TestAnonymousReadsStopAtTheTwoPermalinkEndpoints(t *testing.T) {
 		{"GET", "/posts/" + post + "/views"},
 		{"GET", "/feed"},
 		{"GET", "/explore"},
-		{"GET", "/profiles/" + ada.Username},
-		{"GET", "/profiles/" + ada.Username + "/posts"},
+		{"GET", "/profiles/" + ada.Username + "/followers"},
+		{"GET", "/profiles/" + ada.Username + "/following"},
+		{"GET", "/profiles/" + ada.Username + "/reels"},
 		{"GET", "/me"},
 	} {
 		if st, b := g.call(t, nil, c.method, c.path, nil); st != 401 {

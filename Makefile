@@ -32,7 +32,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts test-release-image-tags test-smoke-rollback-scripts check-secret-args test-credential-scripts check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit test-go-coverage-check verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -258,14 +258,38 @@ test-deploy-scripts: ## Run the Artifact Registry copy and deploy retry scripts 
 check-production-release: ## Fail when a production deploy can run from anything but a vX.Y.Z release on main, runs the tag's scripts, signs in before its gate, or skips the web
 	@scripts/check-production-release.sh
 
+test-smoke-rollback-scripts: ## Run the post-deploy smoke journey and the Cloud Run rollback scripts against stub curl and gcloud
+	@scripts/test-smoke-rollback-scripts.sh
+
+test-release-image-tags: ## Run the release image version-tag script against a stub docker registry
+	@scripts/test-release-image-tags.sh
+
 test-production-release-scripts: ## Run the production gate, staging-digest, web rollout and read-back scripts against stub gh, docker, gcloud, curl and npx
 	@scripts/test-production-release-scripts.sh
+
+check-api-contract: ## Fail (exit 3) when a route api/common serves and an operation docs/api/openapi.yaml documents differ
+	@python3 scripts/check-api-contract.py
+
+test-check-api-contract: ## Run check-api-contract's self-test: each way of disagreeing must fail it
+	@python3 scripts/check-api-contract.py --self-test
 
 check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
 	@python3 scripts/check-secret-args.py
 
 test-credential-scripts: ## Run the Play upload and migration preflight against stub curl, gcloud and psql; no secret reaches an argument
 	@scripts/test-credential-scripts.sh
+
+check-never-log: ## Fail (exit 3) when a Go, Python or TypeScript log call passes a field scripts/never-log.txt lists (allowlist: scripts/never-log-allowlist.txt)
+	@python3 scripts/check-never-log.py
+
+test-go-coverage-check: ## Cover half a throwaway Go module and require check-go-coverage.sh to pass a floor under it, fail one over it, and refuse empty input
+	@scripts/test-go-coverage.sh
+
+test-dependency-audit: ## Run the npm, pip-audit and govulncheck parsers, the acceptances and the empty reads on canned output (offline)
+	@python3 scripts/check-dependency-audit.py --self-test
+
+test-never-log-check: ## Plant a never-log line in Go, Python and TypeScript, then require the check to fail on each, and the allowlist to hold
+	@python3 scripts/check-never-log.py --self-test
 
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
@@ -304,7 +328,7 @@ seccomp-profile: ## Rebuild the uploads seccomp profile from the pinned Docker d
 check-seccomp-profile: ## Fail unless the committed uploads seccomp profile is the pinned Docker default plus the five calls
 	python3 scripts/seccomp-profile.py check $(SANDBOX_PROFILE)
 
-check-helm: ## Render the chart and prove it refuses to render the uploads sandbox without user namespaces
+check-helm: ## Lint and render the chart with values.yaml, values-local.yaml and the sandbox overlay, and prove it refuses to render the uploads sandbox without user namespaces
 	sh deploy/helm/check.sh
 
 run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)
@@ -352,20 +376,20 @@ anny-fit-probe: ## Does the refusal hold through the pipeline? make anny-fit-pro
 
 BODY3D_PY  ?= python
 BODY3D_BPY ?= python
-PRESET     ?= amara
+PRESET     ?= chosen
 OUT        ?= $(CURDIR)/$(PRESET).glb
 TEXTURE    ?= 2048
 
 body3d-assets: ## Download the CC0 assets the 3D body export needs (MakeHuman pack, Poly Haven HDRI)
 	cd api/segmentation && $(BODY3D_PY) -m body3d.fetch_assets
 
-body3d-export: ## Export a body to .glb (PRESET=amara OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
+body3d-export: ## Export a body to .glb (PRESET=chosen OUT=path TEXTURE=2048; RINGS=--rings; PARAMS=body.json overrides preset fields)
 	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset $(PRESET) --out $(OUT) --texture-size $(TEXTURE) $(RINGS) $(if $(PARAMS),--params $(PARAMS))
 
 body3d-sample: ## Rebuild the web dev sample body with a Cycles-baked occlusion map (BODY3D_PY, BODY3D_BPY set the interpreters)
-	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset chosen --height-cm 172 --texture-size 1024 --rings --out $(CURDIR)/web/dev-assets/sample.glb
 	$(BODY3D_BPY) api/segmentation/body3d/tools/bake_ao.py $(CURDIR)/web/dev-assets/sample.glb $(CURDIR)/web/dev-assets/.sample-ao.png --size 1024 --samples 48
-	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset amara --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
+	cd api/segmentation && $(BODY3D_PY) -m body3d export --preset chosen --height-cm 172 --texture-size 1024 --rings --ao $(CURDIR)/web/dev-assets/.sample-ao.png --out $(CURDIR)/web/dev-assets/sample.glb
 	rm -f web/dev-assets/.sample-ao.png
 
 body3d-review: ## Render the four review bodies with Blender Cycles (OUT=dir; BODY3D_PY, BODY3D_BPY set the interpreters)

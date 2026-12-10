@@ -15,14 +15,15 @@
 // Final call is the tint band with its title on two lines at desktop and no
 // box inside it. In the commercial edition the chapter is absent. Every rule
 // prints what it read and fails when it read nothing; it also prints the
-// chapter's height, which the open-source length budget adds to the
-// commercial one.
+// chapter's height. The chapter sits on the page container's margins (16 px on
+// phones, 32 from 744).
 import { expect, test } from "@playwright/test";
 import {
   EDITION,
   THEMES,
   VIEWS,
   band,
+  containerMargin,
   newView,
   openLanding,
 } from "./landing-guard-kit";
@@ -542,7 +543,11 @@ if (EDITION === "open-source") {
         });
         await noWebGL(page);
         await openLanding(page);
-        const result = await page.evaluate(measure, band(width));
+        // the chapter's content sits on the page container's margins (16 px, 32 from 744)
+        const result = await page.evaluate(measure, {
+          ...band(width),
+          margin: containerMargin(width),
+        });
         const empty = Object.entries(result.counts)
           .filter(([, n]) => n === 0)
           .map(([rule]) => `p11.${rule} read 0 items`);

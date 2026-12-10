@@ -18,8 +18,10 @@ type Location struct {
 }
 
 type Consent struct {
-	Document   string    `json:"document"`
-	Version    string    `json:"version"`
+	Document string `json:"document"`
+	Version  string `json:"version"`
+	// Granted is false for a withdrawal; only model_training is ever withdrawn.
+	Granted    bool      `json:"granted"`
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
@@ -62,7 +64,8 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 }
 
 // PrivacyPrefs are the Privacy switches of both clients. Model training and
-// share links are opt-in: off until the person turns them on.
+// share links are opt-in: off until the person turns them on. Model training
+// is read from the consent records (the latest decision wins), never stored here.
 type PrivacyPrefs struct {
 	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
@@ -85,6 +88,8 @@ type DesignerFlags struct {
 	KYCComplete bool `json:"kyc_complete"`
 	// PayoutsAvailable is false for an account the API never pays (the store review account).
 	PayoutsAvailable bool `json:"payouts_available"`
+	// PausedAt is set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it.
+	PausedAt *time.Time `json:"paused_at"`
 }
 
 // Sign-in methods an account is keyed on.
@@ -152,6 +157,9 @@ type ParentConsent struct {
 	// DeclinedBy is the address of the parent or guardian who declined; once
 	// set, a new link goes only to that address.
 	DeclinedBy *string `json:"declined_by"`
+	// AgreedVersions are the terms and privacy versions the parent's approval
+	// covers; null until a parent approves.
+	AgreedVersions map[string]string `json:"agreed_versions"`
 }
 
 // ── The vault ───────────────────────────────────────────────────────────
@@ -511,6 +519,14 @@ type Dispute struct {
 	Detail *string `json:"detail"`
 }
 
+// PausedDesigner is a designer whose posts take no new requests until staff clear the pause.
+type PausedDesigner struct {
+	Username    string    `json:"username"`
+	DisplayName string    `json:"display_name"`
+	PausedAt    time.Time `json:"paused_at"`
+	Strikes     int       `json:"strikes"`
+}
+
 type Order struct {
 	ID            string       `json:"id"`
 	OrderNumber   string       `json:"order_number"`
@@ -542,7 +558,10 @@ type Order struct {
 	Review   *Review `json:"review,omitempty"`
 	// AutoReleaseAt is when a shipped order confirms itself and the payment is released.
 	AutoReleaseAt *time.Time `json:"auto_release_at"`
-	CreatedAt     time.Time  `json:"created_at"`
+	// RefundOpen is true once a paid or in-progress order is 14 days past its due_at: the shopper may
+	// ask for a refund with one tap (a dispute of reason overdue).
+	RefundOpen bool      `json:"refund_open"`
+	CreatedAt  time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
@@ -575,8 +594,10 @@ type ThreadMessage struct {
 	Attachments []MessageAttachment `json:"attachments"`
 	ReplyToID   *string             `json:"reply_to_id"`
 	// ReplyTo is the quoted message of the same thread.
-	ReplyTo   *ReplyQuote `json:"reply_to,omitempty"`
-	CreatedAt time.Time   `json:"created_at"`
+	ReplyTo *ReplyQuote `json:"reply_to,omitempty"`
+	// Staff marks a message support wrote into a disputed order's thread; its author_id is "support".
+	Staff     bool      `json:"staff,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ── Notifications, earnings, moderation ─────────────────────────────────
@@ -663,11 +684,29 @@ type Report struct {
 }
 
 type InstanceRequest struct {
-	ID        string    `json:"id"`
-	Status    string    `json:"status"`
-	Notes     string    `json:"notes"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Notes  string `json:"notes"`
+	// InstanceURL is the provisioned instance's address, set when staff make the
+	// request active; StaffNote is what staff told the requester about the status.
+	InstanceURL string    `json:"instance_url"`
+	StaffNote   string    `json:"staff_note"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// StaffInstanceRequest is a request in the staff queue, with who asked.
+type StaffInstanceRequest struct {
+	InstanceRequest
+	Requester InstanceRequester `json:"requester"`
+}
+
+// InstanceRequester names the account behind a request, for staff only.
+type InstanceRequester struct {
+	AccountID   string `json:"account_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
 }
 
 // Shipment is an order's cross-border shipping view (R48): the quote the

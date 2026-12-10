@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     const key = [session.id, sex, look.hair, look.hair_colour, look.skin_tone];
     return jsonResponse({
       status: "ready",
-      model_url: "/landing/models/amara.glb",
+      model_url: "/landing/models/chosen.glb",
       key: key.join("-"),
       session_id: session.id,
       measured_at: session.created_at,

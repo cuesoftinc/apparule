@@ -47,7 +47,8 @@ export default async function SignInPage({
   const failureQuery = params.toString();
   // ?redirectTo= is where sign-in lands (the public deletion page sends its
   // visitors to the Delete Account pane); only a same-site path is followed.
-  const redirectTo = safeReturnPath(query.redirectTo);
+  // ?next= is the same, as an ended session sends it.
+  const redirectTo = safeReturnPath(query.redirectTo ?? query.next);
   const providers = await signInProviders();
   return (
     <AuthFrame>

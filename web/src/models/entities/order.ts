@@ -105,6 +105,8 @@ export interface ThreadMessage {
     preview: string;
     deleted: boolean;
   };
+  /** Support wrote it into a disputed order's thread; author_id is "support". */
+  staff?: boolean;
   created_at: string;
 }
 
@@ -252,7 +254,12 @@ export type DeclineReason =
   | "other";
 
 export type DisputeReason =
-  "not_received" | "not_as_described" | "size_wrong" | "other";
+  | "not_received"
+  | "not_as_described"
+  | "size_wrong"
+  | "other"
+  /** The shopper's one-tap refund 14 days past due_at (never picked from the form). */
+  | "overdue";
 
 export interface CommissionRequest {
   id: string;
@@ -288,6 +295,8 @@ export interface CommissionRequest {
   refund_cents?: number;
   /** When a shipped order confirms itself and the held payment releases. */
   auto_release_at?: string | null;
+  /** A paid or in-progress order 14 days past its due date: the shopper may ask for a refund. */
+  refund_open?: boolean;
   /** The shopper has reviewed the order; `review` is it, on the one-order read. */
   reviewed?: boolean;
   review?: Review | null;

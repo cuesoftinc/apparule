@@ -134,7 +134,7 @@ describe("try-on mock", () => {
   });
 
   it("serves a body glb whose cloth material is named garment", () => {
-    expect(MOCK_GLB).toBe("/dev-assets/amara-garment.glb");
+    expect(MOCK_GLB).toBe("/dev-assets/chosen-garment.glb");
     expect(tryOnLook("post-ankara-gown", SHOPPER).garment_3d?.glb_url).toBe(
       MOCK_GLB,
     );

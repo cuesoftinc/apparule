@@ -89,3 +89,37 @@ func (s *Services) PublicComments(ctx context.Context, source, postID string, pg
 	}
 	return page(list, pg), err
 }
+
+// PublicProfile is GET /profiles/{username} for a reader who is not signed in:
+// the profile of an account anyone may read, with no follow state.
+func (s *Services) PublicProfile(ctx context.Context, source, username string) (*model.PublicProfile, error) {
+	if err := s.takePublicRead(ctx, source); err != nil {
+		return nil, err
+	}
+	var out *model.PublicProfile
+	err := s.DB.AsAnonymous(ctx, func(tx pgx.Tx) error {
+		var err error
+		out, err = readProfile(ctx, tx, repository.AnonymousViewer, username)
+		return err
+	})
+	return out, err
+}
+
+// PublicProfilePosts is GET /profiles/{username}/posts for a reader who is not
+// signed in: the looks of a profile anyone may read, with none liked or saved.
+func (s *Services) PublicProfilePosts(ctx context.Context, source, username string, pg Paging) (any, error) {
+	if err := s.takePublicRead(ctx, source); err != nil {
+		return nil, err
+	}
+	var list []model.Post
+	err := s.DB.AsAnonymous(ctx, func(tx pgx.Tx) error {
+		var err error
+		list, err = profilePosts(ctx, tx, repository.AnonymousViewer, username, pg)
+		return err
+	})
+	for i := range list {
+		list[i].Liked, list[i].Saved = false, false
+	}
+	s.signPosts(ctx, list)
+	return page(list, pg), err
+}

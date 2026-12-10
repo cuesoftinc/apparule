@@ -36,7 +36,7 @@ export interface MarketingNavProps {
   starCount?: number | null;
   /** Analytics seam: `github_click` fires here (pages.md A1). */
   onGithubClick?: () => void;
-  /** Try Cloud handoff (→ /signin) — `try_cloud_click` fires here. */
+  /** Try Cloud handoff (sign in, then the Cloud page) — `try_cloud_click` fires here. */
   onTryCloud?: () => void;
   /**
    * Trailing slot before Sign in — the page mounts the theme toggle here

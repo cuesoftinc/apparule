@@ -61,7 +61,8 @@ Rules:
 | confirm delivery | ✓ | —   | auto-confirm T+14 |
 | open dispute | ✓ | ✓ | —   |
 | resolve dispute | —   | —   | support/admin only |
-| view snapshot values | ✓ (own) | ✓ (this order only) | —   |
+| read the order, snapshot and thread of a dispute; write into its thread | — | — | support/admin only; every read and write is kept in `staff_read_audit`, and the message reaches both parties marked as support's |
+| view snapshot values | ✓ (own) | ✓ (this order only) | disputed orders only, audited |
 
 The snapshot-visibility rule is the privacy core: a designer sees a
 customer's measurements **only inside an order that customer initiated**,

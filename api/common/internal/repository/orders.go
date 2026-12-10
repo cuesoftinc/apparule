@@ -30,6 +30,8 @@ type OrderRow struct {
 	PaymentUpdatedAt *time.Time
 	PaymentAbandoned bool
 	DesignerCountry  string
+	// DesignerKYC is the designer's kyc_state: none, pending, verified or lapsed.
+	DesignerKYC string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
 }
@@ -43,7 +45,7 @@ const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb
 	pay.id, pay.provider, pay.state, pay.currency, pay.amount_cents, pay.platform_fee_cents, pay.reference, pay.provider_ref,
 	d.recipient_code, r.fabric, r.colour, d.stripe_account_id, d.stripe_state, coalesce(da.profile_location->>'country', ''),
 	r.refund_cents, pay.refunded_cents, pay.chargeback, r.carrier_delivered_at, EXISTS (SELECT 1 FROM review rv WHERE rv.request_id = r.id),
-	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL`
+	coalesce(pay.shipping_cents, 0), coalesce(pay.insurance_cents, 0), pay.updated_at, pay.abandoned_at IS NOT NULL, d.kyc_state`
 
 const orderFrom = ` FROM request r
 	JOIN account ca ON ca.id = r.customer_account_id
@@ -71,7 +73,7 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 		&payID, &payProvider, &payState, &payCurrency, &payAmount, &payFee, &o.Reference, &o.ProviderRef,
 		&o.RecipientCode, &o.Fabric, &o.Colour, &o.StripeAccountID, &o.StripeState, &o.DesignerCountry,
 		&o.RefundCents, &payRefunded, &payChargeback, &o.CarrierDeliveredAt, &o.Reviewed,
-		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned)
+		&payShipping, &payInsurance, &o.PaymentUpdatedAt, &o.PaymentAbandoned, &o.DesignerKYC)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -292,8 +294,8 @@ type MessageRow struct {
 
 func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limit int) ([]MessageRow, error) {
 	rows, err := tx.Query(ctx, `SELECT t.id, t.request_id,
-			CASE WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
-			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text,
+			CASE WHEN t.author_is_staff THEN 'support' WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
+			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text, t.author_is_staff,
 			coalesce((SELECT array_agg(a.media_id::text ORDER BY a.position) FROM thread_message_attachment a WHERE a.message_id = t.id), '{}'),
 			coalesce((SELECT array_agg(am.object_key ORDER BY a.position) FROM thread_message_attachment a JOIN media am ON am.id = a.media_id
 				WHERE a.message_id = t.id), '{}')
@@ -304,7 +306,7 @@ func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limi
 	}
 	return collect(rows, func(r pgx.Row) (*MessageRow, error) {
 		var m MessageRow
-		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt, &m.ReplyToID, &m.AuthorAccountID, &m.AttachIDs, &m.AttachKeys)
+		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt, &m.ReplyToID, &m.AuthorAccountID, &m.Staff, &m.AttachIDs, &m.AttachKeys)
 	})
 }
 
@@ -354,6 +356,8 @@ type ThreadQuoted struct {
 	AuthorAccountID string
 	Body            string
 	Photos          int
+	// Staff marks support's message: AuthorAccountID is empty, never the staff member's account.
+	Staff bool
 }
 
 // QuotedThreadMessages reads the messages of one order's thread that replies
@@ -363,15 +367,15 @@ func QuotedThreadMessages(ctx context.Context, tx pgx.Tx, requestID string, ids 
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT t.id::text, t.author_account_id::text, t.body,
-			(SELECT count(*) FROM thread_message_attachment a WHERE a.message_id = t.id)
+	rows, err := tx.Query(ctx, `SELECT t.id::text, CASE WHEN t.author_is_staff THEN '' ELSE t.author_account_id::text END, t.body,
+			(SELECT count(*) FROM thread_message_attachment a WHERE a.message_id = t.id), t.author_is_staff
 		FROM thread_message t WHERE t.request_id = $1 AND t.id::text = ANY($2)`, requestID, ids)
 	if err != nil {
 		return nil, err
 	}
 	list, err := collect(rows, func(r pgx.Row) (*ThreadQuoted, error) {
 		var q ThreadQuoted
-		return &q, r.Scan(&q.ID, &q.AuthorAccountID, &q.Body, &q.Photos)
+		return &q, r.Scan(&q.ID, &q.AuthorAccountID, &q.Body, &q.Photos, &q.Staff)
 	})
 	for _, q := range list {
 		out[q.ID] = q
@@ -400,6 +404,13 @@ func DueOrders(ctx context.Context, tx pgx.Tx, status, clock string, age time.Du
 	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status = $1 AND `+notSeeded+` AND `+col+` < now() - make_interval(secs => $2)`, status, age.Seconds())
 }
 
+// OverdueOrders lists paid and in-progress orders whose due_at passed more than
+// age ago (order-lifecycle.md §1: the due_at, due_at+7 and due_at+14 clocks).
+func OverdueOrders(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r WHERE r.status IN ('paid', 'in_progress') AND r.due_at IS NOT NULL AND `+notSeeded+`
+		AND r.due_at < now() - make_interval(secs => $1) ORDER BY r.due_at`, age.Seconds())
+}
+
 // UnpaidDeliveries lists delivered orders whose payment is still held although
 // the delivery is older than wait: the payout failed or never came back. An
 // order is retried at most `tries` times, wait apart.
@@ -411,6 +422,35 @@ func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries 
 				AND e.created_at > now() - make_interval(secs => $1))
 			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $2
 		ORDER BY r.terminal_at LIMIT 50`, wait.Seconds(), tries)
+}
+
+// QueuePayout marks a delivered order's payment as waiting for the designer's
+// payout account to be verified again; the first mark stands.
+func QueuePayout(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET payout_queued_at = coalesce(payout_queued_at, now()) WHERE request_id = $1`, requestID)
+	return err
+}
+
+// UnqueuePayout clears the mark once the payout is sent again.
+func UnqueuePayout(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET payout_queued_at = NULL WHERE request_id = $1`, requestID)
+	return err
+}
+
+// QueuedPayouts lists a designer's delivered orders whose payout was queued
+// and is still held, under UnpaidDeliveries' limits (at most tries retries,
+// wait apart). An open card dispute keeps its hold, and an order with a money
+// outcome nobody has resolved waits for staff.
+func QueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string, wait time.Duration, tries int) ([]string, error) {
+	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
+		WHERE r.designer_id = $1 AND r.status = 'delivered' AND p.state = 'held' AND p.payout_queued_at IS NOT NULL
+			AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost' AND `+notSeeded+`
+			AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry'
+				AND e.created_at > now() - make_interval(secs => $2))
+			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $3
+			AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.resolved_at IS NULL
+				AND (o.kind = ANY($4) OR o.attention IS NOT NULL))
+		ORDER BY r.terminal_at`, designerID, wait.Seconds(), tries, MoneyNeedsAHuman)
 }
 
 // PruneWithdrawnSnapshots erases the measurement copy of every cancelled or
@@ -463,4 +503,78 @@ func RecordCarrierDelivery(ctx context.Context, tx pgx.Tx, id string, at time.Ti
 	_, err := tx.Exec(ctx, `UPDATE request SET carrier_delivered_at = $2
 		WHERE id = $1 AND status = 'shipped' AND (carrier_delivered_at IS NULL OR carrier_delivered_at > $2)`, id, at)
 	return err
+}
+
+// ── Designer strikes (flows/designer.md §3) ─────────────────────────────
+
+// StrikesBeforePause is how many uncleared strikes inside StrikeWindowDays pause a designer.
+const (
+	StrikesBeforePause = 3
+	StrikeWindowDays   = 90
+)
+
+// RecordDesignerStrike stores a strike for the order, once, and returns the
+// designer's uncleared strikes of the last 90 days.
+func RecordDesignerStrike(ctx context.Context, tx pgx.Tx, designerID, requestID string) (int, error) {
+	if _, err := tx.Exec(ctx, `INSERT INTO designer_strike (designer_id, request_id) VALUES ($1, $2) ON CONFLICT (request_id) DO NOTHING`,
+		designerID, requestID); err != nil {
+		return 0, err
+	}
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM designer_strike WHERE designer_id = $1 AND cleared_at IS NULL
+		AND created_at > now() - make_interval(days => $2)`, designerID, StrikeWindowDays).Scan(&n)
+	return n, err
+}
+
+// PauseDesigner opens a pause unless one is open; it reports whether it opened one.
+func PauseDesigner(ctx context.Context, tx pgx.Tx, designerID string) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO designer_pause (designer_id) VALUES ($1) ON CONFLICT DO NOTHING`, designerID)
+	return tag.RowsAffected() == 1, err
+}
+
+// DesignerPausedAt is when the open pause began, nil when the designer is not paused.
+func DesignerPausedAt(ctx context.Context, tx pgx.Tx, designerID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT (SELECT paused_at FROM designer_pause WHERE designer_id = $1 AND cleared_at IS NULL)`, designerID).Scan(&at)
+	return at, err
+}
+
+// DesignerPausedAtByAccount is DesignerPausedAt for the designer profile of an account.
+func DesignerPausedAtByAccount(ctx context.Context, tx pgx.Tx, accountID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT (SELECT p.paused_at FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = $1 AND d.kind = 'designer' AND p.cleared_at IS NULL)`, accountID).Scan(&at)
+	return at, err
+}
+
+// ClearDesignerStrikes lifts the open pause and clears the uncleared strikes of
+// the designer with this username; it reports false when the designer is not paused.
+func ClearDesignerStrikes(ctx context.Context, tx pgx.Tx, username, staffAccountID string) (bool, error) {
+	var designerID string
+	if err := tx.QueryRow(ctx, `SELECT d.id FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer'`, username).Scan(&designerID); err != nil {
+		return false, translate(err)
+	}
+	tag, err := tx.Exec(ctx, `UPDATE designer_pause SET cleared_at = now(), cleared_by = $2 WHERE designer_id = $1 AND cleared_at IS NULL`,
+		designerID, staffAccountID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE designer_strike SET cleared_at = now() WHERE designer_id = $1 AND cleared_at IS NULL`, designerID)
+	return true, err
+}
+
+// PausedDesigners lists the paused designers for staff, longest paused first.
+func PausedDesigners(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model.PausedDesigner, error) {
+	rows, err := tx.Query(ctx, `SELECT a.username, d.display_name, p.paused_at,
+			(SELECT count(*) FROM designer_strike s WHERE s.designer_id = d.id AND s.cleared_at IS NULL)
+		FROM designer_pause p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE p.cleared_at IS NULL ORDER BY p.paused_at, p.id OFFSET $1 LIMIT $2`, offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.PausedDesigner, error) {
+		var d model.PausedDesigner
+		return &d, r.Scan(&d.Username, &d.DisplayName, &d.PausedAt, &d.Strikes)
+	})
 }

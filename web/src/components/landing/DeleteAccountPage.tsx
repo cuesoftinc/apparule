@@ -70,7 +70,7 @@ export function DeleteAccountPage() {
             { id: KEPT_ANCHOR, mark: "neutral" as const, ...page.kept },
           ].map((group) => (
             <div key={group.id} className="flex min-w-0 flex-col gap-4">
-              <h2 id={group.id} className={ty("item")}>
+              <h2 id={group.id} className={ty("heading")}>
                 {group.title}
               </h2>
               <FactList

@@ -74,6 +74,7 @@ export function PostDialog({
                 setOptionsPost(null);
                 onOpenChange(false);
               }}
+              onDeleted={() => onOpenChange(false)}
             />
           )}
         </RadixDialog.Content>

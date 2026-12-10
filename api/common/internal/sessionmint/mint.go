@@ -132,7 +132,7 @@ func create(ctx context.Context, tx pgx.Tx, email string, a Account) (string, er
 		return "", err
 	}
 	for _, doc := range []string{"tos", "privacy"} {
-		if _, err := repository.RecordConsent(ctx, tx, id, doc, "1"); err != nil {
+		if _, err := repository.RecordConsent(ctx, tx, id, doc, "1", true); err != nil {
 			return "", err
 		}
 	}

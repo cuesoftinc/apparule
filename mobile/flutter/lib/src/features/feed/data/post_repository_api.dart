@@ -325,6 +325,10 @@ class PostRepositoryApi implements PostRepository {
     return _post(response.data!);
   }
 
+  @override
+  Future<void> deletePost(String id) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$id'));
+
   /// `POST /media/appeals`: asking again for the same photo answers 200.
   @override
   Future<void> askForReview(String appealToken) => mapApiErrors(

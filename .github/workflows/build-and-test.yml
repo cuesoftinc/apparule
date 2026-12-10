@@ -38,6 +38,11 @@ jobs:
       compose_journey: ${{ steps.scope.outputs.compose_journey }}
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
+      never_log: ${{ steps.scope.outputs.never_log }}
+      audit_go: ${{ steps.scope.outputs.audit_go }}
+      audit_python: ${{ steps.scope.outputs.audit_python }}
+      audit_node: ${{ steps.scope.outputs.audit_node }}
+      helm: ${{ steps.scope.outputs.helm }}
     steps:
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
@@ -53,7 +58,9 @@ jobs:
             common:
               - *workflow
               - 'api/common/**'
+              - 'scripts/*go-coverage.sh'
               - 'docs/api/openapi.yaml'
+              - 'scripts/check-api-contract.py'
               - 'docs/flows/**'
               - 'docs/deploy-runbook.md'
               - 'api/uploads/src/kafka/**'
@@ -126,6 +133,35 @@ jobs:
             terraform:
               - *workflow
               - 'deploy/terraform/**'
+            helm:
+              - *workflow
+              - 'deploy/helm/**'
+              - 'CHANGELOG.md'
+            # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
+            audit_go:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'api/common/**'
+            audit_python:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'api/*/requirements*.txt'
+            audit_node:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'web/package*.json'
+              - 'api/uploads/package*.json'
+              - 'api/realtime/package*.json'
+            # The gate reads every log call under api and web/src, so a change to either reruns it.
+            never_log:
+              - *workflow
+              - 'scripts/check-never-log.py'
+              - 'scripts/never-log*.txt'
+              - 'api/**'
+              - 'web/src/**'
 
       # A push to main and a manual run leave the filter out and run every job.
       # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
@@ -143,7 +179,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e compose_journey mobile terraform; do
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
             if [ "$all" = true ]; then
               value=true
             else
@@ -151,6 +187,90 @@ jobs:
             fi
             echo "$name=$value" >> "$GITHUB_OUTPUT"
           done
+
+  # The images a pull request builds, read from the release workflow's own service table so the two never differ: a service
+  # whose Dockerfile or inputs the pull request changes, plus common when only this workflow changes.
+  image-plan:
+    name: images · which a pull request builds
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+    steps:
+      - name: Checkout the service table
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/workflows/release.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Plan the image builds
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          services=$(yq '.env.SERVICES' .github/workflows/release.yml | jq -c .)
+          [ "$(jq length <<<"$services")" -gt 0 ] || { echo "::error::no service in release.yml's SERVICES"; exit 1; }
+          if ! [[ "$CHANGED_FILES" =~ ^[0-9]+$ ]] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "::notice::Changed-file count is '$CHANGED_FILES'; building every image"
+            echo "images=$services" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          plan='[]'
+          while read -r svc; do
+            name=$(jq -r .service <<<"$svc")
+            mapfile -t inputs < <(jq -r '.paths[], .file' <<<"$svc")
+            [ "$name" = web ] || inputs+=(.dockerignore)
+            hit=false
+            for input in "${inputs[@]}"; do
+              if grep -Eq "^${input//./\\.}(/|$)" <<<"$files"; then hit=true; fi
+            done
+            if [ "$name" = common ] && grep -qx '.github/workflows/build-and-test.yml' <<<"$files"; then hit=true; fi
+            if [ "$hit" = true ]; then
+              echo "$name: inputs changed; building"
+              plan=$(jq -c --argjson s "$svc" '. + [$s]' <<<"$plan")
+            fi
+          done < <(jq -c '.[]' <<<"$services")
+          echo "images=$plan" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: images · build ${{ matrix.service }} (not pushed)
+    needs: image-plan
+    if: needs.image-plan.outputs.images != '[]' && needs.image-plan.outputs.images != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.image-plan.outputs.images) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # The cache is the release workflow's own per-service scope, so a build here starts from what main last built.
+      - name: Build ${{ matrix.service }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          build-args: ${{ matrix.build_args }}
+          secrets: |
+            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
@@ -184,6 +304,12 @@ jobs:
       - name: Check the production release trigger
         run: make check-production-release
 
+      - name: Test the release image version tags
+        run: make test-release-image-tags
+
+      - name: Test the smoke journey and the rollback
+        run: make test-smoke-rollback-scripts
+
       - name: Test production release scripts
         run: make test-production-release-scripts
 
@@ -200,6 +326,95 @@ jobs:
 
       - name: Run the credential scripts against stub curl, gcloud and psql
         run: make test-credential-scripts
+
+  never-log:
+    name: logs · no never-log field in a log call
+    needs: changes
+    if: needs.changes.outputs.never_log == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check no Go, Python or TypeScript log call passes a never-log field
+        run: make check-never-log
+
+      - name: Plant a never-log line in each language and require the check to fail
+        run: make test-never-log-check
+
+  audit-go:
+    name: audit · govulncheck (api/common)
+    needs: changes
+    if: needs.changes.outputs.audit_go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOPRIVATE: github.com/cuesoftinc/*
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
+      GIT_CONFIG_VALUE_0: https://github.com/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api/common/go.mod
+          cache-dependency-path: api/common/go.sum
+
+      - name: Install govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Fail on a known vulnerability the code reaches
+        run: python3 scripts/check-dependency-audit.py go api/common
+
+  audit-python:
+    name: audit · pip-audit (api services)
+    needs: changes
+    if: needs.changes.outputs.audit_python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Fail on a known vulnerability in a requirements file
+        run: python3 scripts/check-dependency-audit.py pip api/commerce/requirements.txt api/moderation/requirements.txt api/segmentation/requirements.txt api/media/requirements.txt api/tryon/requirements-worker.txt
+
+  audit-node:
+    name: audit · npm audit (web, uploads, realtime)
+    needs: changes
+    if: needs.changes.outputs.audit_node == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Test the audit parsers
+        run: make test-dependency-audit
+
+      - name: Fail on a high or critical advisory in production dependencies
+        run: python3 scripts/check-dependency-audit.py npm web api/uploads api/realtime
 
   common:
     name: api/common · vet + test + build
@@ -233,6 +448,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Test the API contract check
+        working-directory: .
+        run: make test-check-api-contract
+
+      - name: Check router.go and openapi.yaml agree
+        working-directory: .
+        run: make check-api-contract
+
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
@@ -248,10 +471,15 @@ jobs:
       - name: Check observability
         run: go tool observability-check
 
-      - name: Tests (unit + Postgres integration)
-        run: go test ./...
+      - name: Tests (unit + Postgres integration), with statement coverage
+        run: go test -coverprofile=coverage.out ./...
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+
+      - name: Coverage floor (api/common/coverage-floor.txt)
+        run: |
+          ../../scripts/check-go-coverage.sh coverage.out coverage-floor.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          make -C ../.. test-go-coverage-check
 
       - name: Build
         run: go build ./...
@@ -286,8 +514,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Tests (validate against api/common/contract)
-        run: npm test
+      - name: Tests (validate against api/common/contract), with coverage and its floor
+        run: npm run test:coverage
 
       - name: Build
         run: npm run build
@@ -397,7 +625,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest pytest-asyncio ruff
+        run: pip install -r requirements.txt pytest pytest-asyncio pytest-cov ruff
 
       - name: Lint
         run: ruff check .
@@ -405,8 +633,8 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
-      - name: Tests (validate against api/common/contract)
-        run: pytest
+      - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
+        run: pytest --cov
 
   body3d:
     name: api/segmentation/body3d · real-Anny export tests
@@ -497,7 +725,7 @@ jobs:
           cache-dependency-path: api/commerce/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest pytest-asyncio ruff
+        run: pip install -r requirements.txt pytest pytest-asyncio pytest-cov ruff
 
       - name: Lint
         run: ruff check .
@@ -505,8 +733,8 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
-      - name: Tests (validate against api/common/contract)
-        run: pytest
+      - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
+        run: pytest --cov
 
   media:
     name: api/media · lint + test
@@ -572,8 +800,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit & integration tests
-        run: npm test
+      - name: Unit & integration tests, with coverage and its floor
+        run: npm run test:coverage
 
   web-e2e:
     name: web · Playwright (TEST_MODE)
@@ -625,6 +853,45 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+
+      # Lighthouse mobile on the home page of the build above (TEST_MODE): the median of three runs must score 90 or more for performance
+      # and for accessibility (web/lighthouserc.json); the scores go to the run summary and the reports to the lighthouse-reports artifact.
+      - name: Serve the TEST_MODE build for Lighthouse
+        run: |
+          npm run start -- -p 3100 --hostname 127.0.0.1 > "${RUNNER_TEMP}/lighthouse-server.log" 2>&1 &
+          echo "LIGHTHOUSE_SERVER_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          cat "${RUNNER_TEMP}/lighthouse-server.log"
+          echo "::error::the TEST_MODE build did not answer on port 3100"
+          exit 1
+
+      - name: Lighthouse mobile (performance and accessibility of 90 or more)
+        id: lighthouse
+        uses: treosh/lighthouse-ci-action@v13
+        with:
+          configPath: web/lighthouserc.json
+          uploadArtifacts: true
+          artifactName: lighthouse-reports
+
+      - name: Record the Lighthouse scores
+        if: ${{ !cancelled() && steps.lighthouse.outputs.manifest != '' }}
+        env:
+          MANIFEST: ${{ steps.lighthouse.outputs.manifest }}
+        run: |
+          {
+            echo "### Lighthouse mobile, home page (TEST_MODE)"
+            echo
+            echo "| Category | Score (median run) | Floor |"
+            echo "| --- | --- | --- |"
+            jq -r '.[] | select(.isRepresentativeRun) | .summary | "| Performance | \(.performance * 100 | round) | 90 |\n| Accessibility | \(.accessibility * 100 | round) | 90 |\n| Best practices | \(.["best-practices"] * 100 | round) | |\n| SEO | \(.seo * 100 | round) | |"' <<<"$MANIFEST"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the Lighthouse server
+        if: always()
+        run: kill "${LIGHTHOUSE_SERVER_PID:-0}" 2>/dev/null || true
 
   compose-journey:
     name: web · compose journey against the stack
@@ -684,7 +951,8 @@ jobs:
       - name: Mint the customer and designer sessions
         run: |
           set -euo pipefail
-          export JWT_SECRET="$(grep '^JWT_SECRET=' .env | tail -1 | cut -d= -f2-)"
+          JWT_SECRET="$(grep '^JWT_SECRET=' .env | tail -1 | cut -d= -f2-)"
+          export JWT_SECRET
           echo "CUSTOMER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token)" >> "$GITHUB_ENV"
           echo "DESIGNER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token)" >> "$GITHUB_ENV"
 
@@ -757,7 +1025,7 @@ jobs:
           npx playwright install --with-deps chromium || npx playwright install chromium
 
       - name: Landing guards G2 to G5 (open-source edition)
-        run: npx playwright test --project=chromium --workers=1 e2e/landing-calm.spec.ts e2e/landing-geometry.spec.ts e2e/landing-fallback.spec.ts e2e/landing-length.spec.ts
+        run: npx playwright test --project=chromium --workers=1 e2e/landing-screen.spec.ts e2e/landing-geometry.spec.ts e2e/landing-fallback.spec.ts e2e/landing-length.spec.ts
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
           NEXT_PUBLIC_EDITION: open-source
@@ -933,10 +1201,23 @@ jobs:
       - name: Validate
         run: terraform validate
 
+  helm:
+    name: deploy/helm · lint + template (values, local, video sandbox)
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Lint and render the chart with values.yaml, values-local.yaml and the sandbox overlay, and prove its guards
+        run: make check-helm
+
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, release-identity, credential-scripts, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

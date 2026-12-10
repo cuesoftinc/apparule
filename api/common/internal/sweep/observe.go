@@ -21,7 +21,7 @@ var moneyAttentions = []string{"refund_needed", "not_applied"}
 // A read that fails is logged and skipped; it never fails the sweep.
 func (s *Sweeper) Observe(ctx context.Context) {
 	var oldest time.Duration
-	var money []repository.UnresolvedMoney
+	var money []repository.MoneyGauge
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
 		if oldest, err = repository.OutboxOldestUnpublished(ctx, tx); err != nil {
 			return err
@@ -36,9 +36,9 @@ func (s *Sweeper) Observe(ctx context.Context) {
 	emitGauges(oldest, money)
 }
 
-func emitGauges(oldest time.Duration, money []repository.UnresolvedMoney) {
+func emitGauges(oldest time.Duration, money []repository.MoneyGauge) {
 	metrics.Gauge(metrics.OutboxUnpublishedAge, oldest.Seconds())
-	open := map[string]repository.UnresolvedMoney{}
+	open := map[string]repository.MoneyGauge{}
 	for _, m := range money {
 		open[m.Attention] = m
 	}

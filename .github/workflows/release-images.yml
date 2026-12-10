@@ -1,0 +1,90 @@
+# Release images: on a published release of a tag vX.Y.Z on a commit of main, tags the images staging ran (release.yml) with X.Y.Z on Docker Hub.
+# It builds nothing and deploys nothing: each version tag points at the digest the staging run read back from Cloud Run
+# (the web image at the tested commit's sha tag), so a version names exactly the images that were tested and promoted.
+# The Helm chart's version and appVersion in deploy/helm/Chart.yaml are bumped in the release commit with the CHANGELOG section
+# (deploy/helm/check.sh fails a chart older than the newest CHANGELOG release).
+name: release-images
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: images · tag with the version
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # Main's scripts decide, never the tag's; the release commit is read as git objects only.
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the release is a vX.Y.Z tag on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
+
+      - name: Find the digests staging ran
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/production-release-images.sh "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # The web image is not on Cloud Run, so staging recorded no digest for it: it is the tested commit's sha tag, and only when
+      # the web app of the release is the web app that commit built.
+      - name: Find the web image staging built
+        id: web
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+          TESTED: ${{ steps.tested.outputs.tested }}
+        run: |
+          set -euo pipefail
+          git diff --quiet "$TESTED" "$RELEASE_COMMIT" -- web docs/api/openapi.yaml ||
+            { echo "::error::web changed after the staging release of ${TESTED::12}; let that change reach staging, then cut the release"; exit 1; }
+          digest=$(docker buildx imagetools inspect "docker.io/cuesoft/apparule-web:${TESTED::12}" --format '{{json .Manifest}}' | jq -r '.digest // empty')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::cuesoft/apparule-web:${TESTED::12} does not resolve"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Tag the images with the version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          COMMON_DIGEST: ${{ steps.tested.outputs.common }}
+          MODERATION_DIGEST: ${{ steps.tested.outputs.moderation }}
+          UPLOADS_DIGEST: ${{ steps.tested.outputs.uploads }}
+          SEGMENTATION_DIGEST: ${{ steps.tested.outputs.segmentation }}
+          COMMERCE_DIGEST: ${{ steps.tested.outputs.commerce }}
+          MEDIA_DIGEST: ${{ steps.tested.outputs.media }}
+          REALTIME_DIGEST: ${{ steps.tested.outputs.realtime }}
+          TRYON_DIGEST: ${{ steps.tested.outputs.tryon }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+        run: |
+          pairs=("common=$COMMON_DIGEST" "moderation=$MODERATION_DIGEST" "uploads=$UPLOADS_DIGEST" "segmentation=$SEGMENTATION_DIGEST" "commerce=$COMMERCE_DIGEST" "web=$WEB_DIGEST")
+          [ -z "$MEDIA_DIGEST" ] || pairs+=("media=$MEDIA_DIGEST")
+          [ -z "$REALTIME_DIGEST" ] || pairs+=("realtime=$REALTIME_DIGEST")
+          [ -z "$TRYON_DIGEST" ] || pairs+=("tryon=$TRYON_DIGEST")
+          .github/scripts/tag-release-images.sh "$RELEASE_TAG" "${pairs[@]}"

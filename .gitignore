@@ -72,3 +72,5 @@ tmp/
 # ── Local seed photographs (make seed-images) ──
 /dev/seed/images/
 /dev/seed/reels/
+.coverage
+coverage.out
