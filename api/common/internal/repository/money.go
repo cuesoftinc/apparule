@@ -307,6 +307,12 @@ func RecordOutcome(ctx context.Context, tx pgx.Tx, outcomeID, kind string, reque
 	return tag.RowsAffected() > 0, err
 }
 
+// CloseOutcome closes a stored outcome that needs nobody, the queue deals with it.
+func CloseOutcome(ctx context.Context, tx pgx.Tx, outcomeID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now() WHERE outcome_id = $1 AND resolved_at IS NULL`, outcomeID)
+	return err
+}
+
 // FlagOutcome marks a stored outcome for a human (refund_needed).
 func FlagOutcome(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason string) error {
 	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET attention = $2, reason = coalesce(reason, $3) WHERE outcome_id = $1`,

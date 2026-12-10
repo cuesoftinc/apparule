@@ -118,8 +118,14 @@ func (s *Services) RetryPayout(ctx context.Context, tx pgx.Tx, id string) error 
 	if err != nil {
 		return err
 	}
-	if o.Status != "delivered" || o.Payment == nil || o.Payment.State != "held" || payoutQueued(o) {
+	if o.Status != "delivered" || o.Payment == nil || o.Payment.State != "held" {
 		return nil
+	}
+	if payoutQueued(o) {
+		return repository.QueuePayout(ctx, tx, id)
+	}
+	if err := repository.UnqueuePayout(ctx, tx, id); err != nil {
+		return err
 	}
 	eventID, at, err := repository.AddOrderEvent(ctx, tx, id, "payout_retry", "system")
 	if err != nil {

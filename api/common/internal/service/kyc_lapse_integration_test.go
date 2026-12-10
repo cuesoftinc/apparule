@@ -103,15 +103,7 @@ func TestARejectedPayoutAccountLapsesKYCAndTheQueuedPayoutGoesAfterVerifyingAgai
 	}
 
 	// Verifying again sends every queued payout at once.
-	attempt := uuid.NewString()
-	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'pending', recipient_code = NULL, payout_attempt_id = $2 WHERE id = $1`, *r.designer.DesignerID, attempt)
-		return err
-	})
-	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "recipient_verified",
-		"designer_id": *r.designer.DesignerID, "attempt_id": attempt,
-		"recipient": map[string]string{"recipient_code": "RCP_new", "account_name": "ADA DESIGNS", "bank_name": "GTBank", "last4": "6789"}},
-		r.e.s.OnPaymentOutcome)
+	r.verifyAgain(t, "RCP_new")
 	if got := r.kycState(t); got != "verified" {
 		t.Fatalf("verified again: %s", got)
 	}
@@ -139,5 +131,114 @@ func TestAPayoutRefusedForAnythingButTheAccountLeavesKYCAlone(t *testing.T) {
 	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "provider_refused"})
 	if got := r.kycState(t); got != "verified" {
 		t.Fatalf("only a rejected account lapses: %s", got)
+	}
+}
+
+// verifyAgain is a designer submitting a new payout account that commerce verifies.
+func (r heldRig) verifyAgain(t *testing.T, code string) {
+	t.Helper()
+	attempt := uuid.NewString()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'pending', recipient_code = NULL, payout_attempt_id = $2 WHERE id = $1`, *r.designer.DesignerID, attempt)
+		return err
+	})
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "recipient_verified",
+		"designer_id": *r.designer.DesignerID, "attempt_id": attempt,
+		"recipient": map[string]string{"recipient_code": code, "account_name": "ADA DESIGNS", "bank_name": "GTBank", "last4": "6789"}},
+		r.e.s.OnPaymentOutcome)
+}
+
+// lapsedWithQueue is a delivered order of a designer whose account the provider rejected: the payout is queued.
+func lapsedWithQueue(t *testing.T, tag string) heldRig {
+	t.Helper()
+	r := heldOrder(t, tag, "shipped")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'verified', recipient_code = 'RCP_old' WHERE id = $1`, *r.designer.DesignerID)
+		return err
+	})
+	if _, err := r.e.s.ConfirmDelivery(context.Background(), r.customer, r.id); err != nil {
+		t.Fatal(err)
+	}
+	r.transitions(t)
+	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "account_invalid"})
+	if got := r.kycState(t); got != "lapsed" {
+		t.Fatalf("lapsed: %s", got)
+	}
+	return r
+}
+
+func (r heldRig) queuedAt(t *testing.T, id string) (queued bool) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT payout_queued_at IS NOT NULL FROM payment WHERE request_id = $1`, id).Scan(&queued)
+	})
+	return queued
+}
+
+func TestVerifyingAgainReleasesOnlyThePayoutsThatWereQueued(t *testing.T) {
+	r := lapsedWithQueue(t, "lapse3")
+	if !r.queuedAt(t, r.id) {
+		t.Fatal("the rejected payout is queued")
+	}
+	// A delivery whose payout went out before the lapse and has not come back is not queued.
+	inFlight := insertPaymentOrder(t, r.e, r.customer, r.designer, "apr_lapse3b", "held", "delivered")
+	if r.queuedAt(t, inFlight) {
+		t.Fatal("a payment nobody queued carries no mark")
+	}
+	r.verifyAgain(t, "RCP_new")
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["request_id"] != r.id {
+		t.Fatalf("only the queued payout is sent: %+v", sent)
+	}
+	if r.queuedAt(t, r.id) {
+		t.Fatal("a sent payout leaves the queue")
+	}
+	// Nothing queued, nothing sent, however often the account is verified.
+	r.verifyAgain(t, "RCP_newer")
+	if sent := r.transitions(t); len(sent) != 0 {
+		t.Fatalf("verifying again sends nothing twice: %+v", sent)
+	}
+}
+
+func TestQueuedPayoutsKeepTheRetryCapAndSpacing(t *testing.T) {
+	r := lapsedWithQueue(t, "lapse4")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		for i := 0; i < service.PayoutRetries; i++ {
+			if _, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor, created_at) VALUES ($1, 'payout_retry', 'system', now() - interval '3 days')`, r.id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	r.verifyAgain(t, "RCP_new")
+	if sent := r.transitions(t); len(sent) != 0 {
+		t.Fatalf("an order past the retry cap is not sent again: %+v", sent)
+	}
+
+	spaced := lapsedWithQueue(t, "lapse5")
+	spaced.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor) VALUES ($1, 'payout_retry', 'system')`, spaced.id)
+		return err
+	})
+	spaced.verifyAgain(t, "RCP_new")
+	if sent := spaced.transitions(t); len(sent) != 0 {
+		t.Fatalf("a retry just made is not repeated at once: %+v", sent)
+	}
+}
+
+func TestQueuedPayoutsWithAMoneyOutcomeForAHumanAreSkipped(t *testing.T) {
+	r := lapsedWithQueue(t, "lapse6")
+	r.outcome(t, map[string]any{"kind": "mismatch", "reason": "missing_in_ledger"})
+	r.verifyAgain(t, "RCP_new")
+	if sent := r.transitions(t); len(sent) != 0 {
+		t.Fatalf("an order staff have yet to look at is not sent: %+v", sent)
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now() WHERE request_id = $1`, r.id)
+		return err
+	})
+	r.verifyAgain(t, "RCP_newer")
+	if sent := r.transitions(t); len(sent) != 1 {
+		t.Fatalf("once staff resolve it the payout goes: %+v", sent)
 	}
 }

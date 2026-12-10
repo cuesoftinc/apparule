@@ -401,7 +401,8 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		return nil
 	}
 	if to == "delivered" && payoutQueued(o) {
-		return nil // the payout waits for the designer's payout account to be verified again
+		// The payout waits for the designer's payout account to be verified again.
+		return repository.QueuePayout(ctx, tx, o.ID)
 	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
@@ -1285,7 +1286,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 					return err
 				}
 				if deref(m.Reason) == reasonAccountInvalid {
-					return s.lapsePayoutAccount(ctx, tx, o)
+					return s.lapsePayoutAccount(ctx, tx, o, m.OutcomeID)
 				}
 			}
 			return nil
@@ -1455,9 +1456,19 @@ func payoutQueued(o *repository.OrderRow) bool {
 // lapsePayoutAccount marks the designer's verified payout account lapsed after
 // the provider rejected it, and tells them; their posts stop taking requests
 // and delivered orders wait until the account is verified again.
-func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *repository.OrderRow) error {
+func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcomeID string) error {
 	lapsed, err := repository.LapseKYC(ctx, tx, o.Designer.ID, reasonAccountInvalid)
-	if err != nil || !lapsed {
+	if err != nil {
+		return err
+	}
+	if !lapsed && !payoutQueued(o) {
+		return nil // the account was not verified: a human reads the failure
+	}
+	// The payout waits in the queue, which sends it once the account is verified.
+	if err := repository.QueuePayout(ctx, tx, o.ID); err != nil {
+		return err
+	}
+	if err := repository.CloseOutcome(ctx, tx, outcomeID); err != nil || !lapsed {
 		return err
 	}
 	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
@@ -1467,7 +1478,7 @@ func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *reposit
 // releaseQueuedPayouts sends the payouts that waited for the designer's
 // account to be verified again.
 func (s *Services) releaseQueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) error {
-	queued, err := repository.QueuedPayouts(ctx, tx, designerID)
+	queued, err := repository.QueuedPayouts(ctx, tx, designerID, PayoutRetryAfter, PayoutRetries)
 	if err != nil {
 		return err
 	}

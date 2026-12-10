@@ -415,14 +415,33 @@ func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries 
 		ORDER BY r.terminal_at LIMIT 50`, wait.Seconds(), tries)
 }
 
-// QueuedPayouts lists a designer's delivered orders whose payment is still
-// held, the payouts that wait for the designer's payout account to be
-// verified; an open card dispute keeps its hold.
-func QueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) ([]string, error) {
+// QueuePayout marks a delivered order's payment as waiting for the designer's
+// payout account to be verified again; the first mark stands.
+func QueuePayout(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET payout_queued_at = coalesce(payout_queued_at, now()) WHERE request_id = $1`, requestID)
+	return err
+}
+
+// UnqueuePayout clears the mark once the payout is sent again.
+func UnqueuePayout(ctx context.Context, tx pgx.Tx, requestID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET payout_queued_at = NULL WHERE request_id = $1`, requestID)
+	return err
+}
+
+// QueuedPayouts lists a designer's delivered orders whose payout was queued
+// and is still held, under UnpaidDeliveries' limits (at most tries retries,
+// wait apart). An open card dispute keeps its hold, and an order with a money
+// outcome nobody has resolved waits for staff.
+func QueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string, wait time.Duration, tries int) ([]string, error) {
 	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
-		WHERE r.designer_id = $1 AND r.status = 'delivered' AND p.state = 'held'
+		WHERE r.designer_id = $1 AND r.status = 'delivered' AND p.state = 'held' AND p.payout_queued_at IS NOT NULL
 			AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost' AND `+notSeeded+`
-		ORDER BY r.terminal_at`, designerID)
+			AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry'
+				AND e.created_at > now() - make_interval(secs => $2))
+			AND (SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $3
+			AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.resolved_at IS NULL
+				AND (o.kind = ANY($4) OR o.attention IS NOT NULL))
+		ORDER BY r.terminal_at`, designerID, wait.Seconds(), tries, MoneyNeedsAHuman)
 }
 
 // PruneWithdrawnSnapshots erases the measurement copy of every cancelled or
