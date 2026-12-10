@@ -110,7 +110,7 @@ def test_proxy_fit_applies_weights_and_scaled_offsets(tmp_path: Path) -> None:
 
 
 def test_presets_are_valid_and_distinct() -> None:
-    assert set(PRESETS) == {"amara", "chidi", "mei", "tom"}
+    assert set(PRESETS) == {"amara", "chidi", "mei", "tom", "chosen"}
     for preset in PRESETS.values():
         preset.validate()
     tones = {p.skin_tone for p in PRESETS.values()}

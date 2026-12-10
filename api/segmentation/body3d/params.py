@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from .skin_model import MELANIN, tone_srgb
@@ -309,3 +309,6 @@ PRESETS: dict[str, BodyParams] = {
         freckles=0.5,
     ),
 }
+
+# The one chosen model of the product (ruling R108): the amara body in a black head wrap, the figure every sample, demo and landing scene shows.
+PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="head_wrap", hair_colour="black")
