@@ -10,6 +10,8 @@
 // changes since the foundation: the tab bar pill (358 px, centred), the one
 // picture grid's square tiles (C86), the apparule.com profile address, the
 // Blocked Accounts section and the deletion page's kept-data rows.
+// Rewritten 10 Dec 2026 for the ruled phone chrome (R15, R16): the tab bar
+// Home, Discover, Measure, Reels, You, and the header's heart and messages.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";

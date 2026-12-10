@@ -96,7 +96,7 @@ test.describe("loading mirrors the loaded page", () => {
     const next = await box(page, 'h2:has-text("What Happens Next")');
     const action = await box(page, 'button:has-text("Back to Profile")');
 
-    await hang(page, "**/api/mock/v1/posts/*/review");
+    await hang(page, "**/api/mock/v1/me/under-review/*");
     await page.reload();
     const wide = await box(page, '[data-testid="review-skeleton-wide"]');
     const loadingAction = await box(page, 'button:has-text("Back to Profile")');

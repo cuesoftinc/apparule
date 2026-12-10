@@ -248,7 +248,7 @@ const PAGES: PageSpec[] = [
   },
   {
     route: "/dashboard/review/post-review-1",
-    api: "**/api/mock/v1/posts/*/review",
+    api: "**/api/mock/v1/me/under-review/*",
     states: ["default", "error"],
     drillIn: true,
   },

@@ -383,7 +383,7 @@ test.describe("under review", () => {
     page,
   }) => {
     await signIn(page);
-    const REVIEW = "**/api/mock/v1/posts/*/review";
+    const REVIEW = "**/api/mock/v1/me/under-review/*";
     await page.route(REVIEW, () => {});
     await page.goto("/dashboard/review/post-review-1");
     await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
