@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/session_ended.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';
@@ -159,6 +160,25 @@ void main() {
 
       expect(find.byType(PostDetailScreen), findsOneWidget);
       expect(find.byType(AgeConsentScreen), findsNothing);
+    });
+
+    testWidgets('a session the API ended signs a signed-in user out to C1', (
+      tester,
+    ) async {
+      await pumpBootedApp(
+        tester,
+        reducedMotion: true,
+        authRepository: _signedIn(),
+      );
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      ).read(sessionEndedProvider.notifier).ended();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
     });
 
     testWidgets('a plain sign-in with no link lands on the feed', (
