@@ -5262,5 +5262,97 @@
   "capabilityOffTryOnRenderTitle": "Try-on previews aren’t available yet",
   "capabilityOffTryOnRenderBody": "The fit read on your measurements works as usual.",
   "capabilityOffBodyViewsTitle": "3D body views aren’t available yet",
-  "capabilityOffBodyViewsBody": "Your measurements work as usual."
+  "capabilityOffBodyViewsBody": "Your measurements work as usual.",
+  "payBoxQuoteHeadline": "Quote · {price}",
+  "@payBoxQuoteHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuotedFeeBody": "Includes 10% platform fee · {fee}",
+  "@payBoxQuotedFeeBody": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxPay": "Pay {price}",
+  "@payBoxPay": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuoteSentHeadline": "Quote sent · {price}",
+  "@payBoxQuoteSentHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxQuoteSentBody": "You receive {net} after the 10% platform fee",
+  "@payBoxQuoteSentBody": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEditQuote": "Edit quote",
+  "payBoxConfirmingBody": "Confirming payment with your bank…",
+  "payBoxPaying": "Paying",
+  "payBoxInProgressHeadline": "Payment in progress",
+  "payBoxInProgressBody": "The customer is completing payment",
+  "payBoxEscrowHeadlineCustomer": "Your payment is held until you receive your order",
+  "payBoxEscrowHeadlineDesigner": "{net} is pending until delivery",
+  "@payBoxEscrowHeadlineDesigner": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEscrowBodyCustomer": "{price} is with Apparule. It goes to the designer when you confirm delivery, or 14 days after shipping",
+  "@payBoxEscrowBodyCustomer": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxEscrowBodyDesigner": "It releases to you when the customer confirms delivery, or 14 days after shipping",
+  "payBoxReleasedHeadline": "Payment released",
+  "payBoxReleasedBody": "You confirmed delivery — order complete",
+  "payBoxReleasedDesignerHeadline": "{net} released to you",
+  "@payBoxReleasedDesignerHeadline": {
+    "placeholders": {
+      "net": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxReleasedDesignerBody": "Payout arrives within 2 business days",
+  "payBoxViewPayout": "View payout",
+  "payBoxRefundedHeadline": "{price} refunded",
+  "@payBoxRefundedHeadline": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "payBoxRefundedBody": "Refund to your original payment method in 5–7 days",
+  "payBoxRefundedDesignerHeadline": "Order refunded",
+  "payBoxRefundedDesignerBody": "Escrow returned to the customer",
+  "payBoxFrozenHeadline": "Funds frozen",
+  "payBoxFrozenBodyCustomer": "Your payment stays held while support reviews the dispute",
+  "payBoxFrozenBodyDesigner": "The payment stays frozen while support reviews the dispute",
+  "payBoxViewDispute": "View dispute",
+  "payBoxRespondDispute": "Respond to dispute",
+  "payBoxExplainer": "Your money stays with Apparule — not the designer — until you confirm delivery. If anything goes wrong, you can open a dispute and get refunded."
 }
