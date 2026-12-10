@@ -23,6 +23,15 @@ abstract class OrderRepository {
   /// thread (web store parity — gives MI-17 a real payoff over fakes).
   Future<ThreadMessage> sendMessage(String orderId, String body);
 
+  /// Sends one photo (a device or bundled path) with an optional caption.
+  /// The photo goes up through the order's attachment ticket and is named in
+  /// the message by its media id.
+  Future<ThreadMessage> sendPhoto(
+    String orderId,
+    String path, {
+    String body = '',
+  });
+
   /// C5 submit: freezes the measurement snapshot the caller picked
   /// (order-lifecycle.md §1 — later vault changes never mutate an order).
   /// The post/designer summary arrives as plain values because
@@ -30,7 +39,9 @@ abstract class OrderRepository {
   /// §3) — the C5 ViewModel bridges the post domain into this call.
   /// [sessionId] is the vault session the API freezes the snapshot from.
   /// [fabricId] and [colourId] are the choice made in Try On, the designer's
-  /// ids or the app's preset ids.
+  /// ids or the app's preset ids. [idempotencyKey] is the one key of the
+  /// request in progress, so a send that is repeated after a lost answer
+  /// (or a killed app) opens one order.
   Future<Order> submitRequest({
     required OrderPostSummary post,
     required OrderParty designer,
@@ -44,6 +55,7 @@ abstract class OrderRepository {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   });
 
   /// Pre-fills C5 step 2 from the most recent order (data-model.md §6.3 —

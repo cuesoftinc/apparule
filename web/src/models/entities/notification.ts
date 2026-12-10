@@ -18,7 +18,9 @@ export type NotificationKind =
   | "measurement_share_request"
   | "measurement_share_revoked"
   // What staff decided on a report the account filed (flows/trust-safety.md §1).
-  | "report_update";
+  | "report_update"
+  // A cloud instance request changed status (payload the request id).
+  | "instance_request";
 
 /** The parent approval notices: they open Parent Approval and read the account again. */
 export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [

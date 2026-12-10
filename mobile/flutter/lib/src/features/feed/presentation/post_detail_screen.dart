@@ -185,6 +185,7 @@ class _PostDetailBody extends ConsumerWidget {
                   unawaited(RequestRoute(postId: post.id).push<void>(context)),
             ),
             onAuthorBlocked: () => leaveScreen(context),
+            onDeleted: () => leaveScreen(context),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
@@ -348,6 +349,7 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
+              onDeleted: () => leaveScreen(context),
             ),
           );
 
@@ -461,6 +463,7 @@ class _PostPanes extends ConsumerWidget {
                 ),
               ),
               onAuthorBlocked: () => leaveScreen(context),
+              onDeleted: () => leaveScreen(context),
             ),
       commentsTitle: commentsTitle,
     );

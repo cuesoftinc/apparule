@@ -34,5 +34,15 @@ final List<RouteBase> shareLinkRoutes = <RouteBase>[
   ),
 ];
 
+/// Whether [path] is one of the shared links, which a signed-out visitor
+/// returns to after signing in.
+bool isShareLinkPath(String path) => const <String>[
+  '/p/',
+  '/u/',
+  '/e/',
+  '/reels/',
+  '/stories/',
+].any((prefix) => path.startsWith(prefix) && path.length > prefix.length);
+
 /// The location of one Reel, for a tile or a card that opens it.
 String reelLocation(String id) => '/reels/$id';

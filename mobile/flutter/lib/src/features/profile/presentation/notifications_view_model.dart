@@ -59,15 +59,17 @@ class NotificationsViewModel extends _$NotificationsViewModel {
     ref.invalidate(ordersTabBadgeProvider);
   }
 
-  /// C10 swipe-to-clear.
+  /// C10 swipe-to-clear: the row leaves the list at once (a dismissed row
+  /// cannot stay in the tree), then the repository deletes it; the caller
+  /// reloads the list when the delete fails.
   Future<void> clear(String id) async {
-    await ref.read(notificationRepositoryProvider).remove(id);
     if (state.value case final current?) {
       state = AsyncData(<AppNotification>[
         for (final notification in current)
           if (notification.id != id) notification,
       ]);
     }
+    await ref.read(notificationRepositoryProvider).remove(id);
     ref.invalidate(ordersTabBadgeProvider);
   }
 }

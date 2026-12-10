@@ -6,13 +6,13 @@ import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
 import { Glyph } from "../landing-glyphs";
 import { FAQ } from "../open-source-content";
-import { MEASURE, MOTION, STATE, ty } from "../landing-type";
+import { MOTION, STATE, ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
 import { Section, SectionHeader } from "../parts";
 import { keepDash } from "./dash";
 
 // An answer runs at most about 62 characters a line (62ch of this face is 770 px, near 94).
-const ANSWER = MEASURE.step;
+const ANSWER = "max-w-[520px]";
 
 function subscribeHash(callback: () => void): () => void {
   window.addEventListener("hashchange", callback);
@@ -51,7 +51,7 @@ function FaqRow({
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span data-faq-question="" className={ty("item")}>
+        <span data-faq-question="" className={ty("heading")}>
           {keepDash(question)}
         </span>
         <Glyph
@@ -101,7 +101,7 @@ export function FaqSection() {
   }, [deepLink]);
 
   return (
-    <Section id="faq" labelledBy="faq-heading">
+    <Section id="faq" screen labelledBy="faq-heading">
       <div
         data-grid="faq"
         className="ln-grid items-start gap-y-(--ln-header-gap)"

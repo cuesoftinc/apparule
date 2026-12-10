@@ -22,6 +22,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
+import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
@@ -583,6 +584,13 @@ class _Notice extends StatelessWidget {
       String title,
       String body,
     ) = switch (order.status) {
+      OrderStatus.paid ||
+      OrderStatus.inProgress when refundNotice(l10n, order) != null => (
+        AppIcons.alertCircle,
+        colors.stateTight,
+        refundNotice(l10n, order)!.title,
+        refundNotice(l10n, order)!.body,
+      ),
       OrderStatus.requested =>
         customer
             ? (
@@ -735,7 +743,7 @@ class _Timeline extends StatelessWidget {
       'declined' => l10n.timelineDeclined,
       'refunded' => l10n.timelineRefunded,
       'cancelled' => l10n.timelineCancelled,
-      final other => other,
+      final other => clockEventLabel(l10n, other) ?? other,
     };
   }
 
@@ -846,6 +854,22 @@ class _Actions extends StatelessWidget {
     );
     if ((confirmed ?? false) && context.mounted) {
       await runAction(context, viewModel.withdraw);
+    }
+  }
+
+  Future<void> _requestRefund(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showOrderConfirmSheet(
+      context,
+      title: l10n.requestRefundTitle,
+      body: l10n.requestRefundBody(order.designer.username),
+      confirmLabel: l10n.requestRefundButton,
+    );
+    if ((confirmed ?? false) && context.mounted) {
+      await runAction(
+        context,
+        () => viewModel.openDispute(DisputeReason.overdue),
+      );
     }
   }
 
@@ -972,6 +996,15 @@ class _Actions extends StatelessWidget {
         case OrderStatus.paid ||
             OrderStatus.inProgress ||
             OrderStatus.delivered:
+          if (order.refundOpen) {
+            buttons.add(
+              action(
+                l10n.requestRefundButton,
+                () => unawaited(_requestRefund(context)),
+                kind: ButtonKind.primary,
+              ),
+            );
+          }
           buttons.add(
             action(l10n.padMessageDesigner, () => unawaited(_message(context))),
           );
@@ -1295,7 +1328,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
               title: l10n.padDisputeReason,
               selected: _reason,
               options: <AppSelectOption<DisputeReason>>[
-                for (final reason in DisputeReason.values)
+                for (final reason in DisputeReason.formValues)
                   AppSelectOption<DisputeReason>(
                     value: reason,
                     label: disputeReasonLabel(context, reason),

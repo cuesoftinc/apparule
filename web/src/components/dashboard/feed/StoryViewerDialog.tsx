@@ -28,12 +28,8 @@ import { useToasts } from "../toast-context";
 import { ReportDialog } from "../safety/ReportDialog";
 import { StoryViewersSheet } from "./StoryViewersSheet";
 import { StoryAdBody } from "./StoryAdBody";
-import {
-  IconControl,
-  Segments,
-  SideCard,
-  usePrefersReducedMotion,
-} from "./story-viewer-parts";
+import { IconControl, Segments, SideCard } from "./story-viewer-parts";
+import { usePrefersReducedMotion } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 

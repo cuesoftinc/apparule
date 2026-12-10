@@ -76,7 +76,11 @@ capabilities beyond the web property. Made explicit so they can be scheduled:
 
 - Building `account.cuesoft.io`, `clients.cuesoft.io`, or `privacy.cuesoft.io`
   themselves — they are ecosystem dependencies, consumed not implemented here.
-- E-commerce/checkout, garment CAD, or pattern drafting.
+- A general shop: carts, stock levels or a catalogue of ready-made goods.
+  Commissions are in scope since the social-commerce expansion (§9): a request
+  carries a measurement snapshot, the buyer pays by hosted checkout, payment is
+  held until delivery and then paid out to the designer.
+- Garment CAD or pattern drafting.
 - Real-time in-browser 3-D fitting; the SMPL demo is pre-rendered media. **[PRD APP-003]**
 - Direct integrations with garment factories (v1 bridges via exports).
 

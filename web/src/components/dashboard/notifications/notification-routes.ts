@@ -3,8 +3,9 @@
 // status changes the order, payouts the earnings, payouts turning on the payout settings, follows the follower, a
 // parent or guardian's answer (or an expired link) Parent Approval, and a
 // report decision the support page (the rules it was read against and where
-// to follow up).
+// to follow up), and a cloud instance request the Cloud page.
 import type { Notification } from "@/models";
+import { CLOUD_PATH } from "@/lib/cloud";
 import { PARENT_APPROVAL_HREF, SUPPORT_HREF } from "../settings/settings-nav";
 
 /** The post a row opens, or null for order, payout and follow rows. */
@@ -24,6 +25,7 @@ export function postOf(n: Notification): string | null {
     case "measurement_share_request":
     case "measurement_share_revoked":
     case "report_update":
+    case "instance_request":
       return null;
   }
 }
@@ -52,5 +54,7 @@ export function routeOf(n: Notification): string {
       return "/dashboard/settings/measurement-sharing";
     case "report_update":
       return SUPPORT_HREF;
+    case "instance_request":
+      return CLOUD_PATH;
   }
 }

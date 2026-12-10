@@ -293,6 +293,8 @@ export function FeedView({
         // The list reloads through the post-block step; an open post of the
         // blocked author closes with it.
         onBlocked={() => setOpenPostId(null)}
+        // The list drops the post on its own; an open copy closes.
+        onDeleted={() => setOpenPostId(null)}
       />
       <UnfollowConfirmSheet
         target={unfollowTarget}

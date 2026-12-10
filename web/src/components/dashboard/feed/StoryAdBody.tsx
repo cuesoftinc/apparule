@@ -20,12 +20,8 @@ import {
 import { StoryRing } from "@/components/ui/StoryRing";
 import { useT } from "@/i18n/I18nProvider";
 import { AdMenuSheet } from "./AdMenuSheet";
-import {
-  IconControl,
-  Segments,
-  SideCard,
-  usePrefersReducedMotion,
-} from "./story-viewer-parts";
+import { IconControl, Segments, SideCard } from "./story-viewer-parts";
+import { usePrefersReducedMotion } from "@/components/reels/use-media-query";
 
 const AD_MS = 6000;
 const TICK_MS = 50;

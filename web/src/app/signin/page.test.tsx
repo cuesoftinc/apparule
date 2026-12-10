@@ -120,6 +120,26 @@ describe("sign-in page return path", () => {
     expect(landings(container)).toEqual(all(DELETE_ACCOUNT_SCREEN));
   });
 
+  it("returns to the page an ended session was on, given as next", async () => {
+    const { container } = await renderPage({
+      next: "/dashboard/orders/o1?tab=thread",
+    });
+    expect(landings(container)).toEqual(all("/dashboard/orders/o1?tab=thread"));
+  });
+
+  it("takes redirectTo over next", async () => {
+    const { container } = await renderPage({
+      redirectTo: "/dashboard/settings",
+      next: "/dashboard/orders",
+    });
+    expect(landings(container)).toEqual(all("/dashboard/settings"));
+  });
+
+  it("refuses another site given as next", async () => {
+    const { container } = await renderPage({ next: "https://evil.example/x" });
+    expect(landings(container)).toEqual(all("/dashboard"));
+  });
+
   it.each([
     ["another site", "https://evil.example/phish"],
     ["a protocol-relative host", "//evil.example"],

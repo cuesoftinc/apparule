@@ -102,6 +102,8 @@ export interface Account {
     kyc_complete: boolean;
     /** False for an account the API never pays (the store review account), which is offered no payout setup; absent on older mocks. */
     payouts_available?: boolean;
+    /** Set while three escrow-timeout strikes in 90 days hold the designer's posts from new requests, until staff clear it. */
+    paused_at?: string | null;
   };
   /** Organiser and model roles switched on; absent on older mocks. */
   roles?: AccountRole[];

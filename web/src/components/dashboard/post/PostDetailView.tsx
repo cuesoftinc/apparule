@@ -21,7 +21,15 @@ import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Send, Shirt, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Send,
+  Shirt,
+  X,
+} from "lucide-react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { ModelChips } from "@/components/models/ModelChips";
@@ -38,6 +46,7 @@ import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { Avatar } from "@/components/ui/Avatar";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -332,6 +341,23 @@ export function PostDetailView({
         onBack={onBack}
         onClose={onClose}
       />
+    );
+  }
+  if (detail.notFound) {
+    return (
+      <div className="grid min-h-80 place-items-center">
+        <EmptyState
+          context="feed"
+          icon={Lock}
+          title={t("This post isn't available")}
+          line={t("It may have been removed or made private.")}
+          ctaLabel={t("Back to Home")}
+          onCta={() => {
+            onClose?.();
+            router.push("/dashboard");
+          }}
+        />
+      </div>
     );
   }
   if (detail.error || !post) {

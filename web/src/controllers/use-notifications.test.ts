@@ -5,10 +5,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Notification, NotificationKind } from "@/models";
 
 const list = vi.fn();
+const dismissRepo = vi.fn();
 vi.mock("@/models/repositories/notifications-repo", () => ({
   notificationsRepo: {
     list: (...a: unknown[]) => list(...a),
     markRead: vi.fn().mockResolvedValue(undefined),
+    dismiss: (...a: unknown[]) => dismissRepo(...a),
   },
 }));
 vi.mock("@/models/repositories/posts-repo", () => ({ postsRepo: {} }));
@@ -41,6 +43,7 @@ function notice(
 
 beforeEach(() => {
   list.mockReset();
+  dismissRepo.mockReset();
   refreshAccount.mockClear();
 });
 
@@ -104,5 +107,39 @@ describe("useNotifications on a block", () => {
       expect(result.current.notifications.map((n) => n.id)).toEqual(["n2"]),
     );
     expect(result.current.notifications[0]!.read_at).toBeNull();
+  });
+});
+
+describe("useNotifications dismiss", () => {
+  it("a dismissed row leaves the list at once and the API is asked", async () => {
+    list.mockResolvedValue({
+      items: [notice("n1", "like", null), notice("n2", "follow", null)],
+    });
+    dismissRepo.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(() => result.current.dismiss("n1"));
+    expect(dismissRepo).toHaveBeenCalledWith("n1");
+    expect(result.current.notifications.map((n) => n.id)).toEqual(["n2"]);
+  });
+
+  it("a failed dismiss reads the list again, so the row returns, and says so", async () => {
+    const rows = [
+      notice("n1", "like", null, "2026-12-09T10:00:00Z"),
+      notice("n2", "follow", null, "2026-12-08T10:00:00Z"),
+    ];
+    list.mockResolvedValue({ items: rows });
+    dismissRepo.mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      await expect(result.current.dismiss("n1")).rejects.toThrow("offline");
+    });
+    await waitFor(() =>
+      expect(result.current.notifications.map((n) => n.id)).toEqual([
+        "n1",
+        "n2",
+      ]),
+    );
   });
 });

@@ -148,6 +148,14 @@ export interface BlockedAccount {
   blocked_at: string;
 }
 
+/** A designer whose posts are paused after three escrow-timeout strikes (GET /moderation/paused-designers). */
+export interface PausedDesigner {
+  username: string;
+  display_name: string;
+  paused_at: string;
+  strikes: number;
+}
+
 /** An order under dispute as support reads it (GET /moderation/disputes). */
 export interface StaffDispute {
   order_id: string;

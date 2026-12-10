@@ -26,3 +26,11 @@ func PublicPostKind(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 		WHERE p.id::text = $1 AND `+readableFor("NULL::uuid")+` AND `+publicAuthor+publicReplayGate, id).Scan(&kind)
 	return kind, translate(err)
 }
+
+// PublicAccountOpen reports whether the account is one anyone may read
+// without signing in: active, not on its way out, not private.
+func PublicAccountOpen(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	var open bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM account a WHERE a.id = $1 AND `+publicAuthor+`)`, accountID).Scan(&open)
+	return open, err
+}

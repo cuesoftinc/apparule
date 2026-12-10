@@ -87,4 +87,27 @@ describe("NotificationRow (§8.2b)", () => {
       "secondary",
     );
   });
+
+  it("a row with onDismiss carries a Clear control that dismisses without opening", async () => {
+    const onDismiss = vi.fn();
+    const onOpen = vi.fn();
+    const { rerender } = render(
+      <NotificationRow
+        notification={fixtureNotification}
+        onOpen={onOpen}
+        onDismiss={onDismiss}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Clear notification" }),
+    );
+    expect(onDismiss).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+    rerender(
+      <NotificationRow notification={fixtureNotification} onOpen={onOpen} />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Clear notification" }),
+    ).toBeNull();
+  });
 });

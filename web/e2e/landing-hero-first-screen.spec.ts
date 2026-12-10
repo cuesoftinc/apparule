@@ -125,15 +125,12 @@ function alpha(colour: string): number {
   return parts.length === 4 ? parseFloat(parts[3]) : 1;
 }
 
-// The breathing room above and below the hero's content under the nav (the
-// rebuilt hero, spec C85 P2): from 1180 none (the room under the nav alone),
-// from 744 3rem above and below, on phones 2rem above and 2.5rem below.
-const roomPx = (width: number, rootPx: number) =>
-  width >= 1180
-    ? { above: 0, below: 0 }
-    : width >= 744
-      ? { above: 3 * rootPx, below: 3 * rootPx }
-      : { above: 2 * rootPx, below: 2.5 * rootPx };
+// The breathing room above and below the hero's content: the --ap-space-24
+// spacing token from 744 px (read from the page, the token the hero's padding
+// uses), the phone section padding (2.5rem) below.
+const ROOM_TOKEN = "--ap-space-24";
+const roomPx = (width: number, rootPx: number, tokenPx: number) =>
+  width < 744 ? 2.5 * rootPx : tokenPx;
 
 async function measureFirstScreen(
   browser: Browser,
@@ -221,6 +218,15 @@ async function measureFirstScreen(
         winWidth: window.innerWidth,
       };
     }, NAV);
+    const tokenPx = await page.evaluate(
+      (token) =>
+        parseFloat(
+          getComputedStyle(document.getElementById("top")!).getPropertyValue(
+            token,
+          ),
+        ),
+      ROOM_TOKEN,
+    );
     const at = `${mode} ${view.name} ${theme}`;
     const H = m.innerHeight;
     expect(H, `${at}: window height`).toBe(view.height);
@@ -234,26 +240,27 @@ async function measureFirstScreen(
     ).toBeGreaterThanOrEqual(H - 0.5);
     // Read from the content's own box, never the hero's padding: a hero kept
     // taller by padding alone fails here.
-    const room = roomPx(view.width, m.rootPx);
+    expect(tokenPx, `${at}: ${ROOM_TOKEN} was read`).toBeGreaterThan(0);
+    const room = roomPx(view.width, m.rootPx, tokenPx);
     const contentH = m.contentBottom - m.contentTop;
     const above = m.contentTop - m.nav.bottom;
     const below = m.heroBottom - m.contentBottom;
-    if (m.nav.bottom + room.above + contentH + room.below <= H + 0.5) {
+    if (m.nav.bottom + room + contentH + room <= H + 0.5) {
       expect(
         Math.abs(m.heroBottom - H),
-        `${at}: the ${Math.round(contentH)} px of content with ${room.above} and ${room.below} px of breathing room fit the ${Math.round(H - m.nav.bottom)} px under the nav, so the hero's bottom is the window bottom`,
+        `${at}: the ${Math.round(contentH)} px of content with ${room} px of breathing room above and below fit the ${Math.round(H - m.nav.bottom)} px under the nav, so the hero's bottom is the window bottom`,
       ).toBeLessThanOrEqual(1);
       expect(
-        Math.abs(above - room.above - (below - room.below)),
-        `${at}: the content is centred in the room under the nav (${Math.round(above)} above, ${Math.round(below)} below)`,
+        Math.abs(above - below),
+        `${at}: the content is centred under the nav (${Math.round(above)} above, ${Math.round(below)} below)`,
       ).toBeLessThanOrEqual(1);
     } else {
       expect(
-        Math.abs(above - room.above),
+        Math.abs(above - room),
         `${at}: taller content starts its breathing room under the nav (${Math.round(above)} px)`,
       ).toBeLessThanOrEqual(1);
       expect(
-        Math.abs(below - room.below),
+        Math.abs(below - room),
         `${at}: taller content grows the hero by its breathing room only (${Math.round(below)} px below)`,
       ).toBeLessThanOrEqual(1);
     }
