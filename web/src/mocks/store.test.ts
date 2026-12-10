@@ -1907,3 +1907,65 @@ describe("staff resolve money outcomes", () => {
     );
   });
 });
+
+describe("staff read and write a disputed order", () => {
+  const staff = () => store.accounts.find((a) => a.is_staff)!.username;
+  const id = "req-apr-1018";
+
+  it("reads the order with its snapshot and the thread, staff only, and keeps each read", () => {
+    for (const read of [
+      () => store.staffOrder(id, "amara.designs"),
+      () => store.staffMessages(id, "amara.designs"),
+      () => store.staffPostMessage(id, "amara.designs", "hi"),
+    ]) {
+      expect(read).toThrow(expect.objectContaining({ status: 403 }));
+    }
+    expect(store.staffReads).toHaveLength(0);
+    const order = store.staffOrder(id, staff());
+    expect(order.id).toBe(id);
+    expect(order.snapshot.values.measurements.length).toBeGreaterThan(0);
+    store.staffMessages(id, staff());
+    expect(store.staffReads.map((r) => r.action)).toEqual([
+      "read_order",
+      "read_thread",
+    ]);
+  });
+
+  it("an order with no dispute is not found", () => {
+    const plain = store.orders.find(
+      (o) => o.status !== "disputed" && !o.dispute,
+    )!;
+    expect(() => store.staffOrder(plain.id, staff())).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+    expect(() => store.staffMessages("nope", staff())).toThrow(
+      expect.objectContaining({ status: 404 }),
+    );
+  });
+
+  it("support's message joins the thread marked as support's and tells both parties", () => {
+    for (const bad of ["", "   ", "x".repeat(1001)]) {
+      expect(() => store.staffPostMessage(id, staff(), bad)).toThrow(
+        expect.objectContaining({ code: "validation_failed" }),
+      );
+    }
+    const before = store.notifications.length;
+    const sent = store.staffPostMessage(id, staff(), " Looking at it ");
+    expect(sent).toMatchObject({
+      author_id: "support",
+      staff: true,
+      body: "Looking at it",
+    });
+    expect(store.notifications.length).toBe(before + 2);
+    expect(store.staffMessages(id, staff()).at(-1)?.id).toBe(sent.id);
+    expect(store.staffReads.at(-1)?.action).toBe("post_thread");
+  });
+
+  it("a settled dispute can be read, not written into", () => {
+    store.resolveDispute(id, staff(), "delivered");
+    expect(store.staffOrder(id, staff()).status).toBe("delivered");
+    expect(() => store.staffPostMessage(id, staff(), "late")).toThrow(
+      expect.objectContaining({ code: "dispute_closed" }),
+    );
+  });
+});

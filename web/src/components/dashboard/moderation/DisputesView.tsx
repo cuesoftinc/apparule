@@ -20,6 +20,7 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { StatePanel } from "../safety/StatePanel";
+import { DisputeDetail } from "./DisputeDetail";
 import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
@@ -76,6 +77,7 @@ function SettleSheet({
   const [outcome, setOutcome] = useState<DisputeOutcome>("delivered");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   if (!dispute) {
     return (
       <Sheet
@@ -108,6 +110,10 @@ function SettleSheet({
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid || busy) return;
+          if (!confirming) {
+            setConfirming(true);
+            return;
+          }
           setBusy(true);
           onSettle(
             dispute,
@@ -122,32 +128,34 @@ function SettleSheet({
             money: money(dispute.amount_cents),
           })}
         </p>
-        <div
-          role="radiogroup"
-          aria-label={t("How to settle")}
-          className="flex flex-col gap-2"
-        >
-          {OPTIONS.map((option) => (
-            <Pressable
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={outcome === option.value}
-              onClick={() => setOutcome(option.value)}
-              className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-4 py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none ${
-                outcome === option.value
-                  ? "border-accent-start bg-accent-tint"
-                  : "border-border"
-              }`}
-            >
-              <span className="text-body font-semibold text-text">
-                {option.title}
-              </span>
-              <span className="text-caption text-text-2">{option.line}</span>
-            </Pressable>
-          ))}
-        </div>
-        {outcome === "partial_refund" ? (
+        {confirming ? null : (
+          <div
+            role="radiogroup"
+            aria-label={t("How to settle")}
+            className="flex flex-col gap-2"
+          >
+            {OPTIONS.map((option) => (
+              <Pressable
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={outcome === option.value}
+                onClick={() => setOutcome(option.value)}
+                className={`flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-4 py-3 text-start transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none ${
+                  outcome === option.value
+                    ? "border-accent-start bg-accent-tint"
+                    : "border-border"
+                }`}
+              >
+                <span className="text-body font-semibold text-text">
+                  {option.title}
+                </span>
+                <span className="text-caption text-text-2">{option.line}</span>
+              </Pressable>
+            ))}
+          </div>
+        )}
+        {!confirming && outcome === "partial_refund" ? (
           <Input
             kind="currency"
             currency={dispute.currency}
@@ -174,9 +182,21 @@ function SettleSheet({
             money3: money(shares.fee),
           })}
         </p>
+        {confirming ? (
+          <p data-testid="settle-confirm" className="text-body text-text">
+            {t("This cannot be undone. Settle order {orderNumber} this way?", {
+              orderNumber: dispute.order_number,
+            })}
+          </p>
+        ) : null}
         <footer className="flex gap-2">
-          <Button kind="secondary" className="flex-1" onClick={onClose}>
-            {t("Cancel")}
+          <Button
+            kind="secondary"
+            type="button"
+            className="flex-1"
+            onClick={confirming ? () => setConfirming(false) : onClose}
+          >
+            {confirming ? t("Back") : t("Cancel")}
           </Button>
           <Button
             kind="primary"
@@ -185,7 +205,7 @@ function SettleSheet({
             disabled={!valid}
             loading={busy}
           >
-            {t("Settle")}
+            {confirming ? t("Settle") : t("Continue")}
           </Button>
         </footer>
       </form>
@@ -195,9 +215,11 @@ function SettleSheet({
 
 function DisputeRow({
   dispute,
+  onOpen,
   onSettle,
 }: {
   dispute: StaffDispute;
+  onOpen: () => void;
   onSettle: () => void;
 }) {
   const t = useT();
@@ -248,16 +270,21 @@ function DisputeRow({
             : ""}
         </span>
       </div>
-      {dispute.order_status === undefined ||
-      dispute.order_status === "disputed" ? (
-        <Button kind="secondary" onClick={onSettle} className="md:shrink-0">
-          {t("Settle")}
+      <div className="flex items-center gap-2 md:shrink-0">
+        <Button kind="secondary" onClick={onOpen}>
+          {t("Details")}
         </Button>
-      ) : (
-        <span className="text-caption text-text-2 md:max-w-40 md:shrink-0">
-          {t("The card issuer decides this one")}
-        </span>
-      )}
+        {dispute.order_status === undefined ||
+        dispute.order_status === "disputed" ? (
+          <Button kind="secondary" onClick={onSettle}>
+            {t("Settle")}
+          </Button>
+        ) : (
+          <span className="text-caption text-text-2 md:max-w-40">
+            {t("The card issuer decides this one")}
+          </span>
+        )}
+      </div>
     </li>
   );
 }
@@ -290,6 +317,7 @@ export function DisputesView() {
   const { showToast } = useToasts();
   const router = useRouter();
   const [settling, setSettling] = useState<StaffDispute | null>(null);
+  const [viewing, setViewing] = useState<StaffDispute | null>(null);
 
   const onSettle = async (
     dispute: StaffDispute,
@@ -354,6 +382,7 @@ export function DisputesView() {
                 <DisputeRow
                   key={dispute.order_id}
                   dispute={dispute}
+                  onOpen={() => setViewing(dispute)}
                   onSettle={() => setSettling(dispute)}
                 />
               ))}
@@ -361,6 +390,14 @@ export function DisputesView() {
           )}
         </PageBody>
       )}
+      <DisputeDetail
+        dispute={viewing}
+        onClose={() => setViewing(null)}
+        onSettle={(d) => {
+          setViewing(null);
+          setSettling(d);
+        }}
+      />
       <SettleSheet
         key={settling?.order_id ?? "none"}
         dispute={settling}

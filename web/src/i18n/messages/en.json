@@ -4447,5 +4447,13 @@
   "webText1658": "Money outcome resolved.",
   "webText1659": "Couldn’t resolve — try again.",
   "webText1660": "Someone already resolved this one.",
-  "webText1661": "Money outcomes"
+  "webText1661": "Money outcomes",
+  "webText1662": "Dispute Details",
+  "webText1663": "Thread",
+  "webText1664": "Couldn’t load this order",
+  "webText1665": "No messages yet.",
+  "webText1666": "Write to the shopper and the designer",
+  "webText1667": "Couldn’t send — try again.",
+  "webText1668": "Opening this order is kept in the audit trail.",
+  "webText1669": "This cannot be undone. Settle order {orderNumber} this way?"
 }

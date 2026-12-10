@@ -11751,5 +11751,61 @@
     "pt": "Movimentos de dinheiro",
     "sw": "Matokeo ya fedha",
     "ar": "نتائج الأموال"
+  },
+  "webText1662": {
+    "en": "Dispute Details",
+    "fr": "Détails du litige",
+    "pt": "Detalhes da disputa",
+    "sw": "Maelezo ya mgogoro",
+    "ar": "تفاصيل النزاع"
+  },
+  "webText1663": {
+    "en": "Thread",
+    "fr": "Conversation",
+    "pt": "Conversa",
+    "sw": "Mazungumzo",
+    "ar": "المحادثة"
+  },
+  "webText1664": {
+    "en": "Couldn’t load this order",
+    "fr": "Impossible de charger cette commande",
+    "pt": "Não foi possível carregar esta encomenda",
+    "sw": "Imeshindwa kupakia oda hii",
+    "ar": "تعذّر تحميل هذا الطلب"
+  },
+  "webText1665": {
+    "en": "No messages yet.",
+    "fr": "Aucun message pour l’instant.",
+    "pt": "Ainda sem mensagens.",
+    "sw": "Bado hakuna ujumbe.",
+    "ar": "لا رسائل بعد."
+  },
+  "webText1666": {
+    "en": "Write to the shopper and the designer",
+    "fr": "Écrire à l’acheteur et au styliste",
+    "pt": "Escrever ao comprador e ao estilista",
+    "sw": "Andikia mnunuzi na mbunifu",
+    "ar": "اكتب إلى المشتري والمصمم"
+  },
+  "webText1667": {
+    "en": "Couldn’t send — try again.",
+    "fr": "Envoi impossible — réessayez.",
+    "pt": "Não foi possível enviar — tente de novo.",
+    "sw": "Imeshindwa kutuma — jaribu tena.",
+    "ar": "تعذّر الإرسال — حاول مرة أخرى."
+  },
+  "webText1668": {
+    "en": "Opening this order is kept in the audit trail.",
+    "fr": "L’ouverture de cette commande est conservée dans le journal d’audit.",
+    "pt": "A abertura desta encomenda fica guardada no registo de auditoria.",
+    "sw": "Kufungua oda hii kunahifadhiwa kwenye kumbukumbu za ukaguzi.",
+    "ar": "يُحفظ فتح هذا الطلب في سجل التدقيق."
+  },
+  "webText1669": {
+    "en": "This cannot be undone. Settle order {orderNumber} this way?",
+    "fr": "Cette action est irréversible. Régler la commande {orderNumber} ainsi ?",
+    "pt": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
+    "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
+    "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
   }
 }

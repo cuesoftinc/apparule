@@ -105,6 +105,8 @@ export interface ThreadMessage {
     preview: string;
     deleted: boolean;
   };
+  /** Support wrote it into a disputed order's thread; author_id is "support". */
+  staff?: boolean;
   created_at: string;
 }
 
