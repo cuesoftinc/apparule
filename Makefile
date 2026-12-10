@@ -33,7 +33,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
         test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
-        benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
+        benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
         measurement-retape measurement-refit measurement-accuracy-predict measurement-accuracy
@@ -308,6 +308,9 @@ verify-segmentation: ## Test and lint api/segmentation
 	cd api/segmentation && pytest && ruff check .
 
 BENCH_PY ?= $(HOME)/work/venvs/apparule-ml/bin/python
+
+golden-qc: ## Rewrite the synthetic golden capture-QC photos and manifest in api/segmentation/tests/fixtures/qc
+	cd api/segmentation && $(BENCH_PY) tests/fixtures/qc/generate.py
 
 benchmark-test: ## Run api/segmentation's Anny ground-truth tests in the shared venv (~/work/venvs/apparule-ml)
 	cd api/segmentation && $(BENCH_PY) -m pytest tests_anny

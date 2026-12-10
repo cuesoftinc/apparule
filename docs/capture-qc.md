@@ -424,11 +424,11 @@ remain interpretable after tuning.
 
 ## 6. Acceptance
 
-- [ ] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
-      pose; CI-run
+- [x] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
+      pose; CI-run (`api/segmentation/tests/fixtures/qc`, synthetic, `tests/test_golden_qc.py`)
 - [ ] Threshold changes bump `thresholds_version`; old sessions untouched
-- [ ] First-failure-only reporting verified per pose (multi-fault fixture);
-      a pose-2 failure leaves the accepted pose-1 image undisturbed
+- [x] First-failure-only reporting verified per pose (multi-fault fixture);
+      a pose-2 failure leaves the accepted pose-1 image undisturbed (`tests/test_golden_qc.py`)
 - [ ] Confidence values populate and render; manual rows null
 - [ ] Height correction ships behind `pipeline_meta.method` rev with the
       benchmark harness comparing before/after against tape measurements
