@@ -6,6 +6,7 @@ import {
   COMMUNITY,
   DISCORD_URL,
   GITBOOK_ROADMAP_URL,
+  communityLine,
 } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
@@ -17,8 +18,13 @@ import { LandingButton, Section, SectionHeader } from "../parts";
 // Roadmap text on the card's right edge); 16 below it the CueLABS note,
 // centred. Under 744 the card stacks and both actions are one width across
 // the card, their labels centred, as the Final call's are. The member line
-// stays neutral until a real count exists.
-export function CommunitySection() {
+// stays neutral until a real count is read from Discord.
+export function CommunitySection({
+  memberCount = null,
+}: {
+  /** Discord's approximate member count; null keeps the neutral line. */
+  memberCount?: number | null;
+}) {
   const { card } = COMMUNITY;
   return (
     <Section id="community" labelledBy="community-heading">
@@ -40,7 +46,7 @@ export function CommunitySection() {
           <div className="min-w-0">
             <p className={ty("item")}>{card.title}</p>
             <p data-testid="member-badge" className={ty("body")}>
-              {card.line}
+              {communityLine(memberCount)}
             </p>
           </div>
         </div>

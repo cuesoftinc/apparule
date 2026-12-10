@@ -399,6 +399,24 @@ describe("CommunitySection", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the live member count in front of the neutral line", () => {
+    render(<CommunitySection memberCount={1642} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent(
+      "1,642 members · Fit checks & dev chat, daily",
+    );
+  });
+
+  it("OpenSourceSections hands the count to the card, and none keeps it neutral", () => {
+    const { unmount } = render(<OpenSourceSections discordMembers={164} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent("164 members");
+    unmount();
+    render(<OpenSourceSections discordMembers={null} />);
+    expect(screen.getByTestId("member-badge")).toHaveTextContent(
+      COMMUNITY.card.line,
+    );
+    expect(screen.getByTestId("member-badge")).not.toHaveTextContent("members");
+  });
+
   it("puts Join and Roadmap inside the one card, with the note under it", () => {
     render(<CommunitySection />);
     const card = screen.getByTestId("community-card");

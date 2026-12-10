@@ -15,6 +15,15 @@ vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
   return { ...original, githubRepo: { stars: () => Promise.resolve(null) } };
 });
 
+vi.mock("@/models/repositories/discord-repo", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/models/repositories/discord-repo")>();
+  return {
+    ...original,
+    discordRepo: { memberCount: () => Promise.resolve(164) },
+  };
+});
+
 afterEach(() => vi.unstubAllEnvs());
 
 const LANDING_IDS = [
@@ -33,9 +42,9 @@ const mainSectionIds = (container: HTMLElement) =>
   [...container.querySelectorAll("main > section")].map((s) => s.id);
 
 describe("HomePage editions", () => {
-  it("open-source: the landing, then the five open-source sections, in the same main", () => {
+  it("open-source: the landing, then the five open-source sections, in the same main", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(container.querySelectorAll("main")).toHaveLength(1);
     expect(mainSectionIds(container)).toEqual([
@@ -47,24 +56,32 @@ describe("HomePage editions", () => {
     );
   });
 
-  it("commercial: the landing alone, no open-source section", () => {
+  it("open-source: the Community card shows the member count read on the server", async () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    render(await HomePage());
+    expect(screen.getByTestId("member-badge")).toHaveTextContent(
+      "164 members · Fit checks & dev chat, daily",
+    );
+  });
+
+  it("commercial: the landing alone, no open-source section", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "commercial");
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     expect(mainSectionIds(container)).toEqual(LANDING_IDS);
     for (const id of OPEN_SOURCE_IDS.filter(Boolean))
       expect(container.querySelector(`#${id}`), id).toBeNull();
   });
 
-  it("unset means commercial", () => {
+  it("unset means commercial", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", undefined);
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     expect(container.querySelector("#self-host")).toBeNull();
     expect(mainSectionIds(container)).toEqual(LANDING_IDS);
   });
 
-  it("open-source: nav and footer link to the open-source anchors, and each lands on a section", () => {
+  it("open-source: nav and footer link to the open-source anchors, and each lands on a section", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     const nav = screen.getByRole("navigation", { name: "Home" });
     for (const link of OPEN_SOURCE_NAV_LINKS) {
       expect(
@@ -88,9 +105,9 @@ describe("HomePage editions", () => {
       ).toBeInTheDocument();
   });
 
-  it("commercial: nav and footer carry no open-source link", () => {
+  it("commercial: nav and footer carry no open-source link", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", undefined);
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     const nav = screen.getByRole("navigation", { name: "Home" });
     expect(within(nav).getAllByRole("link")).toHaveLength(NAV_LINKS.length + 2);
     const footer = screen.getByRole("contentinfo");
