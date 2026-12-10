@@ -12,6 +12,8 @@
 // Blocked Accounts section and the deletion page's kept-data rows.
 // Rewritten 10 Dec 2026 for the ruled phone chrome (R15, R16): the tab bar
 // Home, Discover, Measure, Reels, You, and the header's heart and messages.
+// Rewritten 10 Dec 2026 for the web component standard (R86 to R90): outline
+// secondaries, compact 44 and 36 px buttons, 14 px button text, boxed fields.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
