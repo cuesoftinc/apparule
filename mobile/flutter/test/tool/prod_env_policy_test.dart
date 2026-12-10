@@ -43,6 +43,20 @@ void main() {
     expect(prodEnvViolations(store), isEmpty);
   });
 
+  test('a server secret in a store build fails the allowlist', () {
+    for (final name in [
+      'DATABASE_URL',
+      'JWT_SECRET',
+      'DD_API_KEY',
+      'GOOGLE_CLIENT_SECRET',
+    ]) {
+      final problems = prodEnvViolations({...store, name: 'x'});
+      expect(problems, hasLength(1), reason: name);
+      expect(problems.single, contains(name));
+      expect(problems.single, contains('allowlist'));
+    }
+  });
+
   test('the Datadog defines are optional but never empty', () {
     final withRum = {
       ...store,
