@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -844,7 +845,9 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return err
 	}
-	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	var timeToResult time.Duration
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		timeToResult = 0
 		if first, err := s.firstResult(ctx, tx, kafka.EventCaptureMeasured); err != nil || !first {
 			return err
 		}
@@ -897,6 +900,9 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		if err := repository.UpdateSession(ctx, tx, row.ID, update); err != nil {
 			return err
 		}
+		if row.Processing != nil && !late {
+			timeToResult = s.now().Sub(*row.Processing)
+		}
 		owner, err := sessionOwner(ctx, tx, row.CustomerID)
 		if err != nil || owner == "" {
 			return err
@@ -904,6 +910,11 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		// A silent push so a backgrounded app refreshes (§6.1).
 		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Text: "Your measurements are ready"})
 	})
+	if err == nil && timeToResult > 0 {
+		// Only a result that was stored counts, once the transaction committed (SLO of system-design.md §9.1).
+		metrics.Observe(metrics.CaptureTimeToResult, timeToResult.Seconds(), "outcome:"+msg.Status)
+	}
+	return err
 }
 
 // OnCaptureUploadedFailed fails a session whose upload could not be stored

@@ -729,6 +729,65 @@ Proof that commerce sends (ticket "Prove pushes and money emails on sandbox"; pa
 4. Money email: complete one test payout on the sandbox Stripe account, then read the `notification delivered` log (`kind=payout`) and the message in the Brevo log (Transactional, Logs) for the test inbox; Brevo shows delivered, not only accepted. The email goes only to an address the owner controls; reserved `.test` addresses are dropped on purpose (`email not sent: reserved address`).
 5. Record in this section: date, commit, the `push=true email=true` log line, the phone banner time, the Brevo message id. Remove the test requests and the test device token (sign out drops it) the same turn.
 
+### 9.4 The live journeys on the sandbox
+
+§9 steps 6 and 7 are two journeys, run by a person (or an agent that holds a signed-in browser) on the live sandbox site
+(apparule.cuesoft.io) with real accounts of the owner's, one customer and one designer. Nothing in this section has been
+run yet; each row of the results table stays "not run" until its step is, and a step that fails is written as the failure
+with the request id, never skipped. Test data is deleted at the end (Live systems: delete smoke-test records the same turn).
+
+Journey A, the customer (step 6, first half), on the site:
+
+1. Sign in with Google (a second run: the emailed code). Read `auth` lines for the account in Cloud Logging.
+2. Accept the terms and consent to photo processing; choose a measurement template.
+3. Capture with a retake: upload a front and a side photograph, one too small for its pose (`low_resolution`), read the
+   guidance, retake only that pose, then continue to results. Follow the trail by session id (`jsonPayload.step`):
+   `capture.uploaded`, `settle`, `outbox`, `capture.ready`, `capture.measured`.
+4. Save the result; it is in the vault.
+
+Journey B, the commission, with a designer account (a Paystack bank set up first) and a second customer account:
+
+5. The designer posts a look priced low in a currency the Paystack account takes. The customer finds it in the feed.
+6. The customer requests it with the saved measurements; the designer quotes.
+7. The customer pays the quote with a real card for the smallest amount the quote allows. Read `charge_settled` in
+   common's logs and the transaction in the Paystack dashboard (status success, one transaction).
+8. The designer ships; the customer confirms delivery; read `payout_released` and the payout in Paystack.
+9. Refund the payment afterwards, the way order-lifecycle.md §3 refunds (or from the Paystack dashboard; write down
+   which), and read it back as a refund in Paystack and on the order. The payout of step 8 is a real transfer: use a
+   designer account whose bank account is the owner's, so the money comes back.
+
+The scale-to-zero check (§9 step 7): leave the site and the apps alone for 20 minutes, then read every service's
+instance count in the Cloud Run console (0 of each, `apparule-api-moderation` excepted: its minimum is 1, §7), then
+capture again and note that it worked, and the time it took.
+
+Results (date, who ran it, the commit or revision, and the evidence: a log line, a Paystack reference, a screenshot
+path):
+
+| Step                                           | Result  | Evidence |
+| ---------------------------------------------- | ------- | -------- |
+| 1 Google sign-in, then the emailed code        | not run |          |
+| 2 Consent and template                         | not run |          |
+| 3 Capture, one retake, results                 | not run |          |
+| 4 Save                                         | not run |          |
+| 5 Post and feed                                | not run |          |
+| 6 Request and quote                            | not run |          |
+| 7 Live payment (small)                         | not run |          |
+| 8 Ship, confirm, payout                        | not run |          |
+| 9 Refund read back                             | not run |          |
+| Scale to zero after 20 minutes, capture again  | not run |          |
+
+Which acceptance boxes this run can prove. A box is ticked in its flow file only with the evidence above, and the rest
+stay open (the line numbers the issue names have moved: these are the current ones):
+
+| Box                                                                                                  | One live run proves it when                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flows/request.md:114` exactly one request under retry, one charge under double-tap                  | step 6 is sent twice with one `Idempotency-Key` (one request) and step 7's pay button is pressed twice (one Paystack transaction)             |
+| `flows/vault.md:160` a duplicate session is impossible under retry                                   | step 3's session create is sent twice with one `Idempotency-Key` and answers the same session                                                |
+| `flows/vault.md:156` full two-pose capture to save, Flutter and the two-file web path                | step 3 and 4 on the site prove the web half only; the box stays open until the same is read on a phone                                       |
+| `flows/vault.md:158` each QC code has its guidance; a pose-2 failure keeps pose 1                    | one code (`low_resolution`) and a pose-1 retake are read here; the box stays open until every code has been seen                              |
+| `flows/vault.md:161` unsaved sessions purge at 24 h                                                  | a capture left unsaved in step 3 is gone the next day (read `GET /me/sessions`), a separate check                                            |
+| `flows/request.md:113, 115, 116, 117` and `flows/vault.md:162, 163`                                  | not provable by this journey (app kill, an invalid webhook signature, purge after a terminal state, schedules over days, corrections, height) |
+
 ## 10. Day-2
 
 | Task                                | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -801,6 +860,89 @@ automatically.
   activity list and opens `/dashboard/cloud`) and mirrors it by email, with the address when the instance is active and
   the reason when it was turned down. The requester also reads status, address and note on their Cloud page. If the email
   does not arrive, the in-app notification is the record; read the notifications outbox rather than re-sending by hand.
+
+### 10.3 Measure cold and warm capture time on the sandbox
+
+The SLO is capture time-to-result, the upload's `202` to `pending_save` or `failed_qc`, p95 at most 15 s
+(`system-design.md` §9.1). §1.1 says only that the first capture after a quiet period takes longer; no figure has been
+measured, so none is recorded here. `scripts/capture-timing.mjs` takes the figure from the client (no server clock is
+read, since Cloud Run log timestamps are batched at flush), and it runs against the sandbox only:
+
+```bash
+# Cold: after 20 minutes with no traffic, with the console showing 0 instances of every service. One capture per quiet period.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 1 --label cold
+# Warm: straight after, 20 captures. The two photographs default to the synthetic golden set; pass --front and --side for a real pair.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 20 --label warm
+```
+
+A cold p95 needs at least 20 cold samples, which is 20 quiet periods of 20 minutes; with fewer, the script's p95 is the
+maximum and says so, and the table records the sample count so nobody reads a maximum as a p95. Read the next three lines
+for each cold run from `apparule-api-segmentation` and `apparule-api-common` in Cloud Logging, to split the time:
+`drained at start` (its `ms` is the consumer joining and catching up), `settle dispatched` against the next `settle` line
+on common, and the container start in the Cloud Run revision's startup log (image pull and model load).
+
+| Date | Run | n | p50 (ms) | p95 (ms) | Max (ms) | Failed | Share of the cold time: start, model load, consumer join | Revision |
+| ---- | --- | - | -------- | -------- | -------- | ------ | -------------------------------------------------------- | -------- |
+|      |     |   |          |          |          |        |                                                          | not run  |
+
+If the cold p95 is over 15 s, the levers in the order they cost least are: the consumer join (`START_DRAIN_SECONDS` in
+`api/segmentation/app/main.py` bounds it; a join that takes seconds shows in `drained at start`), the image size and the
+model load (a smaller image or weights already in the layer), then a warm `segmentation` instance, which
+removes the cold start at a standing cost and so is the owner's call (it breaks "every service scales to zero",
+§1.1). Change one lever, run the cold measurement again, and keep the change only when the number moves. When the gap
+cannot be closed, write it in `system-design.md` §9.1 beside the SLO, with the measured figure.
+
+### 10.4 Load test on the sandbox
+
+`scripts/loadtest-sandbox.js` (k6) drives N signed-in customers through the feed, a capture and a stubbed payment, and
+sizes what `system-design.md` §9.4 only estimates (the infrastructure stack's `maxInstances: 1` is a guess until this
+has run). It is run by hand, from a machine you control, against the sandbox only (it refuses a production host), and
+never from CI. Nothing here has been run yet: the table below stays empty until it has, and no figure goes in without
+its run.
+
+Before a run: the sandbox is deployed (§9), the seed is loaded (§9.1) so the feed has content, and you hold:
+
+- `tokens.json`, a JSON array of bearer tokens of at least N test accounts you made on the sandbox (sign in through the
+  site; the seed's `.test` accounts have no sign-in), each with consent given and a measurement template chosen. The
+  run leaves the sessions and requests it made on them; remove those afterwards (see the end of this section);
+- `DESIGNER_TOKEN` and `POST_ID`: the token of a test designer account (payout details set, so a request is not refused
+  with `post_unavailable`) and the id of one of its posts. The designer quotes every request the customers send;
+- `k6` (https://k6.io/docs/get-started/installation/), and the sandbox's `common` and `uploads` URLs.
+
+```bash
+k6 run -e API=https://<sandbox common> -e UPLOADS=https://<sandbox uploads> -e TOKENS_FILE=tokens.json \
+  -e DESIGNER_TOKEN=... -e POST_ID=... -e VUS=10 -e DURATION=5m scripts/loadtest-sandbox.js
+```
+
+`JOURNEYS=feed,capture,pay` picks the legs (run each alone first, then together); `FRONT` and `SIDE` replace the
+synthetic golden photographs, which exercise the upload and the consumers but can end `failed_qc` on the real model (a
+photograph of a consenting test subject measures a full `pending_save`); `THINK_SECONDS` and `FEED_PAGES` shape the
+user. The pay leg stops at `POST /requests/{id}/pay`: it asks for the hosted checkout and never opens it, so no provider
+is charged and no refund is needed.
+
+Run it at 1, 5, 10, 25 and 50 users for 5 minutes each, after 20 minutes of no traffic (every service at 0 instances),
+and read these while it runs, not afterwards (Cloud Run keeps the metrics, the sandbox database does not keep its
+connection count):
+
+| Figure                         | Where it is read                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Latency by route               | k6's summary: `http_req_duration` p95 per `name` tag (`GET /feed`, `POST /uploads`, `POST /requests/{id}/pay` …) and `capture_to_result_ms` p95 (the 15 s SLO)                       |
+| 429s                           | k6's `rate_limited_429` by `journey`; a 429 is a rate limit working (`Retry-After` names the wait), so read it with `http_req_failed` and say which limit (capture rate, upload pause, daily quota, requests open) |
+| How each capture ended         | k6's `capture_ended` by `status` (`pending_save`, `failed_qc`, `no_result_in_90s`)                                                                                                |
+| Instance counts                | Cloud Monitoring, `run.googleapis.com/container/instance_count` per service (`apparule-api-common`, `-uploads`, `-segmentation`, `-commerce`), maximum over the run, and `container/max_request_concurrencies`; the console's Metrics tab shows the same |
+| Postgres connections           | Aiven for the sandbox database: the Connections metric, and `SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'apparule' GROUP BY 1` at the peak. common's pool is pgx's default, the larger of 4 and the CPU count, per instance (`pool_max_conns` in `DATABASE_URL` sets it), so connections are about instances times that |
+| What the 429s and slow routes were | `apparule-api-common` logs by `jsonPayload.step` and request id (Cloud Logging, not Datadog: export runs on a schedule); the capture trail is in §9 step 6                    |
+
+Results (one row per run; fill from the run, never from an estimate):
+
+| Date | Users | Journeys | Route p95 (ms): feed / pay | capture_to_result p95 (ms) | 429s | Peak instances: common / uploads / segmentation / commerce | Peak Postgres connections | Verdict |
+| ---- | ----- | -------- | -------------------------- | -------------------------- | ---- | ----------------------------------------------------------- | ------------------------- | ------- |
+|      |       |          |                            |                            |      |                                                             |                           | not run |
+
+The result sizes `maxInstances` and the database plan in the infrastructure stack (cuesoft-iac 17): record the lowest
+user count at which a p95 or the 15 s SLO failed, and the instance count and connections at that count. Afterwards
+delete the test data the run made (the capture sessions, requests and the quoted orders) from the test accounts, so
+the sandbox's counts stay true.
 
 ## 10a. Datadog traces on request-based CPU
 

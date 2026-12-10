@@ -26,7 +26,12 @@ const unmatchedSegment = 24
 
 const routeKey ctxKey = 200
 
-type route struct{ r *http.Request }
+// route is the per-request record the request line reads after the handler
+// ran: the request the mux matched and the account that signed in.
+type route struct {
+	r       *http.Request
+	account string
+}
 
 // Route records the request a ServeMux matched, so the request line logs its
 // route template instead of the raw path. Every handler the router serves

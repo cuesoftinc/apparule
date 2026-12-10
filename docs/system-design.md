@@ -640,9 +640,16 @@ contract; it does not redesign it:
 1. Generate `docs/api/openapi.yaml` from those routes and models. It
    becomes the source for Scalar (`/docs/api`) and for request validation
    in `common` and `uploads`.
-2. **Contract tests:** run the web's controller and model suites with the
-   API base pointed at a compose stack, next to the mock. Divergence fails
-   CI.
+2. **Contract tests:** the compose journey (`web/e2e-compose`, CI job
+   `compose-journey`, `make test-compose`) boots the stack with the Stripe
+   emulator, signs in a customer and a designer with `make mint-session`
+   (`api/common/cmd/mintsession`: test-only, in no image, refused without
+   `MINT_SESSION_CONFIRM=local-test` and for any database but the local
+   one), and runs the post, capture with a retake, request, quote and
+   stubbed pay steps twice, on the mock and on the stack. The divergence
+   check compares the replies by shape at every step: a difference not in
+   the journey's table of known divergences fails CI, and so does a listed
+   one that has gone.
 3. Change the mock once, for §6.1. Creating a session takes JSON only and
    returns `201 {session_id, upload_ticket}`; the photos go to
    `POST /api/v1/uploads`, which returns `202`; the session gains
@@ -711,10 +718,29 @@ engineering.md unchanged.
 
 ### 9.3 Who watches Apparule
 
-Datadog (X-9, R103): APM traces, logs and RUM from every service and both
-clients, uptime checks on common's `/health` and the web, and alerts on consumer
-lag for `capture.ready` and `payments.*`. The monitoring service takes the
-product events (flows' instrumentation sections) at `/v1/events`.
+Datadog (X-9, R83, R103): APM traces (dd-trace), logs (the shared log contract) and RUM from every service and
+both clients, uptime checks on common's `/health` and the web, monitors and dashboards in cuesoft-iac
+(`stacks/datadog`), and alerts on consumer lag for `capture.ready` and `payments.*`. The monitoring service takes
+the product events (flows' instrumentation sections) at `/v1/events`.
+
+Common also emits five measurements over DogStatsD (`internal/metrics`: the
+`DD_DOGSTATSD_URL` address, else `DD_AGENT_HOST` and `DD_DOGSTATSD_PORT`, else
+`127.0.0.1:8125`, which serverless-init and the Agent both listen on;
+`DD_METRICS_ENABLED=false` turns it off). Names are prefixed `apparule.`, carry
+the `service`, `env` and `version` tags, and are flushed before the response
+(S-14). Gauges that only the database can answer are read by the `captures`
+pass, so a quiet system still reports them.
+
+| Metric                                             | Kind         | Tags                                         | Source                                                                             | Feeds                                               |
+| -------------------------------------------------- | ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `capture.time_to_result_seconds`                   | distribution | `outcome`                                    | capture result stored, from `processing_since` (`measured`, `failed_qc`, `failed`) | the 15 s p95 of §9.1                                |
+| `capture.pipeline_busy`                            | count        |                                              | sessions the `captures` pass failed with `pipeline_busy` (§9.2)                    | alert on any sustained rate                         |
+| `outbox.unpublished_age_seconds`                   | gauge        |                                              | oldest outbox row with no `published_at`; 0 when none waits                        | alert when over 5 minutes (Kafka or publisher down) |
+| `consumer.lag`                                     | gauge        | `lane`, `group`                              | messages the group has not committed, read at the end of each drain                | alert on `cuelabs.uploads` and `cuelabs.results`    |
+| `money.unresolved`, `money.unresolved_age_seconds` | gauge        | `attention` (`refund_needed`, `not_applied`) | `payment_outcome` rows with `attention` set and no `resolved_at`; 0 when none      | alert on any open row older than 24 h (§9.1 ledger) |
+
+Only `common`'s own consumer group (`apparule-common`, on the uploads and
+results lanes) reports lag; the Python services do not emit it.
 
 ### 9.4 Capacity sketch
 

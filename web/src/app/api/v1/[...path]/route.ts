@@ -43,8 +43,11 @@ const FORWARD_RESPONSE = [
   "location",
 ];
 
-const backendUnavailable = () =>
-  Response.json(
+// The proxy's own answer carries the caller's request id, as the API's does,
+// so a call that never reached the API still joins the browser's report.
+const backendUnavailable = (request: Request) => {
+  const id = request.headers.get("x-request-id")?.trim();
+  return Response.json(
     {
       error: {
         code: "backend_unavailable",
@@ -52,8 +55,12 @@ const backendUnavailable = () =>
         details: {},
       },
     },
-    { status: 502 },
+    {
+      status: 502,
+      ...(id && id.length <= 64 ? { headers: { "x-request-id": id } } : {}),
+    },
   );
+};
 
 const proxy = async (
   request: Request,
@@ -68,7 +75,7 @@ const proxy = async (
     originProofSecret,
   } = serverEnv();
   const base = path[0] === "uploads" ? uploadsUrl : apiUrl;
-  if (!base) return backendUnavailable();
+  if (!base) return backendUnavailable(request);
   const incoming = new URL(request.url);
   const target = `${base}/api/v1/${path.map(encodeURIComponent).join("/")}${incoming.search}`;
 
@@ -106,7 +113,7 @@ const proxy = async (
       redirect: "manual",
     } as RequestInit);
   } catch {
-    return backendUnavailable();
+    return backendUnavailable(request);
   }
 
   const responseHeaders = new Headers();

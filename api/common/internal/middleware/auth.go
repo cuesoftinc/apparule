@@ -18,7 +18,11 @@ func PrincipalFrom(ctx context.Context) *repository.Principal {
 	return p
 }
 
+// WithPrincipal also records the account id for the request line.
 func WithPrincipal(ctx context.Context, p *repository.Principal) context.Context {
+	if rt, ok := ctx.Value(routeKey).(*route); ok && p != nil {
+		rt.account = p.AccountID
+	}
 	return context.WithValue(ctx, principalKey, p)
 }
 

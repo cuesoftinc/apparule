@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -154,6 +155,8 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 		return err
 	}
 	slog.Log(ctx, idleLevel(expired, resent, failed), "captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
+	metrics.Count(metrics.PipelineBusy, failed)
+	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
 }

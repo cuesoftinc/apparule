@@ -6,6 +6,8 @@
 // forwards to api/common and api/uploads, with the API's session token as the
 // bearer, or its session cookie after a reload (system-design.md §8).
 import { env } from "@/config/env";
+import { browserLog } from "@/lib/browser-log";
+import { newRequestId, responseRequestId } from "@/lib/request-id";
 
 /** Ecosystem error envelope: `{"error": {"code", "message", "details?"}}` (api.md §4). */
 export interface ErrorEnvelope {
@@ -20,19 +22,54 @@ export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly details?: Record<string, unknown>;
+  /** X-Request-Id of the call, the id every API log line of it carries. */
+  readonly requestId?: string;
 
   constructor(
     code: string,
     message: string,
     status: number,
     details?: Record<string, unknown>,
+    requestId?: string,
   ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
     this.details = details;
+    this.requestId = requestId;
+    if (requestId) {
+      // Datadog RUM reads `dd_context` off any error it collects (an uncaught
+      // one, a rejected promise, an error boundary), so the id travels with it.
+      Object.defineProperty(this, "dd_context", {
+        value: { request_id: requestId, status, code },
+      });
+    }
   }
+}
+
+/**
+ * Reports a failed call to Datadog logs with its request id: a server error or
+ * a call that got no answer. A 4xx is the API refusing a request on purpose
+ * (validation, sign-in, limits) and stays with the screen that asked. Nothing
+ * is sent in TEST_MODE.
+ */
+function reportFailedCall(
+  method: string,
+  path: string,
+  requestId: string,
+  failure: { status?: number; code: string },
+): void {
+  if (env.testMode) return;
+  browserLog.error("api.call_failed", {
+    attributes: {
+      request_id: requestId,
+      method,
+      route: path.split("?")[0],
+      status: failure.status ?? 0,
+      code: failure.code,
+    },
+  });
 }
 
 /**
@@ -139,26 +176,40 @@ export async function apiFetch<T>(
   const token =
     !env.testMode && !ticketed && tokenSource ? await tokenSource() : null;
   const url = path.startsWith("/api/") ? path : `${apiBasePath()}${path}`;
+  const requestId = newRequestId();
   const requestHeaders: Record<string, string> = {
+    "x-request-id": requestId,
     ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(actor ? { "x-mock-actor": actor } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...((headers ?? {}) as Record<string, string>),
   };
-  const res =
-    onUploadProgress && rest.body
-      ? await uploadWithProgress(url, {
-          method: rest.method ?? "POST",
-          headers: requestHeaders,
-          body: rest.body,
-          onProgress: onUploadProgress,
-          signal: rest.signal,
-        })
-      : await fetch(url, {
-          ...rest,
-          headers: requestHeaders,
-          ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
-        });
+  const method =
+    rest.method ?? (onUploadProgress && rest.body ? "POST" : "GET");
+  let res: Response;
+  try {
+    res =
+      onUploadProgress && rest.body
+        ? await uploadWithProgress(url, {
+            method,
+            headers: requestHeaders,
+            body: rest.body,
+            onProgress: onUploadProgress,
+            signal: rest.signal,
+          })
+        : await fetch(url, {
+            ...rest,
+            headers: requestHeaders,
+            ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+          });
+  } catch (failure) {
+    const aborted =
+      failure instanceof DOMException && failure.name === "AbortError";
+    if (!aborted) {
+      reportFailedCall(method, path, requestId, { code: "network_error" });
+    }
+    throw failure;
+  }
 
   if (res.status === 204) {
     return undefined as T;
@@ -175,6 +226,7 @@ export async function apiFetch<T>(
   }
 
   if (!res.ok) {
+    const failedId = responseRequestId(res, requestId);
     const envelope = parsed as ErrorEnvelope | undefined;
     if (envelope && typeof envelope === "object" && envelope.error?.code) {
       if (
@@ -194,14 +246,33 @@ export async function apiFetch<T>(
       }
       // A failure always carries a message: an empty one reads as no error
       // to every `error ? … : …` view and drew the empty state on a 500.
+      if (res.status >= 500) {
+        reportFailedCall(method, path, failedId, {
+          status: res.status,
+          code: envelope.error.code,
+        });
+      }
       throw new ApiError(
         envelope.error.code,
         envelope.error.message || `API ${path} failed`,
         res.status,
         envelope.error.details,
+        failedId,
       );
     }
-    throw new ApiError("unknown_error", `API ${path} failed`, res.status);
+    if (res.status >= 500) {
+      reportFailedCall(method, path, failedId, {
+        status: res.status,
+        code: "unknown_error",
+      });
+    }
+    throw new ApiError(
+      "unknown_error",
+      `API ${path} failed`,
+      res.status,
+      undefined,
+      failedId,
+    );
   }
 
   return parsed as T;
