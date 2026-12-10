@@ -80,7 +80,7 @@ class SettingsScreen extends ConsumerWidget {
                 child: PaneBack(
                   onBack: close,
                   child: KeyedSubtree(
-                    key: GlobalObjectKey(open),
+                    key: ref.watch(settingsPageKeysProvider)[open],
                     child: open.screen,
                   ),
                 ),

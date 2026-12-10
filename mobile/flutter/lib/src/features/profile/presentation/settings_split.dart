@@ -48,6 +48,17 @@ selectedSettingsPageProvider =
       SelectedSettingsPage.new,
     );
 
+/// The key that keeps a Settings page's state while it moves between the
+/// split's detail pane and the narrowed page: one per provider scope, so two
+/// windows never share it.
+final Provider<Map<SettingsPage, GlobalKey>> settingsPageKeysProvider =
+    Provider<Map<SettingsPage, GlobalKey>>(
+      (ref) => <SettingsPage, GlobalKey>{
+        for (final page in SettingsPage.values)
+          page: GlobalKey(debugLabel: 'settings ${page.name}'),
+      },
+    );
+
 class SelectedSettingsPage extends Notifier<SettingsPage?> {
   @override
   SettingsPage? build() => null;
@@ -109,7 +120,10 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
         onBack: () => ref
             .read(selectedSettingsPageProvider.notifier)
             .select(SettingsPage.accountData),
-        child: KeyedSubtree(key: GlobalObjectKey(page), child: page.screen),
+        child: KeyedSubtree(
+          key: ref.watch(settingsPageKeysProvider)[page],
+          child: page.screen,
+        ),
       ),
     );
   }
