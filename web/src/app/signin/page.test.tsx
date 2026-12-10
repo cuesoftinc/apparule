@@ -39,10 +39,20 @@ vi.mock("@/components/ui/AppleAuthButton", () => ({
     </button>
   ),
 }));
-vi.mock("@/components/ui/EmailCodeForm", () => ({
-  EmailCodeForm: ({ redirectTo }: { redirectTo?: string }) => (
-    <button type="button" data-redirect-to={redirectTo}>
-      Continue with Email
+vi.mock("@/components/ui/IdentifierCodeForm", () => ({
+  IdentifierCodeForm: ({
+    redirectTo,
+    phoneEnabled,
+  }: {
+    redirectTo?: string;
+    phoneEnabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      data-redirect-to={redirectTo}
+      data-phone-enabled={String(phoneEnabled)}
+    >
+      Continue
     </button>
   ),
 }));
@@ -89,9 +99,25 @@ describe("sign-in page providers", () => {
       screen.getByRole("button", { name: /continue with google/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /continue with email/i }),
+      screen.getByRole("button", { name: "Continue" }),
     ).toBeInTheDocument();
   });
+
+  it.each([true, false])(
+    "shows one sign-in form, and it texts codes only when the API says phone is %s",
+    async (phone) => {
+      providers.mockResolvedValue({
+        google: true,
+        apple: true,
+        email: true,
+        phone,
+      });
+      const { container } = await renderPage();
+      const forms = container.querySelectorAll("[data-phone-enabled]");
+      expect(forms).toHaveLength(1);
+      expect(forms[0]).toHaveAttribute("data-phone-enabled", String(phone));
+    },
+  );
 });
 
 describe("sign-in page return path", () => {
@@ -99,7 +125,7 @@ describe("sign-in page return path", () => {
     `gate: ${path}`,
     `Continue with Apple: ${path}`,
     `Continue with Google: ${path}`,
-    `Continue with Email: ${path}`,
+    `Continue: ${path}`,
   ];
 
   beforeEach(() =>

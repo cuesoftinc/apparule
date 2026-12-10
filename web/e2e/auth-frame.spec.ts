@@ -39,8 +39,10 @@ const PAGES: FramePage[] = [
     name: "sign-in code step",
     open: async (page) => {
       await page.goto("/signin");
-      await page.getByLabel("Email address").fill("kiki.adeyemi@example.com");
-      await page.getByRole("button", { name: /continue with email/i }).click();
+      await page
+        .getByLabel("Email or phone number")
+        .fill("kiki.adeyemi@example.com");
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByLabel("Six-digit code").waitFor();
     },
   },
