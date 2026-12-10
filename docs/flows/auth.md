@@ -681,14 +681,16 @@ return later for designer KYC, which Paystack owns anyway (A-2).
 
 Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{document}` (emitted by the consent endpoints, F1-5) — counters only, per the master registry.
 
-- [ ] Handoff replay is rejected with `handoff_invalid` (test with a reused code)
-- [ ] Cookie requests from another origin are rejected
-- [ ] Sign-in works inside IG/webview browsers (full-page redirects only)
+- [x] Handoff replay is rejected with `handoff_invalid` (test with a reused code: `TestAReusedHandoffIsRefusedWithHandoffInvalid`)
+- [x] Cookie requests from another origin are rejected (`TestCookieRequestAllowed`, `TestAuthenticateGuardsTheSessionCookie`: foreign origin, sibling subdomain, missing headers)
+- [ ] Sign-in works inside IG/webview browsers (full-page redirects only): a manual check, open until recorded (below)
 - [ ] Stub endpoints deleted; retired screens removed from the router
-- [ ] Exactly one ACCOUNT row under concurrent first-login race
+- [x] Exactly one ACCOUNT row under concurrent first-login race (`TestConcurrentFirstSignInsMakeOneAccount`, Google and Apple)
 - [ ] An Apple token with a bad signature, wrong audience, expired or wrong nonce is rejected
 - [ ] An emailed code works once, expires after 10 minutes and is spent after too many wrong tries
 - [ ] Code requests are rate limited per address and per source
 - [ ] Deleting the account revokes Apple first and a deleted account cannot sign in
 - [ ] The fixed review code opens only the marked review account, only after a code request, under the limits of any code
 - [ ] The review account is a designer with no payout details, and every refused request or guess at its address is one audit line
+
+The Instagram webview check is by hand, on a phone, on the deployed staging site: open the site from a link in an Instagram DM or story so it loads in the in-app browser, then sign in with Google, with Apple and with an emailed code, and confirm each lands signed in with no popup and no blank page. Record the date, the Instagram and OS versions and the result under this item; no test stands in for it.
