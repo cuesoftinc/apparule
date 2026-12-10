@@ -460,8 +460,12 @@ screen with a fixed code.
   the binding and the verify limits of the source; a wrong guess is counted as
   any other.
 - It opens only the one account marked `account.review_account`, which only the
-  seed writes (`make seed-sandbox` with `REVIEW_SIGNIN_EMAIL` in its
-  environment, [deploy runbook](../deploy-runbook.md#91-seeding-the-sandbox-ruling-c76)).
+  seed code writes: `make seed-sandbox` with `REVIEW_SIGNIN_EMAIL` in its
+  environment on the sandbox ([deploy runbook](../deploy-runbook.md#91-seeding-the-sandbox-ruling-c76)),
+  and `make review-account-production CONFIRM=production` on production, which
+  has no seed ([deploy runbook](../deploy-runbook.md#101-store-review-sign-in)).
+  The production path makes the account, its adult designer profile and nothing
+  else: no looks, orders, follows, chats, measurements or other accounts.
   The database keeps at most one such account (`account_one_review`) and never
   lets it be staff, an inert seed account, or linked to Google or Apple
   (`account_review_is_plain`). Store review needs full access (App Store

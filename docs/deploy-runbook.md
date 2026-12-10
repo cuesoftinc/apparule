@@ -813,6 +813,21 @@ stay open (the line numbers the issue names have moved: these are the current on
 - On: set `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE` (six digits) in Doppler `apparule/stg` (later `prd`); the Doppler
   Sync run of cuesoft-iac rolls them onto `apparule-api-common`, which logs `auth.review_signin.enabled` at start; then run
   `make seed-sandbox CONFIRM=sandbox` (§9.1).
+- Production has no seed, so its review account comes from `make review-account-production` (the plan) and
+  `make review-account-production CONFIRM=production` (the write), run from a workstation with Doppler `apparule/prd`
+  (it needs no Google credentials and writes no object). It makes the one account App Review signs in with and nothing
+  else: `apparule.guest` ("Apparule Guest") at `REVIEW_SIGNIN_EMAIL`, marked `account.review_account`, an adult designer
+  with no payout details. It writes no seed designer, post, look, order, follow, chat, measurement or photograph and no
+  other account; the review content the sandbox load adds (§9.1) is left out, so the designer has no looks. The guard
+  accepts only the production database (the `apparule-db-apparule-website` Aiven host, role and database `apparule`, TLS)
+  from Doppler `apparule/prd`, refuses inside a service or CI, and a write needs `CONFIRM=production`. Without it the target
+  plans: it reads the database read-only and prints `create`, `present` or the blockers. It refuses, writing nothing, when
+  another account holds the address or the username `apparule.guest`, or the review account has another address; a rerun
+  changes nothing. It prints neither the address nor the code. Afterwards it reads the account back through the principal
+  loader the API uses; to prove the sign-in, request a code for the address and verify with the fixed code against
+  `https://api.apparule.com` (a plain request passes while the human-proof modes of §3.4 are not `enforce`; under `enforce`
+  use the store build), and read the `auth.review_signin.signed_in` line in Cloud Logging
+  (`jsonPayload.Attributes.event`, project `apparule-website`). A `refused` line with `reason` `no_account` means this has not run.
 - The settings stay set while an app is in review on either store. Play may check App access again at any time and Apple
   reviews every update, so delete both only when neither store will review the app again; change the code after each
   review round and give the new one to both stores.
@@ -828,7 +843,7 @@ stay open (the line numbers the issue names have moved: these are the current on
 
   A reviewer types a wrong code a few times at most; more than 10 in an hour is someone guessing. Read the lines'
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
-  export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
+  export schedule, so read the same lines in Cloud Logging (`jsonPayload.Attributes.event`) when Datadog has not caught up.
 
 ### 10.2 Provisioning a cloud instance request
 
