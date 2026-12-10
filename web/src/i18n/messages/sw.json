@@ -261,6 +261,8 @@
   "weightUnitKg": "kg",
   "weightUnitLb": "lb",
   "measureLessAccurate": "Si sahihi sana bila uzito",
+  "measureHeightSuspect": "Hakiki urefu wako. Matokeo haya hayaonekani sawa kwa urefu uliouingiza.",
+  "measureAccuracyDisclaimer": "Vipimo ni makadirio; maamuzi ya kushona vazi ni yako.",
   "measureTabTitle": "Pima",
   "measureTabMeasureAgain": "Pima tena",
   "measureTabHistoryTitle": "Historia",

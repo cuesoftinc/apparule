@@ -620,6 +620,14 @@
   "@measureLessAccurate": {
     "description": "R38: shown on a scan result that was measured without a weight."
   },
+  "measureHeightSuspect": "Double-check your height. These results don’t look right for the height you entered.",
+  "@measureHeightSuspect": {
+    "description": "F2-4: the hint on a result whose size does not fit the typed height (capture-qc.md section 3)."
+  },
+  "measureAccuracyDisclaimer": "Measurements are estimates, and decisions about making a garment are yours.",
+  "@measureAccuracyDisclaimer": {
+    "description": "PRD-6: the one accuracy line wherever measurements render (vault, capture results, order snapshot)."
+  },
   "measureTabTitle": "Measure",
   "@measureTabTitle": {
     "description": "R13: the Measure tab's header title and its bar label."

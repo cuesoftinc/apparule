@@ -46,6 +46,7 @@ import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
   latestByName,
+  heightSuspect,
   LOW_CONFIDENCE,
   measuredPhrase,
   weightMissing,
@@ -422,6 +423,7 @@ export function VaultView({
               values={values}
               confidence={confidence}
               lessAccurate={onShow !== null && weightMissing(onShow)}
+              heightSuspect={onShow !== null && heightSuspect(onShow)}
               onRowClick={() => {
                 setCard("history");
                 void vault.refresh();

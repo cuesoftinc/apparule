@@ -261,6 +261,8 @@
   "weightUnitKg": "كغ",
   "weightUnitLb": "رطل",
   "measureLessAccurate": "أقل دقة دون الوزن",
+  "measureHeightSuspect": "تحقق من طولك. لا تبدو هذه النتائج صحيحة للطول الذي أدخلته.",
+  "measureAccuracyDisclaimer": "القياسات تقديرية، وقرارات تفصيل الملابس تعود إليك.",
   "measureTabTitle": "قياس",
   "measureTabMeasureAgain": "قياس مرة أخرى",
   "measureTabHistoryTitle": "السجل",

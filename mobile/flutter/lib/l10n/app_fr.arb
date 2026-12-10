@@ -262,6 +262,8 @@
   "weightUnitKg": "kg",
   "weightUnitLb": "lb",
   "measureLessAccurate": "Moins précis sans le poids",
+  "measureHeightSuspect": "Vérifiez votre taille. Ces résultats ne semblent pas correspondre à la taille saisie.",
+  "measureAccuracyDisclaimer": "Les mensurations sont des estimations ; les décisions de confection vous appartiennent.",
   "measureTabTitle": "Mesurer",
   "measureTabMeasureAgain": "Mesurer à nouveau",
   "measureTabHistoryTitle": "Historique",

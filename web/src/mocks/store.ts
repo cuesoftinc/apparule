@@ -1921,7 +1921,14 @@ export class MockStore {
       })),
       pipeline_meta: {
         model_version: "mp2d-v2.3",
-        qc: "pass",
+        // capture-qc.md §3: a photo named height_suspect stands for results
+        // that do not fit the typed height.
+        qc: {
+          thresholds_version: "mock",
+          height_suspect: `${input.filenameFront} ${input.filenameSide}`
+            .toLowerCase()
+            .includes("height_suspect"),
+        },
         weight_missing: input.input_weight_kg == null,
       },
       created_at: new Date().toISOString(),

@@ -573,6 +573,21 @@ describe("profile", () => {
     ).toThrow(expect.objectContaining({ code: "template_required" }));
   });
 
+  it("F2-4: a photo named height_suspect comes back flagged, any other does not", () => {
+    const flagged = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "height_suspect-front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(flagged.pipeline_meta.qc).toMatchObject({ height_suspect: true });
+    const plain = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    expect(plain.pipeline_meta.qc).toMatchObject({ height_suspect: false });
+  });
+
   it("errors are MockApiError instances (envelope-able)", () => {
     try {
       store.post("nope", "kiki.adeyemi");

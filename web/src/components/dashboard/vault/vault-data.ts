@@ -63,6 +63,20 @@ export function weightMissing(session: MeasurementSession): boolean {
   return (session.input_weight_kg ?? null) === null;
 }
 
+/**
+ * capture-qc.md §3: the API flags a scan whose results do not fit the typed
+ * height as `pipeline_meta.qc.height_suspect`. A tape entry has no height.
+ */
+export function heightSuspect(session: MeasurementSession): boolean {
+  if (session.method === "manual") return false;
+  const meta = session.pipeline_meta;
+  const qc = meta?.qc;
+  if (qc !== null && typeof qc === "object") {
+    return (qc as { height_suspect?: unknown }).height_suspect === true;
+  }
+  return meta?.height_suspect === true;
+}
+
 /** "Within 0.6 in" accuracy the confidence banner quotes. */
 export function accuracyText(system: UnitSystem): string {
   return system === "metric"

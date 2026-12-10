@@ -85,6 +85,8 @@ export interface MeasurementsPanelProps {
   confidence: { lowCount: number } | null;
   /** R38: the scan on show was measured without a weight. */
   lessAccurate?: boolean;
+  /** capture-qc.md §3: the scan on show does not fit the typed height. */
+  heightSuspect?: boolean;
   onRowClick: () => void;
   canSave: boolean;
   saving: boolean;
@@ -99,6 +101,7 @@ export function MeasurementsPanel({
   values,
   confidence,
   lessAccurate = false,
+  heightSuspect = false,
   onRowClick,
   canSave,
   saving,
@@ -165,6 +168,18 @@ export function MeasurementsPanel({
             </span>
           </div>
         </div>
+      ) : null}
+
+      {heightSuspect ? (
+        <p
+          role="status"
+          data-testid="height-suspect"
+          className="rounded-card border border-border bg-bg-elev px-3 py-2 text-caption text-warn-text"
+        >
+          {t(
+            "Double-check your height. These results don’t look right for the height you entered.",
+          )}
+        </p>
       ) : null}
 
       {lessAccurate ? (
