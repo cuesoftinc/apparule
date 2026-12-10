@@ -43,7 +43,7 @@ export function ChildSafetyPage() {
             aria-labelledby="contents-heading"
             className="flex flex-col gap-4"
           >
-            <h2 id="contents-heading" className={ty("item")}>
+            <h2 id="contents-heading" className={ty("heading")}>
               {page.contents.title}
             </h2>
             <LinkList
@@ -81,7 +81,7 @@ export function ChildSafetyPage() {
               { id: "protections-heading", ...page.who.protections },
             ].map((list) => (
               <div key={list.id} className={WHO_COLUMN}>
-                <h3 id={list.id} className={ty("item")}>
+                <h3 id={list.id} className={ty("heading")}>
                   {list.title}
                 </h3>
                 <FactList
@@ -168,7 +168,7 @@ export function ChildSafetyPage() {
             />
           </div>
           <div className="flex flex-col gap-4">
-            <h3 id="related-heading" className={ty("item")}>
+            <h3 id="related-heading" className={ty("heading")}>
               {page.contact.related}
             </h3>
             <LinkList links={page.contact.links} labelledBy="related-heading" />

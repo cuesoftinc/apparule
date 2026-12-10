@@ -13,7 +13,7 @@ import { LandingButton, Section } from "../parts";
 // column on phones), 24, then the MIT line.
 export function FinalCallSection() {
   return (
-    <Section tint labelledBy="final-call-heading">
+    <Section tint screen labelledBy="final-call-heading">
       <Reveal
         data-testid="final-call"
         className="flex flex-col items-center text-center"

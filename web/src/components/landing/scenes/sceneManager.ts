@@ -137,9 +137,16 @@ function stickyTop(stage: HTMLElement): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+const reducedQuery = () => matchMedia("(prefers-reduced-motion: reduce)");
+
+/** The scene's time for a surface: the finished frame under Reduce Motion, else where the scroll has it. */
+function timeOf(surface: Surface): number {
+  if (reducedQuery().matches) return SCENE_WINDOWS[surface.id][1];
+  return sceneTime(sceneProgress(surface.track, surface.stage), surface.id);
+}
+
 function targetOf(item: Live): number {
-  const { track, stage } = item.surface;
-  return sceneTime(sceneProgress(track, stage), item.surface.id);
+  return timeOf(item.surface);
 }
 
 function sizeCanvas(item: Live) {
@@ -272,6 +279,7 @@ function start() {
   const onScroll = () => schedule();
   const onTheme = () => markAllDirty();
   const dark = matchMedia("(prefers-color-scheme: dark)");
+  const motion = reducedQuery();
   const watch = new MutationObserver(onTheme);
   watch.observe(document.documentElement, {
     attributes: true,
@@ -280,6 +288,7 @@ function start() {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onTheme);
   dark.addEventListener("change", onTheme);
+  motion.addEventListener("change", onTheme);
   teardown = () => {
     observer?.disconnect();
     resizer?.disconnect();
@@ -287,6 +296,7 @@ function start() {
     window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onTheme);
     dark.removeEventListener("change", onTheme);
+    motion.removeEventListener("change", onTheme);
     cancelAnimationFrame(raf);
     raf = 0;
     observer = null;
@@ -302,10 +312,7 @@ export function registerSurface(surface: Surface): () => void {
   }
   if (failed) surface.onStatus("unavailable");
   else surface.onStatus(engine ? "ready" : "loading");
-  const initial = sceneTime(
-    sceneProgress(surface.track, surface.stage),
-    surface.id,
-  );
+  const initial = timeOf(surface);
   const item: Live = {
     surface,
     visible: false,

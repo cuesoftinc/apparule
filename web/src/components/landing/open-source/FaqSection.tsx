@@ -51,7 +51,7 @@ function FaqRow({
           "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ln-accent",
         )}
       >
-        <span data-faq-question="" className={ty("item")}>
+        <span data-faq-question="" className={ty("heading")}>
           {keepDash(question)}
         </span>
         <Glyph
@@ -101,7 +101,7 @@ export function FaqSection() {
   }, [deepLink]);
 
   return (
-    <Section id="faq" labelledBy="faq-heading">
+    <Section id="faq" screen labelledBy="faq-heading">
       <div
         data-grid="faq"
         className="ln-grid items-start gap-y-(--ln-header-gap)"

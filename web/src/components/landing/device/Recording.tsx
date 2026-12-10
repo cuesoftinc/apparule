@@ -466,10 +466,13 @@ export function Device({
   group,
   order,
   active,
+  sizes,
   className,
 }: {
   clip: Clip;
   size: DeviceSize;
+  /** The `sizes` attribute of the screen picture, where the size's own does not fit. */
+  sizes?: string;
   className?: string;
 } & RecordingOptions) {
   const player = useRecording(clip, { group, order, active });
@@ -480,7 +483,7 @@ export function Device({
       className={className}
       control={player.recorded ? <RecordingControl player={player} /> : null}
     >
-      <Recording player={player} sizes={DEVICE_SIZES[size]} />
+      <Recording player={player} sizes={sizes ?? DEVICE_SIZES[size]} />
     </DeviceFrame>
   );
 }

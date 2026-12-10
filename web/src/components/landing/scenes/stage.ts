@@ -1,9 +1,8 @@
 // Shared parts of the three scenes: theme colours, studio lighting with a
-// soft floor, camera framing and the shape every scene follows. A studio
-// clears to the section's own ground (spec C85 §1.8): no box, border or
-// backdrop stands round the figure, only the contact shadow under her feet.
+// soft floor, camera framing and the shape every scene follows.
 import {
   CircleGeometry,
+  CanvasTexture,
   Color,
   DirectionalLight,
   Material,
@@ -12,6 +11,7 @@ import {
   PerspectiveCamera,
   Scene,
   ShadowMaterial,
+  SRGBColorSpace,
   Texture,
   Vector2,
   WebGLRenderer,
@@ -83,6 +83,29 @@ export function fitDistance(
   return Math.max(halfH / tan, halfW / (tan * aspect));
 }
 
+// Soft grey studio backdrop: a radial gradient painted once per theme.
+const BACKDROP = {
+  light: ["#cbcbce", "#b9b9bd"],
+  dark: ["#3a3b42", "#212227"],
+} as const;
+
+function backdropTexture(mode: Mode): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const [inner, outer] = BACKDROP[mode];
+    const g = ctx.createRadialGradient(128, 112, 10, 128, 128, 190);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 export interface Studio {
   key: DirectionalLight;
   rim: DirectionalLight;
@@ -145,15 +168,17 @@ export function addStudio(
   rim.target.position.set(0, height * 0.5, 0);
   scene.add(rim, rim.target);
 
-  const clear = new Color();
-  scene.background = clear;
+  const backdrops = {
+    light: backdropTexture("light"),
+    dark: backdropTexture("dark"),
+  };
   return {
     key,
     rim,
     floor,
     contact,
     setTheme(theme) {
-      clear.copy(theme.ground);
+      scene.background = backdrops[theme.mode];
       const look = THEME_LOOK[theme.mode];
       (floor.material as ShadowMaterial).opacity = look.shadow;
       (contact.material as MeshBasicMaterial).opacity = look.contact;
@@ -167,6 +192,8 @@ export function addStudio(
       m.map?.dispose();
       m.dispose();
       key.shadow.map?.dispose();
+      backdrops.light.dispose();
+      backdrops.dark.dispose();
     },
   };
 }

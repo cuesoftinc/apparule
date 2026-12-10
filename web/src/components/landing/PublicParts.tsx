@@ -39,7 +39,7 @@ export function InfoCard({
     <Reveal className={className}>
       <article className={CARD}>
         <IconWrap name={icon} />
-        <Heading className={clsx(ty("item"), "w-full")}>{title}</Heading>
+        <Heading className={clsx(ty("heading"), "w-full")}>{title}</Heading>
         <p className={clsx(ty("body"), "w-full", PROSE)}>{unorphan(body)}</p>
         {children}
       </article>
