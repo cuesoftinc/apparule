@@ -108,6 +108,10 @@ class StoryTray extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
+                  strutStyle: StrutStyle.fromTextStyle(
+                    type.caption,
+                    forceStrutHeight: true,
+                  ),
                   style: type.caption.copyWith(
                     color: seen ? colors.textSecondary : colors.textPrimary,
                   ),
