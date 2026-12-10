@@ -32,31 +32,28 @@ extension CapabilityCopy on Capability {
     Capability.bodyViews => AppIcons.tryOn,
   };
 
-  String get unavailableTitle => switch (this) {
-    Capability.uploadsImages => 'Photo uploads aren’t available yet',
-    Capability.uploadsVideo => 'Video uploads aren’t available yet',
-    Capability.reels => 'Reels aren’t available yet',
-    Capability.live => 'Live isn’t available yet',
-    Capability.adsMedia => 'Ads aren’t available yet',
-    Capability.realtime => 'Live updates aren’t available yet',
-    Capability.buyPromotion => 'Boosting posts isn’t available',
-    Capability.tryOnRender => 'Try-on previews aren’t available yet',
-    Capability.bodyViews => '3D body views aren’t available yet',
+  String unavailableTitle(AppLocalizations l10n) => switch (this) {
+    Capability.uploadsImages => l10n.capabilityOffUploadsImagesTitle,
+    Capability.uploadsVideo => l10n.capabilityOffUploadsVideoTitle,
+    Capability.reels => l10n.capabilityOffReelsTitle,
+    Capability.live => l10n.capabilityOffLiveTitle,
+    Capability.adsMedia => l10n.capabilityOffAdsMediaTitle,
+    Capability.realtime => l10n.capabilityOffRealtimeTitle,
+    Capability.buyPromotion => l10n.capabilityOffBuyPromotionTitle,
+    Capability.tryOnRender => l10n.capabilityOffTryOnRenderTitle,
+    Capability.bodyViews => l10n.capabilityOffBodyViewsTitle,
   };
 
-  String get unavailableBody => switch (this) {
-    Capability.uploadsImages =>
-      'You can still browse, message and keep your measurements.',
-    Capability.uploadsVideo => 'Photos work as usual.',
-    Capability.reels => 'Looks, stories and messages work as usual.',
-    Capability.live => 'Events and fashion weeks work as usual.',
-    Capability.adsMedia =>
-      'Your existing campaigns and receipts stay as they are.',
-    Capability.realtime => 'New messages show up when you open them.',
-    Capability.buyPromotion => 'Your existing campaigns stay as they are.',
-    Capability.tryOnRender =>
-      'The fit read on your measurements works as usual.',
-    Capability.bodyViews => 'Your measurements work as usual.',
+  String unavailableBody(AppLocalizations l10n) => switch (this) {
+    Capability.uploadsImages => l10n.capabilityOffUploadsImagesBody,
+    Capability.uploadsVideo => l10n.capabilityOffUploadsVideoBody,
+    Capability.reels => l10n.capabilityOffReelsBody,
+    Capability.live => l10n.capabilityOffLiveBody,
+    Capability.adsMedia => l10n.capabilityOffAdsMediaBody,
+    Capability.realtime => l10n.capabilityOffRealtimeBody,
+    Capability.buyPromotion => l10n.capabilityOffBuyPromotionBody,
+    Capability.tryOnRender => l10n.capabilityOffTryOnRenderBody,
+    Capability.bodyViews => l10n.capabilityOffBodyViewsBody,
   };
 }
 
@@ -143,12 +140,12 @@ class CapabilityUnavailable extends StatelessWidget {
           child: StateMessage(
             kind: StateMessageKind.empty,
             icon: capability.icon,
-            title: capability.unavailableTitle,
-            body: capability.unavailableBody,
+            title: capability.unavailableTitle(context.l10n),
+            body: capability.unavailableBody(context.l10n),
             // A sheet closes itself; a screen offers its way on or back.
             actionLabel: surface == CapabilitySurface.sheet
                 ? null
-                : actionLabel ?? 'Back to Home',
+                : actionLabel ?? context.l10n.storyBackHome,
             onAction: surface == CapabilitySurface.sheet
                 ? null
                 : onAction ?? () => const HomeRoute().go(context),
@@ -162,7 +159,9 @@ class CapabilityUnavailable extends StatelessWidget {
           ? () =>
                 context.canPop() ? context.pop() : const HomeRoute().go(context)
           : null,
-      backLabel: surface == CapabilitySurface.screen ? 'Back' : null,
+      backLabel: surface == CapabilitySurface.screen
+          ? context.l10n.screenBackLabel
+          : null,
       body: body,
     );
   }
@@ -230,8 +229,8 @@ class CapabilityRetryMessage extends ConsumerWidget {
     kind: StateMessageKind.error,
     icon: AppIcons.alertCircle,
     title: context.l10n.copy059,
-    body: 'Check your connection and try again.',
-    actionLabel: 'Try Again',
+    body: context.l10n.discoverErrorBody,
+    actionLabel: context.l10n.discoverErrorAction,
     onAction: () =>
         unawaited(ref.read(capabilitiesProvider.notifier).refresh()),
   );
@@ -253,7 +252,9 @@ class _Unreachable extends StatelessWidget {
           ? () =>
                 context.canPop() ? context.pop() : const HomeRoute().go(context)
           : null,
-      backLabel: surface == CapabilitySurface.screen ? 'Back' : null,
+      backLabel: surface == CapabilitySurface.screen
+          ? context.l10n.screenBackLabel
+          : null,
       body: body,
     );
   }

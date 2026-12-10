@@ -57,10 +57,10 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
                   icon: AppIcons.radio,
                   title: liveOn
                       ? l10n.runwaysEmptyTitle
-                      : Capability.live.unavailableTitle,
+                      : Capability.live.unavailableTitle(context.l10n),
                   body: liveOn
                       ? l10n.runwaysEmptyBody
-                      : Capability.live.unavailableBody,
+                      : Capability.live.unavailableBody(context.l10n),
                   actionLabel: l10n.runwaysEmptyAction,
                   onAction: () =>
                       unawaited(const FashionWeeksRoute().push<void>(context)),

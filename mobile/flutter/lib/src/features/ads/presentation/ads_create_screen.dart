@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
@@ -1246,7 +1247,7 @@ String creativeUploadError(Object error) {
           : 'That photo could not be used. Pick another.';
     }
     if (code == 'capability_unavailable') {
-      return '${Capability.uploadsImages.unavailableTitle}.';
+      return '${AppLocalizationsEn().capabilityOffUploadsImagesTitle}.';
     }
     if (error.status == 503) {
       return 'The safety check isn’t answering, so nothing was stored. '
