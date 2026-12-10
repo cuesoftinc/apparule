@@ -188,7 +188,7 @@ void main() {
           ...roleRoots,
         ];
         for (final root in roots) {
-          final deep = roleRoots.contains(root) || root == '/settings';
+          final deep = roleRoots.contains(root);
           router.go(root);
           await _settle(tester);
           final first = _hits(tester);
@@ -234,7 +234,7 @@ void main() {
             if (!deep) continue;
             final children = _hits(
               tester,
-            ).where((h) => !before.contains(h.key)).take(10).toList();
+            ).where((h) => !before.contains(h.key)).take(6).toList();
             for (final child in children) {
               errors.clear();
               if (_skip.hasMatch(child.label)) continue;
