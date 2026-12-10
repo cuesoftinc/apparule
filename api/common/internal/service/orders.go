@@ -813,8 +813,13 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 	if err != nil {
 		return page([]model.ThreadMessage(nil), pg), err
 	}
+	return s.messagesOut(ctx, rows, quotes, pg)
+}
+
+// messagesOut signs each message's photos and attaches its quote, after the transaction has closed.
+func (s *Services) messagesOut(ctx context.Context, rows []repository.MessageRow, quotes map[string]*model.ReplyQuote, pg Paging) (any, error) {
 	var list []model.ThreadMessage
-	for _, m := range rows { // signed after the transaction closes
+	for _, m := range rows {
 		msg := m.ThreadMessage
 		msg.Attachments = []model.MessageAttachment{}
 		keys := m.AttachKeys
@@ -1504,8 +1509,14 @@ func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, 
 	}
 	var list []model.StaffDispute
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1)
-		return err
+		if list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1); err != nil {
+			return err
+		}
+		ids := make([]string, len(list))
+		for i, d := range list {
+			ids[i] = d.OrderID
+		}
+		return repository.RecordStaffListed(ctx, tx, p.AccountID, ids)
 	})
 	for i := range list {
 		if list[i].PostThumbKey != nil {

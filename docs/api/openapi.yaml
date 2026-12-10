@@ -685,6 +685,11 @@ paths:
   /api/v1/moderation/money/{id}/resolve:
     post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Close a money outcome (staff only) after settling it with the provider: body {note} 1 to 500 characters; sets resolved_at and records who closed it and why; 403 forbidden, 404 not_found (also for an outcome that needs nobody), 409 already_resolved, 422 validation_failed", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string, minLength: 1, maxLength: 500 } } } } } }, responses: { "200": { description: The closed outcome } } }
 
+  /api/v1/moderation/requests/{id}:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Read an order that has or had a dispute (staff only): the order with its measurement snapshot, delivery, payment and timeline; every read is kept in staff_read_audit; 403 forbidden, 404 not_found for an order with no dispute", responses: { "200": { description: Order }, "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }, "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } } } }
+  /api/v1/moderation/requests/{id}/messages:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Cursor" }], summary: "Read the thread of an order that has or had a dispute (staff only), oldest first; every read is kept in staff_read_audit", responses: { "200": { description: Page }, "403": { description: forbidden }, "404": { description: not_found } } }
+    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Support writes into the thread of an order under dispute (staff only): body {body} 1 to 1000 characters; the message carries staff true and author_id support, both parties are notified; 403 forbidden, 404 not_found, 409 dispute_closed, 422 validation_failed", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 1000 } } } } } }, responses: { "201": { description: The message } } }
   /api/v1/notifications:
     get:
       tags: ["notifications"]

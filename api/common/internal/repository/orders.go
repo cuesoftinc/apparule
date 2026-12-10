@@ -294,8 +294,8 @@ type MessageRow struct {
 
 func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limit int) ([]MessageRow, error) {
 	rows, err := tx.Query(ctx, `SELECT t.id, t.request_id,
-			CASE WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
-			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text,
+			CASE WHEN t.author_is_staff THEN 'support' WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
+			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text, t.author_is_staff,
 			coalesce((SELECT array_agg(a.media_id::text ORDER BY a.position) FROM thread_message_attachment a WHERE a.message_id = t.id), '{}'),
 			coalesce((SELECT array_agg(am.object_key ORDER BY a.position) FROM thread_message_attachment a JOIN media am ON am.id = a.media_id
 				WHERE a.message_id = t.id), '{}')
@@ -306,7 +306,7 @@ func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limi
 	}
 	return collect(rows, func(r pgx.Row) (*MessageRow, error) {
 		var m MessageRow
-		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt, &m.ReplyToID, &m.AuthorAccountID, &m.AttachIDs, &m.AttachKeys)
+		return &m, r.Scan(&m.ID, &m.RequestID, &m.AuthorID, &m.Body, &m.MediaKey, &m.CreatedAt, &m.ReplyToID, &m.AuthorAccountID, &m.Staff, &m.AttachIDs, &m.AttachKeys)
 	})
 }
 
