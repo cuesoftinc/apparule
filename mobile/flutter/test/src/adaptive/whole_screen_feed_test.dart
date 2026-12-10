@@ -377,7 +377,7 @@ const ServedAd _ad = ServedAd(
   cta: 'view_look',
 );
 
-const _Page _home = _Page('home', '/');
+const _Page _home = _Page('home', '/', stream: true);
 
 Finder _shareAction() => find.byWidgetPredicate(
   (w) => w is MediaAction && w.kind == MediaActionKind.share,
@@ -394,7 +394,7 @@ final List<_SheetCase> _sheets = <_SheetCase>[
   ),
   _SheetCase(
     'create menu (designer)',
-    const _Page('home', '/', designer: true),
+    const _Page('home', '/', designer: true, stream: true),
     (tester) async {
       await _show(showCreateMenu)(tester);
       expect(find.text('Look'), findsOneWidget);
@@ -796,7 +796,11 @@ void main() {
         testWidgets('${page.name} fills the window', (tester) async {
           await _open(tester, page, size.size);
           expect(tester.takeException(), isNull);
-          await expectWholeScreen(tester, reason: page.name);
+          await expectWholeScreen(
+            tester,
+            reason: page.name,
+            stream: page.stream,
+          );
           await tester.pumpWidget(const SizedBox.shrink());
         });
       }
@@ -809,7 +813,11 @@ void main() {
             await tester.ensureVisible(control.first);
             await tester.pumpAndSettle();
           }
-          await expectWholeScreen(tester, reason: '${sheet.name}: the page');
+          await expectWholeScreen(
+            tester,
+            reason: '${sheet.name}: the page',
+            stream: sheet.page.stream,
+          );
           // The page's pictures decode first: a deep link rebuilds the page
           // under the sheet with them drawn, so the shot to compare with must
           // have them too.
