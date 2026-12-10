@@ -327,7 +327,7 @@ func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, ve
 // ExportData is "Download my data" (pages.md B7; data-model.md §4).
 func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any, error) {
 	out := map[string]any{}
-	var rows []*repository.OrderRow
+	var rows, designerRows []*repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		account, err := repository.GetAccount(ctx, tx, p.AccountID)
 		if err != nil {
@@ -371,6 +371,30 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 	out["orders"] = orderOut
 	return out, nil
 }
+		designerID := ""
+		if d, err := repository.DesignerByAccount(ctx, tx, p.AccountID); err == nil {
+			designerID = d.ID
+		} else if !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		side, err := repository.ExportDesignerSide(ctx, tx, p.AccountID, designerID)
+		if err != nil {
+			return err
+		}
+		asDesigner, err := repository.ListOrders(ctx, tx, p.AccountID, "designer", 0, 10_000)
+		if err != nil {
+			return err
+		}
+		designerRows = asDesigner
+		out["designer_profile"] = side.DesignerProfile
+		out["posts"] = side.Posts
+		out["earnings"] = side.Earnings
+		out["payouts"] = side.Payouts
+		out["comments"] = side.Comments
+		out["messages"] = side.Messages
+		out["follows"] = side.Follows
+		out["blocks"] = side.Blocks
+		out["reports_filed"] = side.ReportsFiled
 
 // ── Designer profile (flows/designer.md §1) ─────────────────────────────
 
@@ -387,6 +411,11 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	}
 	var out *model.DesignerProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+	designerOut := make([]model.Order, len(designerRows))
+	for i, o := range designerRows {
+		designerOut[i] = *s.orderOut(ctx, o)
+	}
+	out["orders_as_designer"] = designerOut
 		if _, err := repository.EnableDesigner(ctx, tx, p.AccountID, displayName, bio); err != nil {
 			return err
 		}
