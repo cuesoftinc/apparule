@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,7 @@ class AppSwitch extends StatelessWidget {
                 AnimatedContainer(
                   duration: duration,
                   curve: motion.standardEasing,
-                  padding: const EdgeInsets.all(2),
+                  padding: const EdgeInsets.all(AppSpaceTokens.s2),
                   decoration: BoxDecoration(
                     color: value ? colors.accentDefault : colors.lineStrong,
                     borderRadius: radius,
@@ -67,7 +68,10 @@ class AppSwitch extends StatelessWidget {
                         color: value ? colors.textOnAccent : colors.bgSurface,
                         shape: BoxShape.circle,
                       ),
-                      child: const SizedBox(width: 24, height: 24),
+                      child: const SizedBox(
+                        width: AppSpaceTokens.s24,
+                        height: AppSpaceTokens.s24,
+                      ),
                     ),
                   ),
                 ),

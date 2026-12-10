@@ -62,25 +62,3 @@ class AppSurface extends StatelessWidget {
     );
   }
 }
-
-/// AppSectionLabel — the Body Strong label above a group, as in the Figma
-/// `List Label` ("What Gets Deleted").
-class AppSectionLabel extends StatelessWidget {
-  const AppSectionLabel(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return Semantics(
-      header: true,
-      child: Text(
-        text,
-        style: typography.bodyStrong.copyWith(color: colors.textPrimary),
-      ),
-    );
-  }
-}

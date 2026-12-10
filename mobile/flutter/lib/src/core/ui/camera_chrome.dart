@@ -228,7 +228,7 @@ class CameraChrome extends StatelessWidget {
     final type = context.appType;
     return Container(
       height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
       decoration: BoxDecoration(
         color: colors.glassPill,
         border: Border.all(color: colors.glassRim),
@@ -260,7 +260,7 @@ class CameraChrome extends StatelessWidget {
     final type = context.appType;
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 14,
+        horizontal: AppSpaceTokens.s14,
         vertical: AppSpaceTokens.s6,
       ),
       decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -108,7 +109,7 @@ class _StatusPillState extends State<StatusPill>
         duration: motion.base,
         curve: motion.standardEasing,
         height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radii.full),

@@ -58,7 +58,9 @@ class LiveCommentRow extends StatelessWidget {
                       const SizedBox(width: AppSpaceTokens.s6),
                       Container(
                         height: 18,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s8,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.violetSoft,

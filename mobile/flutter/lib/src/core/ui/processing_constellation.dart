@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -84,7 +85,7 @@ class ProcessingConstellation extends StatelessWidget {
           ),
         ),
         if (showStatus) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           Semantics(
             liveRegion: true,
             child: Row(
@@ -92,7 +93,9 @@ class ProcessingConstellation extends StatelessWidget {
               children: <Widget>[
                 if (icon != null)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 4),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpaceTokens.s4,
+                    ),
                     child: Icon(icon, size: 14, color: statusColor),
                   ),
                 Flexible(

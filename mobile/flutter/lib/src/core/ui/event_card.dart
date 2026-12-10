@@ -466,9 +466,9 @@ class _SkeletonLine extends StatelessWidget {
           child: Text('\u00A0', maxLines: 1, style: style),
         ),
         const Positioned.fill(
-          top: 2,
-          bottom: 2,
-          child: SkeletonFill(radius: 4),
+          top: AppSpaceTokens.s2,
+          bottom: AppSpaceTokens.s2,
+          child: SkeletonFill(radius: AppSpaceTokens.s4),
         ),
       ],
     ),

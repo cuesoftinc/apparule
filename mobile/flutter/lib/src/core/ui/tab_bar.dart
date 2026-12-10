@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -92,7 +93,10 @@ class _IosBar extends StatelessWidget {
         PlatformVersion.isIOS26OrLater;
     final pillWidth = 2 * _inset + _tabWidth * bar.tabs.length;
     final items = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _inset, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _inset,
+        vertical: AppSpaceTokens.s4,
+      ),
       child: Row(
         children: <Widget>[
           for (final tab in bar.tabs)
@@ -170,7 +174,7 @@ class _AndroidBar extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s4),
             child: Row(
               children: <Widget>[
                 for (final tab in bar.tabs)

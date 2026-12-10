@@ -250,7 +250,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       rows.add(
         const Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16 + 32,
+            horizontal: AppSpaceTokens.s16 + AppSpaceTokens.s32,
             vertical: AppSpaceTokens.s4,
           ),
           child: Align(

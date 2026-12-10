@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Button` set's `Style` axis (14:88), plus [quietDanger], the
@@ -46,6 +47,7 @@ class Button extends StatelessWidget {
     this.loading = false,
     this.loadingLabel,
     this.expand = false,
+    this.matchField = false,
     this.icon,
     this.platform,
     this.focusNode,
@@ -66,6 +68,10 @@ class Button extends StatelessWidget {
   /// Stretch to the parent's width.
   final bool expand;
 
+  /// Sits beside or inside a text field: takes the field's height and
+  /// radius, on every platform.
+  final bool matchField;
+
   /// Leading 20 px glyph (Figma `showIcon`, Primary, Secondary, Ghost and
   /// Destructive).
   final IconData? icon;
@@ -84,7 +90,11 @@ class Button extends StatelessWidget {
     final ios = resolved.isIos;
 
     final compact = size == ButtonSize.sm;
-    final height = compact ? 36.0 : 44.0;
+    final height = matchField
+        ? kFieldMinHeight
+        : compact
+        ? 36.0
+        : 44.0;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12
@@ -93,7 +103,9 @@ class Button extends StatelessWidget {
         : ghost
         ? AppSpaceTokens.s12
         : AppSpaceTokens.s24;
-    final radius = BorderRadius.circular(ios ? radii.md : radii.full);
+    final radius = BorderRadius.circular(
+      ios || matchField ? radii.md : radii.full,
+    );
 
     final Color? fill;
     final Color foreground;

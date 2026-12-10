@@ -44,7 +44,7 @@ class AppInfoRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              spacing: 2,
+              spacing: AppSpaceTokens.s2,
               children: <Widget>[
                 Text(
                   title,

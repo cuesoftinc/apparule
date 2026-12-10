@@ -63,7 +63,7 @@ class Sheet extends StatelessWidget {
     this.glass = false,
     this.cardWidth,
     this.compactHead = false,
-    this.bodyPadding = const EdgeInsets.all(16),
+    this.bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
     super.key,
   });
 
@@ -111,7 +111,7 @@ class Sheet extends StatelessWidget {
     bool glass = false,
     double? cardWidth,
     bool compactHead = false,
-    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(16),
+    EdgeInsetsGeometry bodyPadding = const EdgeInsets.all(AppSpaceTokens.s16),
   }) => showBuilt<T>(
     context,
     (context) => Sheet(
@@ -248,7 +248,9 @@ class Sheet extends StatelessWidget {
                 // Figma Sheet handle row: iOS 28 high with a 36 x 5 grabber,
                 // Android a 32 x 4 drag handle with more room above.
                 Padding(
-                  padding: EdgeInsets.only(top: ios ? 11.5 : 16),
+                  padding: EdgeInsets.only(
+                    top: ios ? 11.5 : AppSpaceTokens.s16,
+                  ),
                   child: Container(
                     width: ios ? 36 : 32,
                     height: ios ? 5 : 4,
@@ -260,8 +262,8 @@ class Sheet extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s12,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -361,7 +363,7 @@ class _StepperHeader extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
           child: Text(
             'Step ${stepper.current + 1} of ${stepper.steps.length} · '
             '${stepper.steps[stepper.current]}',
@@ -422,7 +424,9 @@ class _SheetCardState extends State<_SheetCard> {
           onVerticalDragUpdate: _update,
           onVerticalDragEnd: _end,
           child: Padding(
-            padding: EdgeInsets.only(top: sheet.compactHead ? 0 : 12),
+            padding: EdgeInsets.only(
+              top: sheet.compactHead ? 0 : AppSpaceTokens.s12,
+            ),
             child: SizedBox(
               height: 38,
               child: Center(
@@ -444,7 +448,9 @@ class _SheetCardState extends State<_SheetCard> {
             child: sheet.child,
           ),
         ),
-        SizedBox(height: sheet.compactHead ? 4 : 12),
+        SizedBox(
+          height: sheet.compactHead ? AppSpaceTokens.s4 : AppSpaceTokens.s12,
+        ),
       ],
     );
     return Padding(
@@ -585,7 +591,7 @@ class _Popover extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
                 child: SizedBox(
                   height: 38,
                   child: Center(
@@ -603,7 +609,7 @@ class _Popover extends StatelessWidget {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpaceTokens.s16),
                   child: child,
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -152,7 +153,7 @@ class _AppDateGridState extends State<AppDateGrid> {
               ...appControlOverlays(
                 context,
                 state,
-                radius: BorderRadius.circular(20),
+                radius: BorderRadius.circular(AppRadiusTokens.xl),
               ),
             ],
           ),

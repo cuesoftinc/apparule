@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,7 @@ class CaptureOptionCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
           decoration: BoxDecoration(
             color: colors.bgElev,
             border: Border.all(color: colors.border),
@@ -67,7 +68,7 @@ class CaptureOptionCard extends StatelessWidget {
                 ),
                 child: Icon(mode.icon, size: 20, color: colors.accentStart),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpaceTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +80,7 @@ class CaptureOptionCard extends StatelessWidget {
                         color: colors.text,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
                       mode.body,
                       style: typography.caption13.copyWith(color: colors.text2),
@@ -87,7 +88,7 @@ class CaptureOptionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpaceTokens.s8),
               Icon(LucideIcons.chevronRight, size: 16, color: colors.text2),
             ],
           ),

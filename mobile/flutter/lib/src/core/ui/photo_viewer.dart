@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -69,7 +70,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpaceTokens.s8),
               child: Row(
                 children: <Widget>[
                   AppIconButton(

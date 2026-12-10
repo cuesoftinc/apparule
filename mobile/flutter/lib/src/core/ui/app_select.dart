@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,7 +73,7 @@ class AppSelectField extends StatelessWidget {
               clipBehavior: Clip.none,
               children: <Widget>[
                 Container(
-                  constraints: const BoxConstraints(minHeight: 52),
+                  constraints: const BoxConstraints(minHeight: kFieldMinHeight),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpaceTokens.s16,
                     vertical: AppSpaceTokens.s12,

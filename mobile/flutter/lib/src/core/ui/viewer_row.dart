@@ -40,7 +40,7 @@ class ViewerRow extends StatelessWidget {
           border: Border(bottom: BorderSide(color: colors.lineHairline)),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s10),
           child: Row(
             children: <Widget>[
               Avatar(name: name, image: image),

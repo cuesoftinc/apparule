@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/widgets.dart';
@@ -51,7 +52,7 @@ class ProfileTabs extends StatelessWidget {
                   children: <Widget>[
                     Icon(
                       tab.icon,
-                      size: 24,
+                      size: AppSpaceTokens.s24,
                       color: tab == selected
                           ? colors.textPrimary
                           : colors.textSecondary,
@@ -60,8 +61,8 @@ class ProfileTabs extends StatelessWidget {
                       Positioned(
                         bottom: 0,
                         child: Container(
-                          width: 40,
-                          height: 2,
+                          width: AppSpaceTokens.s40,
+                          height: AppSpaceTokens.s2,
                           color: colors.accentDefault,
                         ),
                       ),

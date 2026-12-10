@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -94,7 +95,9 @@ class PaymentBox extends StatelessWidget {
               children: <Widget>[
                 if (shape.icon != null)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpaceTokens.s8,
+                    ),
                     child: Icon(shape.icon, size: 18, color: iconColor),
                   ),
                 Expanded(
@@ -108,7 +111,7 @@ class PaymentBox extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               shape.body,
               style: typography.caption.copyWith(
@@ -125,7 +128,7 @@ class PaymentBox extends StatelessWidget {
                 when cta.kind == ButtonKind.primary
                     ? (onPay != null || cta.loading)
                     : onAction != null) ...<Widget>[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpaceTokens.s8),
               Button(
                 label: cta.label,
                 kind: cta.kind,
@@ -165,9 +168,9 @@ class PaymentBox extends StatelessWidget {
   ) => !showEscrowExplainer
       ? const SizedBox.shrink()
       : Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
           child: Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpaceTokens.s12),
             decoration: BoxDecoration(
               color: colors.bgRaised,
               borderRadius: BorderRadius.circular(radii.md),
@@ -176,7 +179,10 @@ class PaymentBox extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 2, end: 8),
+                  padding: const EdgeInsetsDirectional.only(
+                    top: AppSpaceTokens.s2,
+                    end: AppSpaceTokens.s8,
+                  ),
                   child: Icon(
                     LucideIcons.info,
                     size: 16,
@@ -355,7 +361,7 @@ class CheckoutPaymentBox extends StatelessWidget {
     final paid = state == CheckoutState.paid;
     final error = state == CheckoutState.error;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
       decoration: BoxDecoration(
         color: colors.bgSurface,
         borderRadius: BorderRadius.circular(radii.lg),
@@ -365,7 +371,7 @@ class CheckoutPaymentBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(title, style: type.label.copyWith(color: colors.textSecondary)),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpaceTokens.s4),
           Text(
             amount,
             style: type.title.copyWith(
@@ -374,7 +380,7 @@ class CheckoutPaymentBox extends StatelessWidget {
             ),
           ),
           if (message != null) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpaceTokens.s8),
             Text(
               message!,
               style: type.body.copyWith(
@@ -386,7 +392,7 @@ class CheckoutPaymentBox extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpaceTokens.s12),
           if (!paid)
             Button(
               label: actionLabel,

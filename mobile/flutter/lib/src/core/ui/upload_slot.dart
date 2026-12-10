@@ -50,7 +50,7 @@ class UploadSlot extends StatelessWidget {
                           children: <Widget>[
                             Icon(
                               AppIcons.plus,
-                              size: 24,
+                              size: AppSpaceTokens.s24,
                               color: colors.textSecondary,
                             ),
                             const SizedBox(height: AppSpaceTokens.s4),
@@ -79,15 +79,15 @@ class UploadSlot extends StatelessWidget {
                   dimension: 44,
                   child: Center(
                     child: Container(
-                      width: 24,
-                      height: 24,
+                      width: AppSpaceTokens.s24,
+                      height: AppSpaceTokens.s24,
                       decoration: BoxDecoration(
                         color: colors.glassPill,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         AppIcons.close,
-                        size: 14,
+                        size: AppSpaceTokens.s14,
                         color: colors.textOnMedia,
                       ),
                     ),

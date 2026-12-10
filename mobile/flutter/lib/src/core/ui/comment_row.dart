@@ -133,7 +133,7 @@ class CommentRow extends StatelessWidget {
                             Container(
                               height: 20,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: AppSpaceTokens.s8,
                               ),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(

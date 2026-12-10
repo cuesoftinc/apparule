@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
@@ -124,13 +125,16 @@ class _PostCardState extends State<PostCard> {
         border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // Header — Figma master: px 12 / py 8 / gap 8.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s12,
+                vertical: AppSpaceTokens.s8,
+              ),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -215,7 +219,9 @@ class _PostCardState extends State<PostCard> {
                         right: 12,
                         child: Container(
                           height: 22,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpaceTokens.s8,
+                          ),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: colors.text,
@@ -240,7 +246,7 @@ class _PostCardState extends State<PostCard> {
             // Figma master: progress dots sit below the media, not over it.
             if (carousel)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
@@ -248,7 +254,9 @@ class _PostCardState extends State<PostCard> {
                       Container(
                         width: i == slide ? 6 : 4,
                         height: i == slide ? 6 : 4,
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s2,
+                        ),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: i == slide ? colors.accentGradient : null,
@@ -259,7 +267,10 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6, top: 4),
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s6,
+                top: AppSpaceTokens.s4,
+              ),
               child: ActionRow(
                 liked: widget.liked,
                 saved: widget.saved,
@@ -273,7 +284,9 @@ class _PostCardState extends State<PostCard> {
             // Like count + caption + comments + CTA + timestamp — one
             // px-16 column at 4px rhythm.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -287,7 +300,7 @@ class _PostCardState extends State<PostCard> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpaceTokens.s4),
                   _Caption(
                     username: widget.username,
                     caption: widget.caption,
@@ -297,7 +310,7 @@ class _PostCardState extends State<PostCard> {
                   ),
                   if (widget.commentCount > 0)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
                       child: GestureDetector(
                         onTap: widget.onComment,
                         child: Text(
@@ -310,7 +323,7 @@ class _PostCardState extends State<PostCard> {
                     ),
                   if (widget.onRequest != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: Button(
                         label: context.l10n.postRequestCta,
                         kind: ButtonKind.secondary,
@@ -320,7 +333,7 @@ class _PostCardState extends State<PostCard> {
                     ),
                   if (widget.timestampLabel != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: Text(
                         widget.timestampLabel!.toUpperCase(),
                         style: typography.micro12.copyWith(
@@ -380,7 +393,7 @@ class _HeaderIdentity extends StatelessWidget {
           image: avatarImage,
           badge: verified ? AvatarBadge.designerVerified : AvatarBadge.none,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpaceTokens.s8),
         Expanded(
           child: Text(
             username,

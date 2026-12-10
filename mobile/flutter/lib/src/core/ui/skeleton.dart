@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -87,25 +88,33 @@ class Skeleton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(left: 12, right: 12, top: 8),
+              padding: const EdgeInsets.only(
+                left: AppSpaceTokens.s12,
+                right: AppSpaceTokens.s12,
+                top: AppSpaceTokens.s8,
+              ),
               child: Row(
                 children: <Widget>[
                   _Shimmer(height: 32, width: 32, radius: radii.pill),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpaceTokens.s12),
                   _Shimmer(height: 12, width: 128, radius: radii.card),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             const AspectRatio(aspectRatio: 1, child: _Shimmer(radius: 0)),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               child: Row(
                 children: <Widget>[
                   for (var i = 0; i < 3; i++)
                     Padding(
-                      padding: EdgeInsetsDirectional.only(end: i < 2 ? 16 : 0),
+                      padding: EdgeInsetsDirectional.only(
+                        end: i < AppSpaceTokens.s2 ? AppSpaceTokens.s16 : 0,
+                      ),
                       child: _Shimmer(
                         height: 24,
                         width: 24,
@@ -115,19 +124,23 @@ class Skeleton extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpaceTokens.s12),
             Padding(
-              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+              padding: const EdgeInsets.only(
+                left: AppSpaceTokens.s16,
+                right: AppSpaceTokens.s16,
+                bottom: AppSpaceTokens.s12,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _Shimmer(height: 12, width: 96, radius: radii.card),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpaceTokens.s8),
                   FractionallySizedBox(
                     widthFactor: 0.75,
                     child: _Shimmer(height: 12, radius: radii.card),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpaceTokens.s8),
                   _Shimmer(
                     height: 40,
                     width: double.infinity,
@@ -229,8 +242,11 @@ class _ShimmerState extends State<_Shimmer>
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   // The 8% white overlay sweeps left → right (MI-19).
-                  begin: Alignment(2 * _controller.value - 2, 0),
-                  end: Alignment(2 * _controller.value, 0),
+                  begin: Alignment(
+                    AppSpaceTokens.s2 * _controller.value - AppSpaceTokens.s2,
+                    0,
+                  ),
+                  end: Alignment(AppSpaceTokens.s2 * _controller.value, 0),
                   colors: <Color>[
                     base,
                     Color.alphaBlend(const Color(0x14FFFFFF), base),

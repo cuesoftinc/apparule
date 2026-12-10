@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -34,7 +35,10 @@ class RecipientChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
             decoration: BoxDecoration(
               color: colors.accentTint,
               borderRadius: radius,
@@ -43,7 +47,7 @@ class RecipientChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Avatar(name: name, size: AvatarSize.xs, image: image),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpaceTokens.s6),
                 Flexible(
                   child: Text(
                     name,
@@ -54,7 +58,7 @@ class RecipientChip extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpaceTokens.s6),
                 Icon(AppIcons.close, size: 16, color: colors.textPrimary),
               ],
             ),
