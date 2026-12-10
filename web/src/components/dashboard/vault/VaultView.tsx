@@ -45,6 +45,7 @@ import {
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
+  currentMeasurements,
   latestByName,
   heightSuspect,
   LOW_CONFIDENCE,
@@ -139,7 +140,7 @@ export function VaultView({
   const confidence =
     onShow && onShow.method !== "manual"
       ? {
-          lowCount: onShow.measurements.filter(
+          lowCount: currentMeasurements(onShow).filter(
             (m) => m.confidence !== null && m.confidence < LOW_CONFIDENCE,
           ).length,
         }
@@ -263,6 +264,17 @@ export function VaultView({
           )
         }
         onExport={(session, format) => void exportSession(session, format)}
+        template={template}
+        onCorrect={(session, correction) =>
+          vault
+            .correctMeasurement(session.id, [correction])
+            .then(() =>
+              showToast({
+                kind: "success",
+                message: N_("Measurement corrected"),
+              }),
+            )
+        }
       />
       {card === "edit-height" ? (
         <EditHeightDialog

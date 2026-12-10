@@ -2014,6 +2014,14 @@ export class MockStore {
       (s) => s.id === sessionId && this.sessionVisible(s, account),
     );
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
+    // flows/vault.md §2: the API holds every value to 10-200 cm.
+    if (corrections.some((c) => !(c.value_cm >= 10 && c.value_cm <= 200))) {
+      throw new MockApiError(
+        "validation_failed",
+        "Values must be 10-200 cm",
+        422,
+      );
+    }
     for (const c of corrections) {
       session.measurements.push({
         id: id("m"),

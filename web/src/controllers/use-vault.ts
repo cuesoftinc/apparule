@@ -80,6 +80,20 @@ export function useVault() {
     [],
   );
 
+  /**
+   * F2-5: append tape values to a measured session (PATCH
+   * /sessions/{id}/measurements); the reply is the session with the
+   * corrections after the scan's own rows, which stay as the original.
+   */
+  const correctMeasurement = useCallback(
+    async (id: string, corrections: { name: string; value_cm: number }[]) => {
+      const session = await vaultRepo.appendCorrections(id, corrections);
+      setSessions((prev) => prev.map((s) => (s.id === id ? session : s)));
+      return session;
+    },
+    [],
+  );
+
   const deleteSession = useCallback(async (id: string) => {
     await vaultRepo.deleteSession(id);
     setSessions((prev) => prev.filter((s) => s.id !== id));
@@ -104,6 +118,7 @@ export function useVault() {
     reload,
     refresh,
     addManualSession,
+    correctMeasurement,
     deleteSession,
     exportSession,
   };

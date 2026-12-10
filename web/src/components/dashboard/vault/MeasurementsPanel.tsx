@@ -21,7 +21,12 @@ import {
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
-import { accuracyText, LOW_CONFIDENCE, valueText } from "./vault-data";
+import {
+  accuracyText,
+  isCorrection,
+  LOW_CONFIDENCE,
+  valueText,
+} from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
@@ -236,6 +241,7 @@ export function MeasurementsPanel({
             m?.confidence !== null &&
             m?.confidence !== undefined &&
             m.confidence < LOW_CONFIDENCE;
+          const corrected = m !== undefined && isCorrection(m);
           const name = humanizeMeasureName(metric.name);
           const text = valueText(m?.value_cm, system);
           return (
@@ -247,7 +253,9 @@ export function MeasurementsPanel({
                 aria-label={t(
                   low
                     ? "{name} {text}, verify with a tape, view history"
-                    : "{name} {text}, view history",
+                    : corrected
+                      ? "{name} {text}, corrected, view history"
+                      : "{name} {text}, view history",
                   { name, text },
                 )}
                 // from 744 the names start on the column's edge; the hover
@@ -255,6 +263,14 @@ export function MeasurementsPanel({
                 className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"
               >
                 <span className="text-body text-text">{name}</span>
+                {corrected ? (
+                  <span
+                    data-testid="corrected-chip"
+                    className="inline-flex h-6 items-center rounded-pill bg-accent-tint px-2 text-micro font-semibold text-accent-text"
+                  >
+                    {t("Corrected")}
+                  </span>
+                ) : null}
                 {low ? (
                   <span
                     aria-hidden

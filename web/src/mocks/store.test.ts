@@ -588,6 +588,38 @@ describe("profile", () => {
     expect(plain.pipeline_meta.qc).toMatchObject({ height_suspect: false });
   });
 
+  it("F2-5: a correction is appended after the scan's own row and the API's 10-200 cm holds", () => {
+    const session = store.createCaptureSession("kiki.adeyemi", {
+      input_height_cm: 168,
+      filenameFront: "front.jpg",
+      filenameSide: "side.jpg",
+    });
+    const before = session.measurements.length;
+    const corrected = store.appendCorrections(session.id, "kiki.adeyemi", [
+      { name: "waist", value_cm: 71.4 },
+    ]);
+    expect(corrected.measurements).toHaveLength(before + 1);
+    expect(corrected.measurements.at(-1)).toMatchObject({
+      name: "waist",
+      value_cm: 71.4,
+      source: "manual_correction",
+    });
+    expect(
+      corrected.measurements.filter(
+        (m) => m.name === "waist" && m.source === "pipeline",
+      ),
+    ).toHaveLength(1);
+    for (const value_cm of [9.9, 200.1, Number.NaN]) {
+      expect(() =>
+        store.appendCorrections(session.id, "kiki.adeyemi", [
+          { name: "waist", value_cm },
+        ]),
+      ).toThrow(
+        expect.objectContaining({ code: "validation_failed", status: 422 }),
+      );
+    }
+  });
+
   it("errors are MockApiError instances (envelope-able)", () => {
     try {
       store.post("nope", "kiki.adeyemi");
