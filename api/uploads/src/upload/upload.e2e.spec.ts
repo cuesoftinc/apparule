@@ -333,14 +333,14 @@ describe("POST /api/v1/uploads", () => {
     });
 
   it.each([
-    "story",
-    "ad_creative",
-    "event_cover",
-    "live_cover",
-    "sketch",
+    ["story", "post"],
+    ["ad_creative", "post"],
+    ["event_cover", "post"],
+    ["live_cover", "post"],
+    ["sketch", "attachment"],
   ])(
-    "accepts a %s photo and publishes it as media.uploaded",
-    async (kind) => {
+    "accepts a %s photo, judges it as %s and publishes it as media.uploaded",
+    async (kind, gate) => {
       const res = await request(app.getHttpServer())
         .post("/api/v1/uploads")
         .set("Upload-Ticket", ticketFor(kind))
@@ -351,7 +351,7 @@ describe("POST /api/v1/uploads", () => {
         status: "received",
         count: 1,
       });
-      expect(asked).toEqual([{ kind: "post", files: 1 }]);
+      expect(asked).toEqual([{ kind: gate, files: 1 }]);
       const media = sent.find((e) => e.topic === "apparule.media.uploaded");
       expect(media?.data.images).toHaveLength(1);
       expect(media?.data.video).toBeUndefined();
