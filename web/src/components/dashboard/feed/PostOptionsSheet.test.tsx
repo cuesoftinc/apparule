@@ -10,6 +10,10 @@ import {
   useOnModelTags,
   type ModelTagChange,
 } from "@/controllers/model-tag-events";
+import {
+  announcePostDeleted,
+  useOnPostDeleted,
+} from "@/controllers/post-events";
 import { PostOptionsSheet } from "./PostOptionsSheet";
 
 const fileReport = vi.fn();
@@ -25,6 +29,10 @@ const listModels = vi.fn();
 vi.mock("@/models/repositories/models-repo", () => ({
   modelsRepo: { list: (...a: unknown[]) => listModels(...a) },
   modelTagsRepo: { set: (...a: unknown[]) => setTags(...a) },
+}));
+const removePost = vi.fn();
+vi.mock("@/models/repositories/posts-repo", () => ({
+  postsRepo: { remove: (...a: unknown[]) => removePost(...a) },
 }));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
@@ -74,6 +82,7 @@ beforeEach(() => {
   fileReport.mockReset().mockResolvedValue({ id: "r1" });
   block.mockReset().mockResolvedValue(undefined);
   setTags.mockReset();
+  removePost.mockReset().mockResolvedValue(undefined);
   listModels.mockReset().mockResolvedValue({ items: [], next_cursor: null });
 });
 
@@ -227,5 +236,91 @@ describe("Edit Tags", () => {
     ).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
     void announceModelTags;
+  });
+});
+
+describe("Delete Post", () => {
+  it("is in the menu on your own look only", () => {
+    const { unmount } = render(
+      <ToastProvider>
+        <PostOptionsSheet
+          post={post("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+        />
+      </ToastProvider>,
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Delete Post" }),
+    ).toBeInTheDocument();
+    unmount();
+    mountSheet(post("amara.designs"));
+    expect(screen.queryByRole("menuitem", { name: "Delete Post" })).toBeNull();
+  });
+
+  function mountOwn(onDeleted = vi.fn()) {
+    const heard: string[] = [];
+    function Listener() {
+      useOnPostDeleted((id) => heard.push(id));
+      return null;
+    }
+    render(
+      <ToastProvider>
+        <Listener />
+        <PostOptionsSheet
+          post={post("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+          onDeleted={onDeleted}
+        />
+      </ToastProvider>,
+    );
+    return { heard, onDeleted };
+  }
+
+  it("asks first and deletes nothing on Cancel", async () => {
+    const { heard, onDeleted } = mountOwn();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete Post" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Post?" });
+    expect(removePost).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    expect(removePost).not.toHaveBeenCalled();
+    expect(heard).toEqual([]);
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it("deletes on confirm, announces it so the lists drop it, and tells the page", async () => {
+    const { heard, onDeleted } = mountOwn();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete Post" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Post?" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete Post" }),
+    );
+    await waitFor(() => expect(removePost).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(heard).toEqual(["p1"]));
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Post deleted")).toBeInTheDocument();
+  });
+
+  it("keeps the post and says so when the delete fails", async () => {
+    removePost.mockRejectedValue(new Error("down"));
+    const { heard, onDeleted } = mountOwn();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete Post" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Post?" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete Post" }),
+    );
+    expect(
+      await screen.findByText("Post not deleted. Try again."),
+    ).toBeInTheDocument();
+    expect(heard).toEqual([]);
+    expect(onDeleted).not.toHaveBeenCalled();
+    void announcePostDeleted;
   });
 });

@@ -118,7 +118,7 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
             <Select
               aria-label={t("Dispute reason")}
               placeholder={t("What went wrong?")}
-              options={DISPUTE_REASONS}
+              options={DISPUTE_REASONS.filter((r) => r.value !== "overdue")}
               value={reason}
               onValueChange={(v) => setReason(v as DisputeReason)}
             />

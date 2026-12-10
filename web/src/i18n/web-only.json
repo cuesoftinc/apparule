@@ -11583,5 +11583,313 @@
     "pt": "Próxima foto",
     "sw": "Picha Inayofuata",
     "ar": "الصورة التالية"
+  },
+  "webRequestRefundAction": {
+    "en": "request the refund",
+    "fr": "demander le remboursement",
+    "pt": "pedir o reembolso",
+    "sw": "kuomba kurejeshewa pesa",
+    "ar": "طلب الاسترداد"
+  },
+  "webCloudRequestedAgo": {
+    "en": "Requested {ago}",
+    "fr": "Demandée {ago}",
+    "pt": "Solicitado {ago}",
+    "sw": "Imeombwa {ago}",
+    "ar": "طُلب {ago}"
+  },
+  "webCloudFromTeam": {
+    "en": "From the team: {note}",
+    "fr": "De l’équipe : {note}",
+    "pt": "Da equipe: {note}",
+    "sw": "Kutoka kwa timu: {note}",
+    "ar": "من الفريق: {note}"
+  },
+  "webCloudRequestSent": {
+    "en": "Request sent. We will tell you when it changes.",
+    "fr": "Demande envoyée. Nous vous préviendrons de toute évolution.",
+    "pt": "Pedido enviado. Avisaremos quando mudar.",
+    "sw": "Ombi limetumwa. Tutakujulisha likibadilika.",
+    "ar": "تم إرسال الطلب. سنخبرك عند تغيّر حالته."
+  },
+  "webCloudRequestFailed": {
+    "en": "Couldn’t send the request — try again.",
+    "fr": "Impossible d’envoyer la demande — réessayez.",
+    "pt": "Não foi possível enviar o pedido — tente novamente.",
+    "sw": "Imeshindwa kutuma ombi — jaribu tena.",
+    "ar": "تعذر إرسال الطلب — حاول مرة أخرى."
+  },
+  "webCloudTitle": {
+    "en": "Apparule Cloud",
+    "fr": "Apparule Cloud",
+    "pt": "Apparule Cloud",
+    "sw": "Apparule Cloud",
+    "ar": "Apparule Cloud"
+  },
+  "webCloudLoadFailed": {
+    "en": "Couldn’t load your requests",
+    "fr": "Impossible de charger vos demandes",
+    "pt": "Não foi possível carregar seus pedidos",
+    "sw": "Imeshindwa kupakia maombi yako",
+    "ar": "تعذر تحميل طلباتك"
+  },
+  "webCloudIntro": {
+    "en": "Ask for a hosted Apparule instance. We set it up by hand and tell you when it is ready.",
+    "fr": "Demandez une instance Apparule hébergée. Nous la mettons en place à la main et vous prévenons quand elle est prête.",
+    "pt": "Peça uma instância Apparule hospedada. Configuramos tudo manualmente e avisamos quando estiver pronta.",
+    "sw": "Omba toleo la Apparule linalohifadhiwa. Tunalisanidi kwa mkono na kukujulisha likiwa tayari.",
+    "ar": "اطلب نسخة Apparule مستضافة. نجهزها يدويًا ونخبرك عندما تصبح جاهزة."
+  },
+  "webCloudConsentTitle": {
+    "en": "Accept the terms first",
+    "fr": "Acceptez d’abord les conditions",
+    "pt": "Aceite os termos primeiro",
+    "sw": "Kubali masharti kwanza",
+    "ar": "وافق على الشروط أولًا"
+  },
+  "webCloudConsentBody": {
+    "en": "Accept the terms and privacy notice to ask for an instance.",
+    "fr": "Acceptez les conditions et l’avis de confidentialité pour demander une instance.",
+    "pt": "Aceite os termos e o aviso de privacidade para pedir uma instância.",
+    "sw": "Kubali masharti na taarifa ya faragha ili kuomba toleo.",
+    "ar": "وافق على الشروط وإشعار الخصوصية لطلب نسخة."
+  },
+  "webCloudNotesPlaceholder": {
+    "en": "Tell us about your team and what you need",
+    "fr": "Parlez-nous de votre équipe et de vos besoins",
+    "pt": "Conte-nos sobre sua equipe e o que você precisa",
+    "sw": "Tuambie kuhusu timu yako na unachohitaji",
+    "ar": "أخبرنا عن فريقك وما تحتاجه"
+  },
+  "webCloudRequestButton": {
+    "en": "Request an Instance",
+    "fr": "Demander une instance",
+    "pt": "Pedir uma instância",
+    "sw": "Omba Toleo",
+    "ar": "اطلب نسخة"
+  },
+  "webCloudYourRequests": {
+    "en": "Your Requests",
+    "fr": "Vos demandes",
+    "pt": "Seus pedidos",
+    "sw": "Maombi Yako",
+    "ar": "طلباتك"
+  },
+  "webCloudEmpty": {
+    "en": "No requests yet. Your requests and their status show up here.",
+    "fr": "Aucune demande pour l’instant. Vos demandes et leur statut apparaissent ici.",
+    "pt": "Nenhum pedido ainda. Seus pedidos e o status deles aparecem aqui.",
+    "sw": "Hakuna maombi bado. Maombi yako na hali yake huonekana hapa.",
+    "ar": "لا توجد طلبات بعد. تظهر طلباتك وحالتها هنا."
+  },
+  "webCloudStatusProvisioning": {
+    "en": "Provisioning",
+    "fr": "Préparation",
+    "pt": "Em preparação",
+    "sw": "Inaandaliwa",
+    "ar": "قيد التجهيز"
+  },
+  "webCloudStatusDeprovisioned": {
+    "en": "Deprovisioned",
+    "fr": "Désactivée",
+    "pt": "Desativada",
+    "sw": "Imesitishwa",
+    "ar": "أُوقفت"
+  },
+  "webCloudFilterOpen": {
+    "en": "Open",
+    "fr": "Ouvertes",
+    "pt": "Abertos",
+    "sw": "Wazi",
+    "ar": "مفتوحة"
+  },
+  "webCloudMoveProvisioning": {
+    "en": "Start Provisioning",
+    "fr": "Lancer la préparation",
+    "pt": "Iniciar preparação",
+    "sw": "Anza Kuandaa",
+    "ar": "بدء التجهيز"
+  },
+  "webCloudMoveActive": {
+    "en": "Mark Active",
+    "fr": "Marquer comme active",
+    "pt": "Marcar como ativa",
+    "sw": "Weka Kuwa Hai",
+    "ar": "وضع علامة نشطة"
+  },
+  "webCloudMoveReject": {
+    "en": "Reject",
+    "fr": "Refuser",
+    "pt": "Recusar",
+    "sw": "Kataa",
+    "ar": "رفض"
+  },
+  "webCloudMoveDeprovision": {
+    "en": "Deprovision",
+    "fr": "Désactiver",
+    "pt": "Desativar",
+    "sw": "Sitisha",
+    "ar": "إيقاف"
+  },
+  "webCloudUpdateRequest": {
+    "en": "Update Request",
+    "fr": "Mettre à jour la demande",
+    "pt": "Atualizar pedido",
+    "sw": "Sasisha Ombi",
+    "ar": "تحديث الطلب"
+  },
+  "webCloudToldAbout": {
+    "en": "{name} asked for an instance. They are told about this change.",
+    "fr": "{name} a demandé une instance. Cette personne est prévenue du changement.",
+    "pt": "{name} pediu uma instância. A pessoa é avisada sobre esta mudança.",
+    "sw": "{name} aliomba toleo. Anajulishwa kuhusu mabadiliko haya.",
+    "ar": "{name} طلب نسخة. سيتم إخباره بهذا التغيير."
+  },
+  "webCloudInstanceAddress": {
+    "en": "Instance address",
+    "fr": "Adresse de l’instance",
+    "pt": "Endereço da instância",
+    "sw": "Anwani ya toleo",
+    "ar": "عنوان النسخة"
+  },
+  "webCloudAddressBad": {
+    "en": "Use an address that starts with http:// or https://",
+    "fr": "Utilisez une adresse qui commence par http:// ou https://",
+    "pt": "Use um endereço que comece com http:// ou https://",
+    "sw": "Tumia anwani inayoanza na http:// au https://",
+    "ar": "استخدم عنوانًا يبدأ بـ http:// أو https://"
+  },
+  "webCloudNoteLabel": {
+    "en": "Note to the requester",
+    "fr": "Note pour la personne",
+    "pt": "Nota para quem pediu",
+    "sw": "Ujumbe kwa mwombaji",
+    "ar": "ملاحظة لصاحب الطلب"
+  },
+  "webCloudSayWhy": {
+    "en": "Say why",
+    "fr": "Expliquez pourquoi",
+    "pt": "Diga o motivo",
+    "sw": "Eleza sababu",
+    "ar": "اذكر السبب"
+  },
+  "webCloudNoteOptional": {
+    "en": "Note to the requester (optional)",
+    "fr": "Note pour la personne (facultatif)",
+    "pt": "Nota para quem pediu (opcional)",
+    "sw": "Ujumbe kwa mwombaji (si lazima)",
+    "ar": "ملاحظة لصاحب الطلب (اختياري)"
+  },
+  "webCloudRowMeta": {
+    "en": "@{username} · {email} · requested {ago}",
+    "fr": "@{username} · {email} · demandée {ago}",
+    "pt": "@{username} · {email} · solicitado {ago}",
+    "sw": "@{username} · {email} · imeombwa {ago}",
+    "ar": "@{username} · {email} · طُلب {ago}"
+  },
+  "webCloudToldRequester": {
+    "en": "Told the requester: {note}",
+    "fr": "Message envoyé : {note}",
+    "pt": "Mensagem enviada: {note}",
+    "sw": "Mwombaji aliambiwa: {note}",
+    "ar": "ما قيل لصاحب الطلب: {note}"
+  },
+  "webCloudUpdated": {
+    "en": "Request updated. The requester is told.",
+    "fr": "Demande mise à jour. La personne est prévenue.",
+    "pt": "Pedido atualizado. A pessoa é avisada.",
+    "sw": "Ombi limesasishwa. Mwombaji anajulishwa.",
+    "ar": "تم تحديث الطلب. سيتم إخبار صاحبه."
+  },
+  "webCloudUpdateFailed": {
+    "en": "Couldn’t update the request — try again.",
+    "fr": "Impossible de mettre à jour la demande — réessayez.",
+    "pt": "Não foi possível atualizar o pedido — tente novamente.",
+    "sw": "Imeshindwa kusasisha ombi — jaribu tena.",
+    "ar": "تعذر تحديث الطلب — حاول مرة أخرى."
+  },
+  "webCloudStaffOnlyTitle": {
+    "en": "Instance requests are for Apparule staff",
+    "fr": "Les demandes d’instance sont réservées à l’équipe Apparule",
+    "pt": "Os pedidos de instância são para a equipe Apparule",
+    "sw": "Maombi ya toleo ni kwa wafanyakazi wa Apparule",
+    "ar": "طلبات النسخ مخصصة لفريق Apparule"
+  },
+  "webCloudStaffOnlyBody": {
+    "en": "Sign in with a staff account to work the queue.",
+    "fr": "Connectez-vous avec un compte d’équipe pour traiter la file.",
+    "pt": "Entre com uma conta da equipe para trabalhar a fila.",
+    "sw": "Ingia na akaunti ya mfanyakazi ili kushughulikia foleni.",
+    "ar": "سجّل الدخول بحساب فريق لمعالجة القائمة."
+  },
+  "webCloudQueueLoadFailed": {
+    "en": "Couldn’t load the instance requests",
+    "fr": "Impossible de charger les demandes d’instance",
+    "pt": "Não foi possível carregar os pedidos de instância",
+    "sw": "Imeshindwa kupakia maombi ya toleo",
+    "ar": "تعذر تحميل طلبات النسخ"
+  },
+  "webCloudQueueEmptyTitle": {
+    "en": "No instance requests",
+    "fr": "Aucune demande d’instance",
+    "pt": "Nenhum pedido de instância",
+    "sw": "Hakuna maombi ya toleo",
+    "ar": "لا توجد طلبات نسخ"
+  },
+  "webCloudQueueEmptyBody": {
+    "en": "Requests for a hosted instance show up here.",
+    "fr": "Les demandes d’instance hébergée apparaissent ici.",
+    "pt": "Os pedidos de instância hospedada aparecem aqui.",
+    "sw": "Maombi ya toleo linalohifadhiwa huonekana hapa.",
+    "ar": "تظهر هنا طلبات النسخ المستضافة."
+  },
+  "webCloudQueueTitle": {
+    "en": "Instance Requests",
+    "fr": "Demandes d’instance",
+    "pt": "Pedidos de instância",
+    "sw": "Maombi ya Toleo",
+    "ar": "طلبات النسخ"
+  },
+  "webCloudRequestLists": {
+    "en": "Request lists",
+    "fr": "Listes de demandes",
+    "pt": "Listas de pedidos",
+    "sw": "Orodha za maombi",
+    "ar": "قوائم الطلبات"
+  },
+  "webCloudListEmpty": {
+    "en": "Nothing in this list.",
+    "fr": "Rien dans cette liste.",
+    "pt": "Nada nesta lista.",
+    "sw": "Hakuna kitu kwenye orodha hii.",
+    "ar": "لا شيء في هذه القائمة."
+  },
+  "webCloudLoadMore": {
+    "en": "Load More",
+    "fr": "Charger plus",
+    "pt": "Carregar mais",
+    "sw": "Pakia Zaidi",
+    "ar": "تحميل المزيد"
+  },
+  "webCloudSettingsSubtitle": {
+    "en": "Ask for a hosted instance",
+    "fr": "Demander une instance hébergée",
+    "pt": "Pedir uma instância hospedada",
+    "sw": "Omba toleo linalohifadhiwa",
+    "ar": "اطلب نسخة مستضافة"
+  },
+  "webSessionEndedTitle": {
+    "en": "Your session ended",
+    "fr": "Votre session a pris fin",
+    "pt": "A sua sessão terminou",
+    "sw": "Kipindi chako kimeisha",
+    "ar": "انتهت جلستك"
+  },
+  "webSessionEndedUnsaved": {
+    "en": "The photos in your composer are not saved and will be lost. Your draft details stay on this device.",
+    "fr": "Les photos de votre éditeur ne sont pas enregistrées et seront perdues. Les détails de votre brouillon restent sur cet appareil.",
+    "pt": "As fotos do seu editor não estão guardadas e serão perdidas. Os detalhes do seu rascunho ficam neste dispositivo.",
+    "sw": "Picha ulizoweka kwenye kihariri hazijahifadhiwa na zitapotea. Maelezo ya rasimu yako yanabaki kwenye kifaa hiki.",
+    "ar": "الصور في المحرر غير محفوظة وستضيع. تبقى تفاصيل مسودتك على هذا الجهاز."
   }
 }

@@ -142,6 +142,31 @@ void main() {
     expect(find.text('Re-Verify'), findsOneWidget);
   });
 
+  testWidgets('a paused designer sees the paused banner over the designer '
+      'book, and an unpaused one does not', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(
+        viewer: 'iyabo.asooke',
+        pausedAt: DateTime.utc(2026, 12, 1, 9),
+      ),
+    );
+
+    expect(find.text('Your posts are paused'), findsOneWidget);
+    expect(find.textContaining('new requests are on hold'), findsOneWidget);
+  });
+
+  testWidgets('no paused banner without a pause', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(viewer: 'iyabo.asooke'),
+    );
+
+    expect(find.text('Your posts are paused'), findsNothing);
+  });
+
   testWidgets('an empty order book renders the orders empty state', (
     tester,
   ) async {

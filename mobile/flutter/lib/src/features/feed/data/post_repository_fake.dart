@@ -1,5 +1,6 @@
 import 'dart:math' show max;
 
+import 'package:apparule/src/core/data/api_errors.dart' show NoAccessError;
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
@@ -766,6 +767,22 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     );
     _posts.insert(0, post);
     return _view(post);
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final post = _postById(id);
+    // The API's rule (web store `deletePost` parity): only the author deletes.
+    if (post.designer.username != _viewerUsername) {
+      throw NoAccessError('Only the author can delete');
+    }
+    _posts.remove(post);
+    _comments.removeWhere((comment) => comment.postId == id);
+    _likedPostIds.remove(id);
+    _savedPostIds.remove(id);
+    _repostedPostIds.remove(id);
   }
 
   @override

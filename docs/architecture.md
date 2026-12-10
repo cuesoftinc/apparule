@@ -127,7 +127,7 @@ Paystack checkout) behind unchanged signatures.
 Feature-first Flutter app (mobile-implementation.md) running on `*Fake`
 repositories; the `*Remote` set and the real sign-in (the API's Google
 SSO handoff, as the web does) land with the API wave, and push waits on
-`flutterfire configure`.
+each flavor's Firebase project values and the iOS APNs key.
 
 ### 2.7 api/moderation (Python) **[Built; model not chosen]**
 

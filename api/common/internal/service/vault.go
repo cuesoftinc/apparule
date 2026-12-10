@@ -507,11 +507,18 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 	return nil
 }
 
+// exportsPerDay bounds one account's session exports (a dated default,
+// 10 Dec 2026).
+const exportsPerDay = 20
+
 // ExportSession renders a PDF or CSV (formatting, not a decision, so it
 // stays here: open question 4) and returns a signed URL (PLAT-004).
 func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format string) (*model.Export, error) {
 	if format != "csv" && format != "pdf" {
 		return nil, invalid("format must be csv or pdf")
+	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "exports", Max: exportsPerDay, Window: 24 * time.Hour}); err != nil {
+		return nil, err
 	}
 	var row *repository.SessionRow
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {

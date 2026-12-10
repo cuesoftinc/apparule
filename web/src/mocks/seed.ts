@@ -1452,6 +1452,8 @@ interface SeedOrderInput {
   quote?: number | null;
   budget?: number | null;
   dueInDays?: number | null;
+  /** An unshipped order 14 days past its due date: the shopper may ask for a refund. */
+  refundOpen?: boolean;
   payment?: "held" | "released" | "refunded" | null;
   tracking?: string | null;
   decline?: DeclineReason | null;
@@ -1499,6 +1501,7 @@ function makeOrder(input: SeedOrderInput): CommissionRequest {
     quote_cents: quote,
     currency: "NGN",
     due_at: input.dueInDays != null ? daysAgo(-input.dueInDays) : null,
+    ...(input.refundOpen ? { refund_open: true } : {}),
     target_date: null,
     tracking: input.tracking ?? null,
     decline_reason: input.decline ?? null,
@@ -1825,6 +1828,26 @@ export const seedOrders: CommissionRequest[] = [
       { kind: "paid", actor: "customer", at: 22, time: "20:15" },
       { kind: "in_progress", actor: "designer", at: 20, time: "09:47" },
       { kind: "disputed", actor: "customer", at: 2, time: "18:03" },
+    ],
+  }),
+  makeOrder({
+    num: 1027,
+    postId: "post-print-brothers",
+    status: "in_progress",
+    createdDaysAgo: 40,
+    quote: 2_200_000,
+    // Due 15 days ago and still not shipped: past due_at+14, so the refund is open.
+    dueInDays: -15,
+    refundOpen: true,
+    payment: "held",
+    events: [
+      { kind: "requested", actor: "customer", at: 40, time: "09:21" },
+      { kind: "quoted", actor: "designer", at: 39, time: "14:10" },
+      { kind: "paid", actor: "customer", at: 37, time: "11:02" },
+      { kind: "in_progress", actor: "designer", at: 34, time: "16:45" },
+      { kind: "due_reminder", actor: "system", at: 15, time: "08:00" },
+      { kind: "due_reminder_7", actor: "system", at: 8, time: "08:00" },
+      { kind: "refund_open", actor: "system", at: 1, time: "08:00" },
     ],
   }),
   makeOrder({

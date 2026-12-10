@@ -51,6 +51,7 @@ import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { useUnderReview } from "@/controllers/use-under-review";
 import { UnderReviewBanner } from "./UnderReviewBanner";
+import { PausedBanner } from "../safety/PausedBanner";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
@@ -407,6 +408,7 @@ export function ProfileView({ username }: { username: string }) {
               className="mx-4 mb-1 w-fit"
             />
           ) : null}
+          {self ? <PausedBanner className="mx-4 mt-3" /> : null}
           {self ? <UnderReviewBanner items={held} /> : null}
           {self ? (
             profile ? (

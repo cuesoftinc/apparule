@@ -50,6 +50,10 @@ class EarningsRepositoryApi implements EarningsRepository {
       displayName: me['display_name'] as String?,
       payoutAccount: account,
       payoutsAvailable: payoutsAvailable,
+      pausedAt: switch (designer['paused_at']) {
+        final String at => DateTime.parse(at),
+        _ => null,
+      },
     );
   }
 

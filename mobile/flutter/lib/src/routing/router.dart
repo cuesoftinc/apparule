@@ -30,6 +30,10 @@ part 'router.g.dart';
 /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
 /// Approval screen from every route, and leaves it once a parent approves.
 ///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
 /// A signed-out launch that has not yet left the first-run onboarding
 /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
 /// and the redirect then lands on `/signin`. A signed-in user is never
@@ -87,6 +91,8 @@ GoRouter router(Ref ref) {
   final homeLocation = const HomeRoute().location;
   final onboardingLocation = const OnboardingRoute().location;
   final holdLocation = const ParentHoldRoute().location;
+  // A shared link opened while signed out, kept until the visitor is in.
+  String? pendingLink;
   return GoRouter(
     routes: <RouteBase>[...$appRoutes, ...shareLinkRoutes],
     observers: <NavigatorObserver>[
@@ -104,6 +110,9 @@ GoRouter router(Ref ref) {
       final signedIn = ref.read(authSessionProvider).value != null;
       final signingIn = signInLocations.contains(state.matchedLocation);
       if (!signedIn) {
+        if (isShareLinkPath(state.matchedLocation)) {
+          pendingLink = state.uri.toString();
+        }
         // An unresolved flag reads as seen — the boot gate normally holds
         // the router until it lands, and a stranded onboarding is worse
         // than a skipped one.
@@ -135,6 +144,13 @@ GoRouter router(Ref ref) {
         if (age.isLoading) return null;
         // A shopper lands on the feed after sign-up (R3).
         return homeLocation;
+      }
+      // Past sign-in and the age step, a link opened while signed out is
+      // the first place the visitor lands.
+      if (state.matchedLocation == homeLocation && pendingLink != null) {
+        final link = pendingLink!;
+        pendingLink = null;
+        return link;
       }
       return null;
     },

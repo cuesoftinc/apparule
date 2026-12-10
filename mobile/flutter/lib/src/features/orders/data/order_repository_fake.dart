@@ -28,11 +28,15 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     DateTime Function()? now,
     this.viewer = 'temi.adeyemi',
     this.shippingEnabled = false,
+    this.overdueOrderIds = const <String>{},
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
   /// The Try On fabric and colour each request carried, for tests to read.
   final List<({String? fabricId, String? colourId})> requestChoices = [];
+
+  /// The idempotency key each submitted request carried.
+  final List<String?> requestKeys = <String?>[];
 
   static const String _ordersAsset = 'assets/seed/dev/orders.json';
 
@@ -49,6 +53,10 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   /// True when the fake carrier is on: quotes, labels and tracking work as
   /// the API's fake carrier does; off, shipping answers `shippingUnavailable`.
   final bool shippingEnabled;
+
+  /// Seeded orders that sit 15 days past their due date, so the sweep has
+  /// opened their refund (the refund fixture; the default seed has none).
+  final Set<String> overdueOrderIds;
 
   ShippingAddress? _shipFrom;
 
@@ -94,7 +102,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     final snapshot = json['snapshot'] as Map<String, dynamic>;
     final payment = json['payment'] as Map<String, dynamic>?;
     final dispute = json['dispute'] as Map<String, dynamic>?;
-    final dueInDays = json['due_in_days'] as num?;
+    final dueInDays = overdueOrderIds.contains(json['id'])
+        ? -15
+        : json['due_in_days'] as num?;
     final events = <OrderEvent>[
       for (final event in json['events'] as List<dynamic>)
         OrderEvent(
@@ -151,7 +161,12 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
             ),
         ],
       ),
-      events: events,
+      events: _withSweepEvents(
+        events,
+        status: OrderStatus.fromWireName(json['status'] as String),
+        dueAt: dueInDays == null ? null : seedDaysAgo(now, -dueInDays),
+        now: now,
+      ),
       payment: payment == null
           ? null
           : OrderPayment(
@@ -333,6 +348,31 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }
 
   @override
+  Future<ThreadMessage> sendPhoto(
+    String orderId,
+    String path, {
+    String body = '',
+  }) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderById(orderId);
+    final ownParty = order.viewerRole == OrderRole.designer
+        ? order.designer
+        : order.customer;
+    final message = ThreadMessage(
+      id: 'msg-local-${++_messageSequence}',
+      orderId: orderId,
+      authorId: ownParty.id,
+      body: body.trim(),
+      own: true,
+      createdAt: _now(),
+      imageUrl: path,
+    );
+    _messages.add(message);
+    return message;
+  }
+
+  @override
   Future<Order> submitRequest({
     required OrderPostSummary post,
     required OrderParty designer,
@@ -346,10 +386,12 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
     requestChoices.add((fabricId: fabricId, colourId: colourId));
+    requestKeys.add(idempotencyKey);
     final now = _now();
     final order = Order(
       id: 'req-local-${++_orderSequence}',
@@ -452,6 +494,31 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     return updated;
   }
 
+  /// The API's due-date sweep, replayed at load: a paid or in-progress
+  /// order 14 days past its due date carries the `refund_open` event.
+  static List<OrderEvent> _withSweepEvents(
+    List<OrderEvent> events, {
+    required OrderStatus status,
+    required DateTime? dueAt,
+    required DateTime now,
+  }) {
+    const refundAfter = Duration(days: 14);
+    final open =
+        (status == OrderStatus.paid || status == OrderStatus.inProgress) &&
+        dueAt != null &&
+        now.isAfter(dueAt.add(refundAfter)) &&
+        !events.any((event) => event.kind == 'refund_open');
+    if (!open) return events;
+    return <OrderEvent>[
+      ...events,
+      OrderEvent(
+        kind: 'refund_open',
+        actor: 'system',
+        createdAt: dueAt.add(refundAfter),
+      ),
+    ];
+  }
+
   @override
   Future<Order> openDispute(
     String id,
@@ -462,6 +529,11 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     maybeFailNext();
     // Either party (order-lifecycle.md §2).
     final order = _orderById(id);
+    // The one-tap refund is the shopper's, and only while it is open.
+    if (reason == DisputeReason.overdue &&
+        (order.viewerRole != OrderRole.customer || !order.refundOpen)) {
+      throw StateError('A refund can be requested 14 days after the due date');
+    }
     final updated =
         _transition(
           order,

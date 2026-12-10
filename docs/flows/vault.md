@@ -154,10 +154,15 @@ values.
 ## 5. Acceptance checklist
 
 - [ ] Full two-pose capture→save on Flutter + the two-file upload path on
-      dashboard (upload-only, M-12)
+      dashboard (upload-only, M-12). API half: [`TestCaptureFlow`](../../api/common/internal/service/service_integration_test.go); the
+      Flutter and dashboard journeys: [#433](https://github.com/cuesoftinc/apparule/issues/433)
 - [ ] Each QC code produces its specific guidance copy; a pose-2 failure
-      re-enters the side capture with pose 1 kept
-- [ ] Duplicate-session impossible under retry storms (idempotency verified)
-- [ ] Unsaved sessions purge at 24h; drafts survive app kill
-- [ ] Corrections append, never overwrite; unit toggle pure-view
-- [ ] Height change does not alter historical sessions
+      re-enters the side capture with pose 1 kept. Server half (guidance for
+      `not_side_profile`, front kept, retake of one pose):
+      [`TestCaptureFlow`](../../api/common/internal/service/service_integration_test.go) and [`TestAnUnreadableCaptureCanBeRetakenOnEitherPose`](../../api/common/internal/service/service_integration_test.go);
+      guidance copy for every code and the client re-entering the failing
+      pose's camera: [#433](https://github.com/cuesoftinc/apparule/issues/433)
+- [ ] Duplicate-session impossible under retry storms (idempotency verified): [`TestCaptureFlow`](../../api/common/internal/service/service_integration_test.go) (a replayed upload) and [`TestFirstResultWins`](../../api/common/internal/service/service_integration_test.go)
+- [ ] Unsaved sessions purge at 24h; drafts survive app kill. Purge: [`TestCaptureSweeps`](../../api/common/internal/service/service_integration_test.go); drafts after an app kill: [#311](https://github.com/cuesoftinc/apparule/issues/311)
+- [ ] Corrections append, never overwrite; unit toggle pure-view. Corrections: [`TestCaptureFlow`](../../api/common/internal/service/service_integration_test.go) (`AppendCorrections`); the unit toggle on the clients: [#453](https://github.com/cuesoftinc/apparule/issues/453)
+- [ ] Height change does not alter historical sessions: no test yet, tracked in [#453](https://github.com/cuesoftinc/apparule/issues/453)

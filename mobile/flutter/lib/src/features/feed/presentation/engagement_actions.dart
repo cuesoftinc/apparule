@@ -23,6 +23,8 @@ part 'engagement_actions.g.dart';
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///
@@ -101,6 +103,19 @@ class EngagementActions extends _$EngagementActions {
       ..invalidate(exploreViewModelProvider)
       ..invalidate(profileViewModelProvider);
     return post;
+  }
+
+  /// F3-2 delete — the author's post is gone, then every surface that
+  /// lists it re-derives (the declared delete fan-out above). The
+  /// post's own detail provider is invalidated too: nothing reads it
+  /// once the screen pops, and a listener sees the post as gone.
+  Future<void> deletePost(String postId) async {
+    await ref.read(postRepositoryProvider).deletePost(postId);
+    ref
+      ..invalidate(homeFeedListProvider)
+      ..invalidate(exploreViewModelProvider)
+      ..invalidate(postDetailViewModelProvider(postId))
+      ..invalidate(profileViewModelProvider);
   }
 
   /// Send a photo the upload gate was unsure about to our team
