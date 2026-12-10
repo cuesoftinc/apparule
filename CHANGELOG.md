@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
 ### Added
 
 - Fashion week shows stream live, with replays, tickets and runway looks.
@@ -33,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - "Copy Measurements" shares measurements with any storefront.
 - Grids and cards keep one 3:4 shape at every screen size.
 - Loading skeletons match the content they load.
+- Every input is boxed and every screen has one main action.
+- Chat and caption text follows the direction of its own language.
 
 ## [1.0.1] - 2026-12-08
 
