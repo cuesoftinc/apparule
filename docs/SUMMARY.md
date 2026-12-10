@@ -32,6 +32,7 @@
 ## Flows
 - [Authentication](flows/auth.md)
 - [Measurement Vault](flows/vault.md)
+- [Size-Chart Mapping for Exports](flows/size-chart.md)
 - [Commission Request](flows/request.md)
 - [Designer Side](flows/designer.md)
 - [The Upload Gate](flows/upload-gate.md)
