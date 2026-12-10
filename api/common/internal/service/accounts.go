@@ -270,6 +270,12 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
 				case "model_training":
+					// A change is a new consent record (a withdrawal too); the same answer adds none.
+					if v != current.PrivacyPrefs.ModelTraining {
+						if _, err := repository.RecordConsent(ctx, tx, p.AccountID, repository.ModelTrainingDocument, modelTrainingVersion, v); err != nil {
+							return err
+						}
+					}
 					prefs.ModelTraining = v
 				case "share_links":
 					prefs.ShareLinks = v
@@ -311,14 +317,26 @@ func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, 
 	return out, err
 }
 
+// modelTrainingVersion is the version of the model_training document.
+const modelTrainingVersion = "1"
+
 func (s *Services) RecordConsent(ctx context.Context, p *Principal, document, version string) (*model.Consent, error) {
-	if (document != "tos" && document != "privacy") || strings.TrimSpace(version) == "" {
-		return nil, invalid("document (tos|privacy) and version are required")
+	return s.RecordConsentDecision(ctx, p, document, version, true)
+}
+
+// RecordConsentDecision adds a consent record. Only model_training can be
+// withdrawn (granted false); terms and privacy are accepted or absent.
+func (s *Services) RecordConsentDecision(ctx context.Context, p *Principal, document, version string, granted bool) (*model.Consent, error) {
+	if (document != "tos" && document != "privacy" && document != repository.ModelTrainingDocument) || strings.TrimSpace(version) == "" {
+		return nil, invalid("document (tos|privacy|model_training) and version are required")
+	}
+	if !granted && document != repository.ModelTrainingDocument {
+		return nil, invalid("only model_training can be withdrawn")
 	}
 	var c *model.Consent
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version))
+		c, err = repository.RecordConsent(ctx, tx, p.AccountID, document, strings.TrimSpace(version), granted)
 		return err
 	})
 	return c, err
@@ -353,24 +371,6 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		for i, ss := range sessions {
 			sessionOut[i] = ss.Session
 		}
-		out["account"] = account
-		out["sessions"] = sessionOut
-		rows = orders
-		out["consent"] = account.Consent
-		out["saved_post_ids"] = savedIDs
-		out["exported_at"] = s.Now().UTC()
-		return nil
-	})
-	if err != nil {
-		return out, err
-	}
-	orderOut := make([]model.Order, len(rows)) // signed after the transaction closes
-	for i, o := range rows {
-		orderOut[i] = *s.orderOut(ctx, o)
-	}
-	out["orders"] = orderOut
-	return out, nil
-}
 		designerID := ""
 		if d, err := repository.DesignerByAccount(ctx, tx, p.AccountID); err == nil {
 			designerID = d.ID
@@ -395,6 +395,29 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		out["follows"] = side.Follows
 		out["blocks"] = side.Blocks
 		out["reports_filed"] = side.ReportsFiled
+		out["account"] = account
+		out["sessions"] = sessionOut
+		rows = orders
+		out["consent"] = account.Consent
+		out["saved_post_ids"] = savedIDs
+		out["exported_at"] = s.Now().UTC()
+		return nil
+	})
+	if err != nil {
+		return out, err
+	}
+	orderOut := make([]model.Order, len(rows)) // signed after the transaction closes
+	for i, o := range rows {
+		orderOut[i] = *s.orderOut(ctx, o)
+	}
+	out["orders"] = orderOut
+	designerOut := make([]model.Order, len(designerRows))
+	for i, o := range designerRows {
+		designerOut[i] = *s.orderOut(ctx, o)
+	}
+	out["orders_as_designer"] = designerOut
+	return out, nil
+}
 
 // ── Designer profile (flows/designer.md §1) ─────────────────────────────
 
@@ -411,11 +434,6 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	}
 	var out *model.DesignerProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-	designerOut := make([]model.Order, len(designerRows))
-	for i, o := range designerRows {
-		designerOut[i] = *s.orderOut(ctx, o)
-	}
-	out["orders_as_designer"] = designerOut
 		if _, err := repository.EnableDesigner(ctx, tx, p.AccountID, displayName, bio); err != nil {
 			return err
 		}

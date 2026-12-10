@@ -76,11 +76,15 @@ func (h *Handlers) Consent(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) RecordConsent(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Document, Version string }
+	var in struct {
+		Document, Version string
+		// Granted is true when left out; false withdraws model_training.
+		Granted *bool
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.RecordConsent(r.Context(), principal(r), in.Document, in.Version)
+	c, err := h.S.RecordConsentDecision(r.Context(), principal(r), in.Document, in.Version, in.Granted == nil || *in.Granted)
 	h.respond(w, r, http.StatusCreated, c, err)
 }
 

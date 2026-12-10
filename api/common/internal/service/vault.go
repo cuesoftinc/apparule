@@ -399,6 +399,7 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 	}
 	var out model.Session
 	var tmpKeys []string
+	var trainKeys [][2]string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		assets, err := pending(tx)
 		if err != nil {
@@ -406,6 +407,12 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 		}
 		until := s.Now().Add(CaptureRetention)
 		tmpKeys = tmpKeys[:0]
+		trainKeys = trainKeys[:0]
+		training, err := repository.ModelTrainingConsented(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		var items []repository.TrainingItem
 		for pose, a := range assets {
 			dst, ok := dsts[pose]
 			if !ok {
@@ -415,6 +422,18 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 				return err
 			}
 			tmpKeys = append(tmpKeys, a.Key)
+			if training {
+				// A copy under its own key outlives the 30-day capture image.
+				key := fmt.Sprintf("%s%s/%s/%s.jpg", storage.TrainingPrefix(s.Store), p.AccountID, id, pose)
+				items = append(items, repository.TrainingItem{SessionID: id, Pose: pose, Key: key})
+				trainKeys = append(trainKeys, [2]string{dst, key})
+			}
+		}
+		// The set is closed to every role but the system's.
+		if err := repository.Bypass(ctx, tx, func() error {
+			return repository.AddTrainingItems(ctx, tx, p.AccountID, items)
+		}); err != nil {
+			return err
 		}
 		if err := repository.UpdateSession(ctx, tx, id, repository.SessionUpdate{Status: "complete", Saved: true}); err != nil {
 			return err
@@ -435,6 +454,13 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 	}
 	for _, k := range tmpKeys {
 		_ = s.Store.Delete(ctx, k)
+	}
+	// The training copies are made once the save is committed; a failed copy
+	// leaves a row whose object is missing, which the sweep drops with the rest.
+	for _, c := range trainKeys {
+		if err := s.Store.Copy(ctx, c[0], c[1]); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.Warn("training copy failed", "step", "save", "error", err)
+		}
 	}
 	return &out, nil
 }

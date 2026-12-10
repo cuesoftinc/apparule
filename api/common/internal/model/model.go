@@ -18,8 +18,10 @@ type Location struct {
 }
 
 type Consent struct {
-	Document   string    `json:"document"`
-	Version    string    `json:"version"`
+	Document string `json:"document"`
+	Version  string `json:"version"`
+	// Granted is false for a withdrawal; only model_training is ever withdrawn.
+	Granted    bool      `json:"granted"`
 	AcceptedAt time.Time `json:"accepted_at"`
 }
 
@@ -62,7 +64,8 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 }
 
 // PrivacyPrefs are the Privacy switches of both clients. Model training and
-// share links are opt-in: off until the person turns them on.
+// share links are opt-in: off until the person turns them on. Model training
+// is read from the consent records (the latest decision wins), never stored here.
 type PrivacyPrefs struct {
 	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
@@ -152,12 +155,12 @@ type ParentConsent struct {
 	// DeclinedBy is the address of the parent or guardian who declined; once
 	// set, a new link goes only to that address.
 	DeclinedBy *string `json:"declined_by"`
-}
-
-// ── The vault ───────────────────────────────────────────────────────────
 	// AgreedVersions are the terms and privacy versions the parent's approval
 	// covers; null until a parent approves.
 	AgreedVersions map[string]string `json:"agreed_versions"`
+}
+
+// ── The vault ───────────────────────────────────────────────────────────
 
 type Measurement struct {
 	ID         string   `json:"id"`

@@ -286,6 +286,9 @@ func GetAccount(ctx context.Context, tx pgx.Tx, accountID string) (*model.Accoun
 		return nil, err
 	}
 	a.Consent = consent
+	if a.PrivacyPrefs.ModelTraining, err = ModelTrainingConsented(ctx, tx, accountID); err != nil {
+		return nil, err
+	}
 	if a.Roles, err = RolesOf(ctx, tx, accountID); err != nil {
 		return nil, err
 	}
@@ -309,14 +312,14 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 		state = ParentConsentPending
 	}
 	out := &model.ParentConsent{State: state}
-	req, err := CurrentConsentRequest(ctx, tx, accountID)
-	switch {
-	case errors.Is(err, ErrNotFound):
 	if state == ParentConsentApproved {
 		if out.AgreedVersions, err = ParentAgreedVersions(ctx, tx, accountID); err != nil {
 			return nil, err
 		}
 	}
+	req, err := CurrentConsentRequest(ctx, tx, accountID)
+	switch {
+	case errors.Is(err, ErrNotFound):
 		return out, nil
 	case err != nil:
 		return nil, err
@@ -340,22 +343,73 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 
 // ListConsent returns the latest record per document.
 func ListConsent(ctx context.Context, tx pgx.Tx, accountID string) ([]model.Consent, error) {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (document) document, version, accepted_at FROM consent_record
-		WHERE account_id = $1 ORDER BY document, accepted_at DESC`, accountID)
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (document) document, version, granted, accepted_at FROM consent_record
+		WHERE account_id = $1 ORDER BY document, seq DESC`, accountID)
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*model.Consent, error) {
 		var c model.Consent
-		return &c, r.Scan(&c.Document, &c.Version, &c.AcceptedAt)
+		return &c, r.Scan(&c.Document, &c.Version, &c.Granted, &c.AcceptedAt)
 	})
 }
 
-func RecordConsent(ctx context.Context, tx pgx.Tx, accountID, document, version string) (*model.Consent, error) {
+// RecordConsent adds a record; a withdrawal is a record with granted false.
+func RecordConsent(ctx context.Context, tx pgx.Tx, accountID, document, version string, granted bool) (*model.Consent, error) {
 	var c model.Consent
-	err := tx.QueryRow(ctx, `INSERT INTO consent_record (account_id, document, version) VALUES ($1, $2, $3)
-		RETURNING document, version, accepted_at`, accountID, document, version).Scan(&c.Document, &c.Version, &c.AcceptedAt)
+	err := tx.QueryRow(ctx, `INSERT INTO consent_record (account_id, document, version, granted) VALUES ($1, $2, $3, $4)
+		RETURNING document, version, granted, accepted_at`, accountID, document, version, granted).
+		Scan(&c.Document, &c.Version, &c.Granted, &c.AcceptedAt)
 	return &c, err
+}
+
+// ModelTrainingDocument is the consent document for tuning the measurement model.
+const ModelTrainingDocument = "model_training"
+
+// ModelTrainingConsented reports whether the account's latest model_training
+// record is a grant; no record is no consent.
+func ModelTrainingConsented(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	var granted bool
+	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT granted FROM consent_record WHERE account_id = $1 AND document = $2
+		ORDER BY seq DESC LIMIT 1), false)`, accountID, ModelTrainingDocument).Scan(&granted)
+	return granted, err
+}
+
+// TrainingItem is a capture image copied into the training set.
+type TrainingItem struct {
+	SessionID, Pose, Key string
+}
+
+// AddTrainingItems puts the copies in the set; a session already in it keeps
+// the copy it has.
+func AddTrainingItems(ctx context.Context, tx pgx.Tx, accountID string, items []TrainingItem) error {
+	for _, it := range items {
+		if _, err := tx.Exec(ctx, `INSERT INTO training_item (account_id, session_id, pose, object_key) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (session_id, pose) DO NOTHING`, accountID, it.SessionID, it.Pose, it.Key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DropWithdrawnTraining removes the set's copies of every account whose latest
+// model_training record is not a grant, and returns their object keys.
+func DropWithdrawnTraining(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	rows, err := tx.Query(ctx, `DELETE FROM training_item t WHERE NOT coalesce((SELECT c.granted FROM consent_record c
+		WHERE c.account_id = t.account_id AND c.document = $1 ORDER BY c.seq DESC LIMIT 1), false) RETURNING t.object_key`, ModelTrainingDocument)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
 }
 
 // AccountPatch is a partial update of the caller's own account.
@@ -403,7 +457,10 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 		}
 	}
 	if p.PrivacyPrefs != nil {
-		if _, err := tx.Exec(ctx, `UPDATE account SET privacy_prefs = $2 WHERE id = $1`, accountID, mustJSON(p.PrivacyPrefs)); err != nil {
+		// Model training lives in the consent records, not in this column.
+		stored := *p.PrivacyPrefs
+		stored.ModelTraining = false
+		if _, err := tx.Exec(ctx, `UPDATE account SET privacy_prefs = $2 WHERE id = $1`, accountID, mustJSON(&stored)); err != nil {
 			return err
 		}
 	}
