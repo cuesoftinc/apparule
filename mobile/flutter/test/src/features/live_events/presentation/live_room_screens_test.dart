@@ -17,6 +17,7 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service_fake.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
+import 'package:apparule/src/features/live_events/data/live_scale_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/go_live_broadcast_screen.dart';
