@@ -541,6 +541,8 @@ jobs:
     defaults:
       run:
         working-directory: web
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -572,6 +574,8 @@ jobs:
     defaults:
       run:
         working-directory: web
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -621,6 +625,8 @@ jobs:
     defaults:
       run:
         working-directory: web
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -676,6 +682,8 @@ jobs:
     defaults:
       run:
         working-directory: web
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
