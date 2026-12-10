@@ -2284,5 +2284,13 @@
   "sketchWearerMale": "Hommes",
   "goLiveAccessFree": "Gratuit",
   "shippingHeading": "Expédition",
-  "shippingTotalShipping": "Expédition"
+  "shippingTotalShipping": "Expédition",
+  "profileTilesErrorTitle": "Impossible de charger {name}",
+  "profileTilesNameLooks": "les Looks",
+  "profileTilesNameReels": "les Reels",
+  "profileTilesNameReposts": "les Reposts",
+  "profileTilesNameTagged": "les Looks identifiés",
+  "profileTilesNameShop": "la Boutique",
+  "profileRepostsEmptyOther": "Les Looks et Reels qu’ils repostent apparaissent ici.",
+  "profileTaggedEmptyOther": "Les Looks qui les identifient apparaissent ici."
 }

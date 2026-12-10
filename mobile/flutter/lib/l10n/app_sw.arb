@@ -2284,5 +2284,13 @@
   "sketchWearerMale": "Wanaume",
   "goLiveAccessFree": "Bure",
   "shippingHeading": "Usafirishaji",
-  "shippingTotalShipping": "Usafirishaji"
+  "shippingTotalShipping": "Usafirishaji",
+  "profileTilesErrorTitle": "Imeshindwa kupakia {name}",
+  "profileTilesNameLooks": "Mitindo",
+  "profileTilesNameReels": "Reels",
+  "profileTilesNameReposts": "Machapisho Yaliyorudiwa",
+  "profileTilesNameTagged": "Mitindo Iliyowawekea Lebo",
+  "profileTilesNameShop": "Duka",
+  "profileRepostsEmptyOther": "Mitindo na Reels wanazorudia huonekana hapa.",
+  "profileTaggedEmptyOther": "Mitindo inayowawekea lebo huonekana hapa."
 }

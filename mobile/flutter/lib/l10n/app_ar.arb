@@ -2284,5 +2284,13 @@
   "sketchWearerMale": "رجال",
   "goLiveAccessFree": "مجاني",
   "shippingHeading": "الشحن",
-  "shippingTotalShipping": "الشحن"
+  "shippingTotalShipping": "الشحن",
+  "profileTilesErrorTitle": "تعذّر تحميل {name}",
+  "profileTilesNameLooks": "الإطلالات",
+  "profileTilesNameReels": "الريلز",
+  "profileTilesNameReposts": "إعادات النشر",
+  "profileTilesNameTagged": "الإطلالات الموسومة",
+  "profileTilesNameShop": "المتجر",
+  "profileRepostsEmptyOther": "تظهر هنا الإطلالات والريلز التي يعيدون نشرها.",
+  "profileTaggedEmptyOther": "تظهر هنا الإطلالات التي تشير إليهم."
 }

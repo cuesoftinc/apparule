@@ -5229,5 +5229,20 @@
   "wholesaleLookMinUnits": "Minimum Pieces",
   "wholesaleLookRemove": "Remove Price",
   "wholesaleLookInvalid": "Enter a price, a three-letter currency code and at least one piece",
-  "wholesaleLookSaveFailed": "Couldn’t update the price — try again."
+  "wholesaleLookSaveFailed": "Couldn’t update the price — try again.",
+  "profileTilesErrorTitle": "Couldn’t load {name}",
+  "@profileTilesErrorTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileTilesNameLooks": "Looks",
+  "profileTilesNameReels": "Reels",
+  "profileTilesNameReposts": "Reposts",
+  "profileTilesNameTagged": "Tagged Looks",
+  "profileTilesNameShop": "the Shop",
+  "profileRepostsEmptyOther": "Looks and Reels they repost show up here.",
+  "profileTaggedEmptyOther": "Looks that tag them show up here."
 }
