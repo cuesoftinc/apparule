@@ -5,7 +5,8 @@
 // the Primary and Requests segments, then the rows or the state: loading
 // skeleton, empty, error. The Requests folder opens with the "Keep payments
 // in Apparule" banner row.
-import { Pressable } from "@/components/ui/Pressable";
+import { IconButton } from "@/components/ui/IconButton";
+import { BareInput } from "@/components/ui/Input";
 import clsx from "clsx";
 import {
   Bell,
@@ -58,7 +59,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
       )}
     >
       <span className="w-20 md:hidden" />
-      <h1 className="font-display text-[17px] font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
+      <h1 className="font-display text-body-lg font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
         {t("Messages")}
       </h1>
       <span className="flex w-20 justify-end md:w-auto md:-me-1.5">
@@ -115,7 +116,7 @@ export function StateBlock({
         >
           {icon}
         </span>
-        <Title className="font-display text-[18px] font-medium leading-[22px] text-text">
+        <Title className="font-display text-body-lg font-medium leading-[22px] text-text">
           {title}
         </Title>
         <p className="max-w-[280px] text-body text-text-2">{body}</p>
@@ -175,9 +176,9 @@ export function InboxPane({
           )}
           action={
             <Button
-              kind="tonal"
+              kind="secondary"
               size="sm"
-              className="h-11 w-40 rounded-card"
+              className="w-40"
               onClick={() => router.push("/dashboard/explore")}
             >
               {t("Find People")}
@@ -189,7 +190,7 @@ export function InboxPane({
           <div className="flex shrink-0 flex-col gap-3 px-4 py-2">
             <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={20} aria-hidden className="shrink-0 text-text-2" />
-              <input
+              <BareInput
                 type="text"
                 role="searchbox"
                 value={query}
@@ -205,21 +206,17 @@ export function InboxPane({
               {query.length > 0 ? (
                 <SearchClearButton onClear={() => onQuery("")} />
               ) : null}
-              <Pressable
+              <IconButton
+                size="md"
                 type="button"
                 aria-label={t("Show unread only")}
                 aria-pressed={unreadOnly}
                 onClick={() => onUnreadOnly(!unreadOnly)}
-                className={clsx(
-                  "grid size-11 shrink-0 place-items-center rounded-pill",
-                  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  unreadOnly
-                    ? "bg-accent-tint text-accent-text"
-                    : "text-text hover:bg-hover active:bg-pressed",
-                )}
+                tone={unreadOnly ? "tint" : "default"}
+                className="shrink-0"
               >
                 <SlidersHorizontal size={20} aria-hidden />
-              </Pressable>
+              </IconButton>
             </div>
             <div
               role="tablist"
@@ -228,24 +225,20 @@ export function InboxPane({
             >
               {(["primary", "requests"] as const).map((f) => (
                 <span key={f} className="flex h-11 items-center px-1">
-                  <Pressable
+                  <Button
+                    kind={folder === f ? "secondary" : "secondary"}
+                    size="sm"
                     type="button"
                     role="tab"
                     aria-selected={folder === f}
                     onClick={() => onFolder(f)}
-                    className={clsx(
-                      "flex h-9 items-center gap-1.5 rounded-pill px-3.5 text-micro font-semibold",
-                      "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                      folder === f
-                        ? "bg-accent-tint text-text"
-                        : "text-text-2 hover:bg-hover active:bg-pressed",
-                    )}
+                    className="gap-1.5"
                   >
                     {f === "primary" ? t("Primary") : t("Requests")}
                     {f === "requests" && requestsUnread && folder !== f ? (
                       <UnreadDot className="size-1.5" />
                     ) : null}
-                  </Pressable>
+                  </Button>
                 </span>
               ))}
             </div>
@@ -341,7 +334,7 @@ export function InboxPane({
                 )}
                 {hasMore ? (
                   <div className="flex justify-center p-3">
-                    <Button kind="tonal" size="sm" onClick={onLoadMore}>
+                    <Button kind="secondary" size="sm" onClick={onLoadMore}>
                       {t("Show More")}
                     </Button>
                   </div>
@@ -382,9 +375,9 @@ export function NoChatSelected({
         body={t("Pick a conversation or start a new one.")}
         action={
           <Button
-            kind="tonal"
+            kind="secondary"
             size="sm"
-            className="h-11 rounded-card px-5"
+
             onClick={onNew}
           >
             {t("New Message")}

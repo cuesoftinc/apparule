@@ -214,7 +214,7 @@ export function CommentList({
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
       <h2
         id="post-comments-title"
-        className="px-4 py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text"
+        className="px-4 py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text"
       >
         {t("Comments")}
       </h2>

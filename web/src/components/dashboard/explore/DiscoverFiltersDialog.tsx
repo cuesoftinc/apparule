@@ -52,7 +52,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-5 pt-7">
-      <h3 className="font-sans text-[15px] font-semibold leading-[22px] text-text">
+      <h3 className="font-sans text-body font-semibold leading-[22px] text-text">
         {title}
       </h3>
       {children}
@@ -255,7 +255,7 @@ function FiltersBody({
 
       <div className="sticky -bottom-5 -mx-5 mt-8 grid grid-cols-2 gap-3 bg-bg-elev px-5 pb-5 pt-1">
         <Button
-          kind="tonal"
+          kind="secondary"
           onClick={() =>
             setDraft({ ...DEFAULT_FILTERS, currency: bandCurrency })
           }

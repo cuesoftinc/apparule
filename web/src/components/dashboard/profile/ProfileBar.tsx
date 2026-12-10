@@ -46,16 +46,12 @@ export function ProfileBar({
           </IconButton>
         ) : (
           // from 744 the scaffold's 40 px arrow: its glyph meets the content edge
-          <IconButton
-            aria-label={t("Back")}
-            onClick={onBack}
-            className="md:size-10"
-          >
+          <IconButton aria-label={t("Back")} onClick={onBack}>
             <ChevronLeft size={24} aria-hidden />
           </IconButton>
         )}
       </div>
-      <h1 className="flex min-w-0 items-center gap-1 font-display text-[18px] font-bold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold md:leading-[30px]">
+      <h1 className="flex min-w-0 items-center gap-1 font-display text-body-lg font-bold leading-[22px] text-text md:order-2 md:flex-1 md:text-title-lg md:font-semibold md:leading-[30px]">
         <span className="truncate">@{handle}</span>
         {own ? (
           <ChevronDown size={16} aria-hidden className="shrink-0 md:hidden" />

@@ -7,6 +7,7 @@
 // tag, and a reply bar (others) or "Seen by N" strip (own, opens the viewers
 // sheet). Loading, error and unavailable have their own frames. Phone: the
 // card fills the screen above a 64px bottom bar.
+import { MediaInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
@@ -464,7 +465,7 @@ function ViewerBody({
                   {t("It may have ended, or it is only for followers.")}
                 </p>
                 <Button
-                  kind="tonal"
+                  kind="secondary"
                   size="sm"
                   className="mt-4"
                   onClick={onClose}
@@ -524,7 +525,7 @@ function ViewerBody({
                   void sendReply({ body: replyText.trim() });
               }}
             >
-              <input
+              <MediaInput
                 aria-label={t("Send message")}
                 placeholder={t("Send message")}
                 value={replyText}
@@ -532,7 +533,7 @@ function ViewerBody({
                 onChange={(e) => setReplyText(e.target.value)}
                 onFocus={() => setReplyFocused(true)}
                 onBlur={() => setReplyFocused(false)}
-                className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none placeholder:text-on-media-soft focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-11 min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 focus-visible:border-on-media focus-visible:ring-2 focus-visible:ring-accent"
               />
               <IconControl
                 label={hearted ? t("Reaction sent") : t("Send a heart")}

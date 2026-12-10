@@ -4,6 +4,7 @@
 // Viewer Rows newest first (name, "Viewed Nh ago", a heart for a reaction, a
 // Replied tag that opens Messages), then "Delete This Story" (confirm, then
 // the story and its views go at once). Loading, empty and error states.
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
@@ -67,19 +68,21 @@ export function StoryViewersSheet({
               <p className="text-body text-text-2">
                 {t("Delete this story? It and its views go at once.")}
               </p>
-              <Button
-                kind="destructive"
-                loading={deleting}
-                onClick={() => {
-                  setDeleting(true);
-                  void onDelete().finally(() => setDeleting(false));
-                }}
-              >
-                {t("Delete")}
-              </Button>
-              <Button kind="tonal" onClick={() => setConfirming(false)}>
-                {t("Cancel")}
-              </Button>
+              <ButtonGroup fill>
+                <Button
+                  kind="destructive"
+                  loading={deleting}
+                  onClick={() => {
+                    setDeleting(true);
+                    void onDelete().finally(() => setDeleting(false));
+                  }}
+                >
+                  {t("Delete")}
+                </Button>
+                <Button kind="secondary" onClick={() => setConfirming(false)}>
+                  {t("Cancel")}
+                </Button>
+              </ButtonGroup>
             </div>
           ) : status === "loading" ? (
             <ul aria-busy="true" className="flex flex-col px-4 pb-4 pt-2">

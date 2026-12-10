@@ -4,6 +4,7 @@
 // stacked photos, name and "12 members · Created by …", Add People (owner),
 // Mute Notifications, the members with their role and options, Leave Group
 // and Report Group. Loading, Error and No Access are states of the panel.
+import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -16,7 +17,6 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import type { Conversation } from "@/models";
 import { Button } from "@/components/ui/Button";
@@ -67,7 +67,7 @@ function PanelHeader({ onBack }: { onBack: () => void }) {
           <X size={22} aria-hidden />
         </RoundButton>
       </span>
-      <h2 className="font-display text-[17px] font-bold leading-[22px] text-text">
+      <h2 className="font-display text-body-lg font-bold leading-[22px] text-text">
         {t("Group Info")}
       </h2>
       <span className="w-20" />
@@ -160,12 +160,14 @@ export function GroupInfoPanel({
           <p className="max-w-72 text-body text-text-2">
             {t("You can’t see its members or messages anymore.")}
           </p>
-          <Link
+          <ButtonLink
+            kind="secondary"
+            size="md"
             href="/dashboard/messages"
-            className="mt-2 inline-flex h-10 items-center rounded-card bg-raised px-5 text-body font-bold text-text hover:bg-hover active:bg-pressed"
+            className="mt-2"
           >
             {t("Back to Messages")}
-          </Link>
+          </ButtonLink>
         </div>
       </section>
     );
@@ -213,7 +215,7 @@ export function GroupInfoPanel({
               </span>
             ) : null}
           </span>
-          <p className="font-display text-[18px] font-medium leading-[22px] text-text">
+          <p className="font-display text-body-lg font-medium leading-[22px] text-text">
             {title}
           </p>
           <p className="text-micro text-text-2">
@@ -323,7 +325,7 @@ export function GroupInfoPanel({
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
           <RadixDialog.Content
             aria-describedby={undefined}
-            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-[24px] bg-bg-elev p-6 shadow-lg"
+            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
           >
             <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
               {t("Leave this group?")}
@@ -333,15 +335,15 @@ export function GroupInfoPanel({
             </p>
             <div className="flex gap-2">
               <Button
-                kind="tonal"
-                className="h-11 flex-1"
+                kind="secondary"
+                className="flex-1"
                 onClick={() => setConfirmLeave(false)}
               >
                 {t("Cancel")}
               </Button>
               <Button
                 kind="destructive"
-                className="h-11 flex-1"
+                className="flex-1"
                 onClick={() => {
                   setConfirmLeave(false);
                   onLeave();

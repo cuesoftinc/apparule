@@ -67,7 +67,7 @@ export function RequestBar({
             {t("Accept")}
           </Button>
           <Button
-            kind="tonal"
+            kind="secondary"
             className="flex-1"
             disabled={working}
             onClick={onDecline}

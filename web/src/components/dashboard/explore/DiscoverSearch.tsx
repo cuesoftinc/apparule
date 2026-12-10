@@ -4,6 +4,8 @@
 // the Filters control at the end) and the Recent Searches card that opens
 // under it on focus (search, person or place row per term). A typed or
 // submitted query swaps the Filters control for Clear. Escape closes the card.
+import { IconButton } from "@/components/ui/IconButton";
+import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
@@ -64,12 +66,12 @@ export function DiscoverSearch({
         role="search"
         onSubmit={submit}
         className={clsx(
-          "flex h-11 items-center gap-2 rounded-[12px] border-2 bg-raised ps-3 pe-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
+          "flex h-11 items-center gap-2 rounded-card border-2 bg-raised ps-3 pe-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
           "border-transparent focus-within:border-accent-start",
         )}
       >
         <Search size={20} className="shrink-0 text-text-2" aria-hidden />
-        <input
+        <BareInput
           type="text"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
@@ -82,11 +84,12 @@ export function DiscoverSearch({
         {query.length > 0 ? (
           <SearchClearButton onClear={onClear} />
         ) : (
-          <Pressable
+          <IconButton
+            size="sm"
             type="button"
             aria-label={t("Filters")}
             onClick={onOpenFilters}
-            className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="relative shrink-0"
           >
             <SlidersHorizontal size={20} />
             {filtersActive ? (
@@ -95,16 +98,16 @@ export function DiscoverSearch({
                 className="absolute end-1.5 top-1.5 size-2 rounded-pill bg-accent"
               />
             ) : null}
-          </Pressable>
+          </IconButton>
         )}
       </form>
       {showRecent ? (
         <nav
           id={listId}
           aria-label={t("Recent searches")}
-          className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-[16px] border border-border bg-bg-elev pb-2 shadow-lg"
+          className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-border bg-bg-elev pb-2 shadow-lg"
         >
-          <h2 className="flex h-[57px] items-center px-4 pt-[9px] font-sans text-body font-semibold text-text">
+          <h2 className="flex h-[57px] items-center px-4 pt-2 font-sans text-body font-semibold text-text">
             {t("Recent Searches")}
           </h2>
           <ul>

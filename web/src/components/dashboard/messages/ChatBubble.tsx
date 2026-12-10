@@ -22,8 +22,8 @@ import { tNow } from "@/i18n/marker";
 
 const LONG_PRESS_MS = 450;
 
-const RECEIVED_SHAPE = "rounded-[20px] rounded-es-[4px]";
-const SENT_SHAPE = "rounded-[20px] rounded-ee-[4px]";
+const RECEIVED_SHAPE = "rounded-2xl rounded-es-sm";
+const SENT_SHAPE = "rounded-2xl rounded-ee-sm";
 
 export interface ChatBubbleProps {
   entry: ChatEntry;
@@ -347,7 +347,7 @@ export function ChatBubble({
                 {t("Replied to a story")}
               </span>
               {story?.available === false ? (
-                <span className="grid h-[86px] w-12 place-items-center rounded-card bg-raised px-1 text-center text-[10px] leading-3 text-text-2">
+                <span className="grid h-[86px] w-12 place-items-center rounded-card bg-raised px-1 text-center text-micro leading-3 text-text-2">
                   {t("Story no longer available")}
                 </span>
               ) : story?.thumb_url ? (

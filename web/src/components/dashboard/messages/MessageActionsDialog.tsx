@@ -6,6 +6,7 @@
 // bright over the scrim: above it, or below it when that row would cover
 // another message (reactionBarTop). Report hands the message to the Report
 // dialog (SF1).
+import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -143,7 +144,8 @@ export function MessageActionsDialog({
                 className="fixed flex items-center gap-1 rounded-pill bg-bg-elev px-2 py-1 shadow-lg"
               >
                 {QUICK_REACTIONS.map((emoji) => (
-                  <Pressable
+                  <IconButton
+                    size="sm"
                     key={emoji}
                     type="button"
                     aria-label={t("React {emoji}", { emoji: emoji })}
@@ -152,13 +154,11 @@ export function MessageActionsDialog({
                       onReact(entry, emoji);
                       close();
                     }}
-                    className={clsx(
-                      "grid size-9 place-items-center rounded-pill text-[20px] transition-transform duration-120 ease-standard hover:scale-110 hover:bg-hover active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100",
-                      reaction === emoji && "bg-accent-tint",
-                    )}
+                    tone={reaction === emoji ? "tint" : "default"}
+                    className="text-title hover:scale-110 active:scale-95 motion-reduce:hover:scale-100"
                   >
                     <span aria-hidden="true">{emoji}</span>
-                  </Pressable>
+                  </IconButton>
                 ))}
               </div>
               {entry.message.kind === "text" && entry.message.body ? (
@@ -173,8 +173,8 @@ export function MessageActionsDialog({
                   className={clsx(
                     "pointer-events-none fixed max-w-[260px] px-3.5 py-2.5 text-body",
                     mine
-                      ? "rounded-[20px] rounded-ee-[4px] bg-accent text-on-accent"
-                      : "rounded-[20px] rounded-es-[4px] bg-border text-text",
+                      ? "rounded-2xl rounded-ee-sm bg-accent text-on-accent"
+                      : "rounded-2xl rounded-es-sm bg-border text-text",
                   )}
                 >
                   <span className="block max-w-[232px] whitespace-pre-wrap break-words">
@@ -184,7 +184,7 @@ export function MessageActionsDialog({
               ) : null}
             </>
           ) : null}
-          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[24px] bg-bg-elev py-2 shadow-lg">
+          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-bg-elev py-2 shadow-lg">
             <RadixDialog.Title className="px-4 pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
               {t("Message")}
             </RadixDialog.Title>

@@ -10,6 +10,9 @@
 // the dialog's foot.
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
+import { ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -129,7 +132,7 @@ function DialogBar({
         className,
       )}
     >
-      <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
+      <h2 className="flex-1 truncate font-display text-body-lg font-bold leading-[22px] text-text">
         {t("Post")}
       </h2>
       <Pressable
@@ -172,24 +175,28 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
               {index + 1}/{media.length}
             </span>
             {index > 0 ? (
-              <Pressable
+              <IconButton
+                size="sm"
                 type="button"
                 aria-label={t("Previous image")}
                 onClick={() => setSlide(index - 1)}
-                className="absolute start-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                tone="float"
+                className="absolute start-2 top-1/2 -translate-y-1/2"
               >
                 <ChevronLeft size={18} />
-              </Pressable>
+              </IconButton>
             ) : null}
             {index < media.length - 1 ? (
-              <Pressable
+              <IconButton
+                size="sm"
                 type="button"
                 aria-label={t("Next image")}
                 onClick={() => setSlide(index + 1)}
-                className="absolute end-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
+                tone="float"
+                className="absolute end-2 top-1/2 -translate-y-1/2"
               >
                 <ChevronRight size={18} />
-              </Pressable>
+              </IconButton>
             ) : null}
           </>
         ) : null}
@@ -255,7 +262,7 @@ function PostSkeleton({
         <Skeleton kind="line" className="h-3 w-full" />
         <Skeleton kind="line" className="h-3 w-2/3" />
         <div className="hidden md:block">
-          <h2 className="py-2 text-center font-display text-[18px] font-medium leading-[22px] text-text">
+          <h2 className="py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text">
             {t("Comments")}
           </h2>
           <CommentsSkeleton />
@@ -433,7 +440,7 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-[44px]">
+    <div className="flex flex-col gap-3 px-4 pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
       <p className="text-body text-text-2">
         {t("Sign in to request this outfit made to your measurements.")}
       </p>
@@ -578,28 +585,29 @@ export function PostDetailView({
             </span>
           ) : null}
           {post.try_on_ready && !signedOut ? (
-            <Link
+            <ButtonLink
+              kind="secondary"
+              size="sm"
               href={`/dashboard/try-on/${post.id}`}
               data-testid="detail-try-on"
-              className="ms-auto flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill bg-accent-tint px-4 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+              className="ms-auto gap-1.5"
             >
               <Shirt size={14} aria-hidden />
 
               {tNow("Try On")}
-            </Link>
+            </ButtonLink>
           ) : null}
           {onRequest && !signedOut ? (
-            <Pressable
+            <Button
+              kind="secondary"
+              size="sm"
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
-              className={clsx(
-                post.try_on_ready ? "" : "ms-auto",
-                "h-9 cursor-pointer whitespace-nowrap rounded-pill border border-border px-4 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-              )}
+              className={clsx(post.try_on_ready ? "" : "ms-auto", "")}
             >
               {t("Request This Outfit")}
-            </Pressable>
+            </Button>
           ) : null}
         </div>
 

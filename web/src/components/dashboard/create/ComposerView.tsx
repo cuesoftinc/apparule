@@ -7,7 +7,7 @@
 // refusal of the upload gate opens Not Accepted; a failure shows a banner and
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
-import { Pressable } from "@/components/ui/Pressable";
+import { Chip } from "@/components/ui/Chip";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, User } from "lucide-react";
@@ -32,7 +32,7 @@ import { CreatorDialog } from "@/components/create/CreatorDialog";
 import { CreatorState } from "@/components/create/CreatorState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { Hanger } from "@/components/create/icons";
-import { LineArea, LineInput } from "@/components/create/fields";
+import { TextAreaField, TextField } from "@/components/ui/FormFields";
 import { NotAcceptedBody, PostingRow } from "@/components/create/PostingParts";
 import {
   CAPTION_MAX,
@@ -104,7 +104,7 @@ export function ComposerLoading() {
         >
           <Skeleton
             kind="line"
-            className="aspect-[408/350] h-auto! rounded-[16px]!"
+            className="aspect-[408/350] h-auto! rounded-2xl!"
           />
           <div className="flex flex-col gap-4">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -237,7 +237,7 @@ export function ComposerView() {
           />
 
           <div className="flex min-w-0 flex-col gap-3">
-            <LineArea
+            <TextAreaField
               label={t("Caption")}
               value={details.caption}
               maxLength={CAPTION_MAX}
@@ -269,27 +269,18 @@ export function ComposerView() {
                       key={tag}
                       className="flex h-11 items-center pointer-fine:h-8"
                     >
-                      <Pressable
-                        type="button"
-                        aria-pressed={selected}
+                      <Chip
+                        label={tag}
+                        kind={selected ? "selected" : "default"}
                         onClick={() => composer.toggleTag(tag)}
-                        className={clsx(
-                          "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
-                          "transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-                          selected
-                            ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
-                            : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-                        )}
-                      >
-                        {tag}
-                      </Pressable>
+                      />
                     </li>
                   );
                 })}
               </ul>
             </div>
 
-            <LineInput
+            <TextField
               label={t("Base Price")}
               prefix={currency ? currencySymbol(currency) : undefined}
               inputMode="decimal"
@@ -351,7 +342,7 @@ export function ComposerView() {
               onOpen={() => setTagging(true)}
             />
 
-            <LineInput
+            <TextField
               label={t("Turnaround")}
               suffix="days"
               inputMode="numeric"
@@ -361,13 +352,13 @@ export function ComposerView() {
               }
               maxLength={3}
             />
-            <LineInput
+            <TextField
               label={t("Fabric Notes")}
               value={details.fabricNotes}
               maxLength={FABRIC_MAX}
               onChange={(event) => update({ fabricNotes: event.target.value })}
             />
-            <LineInput
+            <TextField
               label={t("Alt Text")}
               value={details.altText}
               onChange={(event) => update({ altText: event.target.value })}
@@ -378,9 +369,9 @@ export function ComposerView() {
 
             <div className="flex gap-3 pb-6 pt-1">
               <Button
-                kind="tonal"
+                kind="secondary"
                 size="sm"
-                className="h-11 flex-1"
+                className="flex-1"
                 onClick={() => {
                   if (composer.saveDraft()) {
                     showToast({ kind: "success", message: N_("Draft saved") });
@@ -397,7 +388,7 @@ export function ComposerView() {
               <Button
                 type="submit"
                 size="sm"
-                className="h-11 flex-1"
+                className="flex-1"
                 disabled={!composer.canPublish || uploading}
                 data-testid="composer-publish"
               >
