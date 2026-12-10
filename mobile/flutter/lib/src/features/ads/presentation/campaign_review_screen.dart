@@ -71,7 +71,12 @@ class CampaignReviewScreen extends ConsumerWidget {
             physics: const NeverScrollableScrollPhysics(),
             padding: appScrollPadding(
               context,
-              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s12,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s24,
+              ),
             ),
             children: const <Widget>[
               AppBone(height: 56),
@@ -256,7 +261,10 @@ class _Body extends StatelessWidget {
     ];
     final list = ListView(
       shrinkWrap: actions.isNotEmpty,
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         CampaignHeaderRow(
           campaign: c,
@@ -266,7 +274,7 @@ class _Body extends StatelessWidget {
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
           child: ReviewResultCard(
             result: result,
             title: title,
@@ -281,7 +289,7 @@ class _Body extends StatelessWidget {
             (buy || !campaignAtReview(c))) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s24),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Text(
               c.status == CampaignStatus.rejected
                   ? 'How to Fix It'

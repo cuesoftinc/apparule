@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show portraitCardAspect;
 import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/whole_picture.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:flutter/rendering.dart';
@@ -170,7 +170,7 @@ int expectFieldsAtDesignedWidth(
   final window = tester.view.physicalSize / tester.view.devicePixelRatio;
   final fields = <Element>[
     ...find.byType(AppTextField).evaluate(),
-    ...find.byType(UnderlineSelect).evaluate(),
+    ...find.byType(AppSelectField).evaluate(),
   ];
   var read = 0;
   for (final element in fields) {

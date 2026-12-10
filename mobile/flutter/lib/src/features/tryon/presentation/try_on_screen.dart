@@ -899,7 +899,7 @@ class _FitTable extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
+                        spacing: AppSpaceTokens.s2,
                         children: <Widget>[
                           Text(
                             _regionLabel(context, readout.region),

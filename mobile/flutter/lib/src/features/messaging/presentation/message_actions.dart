@@ -531,12 +531,9 @@ Future<T?> showMessageActions<T>(
       ),
     );
   }
-  return showModalBottomSheet<T>(
-    context: context,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: kModalDim,
-    builder: (sheet) => _ActionsSheet(
+  return Sheet.showBuilt<T>(
+    context,
+    (sheet) => _ActionsSheet(
       title: title,
       children: <Widget>[
         for (final action in actions)

@@ -78,13 +78,9 @@ Future<void> showReelCommentsSheet(
       ),
     );
   }
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: kModalDim,
-    builder: (_) => Theme(
+  return Sheet.showBuilt<void>(
+    context,
+    (_) => Theme(
       data: AppTheme.dark(),
       child: ReelCommentsSheet(
         reelId: reelId,
@@ -515,7 +511,10 @@ class _Composer extends StatelessWidget {
     return SizedBox(
       height: 64,
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        padding: const EdgeInsetsDirectional.only(
+          start: AppSpaceTokens.s16,
+          end: AppSpaceTokens.s8,
+        ),
         child: Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
@@ -532,7 +531,9 @@ class _Composer extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                ),
                 alignment: AlignmentDirectional.centerStart,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),

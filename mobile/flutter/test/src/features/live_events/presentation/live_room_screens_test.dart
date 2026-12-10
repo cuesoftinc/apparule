@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
@@ -783,7 +783,7 @@ void main() {
           ],
         );
         expect(find.text('Free'), findsWidgets);
-        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.tap(find.widgetWithText(AppSelectField, 'Who Can Watch'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ticketed · Night Market e1'));
         await tester.pumpAndSettle();
@@ -820,7 +820,7 @@ void main() {
             ).overrideWith((ref) async => <TicketTier>[]),
           ],
         );
-        await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+        await tester.tap(find.widgetWithText(AppSelectField, 'Who Can Watch'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ticketed · Night Market e1'));
         await tester.pumpAndSettle();
@@ -862,7 +862,7 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.widgetWithText(UnderlineSelect, 'Who Can Watch'));
+      await tester.tap(find.widgetWithText(AppSelectField, 'Who Can Watch'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ticketed · Night Market e1'));
       await tester.pumpAndSettle();

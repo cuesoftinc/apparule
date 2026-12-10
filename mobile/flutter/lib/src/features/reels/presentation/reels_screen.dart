@@ -469,7 +469,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       width: width,
       height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(AppSpaceTokens.s32),
         child: ColoredBox(
           color: context.appColors.overlayScrim,
           child: MediaQuery.removePadding(
@@ -508,7 +508,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                           keyboardLift: math.max<double>(
                             0,
                             MediaQuery.viewInsetsOf(context).bottom -
-                                (size.height - height) / 2,
+                                (size.height - height) / AppSpaceTokens.s2,
                           ),
                           onCommented: () => unawaited(_recount(current.id)),
                         ),

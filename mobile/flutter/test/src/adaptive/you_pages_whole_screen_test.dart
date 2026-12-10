@@ -13,7 +13,7 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
@@ -150,7 +150,7 @@ Future<void> Function(WidgetTester) _campaignStep(int step) => (tester) async {
 /// The Budget and Dates step with [label]'s picker open.
 Future<void> Function(WidgetTester) _picker(String label) => (tester) async {
   await _campaignStep(3)(tester);
-  final select = find.widgetWithText(UnderlineSelect, label);
+  final select = find.widgetWithText(AppSelectField, label);
   await tester.ensureVisible(select.first);
   await tester.pumpAndSettle();
   await tester.tap(select.first);

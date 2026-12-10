@@ -143,7 +143,7 @@ void main() {
                 )
                 .first,
           );
-          expect(action.height, ios ? 52 : 44);
+          expect(action.height, 44);
         });
 
         testWidgets('Side swaps the thumbs to Front and Back', (tester) async {

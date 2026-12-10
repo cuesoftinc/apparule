@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -275,7 +276,7 @@ class _Bubble extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 320),
         decoration: BoxDecoration(
           color: mine ? colors.accentTint : colors.bgRaised,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadiusTokens.md),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

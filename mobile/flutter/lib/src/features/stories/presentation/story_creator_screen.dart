@@ -827,7 +827,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   end: 12,
                   top: top + 8,
                   child: Column(
-                    spacing: 28,
+                    spacing: AppSpaceTokens.s28,
                     children: <Widget>[
                       CreatorTool(
                         spec: CreatorToolSpec(
@@ -937,7 +937,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             );
             final card = layout.card;
             final tools = Column(
-              spacing: 28,
+              spacing: AppSpaceTokens.s28,
               children: <Widget>[
                 CreatorTool(
                   spec: CreatorToolSpec(
@@ -1275,7 +1275,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 40, 16, 0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s40,
+          AppSpaceTokens.s16,
+          0,
+        ),
         child: Column(
           children: <Widget>[
             Center(
@@ -1287,9 +1292,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 child: clipOnly ? ClipPreview(path: _path!) : null,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpaceTokens.s24),
             card,
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             note(TextAlign.center),
           ],
         ),
@@ -1401,7 +1406,7 @@ class _AudienceChip extends StatelessWidget {
           heightFactor: 1,
           child: Container(
             height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.accentDefault,

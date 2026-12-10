@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -161,11 +162,14 @@ class _MenuRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpaceTokens.s4,
+            vertical: AppSpaceTokens.s14,
+          ),
           child: Row(
             children: <Widget>[
               Icon(icon, size: 20, color: tint),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Text(
                   label,

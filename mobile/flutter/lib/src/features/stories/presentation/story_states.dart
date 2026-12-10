@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -281,7 +282,7 @@ class StoryStateCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: maxWidth < width ? maxWidth : width,
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(AppSpaceTokens.s24),
     decoration: BoxDecoration(
       color: context.appColors.bgSurface,
       borderRadius: BorderRadius.circular(StoryCard.radius),
@@ -351,7 +352,9 @@ class StoryProblemView extends StatelessWidget {
             height: m.card!.height,
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpaceTokens.s16,
+                ),
                 child: StoryStateCard(
                   maxWidth: m.card!.width - 32,
                   child: message,

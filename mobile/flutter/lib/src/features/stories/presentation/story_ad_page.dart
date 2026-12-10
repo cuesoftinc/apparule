@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
@@ -176,7 +177,7 @@ class _Problem extends StatelessWidget {
               'Could not load this ad',
               style: type.title.copyWith(color: colors.textOnMedia),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpaceTokens.s16),
             Button(
               label: context.l10n.chatPhotoViewerClose,
               kind: ButtonKind.secondary,

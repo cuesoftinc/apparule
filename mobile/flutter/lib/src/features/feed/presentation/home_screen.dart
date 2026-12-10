@@ -217,7 +217,11 @@ class _HomeList extends ConsumerWidget {
         children: <Widget>[
           trayWidget(StoryTrayState.empty),
           Padding(
-            padding: const EdgeInsets.only(top: 76, left: 16, right: 16),
+            padding: const EdgeInsets.only(
+              top: 76,
+              left: AppSpaceTokens.s16,
+              right: AppSpaceTokens.s16,
+            ),
             child: EmptyState(
               kind: tab == FeedTab.forYou
                   ? EmptyStateKind.forYouFeed
@@ -250,7 +254,11 @@ class _HomeList extends ConsumerWidget {
       AsyncError() => ListView(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(top: 106, left: 16, right: 16),
+            padding: const EdgeInsets.only(
+              top: 106,
+              left: AppSpaceTokens.s16,
+              right: AppSpaceTokens.s16,
+            ),
             child: StateMessage(
               kind: StateMessageKind.error,
               icon: LucideIcons.circleAlert,
@@ -318,8 +326,10 @@ class _WideHomeList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     Widget trayRow(StoryTrayState state) => tray(state);
-    Widget centred(Widget child) =>
-        SingleChildScrollView(padding: const EdgeInsets.all(16), child: child);
+    Widget centred(Widget child) => SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpaceTokens.s16),
+      child: child,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {

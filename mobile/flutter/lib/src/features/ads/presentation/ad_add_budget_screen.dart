@@ -160,7 +160,12 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       physics: const NeverScrollableScrollPhysics(),
                       padding: appScrollPadding(
                         context,
-                        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                        const EdgeInsets.fromLTRB(
+                          AppSpaceTokens.s20,
+                          AppSpaceTokens.s12,
+                          AppSpaceTokens.s20,
+                          AppSpaceTokens.s24,
+                        ),
                       ),
                       children: const <Widget>[
                         AppBone(height: 56),
@@ -173,7 +178,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
             : ListView(
                 padding: appScrollPadding(
                   context,
-                  const EdgeInsets.only(bottom: 24),
+                  const EdgeInsets.only(bottom: AppSpaceTokens.s24),
                 ),
                 children: <Widget>[
                   CampaignHeaderRow(
@@ -182,7 +187,9 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                         AdsCampaignRoute(id: c.id).push<void>(context),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: MoneyInput(
                       label: context.l10n.copy037,
                       controller: _amount,
@@ -195,7 +202,9 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     child: EstimatePanel(
                       currency: c.currency,
                       budgetMinor: minor ?? 0,
@@ -205,7 +214,9 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                   ),
                   const SizedBox(height: AppSpaceTokens.s20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s20,
+                    ),
                     // An iPad window: the box at its designed width.
                     child: youDesignedWidth(
                       context,

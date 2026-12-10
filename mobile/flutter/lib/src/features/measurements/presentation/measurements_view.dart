@@ -369,7 +369,7 @@ class _StageLayout extends StatelessWidget {
                               children: <Widget>[
                                 Container(
                                   width: 36,
-                                  height: 4,
+                                  height: AppSpaceTokens.s4,
                                   decoration: BoxDecoration(
                                     color: colors.lineStrong,
                                     borderRadius: BorderRadius.circular(

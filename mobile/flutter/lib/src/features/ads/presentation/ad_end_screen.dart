@@ -123,7 +123,10 @@ class _Body extends StatelessWidget {
     final refund = c == null ? null : _refund(c);
     final list = ListView(
       shrinkWrap: actions.isNotEmpty,
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         if (c != null)
           CampaignHeaderRow(
@@ -131,7 +134,12 @@ class _Body extends StatelessWidget {
             onPressed: () => AdsCampaignRoute(id: c.id).push<void>(context),
           ),
         const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+          ),
           child: Text(
             'If You End It',
             style: TextStyle(fontWeight: FontWeight.w600),
@@ -154,7 +162,7 @@ class _Body extends StatelessWidget {
         ),
         const SizedBox(height: AppSpaceTokens.s16),
         const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20),
+          padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
           child: AppBannerRow(
             icon: AppIcons.alert,
             title: 'You cannot restart an ended campaign',

@@ -73,7 +73,12 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       physics: const NeverScrollableScrollPhysics(),
       padding: appScrollPadding(
         context,
-        const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
       ),
       children: const <Widget>[
         AppBone(height: 32, width: 240),
@@ -147,13 +152,16 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         ? _open
         : (shown.isEmpty ? null : shown.first);
     final list = ListView(
-      padding: appScrollPadding(context, const EdgeInsets.only(bottom: 24)),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
       children: <Widget>[
         SizedBox(
           height: 40,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             children: <Widget>[
               AppChip(
                 label: AdsText.filterAll,
@@ -275,7 +283,12 @@ class _ReceiptBody extends StatelessWidget {
         ),
         if (reason != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              0,
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+            ),
             child: Text(
               reason,
               style: type.caption.copyWith(color: colors.textSecondary),

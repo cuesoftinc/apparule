@@ -132,7 +132,9 @@ class ModelTile extends StatelessWidget {
                 top: AppSpaceTokens.s8,
                 child: Container(
                   height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s8,
+                  ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: colors.overlayScrim,

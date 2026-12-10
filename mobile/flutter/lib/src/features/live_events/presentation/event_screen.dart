@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -737,10 +738,12 @@ class _Plain extends StatelessWidget {
               height: 44,
               child: PaneBack.inPane(context)
                   ? null
-                  : IconButton(
-                      tooltip: context.l10n.liveBack,
+                  : AppIconButton(
+                      semanticLabel: context.l10n.liveBack,
                       onPressed: () => leaveScreen(context),
-                      icon: const Icon(AppIcons.chevronLeft),
+                      icon: AppIcons.chevronLeft,
+                      style: AppIconButtonStyle.bare,
+                      size: AppIconButtonSize.l,
                     ),
             ),
             Expanded(
@@ -976,8 +979,10 @@ class _WideEvent extends StatelessWidget {
               builder: (context, box) => SizedBox(
                 height: MediaQuery.textScalerOf(context).scale(64),
                 child: OverflowBox(
-                  minWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
-                  maxWidth: box.maxWidth + 2 * AppSpaceTokens.s16,
+                  minWidth:
+                      box.maxWidth + AppSpaceTokens.s2 * AppSpaceTokens.s16,
+                  maxWidth:
+                      box.maxWidth + AppSpaceTokens.s2 * AppSpaceTokens.s16,
                   child: h,
                 ),
               ),

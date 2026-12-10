@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -493,10 +494,12 @@ class _SessionRow extends StatelessWidget {
             ),
           ),
           if (onDelete != null)
-            IconButton(
-              tooltip: l10n.clientDelete,
+            AppIconButton(
+              semanticLabel: l10n.clientDelete,
               onPressed: onDelete,
-              icon: Icon(AppIcons.trash, size: 20, color: colors.textSecondary),
+              icon: AppIcons.trash,
+              style: AppIconButtonStyle.bare,
+              iconColor: colors.textSecondary,
             ),
         ],
       ),

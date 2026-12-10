@@ -17,7 +17,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/trim_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/underline_select.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -296,7 +296,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
       ),
       onChanged: (text) => _edit((d) => d.copyWith(caption: text)),
     );
-    final lookSelect = UnderlineSelect(
+    final lookSelect = AppSelectField(
       label: l10n.reelLookLabel,
       value: look == null ? null : _name(look),
       hintText: l10n.reelLookHint,
@@ -398,7 +398,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
               ),
               onChanged: (text) => _edit((d) => d.copyWith(caption: text)),
             ),
-            UnderlineSelect(
+            AppSelectField(
               label: l10n.reelLookLabel,
               value: look == null ? null : _name(look),
               hintText: l10n.reelLookHint,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'dart:async';
 
@@ -264,21 +265,23 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
     final type = context.appType;
     final ad = widget.ad;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (ad != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               child: Row(
                 children: <Widget>[
                   Avatar(
                     name: ad.advertiser,
                     image: seedMediaImageOrNull(ad.advertiserAvatar),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpaceTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,9 +315,9 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                 ],
               ),
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpaceTokens.s16),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Text(
               'We Picked This Ad for You Because',
               style: type.label.copyWith(color: colors.textPrimary),
@@ -325,7 +328,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpaceTokens.s16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -333,7 +336,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                         'Could not load the reasons.',
                         style: type.body.copyWith(color: colors.textSecondary),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpaceTokens.s8),
                       Button(
                         label: context.l10n.vaultRetry,
                         kind: ButtonKind.secondary,
@@ -345,7 +348,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               }
               if (!snapshot.hasData) {
                 return const Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(AppSpaceTokens.s16),
                   child: AppBone(height: 80),
                 );
               }
@@ -357,9 +360,9 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpaceTokens.s16),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
             child: Text(
               'Ad Controls',
               style: type.label.copyWith(color: colors.textPrimary),
@@ -393,9 +396,9 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               );
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpaceTokens.s24),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
             child: Button(
               label: context.l10n.copy043,
               kind: ButtonKind.secondary,
@@ -433,14 +436,17 @@ class _ReasonRow extends StatelessWidget {
     final type = context.appType;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 20, color: colors.textPrimary),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Text(
               text,
@@ -474,11 +480,14 @@ class _ControlRow extends StatelessWidget {
     final type = context.appType;
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 20, color: colors.textPrimary),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -153,10 +154,13 @@ class ReviewsEntry extends ConsumerWidget {
           radius: BorderRadius.circular(22),
           semanticLabel: l10n.reviewsTitle,
           builder: (context, state) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s12,
+              vertical: AppSpaceTokens.s12,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 8,
+              spacing: AppSpaceTokens.s8,
               children: <Widget>[
                 if (value.summary.count > 0) ...<Widget>[
                   Icon(
@@ -187,7 +191,7 @@ class ReviewsEntry extends ConsumerWidget {
       ),
       AsyncError() => const SizedBox.shrink(),
       _ => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: AppBone(height: 16, width: 140),
@@ -348,7 +352,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                     right: 0,
                     child: AppTapArea(
                       onPressed: () => setState(() => _photos.removeAt(i)),
-                      radius: BorderRadius.circular(16),
+                      radius: BorderRadius.circular(AppRadiusTokens.lg),
                       semanticLabel: l10n.reviewRemovePhoto,
                       builder: (context, state) => SizedBox(
                         width: 32,

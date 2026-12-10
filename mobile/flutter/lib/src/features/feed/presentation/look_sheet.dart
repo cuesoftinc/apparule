@@ -113,7 +113,12 @@ class _LookSheetState extends ConsumerState<LookSheet> {
     return Sheet(
       title: title,
       compactHead: true,
-      bodyPadding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
+      bodyPadding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        5,
+        AppSpaceTokens.s16,
+        0,
+      ),
       child: switch (post) {
         AsyncValue(:final value?) => _body(
           context,

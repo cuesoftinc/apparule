@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -24,7 +25,7 @@ class Stars extends StatelessWidget {
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 2,
+        spacing: AppSpaceTokens.s2,
         children: <Widget>[
           for (var n = 1; n <= 5; n++)
             Icon(
@@ -124,10 +125,13 @@ class ReviewCard extends StatelessWidget {
           radius: BorderRadius.circular(18),
           semanticLabel: label,
           builder: (context, state) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s8,
+              vertical: AppSpaceTokens.s10,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: 6,
+              spacing: AppSpaceTokens.s6,
               children: <Widget>[
                 Icon(icon, size: 16, color: colors.textSecondary),
                 Text(
@@ -316,11 +320,11 @@ class RatingSummaryView extends StatelessWidget {
         ),
         Expanded(
           child: Column(
-            spacing: 4,
+            spacing: AppSpaceTokens.s4,
             children: <Widget>[
               for (var n = 5; n >= 1; n--)
                 Row(
-                  spacing: 8,
+                  spacing: AppSpaceTokens.s8,
                   children: <Widget>[
                     SizedBox(
                       width: 12,
@@ -332,16 +336,13 @@ class RatingSummaryView extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          minHeight: 6,
-                          value: rating.count == 0
-                              ? 0
-                              : rating.stars[n - 1] / rating.count,
-                          color: colors.stateTight,
-                          backgroundColor: colors.lineHairline,
-                        ),
+                      child: AppProgressBar(
+                        height: 6,
+                        value: rating.count == 0
+                            ? 0
+                            : rating.stars[n - 1] / rating.count,
+                        color: colors.stateTight,
+                        trackColor: colors.lineHairline,
                       ),
                     ),
                     SizedBox(

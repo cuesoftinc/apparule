@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
@@ -374,7 +375,9 @@ class _PublicBody extends ConsumerWidget {
             children: <Widget>[
               profileHeader,
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s8,
+                ),
                 child: ReviewsEntry(
                   scope: DesignerReviews(profile.username),
                   designerName: profile.username,

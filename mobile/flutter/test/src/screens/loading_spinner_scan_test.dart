@@ -13,9 +13,7 @@ const _spinnerFiles = <String, String>{
   'core/ui/provider_auth_button.dart': 'sign-in button busy state',
   'core/ui/broadcast_parts.dart': 'broadcast starting',
   'core/ui/loading_state.dart': 'the Loading State part itself',
-  'app/boot_screen.dart': 'session restore',
-  'features/measurements/presentation/capture_screen.dart':
-      'dev-only scenario list',
+  'core/ui/progress.dart': 'the Spinner part itself',
 };
 
 const _loadingStateFiles = <String, String>{
