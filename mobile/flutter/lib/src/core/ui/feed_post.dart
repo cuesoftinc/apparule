@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
@@ -604,7 +605,7 @@ class _FeedPostState extends State<FeedPost> {
         )..layout(maxWidth: constraints.maxWidth);
         final overflows = painter.didExceedMaxLines;
         if (!overflows || _expanded) {
-          return Text(widget.caption, style: style);
+          return UserText(widget.caption, style: style);
         }
         final cut = painter
             .getPositionForOffset(
@@ -616,6 +617,7 @@ class _FeedPostState extends State<FeedPost> {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Text.rich(
+              textDirection: contentDirection(widget.caption),
               TextSpan(
                 children: <InlineSpan>[
                   TextSpan(
