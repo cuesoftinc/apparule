@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -260,10 +261,10 @@ func TestMinorsAreNeverInTheTrainingSet(t *testing.T) {
 			teen = e.refresh(t, teen)
 		}
 		_, err := e.s.UpdateMe(ctx, teen, service.MePatch{PrivacyPrefs: &map[string]bool{"model_training": true}})
-		if code(err) != "forbidden" {
+		if code(err) != "forbidden" || reasonOf(err) != "minor_not_eligible" {
 			t.Fatalf("band %q grant through the account: %v", band, err)
 		}
-		if _, err := e.s.RecordConsentDecision(ctx, teen, "model_training", "1", true); code(err) != "forbidden" {
+		if _, err := e.s.RecordConsentDecision(ctx, teen, "model_training", "1", true); code(err) != "forbidden" || reasonOf(err) != "minor_not_eligible" {
 			t.Fatalf("band %q grant through /consent: %v", band, err)
 		}
 	}
@@ -311,4 +312,14 @@ func TestWithdrawalDuringTheTrainingCopyLeavesNothing(t *testing.T) {
 	if n := e.one(t, `SELECT count(*) FROM training_item`); n != 0 {
 		t.Fatalf("%d training rows after a withdrawal during the copy", n)
 	}
+}
+
+// reasonOf is the details.reason a forbidden error carries.
+func reasonOf(err error) string {
+	var se *service.Error
+	if !errors.As(err, &se) {
+		return ""
+	}
+	r, _ := se.Details["reason"].(string)
+	return r
 }
