@@ -268,6 +268,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		// Notifications, trust and safety.
 		"GET /api/v1/notifications":                     h.Notifications,
 		"POST /api/v1/notifications/read":               h.MarkRead,
+		"DELETE /api/v1/notifications/{id}":             h.DismissNotification,
 		"POST /api/v1/reports":                          h.FileReport,
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,

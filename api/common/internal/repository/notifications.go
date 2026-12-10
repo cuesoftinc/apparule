@@ -84,6 +84,13 @@ func MarkRead(ctx context.Context, tx pgx.Tx, accountID string, ids []string) er
 	return err
 }
 
+// DeleteNotification removes one of the caller's own notifications; a row that
+// is gone or belongs to someone else is a no-op, so a repeat call is safe.
+func DeleteNotification(ctx context.Context, tx pgx.Tx, accountID, id string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM notification WHERE account_id = $1 AND id::text = $2`, accountID, id)
+	return err
+}
+
 func PruneNotifications(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM notification WHERE created_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
 	return tag.RowsAffected(), err

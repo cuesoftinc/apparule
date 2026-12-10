@@ -640,6 +640,12 @@ func (h *Handlers) MarkRead(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.MarkNotificationsRead(r.Context(), principal(r), in.IDs))
 }
 
+// DismissNotification is DELETE /api/v1/notifications/{id}: own rows only, 204
+// whether or not the row is still there.
+func (h *Handlers) DismissNotification(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DismissNotification(r.Context(), principal(r), r.PathValue("id")))
+}
+
 // ── Trust and safety ────────────────────────────────────────────────────
 
 func (h *Handlers) FileReport(w http.ResponseWriter, r *http.Request) {

@@ -10,6 +10,7 @@ import { fixtureNotification } from "@/components/ui/fixtures";
 const push = vi.fn();
 const markVisited = vi.fn().mockResolvedValue(undefined);
 const followBack = vi.fn().mockResolvedValue(undefined);
+const dismiss = vi.fn().mockResolvedValue(undefined);
 const reload = vi.fn();
 let state: {
   notifications: Notification[];
@@ -22,7 +23,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@/controllers/use-notifications", () => ({
-  useNotifications: () => ({ ...state, reload, markVisited, followBack }),
+  useNotifications: () => ({
+    ...state,
+    reload,
+    markVisited,
+    dismiss,
+    followBack,
+  }),
 }));
 vi.mock("@/controllers/use-post", () => ({
   usePost: (id: string) => ({
@@ -78,6 +85,7 @@ describe("NotificationsView", () => {
   beforeEach(() => {
     push.mockReset();
     markVisited.mockClear();
+    dismiss.mockClear();
     state = { notifications: ROWS, loading: false, error: null };
     wide = true;
   });
@@ -129,6 +137,17 @@ describe("NotificationsView", () => {
     render(<NotificationsView />);
     await userEvent.click(screen.getByText("ada.eze"));
     expect(screen.getByTestId("post-dialog")).toHaveTextContent("post-1");
+  });
+
+  it("a row's Clear control dismisses that row only", async () => {
+    render(<NotificationsView />);
+    const clears = screen.getAllByRole("button", {
+      name: "Clear notification",
+    });
+    expect(clears).toHaveLength(ROWS.length);
+    await userEvent.click(clears[1]!);
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith("b");
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("an order row opens the order", async () => {

@@ -92,8 +92,15 @@ export function NotificationsView() {
   const router = useRouter();
   const split = useMediaQuery(SPLIT);
   const { showToast } = useToasts();
-  const { notifications, loading, error, reload, markVisited, followBack } =
-    useNotifications();
+  const {
+    notifications,
+    loading,
+    error,
+    reload,
+    markVisited,
+    dismiss,
+    followBack,
+  } = useNotifications();
   const [chosen, setChosen] = useState<string | null>(null);
   const [dialogPost, setDialogPost] = useState<string | null>(null);
   const [followed, setFollowed] = useState<Set<string>>(() => new Set());
@@ -139,11 +146,21 @@ export function NotificationsView() {
     });
   };
 
+  const clear = (n: Notification) => {
+    dismiss(n.id).catch(() => {
+      showToast({
+        kind: "error",
+        message: N_("Something went wrong — try again."),
+      });
+    });
+  };
+
   const row = (n: Notification) => (
     <li key={n.id}>
       <NotificationRow
         notification={n}
         onOpen={() => open(n)}
+        onDismiss={() => clear(n)}
         selected={split && postOf(n) !== null && postOf(n) === openPost}
         onFollowBack={
           n.kind === "follow" && n.actor && !followed.has(n.actor.username)

@@ -3129,6 +3129,19 @@ export class MockStore {
     }
   }
 
+  /** DELETE /notifications/{id}: own rows only; a missing or foreign id is a no-op. */
+  deleteNotification(username: string, id: string): void {
+    const account = this.accountByUsername(username);
+    const designerId = this.designerByUsername(username)?.id;
+    this.notifications = this.notifications.filter(
+      (n) =>
+        !(
+          n.id === id &&
+          (n.account_id === account.id || n.account_id === designerId)
+        ),
+    );
+  }
+
   // -- designer & earnings --------------------------------------------------
 
   enableDesigner(

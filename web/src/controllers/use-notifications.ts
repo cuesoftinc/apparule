@@ -164,6 +164,20 @@ export function useNotifications() {
     window.dispatchEvent(new CustomEvent(READ_EVENT, { detail: self.current }));
   }, []);
 
+  /** C10's clear: the row leaves at once and stays gone (DELETE /notifications/{id}); a failure reads the list again so the row returns. */
+  const dismiss = useCallback(
+    async (id: string) => {
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+      try {
+        await notificationsRepo.dismiss(id);
+      } catch (e) {
+        void load();
+        throw e;
+      }
+    },
+    [load],
+  );
+
   /** A follow row's Follow Back (MI-7). */
   const followBack = useCallback(
     (username: string) => postsRepo.follow(username),
@@ -180,6 +194,7 @@ export function useNotifications() {
     markAllRead,
     markOrderKindsRead,
     markVisited,
+    dismiss,
     followBack,
   };
 }

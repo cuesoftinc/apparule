@@ -692,6 +692,8 @@ paths:
         "200": {"description": "Page"}
   /api/v1/notifications/read:
     post: { tags: [notifications], summary: Mark read (clears badges), responses: { "204": { description: OK } } }
+  /api/v1/notifications/{id}:
+    delete: { tags: [notifications], summary: "Dismiss one of the caller's own notifications (idempotent: 204 whether or not it is still there; a row of another account is never touched). Not open to a held 13_17 account", parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "204": { description: Dismissed } } }
 
   /api/v1/instance-requests:
     post: { tags: [cloud], parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }], summary: Request a cloud instance (consent-gated), responses: { "202": { description: Queued } } }
