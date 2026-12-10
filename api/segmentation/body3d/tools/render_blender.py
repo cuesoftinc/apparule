@@ -28,7 +28,6 @@ import pr_scene as ps  # noqa: E402
 
 from body3d.params import SKIN_TONES  # noqa: E402
 
-
 BACKDROPS = {"light": (0.42, 0.405, 0.39), "dark": (0.012, 0.012, 0.016), "white": (0.80, 0.79, 0.77)}
 
 

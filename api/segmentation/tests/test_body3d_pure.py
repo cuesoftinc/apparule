@@ -118,6 +118,12 @@ def test_presets_are_valid_and_distinct() -> None:
     assert len({p.gender for p in PRESETS.values()}) == 2
 
 
+def test_the_chosen_model_is_the_live_tile_woman_not_the_afro_body() -> None:
+    chosen = PRESETS["chosen"]
+    assert (chosen.hair, chosen.hair_colour, chosen.skin_tone) == ("low_cut", "black", "deep")
+    assert chosen.face == PRESETS["amara"].face
+
+
 @pytest.mark.parametrize(
     "change",
     [{"height": 1.2}, {"gender": -0.1}, {"skin_tone": "purple"}, {"hair_colour": "green"}, {"eye_colour": "red"}, {"african": -1.0}],
