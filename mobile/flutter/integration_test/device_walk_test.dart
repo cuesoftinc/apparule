@@ -115,9 +115,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   for (final variant in walkVariants.split(',')) {
     final parts = variant.split(':');
-    final persona = parts[0] == 'designer'
-        ? ViewerPersona.designer
-        : ViewerPersona.shopper;
+    final persona = ViewerPersona.parse(parts[0]);
     final dark = parts[1] == 'dark';
     final scale = double.parse(parts[2]);
     final lang = parts[3];
