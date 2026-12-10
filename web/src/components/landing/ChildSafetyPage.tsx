@@ -35,6 +35,7 @@ export function ChildSafetyPage() {
       <Section tone="ground" labelledBy="child-safety-heading">
         <div className="flex flex-col gap-10">
           <SectionHeader
+            prose
             {...page.header}
             titleId="child-safety-heading"
             headingLevel="h1"
@@ -56,6 +57,7 @@ export function ChildSafetyPage() {
       <Section id={ids.standards} tone="surface" labelledBy="standards-heading">
         <div className={SIDE}>
           <SectionHeader
+            prose
             eyebrow={page.standards.eyebrow}
             title={page.standards.title}
             subtitle={page.standards.subtitle}
@@ -70,6 +72,7 @@ export function ChildSafetyPage() {
       <Section id={ids.who} tone="ground" labelledBy="who-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
           <SectionHeader
+            prose
             eyebrow={page.who.eyebrow}
             title={page.who.title}
             subtitle={page.who.subtitle}
@@ -98,6 +101,7 @@ export function ChildSafetyPage() {
       <Section id={ids.report} tone="surface" labelledBy="report-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
           <SectionHeader
+            prose
             eyebrow={page.report.eyebrow}
             title={page.report.title}
             subtitle={page.report.subtitle}
@@ -137,6 +141,7 @@ export function ChildSafetyPage() {
       <Section id={ids.reports} tone="ground" labelledBy="reports-heading">
         <div className={SIDE}>
           <SectionHeader
+            prose
             eyebrow={page.reports.eyebrow}
             title={page.reports.title}
             titleId="reports-heading"
@@ -151,6 +156,7 @@ export function ChildSafetyPage() {
       <Section id={ids.contact} tone="surface" labelledBy="contact-heading">
         <div className="flex flex-col gap-8 min-[744px]:gap-10">
           <SectionHeader
+            prose
             eyebrow={page.contact.eyebrow}
             title={page.contact.title}
             titleId="contact-heading"
