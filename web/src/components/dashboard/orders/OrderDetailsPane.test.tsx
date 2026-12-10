@@ -58,6 +58,11 @@ describe("OrderDetailsPane", () => {
     ).toBeInTheDocument();
   });
 
+  it("says the snapshot is an estimate, and drops the line with an erased copy", () => {
+    show();
+    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
+  });
+
   it("values show in inches and centimetres, four of them until opened", async () => {
     show();
     const values = screen.getByTestId("snapshot-values");
@@ -77,6 +82,7 @@ describe("OrderDetailsPane", () => {
       "No measurementsThis order’s measurement snapshot was deleted.",
     );
     expect(screen.queryByTestId("snapshot-values")).toBeNull();
+    expect(screen.queryByTestId("accuracy-disclaimer")).toBeNull();
     expect(screen.queryByText(/Snapshot ·/)).toBeNull();
     expect(screen.getByTestId("order-details")).not.toHaveTextContent(
       /0001|Invalid Date|values/,

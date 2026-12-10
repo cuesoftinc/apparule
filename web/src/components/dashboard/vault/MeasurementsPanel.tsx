@@ -30,6 +30,7 @@ import {
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
+import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
@@ -186,6 +187,8 @@ export function MeasurementsPanel({
           )}
         </p>
       ) : null}
+
+      <AccuracyDisclaimer />
 
       {lessAccurate ? (
         <p
