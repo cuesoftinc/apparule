@@ -1,0 +1,2 @@
+# Percent of statements `go test ./...` must cover in api/common; raise it when coverage rises, never lower it (scripts/check-go-coverage.sh).
+20

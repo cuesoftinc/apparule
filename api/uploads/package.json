@@ -16,6 +16,7 @@
     "prettier:check": "npm run prettier:cli -- -l",
     "prettier:fix": "npm run prettier:cli -- --write",
     "test": "jest",
+    "test:coverage": "jest --coverage",
     "check:observability": "bash ../../scripts/check-observability-node.sh ."
   },
   "dependencies": {
@@ -63,6 +64,21 @@
       "ts",
       "js",
       "json"
-    ]
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/**/*.spec.ts",
+      "!src/main.ts",
+      "!src/testing/**"
+    ],
+    "coverageReporters": [
+      "text-summary",
+      "json-summary"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 20
+      }
+    }
   }
 }
