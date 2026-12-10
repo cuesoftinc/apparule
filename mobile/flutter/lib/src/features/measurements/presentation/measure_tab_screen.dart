@@ -20,6 +20,7 @@ import 'package:apparule/src/features/measurements/presentation/measure_body_pan
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,8 @@ class MeasureBody3D extends ConsumerWidget {
       ),
       child: LayoutBuilder(
         builder: (context, box) => Body3D(
-          height: measureBodyHeight(box.maxWidth),
+          height:
+              MeasureStage.maybeOf(context) ?? measureBodyHeight(box.maxWidth),
           onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
           surfaceBuilder: ref.watch(measureBodySurfaceProvider),
           lookPicker: true,
@@ -145,6 +147,7 @@ class _MeasureBody extends ConsumerWidget {
         ? l10n.vaultFreshnessAging
         : l10n.vaultFreshnessStale;
     final body = ref.watch(measureBodySlotProvider)(context);
+    final wide = isYouWide(context);
 
     return MeasurementsView(
       title: l10n.measureTabTitle,
@@ -154,6 +157,7 @@ class _MeasureBody extends ConsumerWidget {
       // Always a top, so the list is the same structure with or without the
       // body: an empty slot is zero high.
       top: body ?? const SizedBox.shrink(),
+      stage: body,
       readout: measurementsStatus(
         context,
         measurements: latest,
@@ -175,41 +179,72 @@ class _MeasureBody extends ConsumerWidget {
           ),
       ],
       footer: _History(sessions: sessions),
+      footerBuilder: (unit) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          if (!wide) _copyButton(context, latest, unit, template),
+          _History(sessions: sessions),
+        ],
+      ),
       actionsBuilder: (unit) {
         final swaves = swavesPasteText(latest, unit: unit, template: template);
+        final again = Button(
+          label: l10n.measureTabMeasureAgain,
+          expand: true,
+          onPressed: () => unawaited(showCaptureOptionsSheet(context, ref)),
+        );
+        final share = Button(
+          label: l10n.vaultShare,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => unawaited(
+            shareMeasurements(
+              context,
+              ref,
+              newest: newest,
+              latestValues: latest,
+              swavesText: swaves,
+            ),
+          ),
+        );
+        if (!wide) {
+          // One compact row: the primary, then the outline.
+          return Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(flex: 3, child: again),
+              Expanded(flex: 2, child: share),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpaceTokens.s8,
           children: youActions(context, <Widget>[
-            Button(
-              label: l10n.measureTabMeasureAgain,
-              expand: true,
-              onPressed: () => unawaited(showCaptureOptionsSheet(context, ref)),
-            ),
-            if (swaves.isNotEmpty)
-              Button(
-                label: l10n.vaultCopyForSwaves,
-                kind: ButtonKind.secondary,
-                expand: true,
-                onPressed: () => unawaited(copyForSwaves(context, swaves)),
-              ),
-            Button(
-              label: l10n.vaultShare,
-              kind: ButtonKind.secondary,
-              expand: true,
-              onPressed: () => unawaited(
-                shareMeasurements(
-                  context,
-                  ref,
-                  newest: newest,
-                  latestValues: latest,
-                  swavesText: swaves,
-                ),
-              ),
-            ),
+            again,
+            if (swaves.isNotEmpty) _copyButton(context, latest, unit, template),
+            share,
           ]),
         );
       },
+    );
+  }
+
+  Widget _copyButton(
+    BuildContext context,
+    List<Measurement> latest,
+    MeasureUnit unit,
+    MeasurementTemplate? template,
+  ) {
+    final swaves = swavesPasteText(latest, unit: unit, template: template);
+    return Button(
+      label: context.l10n.vaultCopyForSwaves,
+      kind: ButtonKind.secondary,
+      expand: true,
+      onPressed: swaves.isEmpty
+          ? null
+          : () => unawaited(copyForSwaves(context, swaves)),
     );
   }
 }
