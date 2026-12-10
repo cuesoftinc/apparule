@@ -132,12 +132,12 @@ describe("ProfileGrid states", () => {
 describe("ProfileGrid skeleton matches the loaded grid (R35)", () => {
   it("loading and loaded share the columns and the tile shape", () => {
     const tiles = (list: Element) => [...list.querySelectorAll("li")];
-    const loading = renderGrid({ state: { status: "loading" } });
+    const view = renderGrid({ state: { status: "loading" } });
     const skeleton = layoutOf(
       screen.getByTestId("profile-grid-skeleton"),
       tiles,
     );
-    loading.unmount();
+    view.unmount();
     renderGrid({
       state: {
         status: "ready",

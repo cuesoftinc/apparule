@@ -238,7 +238,7 @@ describe("EventsScreen", () => {
 describe("EventsScreen skeleton matches the loaded page (R35)", () => {
   it("the next event's cover is the loaded cover shape and the rows are as many across", async () => {
     list.mockReturnValue(new Promise(() => undefined));
-    const loading = renderScreen();
+    const view = renderScreen();
     const skeleton = screen.getByTestId("events-skeleton");
     const skeletonCover = aspectOf(
       skeleton.querySelector('[data-testid="event-card-skeleton"]')!
@@ -248,7 +248,7 @@ describe("EventsScreen skeleton matches the loaded page (R35)", () => {
       skeleton.querySelector('[data-testid="event-row-skeleton"]')!
         .parentElement,
     );
-    loading.unmount();
+    view.unmount();
 
     list.mockReset().mockResolvedValue(page());
     renderScreen();

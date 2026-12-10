@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
 import { LandingMotion } from "./LandingMotion";
@@ -395,10 +395,10 @@ describe("counting figures", () => {
     view.unmount();
     setMedia();
     document.documentElement.dataset.lnMotion = "off";
-    const off = render(<Counter text="₦98,000" />);
-    expect(off.container.firstElementChild).toHaveTextContent("₦98,000");
+    const utils = render(<Counter text="₦98,000" />);
+    expect(utils.container.firstElementChild).toHaveTextContent("₦98,000");
     expect(FakeObserver.instances).toHaveLength(0);
-    off.unmount();
+    utils.unmount();
   });
 
   it("counts only while counting: tabular figures and a held width, nothing at rest", () => {
@@ -429,8 +429,8 @@ describe("Parallax", () => {
 
   it("renders its element with its children and sits at rest until its section is on screen", () => {
     box(0, 1000);
-    const { getByTestId, unmount } = mount();
-    const el = getByTestId("layer");
+    const { unmount } = mount();
+    const el = screen.getByTestId("layer");
     expect(el.dataset.parallax).toBe("");
     expect(el).toHaveTextContent("text");
     expect(frame(el)).toBe("");
@@ -441,8 +441,8 @@ describe("Parallax", () => {
   it("drifts from the section's position, a translate and nothing else, and follows the scroll while on screen only", () => {
     box(0, 1000);
     const flush = stubFrames();
-    const { getByTestId, unmount } = mount();
-    const el = getByTestId("layer");
+    const { unmount } = mount();
+    const el = screen.getByTestId("layer");
     const host = el.closest("section") as HTMLElement;
     act(() => observer().emit([host], true));
     expect(scrollSubscribers()).toBe(1);
@@ -459,8 +459,8 @@ describe("Parallax", () => {
 
   it("never moves further than its amplitude, whatever the scroll", () => {
     const flush = stubFrames();
-    const { getByTestId, unmount } = mount();
-    const el = getByTestId("layer");
+    const { unmount } = mount();
+    const el = screen.getByTestId("layer");
     const host = el.closest("section") as HTMLElement;
     for (const top of [-9000, -300, 0, 400, 9000]) {
       box(top, 1000);
@@ -476,8 +476,8 @@ describe("Parallax", () => {
   it("from the top, it is exactly in place at the top of the page and lags behind as the page scrolls", () => {
     box(0, 1000);
     const flush = stubFrames();
-    const { getByTestId, unmount } = mount("top");
-    const el = getByTestId("layer");
+    const { unmount } = mount("top");
+    const el = screen.getByTestId("layer");
     const host = el.closest("section") as HTMLElement;
     act(() => observer().emit([host], true));
     act(() => flush());
@@ -496,13 +496,13 @@ describe("Parallax", () => {
     setMedia({ reduced: true });
     const view = mount();
     expect(FakeObserver.instances).toHaveLength(0);
-    expect(frame(view.getByTestId("layer"))).toBe("");
+    expect(frame(screen.getByTestId("layer"))).toBe("");
     view.unmount();
     setMedia();
     document.documentElement.dataset.lnMotion = "off";
-    const off = mount();
+    const utils = mount();
     expect(FakeObserver.instances).toHaveLength(0);
-    off.unmount();
+    utils.unmount();
   });
 
   it("the stylesheet holds a layer still under Reduce Motion as well", () => {

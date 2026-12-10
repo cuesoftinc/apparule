@@ -120,12 +120,12 @@ describe("ModelsScreen states", () => {
 
   it("offers Become a Model to someone without the role, and My Portfolio with it", async () => {
     list.mockResolvedValue({ items: [model("a")], next_cursor: null });
-    const first = wrap(<ModelsScreen />);
+    const view = wrap(<ModelsScreen />);
     await screen.findByTestId("model-tile");
     expect(
       screen.getByRole("link", { name: "Become a Model" }),
     ).toHaveAttribute("href", "/dashboard/settings/roles");
-    first.unmount();
+    view.unmount();
     roles.model = true;
     wrap(<ModelsScreen />);
     expect(
