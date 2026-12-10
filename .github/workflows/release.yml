@@ -18,7 +18,14 @@ name: release
 on:
   push:
     branches: [main]
-    paths: ["api/**", "web/**", "docs/api/openapi.yaml", ".github/workflows/release.yml", ".github/scripts/**"]
+    paths:
+      [
+        "api/**",
+        "web/**",
+        "docs/api/openapi.yaml",
+        ".github/workflows/release.yml",
+        ".github/scripts/**",
+      ]
   workflow_dispatch:
 
 permissions:
