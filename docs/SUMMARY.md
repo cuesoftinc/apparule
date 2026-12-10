@@ -2,6 +2,7 @@
 
 - [Overview](overview.md)
 - [Setup](setup.md)
+- [Contributing to Apparule](contributing-apparule.md)
 
 ## Product
 - [PRD Breakdown](prd.md)
