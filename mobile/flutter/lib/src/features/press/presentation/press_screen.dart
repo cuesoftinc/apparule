@@ -87,6 +87,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
   }
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
     if (_outlet.text.trim().isEmpty) {
       setState(() => _error = l10n.pressOutletRequired);
