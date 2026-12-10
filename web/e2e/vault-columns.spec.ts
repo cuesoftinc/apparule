@@ -346,9 +346,10 @@ for (const width of [1440, 1024, 834, 744]) {
         names: rows.map((row) => textLeft(row.querySelector("span"))),
         download: textLeft(download ?? null),
         // Retake leads the 3D Body column's one action row (Share Measurements beside it, Copy Measurements in its More menu): the row starts on that column's edge, the content's left edge
-        share: document
-          .querySelector('[data-testid="vault-retake"]')
-          ?.getBoundingClientRect().left ?? null,
+        share:
+          document
+            .querySelector('[data-testid="vault-retake"]')
+            ?.getBoundingClientRect().left ?? null,
         help: textRight(help ?? null),
         left: content.left,
         right: content.right,
