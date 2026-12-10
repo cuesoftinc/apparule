@@ -20,6 +20,7 @@ import { ChevronLeft, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { CommissionRequest, OrderEvent } from "@/models";
 import { formatMoney } from "@/lib/format";
 import { useOrder } from "@/controllers/use-orders";
+import { useBlockedAccounts } from "@/controllers/use-moderation";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
 import { quoteFor } from "@/lib/thread-quote";
 import { Avatar } from "@/components/ui/Avatar";
@@ -91,6 +92,12 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   const order = detail.order;
   const { role, viewerPartyId, counterparty } = useViewerRole(order);
   const thread = useThread(orderId, viewerPartyId);
+  const blocks = useBlockedAccounts();
+  // The pair the viewer blocked: the API refuses a photo on the thread (403),
+  // so the composer is drawn closed with the reason, as a blocked chat is.
+  const blocked = blocks.accounts.some(
+    (b) => counterparty !== "" && b.account.username === counterparty,
+  );
   const [replyTarget, setReplyTarget] = useState<OutgoingMessage | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -348,6 +355,9 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           label={`${t("Message")} ${counterparty}`}
           onSend={send}
           onPhotoRejected={setPhotoError}
+          lockedReason={
+            blocked ? t("You can’t message this account") : undefined
+          }
           replyingTo={
             replyTarget
               ? {
