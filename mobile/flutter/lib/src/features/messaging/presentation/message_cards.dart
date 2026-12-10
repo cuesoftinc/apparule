@@ -206,7 +206,9 @@ class OrderMessageCard extends ConsumerWidget {
           : '${order.orderNumber} · '
                 '${formatMoney(amount, currency: order.currency)}',
       image: seedMediaImageOrNull(order?.post.thumbUrl),
-      badge: order == null ? null : statusPillOf(order.status).label,
+      badge: order == null
+          ? null
+          : statusPillOf(order.status).label(context.l10n),
       actionLabel: l10n.chatViewOrder,
       onAction: order == null
           ? null

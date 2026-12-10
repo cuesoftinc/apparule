@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -12,195 +13,141 @@ const double kHomeIndicatorZone = 40;
 /// optional action. Copy is the Figma `Empty State` instances' own; a kind
 /// whose screen has no Figma frame keeps the same voice.
 enum EmptyStateKind {
-  followingFeed(
-    AppIcons.users,
-    'Follow designers to fill your feed',
-    'Posts, Reels and looks from designers you follow show up here.',
-    cta: 'Find Designers',
-  ),
-  forYouFeed(
-    AppIcons.sparkles,
-    'Your feed is warming up',
-    'Explore looks and follow designers to shape what you see.',
-    cta: 'Explore Looks',
-  ),
-  discover(
-    AppIcons.search,
-    'No results found',
-    'Try a different word, or clear a filter.',
-    cta: 'Clear Filters',
-  ),
-  notifications(
-    AppIcons.bell,
-    'No notifications yet',
-    'Likes, comments and order updates will show up here.',
-  ),
-  orders(
-    AppIcons.bag,
-    'No orders yet',
-    'Request an outfit from a designer to start your first order.',
-    cta: 'Browse Designers',
-  ),
-  measurements(
-    AppIcons.ruler,
-    'No measurements yet',
-    'You need a measurement session before you can request an outfit.',
-    cta: 'Take Measurements',
-  ),
-  vault(
-    AppIcons.ruler,
-    'No measurements yet',
-    'Take your first scan and your measurements will show up here.',
-    cta: 'Take Measurements',
-  ),
-  comments(AppIcons.comment, 'No comments yet', 'Start the conversation.'),
-  looks(AppIcons.play, 'No looks yet', 'Looks will appear here.'),
-  profileReels(
-    AppIcons.play,
-    'No Reels yet',
-    'Reels this designer posts show up here.',
-  ),
-  tagged(
-    AppIcons.user,
-    'No tagged looks yet',
-    'Looks designers tag you in show up here.',
-  ),
-  reposts(
-    AppIcons.repost,
-    'No reposts yet',
-    'Looks and Reels you repost show up here.',
-  ),
-  privateAccount(
-    AppIcons.block,
-    'This account is private',
-    'Follow this designer to see their looks.',
-  ),
-  orderThread(
-    AppIcons.comment,
-    'No messages yet',
-    'Send the first message about this order.',
-  ),
-  liked(
-    AppIcons.heart,
-    'No liked looks yet',
-    'Outfits you like will collect here.',
-  ),
-  saved(
-    AppIcons.bookmark,
-    'No saved looks yet',
-    'Save outfits you love and they’ll collect here.',
-  ),
-  followers(
-    AppIcons.users,
-    'No followers yet',
-    'People who follow this account will show up here.',
-  ),
-  following(
-    AppIcons.users,
-    'Not following anyone yet',
-    'Accounts this person follows will show up here.',
-  ),
-  earningsDesigner(
-    AppIcons.wallet,
-    'Earnings are for designers',
-    'Become a designer to start earning from your outfits.',
-    cta: 'Become a Designer',
-  ),
-  earningsLedger(
-    AppIcons.wallet,
-    'No activity yet',
-    'Payouts and escrow holds will show up here once you are commissioned.',
-  ),
-  earningsLedgerUnpaid(
-    AppIcons.wallet,
-    'No activity yet',
-    'This account doesn’t take requests, so no payouts or escrow holds will '
-        'show up here.',
-  ),
-  yourBody(
-    AppIcons.user,
-    'No 3D body yet',
-    'Take your measurements to build one.',
-    cta: 'Take Measurements',
-  ),
-  tryOnBody(
-    AppIcons.tryOn,
-    'No 3D body yet',
-    'Build your 3D body first, then try looks on it.',
-    cta: 'Take Measurements',
-  ),
-  cameraPermission(
-    AppIcons.camera,
-    'Camera access is off',
-    'Enable it in Settings to measure automatically.',
-    cta: 'Open Settings',
-    secondaryCta: 'Enter manually instead',
-  ),
-  postUnavailable(
-    AppIcons.lock,
-    'This post is not available',
-    'It may have been removed or made private.',
-    cta: 'Back to Home',
-  ),
-  profileUnavailable(
-    AppIcons.lock,
-    'This profile is not available',
-    'It may have been removed or made private.',
-    cta: 'Back',
-  ),
-  adsNoCampaigns(
-    AppIcons.megaphone,
-    'No campaigns yet',
-    'Boost a look to put it in front of more people.',
-    cta: 'Boost a Look',
-  ),
-  adsDesignerOnly(
-    AppIcons.megaphone,
-    'Ads are for designer accounts',
-    'Become a designer to promote your looks to more people.',
-    cta: 'Become a Designer',
-  ),
-  adsMinor(
-    AppIcons.lock,
-    'Ads aren’t available for your account',
-    'Ads are for accounts aged 18 and over.',
-  ),
-  adsNoPosts(
-    AppIcons.megaphone,
-    'No posts to promote yet',
-    'Post a look first, then promote it to reach more people.',
-    cta: 'Create a Post',
-  ),
-  adReceipts(
-    AppIcons.receipt,
-    'No receipts yet',
-    'A receipt shows here each time you pay for an ad.',
-  ),
-  campaignNoResults(
-    AppIcons.megaphone,
-    'No results yet',
-    'Results appear here once your ad starts running.',
-  ),
-  orderUnavailable(
-    AppIcons.lock,
-    'You can’t view this order',
-    'Only the buyer and the designer can see an order.',
-    cta: 'Back to Orders',
-  );
+  followingFeed(AppIcons.users),
+  forYouFeed(AppIcons.sparkles),
+  discover(AppIcons.search),
+  notifications(AppIcons.bell),
+  orders(AppIcons.bag),
+  measurements(AppIcons.ruler),
+  vault(AppIcons.ruler),
+  comments(AppIcons.comment),
+  looks(AppIcons.play),
+  profileReels(AppIcons.play),
+  tagged(AppIcons.user),
+  reposts(AppIcons.repost),
+  privateAccount(AppIcons.block),
+  orderThread(AppIcons.comment),
+  liked(AppIcons.heart),
+  saved(AppIcons.bookmark),
+  followers(AppIcons.users),
+  following(AppIcons.users),
+  earningsDesigner(AppIcons.wallet),
+  earningsLedger(AppIcons.wallet),
+  earningsLedgerUnpaid(AppIcons.wallet),
+  yourBody(AppIcons.user),
+  tryOnBody(AppIcons.tryOn),
+  cameraPermission(AppIcons.camera),
+  postUnavailable(AppIcons.lock),
+  profileUnavailable(AppIcons.lock),
+  adsNoCampaigns(AppIcons.megaphone),
+  adsDesignerOnly(AppIcons.megaphone),
+  adsMinor(AppIcons.lock),
+  adsNoPosts(AppIcons.megaphone),
+  adReceipts(AppIcons.receipt),
+  campaignNoResults(AppIcons.megaphone),
+  orderUnavailable(AppIcons.lock);
 
-  const EmptyStateKind(
-    this.icon,
-    this.title,
-    this.body, {
-    this.cta,
-    this.secondaryCta,
-  });
+  const EmptyStateKind(this.icon);
 
   final IconData icon;
-  final String title;
-  final String body;
-  final String? cta;
-  final String? secondaryCta;
+
+  String title(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedTitle,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedTitle,
+    EmptyStateKind.discover => l10n.uiAEmptyDiscoverTitle,
+    EmptyStateKind.notifications => l10n.uiAEmptyNotificationsTitle,
+    EmptyStateKind.orders => l10n.uiAEmptyOrdersTitle,
+    EmptyStateKind.measurements => l10n.uiAEmptyNoMeasurementsTitle,
+    EmptyStateKind.vault => l10n.uiAEmptyNoMeasurementsTitle,
+    EmptyStateKind.comments => l10n.uiAEmptyCommentsTitle,
+    EmptyStateKind.looks => l10n.uiAEmptyLooksTitle,
+    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsTitle,
+    EmptyStateKind.tagged => l10n.uiAEmptyTaggedTitle,
+    EmptyStateKind.reposts => l10n.uiAEmptyRepostsTitle,
+    EmptyStateKind.privateAccount => l10n.uiAEmptyPrivateAccountTitle,
+    EmptyStateKind.orderThread => l10n.uiAEmptyOrderThreadTitle,
+    EmptyStateKind.liked => l10n.uiAEmptyLikedTitle,
+    EmptyStateKind.saved => l10n.uiAEmptySavedTitle,
+    EmptyStateKind.followers => l10n.uiAEmptyFollowersTitle,
+    EmptyStateKind.following => l10n.uiAEmptyFollowingTitle,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyEarningsDesignerTitle,
+    EmptyStateKind.earningsLedger => l10n.uiAEmptyNoActivityTitle,
+    EmptyStateKind.earningsLedgerUnpaid => l10n.uiAEmptyNoActivityTitle,
+    EmptyStateKind.yourBody => l10n.uiAEmptyNo3dBodyTitle,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyNo3dBodyTitle,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyCameraPermissionTitle,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyPostUnavailableTitle,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyProfileUnavailableTitle,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyAdsNoCampaignsTitle,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyAdsDesignerOnlyTitle,
+    EmptyStateKind.adsMinor => l10n.uiAEmptyAdsMinorTitle,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyAdsNoPostsTitle,
+    EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsTitle,
+    EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsTitle,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableTitle,
+  };
+
+  String body(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedBody,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedBody,
+    EmptyStateKind.discover => l10n.uiAEmptyDiscoverBody,
+    EmptyStateKind.notifications => l10n.uiAEmptyNotificationsBody,
+    EmptyStateKind.orders => l10n.uiAEmptyOrdersBody,
+    EmptyStateKind.measurements => l10n.uiAEmptyMeasurementsBody,
+    EmptyStateKind.vault => l10n.uiAEmptyVaultBody,
+    EmptyStateKind.comments => l10n.uiAEmptyCommentsBody,
+    EmptyStateKind.looks => l10n.uiAEmptyLooksBody,
+    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsBody,
+    EmptyStateKind.tagged => l10n.uiAEmptyTaggedBody,
+    EmptyStateKind.reposts => l10n.uiAEmptyRepostsBody,
+    EmptyStateKind.privateAccount => l10n.uiAEmptyPrivateAccountBody,
+    EmptyStateKind.orderThread => l10n.uiAEmptyOrderThreadBody,
+    EmptyStateKind.liked => l10n.uiAEmptyLikedBody,
+    EmptyStateKind.saved => l10n.uiAEmptySavedBody,
+    EmptyStateKind.followers => l10n.uiAEmptyFollowersBody,
+    EmptyStateKind.following => l10n.uiAEmptyFollowingBody,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyEarningsDesignerBody,
+    EmptyStateKind.earningsLedger => l10n.uiAEmptyEarningsLedgerBody,
+    EmptyStateKind.earningsLedgerUnpaid =>
+      l10n.uiAEmptyEarningsLedgerUnpaidBody,
+    EmptyStateKind.yourBody => l10n.uiAEmptyYourBodyBody,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyTryOnBodyBody,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyCameraPermissionBody,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyUnavailableBody,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyUnavailableBody,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyAdsNoCampaignsBody,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyAdsDesignerOnlyBody,
+    EmptyStateKind.adsMinor => l10n.uiAEmptyAdsMinorBody,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyAdsNoPostsBody,
+    EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsBody,
+    EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsBody,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableBody,
+  };
+
+  String? cta(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFindDesignersCta,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyExploreLooksCta,
+    EmptyStateKind.discover => l10n.uiAEmptyClearFiltersCta,
+    EmptyStateKind.orders => l10n.uiAEmptyBrowseDesignersCta,
+    EmptyStateKind.measurements => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.vault => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyBecomeDesignerCta,
+    EmptyStateKind.yourBody => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyOpenSettingsCta,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyBackToHomeCta,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackCta,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyBoostALookCta,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyBecomeDesignerCta,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyCreateAPostCta,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyBackToOrdersCta,
+    _ => null,
+  };
+
+  String? secondaryCta(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyEnterManuallyCta,
+    _ => null,
+  };
 }
 
 /// EmptyState — the Figma `Empty State` instance for one [kind]: the shared
@@ -230,14 +177,15 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return StateMessage(
       kind: StateMessageKind.empty,
       icon: kind.icon,
-      title: title ?? kind.title,
-      body: body ?? kind.body,
-      actionLabel: ctaLabel ?? kind.cta,
+      title: title ?? kind.title(l10n),
+      body: body ?? kind.body(l10n),
+      actionLabel: ctaLabel ?? kind.cta(l10n),
       onAction: onCta,
-      secondaryLabel: kind.secondaryCta,
+      secondaryLabel: kind.secondaryCta(l10n),
       onSecondary: onSecondaryCta,
     );
   }

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -61,6 +62,8 @@ Future<Rect> _frame(
   _useInsets(tester, left: left, right: right);
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.light(),
       home: Builder(
         builder: (context) => AdaptiveFrame(

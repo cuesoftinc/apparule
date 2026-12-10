@@ -124,7 +124,7 @@ class _RailHost extends ConsumerWidget {
       messagesUnread: ordersBadge > 0 || unreadChats > 0,
       notificationsUnread: unreadNotes,
       youImage: seedMediaImageOrNull(viewer?.avatarUrl),
-      youName: viewer?.displayName ?? 'You',
+      youName: viewer?.displayName,
       onMedia: spec.immersive,
       onSelect: (item) {
         final path = item.path;

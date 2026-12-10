@@ -363,8 +363,11 @@ class _StepperHeader extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            'Step ${stepper.current + 1} of ${stepper.steps.length} · '
-            '${stepper.steps[stepper.current]}',
+            context.l10n.uiASheetStep(
+              stepper.current + 1,
+              stepper.steps.length,
+              stepper.steps[stepper.current],
+            ),
             textAlign: TextAlign.center,
             style: typography.caption13.copyWith(color: colors.text2),
           ),

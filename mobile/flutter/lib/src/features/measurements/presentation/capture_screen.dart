@@ -218,11 +218,11 @@ class CaptureScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
-                kind.title,
+                kind.title(context.l10n),
                 style: type.display.copyWith(color: colors.textPrimary),
               ),
               Text(
-                kind.body,
+                kind.body(context.l10n),
                 style: type.body.copyWith(color: colors.textSecondary),
               ),
             ],
@@ -233,12 +233,14 @@ class CaptureScreen extends ConsumerWidget {
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
             Button(
-              label: EmptyStateKind.cameraPermission.cta!,
+              label: EmptyStateKind.cameraPermission.cta(context.l10n)!,
               expand: true,
               onPressed: _openSystemSettings,
             ),
             Button(
-              label: EmptyStateKind.cameraPermission.secondaryCta!,
+              label: EmptyStateKind.cameraPermission.secondaryCta(
+                context.l10n,
+              )!,
               kind: ButtonKind.secondary,
               expand: true,
               onPressed: () => _enterManually(context, viewModel),

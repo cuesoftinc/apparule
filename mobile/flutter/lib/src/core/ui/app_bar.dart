@@ -144,7 +144,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: AppHeader(
           title: title,
           onBack: onBack,
-          backLabel: 'Back',
+          backLabel: context.l10n.screenBackLabel,
           trailing: trailingWidget,
           platform: platform,
         ),

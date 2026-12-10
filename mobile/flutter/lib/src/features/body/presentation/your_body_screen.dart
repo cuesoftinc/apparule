@@ -688,11 +688,11 @@ class _YourBodyBandState extends ConsumerState<YourBodyBand> {
       side = <Widget>[
         heading(built: false),
         Text(
-          EmptyStateKind.yourBody.title,
+          EmptyStateKind.yourBody.title(context.l10n),
           style: type.bodyStrong.copyWith(color: colors.textPrimary),
         ),
         Text(
-          EmptyStateKind.yourBody.body,
+          EmptyStateKind.yourBody.body(context.l10n),
           style: type.body.copyWith(color: colors.textSecondary),
         ),
       ];

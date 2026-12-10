@@ -1,9 +1,12 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
+
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -48,13 +51,13 @@ void main() {
               size: size,
             );
             for (final tab in AppTab.values) {
-              expect(find.bySemanticsLabel(tab.label), findsNothing);
+              expect(find.bySemanticsLabel(tab.label(_en)), findsNothing);
             }
           }
         });
 
         testWidgets('has the five tabs in the Figma order', (tester) async {
-          expect(AppTab.values.map((t) => t.label), <String>[
+          expect(AppTab.values.map((t) => t.label(_en)), <String>[
             'Home',
             'Discover',
             'Measure',
@@ -63,7 +66,7 @@ void main() {
           ]);
           await pump(tester, AppTab.home);
           for (final tab in AppTab.values) {
-            expect(find.bySemanticsLabel(tab.label), findsOneWidget);
+            expect(find.bySemanticsLabel(tab.label(_en)), findsOneWidget);
           }
         });
 
@@ -71,7 +74,7 @@ void main() {
           final selected = <AppTab>[];
           await pump(tester, AppTab.home, onSelect: selected.add);
           for (final tab in AppTab.values) {
-            await tester.tap(find.bySemanticsLabel(tab.label));
+            await tester.tap(find.bySemanticsLabel(tab.label(_en)));
           }
           expect(selected, AppTab.values);
         });

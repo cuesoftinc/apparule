@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
@@ -60,7 +61,9 @@ class NotificationRow extends StatelessWidget {
     return AppTapArea(
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.xs),
-      semanticLabel: '$name $detail${unread ? ', unread' : ''}',
+      semanticLabel: unread
+          ? context.l10n.uiANotificationRowUnread(name, detail)
+          : '$name $detail',
       builder: (context, state) => DecoratedBox(
         decoration: BoxDecoration(
           color: selected ? colors.accentTint : null,

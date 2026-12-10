@@ -606,8 +606,8 @@ class AppTypography extends ThemeExtension<AppTypography> {
   final TextStyle countLarge;
   final TextStyle price;
 
-  static const String displayFamily = 'Space Grotesk';
-  static const String bodyFamily = 'Plus Jakarta Sans';
+  static const String displayFamily = 'Space Grotesk'; // l10n-ok
+  static const String bodyFamily = 'Plus Jakarta Sans'; // l10n-ok
 
   static const AppTypography standard = AppTypography(
     display: AppTypeTokens.display,

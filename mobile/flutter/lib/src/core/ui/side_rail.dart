@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -23,15 +24,15 @@ extension on AdaptiveDestination {
     AdaptiveDestination.you => AppIcons.user,
   };
 
-  String get label => switch (this) {
-    AdaptiveDestination.home => 'Home',
-    AdaptiveDestination.reels => 'Reels',
-    AdaptiveDestination.messages => 'Messages',
-    AdaptiveDestination.discover => 'Discover',
-    AdaptiveDestination.measure => 'Measure',
-    AdaptiveDestination.notifications => 'Notifications',
-    AdaptiveDestination.create => 'Create',
-    AdaptiveDestination.you => 'You',
+  String label(AppLocalizations l10n) => switch (this) {
+    AdaptiveDestination.home => l10n.uiANavHome,
+    AdaptiveDestination.reels => l10n.uiANavReels,
+    AdaptiveDestination.messages => l10n.uiANavMessages,
+    AdaptiveDestination.discover => l10n.uiANavDiscover,
+    AdaptiveDestination.measure => l10n.uiANavMeasure,
+    AdaptiveDestination.notifications => l10n.uiANavNotifications,
+    AdaptiveDestination.create => l10n.uiANavCreate,
+    AdaptiveDestination.you => l10n.uiANavYou,
   };
 }
 
@@ -52,7 +53,7 @@ class AppSideRail extends StatelessWidget {
     this.messagesUnread = false,
     this.notificationsUnread = false,
     this.youImage,
-    this.youName = 'You',
+    this.youName,
     this.onMedia = false,
     this.platform,
     super.key,
@@ -67,7 +68,7 @@ class AppSideRail extends StatelessWidget {
   final bool messagesUnread;
   final bool notificationsUnread;
   final ImageProvider<Object>? youImage;
-  final String youName;
+  final String? youName;
 
   /// Over the dark immersive ground (Reels).
   final bool onMedia;
@@ -252,15 +253,15 @@ class _RailItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: rail.youName,
+              name: rail.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: rail.youImage,
             ),
           )
         : Icon(item.icon, size: 24, color: ink);
     return Semantics(
-      label: item.label,
-      value: dot ? 'unread' : null,
+      label: item.label(context.l10n),
+      value: dot ? context.l10n.uiANavUnread : null,
       selected: selected,
       button: true,
       excludeSemantics: true,
@@ -335,15 +336,15 @@ class _AndroidRailItem extends StatelessWidget {
               ),
             ),
             child: Avatar(
-              name: rail.youName,
+              name: rail.youName ?? context.l10n.uiANavYou,
               size: AvatarSize.xs,
               image: rail.youImage,
             ),
           )
         : Icon(item.icon, size: 24, color: ink);
     return Semantics(
-      label: item.label,
-      value: dot ? 'unread' : null,
+      label: item.label(context.l10n),
+      value: dot ? context.l10n.uiANavUnread : null,
       selected: selected,
       button: true,
       excludeSemantics: true,
@@ -398,7 +399,7 @@ class _AndroidRailItem extends StatelessWidget {
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: 1.25,
                 child: Text(
-                  item.label,
+                  item.label(context.l10n),
                   maxLines: 1,
                   overflow: TextOverflow.clip,
                   softWrap: false,

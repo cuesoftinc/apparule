@@ -287,8 +287,8 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                     child: StateMessage(
                       kind: StateMessageKind.empty,
                       icon: EmptyStateKind.comments.icon,
-                      title: EmptyStateKind.comments.title,
-                      body: EmptyStateKind.comments.body,
+                      title: EmptyStateKind.comments.title(context.l10n),
+                      body: EmptyStateKind.comments.body(context.l10n),
                     ),
                   ),
                   AsyncValue(hasValue: true) => _list(

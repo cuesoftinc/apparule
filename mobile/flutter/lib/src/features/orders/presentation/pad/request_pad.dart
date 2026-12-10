@@ -189,7 +189,7 @@ class PadSnapshotStep extends StatelessWidget {
               title: formatMonthDayYear(session.createdAt),
               detail: detailOf(session),
               trailing: AppBadge(
-                label: freshnessOf(session, now).label,
+                label: freshnessOf(session, now).label(context.l10n),
                 kind: badgeOf(freshnessOf(session, now)),
               ),
               selected: session.id == selectedId,
