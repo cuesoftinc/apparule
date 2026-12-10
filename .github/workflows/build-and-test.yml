@@ -25,12 +25,9 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      release_identity: ${{ steps.scope.outputs.release_identity }}
-      credential_scripts: ${{ steps.scope.outputs.credential_scripts }}
       common: ${{ steps.scope.outputs.common }}
       uploads: ${{ steps.scope.outputs.uploads }}
       realtime: ${{ steps.scope.outputs.realtime }}
-      video_sandbox: ${{ steps.scope.outputs.video_sandbox }}
       segmentation: ${{ steps.scope.outputs.segmentation }}
       body3d: ${{ steps.scope.outputs.body3d }}
       moderation: ${{ steps.scope.outputs.moderation }}
@@ -52,20 +49,6 @@ jobs:
               - '.github/workflows/build-and-test.yml'
             contract: &contract
               - 'api/common/contract/**'
-            release_identity:
-              - *workflow
-              - '.github/**'
-              - 'scripts/**'
-              - 'Makefile'
-            # check-secret-args reads every shell, Makefile, workflow and JS, TS, Python or Dart file git knows of.
-            credential_scripts:
-              - *workflow
-              - '.github/**'
-              - 'scripts/**'
-              - 'mobile/flutter/tool/store/**'
-              - 'Makefile'
-              - '**/Makefile'
-              - '**/*.{sh,bash,mk,mjs,cjs,js,ts,tsx,py,dart}'
             common:
               - *workflow
               - 'api/common/**'
@@ -83,13 +66,6 @@ jobs:
             realtime:
               - *workflow
               - 'api/realtime/**'
-            video_sandbox:
-              - *workflow
-              - *contract
-              - 'api/uploads/**'
-              - 'deploy/helm/**'
-              - 'scripts/seccomp-profile.py'
-              - 'Makefile'
             segmentation:
               - *workflow
               - *contract
@@ -143,25 +119,32 @@ jobs:
               - 'deploy/terraform/**'
 
       # A push to main and a manual run leave the filter out and run every job.
+      # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
       - name: Resolve what runs
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           FILTER: ${{ toJSON(steps.filter.outputs) }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
-          for name in release_identity credential_scripts common uploads realtime video_sandbox segmentation body3d moderation commerce media web web_e2e mobile terraform; do
-            if [ "$EVENT" = pull_request ]; then
-              value=$(echo "$FILTER" | jq -r --arg name "$name" '.[$name] // "true"')
-            else
+          all=false
+          if [ "$EVENT" != pull_request ]; then
+            all=true
+          elif ! [[ "$CHANGED_FILES" =~ ^[0-9]+$ ]] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
+            all=true
+          fi
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform; do
+            if [ "$all" = true ]; then
               value=true
+            else
+              value=$(echo "$FILTER" | jq -r --arg name "$name" '.[$name] // "true"')
             fi
             echo "$name=$value" >> "$GITHUB_OUTPUT"
           done
 
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
-    needs: changes
-    if: needs.changes.outputs.release_identity == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -185,8 +168,6 @@ jobs:
 
   credential-scripts:
     name: scripts · no secret in a command's arguments
-    needs: changes
-    if: needs.changes.outputs.credential_scripts == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -315,8 +296,6 @@ jobs:
 
   uploads-video-sandbox:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
-    needs: changes
-    if: needs.changes.outputs.video_sandbox == 'true'
     # Ubuntu 26.04 refuses the nested-mount control the check needs.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
