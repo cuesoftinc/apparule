@@ -9,10 +9,21 @@ const { name, version } = JSON.parse(
   version: string;
 };
 
+const testMode = process.env.NEXT_PUBLIC_TEST_MODE === "true";
+
 const baseConfig: NextConfig = {
   // Browser sourcemaps are uploaded to Datadog in the build and then removed.
   productionBrowserSourceMaps: true,
-  env: { NEXT_PUBLIC_DD_SERVICE: name, NEXT_PUBLIC_DD_VERSION: version },
+  env: {
+    NEXT_PUBLIC_DD_SERVICE: name,
+    NEXT_PUBLIC_DD_VERSION: version,
+    // TEST_MODE never reports to Datadog: an `env` entry outranks the build's
+    // own NEXT_PUBLIC_ value, and without these two ids the standard's
+    // instrumentation-client starts no RUM and no logs.
+    ...(testMode
+      ? { NEXT_PUBLIC_DD_APPLICATION_ID: "", NEXT_PUBLIC_DD_CLIENT_TOKEN: "" }
+      : {}),
+  },
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",
@@ -33,10 +44,7 @@ const baseConfig: NextConfig = {
   // The dev indicator sits bottom-right, clear of the rail; in TEST_MODE (the
   // browser suite's dev server) it is off, because it covers bottom-right
   // controls such as a thread's Send button, which a production build never has.
-  devIndicators:
-    process.env.NEXT_PUBLIC_TEST_MODE === "true"
-      ? false
-      : { position: "bottom-right" },
+  devIndicators: testMode ? false : { position: "bottom-right" },
 };
 
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
