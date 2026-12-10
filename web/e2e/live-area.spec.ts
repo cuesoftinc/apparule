@@ -4,6 +4,9 @@
 // weeks. Serial: the live store is a module singleton, reseeded before every
 // test.
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 test.describe.configure({ mode: "serial" });
 

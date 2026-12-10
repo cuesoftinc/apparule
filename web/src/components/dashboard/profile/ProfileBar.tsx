@@ -37,7 +37,7 @@ export function ProfileBar({
       <div
         className={clsx(
           "flex h-11 w-11 items-center",
-          own ? "md:order-3 md:w-auto" : "md:-ms-4 md:w-auto",
+          own ? "md:order-3 md:w-auto" : "md:-ms-4.5 md:-me-0.5 md:w-auto",
         )}
       >
         {own ? (
@@ -45,7 +45,7 @@ export function ProfileBar({
             <Plus size={24} aria-hidden />
           </IconButton>
         ) : (
-          // from 744 the scaffold's 40 px arrow: its glyph meets the content edge
+          // from 744 the arrow's glyph meets the content edge, as the scaffold's 40 px arrow does
           <IconButton aria-label={t("Back")} onClick={onBack}>
             <ChevronLeft size={24} aria-hidden />
           </IconButton>

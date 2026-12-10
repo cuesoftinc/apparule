@@ -14,6 +14,9 @@
 // submit away from the form, or draws its empty and error states unlike the
 // rest. Each check was broken once and seen to fail (see the falsify tests).
 import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
 
 const DESIGNER = "amara.designs";
 const ORDER = "/dashboard/orders/req-apr-1042";
@@ -413,7 +416,10 @@ test.describe("console steps and asides start on their edges", () => {
       for (const x of texts)
         expect(Math.abs(x - aside.x)).toBeLessThanOrEqual(1);
       const main = await box(page, "[data-ads-main]");
-      const mainDt = page.locator("[data-ads-main] dt");
+      // The Estimate card draws Reach, Impressions and Total in three columns by design: only its first column starts on the edge.
+      const mainDt = page.locator(
+        "[data-ads-main] dt:not([data-testid=estimate-card] div:not(:first-child) > dt)",
+      );
       for (const b of await mainDt.evaluateAll((els) =>
         els.map((el) => el.getBoundingClientRect().left),
       ))
@@ -484,6 +490,9 @@ test("834: sibling money pages share their content edge and title line", async (
     "/dashboard/earnings",
   ]) {
     await page.goto(route);
+    await expect(
+      page.locator("main h1:visible, main h2:visible").first(),
+    ).toBeVisible();
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
     await page.waitForTimeout(300);
     seen[route] = await read();

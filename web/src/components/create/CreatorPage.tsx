@@ -101,10 +101,10 @@ export function CreatorPage({
 }
 
 // Skeleton rows of a creator form, each the size of the row it stands for,
-// so a saving form keeps its shape: a field is its 18 px label over its
-// 48 px line, a toggle row its icon, label and switch.
+// so a saving form keeps its shape: a field is its 20 px label over its
+// 44 px boxed field, a toggle row its icon, label and switch.
 
-/** A line field (TextField, DialogField at valueSize md) while it loads. */
+/** A boxed field (TextField, DialogField) while it loads. */
 export function SkeletonField({
   className,
   row,
@@ -116,12 +116,12 @@ export function SkeletonField({
     <div
       aria-hidden
       data-form-row={row}
-      className={clsx("flex flex-col", className)}
+      className={clsx("flex flex-col gap-2", className)}
     >
-      <span className="flex h-[18px] items-center">
+      <span className="flex h-5 items-center">
         <SkeletonBlock className="h-2.5 w-16 rounded-pill" />
       </span>
-      <span className="flex h-12 items-center border-b border-border">
+      <span className="flex h-11 items-center rounded-card border border-border px-3">
         <SkeletonBlock className="h-3.5 w-2/5 rounded-card" />
       </span>
     </div>

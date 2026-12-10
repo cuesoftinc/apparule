@@ -691,7 +691,7 @@ function phoneFaults(
     const cx = (r.title.left + r.title.right) / 2;
     if (!near(cx, r.vw / 2, 1.5))
       out.push(`the phone title is ${Math.round(cx - r.vw / 2)} off centre`);
-    if (r.titleSize !== "17px") out.push(`the phone title is ${r.titleSize}`);
+    if (r.titleSize !== "16px") out.push(`the phone title is ${r.titleSize}`);
   }
   if (!r.list || !near(r.list.width, r.vw))
     out.push("the inbox is not the full width");

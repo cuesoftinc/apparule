@@ -8,6 +8,11 @@ import {
   type Page,
 } from "@playwright/test";
 import { addPickup, chooseShipping } from "./shipping-choice";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
+// the journeys that write change the orders the read-only ones list: the file runs in one worker, in order
+test.describe.configure({ mode: "default" });
 
 // the dev server compiles routes on first visit, so waits are generous
 const expect = baseExpect.configure({ timeout: 15_000 });

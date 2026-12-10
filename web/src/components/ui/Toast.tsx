@@ -82,7 +82,7 @@ export function Toast({
       data-kind={kind}
       data-toast=""
       className={clsx(
-        "z-50 flex min-h-[52px] w-full max-w-[361px] items-center gap-2.5 rounded-3xl border border-border bg-bg/72 px-4 py-1 text-body text-text shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-[12px]",
+        "z-50 flex min-h-[52px] w-full max-w-[361px] items-center gap-2.5 rounded-pill border border-border bg-bg/72 px-4 py-1 text-body text-text shadow-[0_4px_20px_rgba(14,18,32,0.14)] backdrop-blur-[12px]",
         "md:w-max md:min-w-[320px] md:max-w-[480px]",
         "animate-[toast-in_250ms_var(--ap-ease-standard)] motion-reduce:animate-none",
         className,
