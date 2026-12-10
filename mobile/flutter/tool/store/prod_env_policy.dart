@@ -36,8 +36,8 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'SOCIAL_FAKE': StoreDefine.refused,
 };
 
-/// The only live backend (staging) until the commercial site exists.
-const String storeApiUrl = 'https://apparule.cuesoft.io';
+/// The production API every store build talks to.
+const String storeApiUrl = 'https://api.apparule.com';
 
 /// The Google Cloud project the Play Console links `io.cuesoft.apparule` to.
 const String storePlayIntegrityProject = '761227574628';

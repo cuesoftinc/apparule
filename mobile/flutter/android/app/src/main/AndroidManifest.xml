@@ -36,7 +36,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Shared post, reel, profile, story and event links open here when the app is installed (R32); the hosts serve /.well-known/assetlinks.json. -->
+            <!-- Shared post, short video, profile, story and event links open here when the app is installed (R32); the hosts serve /.well-known/assetlinks.json. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>

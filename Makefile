@@ -190,7 +190,7 @@ MOBILE_STORE = cd mobile/flutter && FLUTTER=$(FLUTTER) DART=$(DART)
 FLUTTER ?= flutter
 DART    ?= dart
 
-mobile-store-env: ## Write mobile/flutter/env/prod.json for a store build (API_URL from STORE_API_URL, default the staging API)
+mobile-store-env: ## Write mobile/flutter/env/prod.json for a store build (API_URL from STORE_API_URL, default the production API)
 	$(MOBILE_STORE) tool/store/write_prod_env.sh
 
 mobile-store-preflight: ## Refuse a store build whose env carries dev switches or whose code shows sample data on prod paths (exit 3)

@@ -36,27 +36,31 @@ class FashionWeekPictureStrip extends StatelessWidget {
           child: Semantics(
             container: true,
             label: l10n.fashionWeekPicturesLabel,
-            child: Row(
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                for (var i = 0; i < pictures.length; i++)
-                  Expanded(
-                    child: AppTapArea(
-                      radius: radius,
-                      semanticLabel: _label(l10n, pictures[i].kind),
-                      onPressed: () => unawaited(
-                        showPhotoViewer(context, photos: images, initial: i),
-                      ),
-                      builder: (context, state) => ClipRRect(
-                        borderRadius: radius,
-                        child: AspectRatio(
-                          aspectRatio: portraitCardAspect,
-                          child: AppPhoto(image: images[i]),
-                        ),
+            child: SizedBox(
+              height: _tileWidth / portraitCardAspect,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: pictures.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(width: AppSpaceTokens.s8),
+                itemBuilder: (context, i) => SizedBox(
+                  width: _tileWidth,
+                  child: AppTapArea(
+                    radius: radius,
+                    semanticLabel: _label(l10n, pictures[i].kind),
+                    onPressed: () => unawaited(
+                      showPhotoViewer(context, photos: images, initial: i),
+                    ),
+                    builder: (context, state) => ClipRRect(
+                      borderRadius: radius,
+                      child: AspectRatio(
+                        aspectRatio: portraitCardAspect,
+                        child: AppPhoto(image: images[i]),
                       ),
                     ),
                   ),
-              ],
+                ),
+              ),
             ),
           ),
         ),
@@ -64,6 +68,8 @@ class FashionWeekPictureStrip extends StatelessWidget {
     );
   }
 }
+
+const double _tileWidth = 96;
 
 /// The slot's name as people read it.
 String _label(AppLocalizations l10n, FashionWeekPictureKind kind) =>

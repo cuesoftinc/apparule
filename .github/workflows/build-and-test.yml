@@ -1,4 +1,4 @@
-# CI — build & test on every push/PR.
+# CI — build & test on every push to main and manual run; a PR runs only the jobs whose inputs it changes. Required check: "CI done".
 name: build-and-test
 
 on:
@@ -16,44 +16,132 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request runs only the jobs whose inputs changed; a push to main and a manual run run everything.
   changes:
-    name: changes · mobile and video sandbox inputs
+    name: changes · which parts a pull request touches
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      mobile: ${{ steps.filter.outputs.mobile }}
-      body3d: ${{ steps.filter.outputs.body3d }}
-      video_sandbox: ${{ steps.filter.outputs.video_sandbox }}
+      common: ${{ steps.scope.outputs.common }}
+      uploads: ${{ steps.scope.outputs.uploads }}
+      realtime: ${{ steps.scope.outputs.realtime }}
+      segmentation: ${{ steps.scope.outputs.segmentation }}
+      body3d: ${{ steps.scope.outputs.body3d }}
+      moderation: ${{ steps.scope.outputs.moderation }}
+      commerce: ${{ steps.scope.outputs.commerce }}
+      media: ${{ steps.scope.outputs.media }}
+      web: ${{ steps.scope.outputs.web }}
+      web_e2e: ${{ steps.scope.outputs.web_e2e }}
+      mobile: ${{ steps.scope.outputs.mobile }}
+      terraform: ${{ steps.scope.outputs.terraform }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      # Each filtered job reads only its own paths and this workflow.
+      # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
         id: filter
+        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v4
         with:
           filters: |
-            mobile:
-              - 'mobile/**'
-              # The store feature graphic's words (test/store/store_graphics_test.dart).
-              - 'web/src/components/landing/landing-content.ts'
+            workflow: &workflow
               - '.github/workflows/build-and-test.yml'
+            contract: &contract
+              - 'api/common/contract/**'
+            common:
+              - *workflow
+              - 'api/common/**'
+              - 'docs/api/openapi.yaml'
+              - 'docs/flows/**'
+              - 'docs/deploy-runbook.md'
+              - 'api/uploads/src/kafka/**'
+              - 'api/commerce/settle.py'
+              - 'api/segmentation/settle.py'
+            uploads:
+              - *workflow
+              - *contract
+              - 'api/uploads/**'
+              - 'deploy/helm/files/seccomp/**'
+            realtime:
+              - *workflow
+              - 'api/realtime/**'
+            segmentation:
+              - *workflow
+              - *contract
+              - 'api/segmentation/**'
+              - 'docker-compose.yml'
+              - 'docs/capture-qc.md'
             body3d:
+              - *workflow
               - 'api/segmentation/body3d/**'
               - 'api/segmentation/tests_body3d/**'
               - 'api/segmentation/requirements-body3d.txt'
+              - 'api/segmentation/ruff.toml'
               - 'Makefile'
-              - '.github/workflows/build-and-test.yml'
-            video_sandbox:
-              - 'api/uploads/**'
-              - 'deploy/helm/**'
-              - 'scripts/seccomp-profile.py'
-              - 'Makefile'
-              - '.github/workflows/build-and-test.yml'
+            moderation:
+              - *workflow
+              - *contract
+              - 'api/moderation/**'
+            commerce:
+              - *workflow
+              - *contract
+              - 'api/commerce/**'
+            media:
+              - *workflow
+              - *contract
+              - 'api/media/**'
+            # The unit tests read the Go services, the upload gate, the mobile strings and assets, and the compose and topic files.
+            web:
+              - *workflow
+              - *contract
+              - 'web/**'
+              - 'docs/api/openapi.yaml'
+              - 'docs/system-design.md'
+              - 'docker-compose.yml'
+              - 'deploy/docker/kafka/create-topics.sh'
+              - 'api/common/internal/**'
+              - 'api/uploads/src/moderation/**'
+              - 'mobile/flutter/lib/**'
+              - 'mobile/flutter/assets/**'
+            web_e2e:
+              - *workflow
+              - *contract
+              - 'web/**'
+              - 'docs/api/openapi.yaml'
+            mobile:
+              - *workflow
+              - 'mobile/**'
+              # The store feature graphic's words (test/store/store_graphics_test.dart).
+              - 'web/src/components/landing/landing-content.ts'
+            terraform:
+              - *workflow
+              - 'deploy/terraform/**'
+
+      # A push to main and a manual run leave the filter out and run every job.
+      # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
+      - name: Resolve what runs
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          FILTER: ${{ toJSON(steps.filter.outputs) }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          all=false
+          if [ "$EVENT" != pull_request ]; then
+            all=true
+          elif ! [[ "$CHANGED_FILES" =~ ^[0-9]+$ ]] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
+            all=true
+          fi
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform; do
+            if [ "$all" = true ]; then
+              value=true
+            else
+              value=$(echo "$FILTER" | jq -r --arg name "$name" '.[$name] // "true"')
+            fi
+            echo "$name=$value" >> "$GITHUB_OUTPUT"
+          done
 
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
@@ -103,6 +191,8 @@ jobs:
 
   common:
     name: api/common · vet + test + build
+    needs: changes
+    if: needs.changes.outputs.common == 'true'
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: github.com/cuesoftinc/*
@@ -156,6 +246,8 @@ jobs:
 
   uploads:
     name: api/uploads · typecheck + lint + test + build
+    needs: changes
+    if: needs.changes.outputs.uploads == 'true'
     runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
@@ -190,6 +282,8 @@ jobs:
 
   realtime:
     name: api/realtime · typecheck + lint + test + build
+    needs: changes
+    if: needs.changes.outputs.realtime == 'true'
     runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
@@ -224,8 +318,6 @@ jobs:
 
   uploads-video-sandbox:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
-    needs: changes
-    if: needs.changes.outputs.video_sandbox == 'true'
     # Ubuntu 26.04 refuses the nested-mount control the check needs.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -272,6 +364,8 @@ jobs:
 
   segmentation:
     name: api/segmentation · lint + test
+    needs: changes
+    if: needs.changes.outputs.segmentation == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -342,6 +436,8 @@ jobs:
 
   moderation:
     name: api/moderation · lint + test
+    needs: changes
+    if: needs.changes.outputs.moderation == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -371,6 +467,8 @@ jobs:
 
   commerce:
     name: api/commerce · lint + test
+    needs: changes
+    if: needs.changes.outputs.commerce == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -400,6 +498,8 @@ jobs:
 
   media:
     name: api/media · lint + test
+    needs: changes
+    if: needs.changes.outputs.media == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -432,6 +532,8 @@ jobs:
 
   web:
     name: web · lint + typecheck + unit
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -461,6 +563,8 @@ jobs:
 
   web-e2e:
     name: web · Playwright (TEST_MODE)
+    needs: changes
+    if: needs.changes.outputs.web_e2e == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -506,6 +610,8 @@ jobs:
 
   web-e2e-open-source:
     name: web · landing guards, open-source edition
+    needs: changes
+    if: needs.changes.outputs.web_e2e == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -686,6 +792,8 @@ jobs:
 
   terraform:
     name: deploy/terraform · fmt + validate
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -705,3 +813,18 @@ jobs:
 
       - name: Validate
         run: terraform validate
+
+  # The one required check: every job above passed or was skipped for want of a change.
+  ci-done:
+    name: CI done
+    needs: [changes, release-identity, credential-scripts, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when any job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success" or .result == "skipped")' >/dev/null
