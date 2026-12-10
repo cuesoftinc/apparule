@@ -86,6 +86,11 @@ func (s *Services) PayAdCampaignFor(ctx context.Context, p *Principal, id, key, 
 				return err
 			}
 		}
+		if owed, err := repository.AdCreditDebtOpen(ctx, tx, c.AccountID); err != nil {
+			return err
+		} else if owed {
+			return conflict("promotion_debt", "Apple refunded promotion credit that was already spent. Returned credit pays it first; new promotions wait until then")
+		}
 		kind, amount := "budget", c.BudgetMinor
 		switch {
 		case c.Status == "approved" && c.PaidAt == nil:

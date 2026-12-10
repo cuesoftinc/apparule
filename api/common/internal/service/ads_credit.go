@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -84,8 +85,13 @@ func (s *Services) AdCredit(ctx context.Context, p *Principal) (*model.AdCredit,
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
-	out := &model.AdCredit{Balances: []model.AdCreditBalance{}}
+	out := &model.AdCredit{Balances: []model.AdCreditBalance{}, Debts: []model.AdCreditBalance{}}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		debts, err := repository.AdCreditDebts(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		out.Debts = debts
 		list, err := repository.AdCreditBalances(ctx, tx, p.AccountID)
 		if err != nil {
 			return err
@@ -204,8 +210,12 @@ func (s *Services) settleAdCredit(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if err := repository.SetAdChargeCredited(ctx, tx, ch.ID, ch.CreditedMinor+m.AdAmount.Amount); err != nil {
 		return err
 	}
-	if _, err := repository.MoveAdCredit(ctx, tx, c.AccountID, m.AdAmount.Currency, "issued", m.AdAmount.Amount, &c.ID, &ch.ID, m.OutcomeID); err != nil {
+	if applied, err := repository.MoveAdCredit(ctx, tx, c.AccountID, m.AdAmount.Currency, "issued", m.AdAmount.Amount, &c.ID, &ch.ID, m.OutcomeID); err != nil {
 		return err
+	} else if applied {
+		if err := payCreditDebt(ctx, tx, c, ch, m.AdAmount.Currency, m.AdAmount.Amount, m.OutcomeID); err != nil {
+			return err
+		}
 	}
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
 		Text: ads.CreditReturned(adMoney(m.AdAmount.Amount, m.AdAmount.Currency), c.Name), Email: true})
@@ -213,8 +223,10 @@ func (s *Services) settleAdCredit(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 
 // clawBackCredit takes back the credit a charge returned when Apple then took
 // the purchase back as well: the money was returned once already. It takes what
-// the balance still holds; a shortfall (the credit was spent) is logged for a person.
-func clawBackCredit(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, ch *repository.AdChargeRow, notification uuid.UUID) error {
+// the balance still holds. What was already spent is followed to the campaigns
+// it paid for, which are paused and lose that much budget; whatever they cannot
+// give back (spent impressions) becomes a debt on the account.
+func (s *Services) clawBackCredit(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, ch *repository.AdChargeRow, notification uuid.UUID) error {
 	if ch.CreditedMinor == 0 {
 		return nil
 	}
@@ -223,9 +235,6 @@ func clawBackCredit(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow,
 		return err
 	}
 	take := min(ch.CreditedMinor, bal)
-	if short := ch.CreditedMinor - take; short > 0 {
-		slog.Error("money needs attention", "step", "ads.iap", "reason", "credit_spent_before_apple_refund", "campaign_id", c.ID, "short_minor", short)
-	}
 	if take > 0 {
 		id := creditOutcomeID("clawback", notification.String(), ch.ID)
 		reason := "apple_refund"
@@ -241,5 +250,144 @@ func clawBackCredit(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow,
 			return err
 		}
 	}
+	if short := ch.CreditedMinor - take; short > 0 {
+		left, err := s.cutSpentCredit(ctx, tx, c, ch, notification, short)
+		if err != nil {
+			return err
+		}
+		if left > 0 {
+			slog.Error("money needs attention", "step", "ads.iap", "reason", "credit_spent_before_apple_refund", "campaign_id", c.ID, "debt_minor", left)
+			id := creditOutcomeID("debt", notification.String(), ch.ID)
+			if _, err := repository.MoveAdDebt(ctx, tx, c.AccountID, ch.Currency, "opened", left, &c.ID, id); err != nil {
+				return err
+			}
+		}
+	}
 	return repository.SetAdChargeCredited(ctx, tx, ch.ID, 0)
+}
+
+// liveAd says a campaign still serves or can serve, so budget can be taken off it.
+func liveAd(c *repository.AdCampaignRow) bool {
+	return c.PaidAt != nil && (c.Status == "active" || c.Status == "scheduled" || c.Status == "paused")
+}
+
+// cutSpentCredit follows credit Apple took back after it was spent to the
+// campaigns it paid for, newest first. Each live one is paused and loses budget
+// it has not spent, up to what the credit paid it, until short is covered. It
+// answers what remains uncovered.
+func (s *Services) cutSpentCredit(ctx context.Context, tx pgx.Tx, from *repository.AdCampaignRow, ch *repository.AdChargeRow, notification uuid.UUID, short int64) (int64, error) {
+	spent, err := repository.AdCreditSpentOn(ctx, tx, from.AccountID, ch.Currency)
+	if err != nil {
+		return 0, err
+	}
+	for _, sp := range spent {
+		if short == 0 {
+			break
+		}
+		if sp.CampaignID == from.ID {
+			continue
+		}
+		c, err := repository.GetAdCampaign(ctx, tx, sp.CampaignID, true)
+		if errors.Is(err, repository.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		if !liveAd(c) {
+			continue
+		}
+		charges, err := repository.SettledAdCharges(ctx, tx, c.ID)
+		if err != nil {
+			return 0, err
+		}
+		var room int64
+		for _, cc := range charges {
+			if creditOnly(cc.Provider) {
+				room += cc.AmountMinor - cc.RefundedMinor
+			}
+		}
+		cut := min(short, sp.Minor, room, c.BudgetMinor-c.SpentMinor)
+		if cut <= 0 {
+			continue
+		}
+		if err := s.cutCampaign(ctx, tx, c, charges, ch, notification, cut); err != nil {
+			return 0, err
+		}
+		short -= cut
+	}
+	return short, nil
+}
+
+// cutCampaign takes cut off a campaign's credit charges (newest first) and its
+// budget, books the ledger as Apple's refund, and pauses it.
+func (s *Services) cutCampaign(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, charges []repository.AdChargeRow, source *repository.AdChargeRow, notification uuid.UUID, cut int64) error {
+	id := creditOutcomeID("cut", notification.String(), source.ID, c.ID)
+	reason := "apple_refund"
+	payload, _ := json.Marshal(map[string]string{"notification": notification.String(), "reference": source.Reference})
+	if fresh, err := repository.RecordAdOutcome(ctx, tx, id, "ad_credit_cut", c.ID, &reason, payload); err != nil || !fresh {
+		return err
+	}
+	if err := repository.AppendAdLedger(ctx, tx, id, c.ID, c.Currency,
+		[]repository.LedgerLine{{Account: "ad_escrow", Amount: -cut}, {Account: "ad_refund", Amount: cut}}); err != nil {
+		return err
+	}
+	left := cut
+	for i := len(charges) - 1; i >= 0 && left > 0; i-- {
+		cc := charges[i]
+		if !creditOnly(cc.Provider) {
+			continue
+		}
+		take := min(left, cc.AmountMinor-cc.RefundedMinor)
+		if take <= 0 {
+			continue
+		}
+		refunded := cc.RefundedMinor + take
+		state := "partly_refunded"
+		if refunded == cc.AmountMinor {
+			state = "refunded"
+		}
+		if err := repository.SetAdChargeState(ctx, tx, cc.ID, state, nil, &refunded); err != nil {
+			return err
+		}
+		left -= take
+	}
+	c.BudgetMinor = max(c.BudgetMinor-cut, c.SpentMinor, 1)
+	text := fmt.Sprintf("Apple refunded a purchase that paid for credit already used on %s, so the ad is paused", c.Name)
+	if c.BudgetMinor <= c.SpentMinor {
+		c.Status, c.PausedReason = "budget_used", nil
+		text = fmt.Sprintf("Apple refunded a purchase that paid for credit already used on %s, so its budget is used up", c.Name)
+	} else {
+		paused := "dispute"
+		c.Status, c.PausedReason = "paused", &paused
+	}
+	if err := repository.SaveAdCampaign(ctx, tx, c); err != nil {
+		return err
+	}
+	return s.adNote(ctx, tx, c, "ad_ended", text)
+}
+
+// payCreditDebt lets credit that has just come back pay the account's debt
+// first: the balance gives up what the debt takes.
+func payCreditDebt(ctx context.Context, tx pgx.Tx, c *repository.AdCampaignRow, ch *repository.AdChargeRow, currency string, returned int64, outcomeID string) error {
+	owed, err := repository.AdCreditDebt(ctx, tx, c.AccountID, currency)
+	if err != nil || owed == 0 {
+		return err
+	}
+	pay := min(owed, returned)
+	id := creditOutcomeID("debt_paid", outcomeID)
+	if applied, err := repository.MoveAdDebt(ctx, tx, c.AccountID, currency, "paid", -pay, &c.ID, id); err != nil || !applied {
+		return err
+	}
+	reason := "credit_debt_paid"
+	payload, _ := json.Marshal(map[string]string{"returned_by": outcomeID})
+	if _, err := repository.RecordAdOutcome(ctx, tx, id, "ad_credit_debt_paid", c.ID, &reason, payload); err != nil {
+		return err
+	}
+	if err := repository.AppendAdLedger(ctx, tx, id, c.ID, currency,
+		[]repository.LedgerLine{{Account: "ad_credit", Amount: -pay}, {Account: "ad_refund", Amount: pay}}); err != nil {
+		return err
+	}
+	_, err = repository.MoveAdCredit(ctx, tx, c.AccountID, currency, "debt_paid", -pay, &c.ID, &ch.ID, id)
+	return err
 }

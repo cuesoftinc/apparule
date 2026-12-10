@@ -357,7 +357,7 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 		if err != nil {
 			return "", err
 		}
-		return "credit_clawed_back", clawBackCredit(ctx, tx, c, ch, nid)
+		return "credit_clawed_back", s.clawBackCredit(ctx, tx, c, ch, nid)
 	case "pending":
 		// Refunded before commerce settled it: the later settlement finds a charge that is no longer pending and is flagged.
 		return "refunded_before_settled", repository.SetAdChargeState(ctx, tx, ch.ID, "failed", nil, nil)
@@ -382,7 +382,7 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	if err := repository.SetAdChargeState(ctx, tx, ch.ID, "refunded", nil, &ch.AmountMinor); err != nil {
 		return "", err
 	}
-	if err := clawBackCredit(ctx, tx, c, ch, nid); err != nil {
+	if err := s.clawBackCredit(ctx, tx, c, ch, nid); err != nil {
 		return "", err
 	}
 	// A budget is at least one minor unit, so a campaign whose every payment was refunded keeps that one and has nothing left to serve.

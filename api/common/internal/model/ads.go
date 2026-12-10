@@ -231,4 +231,7 @@ type AdIAPProducts struct {
 // payments already count on.
 type AdCredit struct {
 	Balances []AdCreditBalance `json:"balances"`
+	// Debts is what the account owes after Apple took back credit it had spent
+	// (balance_minor is the amount owed); promotion purchases wait until it is paid.
+	Debts []AdCreditBalance `json:"debts"`
 }

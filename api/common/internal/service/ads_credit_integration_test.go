@@ -436,3 +436,182 @@ func TestCreditOfAnUnspentCampaignIsClawedBackWhenAppleRefundsTheWholePurchase(t
 		t.Fatalf("the charge still counts credit it no longer gave")
 	}
 }
+
+// creditSpentCase is an account whose credit was spent on a live campaign before
+// Apple took the purchase that earned it back: A's unspent 1 860 came back as
+// credit, B was paid with 1 500 of it and has spent bSpent, and the balance is 360.
+type creditSpentCase struct {
+	a        creditCase
+	b        string
+	bRef     string
+	waiting  string // an approved campaign that has not been paid
+	txn, tok string
+}
+
+func (e *iapEnv) creditSpent(t *testing.T, d *service.Principal, bSpent int64) creditSpentCase {
+	t.Helper()
+	var c creditSpentCase
+	c.a = e.endedAppleCampaign(t, d, "First")
+	e.commerceIssuesCredit(t, &c.a)
+	e.outbox(t, kafka.EventPaymentsProviderEvent)
+	post := e.post(t, d, "Second")
+	c.b = e.approved(t, d, usdBody(post, 1500, map[string]any{"name": "Second"}))
+	co := e.must(t, e.call(t, d, "POST", "/ads/campaigns/"+c.b+"/pay", nil), 200)
+	c.bRef = co.str("checkout", "reference")
+	e.creditSettles(t, c.b, c.bRef, 1500)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE ad_campaign SET starts_at = now() - interval '1 hour', ends_at = now() + interval '3 days', status = 'active' WHERE id = $1`, c.b)
+		return err
+	})
+	e.commerceState(t, c.b, "active", "USD", bSpent, 0, time.Now().Add(2*time.Second))
+	c.waiting = e.approved(t, d, usdBody(e.post(t, d, "Third"), 2500, map[string]any{"name": "Third"}))
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT apple_transaction_id, id FROM ad_charge WHERE reference = $1`, c.a.reference).Scan(&c.txn, &c.tok)
+	})
+	if got := e.balance(t, d); got != 360 {
+		t.Fatalf("balance before the refund %d, want 360", got)
+	}
+	return c
+}
+
+func (e *iapEnv) appleRefunds(t *testing.T, c creditSpentCase) {
+	t.Helper()
+	if r := e.notify(t, uuid.NewString(), "REFUND", c.txn, c.tok, iapTier2, "Production"); r.Status != 200 {
+		t.Fatalf("refund notification: %d %s", r.Status, r.Raw)
+	}
+}
+
+func (e *iapEnv) debt(t *testing.T, d *service.Principal) int64 {
+	t.Helper()
+	r := e.must(t, e.call(t, d, "GET", "/ads/credit", nil), 200)
+	list, _ := r.Body["debts"].([]any)
+	for _, b := range list {
+		if m, _ := b.(map[string]any); m["currency"] == "USD" {
+			return int64(m["balance_minor"].(float64))
+		}
+	}
+	return 0
+}
+
+func TestCreditSpentBeforeAnAppleRefundIsTakenBackFromTheCampaignItPaid(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	c := e.creditSpent(t, d, 0)
+	e.appleRefunds(t, c)
+
+	// The 360 still in the balance goes back; the 1 500 spent comes off campaign B, which stops.
+	if got := e.balance(t, d); got != 0 {
+		t.Fatalf("balance %d, want 0", got)
+	}
+	status, _, budget, _, _ := e.campaignRow(t, c.b)
+	if status != "paused" || budget != 1 {
+		t.Fatalf("the campaign that spent the credit: %s with budget %d, want paused and 1", status, budget)
+	}
+	var reason string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT coalesce(paused_reason, '') FROM ad_campaign WHERE id = $1`, c.b).Scan(&reason)
+	})
+	if reason != "dispute" {
+		t.Fatalf("paused for %q, want dispute", reason)
+	}
+	if n := e.count(t, `SELECT refunded_minor FROM ad_charge WHERE campaign_id = $1 AND provider = 'promo_credit'`, c.b); n != 1500 {
+		t.Fatalf("its credit charge counts %d refunded, want 1500", n)
+	}
+	// Ledger: its escrow is released to the refund, as for any campaign Apple refunds.
+	if got := e.ledgerSum(t, c.b, "ad_escrow"); got != 0 {
+		t.Fatalf("escrow of the campaign %d, want 0", got)
+	}
+	if got := e.ledgerSum(t, c.b, "ad_refund"); got != 1500 {
+		t.Fatalf("refund of the campaign %d, want 1500", got)
+	}
+	if got := e.debt(t, d); got != 0 {
+		t.Fatalf("debt %d, want none: the campaign covered it", got)
+	}
+	// The same notification again, or another for the same purchase, takes nothing twice.
+	e.appleRefunds(t, c)
+	if n := e.count(t, `SELECT count(*) FROM ad_credit_debt_entry WHERE account_id = $1`, d.AccountID); n != 0 {
+		t.Fatalf("%d debt entries, want 0", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM payment_outcome WHERE campaign_id = $1 AND kind = 'ad_credit_cut'`, c.b); n != 1 {
+		t.Fatalf("%d cuts of the campaign, want 1", n)
+	}
+}
+
+func TestCreditSpentThatNoCampaignCanGiveBackBecomesADebtThatBlocksNewPurchases(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	// B served 1 000 of its 1 500, so only 500 can come off it.
+	c := e.creditSpent(t, d, 1000)
+	e.appleRefunds(t, c)
+
+	status, spent, budget, _, _ := e.campaignRow(t, c.b)
+	if status != "budget_used" || budget != 1000 || spent != 1000 {
+		t.Fatalf("campaign B: %s budget %d spent %d, want budget_used 1000 1000", status, budget, spent)
+	}
+	if got := e.debt(t, d); got != 1000 {
+		t.Fatalf("debt %d, want 1000", got)
+	}
+	if got := e.balance(t, d); got != 0 {
+		t.Fatalf("balance %d, want 0", got)
+	}
+	if n := e.count(t, `SELECT count(*) FROM ad_credit_debt_entry WHERE account_id = $1 AND kind = 'opened' AND amount_minor = 1000`, d.AccountID); n != 1 {
+		t.Fatalf("%d debt entries, want 1", n)
+	}
+	// Nothing new is sold while the debt is open: on iOS and on the web alike.
+	for _, store := range [][]string{{iapStore, "app_store"}, nil} {
+		r := e.call(t, d, "POST", "/ads/campaigns/"+c.waiting+"/pay", nil, store...)
+		if r.Status != 409 || r.str("error", "code") != "promotion_debt" {
+			t.Fatalf("a purchase with a debt open (%v): %d %s", store, r.Status, r.Raw)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM ad_charge WHERE campaign_id = $1`, c.waiting); n != 0 {
+		t.Fatalf("a blocked purchase left %d charges", n)
+	}
+	// A repeat of the refund adds no debt.
+	e.appleRefunds(t, c)
+	if got := e.debt(t, d); got != 1000 {
+		t.Fatalf("debt after a repeat %d, want 1000", got)
+	}
+}
+
+func TestCreditThatComesBackPaysTheDebtFirstAndThenOpensPurchasesAgain(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	// Another ended App Store campaign whose unspent budget commerce has not returned yet.
+	later := e.endedAppleCampaign(t, d, "Fourth")
+	c := e.creditSpent(t, d, 1000)
+	e.appleRefunds(t, c)
+	if got := e.debt(t, d); got != 1000 {
+		t.Fatalf("debt %d, want 1000", got)
+	}
+	// 300 of campaign B's budget comes back: all of it goes to the debt, none reaches the balance.
+	e.deliverAs(t, kafka.EventPaymentsOutcome, uuid.NewString(), map[string]any{
+		"outcome_id": uuid.NewString(), "kind": "ad_credit_issued", "campaign_id": c.b, "reference": c.bRef,
+		"ad_amount": map[string]any{"amount": 300, "currency": "USD"},
+		"ledger":    []map[string]any{{"account": "ad_escrow", "amount": -300}, {"account": "ad_credit", "amount": 300}},
+	}, e.s.OnPaymentOutcome)
+	if debt, bal := e.debt(t, d), e.balance(t, d); debt != 700 || bal != 0 {
+		t.Fatalf("after 300: debt %d balance %d, want 700 and 0", debt, bal)
+	}
+	if r := e.call(t, d, "POST", "/ads/campaigns/"+c.waiting+"/pay", nil, iapStore, "app_store"); r.Status != 409 {
+		t.Fatalf("a purchase with 700 still owed: %d", r.Status)
+	}
+	// 1 860 comes back from the other campaign: 700 pays the rest of the debt, 1 160 is credit.
+	e.commerceIssuesCredit(t, &later)
+	if debt, bal := e.debt(t, d), e.balance(t, d); debt != 0 || bal != 1160 {
+		t.Fatalf("after 1860 more: debt %d balance %d, want 0 and 1160", debt, bal)
+	}
+	if n := e.count(t, `SELECT -sum(amount_minor) FROM ad_credit_entry WHERE account_id = $1 AND kind = 'debt_paid'`, d.AccountID); n != 1000 {
+		t.Fatalf("%d paid off the debt, want 1000", n)
+	}
+	// What paid the debt is Apple's refund, not credit: the campaign's ledger shows it leaving the credit account.
+	if got := e.ledgerSum(t, later.id, "ad_refund"); got != 700 {
+		t.Fatalf("refund account of the campaign that paid %d, want 700", got)
+	}
+	if r := e.call(t, d, "POST", "/ads/campaigns/"+c.waiting+"/pay", nil, iapStore, "app_store"); r.Status != 200 {
+		t.Fatalf("a purchase with the debt paid: %d %s", r.Status, r.Raw)
+	}
+	if n := e.count(t, `SELECT count(*) FROM ad_credit WHERE balance_minor < 0`) + e.count(t, `SELECT count(*) FROM ad_credit_debt WHERE owed_minor < 0`); n != 0 {
+		t.Fatalf("a balance or a debt went negative")
+	}
+}

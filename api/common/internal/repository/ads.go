@@ -998,3 +998,84 @@ func MoveAdCredit(ctx context.Context, tx pgx.Tx, accountID, currency, kind stri
 	})
 	return applied, err
 }
+
+// AdCreditSpent is what an account's credit paid a campaign.
+type AdCreditSpent struct {
+	CampaignID string
+	Minor      int64
+}
+
+// AdCreditSpentOn lists the campaigns the account's credit in a currency paid
+// for (the applied entries), newest payment first.
+func AdCreditSpentOn(ctx context.Context, tx pgx.Tx, accountID, currency string) ([]AdCreditSpent, error) {
+	var out []AdCreditSpent
+	err := Bypass(ctx, tx, func() error {
+		rows, err := tx.Query(ctx, `SELECT campaign_id, -sum(amount_minor) FROM ad_credit_entry
+			WHERE account_id = $1 AND currency = $2 AND kind = 'applied' AND campaign_id IS NOT NULL
+			GROUP BY campaign_id ORDER BY max(created_at) DESC, campaign_id`, accountID, currency)
+		if err != nil {
+			return err
+		}
+		out, err = collect(rows, func(r pgx.Row) (*AdCreditSpent, error) {
+			var s AdCreditSpent
+			err := r.Scan(&s.CampaignID, &s.Minor)
+			return &s, err
+		})
+		return err
+	})
+	return out, err
+}
+
+// AdCreditDebt is what an account owes in one currency.
+func AdCreditDebt(ctx context.Context, tx pgx.Tx, accountID, currency string) (int64, error) {
+	var n int64
+	err := Bypass(ctx, tx, func() error {
+		return tx.QueryRow(ctx, `SELECT coalesce(sum(owed_minor), 0) FROM ad_credit_debt WHERE account_id = $1 AND currency = $2`, accountID, currency).Scan(&n)
+	})
+	return n, err
+}
+
+// AdCreditDebts lists the account's open debts.
+func AdCreditDebts(ctx context.Context, tx pgx.Tx, accountID string) ([]model.AdCreditBalance, error) {
+	rows, err := tx.Query(ctx, `SELECT currency, owed_minor FROM ad_credit_debt WHERE account_id = $1 AND owed_minor > 0 ORDER BY currency`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.AdCreditBalance, error) {
+		var b model.AdCreditBalance
+		err := r.Scan(&b.Currency, &b.BalanceMinor)
+		return &b, err
+	})
+}
+
+// MoveAdDebt opens a debt (delta above zero) or pays one down (below zero) once
+// per outcome id: a repeat changes nothing and answers false.
+func MoveAdDebt(ctx context.Context, tx pgx.Tx, accountID, currency, kind string, delta int64, campaignID *string, outcomeID string) (applied bool, err error) {
+	err = Bypass(ctx, tx, func() error {
+		tag, err := tx.Exec(ctx, `INSERT INTO ad_credit_debt_entry (account_id, currency, amount_minor, kind, campaign_id, outcome_id)
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (outcome_id) DO NOTHING`, accountID, currency, delta, kind, campaignID, outcomeID)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
+		}
+		if delta > 0 {
+			_, err = tx.Exec(ctx, `INSERT INTO ad_credit_debt (account_id, currency, owed_minor) VALUES ($1, $2, $3)
+				ON CONFLICT (account_id, currency) DO UPDATE SET owed_minor = ad_credit_debt.owed_minor + EXCLUDED.owed_minor, updated_at = now()`,
+				accountID, currency, delta)
+		} else {
+			_, err = tx.Exec(ctx, `UPDATE ad_credit_debt SET owed_minor = owed_minor + $3, updated_at = now() WHERE account_id = $1 AND currency = $2`,
+				accountID, currency, delta)
+		}
+		applied = err == nil
+		return err
+	})
+	return applied, err
+}
+
+// AdCreditDebtOpen says the account owes anything, in any currency.
+func AdCreditDebtOpen(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	var open bool
+	err := Bypass(ctx, tx, func() error {
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ad_credit_debt WHERE account_id = $1 AND owed_minor > 0)`, accountID).Scan(&open)
+	})
+	return open, err
+}
