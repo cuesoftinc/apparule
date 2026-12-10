@@ -650,7 +650,7 @@
       }
     }
   },
-  "vaultReadoutDetailToday": "Measured today · {count} measurements",
+  "vaultReadoutDetailToday": "Measured today · {count, plural, one{{count} measurement} other{{count} measurements}}",
   "@vaultReadoutDetailToday": {
     "placeholders": {
       "count": {
@@ -659,7 +659,7 @@
     }
   },
   "vaultSessionsTitle": "Session History",
-  "vaultSessionCount": "{count} measurements",
+  "vaultSessionCount": "{count, plural, one{{count} measurement} other{{count} measurements}}",
   "@vaultSessionCount": {
     "placeholders": {
       "count": {
@@ -863,7 +863,7 @@
     "description": "C3 proximity re-rank chip (pages.md B2: ranking, not a hard filter)."
   },
   "exploreDesignersSection": "Designers",
-  "exploreOutfitsSection": "Outfits · {count} results",
+  "exploreOutfitsSection": "Outfits · {count, plural, one{{count} result} other{{count} results}}",
   "@exploreOutfitsSection": {
     "placeholders": {
       "count": {
@@ -987,7 +987,7 @@
     }
   },
   "requestStep1Heading": "Pick a Measurement Snapshot",
-  "requestSnapshotMeta": "{count} measurements · {preview}",
+  "requestSnapshotMeta": "{count, plural, one{{count} measurement} other{{count} measurements}} · {preview}",
   "@requestSnapshotMeta": {
     "description": "C5 snapshot-row meta line, e.g. '2 measurements · shoulder 42.5 · hip 36.8'.",
     "placeholders": {
@@ -1050,7 +1050,7 @@
       }
     }
   },
-  "requestSnapshotSummary": "{date} {method} · {count} measurements",
+  "requestSnapshotSummary": "{date} {method} · {count, plural, one{{count} measurement} other{{count} measurements}}",
   "@requestSnapshotSummary": {
     "description": "C5 review 'Snapshot' row value, e.g. 'Jul 12 scan · 2 measurements'.",
     "placeholders": {
@@ -1363,7 +1363,7 @@
     "description": "D15 — part of the six-field REQUIRED_DELIVERY set (web AddressFieldset parity)."
   },
   "requestBudgetWarning": "Your budget is below the designer’s base price — they may decline or quote higher.",
-  "requestTurnaroundWarning": "Designer’s typical turnaround is {days} days — that date may be tight.",
+  "requestTurnaroundWarning": "Designer’s typical turnaround is {days, plural, one{{days} day} other{{days} days}} — that date may be tight.",
   "@requestTurnaroundWarning": {
     "description": "D44 soft warning (web turnaroundWarning parity) — warn, never block.",
     "placeholders": {
@@ -1403,7 +1403,7 @@
   "@profileVaultRing": {
     "description": "Semantic label on the MI-11 ringed header avatar — the C7 entry (pages.md C7)."
   },
-  "profileVaultTooltip": "Measured {days} days ago — retake?",
+  "profileVaultTooltip": "Measured {days, plural, one{{days} day} other{{days} days}} ago — retake?",
   "@profileVaultTooltip": {
     "description": "MI-11 freshness-ring tooltip (design.md §4 exact copy) — long-press the ringed avatar.",
     "placeholders": {
@@ -1933,7 +1933,7 @@
   },
   "tryOnFabric": "Fabric",
   "tryOnColour": "Colour",
-  "tryOnReadyIn": "Ready in {days} days",
+  "tryOnReadyIn": "Ready in {days, plural, one{{days} day} other{{days} days}}",
   "@tryOnReadyIn": {
     "placeholders": {
       "days": {
@@ -3245,7 +3245,7 @@
   "@lookSheetRequest": {
     "description": "iPad Look Sheet: the request button."
   },
-  "lookSheetReady": "Made to Measure, ready in {days} days",
+  "lookSheetReady": "Made to Measure, ready in {days, plural, one{{days} day} other{{days} days}}",
   "@lookSheetReady": {
     "description": "iPad Look Sheet: the made to measure terms.",
     "placeholders": {
@@ -5070,7 +5070,7 @@
   "wholesaleTitle": "Wholesale",
   "wholesaleNeedsBuyer": "Turn on a buyer account to see wholesale collections",
   "wholesaleClosed": "This designer does not offer wholesale",
-  "wholesaleMinOrder": "Minimum order: {units} pieces",
+  "wholesaleMinOrder": "Minimum order: {units, plural, one{{units} piece} other{{units} pieces}}",
   "@wholesaleMinOrder": {
     "placeholders": {
       "units": {
@@ -5078,7 +5078,7 @@
       }
     }
   },
-  "wholesaleLead": "Lead time: {days} days",
+  "wholesaleLead": "Lead time: {days, plural, one{{days} day} other{{days} days}}",
   "@wholesaleLead": {
     "placeholders": {
       "days": {
@@ -5098,7 +5098,7 @@
   "wholesaleLooks": "Collection",
   "wholesaleLooksEmpty": "No looks are offered wholesale yet",
   "wholesalePricesLocked": "Prices show once your buyer account is verified",
-  "wholesaleFromUnits": "From {units} pieces",
+  "wholesaleFromUnits": "From {units, plural, one{{units} piece} other{{units} pieces}}",
   "@wholesaleFromUnits": {
     "placeholders": {
       "units": {
