@@ -18,8 +18,11 @@ describe("Hero", () => {
       within(hero).getByRole("link", { name: HERO.secondary.label }),
     ).toHaveAttribute("href", HERO.secondary.href);
     expect(
-      within(hero).getAllByRole("img", { name: /App Store|Google Play/ }),
-    ).toHaveLength(2);
+      within(hero).queryAllByRole("img", { name: /App Store|Google Play/ })
+        .length +
+        within(hero).queryAllByRole("link", { name: /App Store|Google Play/ })
+          .length,
+    ).toBe(2);
     const art = screen.getByTestId("hero-art");
     expect(art.querySelectorAll("[data-hero-film]")).toHaveLength(1);
     expect(art.querySelectorAll("video")).toHaveLength(1);

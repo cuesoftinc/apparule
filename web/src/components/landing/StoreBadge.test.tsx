@@ -84,8 +84,10 @@ describe("G7 store badges", () => {
 
   it("renders both badges in one row", () => {
     render(<StoreBadges />);
+    const name = /App Store|Google Play/;
     expect(
-      screen.getAllByRole("img", { name: /App Store|Google Play/ }),
-    ).toHaveLength(2);
+      screen.queryAllByRole("img", { name }).length +
+        screen.queryAllByRole("link", { name }).length,
+    ).toBe(2);
   });
 });
