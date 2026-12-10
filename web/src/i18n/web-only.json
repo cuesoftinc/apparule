@@ -12199,5 +12199,96 @@
     "pt": "Isto não pode ser desfeito. Resolver a encomenda {orderNumber} assim?",
     "sw": "Hili haliwezi kutenduliwa. Kutatua oda {orderNumber} kwa njia hii?",
     "ar": "لا يمكن التراجع عن هذا. هل تسوّي الطلب {orderNumber} بهذه الطريقة؟"
+  },
+  "webAvatarChange": {
+    "en": "Change Photo",
+    "fr": "Changer la photo",
+    "pt": "Alterar foto",
+    "sw": "Badilisha picha",
+    "ar": "تغيير الصورة"
+  },
+  "webAvatarLibrary": {
+    "en": "Choose from Library",
+    "fr": "Choisir dans la photothèque",
+    "pt": "Escolher da biblioteca",
+    "sw": "Chagua kutoka maktaba",
+    "ar": "اختيار من المكتبة"
+  },
+  "webAvatarCrop": {
+    "en": "Move and Scale",
+    "fr": "Déplacer et redimensionner",
+    "pt": "Mover e dimensionar",
+    "sw": "Hamisha na kubadilisha ukubwa",
+    "ar": "نقل وتحجيم"
+  },
+  "webAvatarZoom": {
+    "en": "Zoom",
+    "fr": "Zoom",
+    "pt": "Ampliar",
+    "sw": "Kuza",
+    "ar": "تكبير"
+  },
+  "webAvatarHint": {
+    "en": "Drag the photo to move it. Use the slider to zoom.",
+    "fr": "Faites glisser la photo pour la déplacer. Utilisez le curseur pour zoomer.",
+    "pt": "Arraste a foto para a mover. Use o controlo deslizante para ampliar.",
+    "sw": "Buruta picha ili kuihamisha. Tumia kitelezi kukuza.",
+    "ar": "اسحب الصورة لتحريكها. استخدم شريط التمرير للتكبير."
+  },
+  "webAvatarUnreadable": {
+    "en": "That photo couldn’t be opened. Choose another.",
+    "fr": "Impossible d’ouvrir cette photo. Choisissez-en une autre.",
+    "pt": "Não foi possível abrir esta foto. Escolha outra.",
+    "sw": "Picha hiyo haikuweza kufunguliwa. Chagua nyingine.",
+    "ar": "تعذّر فتح هذه الصورة. اختر صورة أخرى."
+  },
+  "webAvatarPrepareFailed": {
+    "en": "Couldn’t prepare your photo. Try again.",
+    "fr": "Impossible de préparer votre photo. Réessayez.",
+    "pt": "Não foi possível preparar a sua foto. Tente novamente.",
+    "sw": "Imeshindwa kuandaa picha yako. Jaribu tena.",
+    "ar": "تعذّر تجهيز صورتك. حاول مرة أخرى."
+  },
+  "webAvatarPickProblem": {
+    "en": "Use a JPEG, PNG or WebP photo up to 10 MB.",
+    "fr": "Utilisez une photo JPEG, PNG ou WebP de 10 Mo maximum.",
+    "pt": "Use uma foto JPEG, PNG ou WebP até 10 MB.",
+    "sw": "Tumia picha ya JPEG, PNG au WebP isiyozidi MB 10.",
+    "ar": "استخدم صورة JPEG أو PNG أو WebP بحجم لا يتجاوز 10 ميغابايت."
+  },
+  "webAvatarUploadFailed": {
+    "en": "Couldn’t upload your photo. Try again.",
+    "fr": "Impossible d’envoyer votre photo. Réessayez.",
+    "pt": "Não foi possível enviar a sua foto. Tente novamente.",
+    "sw": "Imeshindwa kupakia picha yako. Jaribu tena.",
+    "ar": "تعذّر رفع صورتك. حاول مرة أخرى."
+  },
+  "webAvatarRemoveFailed": {
+    "en": "Couldn’t remove your photo. Try again.",
+    "fr": "Impossible de supprimer votre photo. Réessayez.",
+    "pt": "Não foi possível remover a sua foto. Tente novamente.",
+    "sw": "Imeshindwa kuondoa picha yako. Jaribu tena.",
+    "ar": "تعذّرت إزالة صورتك. حاول مرة أخرى."
+  },
+  "webAvatarChecking": {
+    "en": "Checking your photo…",
+    "fr": "Vérification de votre photo…",
+    "pt": "A verificar a sua foto…",
+    "sw": "Inakagua picha yako…",
+    "ar": "جارٍ فحص صورتك…"
+  },
+  "webAvatarSaving": {
+    "en": "Saving…",
+    "fr": "Enregistrement…",
+    "pt": "A guardar…",
+    "sw": "Inahifadhi…",
+    "ar": "جارٍ الحفظ…"
+  },
+  "webAvatarRemoving": {
+    "en": "Removing your photo…",
+    "fr": "Suppression de votre photo…",
+    "pt": "A remover a sua foto…",
+    "sw": "Inaondoa picha yako…",
+    "ar": "جارٍ إزالة صورتك…"
   }
 }
