@@ -836,6 +836,45 @@ jobs:
           path: web/playwright-report
           retention-days: 7
 
+      # Lighthouse mobile on the home page of the build above (TEST_MODE): the median of three runs must score 90 or more for performance
+      # and for accessibility (web/lighthouserc.json); the scores go to the run summary and the reports to the lighthouse-reports artifact.
+      - name: Serve the TEST_MODE build for Lighthouse
+        run: |
+          npm run start -- -p 3100 --hostname 127.0.0.1 > "${RUNNER_TEMP}/lighthouse-server.log" 2>&1 &
+          echo "LIGHTHOUSE_SERVER_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3100/ && exit 0
+            sleep 2
+          done
+          cat "${RUNNER_TEMP}/lighthouse-server.log"
+          echo "::error::the TEST_MODE build did not answer on port 3100"
+          exit 1
+
+      - name: Lighthouse mobile (performance and accessibility of 90 or more)
+        id: lighthouse
+        uses: treosh/lighthouse-ci-action@v13
+        with:
+          configPath: web/lighthouserc.json
+          uploadArtifacts: true
+          artifactName: lighthouse-reports
+
+      - name: Record the Lighthouse scores
+        if: ${{ !cancelled() && steps.lighthouse.outputs.manifest != '' }}
+        env:
+          MANIFEST: ${{ steps.lighthouse.outputs.manifest }}
+        run: |
+          {
+            echo "### Lighthouse mobile, home page (TEST_MODE)"
+            echo
+            echo "| Category | Score (median run) | Floor |"
+            echo "| --- | --- | --- |"
+            jq -r '.[] | select(.isRepresentativeRun) | .summary | "| Performance | \(.performance * 100 | round) | 90 |\n| Accessibility | \(.accessibility * 100 | round) | 90 |\n| Best practices | \(.["best-practices"] * 100 | round) | |\n| SEO | \(.seo * 100 | round) | |"' <<<"$MANIFEST"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the Lighthouse server
+        if: always()
+        run: kill "${LIGHTHOUSE_SERVER_PID:-0}" 2>/dev/null || true
+
   web-e2e-open-source:
     name: web · landing guards, open-source edition
     needs: changes
