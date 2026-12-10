@@ -329,34 +329,35 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
               AppSpaceTokens.s12,
               AppSpaceTokens.s12,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpaceTokens.s8,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                AppSegmentedControl<BodyViewAngle>(
-                  segments: <(BodyViewAngle, String)>[
-                    for (final angle in BodyViewAngle.values)
-                      (angle, angle.label(context.l10n)),
-                  ],
-                  selected: _angle,
-                  onChanged: _setAngle,
-                ),
-                AppChip(
-                  label: context.l10n.yourBodyResetView,
-                  onPressed: _resetView,
-                ),
-                if (rings != null)
-                  AppChip(
-                    label: context.l10n.copy005,
-                    selected: _rings,
-                    onPressed: () => setState(() {
-                      _rings = !_rings;
-                      _loaded = false;
-                    }),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  AppSegmentedControl<BodyViewAngle>(
+                    segments: <(BodyViewAngle, String)>[
+                      for (final angle in BodyViewAngle.values)
+                        (angle, angle.label(context.l10n)),
+                    ],
+                    selected: _angle,
+                    onChanged: _setAngle,
                   ),
-              ],
+                  AppChip(
+                    label: context.l10n.yourBodyResetView,
+                    onPressed: _resetView,
+                  ),
+                  if (rings != null)
+                    AppChip(
+                      label: context.l10n.copy005,
+                      selected: _rings,
+                      onPressed: () => setState(() {
+                        _rings = !_rings;
+                        _loaded = false;
+                      }),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

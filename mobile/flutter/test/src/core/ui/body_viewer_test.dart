@@ -40,6 +40,35 @@ void main() {
       expect(find.byType(BodyFigureSkeleton), findsOneWidget);
     });
 
+    testWidgets('its controls stay on one line inside the card on a phone', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(360, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          ringsModelSource: 'b.glb',
+          surfaceBuilder: surface.build,
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byType(BodyViewer3D));
+      for (final label in <String>['Front', 'Reset View']) {
+        final rect = tester.getRect(find.text(label));
+        expect(rect.bottom, lessThanOrEqualTo(card.bottom), reason: label);
+        expect(rect.right, lessThanOrEqualTo(card.right), reason: label);
+      }
+      expect(
+        tester.getRect(find.text('Reset View')).center.dy,
+        closeTo(tester.getRect(find.text('Front')).center.dy, 2),
+      );
+    });
+
     testWidgets('the Side and Back presets re-aim the camera', (tester) async {
       final surface = _RecordingSurface();
       await tester.pumpApp(

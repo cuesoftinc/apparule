@@ -165,13 +165,16 @@ class _Body3DSkeleton extends StatelessWidget {
               AppSpaceTokens.s12,
               AppSpaceTokens.s12,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Skeleton.block(width: 220, height: 36, radius: radii.pill),
-                const SizedBox(width: AppSpaceTokens.s8),
-                Skeleton.block(width: 96, height: 36, radius: radii.pill),
-              ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 220, height: 36, radius: radii.pill),
+                  Skeleton.block(width: 96, height: 36, radius: radii.pill),
+                ],
+              ),
             ),
           ),
         ],
