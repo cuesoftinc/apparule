@@ -396,6 +396,16 @@ func BindAppleTransaction(ctx context.Context, tx pgx.Tx, chargeID, transactionI
 	})
 }
 
+// UnbindAppleTransaction takes a transaction back off a charge that has not
+// settled, when it turned out Apple had refunded it.
+func UnbindAppleTransaction(ctx context.Context, tx pgx.Tx, chargeID, transactionID string) error {
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET apple_transaction_id = NULL, apple_original_transaction_id = NULL, apple_product_id = NULL,
+			apple_environment = NULL, updated_at = now() WHERE id = $1 AND state = 'pending' AND apple_transaction_id = $2`, chargeID, transactionID)
+		return translate(err)
+	})
+}
+
 // SetAdChargeCheckout keeps the provider's hosted page and session on a charge.
 func SetAdChargeCheckout(ctx context.Context, tx pgx.Tx, id, url, session string) error {
 	return adWrite(ctx, tx, func() error {

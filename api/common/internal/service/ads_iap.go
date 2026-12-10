@@ -163,17 +163,30 @@ func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, sig
 	if err := s.as(ctx, p, func(tx pgx.Tx) error { return check(tx, false) }); err != nil {
 		return nil, err
 	}
-	if charge.AppleTransactionID == nil {
-		// First sight of this purchase: Apple's own answer decides, never the client's copy.
+	if charge.State == "pending" {
+		// Until commerce books it, every submission is checked afresh: the
+		// refund notices kept so far and Apple's own current answer, never the
+		// client's copy and never a check made on an earlier call.
 		if err := s.appleStillStands(ctx, t); err != nil {
 			return nil, err
 		}
-		if err := s.as(ctx, p, func(tx pgx.Tx) error { return check(tx, true) }); err != nil {
-			return nil, err
-		}
-		// A refund notice that landed between the two reads is found here.
-		if err := s.appleStillStands(ctx, t); err != nil {
-			return nil, err
+		if charge.AppleTransactionID == nil {
+			if err := s.as(ctx, p, func(tx pgx.Tx) error { return check(tx, true) }); err != nil {
+				return nil, err
+			}
+			// A refund notice that landed after the check and before the bind committed is found
+			// here, and the bind is taken back so the purchase can never be credited later.
+			if refunded, err := s.appleRefunded(ctx, t.TransactionID); err != nil || refunded {
+				if uerr := s.as(ctx, p, func(tx pgx.Tx) error {
+					return repository.UnbindAppleTransaction(ctx, tx, charge.ID, t.TransactionID)
+				}); uerr != nil {
+					slog.ErrorContext(ctx, "could not take a refunded App Store purchase off its charge", "step", "ads.iap", "error", uerr)
+				}
+				if err != nil {
+					return nil, err
+				}
+				return nil, conflict("iap_transaction_revoked", "Apple refunded that purchase")
+			}
 		}
 	}
 	if charge.State == "pending" {

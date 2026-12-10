@@ -494,7 +494,8 @@ func TestIAPAppleLookupDecidesBeforeAnythingIsCredited(t *testing.T) {
 	d := e.designer(t)
 	post := e.post(t, d, "Look it up")
 	id := e.approved(t, d, usdBody(post, 2500, nil))
-	token := e.must(t, e.payOnIOS(t, d, id), 200).str("checkout", "app_account_token")
+	co := e.must(t, e.payOnIOS(t, d, id), 200)
+	token, ref := co.str("checkout", "app_account_token"), co.str("checkout", "reference")
 	unbound := func() {
 		t.Helper()
 		if n := e.count(t, `SELECT count(*) FROM ad_charge WHERE apple_transaction_id IS NOT NULL`); n != 0 || len(e.outbox(t, kafka.EventPaymentsProviderEvent)) != 0 {
@@ -528,9 +529,46 @@ func TestIAPAppleLookupDecidesBeforeAnythingIsCredited(t *testing.T) {
 
 	e.down = false
 	e.must(t, e.send(t, d, good), 200)
+	e.send(t, d, good) // the app polls while commerce books it: each call asks Apple again
+	if e.lookups < 3 {
+		t.Fatalf("a pending purchase was not looked up on every submission: %d lookups", e.lookups)
+	}
+	e.commerceSettles(t, id, ref, 2500, "USD")
 	calls := e.lookups
-	e.must(t, e.send(t, d, good), 200) // the app polls: no second trip to Apple once it is bound
-	if e.lookups != calls {
-		t.Fatalf("a bound purchase went back to Apple")
+	if r := e.must(t, e.send(t, d, good), 200); r.str("status") != "settled" || e.lookups != calls {
+		t.Fatalf("a settled purchase went back to Apple or was not settled: %s", r.Raw)
+	}
+}
+
+// A purchase bound to its charge but not yet booked (a crash after the bind) is
+// checked again on the next submission: the fast path is only for settled charges.
+func TestIAPBoundButPendingPurchaseIsCheckedAgain(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	post := e.post(t, d, "Bound then refunded")
+	id := e.approved(t, d, usdBody(post, 2500, nil))
+	token := e.must(t, e.payOnIOS(t, d, id), 200).str("checkout", "app_account_token")
+	const txn = "2000066666"
+	signed := e.purchase(token, iapTier2, func(x *iap.Transaction) { x.TransactionID, x.OriginalTransactionID = txn, txn })
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET apple_transaction_id = $2, apple_original_transaction_id = $2, apple_product_id = $3, apple_environment = 'Production' WHERE id = $1`,
+			token, txn, iapTier2)
+		return err
+	})
+	tx := e.at[txn]
+	tx.RevocationDate = time.Now().UnixMilli() // Apple has refunded it since
+	e.at[txn] = tx
+	if r := e.send(t, d, signed); r.Status != 409 || r.errCode() != "iap_transaction_revoked" {
+		t.Fatalf("a bound, pending, refunded purchase was credited: %d %s", r.Status, r.Raw)
+	}
+	if len(e.outbox(t, kafka.EventPaymentsProviderEvent)) != 0 {
+		t.Fatalf("a refunded purchase reached commerce")
+	}
+	// A refund notice kept since the bind refuses it as well.
+	tx.RevocationDate = 0
+	e.at[txn] = tx
+	e.notify(t, "98989898-9898-4989-8989-989898989898", "REFUND", txn, token, iapTier2, iap.Production)
+	if r := e.send(t, d, signed); r.Status != 409 {
+		t.Fatalf("after the refund notice: %d %s", r.Status, r.Raw)
 	}
 }
