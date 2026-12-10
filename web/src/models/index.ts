@@ -4,6 +4,7 @@ export * from "./entities/designer";
 export * from "./entities/post";
 export * from "./entities/measurement";
 export * from "./entities/client-book";
+export * from "./entities/cloud";
 export * from "./entities/order";
 export * from "./entities/review";
 export * from "./entities/notification";
