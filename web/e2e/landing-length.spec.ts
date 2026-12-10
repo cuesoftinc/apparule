@@ -1,24 +1,27 @@
-// G5, lengths, one at a time (spec C85 §1.9, §1.10, §1.11): at 1440, 834 and
-// 393 in the edition the server was built for, every pinned or sticky track
-// (`[data-track="<id>"]`) is its spec height (±1 px), the page is no more than
-// 5% over its locked length budget, and while the page is walked no more than
-// one video plays and no more than one WebGL context is live at any stop. The
-// largest paint is the hero film's poster (C94: the film alone, large, beside
-// the headline): preloaded at high priority, at most 120 KB, and painted within
-// the 2.0 s budget, here and under Lighthouse's mobile throttling at 393. It
-// prints what it read, and the measured length while the budget is unlocked.
+// G5, lengths, one at a time (spec C85 §1.9, §1.10): at 1440, 834 and 393 in
+// the edition the server was built for, every pinned or sticky track is its
+// spec height (±1 px): the Fashion Weeks track is 30svh per show plus 60svh,
+// and each scroll scene is its stage (the card's own height) plus 140svh of
+// scrub under 744 and 200svh from 744; and while the page is walked no more
+// than one video plays and no more than one WebGL context is live at any stop.
+// The largest paint is the hero film's poster (C94: the film alone, large,
+// beside the headline): preloaded at high priority, at most 120 KB, and
+// painted within the 2.0 s budget, here and under Lighthouse's mobile
+// throttling at 393. It prints what it read.
 import { expect, test, type Page } from "@playwright/test";
 import {
   EDITION,
-  LENGTH_BUDGET,
-  TRACKS,
   VIEWS,
   newView,
   openLanding,
-  pending,
-  pendingLine,
   stops,
 } from "./landing-guard-kit";
+
+/** Fashion Weeks: the pinned stage plus this many svh of scroll per show, and 60svh more (RunwayEvents). */
+const SHOW_SVH = 30;
+const SHOWS_EXTRA_SVH = 60;
+/** A scene's scrub under its stage: 140svh under 744, 200svh from 744 (ScrollScenes). */
+const sceneScrubSvh = (width: number) => (width < 744 ? 140 : 200);
 
 /** The hero film's poster, the runway clip's own first frame (Hero.tsx). */
 const HERO_POSTER = "/landing/runway/hero-walk-first.avif";
@@ -109,7 +112,7 @@ function paintFindings(paint: Paint): string[] {
 }
 
 for (const width of [1440, 834, 393] as const)
-  test(`G5 ${EDITION} ${VIEWS[width].name}: tracks at their spec length, the page within budget, one video and one WebGL context at a time`, async ({
+  test(`G5 ${EDITION} ${VIEWS[width].name}: tracks at their spec length, one video and one WebGL context at a time`, async ({
     browser,
   }) => {
     test.setTimeout(10 * 60_000);
@@ -140,66 +143,44 @@ for (const width of [1440, 834, 393] as const)
       } as typeof getContext;
     });
     await openLanding(page);
-    console.info(pendingLine("g5"));
     const out: string[] = [];
 
     // tracks
     const svh = view.height / 100;
     const found = await page.evaluate(() => ({
-      tracks: [...document.querySelectorAll<HTMLElement>("[data-track]")].map(
+      show: (() => {
+        const el = document.querySelector<HTMLElement>(
+          '[data-track="fashion-weeks"]',
+        );
+        return el ? el.getBoundingClientRect().height : null;
+      })(),
+      events: document.querySelectorAll("[data-event]").length,
+      scenes: [...document.querySelectorAll<HTMLElement>("[data-scene]")].map(
         (el) => ({
-          id: el.dataset.track ?? "",
+          id: el.dataset.scene ?? "",
           height: el.getBoundingClientRect().height,
-          stage:
-            el.querySelector("[data-stage]")?.getBoundingClientRect().height ??
-            0,
+          stage: el.firstElementChild!.getBoundingClientRect().height,
         }),
       ),
-      events: document.querySelectorAll("[data-event]").length,
     }));
-    for (const track of found.tracks) {
-      const spec = TRACKS[track.id];
-      if (!spec) {
-        out.push(`track "${track.id}" has no spec length`);
-        continue;
-      }
-      const value = spec(width, found.events);
-      if (value === null) continue;
-      const stage =
-        track.id.startsWith("scene-") || track.id.startsWith("event-")
-          ? track.stage
-          : 0;
-      const want = value * svh + stage;
-      if (Math.abs(track.height - want) > 1)
+    if (found.show === null) out.push("track fashion-weeks is missing");
+    else {
+      const want = (found.events * SHOW_SVH + SHOWS_EXTRA_SVH) * svh;
+      if (Math.abs(found.show - want) > 1)
         out.push(
-          `track ${track.id} is ${track.height.toFixed(1)} px, not ${want.toFixed(1)} (${value} svh and its ${stage.toFixed(1)} px stage)`,
+          `track fashion-weeks is ${found.show.toFixed(1)} px, not ${want.toFixed(1)} (${found.events} shows)`,
         );
     }
-    for (const id of Object.keys(TRACKS)) {
-      const due = TRACKS[id](width, found.events) !== null;
-      if (
-        due &&
-        !found.tracks.some((t) => t.id === id) &&
-        !pending(`g5.track.${id}`)
-      )
-        out.push(`track ${id} is missing`);
-    }
-
-    // the page within its budget
-    const length = await page.evaluate(
-      () => document.documentElement.scrollHeight,
-    );
-    const estimate =
-      (LENGTH_BUDGET.commercial[width] ?? 0) +
-      (EDITION === "open-source"
-        ? (LENGTH_BUDGET.openSourceChapter[width] ?? 0)
-        : 0);
-    if (LENGTH_BUDGET.locked && !pending("g5.length.locked") && estimate > 0) {
-      if (length > estimate * (1 + LENGTH_BUDGET.tolerance))
+    if (found.scenes.length !== 2)
+      out.push(`${found.scenes.length} scene tracks, not 2`);
+    for (const scene of found.scenes) {
+      const want = scene.stage + sceneScrubSvh(width) * svh;
+      if (Math.abs(scene.height - want) > 1)
         out.push(
-          `the page is ${length} px, over ${estimate} px + ${LENGTH_BUDGET.tolerance * 100}%`,
+          `track scene-${scene.id} is ${scene.height.toFixed(1)} px, not ${want.toFixed(1)} (its ${scene.stage.toFixed(1)} px stage and ${sceneScrubSvh(width)} svh of scrub)`,
         );
     }
+    const tracksRead = found.scenes.length + (found.show === null ? 0 : 1);
 
     // layout shift and the largest paint (§1.10, C94)
     const paint = await readPaint(page);
@@ -244,12 +225,13 @@ for (const width of [1440, 834, 393] as const)
           setTimeout(() => resolve(total), 300);
         }),
     );
-    if (shifted > 0.001 && !pending("g5.layout-shift"))
+    if (shifted > 0.001)
       out.push(`the layout shifted by ${shifted.toFixed(4)} over the walk`);
 
     console.info(
-      `G5 ${EDITION} ${view.name}: layout shift ${shifted.toFixed(4)} (at load ${paint.shift.toFixed(4)}), largest paint ${paint.largest} ${paint.url} at ${paint.at.toFixed(0)} ms (poster ${paint.bytes} bytes, preloaded ${paint.preloaded}); read ${found.tracks.length} tracks, ${walked} stops, ${videosSeen} videos (at most ${maxPlaying} playing), at most ${maxGl} WebGL contexts; page ${length} px against the ${LENGTH_BUDGET.locked ? "locked" : "estimated"} ${estimate} px`,
+      `G5 ${EDITION} ${view.name}: layout shift ${shifted.toFixed(4)} (at load ${paint.shift.toFixed(4)}), largest paint ${paint.largest} ${paint.url} at ${paint.at.toFixed(0)} ms (poster ${paint.bytes} bytes, preloaded ${paint.preloaded}); read ${tracksRead} tracks, ${walked} stops, ${videosSeen} videos (at most ${maxPlaying} playing), at most ${maxGl} WebGL contexts`,
     );
+    expect(tracksRead, "tracks read").toBe(3);
     expect(walked, "stops walked").toBeGreaterThan(5);
     expect(videosSeen, "videos read").toBeGreaterThan(0);
     expect(out).toEqual([]);

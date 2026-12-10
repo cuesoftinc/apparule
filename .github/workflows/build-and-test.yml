@@ -655,7 +655,7 @@ jobs:
           npx playwright install --with-deps chromium || npx playwright install chromium
 
       - name: Landing guards G2 to G5 (open-source edition)
-        run: npx playwright test --project=chromium --workers=1 e2e/landing-calm.spec.ts e2e/landing-geometry.spec.ts e2e/landing-fallback.spec.ts e2e/landing-length.spec.ts
+        run: npx playwright test --project=chromium --workers=1 e2e/landing-screen.spec.ts e2e/landing-geometry.spec.ts e2e/landing-fallback.spec.ts e2e/landing-length.spec.ts
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
           NEXT_PUBLIC_EDITION: open-source
