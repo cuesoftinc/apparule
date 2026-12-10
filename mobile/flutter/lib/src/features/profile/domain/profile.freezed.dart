@@ -954,10 +954,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
+return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
   return orElse();
 
 }
@@ -975,10 +975,10 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs():
-return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
+return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -995,10 +995,10 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool aiProcessing,  bool nearbyRecommendations)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)?  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.aiProcessing,_that.nearbyRecommendations);case _:
+return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
   return null;
 
 }
