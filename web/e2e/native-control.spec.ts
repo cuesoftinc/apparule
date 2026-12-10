@@ -87,8 +87,8 @@ function findings(rows: Awaited<ReturnType<typeof audit>>) {
   ]);
 }
 
-/** Scrolls the stage to a show and waits until its walk is drawn. */
-async function drawShow(page: Page, id: string) {
+/** Scrolls the stage to a show. */
+async function scrollToShow(page: Page, id: string) {
   await page.evaluate((show) => {
     const track = document.querySelector<HTMLElement>(
       '[data-track="fashion-weeks"]',
@@ -106,9 +106,29 @@ async function drawShow(page: Page, id: string) {
         ((i + 0.5) / events.length) * travel,
     );
   }, id);
-  await page.waitForSelector(`[data-event="${id}"] video[data-drawn]`, {
-    timeout: 30_000,
-  });
+}
+
+/**
+ * Scrolls the stage to a show and waits until its walk is drawn. WebKit on
+ * Linux refuses a walk now and then (media error 4, the pipeline busy with the
+ * neighbouring walks) and the page then drops that walk for its still; the
+ * show is left, so its walk unmounts, and come back to, so it is asked again.
+ */
+async function drawShow(page: Page, id: string) {
+  const away = SHOWS[(SHOWS.indexOf(id) + 3) % SHOWS.length];
+  for (let attempt = 0; ; attempt++) {
+    await scrollToShow(page, id);
+    try {
+      await page.waitForSelector(`[data-event="${id}"] video[data-drawn]`, {
+        timeout: attempt < 4 ? 10_000 : 30_000,
+      });
+      return;
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      await scrollToShow(page, away);
+      await page.waitForTimeout(1_000);
+    }
+  }
 }
 
 async function openLive(
