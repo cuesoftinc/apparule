@@ -22,6 +22,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
@@ -849,6 +850,10 @@ type ThreadInput struct {
 	ReplyToID string   `json:"reply_to_id"`
 }
 
+// threadMessagesPerMin bounds one account's order thread messages (a dated
+// default, 10 Dec 2026).
+const threadMessagesPerMin = 30
+
 // AddMessage posts to an order thread (≤ 1000 chars, or photos alone; photos
 // only as attachments uploaded through a ticket; order-lifecycle.md §5).
 func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in ThreadInput) (*model.ThreadMessage, error) {
@@ -871,6 +876,9 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 	replyTo := strings.ToLower(strings.TrimSpace(in.ReplyToID))
 	if replyTo != "" && !validID(replyTo) {
 		return nil, invalid("reply_to_id must be a message id")
+	}
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "thread_messages", Max: threadMessagesPerMin, Window: time.Minute}); err != nil {
+		return nil, err
 	}
 	var out *model.ThreadMessage
 	var keys []string        // each photo's object key, in order
