@@ -122,7 +122,7 @@ func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, sig
 		return nil, newErr(http.StatusUnprocessableEntity, "iap_transaction_unbound", "That purchase is not tied to a campaign payment")
 	}
 	var charge *repository.AdChargeRow
-	err = s.as(ctx, p, func(tx pgx.Tx) error {
+	check := func(tx pgx.Tx, bind bool) error {
 		ch, err := repository.AdChargeByID(ctx, tx, chargeID.String())
 		if err != nil {
 			return err
@@ -142,7 +142,7 @@ func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, sig
 		}
 		switch ch.State {
 		case "pending":
-			if ch.AppleTransactionID == nil {
+			if ch.AppleTransactionID == nil && bind {
 				if err := repository.BindAppleTransaction(ctx, tx, ch.ID, t.TransactionID, t.OriginalTransactionID, t.ProductID, t.Environment); err != nil {
 					if errors.Is(err, repository.ErrConflict) {
 						return conflict("iap_transaction_replayed", "That purchase was already used")
@@ -159,9 +159,22 @@ func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, sig
 		}
 		charge = ch
 		return nil
-	})
-	if err != nil {
+	}
+	if err := s.as(ctx, p, func(tx pgx.Tx) error { return check(tx, false) }); err != nil {
 		return nil, err
+	}
+	if charge.AppleTransactionID == nil {
+		// First sight of this purchase: Apple's own answer decides, never the client's copy.
+		if err := s.appleStillStands(ctx, t); err != nil {
+			return nil, err
+		}
+		if err := s.as(ctx, p, func(tx pgx.Tx) error { return check(tx, true) }); err != nil {
+			return nil, err
+		}
+		// A refund notice that landed between the two reads is found here.
+		if err := s.appleStillStands(ctx, t); err != nil {
+			return nil, err
+		}
 	}
 	if charge.State == "pending" {
 		if err := s.enqueueApplePaid(ctx, charge, t); err != nil {
@@ -173,6 +186,66 @@ func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, sig
 		status = "settled"
 	}
 	return &IAPTransaction{Status: status, CampaignID: charge.CampaignID, Reference: charge.Reference}, nil
+}
+
+// appleRefunded reports whether a REFUND or REVOKE notification names the
+// transaction, even one that arrived before any charge held it.
+func (s *Services) appleRefunded(ctx context.Context, id string) (bool, error) {
+	var n int
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM apple_iap_notification WHERE transaction_id = $1 AND kind IN ('REFUND', 'REVOKE')`, id).Scan(&n)
+	})
+	return n > 0, err
+}
+
+// appleLookup is the App Store Server API client, built from the config.
+func (s *Services) appleLookup() (iap.Lookup, error) {
+	if s.IAPLookup != nil {
+		return s.IAPLookup, nil
+	}
+	v, err := s.appleVerifier()
+	if err != nil {
+		return nil, err
+	}
+	a := s.Config.Ads.AppleIAP
+	api, err := iap.NewServerAPI(a.IssuerID, a.KeyID, a.PrivateKey, v)
+	if err != nil {
+		slog.Error("App Store Server API key is not usable", "step", "ads.iap", "error", err)
+		return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available right now")
+	}
+	s.IAPLookup = api
+	return api, nil
+}
+
+// appleStillStands refuses a transaction that a notification refunded or that
+// Apple now reports revoked, or does not know. Only Apple's answer counts: the
+// copy the client holds is signed at purchase and never shows a later refund.
+func (s *Services) appleStillStands(ctx context.Context, t *iap.Transaction) error {
+	gone := conflict("iap_transaction_revoked", "Apple refunded that purchase")
+	refunded, err := s.appleRefunded(ctx, t.TransactionID)
+	if err != nil {
+		return err
+	}
+	if refunded {
+		return gone
+	}
+	lookup, err := s.appleLookup()
+	if err != nil {
+		return err
+	}
+	now, err := lookup.Transaction(ctx, t.TransactionID, t.Environment)
+	switch {
+	case errors.Is(err, iap.ErrUnknownTransaction):
+		return newErr(http.StatusUnprocessableEntity, "iap_transaction_invalid", "That purchase could not be verified")
+	case err != nil:
+		slog.WarnContext(ctx, "App Store lookup failed", "step", "ads.iap", "error", err)
+		return newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available right now")
+	case now.RevocationDate != 0:
+		return gone
+	case now.TransactionID != t.TransactionID || now.ProductID != t.ProductID || now.AppAccountToken != t.AppAccountToken:
+		return newErr(http.StatusUnprocessableEntity, "iap_transaction_invalid", "That purchase could not be verified")
+	}
+	return nil
 }
 
 // enqueueApplePaid hands a verified purchase to commerce once, as a provider

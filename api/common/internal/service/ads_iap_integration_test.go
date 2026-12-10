@@ -3,6 +3,7 @@ package service_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -29,6 +30,23 @@ type iapEnv struct {
 	*adsEnv
 	apple *iaptest.Issuer
 	seq   int
+	// at is what Apple would answer for each transaction id; lookups counts the calls.
+	at      map[string]iap.Transaction
+	lookups int
+	down    bool
+}
+
+// Transaction is the fake App Store Server API: the transaction as Apple holds it now.
+func (e *iapEnv) Transaction(_ context.Context, id, _ string) (*iap.Transaction, error) {
+	e.lookups++
+	if e.down {
+		return nil, errors.New("Apple is unreachable")
+	}
+	t, ok := e.at[id]
+	if !ok {
+		return nil, iap.ErrUnknownTransaction
+	}
+	return &t, nil
 }
 
 func iapSetup(t *testing.T) *iapEnv {
@@ -38,7 +56,9 @@ func iapSetup(t *testing.T) *iapEnv {
 	a.s.Config.Capabilities.PromotionStores = []string{"app_store"}
 	apple := iaptest.New(time.Now(), true)
 	a.s.IAPVerifier = apple.Verifier(iapBundle, false)
-	return &iapEnv{adsEnv: a, apple: apple}
+	e := &iapEnv{adsEnv: a, apple: apple, at: map[string]iap.Transaction{}}
+	a.s.IAPLookup = e
+	return e
 }
 
 // usdBody is a campaign an iOS build can pay: USD, a budget that is a tier.
@@ -65,6 +85,7 @@ func (e *iapEnv) purchase(token, product string, mutate func(*iap.Transaction)) 
 	if mutate != nil {
 		mutate(&tx)
 	}
+	e.at[tx.TransactionID] = tx
 	return e.apple.Transaction(tx)
 }
 
@@ -438,5 +459,78 @@ func TestIAPEndedCampaignAsksCommerceForNoRefundOfAnAppleCharge(t *testing.T) {
 	}
 	if charges, _ := asks[0]["charges"].([]any); len(charges) != 0 {
 		t.Fatalf("an App Store charge was offered for a refund from here: %v", charges)
+	}
+}
+
+// A refund that Apple reports before any charge holds the purchase is kept, so
+// the same purchase handed in afterwards earns nothing.
+func TestIAPRefundBeforeTheClientSendsItStaysRefunded(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	post := e.post(t, d, "Refunded first")
+	id := e.approved(t, d, usdBody(post, 2500, nil))
+	token := e.must(t, e.payOnIOS(t, d, id), 200).str("checkout", "app_account_token")
+
+	const txn = "2000077777"
+	// The client's copy of the transaction carries no revocation date; Apple's refund notice names it first.
+	signed := e.purchase(token, iapTier2, func(x *iap.Transaction) { x.TransactionID, x.OriginalTransactionID = txn, txn })
+	if r := e.notify(t, "99999999-9999-4999-8999-999999999999", "REFUND", txn, token, iapTier2, iap.Production); r.Status != 200 {
+		t.Fatalf("notification: %d", r.Status)
+	}
+	if r := e.send(t, d, signed); r.Status != 409 || r.errCode() != "iap_transaction_revoked" {
+		t.Fatalf("a refunded purchase was accepted: %d %s", r.Status, r.Raw)
+	}
+	if n := e.count(t, `SELECT count(*) FROM ad_charge WHERE apple_transaction_id IS NOT NULL`); n != 0 {
+		t.Fatalf("a refunded purchase was bound to a charge")
+	}
+	if len(e.outbox(t, kafka.EventPaymentsProviderEvent)) != 0 {
+		t.Fatalf("a refunded purchase reached commerce")
+	}
+}
+
+// Apple's current answer decides: a copy signed before a refund is not enough.
+func TestIAPAppleLookupDecidesBeforeAnythingIsCredited(t *testing.T) {
+	e := iapSetup(t)
+	d := e.designer(t)
+	post := e.post(t, d, "Look it up")
+	id := e.approved(t, d, usdBody(post, 2500, nil))
+	token := e.must(t, e.payOnIOS(t, d, id), 200).str("checkout", "app_account_token")
+	unbound := func() {
+		t.Helper()
+		if n := e.count(t, `SELECT count(*) FROM ad_charge WHERE apple_transaction_id IS NOT NULL`); n != 0 || len(e.outbox(t, kafka.EventPaymentsProviderEvent)) != 0 {
+			t.Fatalf("a purchase Apple did not stand behind was credited")
+		}
+	}
+
+	revoked := e.purchase(token, iapTier2, nil)
+	for id, tx := range e.at { // Apple refunded it after the app's copy was signed
+		tx.RevocationDate = time.Now().UnixMilli()
+		e.at[id] = tx
+	}
+	if r := e.send(t, d, revoked); r.Status != 409 || r.errCode() != "iap_transaction_revoked" {
+		t.Fatalf("revoked at Apple: %d %s", r.Status, r.Raw)
+	}
+	unbound()
+
+	forged := e.purchase(token, iapTier2, nil)
+	e.at = map[string]iap.Transaction{} // Apple has never heard of it
+	if r := e.send(t, d, forged); r.Status != 422 || r.errCode() != "iap_transaction_invalid" {
+		t.Fatalf("unknown to Apple: %d %s", r.Status, r.Raw)
+	}
+	unbound()
+
+	good := e.purchase(token, iapTier2, nil)
+	e.down = true
+	if r := e.send(t, d, good); r.Status != 502 {
+		t.Fatalf("Apple unreachable: %d %s", r.Status, r.Raw)
+	}
+	unbound()
+
+	e.down = false
+	e.must(t, e.send(t, d, good), 200)
+	calls := e.lookups
+	e.must(t, e.send(t, d, good), 200) // the app polls: no second trip to Apple once it is bound
+	if e.lookups != calls {
+		t.Fatalf("a bound purchase went back to Apple")
 	}
 }

@@ -35,3 +35,7 @@ CREATE TABLE apple_iap_notification (
 ALTER TABLE apple_iap_notification ENABLE ROW LEVEL SECURITY;
 ALTER TABLE apple_iap_notification FORCE ROW LEVEL SECURITY;
 CREATE POLICY apple_iap_notification_system ON apple_iap_notification USING (app_bypass()) WITH CHECK (app_bypass());
+
+-- A refund or revocation is kept by transaction id even when no charge holds the
+-- purchase yet, so a client cannot hand in that transaction later.
+CREATE INDEX apple_iap_notification_refunded ON apple_iap_notification (transaction_id) WHERE kind IN ('REFUND', 'REVOKE');

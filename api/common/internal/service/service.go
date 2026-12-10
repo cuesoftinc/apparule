@@ -114,6 +114,9 @@ type Services struct {
 	// IAPVerifier checks Apple's signed transactions; nil builds the production
 	// one from the AppleIAP settings.
 	IAPVerifier *iap.Verifier
+	// IAPLookup reads a transaction's current state from Apple; nil builds it
+	// from the App Store Server API key in the config.
+	IAPLookup iap.Lookup
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
 	Ads AdsDeps
 	// Capabilities says which optional parts this deployment runs; nil means

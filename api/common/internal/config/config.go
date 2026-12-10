@@ -379,6 +379,9 @@ type AppleIAP struct {
 	Enabled      bool
 	BundleID     string
 	AllowSandbox bool
+	// IssuerID, KeyID and PrivateKey are the App Store Server API (In-App
+	// Purchase) key that looks a transaction up at Apple before it is credited.
+	IssuerID, KeyID, PrivateKey string
 }
 
 // Enabled reports whether Stripe is switched on: the secret key (test or live)
@@ -502,6 +505,9 @@ func Load() (*Config, error) {
 				Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ENABLED")), "true"),
 				BundleID:     or(strings.TrimSpace(os.Getenv("APPLE_IAP_BUNDLE_ID")), "io.cuesoft.apparule"),
 				AllowSandbox: strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ALLOW_SANDBOX")), "true"),
+				IssuerID:     strings.TrimSpace(os.Getenv("APPLE_IAP_ISSUER_ID")),
+				KeyID:        strings.TrimSpace(os.Getenv("APPLE_IAP_KEY_ID")),
+				PrivateKey:   os.Getenv("APPLE_IAP_PRIVATE_KEY"),
 			},
 			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
