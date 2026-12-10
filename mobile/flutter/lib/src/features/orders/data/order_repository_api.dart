@@ -173,6 +173,7 @@ class OrderRepositoryApi implements OrderRepository {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   }) async {
     if (sessionId == null) {
       throw const OrderException(
@@ -187,7 +188,7 @@ class OrderRepositoryApi implements OrderRepository {
         options: Options(
           headers: <String, Object?>{
             'Idempotency-Key':
-                'req-${post.id}-${DateTime.now().microsecondsSinceEpoch}',
+                'req-${post.id}-${idempotencyKey ?? DateTime.now().microsecondsSinceEpoch}',
           },
         ),
         data: <String, Object?>{

@@ -35,6 +35,9 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   /// The Try On fabric and colour each request carried, for tests to read.
   final List<({String? fabricId, String? colourId})> requestChoices = [];
 
+  /// The idempotency key each submitted request carried.
+  final List<String?> requestKeys = <String?>[];
+
   static const String _ordersAsset = 'assets/seed/dev/orders.json';
 
   /// Web store parity: the seed's counter starts past its last seeded
@@ -358,10 +361,12 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
     DateTime? targetDate,
     String? fabricId,
     String? colourId,
+    String? idempotencyKey,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
     requestChoices.add((fabricId: fabricId, colourId: colourId));
+    requestKeys.add(idempotencyKey);
     final now = _now();
     final order = Order(
       id: 'req-local-${++_orderSequence}',

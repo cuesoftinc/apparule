@@ -476,6 +476,7 @@ void main() {
       String? sessionId = 'vault-1',
       String? fabricId,
       String? colourId,
+      String? idempotencyKey,
     }) => build().submitRequest(
       post: const OrderPostSummary(id: 'p-1', caption: 'c', thumbUrl: ''),
       designer: const OrderParty(id: 'u-designer', username: 'iyabo.asooke'),
@@ -500,6 +501,7 @@ void main() {
       targetDate: DateTime(2026, 12, 20),
       fabricId: fabricId,
       colourId: colourId,
+      idempotencyKey: idempotencyKey,
     );
 
     test(
@@ -520,6 +522,17 @@ void main() {
         expect((body['delivery'] as Map)['recipient_name'], 'Temitope Adeyemi');
       },
     );
+
+    test('repeats the key of the draft, so a resent request is one', () async {
+      await submit(idempotencyKey: 'draft-key-1');
+      await submit(idempotencyKey: 'draft-key-1');
+
+      final keys = adapter.requests
+          .where((r) => r.options.path == '/api/v1/posts/p-1/requests')
+          .map((r) => r.options.headers['Idempotency-Key'])
+          .toList();
+      expect(keys, ['req-p-1-draft-key-1', 'req-p-1-draft-key-1']);
+    });
 
     test('carries the fabric and colour chosen in Try On', () async {
       await submit(fabricId: 'satin', colourId: 'rose-dust');

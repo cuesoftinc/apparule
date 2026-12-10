@@ -23,6 +23,7 @@ class PersistenceService {
   static const String _captureDraftKey = 'capture_draft';
   static const String _captureDraftFrontKey = 'capture_draft_front';
   static const String _captureDraftSideKey = 'capture_draft_side';
+  static const String _requestDraftKey = 'request_draft';
   static const String _themeModeKey = 'theme_mode';
   static const String _languageKey = 'language';
   static const String _heightUnitKey = 'height_unit';
@@ -46,6 +47,7 @@ class PersistenceService {
   Future<void> clearSessionToken() async {
     await _secureStorage.delete(key: _sessionTokenKey);
     await clearCaptureDraft();
+    await clearRequestDraft();
   }
 
   /// The capture draft's parts: its details as JSON and each photo as
@@ -75,6 +77,17 @@ class PersistenceService {
     await _secureStorage.delete(key: _captureDraftFrontKey);
     await _secureStorage.delete(key: _captureDraftSideKey);
   }
+
+  /// The request stepper's draft as JSON (the notes and the delivery address
+  /// are personal, so it lives in secure storage and goes with the token).
+  Future<String?> readRequestDraft() =>
+      _secureStorage.read(key: _requestDraftKey);
+
+  Future<void> writeRequestDraft(String json) =>
+      _secureStorage.write(key: _requestDraftKey, value: json);
+
+  Future<void> clearRequestDraft() =>
+      _secureStorage.delete(key: _requestDraftKey);
 
   /// Persisted theme preference: `light` / `dark` / `system`; null (never
   /// set) also reads as follow-system.
