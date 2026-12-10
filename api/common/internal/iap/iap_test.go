@@ -1,7 +1,9 @@
 package iap_test
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -140,5 +142,32 @@ func TestNotification(t *testing.T) {
 	}
 	if _, _, err := v.Notification(is.Notification("n-4", "REFUND", "", bundle, iap.Production, signedTx) + "x"); !errors.Is(err, iap.ErrBadJWS) {
 		t.Fatalf("bad signature: %v", err)
+	}
+}
+
+// The StoreKit configuration the iOS project tests against is generated from tiers.json.
+func TestStoreKitFileMatchesTiers(t *testing.T) {
+	raw, err := os.ReadFile("../../../../mobile/flutter/ios/Products.storekit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Products []struct {
+			ProductID    string `json:"productID"`
+			DisplayPrice string `json:"displayPrice"`
+			Type         string `json:"type"`
+		} `json:"products"`
+	}
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Products) != len(iap.Tiers()) || len(f.Products) == 0 {
+		t.Fatalf("%d storekit products, %d tiers: run make iap-storekit", len(f.Products), len(iap.Tiers()))
+	}
+	for _, p := range f.Products {
+		tier, ok := iap.ByProduct(p.ProductID)
+		if !ok || tier.Price != p.DisplayPrice || p.Type != "Consumable" {
+			t.Errorf("%s: %+v does not match tiers.json: run make iap-storekit", p.ProductID, p)
+		}
 	}
 }
