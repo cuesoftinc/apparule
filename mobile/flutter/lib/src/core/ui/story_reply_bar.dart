@@ -17,8 +17,8 @@ class StoryReplyBar extends StatelessWidget {
     required this.onLike,
     required this.onShare,
     this.state = StoryReplyState.defaultState,
-    this.hint = 'Send message',
-    this.sentLabel = 'Sent',
+    this.hint,
+    this.sentLabel,
     this.liked = false,
     this.focusNode,
     super.key,
@@ -32,8 +32,8 @@ class StoryReplyBar extends StatelessWidget {
   /// at it.
   final ValueChanged<BuildContext> onShare;
   final StoryReplyState state;
-  final String hint;
-  final String sentLabel;
+  final String? hint;
+  final String? sentLabel;
   final bool liked;
   final FocusNode? focusNode;
 
@@ -63,7 +63,7 @@ class StoryReplyBar extends StatelessWidget {
               ),
               child: sent
                   ? Text(
-                      sentLabel,
+                      sentLabel ?? context.l10n.storyReplySent,
                       style: type.body.copyWith(color: colors.textOnMediaSoft),
                     )
                   : TextField(
@@ -78,7 +78,7 @@ class StoryReplyBar extends StatelessWidget {
                       decoration: InputDecoration(
                         isCollapsed: true,
                         border: InputBorder.none,
-                        hintText: hint,
+                        hintText: hint ?? context.l10n.storyReplyHint,
                         hintStyle: type.body.copyWith(
                           color: colors.textOnMediaSoft,
                         ),

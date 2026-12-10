@@ -78,6 +78,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   }
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
     final units = int.tryParse(_units.text.trim());
     final lead = int.tryParse(_lead.text.trim());
@@ -264,6 +265,7 @@ class _LookFormState extends ConsumerState<_LookForm> {
   }
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
     final price = double.tryParse(_price.text.trim());
     final units = int.tryParse(_units.text.trim());

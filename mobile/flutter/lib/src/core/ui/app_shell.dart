@@ -14,7 +14,7 @@ class AppShell extends StatelessWidget {
     required this.navigationShell,
     this.tabs = AppTab.values,
     this.youImage,
-    this.youName = 'You',
+    this.youName,
     this.platform,
     super.key,
   });
@@ -26,7 +26,7 @@ class AppShell extends StatelessWidget {
   final List<AppTab> tabs;
 
   final ImageProvider<Object>? youImage;
-  final String youName;
+  final String? youName;
   final AppPlatform? platform;
 
   @override

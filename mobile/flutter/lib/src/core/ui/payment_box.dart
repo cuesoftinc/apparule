@@ -71,6 +71,7 @@ class PaymentBox extends StatelessWidget {
     final fee = (quoteCents * feeRate).round();
     final net = quoteCents - fee;
     final shape = _shapeFor(
+      l10n: context.l10n,
       price: formatMoney(quoteCents, currency: currency),
       fee: formatMoney(fee, currency: currency),
       net: formatMoney(net, currency: currency),
@@ -145,13 +146,13 @@ class PaymentBox extends StatelessWidget {
             // end state directly; a zero-duration AnimatedSize re-dirties
             // itself during layout).
             if (MediaQuery.disableAnimationsOf(context))
-              _explainerOrSpace(colors, radii, typography)
+              _explainerOrSpace(context, colors, radii, typography)
             else
               AnimatedSize(
                 duration: theme.extension<AppMotion>()!.base,
                 curve: theme.extension<AppMotion>()!.standardEasing,
                 alignment: Alignment.topCenter,
-                child: _explainerOrSpace(colors, radii, typography),
+                child: _explainerOrSpace(context, colors, radii, typography),
               ),
           ],
         ),
@@ -162,6 +163,7 @@ class PaymentBox extends StatelessWidget {
   /// The D64 expandable slot: zero-height at rest, the explainer card
   /// when [showEscrowExplainer] is up.
   Widget _explainerOrSpace(
+    BuildContext context,
     AppColors colors,
     AppRadii radii,
     AppTypography typography,
@@ -191,10 +193,7 @@ class PaymentBox extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    'Your money stays with Apparule — not the '
-                    'designer — until you confirm delivery. If '
-                    'anything goes wrong, you can open a dispute '
-                    'and get refunded.',
+                    context.l10n.payBoxExplainer,
                     style: typography.caption.copyWith(
                       color: colors.textSecondary,
                     ),
@@ -208,6 +207,7 @@ class PaymentBox extends StatelessWidget {
   /// Copy and anatomy per state × role — the Figma masters' shapes,
   /// carried verbatim from the web sibling.
   _PaymentShape _shapeFor({
+    required AppLocalizations l10n,
     required String price,
     required String fee,
     required String net,
@@ -217,82 +217,80 @@ class PaymentBox extends StatelessWidget {
       case PaymentBoxState.quoted:
         return customer
             ? _PaymentShape(
-                headline: 'Quote · $price',
-                body: 'Includes 10% platform fee · $fee',
-                cta: _PaymentCta('Pay $price', ButtonKind.primary),
+                headline: l10n.payBoxQuoteHeadline(price),
+                body: l10n.payBoxQuotedFeeBody(fee),
+                cta: _PaymentCta(l10n.payBoxPay(price), ButtonKind.primary),
               )
             : _PaymentShape(
-                headline: 'Quote sent · $price',
-                body: 'You receive $net after the 10% platform fee',
-                cta: const _PaymentCta('Edit quote', ButtonKind.secondary),
+                headline: l10n.payBoxQuoteSentHeadline(price),
+                body: l10n.payBoxQuoteSentBody(net),
+                cta: _PaymentCta(l10n.payBoxEditQuote, ButtonKind.secondary),
               );
       case PaymentBoxState.paying:
         return customer
             ? _PaymentShape(
-                headline: 'Quote · $price',
-                body: 'Confirming payment with your bank…',
-                cta: const _PaymentCta(
-                  'Paying',
+                headline: l10n.payBoxQuoteHeadline(price),
+                body: l10n.payBoxConfirmingBody,
+                cta: _PaymentCta(
+                  l10n.payBoxPaying,
                   ButtonKind.primary,
                   loading: true,
                 ),
               )
-            : const _PaymentShape(
-                headline: 'Payment in progress',
-                body: 'The customer is completing payment',
+            : _PaymentShape(
+                headline: l10n.payBoxInProgressHeadline,
+                body: l10n.payBoxInProgressBody,
               );
       case PaymentBoxState.escrowHeld:
         return _PaymentShape(
           icon: LucideIcons.shieldCheck,
           iconTone: _IconTone.success,
           headline: customer
-              ? 'Your payment is held until you receive your order'
-              : '$net is pending until delivery',
+              ? l10n.payBoxEscrowHeadlineCustomer
+              : l10n.payBoxEscrowHeadlineDesigner(net),
           body: customer
-              ? '$price is with Apparule. It goes to the designer when you '
-                    'confirm delivery, or 14 days after shipping'
-              : 'It releases to you when the customer confirms delivery, or '
-                    '14 days after shipping',
+              ? l10n.payBoxEscrowBodyCustomer(price)
+              : l10n.payBoxEscrowBodyDesigner,
         );
       case PaymentBoxState.released:
         return customer
-            ? const _PaymentShape(
+            ? _PaymentShape(
                 icon: LucideIcons.check,
                 iconTone: _IconTone.success,
-                headline: 'Payment released',
-                body: 'You confirmed delivery — order complete',
+                headline: l10n.payBoxReleasedHeadline,
+                body: l10n.payBoxReleasedBody,
               )
             : _PaymentShape(
                 icon: LucideIcons.check,
                 iconTone: _IconTone.success,
-                headline: '$net released to you',
-                body: 'Payout arrives within 2 business days',
-                cta: const _PaymentCta('View payout', ButtonKind.secondary),
+                headline: l10n.payBoxReleasedDesignerHeadline(net),
+                body: l10n.payBoxReleasedDesignerBody,
+                cta: _PaymentCta(l10n.payBoxViewPayout, ButtonKind.secondary),
               );
       case PaymentBoxState.refunded:
         return customer
             ? _PaymentShape(
                 icon: LucideIcons.clock,
                 iconTone: _IconTone.warn,
-                headline: '$price refunded',
-                body: 'Refund to your original payment method in 5–7 days',
+                headline: l10n.payBoxRefundedHeadline(price),
+                body: l10n.payBoxRefundedBody,
               )
-            : const _PaymentShape(
+            : _PaymentShape(
                 icon: LucideIcons.clock,
                 iconTone: _IconTone.warn,
-                headline: 'Order refunded',
-                body: 'Escrow returned to the customer',
+                headline: l10n.payBoxRefundedDesignerHeadline,
+                body: l10n.payBoxRefundedDesignerBody,
               );
       case PaymentBoxState.disputeFrozen:
         return _PaymentShape(
           icon: LucideIcons.triangleAlert,
           iconTone: _IconTone.error,
-          headline: 'Funds frozen',
+          headline: l10n.payBoxFrozenHeadline,
           body: customer
-              ? 'Your payment stays held while support reviews the dispute'
-              : 'The payment stays frozen while support reviews the dispute',
+              ? l10n.payBoxFrozenBodyCustomer
+              : l10n.payBoxFrozenBodyDesigner,
           cta: _PaymentCta(
-            customer ? 'View dispute' : 'Respond to dispute',
+            customer ? l10n.payBoxViewDispute : l10n.payBoxRespondDispute,
             ButtonKind.secondary,
           ),
         );

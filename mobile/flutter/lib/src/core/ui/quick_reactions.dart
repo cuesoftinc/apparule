@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +38,7 @@ class QuickReactions extends StatelessWidget {
               child: AppTapArea(
                 onPressed: () => onReact(emoji),
                 radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: 'React $emoji',
+                semanticLabel: context.l10n.uiBReactEmoji(emoji),
                 builder: (context, state) => SizedBox(
                   width: 44,
                   height: 44,

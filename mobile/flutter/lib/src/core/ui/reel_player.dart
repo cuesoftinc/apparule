@@ -46,10 +46,10 @@ class ReelPlayer extends StatelessWidget {
     this.paused = false,
     this.progress = 0,
     this.smoothProgress = false,
-    this.moreLabel = 'more',
-    this.followLabel = 'Follow',
-    this.soundOffLabel = 'Sound off',
-    this.soundOnLabel = 'Sound on',
+    this.moreLabel,
+    this.followLabel,
+    this.soundOffLabel,
+    this.soundOnLabel,
     this.onTap,
     this.onDoubleTap,
     this.onHold,
@@ -57,7 +57,7 @@ class ReelPlayer extends StatelessWidget {
     this.onFollow,
     this.onLook,
     this.onTryOn,
-    this.tryOnLabel = 'Try On',
+    this.tryOnLabel,
     this.onLike,
     this.onComment,
     this.onRepost,
@@ -93,10 +93,10 @@ class ReelPlayer extends StatelessWidget {
   /// The progress arrives in steps (a video reports twice a second): glide
   /// between them.
   final bool smoothProgress;
-  final String moreLabel;
-  final String followLabel;
-  final String soundOffLabel;
-  final String soundOnLabel;
+  final String? moreLabel;
+  final String? followLabel;
+  final String? soundOffLabel;
+  final String? soundOnLabel;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
 
@@ -109,7 +109,7 @@ class ReelPlayer extends StatelessWidget {
   /// The Try On pill beside the look tag; null (the post's 3D garment is not
   /// ready) draws none.
   final VoidCallback? onTryOn;
-  final String tryOnLabel;
+  final String? tryOnLabel;
   final VoidCallback? onLike;
   final VoidCallback? onComment;
   final VoidCallback? onRepost;
@@ -135,6 +135,12 @@ class ReelPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final moreLabel = this.moreLabel ?? l10n.homeCaptionMore;
+    final followLabel = this.followLabel ?? l10n.reelsFollow;
+    final soundOffLabel = this.soundOffLabel ?? l10n.reelsSoundOff;
+    final soundOnLabel = this.soundOnLabel ?? l10n.reelsSoundOn;
+    final tryOnLabel = this.tryOnLabel ?? l10n.tryOnPill;
     final colors = context.appColors;
     final type = context.appType;
     final ios = AppPlatform.resolve(context, platform).isIos;
@@ -261,7 +267,7 @@ class ReelPlayer extends StatelessWidget {
                   active: liked,
                   count: likeCount,
                   onPressed: onLike,
-                  semanticLabel: liked ? 'Unlike' : 'Like',
+                  semanticLabel: liked ? l10n.reelsUnlike : l10n.reelsLike,
                 ),
                 MediaAction(
                   kind: MediaActionKind.comment,
@@ -276,7 +282,9 @@ class ReelPlayer extends StatelessWidget {
                   active: reposted,
                   count: repostCount,
                   onPressed: onRepost,
-                  semanticLabel: reposted ? 'Remove repost' : 'Repost',
+                  semanticLabel: reposted
+                      ? l10n.reelsRemoveRepost
+                      : l10n.reelsRepost,
                 ),
                 Builder(
                   builder: (button) => MediaAction(
@@ -293,7 +301,7 @@ class ReelPlayer extends StatelessWidget {
                   active: saved,
                   count: saveCount,
                   onPressed: onSave,
-                  semanticLabel: saved ? 'Remove from saved' : 'Save',
+                  semanticLabel: saved ? l10n.reelsUnsave : l10n.reelsSave,
                 ),
                 if (onMenu != null)
                   MediaAction(
@@ -410,7 +418,7 @@ class ReelPlayer extends StatelessWidget {
             bottom: trackBottom(ios: ios),
             child: Semantics(
               label: context.l10n.reelsPlaybackPosition,
-              value: '${(progress * 100).round()} percent',
+              value: context.l10n.uiBPercentValue((progress * 100).round()),
               excludeSemantics: true,
               child: Container(
                 height: 2,

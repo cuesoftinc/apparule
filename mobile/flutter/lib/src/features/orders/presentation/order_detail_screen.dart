@@ -560,7 +560,9 @@ class _SummaryCard extends StatelessWidget {
                   onPressed: () => PublicProfileRoute(
                     username: counterpartyUsername,
                   ).push<void>(context),
-                  semanticLabel: 'View $counterpartyUsername profile',
+                  semanticLabel: context.l10n.feedViewProfile(
+                    counterpartyUsername,
+                  ),
                   excludeSemantics: true,
                   builder: (context, state) => Text(
                     counterparty,
@@ -831,7 +833,7 @@ class _SnapshotCard extends StatelessWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        humanizeMeasureName(measurement.name),
+                        humanizeMeasureName(measurement.name, context.l10n),
                         style: typography.body.copyWith(
                           color: colors.textSecondary,
                         ),

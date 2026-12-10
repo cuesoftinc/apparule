@@ -22,7 +22,6 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
-import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -264,7 +263,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
 
   String _name(Post post) {
     final caption = post.caption.trim();
-    final text = caption.isEmpty ? 'Boosted post' : caption;
+    final text = caption.isEmpty ? context.l10n.adsBoostedPost : caption;
     return text.length <= 80 ? text : text.substring(0, 80);
   }
 
@@ -288,7 +287,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       child: AppScreen(
         title: context.l10n.copy053,
         onBack: () => Navigator.of(context).pop(),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         actions: youActions(context, actions),
         body: SingleChildScrollView(
           padding: appScrollPadding(
@@ -316,17 +315,17 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     if (_noAccess) {
       final parts = <Widget>[
         Text(
-          AdsText.noAccess,
+          context.l10n.adsNoAccessTitle,
           style: type.title.copyWith(color: colors.textPrimary),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
         Text(
-          AdsText.noAccessBody,
+          context.l10n.adsNoAccessBody,
           style: type.body.copyWith(color: colors.textSecondary),
         ),
       ];
       final become = Button(
-        label: AdsText.becomeDesigner,
+        label: context.l10n.adsBecomeDesigner,
         expand: true,
         onPressed: () {
           final outer = widget.outer;
@@ -358,19 +357,19 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            AdsText.chooseCurrency,
+            context.l10n.adsChooseCurrency,
             style: type.label.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpaceTokens.s8),
           CurrencyPicker(
             selected: '',
-            options: adCurrencyChoices(card),
+            options: adCurrencyChoices(context.l10n, card),
             onChanged: (c) => unawaited(_chooseCurrency(c)),
           ),
           if (_error != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s8),
             Text(
-              'Could not load that currency. Try again.',
+              context.l10n.adsCurrencyLoadFailed,
               style: type.caption.copyWith(color: colors.stateDanger),
             ),
           ],
@@ -380,11 +379,11 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
     if (post == null || card == null || budget == null) {
       if (_error != null) {
         final title = Text(
-          'Could not load this boost',
+          context.l10n.adsBoostLoadFailed,
           style: type.title.copyWith(color: colors.textPrimary),
         );
         final retry = Button(
-          label: AdsText.retry,
+          label: context.l10n.screenRetry,
           expand: true,
           onPressed: () {
             setState(() => _error = null);
@@ -447,8 +446,10 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
                   style: type.label.copyWith(color: colors.textPrimary),
                 ),
                 Text(
-                  '${formatCount(post.likeCount)} likes · '
-                  '${formatCount(post.commentCount)} comments',
+                  context.l10n.adsPostStats(
+                    formatCount(post.likeCount),
+                    formatCount(post.commentCount),
+                  ),
                   style: type.caption.copyWith(color: colors.textSecondary),
                 ),
               ],
@@ -460,7 +461,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       Row(
         children: <Widget>[
           Text(
-            'Total Budget',
+            context.l10n.copy032,
             style: type.label.copyWith(color: colors.textPrimary),
           ),
           const Spacer(),
@@ -490,12 +491,14 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       Row(
         children: <Widget>[
           Text(
-            'Min ${formatMoney(card.minimumMinor, currency: cur)}',
+            context.l10n.adsMinAmount(
+              formatMoney(card.minimumMinor, currency: cur),
+            ),
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
           const Spacer(),
           Text(
-            'Max ${formatMoney(max.round(), currency: cur)}',
+            context.l10n.adsMaxAmount(formatMoney(max.round(), currency: cur)),
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ],
@@ -506,7 +509,7 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         children: <Widget>[
           for (var i = 0; i < _days.length; i++)
             AppChip(
-              label: '${_days[i]} Days',
+              label: context.l10n.adsDaysChoice('${_days[i]}'),
               selected: i == _dayChoice,
               onPressed: _sending
                   ? null
@@ -528,13 +531,13 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       if (_error != null) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s8),
         Text(
-          'Could not boost this post. Try again.',
+          context.l10n.adsBoostFailed,
           style: type.caption.copyWith(color: colors.stateDanger),
         ),
       ],
     ];
     final boost = Button(
-      label: 'Boost for ${formatMoney(total, currency: cur)}',
+      label: context.l10n.adsBoostFor(formatMoney(total, currency: cur)),
       expand: true,
       loading: _sending,
       onPressed: _sending || _estimating ? null : _boost,

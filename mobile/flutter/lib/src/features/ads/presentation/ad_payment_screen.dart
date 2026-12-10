@@ -49,7 +49,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
       if (!paid) {
         setState(() {
           _state = CheckoutState.error;
-          _message = 'We have not received your payment yet. Try again.';
+          _message = context.l10n.adsPaymentNotReceived;
         });
         return;
       }
@@ -59,13 +59,13 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         ..invalidate(adsReceiptsProvider);
       setState(() {
         _state = CheckoutState.paid;
-        _message = 'Receipt sent to your email.';
+        _message = context.l10n.adsReceiptSent;
       });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _state = CheckoutState.error;
-        _message = paymentErrorText(error);
+        _message = paymentErrorText(context.l10n, error);
       });
     }
   }
@@ -80,11 +80,11 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
-        title: AdsText.campaignPayment,
+        title: context.l10n.adsCampaignPayment,
         onBack: () => context.canPop()
             ? context.pop()
             : CampaignReviewRoute(id: widget.id).go(context),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         actions: youActions(
           context,
           c != null && _state == CheckoutState.paid
@@ -102,7 +102,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             ? (state.hasError
                   ? YouLoadFailed(
                       message: context.l10n.copy022,
-                      retryLabel: AdsText.retry,
+                      retryLabel: context.l10n.screenRetry,
                       onRetry: () =>
                           ref.invalidate(adsCampaignProvider(widget.id)),
                     )
@@ -123,7 +123,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                     ),
                     spendLine:
                         '${formatMoney(c.budgetMinor, currency: c.currency)} · '
-                        '${campaignDates(c)}',
+                        '${campaignDates(context.l10n, c)}',
                   ),
                   // An iPad window: the summary beside the payment box, so
                   // the box and its button keep their designed width.
@@ -167,7 +167,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         value: formatMoney(c.budgetMinor, currency: c.currency),
       ),
       AdSummaryRow(
-        label: vatLabel(vat),
+        label: vatLabel(context.l10n, vat),
         value: formatMoney(vat.amountMinor, currency: c.currency),
       ),
       if (vatReasonLine(vat) != null)
@@ -206,9 +206,9 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             amount: amount,
             title: context.l10n.copy038,
             actionLabel: switch (_state) {
-              CheckoutState.paid => 'View Campaign',
-              CheckoutState.error => 'Try Again',
-              _ => 'Pay $amount',
+              CheckoutState.paid => context.l10n.copy039,
+              CheckoutState.error => context.l10n.adsTryAgain,
+              _ => context.l10n.adsPayAmount(amount),
             },
             message: _message,
             onAction: _state == CheckoutState.paying
@@ -227,7 +227,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           0,
         ),
         child: Text(
-          'Card details are entered with our payment provider.',
+          context.l10n.adsCardDetailsNote,
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),

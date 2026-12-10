@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -15,7 +16,7 @@ class ViewerRow extends StatelessWidget {
     required this.onPressed,
     this.reaction,
     this.replied = false,
-    this.repliedLabel = 'Replied',
+    this.repliedLabel,
     super.key,
   });
 
@@ -24,7 +25,7 @@ class ViewerRow extends StatelessWidget {
   final String seenAgo;
   final String? reaction;
   final bool replied;
-  final String repliedLabel;
+  final String? repliedLabel;
   final VoidCallback? onPressed;
 
   @override
@@ -77,7 +78,7 @@ class ViewerRow extends StatelessWidget {
                     borderRadius: BorderRadius.circular(context.appRadii.full),
                   ),
                   child: Text(
-                    repliedLabel,
+                    repliedLabel ?? context.l10n.uiBReplied,
                     style: type.label.copyWith(color: colors.accentPressed),
                   ),
                 ),

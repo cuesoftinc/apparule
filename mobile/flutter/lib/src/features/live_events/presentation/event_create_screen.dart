@@ -477,7 +477,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       setState(() {
         _coverPath = null;
         _coverProgress = null;
-        _coverError = creativeUploadError(error);
+        _coverError = creativeUploadError(error, l10n: context.l10n);
       });
     }
   }

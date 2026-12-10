@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/stat.dart';
@@ -49,8 +50,8 @@ class EarningsSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        Expanded(child: card('Available', balanceCents)),
-        Expanded(child: card('Pending', pendingCents)),
+        Expanded(child: card(context.l10n.uiAEarningsAvailable, balanceCents)),
+        Expanded(child: card(context.l10n.uiAEarningsPending, pendingCents)),
       ],
     );
   }

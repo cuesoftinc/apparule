@@ -230,7 +230,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     if (picked == null || !mounted) return;
     if (isVideoPath(picked.url)) {
       if (!_videoOn) {
-        showAppToast(context, Capability.uploadsVideo.unavailableTitle);
+        showAppToast(
+          context,
+          Capability.uploadsVideo.unavailableTitle(context.l10n),
+        );
         return;
       }
       final length = await clipLength(picked.url);

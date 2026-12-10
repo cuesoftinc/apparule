@@ -216,11 +216,11 @@ class CameraChrome extends StatelessWidget {
   /// around the [CameraWindowLayout.card] instead of over it.
   final CameraWindowLayout? window;
 
-  Widget _close() => MediaAction(
+  Widget _close(BuildContext context) => MediaAction(
     kind: MediaActionKind.close,
     layout: MediaActionLayout.rail,
     onPressed: onClose,
-    semanticLabel: 'Close',
+    semanticLabel: context.l10n.storyCloseLabel,
   );
 
   Widget _elapsed(BuildContext context) {
@@ -329,7 +329,11 @@ class CameraChrome extends StatelessWidget {
     if (layout != null) return _windowChrome(context, layout);
     return Stack(
       children: <Widget>[
-        PositionedDirectional(start: 8, top: topInset + 2, child: _close()),
+        PositionedDirectional(
+          start: 8,
+          top: topInset + 2,
+          child: _close(context),
+        ),
         if (elapsedLabel != null)
           Positioned(
             left: 0,
@@ -398,7 +402,7 @@ class CameraChrome extends StatelessWidget {
           child: Column(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              _close(),
+              _close(context),
               const SizedBox(height: AppSpaceTokens.s8),
               // A tool that does nothing is not drawn.
               for (final tool in tools)

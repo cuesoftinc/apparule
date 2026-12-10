@@ -32,7 +32,7 @@ class EditProfileViewModel extends _$EditProfileViewModel {
       throw ArgumentError.value(
         displayName,
         'displayName',
-        'Display name is required',
+        'Display name is required', // l10n-ok
       );
     }
     final repository = ref.read(profileRepositoryProvider);

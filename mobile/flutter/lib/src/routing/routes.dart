@@ -165,7 +165,7 @@ class AppShellRoute extends StatefulShellRouteData {
           navigationShell: navigationShell,
           tabs: ref.watch(shellTabsProvider),
           youImage: seedMediaImageOrNull(viewer?.avatarUrl),
-          youName: viewer?.displayName ?? 'You',
+          youName: viewer?.displayName,
         );
       },
     );

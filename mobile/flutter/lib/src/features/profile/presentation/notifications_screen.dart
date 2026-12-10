@@ -198,9 +198,9 @@ class _NotificationsBody extends ConsumerWidget {
   if (text.endsWith('.')) text = text.substring(0, text.length - 1);
   if (n.kind == NotificationKind.eventReminder) {
     for (final cue in const <String>[
-      ' starts ',
-      ' is live',
-      ' was cancelled',
+      ' starts ', // l10n-ok
+      ' is live', // l10n-ok
+      ' was cancelled', // l10n-ok
     ]) {
       final at = text.indexOf(cue);
       if (at > 0) {

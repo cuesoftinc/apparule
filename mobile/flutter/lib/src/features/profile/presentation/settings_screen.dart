@@ -320,8 +320,8 @@ class _SettingsBody extends ConsumerWidget {
             icon: AppIcons.megaphone,
             title: context.l10n.copy069,
             detail: ref.capabilityAllows(Capability.buyPromotion)
-                ? 'Campaigns, budgets and receipts'
-                : 'Your campaigns and their results',
+                ? context.l10n.adsSettingsRowBuy
+                : context.l10n.adsSettingsRowStore,
             onPressed: () => const AdsManagerRoute().push<void>(context),
           ),
         AppFlatRow(

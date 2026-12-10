@@ -35,6 +35,7 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -452,7 +453,10 @@ class _SessionRow extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final date = session.createdAt.toLocal();
-    final when = '${date.day} ${_months[date.month - 1]} ${date.year}';
+    final when = DateFormat(
+      'd MMM y',
+      Localizations.localeOf(context).toString(),
+    ).format(date);
     final source = session.fromClient
         ? l10n.clientSourceShared
         : session.isManual
@@ -461,7 +465,8 @@ class _SessionRow extends StatelessWidget {
     final body = <String>[
       l10n.clientMeasuresCount(session.measurements.length),
       if (session.inputHeightCm case final h?) formatCm(h),
-      if (session.inputWeightKg case final w?) '${w.toStringAsFixed(1)} kg',
+      if (session.inputWeightKg case final w?)
+        '${w.toStringAsFixed(1)} ${l10n.weightUnitKg}',
       if (session.status == SessionStatus.pendingSave) l10n.clientNotSaved,
     ].join(' · ');
     return Container(
@@ -504,21 +509,6 @@ class _SessionRow extends StatelessWidget {
       ),
     );
   }
-
-  static const List<String> _months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 }
 
 class _SharingCard extends StatelessWidget {

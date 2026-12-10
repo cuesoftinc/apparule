@@ -14,14 +14,19 @@ import 'package:model_viewer_plus/model_viewer_plus.dart';
 /// The three preset camera angles; [theta] is the orbit azimuth in degrees
 /// (0 looks at the front of a glTF body, which faces +Z).
 enum BodyViewAngle {
-  front('Front', 0),
-  side('Side', 90),
-  back('Back', 180);
+  front(0),
+  side(90),
+  back(180);
 
-  const BodyViewAngle(this.label, this.theta);
+  const BodyViewAngle(this.theta);
 
-  final String label;
   final int theta;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    front => l10n.yourBodyAngleFront,
+    side => l10n.yourBodyAngleSide,
+    back => l10n.yourBodyAngleBack,
+  };
 }
 
 /// Poly Haven "Studio Small 09" (CC0), 1k; the HDRI the web viewer and the
@@ -129,7 +134,7 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     final spec = widget.spec;
     return ModelViewer(
       src: spec.modelSource,
-      alt: 'A 3D model of the body',
+      alt: context.l10n.measureBodyModelAlt,
       environmentImage: spec.environmentImage,
       disablePan: true,
       cameraOrbit: _orbitFor(spec.angle),
@@ -202,7 +207,7 @@ class BodyViewer3D extends StatefulWidget {
     this.initialAngle = BodyViewAngle.front,
     this.surfaceBuilder = modelViewerSurface,
     this.height = 440,
-    this.previewLabel = '3D Preview',
+    this.previewLabel,
     this.flat = false,
     super.key,
   });
@@ -225,7 +230,7 @@ class BodyViewer3D extends StatefulWidget {
   final double height;
 
   /// The corner tag, exactly as Figma draws it.
-  final String previewLabel;
+  final String? previewLabel;
 
   @override
   State<BodyViewer3D> createState() => _BodyViewer3DState();
@@ -269,7 +274,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
       return AppBanner(
         message: context.l10n.yourBodyViewerFailed,
         tone: BannerTone.warn,
-        actionLabel: 'Retry',
+        actionLabel: context.l10n.yourBodyViewerRetry,
         onAction: _retry,
       );
     }
@@ -315,7 +320,8 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                   top: AppSpaceTokens.s12,
                   end: AppSpaceTokens.s14,
                   child: AppBadge(
-                    label: widget.previewLabel,
+                    label:
+                        widget.previewLabel ?? context.l10n.yourBodyPreviewTag,
                     kind: AppBadgeKind.preview3d,
                   ),
                 ),
@@ -329,34 +335,35 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
               AppSpaceTokens.s12,
               AppSpaceTokens.s12,
             ),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpaceTokens.s8,
-              runSpacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                AppSegmentedControl<BodyViewAngle>(
-                  segments: <(BodyViewAngle, String)>[
-                    for (final angle in BodyViewAngle.values)
-                      (angle, angle.label),
-                  ],
-                  selected: _angle,
-                  onChanged: _setAngle,
-                ),
-                AppChip(
-                  label: context.l10n.yourBodyResetView,
-                  onPressed: _resetView,
-                ),
-                if (rings != null)
-                  AppChip(
-                    label: context.l10n.copy005,
-                    selected: _rings,
-                    onPressed: () => setState(() {
-                      _rings = !_rings;
-                      _loaded = false;
-                    }),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  AppSegmentedControl<BodyViewAngle>(
+                    segments: <(BodyViewAngle, String)>[
+                      for (final angle in BodyViewAngle.values)
+                        (angle, angle.label(context.l10n)),
+                    ],
+                    selected: _angle,
+                    onChanged: _setAngle,
                   ),
-              ],
+                  AppChip(
+                    label: context.l10n.yourBodyResetView,
+                    onPressed: _resetView,
+                  ),
+                  if (rings != null)
+                    AppChip(
+                      label: context.l10n.copy005,
+                      selected: _rings,
+                      onPressed: () => setState(() {
+                        _rings = !_rings;
+                        _loaded = false;
+                      }),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

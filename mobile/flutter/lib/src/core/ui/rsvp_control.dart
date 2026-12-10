@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -13,15 +14,15 @@ class RsvpControl extends StatelessWidget {
   const RsvpControl({
     required this.value,
     required this.onChanged,
-    this.interestedLabel = 'Interested',
-    this.goingLabel = 'Going',
+    this.interestedLabel,
+    this.goingLabel,
     super.key,
   });
 
   final Rsvp value;
   final ValueChanged<Rsvp> onChanged;
-  final String interestedLabel;
-  final String goingLabel;
+  final String? interestedLabel;
+  final String? goingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -87,8 +88,11 @@ class RsvpControl extends StatelessWidget {
       spacing: AppSpaceTokens.s4,
       runSpacing: AppSpaceTokens.s4,
       children: <Widget>[
-        pill(Rsvp.interested, interestedLabel),
-        pill(Rsvp.going, goingLabel),
+        pill(
+          Rsvp.interested,
+          interestedLabel ?? context.l10n.uiARsvpInterested,
+        ),
+        pill(Rsvp.going, goingLabel ?? context.l10n.uiARsvpGoing),
       ],
     );
   }

@@ -47,7 +47,7 @@ class Body3D extends ConsumerWidget {
           error: (_, _) => AppBanner(
             message: context.l10n.yourBodyErrorLine,
             tone: BannerTone.warn,
-            actionLabel: 'Retry',
+            actionLabel: context.l10n.yourBodyViewerRetry,
             onAction: () => ref.invalidate(body3dProvider),
           ),
           data: (model) => model == null
@@ -140,13 +140,16 @@ class _Body3DSkeleton extends StatelessWidget {
               AppSpaceTokens.s12,
               AppSpaceTokens.s12,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Skeleton.block(width: 220, height: 36, radius: radii.pill),
-                const SizedBox(width: AppSpaceTokens.s8),
-                Skeleton.block(width: 96, height: 36, radius: radii.pill),
-              ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 220, height: 36, radius: radii.pill),
+                  Skeleton.block(width: 96, height: 36, radius: radii.pill),
+                ],
+              ),
             ),
           ),
         ],

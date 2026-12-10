@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
@@ -38,8 +39,6 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
-import 'package:apparule/src/features/capabilities/data/capabilities.dart';
-import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -75,19 +74,14 @@ String _fieldAmount(int minor, String currency) => formatMoney(
   currency: currency,
 ).replaceFirst(currencySymbol(currency), '').trim();
 
+/// The interest tags the audience can name; the tag is the stored value.
 const List<String> _interests = <String>[
-  'Ankara',
-  'Aso Oke',
-  'Bridal',
-  'Menswear',
-  'Lace',
-  'Streetwear',
-];
-
-const List<(String, String)> _ctas = <(String, String)>[
-  ('view_look', 'Shop the Look'),
-  ('request_look', 'Request This Look'),
-  ('view_profile', 'View Profile'),
+  'Ankara', // l10n-ok
+  'Aso Oke', // l10n-ok
+  'Bridal', // l10n-ok
+  'Menswear', // l10n-ok
+  'Lace', // l10n-ok
+  'Streetwear', // l10n-ok
 ];
 
 /// New Campaign: four steps in one screen. Creative (a post of yours, or a
@@ -110,8 +104,6 @@ class AdsCreateScreen extends ConsumerStatefulWidget {
 class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   bool _pickingCountry = false;
   static const int _steps = 4;
-  static const String _stepLabels =
-      'Creative|Audience|Budget and Dates|Review and Pay';
 
   int _step = 0;
   bool _story = false;
@@ -255,12 +247,17 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     }
   }
 
-  String get _stepTitle => _stepLabels.split('|')[_step];
+  String _stepTitle(AppLocalizations l10n) => <String>[
+    l10n.adsStepCreative,
+    l10n.adsStepAudience,
+    l10n.adsStepBudget,
+    l10n.adsStepReview,
+  ][_step];
 
   /// The audience country's name, its code until the names arrive, or
   /// Everywhere when the ad names no country.
   String _countryName(String? code) {
-    if (code == null) return 'Everywhere';
+    if (code == null) return context.l10n.adsEverywhere;
     return countryByCode(ref.watch(countriesProvider).value, code)?.name ??
         code;
   }
@@ -372,13 +369,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         _mediaPath = null;
         _uploadProgress = null;
         _safetyStarting = false;
-        _error = creativeUploadError(error);
+        _error = creativeUploadError(error, l10n: context.l10n);
       });
     }
   }
 
   Future<void> _pickCurrency(BuildContext anchor) async {
-    final options = adCurrencyChoices(_card);
+    final options = adCurrencyChoices(context.l10n, _card);
     if (options.isEmpty) {
       // No rate card yet: ask for it again rather than offer a guess.
       return _loadCard(_currency.isEmpty ? null : _currency);
@@ -410,10 +407,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final picked = await showAppDateSheet(
       context,
       anchor: anchor,
-      title: start ? 'Start Date' : 'End Date',
-      confirmLabel: 'Done',
-      previousMonthLabel: 'Previous month',
-      nextMonthLabel: 'Next month',
+      title: start ? context.l10n.copy033 : context.l10n.copy034,
+      confirmLabel: context.l10n.adsDone,
+      previousMonthLabel: context.l10n.bookingPreviousMonth,
+      nextMonthLabel: context.l10n.bookingNextMonth,
       initial: start ? _start : _end,
       first: start ? now : _start.add(const Duration(days: 1)),
       last: start
@@ -452,7 +449,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       child: Builder(
         builder: (sheet) => AppTimeSheet(
           initial: TimeOfDay(hour: _start.hour, minute: _start.minute),
-          confirmLabel: 'Done',
+          confirmLabel: context.l10n.adsDone,
           onConfirm: (t) => Navigator.of(sheet).pop(t),
         ),
       ),
@@ -484,10 +481,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         builder: (sheet) => Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            for (final (key, label) in _ctas)
+            for (final key in adCtaKeys)
               MenuItem(
                 icon: AppIcons.check,
-                label: label,
+                label: adsCtaName(context.l10n, key),
                 onPressed: () => Navigator.of(sheet).pop(key),
               ),
           ],
@@ -513,7 +510,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     if (countries == null || countries.isEmpty) {
       // A failed read is asked again now, not on the backoff.
       ref.invalidate(countriesProvider);
-      showAppToast(context, AdsText.countriesFailed, kind: ToastKind.error);
+      showAppToast(
+        context,
+        context.l10n.adsCountriesFailed,
+        kind: ToastKind.error,
+      );
       return;
     }
     final picked = await Sheet.show<String>(
@@ -584,14 +585,14 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       }
     } on Object catch (error) {
       if (!mounted) return;
+      final l10n = context.l10n;
       setState(() {
         _sending = false;
         _error = switch (apiErrorCode(error)) {
-          'budget_too_low' => 'The budget is below the minimum.',
-          'audience_invalid' =>
-            'Check your dates: an ad starts at least an hour from now.',
-          'rate_limited' => 'You can create 10 campaigns a day.',
-          _ => 'We could not send this ad. Try again.',
+          'budget_too_low' => l10n.adsErrBudgetLow,
+          'audience_invalid' => l10n.adsErrDates,
+          'rate_limited' => l10n.adsErrRateLimited,
+          _ => l10n.adsErrSendFailed,
         };
       });
     }
@@ -618,9 +619,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final posts = ref.watch(adsOwnPostsProvider);
     final noPosts =
         !_story && _step == 0 && posts.hasValue && posts.value!.isEmpty;
-    final title = widget.editId == null ? AdsText.newCampaign : 'Edit Ad';
+    final title = widget.editId == null
+        ? context.l10n.adsNewCampaign
+        : context.l10n.copy050;
     final next = Button(
-      label: _step == _steps - 1 ? 'Submit for Review' : 'Continue',
+      label: _step == _steps - 1
+          ? context.l10n.adsSubmitForReview
+          : context.l10n.adsContinue,
       expand: true,
       loading: _sending,
       onPressed: _canContinue && !_sending ? _next : null,
@@ -628,7 +633,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final indicator = AppStepIndicator(
       step: _step + 1,
       steps: _steps,
-      label: 'Step ${_step + 1} of $_steps · $_stepTitle',
+      label: context.l10n.adsStepIndicator(
+        '${_step + 1}',
+        '$_steps',
+        _stepTitle(context.l10n),
+      ),
     );
     if (!context.windowClass.isCompact &&
         !denied &&
@@ -641,7 +650,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       return AdaptiveFormPage(
         ground: context.appColors.bgGround,
         media: _creativeMedia(context),
-        header: AppHeader(title: title, onBack: _back, backLabel: AdsText.back),
+        header: AppHeader(
+          title: title,
+          onBack: _back,
+          backLabel: context.l10n.screenBackLabel,
+        ),
         lead: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AdaptiveFormPage.partInset,
@@ -665,7 +678,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     return AppScreen(
       title: title,
       onBack: _back,
-      backLabel: AdsText.back,
+      backLabel: context.l10n.screenBackLabel,
       actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
       body: denied
           ? (minor
@@ -678,7 +691,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           : _editFailed
           ? AppLoadFailed(
               message: context.l10n.copy022,
-              retryLabel: AdsText.retry,
+              retryLabel: context.l10n.screenRetry,
               onRetry: () => context.pop(),
             )
           : _loadingEdit
@@ -803,8 +816,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     return <Widget>[
       _title(
         context,
-        'Choose What to Promote',
-        'People see it labelled Sponsored.',
+        context.l10n.adsChoosePromote,
+        context.l10n.adsSponsoredLabelled,
       ),
       Row(
         spacing: AppSpaceTokens.s8,
@@ -829,7 +842,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           AsyncData(:final value) => _postGrid(context, value),
           AsyncError() => YouLoadFailed(
             message: context.l10n.copy029,
-            retryLabel: AdsText.retry,
+            retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),
           ),
           _ => const AppBone(height: 160),
@@ -839,7 +852,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         label: context.l10n.modelHeadline,
         controller: _headline,
         maxLength: 40,
-        hintText: 'Ankara wrap dress, made to measure',
+        hintText: context.l10n.adsHeadlineHint,
       ),
       Padding(
         padding: const EdgeInsets.only(
@@ -847,13 +860,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           bottom: AppSpaceTokens.s8,
         ),
         child: Text(
-          '${headline.length} of 40 characters',
+          context.l10n.adsHeadlineCount('${headline.length}'),
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),
       AppSelectField(
         label: context.l10n.copy027,
-        value: _ctas.firstWhere((c) => c.$1 == _cta).$2,
+        value: adsCtaName(context.l10n, _cta),
         onPressed: _pickCta,
       ),
       if (_error != null)
@@ -901,10 +914,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       children: <Widget>[
         UploadSlot(
           label: progress == null
-              ? 'Add Photo'
+              ? l10n.adsAddPhoto
               : _safetyStarting
-              ? 'Starting Safety Check'
-              : 'Uploading',
+              ? l10n.adsStartingSafetyCheck
+              : l10n.adsUploading,
           image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
           onPressed: progress == null ? _pickPhoto : null,
           onRemove: _mediaId == null
@@ -940,8 +953,8 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     return <Widget>[
       _title(
         context,
-        'Who Should See It',
-        'Choose the people most likely to love your work.',
+        context.l10n.adsWhoShouldSee,
+        context.l10n.adsWhoSubtitle,
       ),
       AudienceSelector(
         selected: _audience.kind,
@@ -949,16 +962,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           setState(() => _audience = _audience.copyWith(kind: k));
           _scheduleAudienceSize();
         },
-        labels: const <AdAudience, String>{
-          AdAudience.everyone: 'Everyone',
-          AdAudience.followers: 'Followers',
-          AdAudience.interests: 'Interests',
+        labels: <AdAudience, String>{
+          AdAudience.everyone: context.l10n.storyAudienceEveryone,
+          AdAudience.followers: context.l10n.storyAudienceFollowers,
+          AdAudience.interests: context.l10n.adsAudienceInterests,
         },
-        descriptions: const <AdAudience, String>{
-          AdAudience.everyone: 'Anyone who uses Apparule in your area.',
-          AdAudience.followers: 'People who already follow you.',
-          AdAudience.interests:
-              'People who like what you make, like Ankara or Aso Oke.',
+        descriptions: <AdAudience, String>{
+          AdAudience.everyone: context.l10n.adsAudienceEveryoneDesc,
+          AdAudience.followers: context.l10n.adsAudienceFollowersDesc,
+          AdAudience.interests: context.l10n.adsAudienceInterestsDesc,
         },
       ),
       if (_audience.kind == AdAudience.interests) ...<Widget>[
@@ -969,7 +981,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           children: <Widget>[
             for (final tag in _interests)
               AppChip(
-                label: tag,
+                label: adsInterestLabel(context.l10n, tag),
                 selected: _audience.styleTags.contains(tag),
                 onPressed: () => setState(() {
                   final tags = <String>[..._audience.styleTags];
@@ -996,10 +1008,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s16),
-          const Expanded(
+          Expanded(
             child: AppSelectField(
-              label: 'Age Range',
-              value: '18 and over',
+              label: context.l10n.adsAgeRange,
+              value: context.l10n.adsAgeOver18,
               onPressed: null,
             ),
           ),
@@ -1008,18 +1020,16 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       const SizedBox(height: AppSpaceTokens.s16),
       _audienceSizeRow(context),
       const SizedBox(height: AppSpaceTokens.s12),
-      const AppBannerRow(
+      AppBannerRow(
         icon: AppIcons.bell,
-        title: 'Your audience is a rule, never a list',
-        message:
-            'We never see who is in it. Narrow it to reach the people '
-            'most likely to order.',
+        title: context.l10n.adsAudienceRuleTitle,
+        message: context.l10n.adsAudienceRuleBody,
       ),
       if (_audience.kind == AdAudience.interests && _audience.styleTags.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
           child: Text(
-            'Pick at least one interest.',
+            context.l10n.adsPickInterest,
             style: type.caption.copyWith(color: colors.stateDanger),
           ),
         ),
@@ -1033,10 +1043,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final size = _audienceSize;
     if (size == null && !_sizeFailed) return const AppBone(height: 20);
     final text = _sizeFailed || size == null
-        ? 'The audience size is not available right now.'
+        ? context.l10n.adsAudienceSizeUnavailable
         : size.isUnder
-        ? 'Under 1,000 people can see this'
-        : 'About ${formatCount(size.about!)} people can see this';
+        ? context.l10n.adsAudienceUnder
+        : context.l10n.adsAudienceAbout(formatCount(size.about!));
     return Row(
       children: <Widget>[
         Icon(AppIcons.users, size: 18, color: colors.textSecondary),
@@ -1058,15 +1068,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     final minimumText = card == null || _currency.isEmpty
         ? null
         : formatMoney(card.minimumMinor, currency: _currency);
-    final name = adCurrencyName(_currency);
+    final name = adCurrencyName(context.l10n, _currency);
     final symbol = currencySymbol(_currency);
     return <Widget>[
-      _title(context, 'Set Budget and Dates'),
+      _title(context, context.l10n.adsSetBudgetDates),
       Builder(
         builder: (field) => AppSelectField(
           label: context.l10n.copy025,
           value: _currency.isEmpty ? null : '$name ($symbol)',
-          hintText: AdsText.chooseCurrency,
+          hintText: context.l10n.adsChooseCurrency,
           onPressed: () => _pickCurrency(field),
         ),
       ),
@@ -1076,8 +1086,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         controller: _budget,
         currency: _currency,
         leading: true,
-        helperText: minimumText == null ? null : 'Minimum $minimumText',
-        errorText: below ? 'The minimum is $minimumText' : null,
+        helperText: minimumText == null
+            ? null
+            : context.l10n.adsMinimumHelper(minimumText),
+        errorText: below
+            ? context.l10n.adsMinimumError(minimumText ?? '')
+            : null,
         onChanged: (v) {
           setState(() => _budgetMinor = v);
           _scheduleEstimate();
@@ -1127,22 +1141,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     ];
   }
 
-  String _dateText(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
-
-  static const List<String> _months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
+  String _dateText(DateTime d) => adsDayMonthYear(context.l10n, d);
 
   List<Widget> _reviewStep(BuildContext context) {
     final minor = _budgetMinor ?? 0;
@@ -1155,14 +1154,16 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       TimeOfDay(hour: _start.hour, minute: _start.minute),
     );
     final tags = _audience.kind == AdAudience.interests
-        ? _audience.styleTags.join(', ')
+        ? _audience.styleTags
+              .map((tag) => adsInterestLabel(context.l10n, tag))
+              .join(', ')
         : '';
     final countryName = _countryName(_audience.country);
     final audience =
         '${switch (_audience.kind) {
-          AdAudience.everyone => 'Everyone',
-          AdAudience.followers => 'Followers',
-          AdAudience.interests => 'Interests',
+          AdAudience.everyone => context.l10n.storyAudienceEveryone,
+          AdAudience.followers => context.l10n.storyAudienceFollowers,
+          AdAudience.interests => context.l10n.adsAudienceInterests,
         }}'
         '${tags.isEmpty ? '' : ' · $tags'} · $countryName';
     return <Widget>[
@@ -1192,7 +1193,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   style: type.label.copyWith(color: colors.textPrimary),
                 ),
                 Text(
-                  '${_story ? 'Story' : 'Feed Post'} · Sponsored',
+                  _story
+                      ? context.l10n.adsReviewKindStory
+                      : context.l10n.adsReviewKindFeed,
                   style: type.caption.copyWith(color: colors.textSecondary),
                 ),
               ],
@@ -1204,14 +1207,18 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       AdSummaryRow(label: context.l10n.copy035, value: audience),
       AdSummaryRow(
         label: context.l10n.copy013,
-        value: '${_start.day} to ${_dateText(_end)}, $startTime',
+        value: context.l10n.adsReviewDates(
+          '${_start.day}',
+          _dateText(_end),
+          startTime,
+        ),
       ),
       AdSummaryRow(
         label: context.l10n.requestBudgetLabel,
         value: formatMoney(minor, currency: _currency),
       ),
       AdSummaryRow(
-        label: vatLabel(vat),
+        label: vatLabel(context.l10n, vat),
         value: formatMoney(vat.amountMinor, currency: _currency),
       ),
       AdSummaryRow(
@@ -1233,12 +1240,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
           ),
         ),
       const SizedBox(height: AppSpaceTokens.s16),
-      const AppBannerRow(
+      AppBannerRow(
         icon: AppIcons.bell,
-        title: 'Ad review takes up to a day',
-        message:
-            'We check every ad before it runs. You pay once it is '
-            'approved.',
+        title: context.l10n.adsReviewTakesDay,
+        message: context.l10n.adsReviewTakesDayBody,
       ),
       if (_error != null)
         Padding(
@@ -1254,25 +1259,25 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
 /// limit gives the API's sentence, which names when to try again; a safety
 /// check that did not answer, a lost connection or any other failure says
 /// what happened.
-String creativeUploadError(Object error) {
+String creativeUploadError(Object error, {AppLocalizations? l10n}) {
+  final text = l10n ?? AppLocalizationsEn();
   if (error is RateLimitedError) return error.message;
   final code = apiErrorCode(error);
   if (error is ApiFailure) {
     if (code != null && code.startsWith('refused')) {
       return code != 'refused' && error.message.isNotEmpty
           ? error.message
-          : 'That photo could not be used. Pick another.';
+          : text.adsUploadUnusable;
     }
     if (code == 'capability_unavailable') {
-      return '${Capability.uploadsImages.unavailableTitle}.';
+      return '${text.capabilityOffUploadsImagesTitle}.';
     }
     if (error.status == 503) {
-      return 'The safety check isn’t answering, so nothing was stored. '
-          'Try again in a few minutes.';
+      return text.adsUploadSafetyDown;
     }
   }
   if (error is DioException && error.response == null) {
-    return 'The photo didn’t upload. Check your connection and try again.';
+    return text.adsUploadOffline;
   }
-  return 'The photo didn’t upload. Try again.';
+  return text.adsUploadFailed;
 }

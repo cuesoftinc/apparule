@@ -773,8 +773,6 @@ class _RunwayTile extends StatelessWidget {
       onPressed: () => unawaited(
         (card.isEvent
                 ? EventRoute(id: card.id)
-                : card.kind == RunwayKind.replay
-                ? PostDetailRoute(id: card.id)
                 : LiveViewerRoute(id: card.id))
             .push<void>(context),
       ),

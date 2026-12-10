@@ -134,7 +134,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
         advertiser: ad.advertiser,
         advertiserImage: seedMediaImageOrNull(ad.advertiserAvatar),
         headline: ad.headline,
-        ctaLabel: adCtaLabel(ad.cta),
+        ctaLabel: adCtaLabel(ad.cta, context.l10n),
         onCta: _cta,
         onClose: widget.onClose,
         segments: 1,
@@ -166,7 +166,7 @@ class _Problem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Could not load this ad',
+              context.l10n.adsStoryLoadFailed,
               style: type.title.copyWith(color: colors.textOnMedia),
             ),
             const SizedBox(height: AppSpaceTokens.s16),

@@ -89,6 +89,7 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
   }
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = context.l10n;
     if (_name.text.trim().isEmpty) {
       setState(() => _error = l10n.buyerStoreNameRequired);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -109,18 +110,18 @@ class CaptureOverlay extends StatelessWidget {
               ),
               child: AppBadge(
                 label: pose == CapturePose.side
-                    ? 'Turn your right side to the camera'
-                    : 'Fit Your Whole Body in the Outline',
+                    ? context.l10n.measureHintNotSideProfile
+                    : context.l10n.measureOverlayFitBody,
               ),
             ),
           ),
         if (ready)
-          const Align(
+          Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
               child: AppBadge(
-                label: 'Ready to Capture',
+                label: context.l10n.measureOverlayReady,
                 kind: AppBadgeKind.fitsYou,
               ),
             ),

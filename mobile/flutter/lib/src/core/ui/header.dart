@@ -113,34 +113,36 @@ class AppHeader extends StatelessWidget {
         color: colors.bgSurface,
         border: Border(bottom: BorderSide(color: colors.lineHairline)),
       ),
-      child: SizedBox(
-        height: 56,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppSpaceTokens.s4,
-            end: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s4,
-            children: <Widget>[
-              if (onBack != null)
-                AppIconButton(
-                  icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                  plain: true,
-                  size: AppIconButtonSize.l,
-                  onPressed: onBack,
-                  semanticLabel: backLabel!,
-                )
-              else
-                const SizedBox(width: AppSpaceTokens.s8),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
+            child: Row(
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                if (onBack != null)
+                  AppIconButton(
+                    icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                    plain: true,
+                    size: AppIconButtonSize.l,
+                    onPressed: onBack,
+                    semanticLabel: backLabel!,
+                  )
+                else
+                  const SizedBox(width: AppSpaceTokens.s8),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: center,
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
+                ?trailing,
+              ],
+            ),
           ),
         ),
       ),
@@ -187,31 +189,33 @@ class AppHeader extends StatelessWidget {
     // between back, identity and menu; the identity sits left on both
     // platforms.
     if (chat) {
-      return SizedBox(
-        height: 56,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: AppSpaceTokens.s4,
-            end: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s4,
-            children: <Widget>[
-              SizedBox(width: 44, child: lead),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: mid,
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpaceTokens.s4,
+              end: AppSpaceTokens.s8,
+            ),
+            child: Row(
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                SizedBox(width: 44, child: lead),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mid,
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: 44,
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: trailing,
+                SizedBox(
+                  width: 44,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: trailing,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );

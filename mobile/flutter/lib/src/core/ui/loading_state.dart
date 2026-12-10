@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,7 +28,7 @@ class LoadingState extends StatelessWidget {
         : colors.accentDefault;
     return Semantics(
       liveRegion: true,
-      label: label ?? 'Loading',
+      label: label ?? context.l10n.uiALoading,
       excludeSemantics: true,
       child: Center(
         child: Column(

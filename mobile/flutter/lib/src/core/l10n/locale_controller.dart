@@ -9,11 +9,11 @@ const List<String> appLanguageCodes = <String>['en', 'fr', 'pt', 'sw', 'ar'];
 
 /// Each language written in itself, as every language picker shows it.
 const Map<String, String> languageEndonyms = <String, String>{
-  'en': 'English',
-  'fr': 'Français',
-  'pt': 'Português',
-  'sw': 'Kiswahili',
-  'ar': 'العربية',
+  'en': 'English', // l10n-ok
+  'fr': 'Français', // l10n-ok
+  'pt': 'Português', // l10n-ok
+  'sw': 'Kiswahili', // l10n-ok
+  'ar': 'العربية', // l10n-ok
 };
 
 /// Whether [code] reads right to left.

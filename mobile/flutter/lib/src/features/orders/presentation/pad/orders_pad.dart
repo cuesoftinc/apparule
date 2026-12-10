@@ -437,7 +437,7 @@ class PadOrderCard extends StatelessWidget {
                         ),
                       ),
                       AppBadge(
-                        label: statusPillOf(order.status).label,
+                        label: statusPillOf(order.status).label(context.l10n),
                         kind: padBadgeOf(order.status),
                       ),
                     ],

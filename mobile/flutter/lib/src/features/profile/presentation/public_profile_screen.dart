@@ -112,7 +112,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               entries: <ProfileMenuEntry>[
                 ProfileMenuEntry(
                   AppIcons.share,
-                  'Share Profile',
+                  context.l10n.miscShareProfile,
                   () => unawaited(shareProfile(context, profile.username)),
                 ),
                 if (profile.isDesigner &&
@@ -199,7 +199,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           ? null
           : ProfileShellBar(
               youImage: seedMediaImageOrNull(viewer?.avatarUrl),
-              youName: viewer?.displayName ?? 'You',
+              youName: viewer?.displayName ?? context.l10n.reviewByYou,
             ),
       body: SafeArea(
         bottom: false,
@@ -299,8 +299,9 @@ class _PublicBody extends ConsumerWidget {
     final meta = profile.isDesigner
         ? <String?>[
             profile.locality,
-            'Made to Measure',
-            if (state.leadDays case final days?) 'Ready in $days days',
+            context.l10n.feedMadeToMeasure,
+            if (state.leadDays case final days?)
+              context.l10n.tryOnReadyIn(days),
           ].whereType<String>().join(' · ')
         : profile.locality;
 

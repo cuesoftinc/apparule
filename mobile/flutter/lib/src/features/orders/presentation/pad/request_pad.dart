@@ -190,7 +190,7 @@ class PadSnapshotStep extends StatelessWidget {
               title: formatMonthDayYear(session.createdAt),
               detail: detailOf(session),
               trailing: AppBadge(
-                label: freshnessOf(session, now).label,
+                label: freshnessOf(session, now).label(context.l10n),
                 kind: badgeOf(freshnessOf(session, now)),
               ),
               selected: session.id == selectedId,
@@ -493,7 +493,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        humanizeMeasureName(m.name),
+                        humanizeMeasureName(m.name, context.l10n),
                         style: type.body.copyWith(color: colors.textSecondary),
                       ),
                     ),

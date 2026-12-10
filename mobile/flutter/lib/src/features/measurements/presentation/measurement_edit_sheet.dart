@@ -30,7 +30,7 @@ Future<void> showMeasurementEditSheet(
 }) {
   return Sheet.show<void>(
     context,
-    title: context.l10n.resultsEdit(humanizeMeasureName(name)),
+    title: context.l10n.resultsEdit(humanizeMeasureName(name, context.l10n)),
     child: _EditBody(
       name: name,
       valueCm: valueCm,

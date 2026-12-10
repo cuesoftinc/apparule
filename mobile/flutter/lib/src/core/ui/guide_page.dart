@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'dart:math' as math;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,26 +146,34 @@ class _Illustration extends StatelessWidget {
         ),
         ...switch (step) {
           GuideStep.intro => <Widget>[
-            const _DiagramChip(
+            _DiagramChip(
               left: 241,
               top: 119,
-              label: 'Your Height',
+              label: context.l10n.measureGuideYourHeight,
             ),
           ],
           GuideStep.ready => <Widget>[
-            const _DiagramChip(left: 233, top: 39, label: 'Tie hair back'),
-            const _DiagramChip(left: 23, top: 95, label: 'Fitted clothes'),
-            const _DiagramChip(
+            _DiagramChip(
+              left: 233,
+              top: 39,
+              label: context.l10n.measureGuideTieHair,
+            ),
+            _DiagramChip(
+              left: 23,
+              top: 95,
+              label: context.l10n.measureGuideFittedClothes,
+            ),
+            _DiagramChip(
               left: 255,
               top: 195,
-              label: 'Bare feet',
+              label: context.l10n.measureGuideBareFeet,
             ),
           ],
           GuideStep.setup => <Widget>[
             _DiagramLabel(
               left: 159,
               top: 241,
-              label: '5–6 ft',
+              label: context.l10n.measureGuideHeightRange,
               color: colors.text2,
             ),
           ],

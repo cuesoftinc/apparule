@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -15,7 +16,7 @@ class ViewerCountChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Semantics(
-      label: '$count watching',
+      label: context.l10n.uiBWatching(count),
       excludeSemantics: true,
       child: Container(
         height: 24,

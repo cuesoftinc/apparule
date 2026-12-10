@@ -55,7 +55,7 @@ Future<void> showCreateMenu(BuildContext context) {
           MenuItem(
             icon: AppIcons.camera,
             label: context.l10n.storyModeStory,
-            detail: card ? null : 'Shared for 24 hours',
+            detail: card ? null : context.l10n.miscShareStoryDetail,
             dense: card,
             onPressed: () => go(const StoryCreatorRoute()),
           ),
@@ -64,7 +64,7 @@ Future<void> showCreateMenu(BuildContext context) {
             MenuItem(
               icon: AppIcons.tryOn,
               label: context.l10n.copy072,
-              detail: card ? null : 'Post a look for sale',
+              detail: card ? null : context.l10n.miscSharePostDetail,
               dense: card,
               onPressed: () => go(const ComposerRoute()),
             ),
@@ -80,7 +80,7 @@ Future<void> showCreateMenu(BuildContext context) {
             MenuItem(
               icon: AppIcons.reels,
               label: context.l10n.storyModeReel,
-              detail: card ? null : 'Up to 20 seconds',
+              detail: card ? null : context.l10n.miscShareReelDetail,
               dense: card,
               onPressed: () => go(const ReelRecordRoute()),
             ),
@@ -89,7 +89,7 @@ Future<void> showCreateMenu(BuildContext context) {
           MenuItem(
             icon: AppIcons.radio,
             label: context.l10n.studioGoLive,
-            detail: card ? null : 'Broadcast to your followers',
+            detail: card ? null : context.l10n.copy068,
             dense: card,
             onPressed: () => go(const GoLiveRoute()),
           ),

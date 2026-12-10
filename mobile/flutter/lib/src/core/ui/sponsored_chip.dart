@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -8,15 +9,16 @@ import 'package:material_ui/material_ui.dart';
 /// seeing this when [onPressed] is set. It never animates and never hides
 /// (SI-6); every ad carries it.
 class SponsoredChip extends StatelessWidget {
-  const SponsoredChip({this.label = 'Sponsored', this.onPressed, super.key});
+  const SponsoredChip({this.label, this.onPressed, super.key});
 
-  final String label;
+  final String? label;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final radius = BorderRadius.circular(context.appRadii.full);
+    final text = label ?? context.l10n.uiASponsored;
     final pill = Container(
       height: 26,
       padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
@@ -31,7 +33,7 @@ class SponsoredChip extends StatelessWidget {
           Icon(AppIcons.megaphone, size: 12, color: colors.textOnMedia),
           const SizedBox(width: AppSpaceTokens.s4),
           Text(
-            label,
+            text,
             maxLines: 1,
             style: context.appType.label.copyWith(color: colors.textOnMedia),
           ),
@@ -40,7 +42,7 @@ class SponsoredChip extends StatelessWidget {
     );
     if (onPressed == null) {
       return Semantics(
-        label: label,
+        label: text,
         excludeSemantics: true,
         child: SizedBox(height: 44, child: Center(child: pill)),
       );
@@ -48,7 +50,7 @@ class SponsoredChip extends StatelessWidget {
     return AppTapArea(
       onPressed: onPressed,
       radius: radius,
-      semanticLabel: label,
+      semanticLabel: text,
       builder: (context, state) =>
           SizedBox(height: 44, child: Center(widthFactor: 1, child: pill)),
     );

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -31,6 +32,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_component.dart';
+
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -181,7 +184,7 @@ void main() {
               EmptyStateKind.notifications,
             ]) {
               await pump(tester, EmptyState(kind: kind, onCta: () {}));
-              expect(find.text(kind.title), findsOneWidget);
+              expect(find.text(kind.title(_en)), findsOneWidget);
             }
           });
 

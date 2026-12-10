@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -11,14 +12,14 @@ class RecipientChip extends StatelessWidget {
     required this.name,
     required this.image,
     required this.onRemove,
-    this.removeLabel = 'Remove',
+    this.removeLabel,
     super.key,
   });
 
   final String name;
   final ImageProvider<Object>? image;
   final VoidCallback? onRemove;
-  final String removeLabel;
+  final String? removeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +28,7 @@ class RecipientChip extends StatelessWidget {
     return AppTapArea(
       onPressed: onRemove,
       radius: radius,
-      semanticLabel: '$removeLabel $name',
+      semanticLabel: '${removeLabel ?? context.l10n.uiARemove} $name',
       builder: (context, state) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Center(

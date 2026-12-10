@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
@@ -20,8 +21,8 @@ class StoryViewerHeader extends StatelessWidget {
     this.sponsored = false,
     this.onSponsored,
     this.onAuthor,
-    this.menuLabel = 'More',
-    this.closeLabel = 'Close',
+    this.menuLabel,
+    this.closeLabel,
     this.platform,
     super.key,
   });
@@ -36,8 +37,8 @@ class StoryViewerHeader extends StatelessWidget {
 
   /// Opens the author's profile from the ring and the name.
   final VoidCallback? onAuthor;
-  final String menuLabel;
-  final String closeLabel;
+  final String? menuLabel;
+  final String? closeLabel;
   final AppPlatform? platform;
 
   @override
@@ -89,13 +90,13 @@ class StoryViewerHeader extends StatelessWidget {
               kind: MediaActionKind.menu,
               layout: MediaActionLayout.rail,
               onPressed: onMenu,
-              semanticLabel: menuLabel,
+              semanticLabel: menuLabel ?? context.l10n.storyMenuLabel,
             ),
           MediaAction(
             kind: MediaActionKind.close,
             layout: MediaActionLayout.rail,
             onPressed: onClose,
-            semanticLabel: closeLabel,
+            semanticLabel: closeLabel ?? context.l10n.storyCloseLabel,
           ),
         ],
       ),

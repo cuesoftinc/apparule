@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_frame.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -92,6 +93,8 @@ Future<void> _open(WidgetTester tester, Size size, String path) async {
 ProfileTab _selected(WidgetTester tester) =>
     tester.widget<ProfileTabs>(find.byType(ProfileTabs).first).selected;
 
+final AppLocalizations _en = lookupAppLocalizations(const Locale('en'));
+
 void main() {
   for (final size in _windows) {
     final name = '${size.width.toInt()}x${size.height.toInt()}';
@@ -159,9 +162,9 @@ void main() {
           ProfileTab.tagged,
           ProfileTab.looks,
         ]) {
-          await tester.tap(find.bySemanticsLabel(tab.label).first);
+          await tester.tap(find.bySemanticsLabel(tab.label(_en)).first);
           await tester.pumpAndSettle();
-          expect(_selected(tester), tab, reason: tab.label);
+          expect(_selected(tester), tab, reason: tab.label(_en));
           expect(tester.takeException(), isNull);
         }
       });
@@ -228,9 +231,9 @@ void main() {
           ProfileTab.tagged,
           ProfileTab.looks,
         ]) {
-          await tester.tap(find.bySemanticsLabel(tab.label).first);
+          await tester.tap(find.bySemanticsLabel(tab.label(_en)).first);
           await tester.pumpAndSettle();
-          expect(_selected(tester), tab, reason: tab.label);
+          expect(_selected(tester), tab, reason: tab.label(_en));
         }
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
         await tester.pumpAndSettle();

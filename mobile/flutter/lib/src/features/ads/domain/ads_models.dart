@@ -1,3 +1,4 @@
+import 'package:apparule/l10n/generated/app_localizations.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter/foundation.dart';
@@ -280,10 +281,12 @@ class ServedAd {
 }
 
 /// The label the engine's call-to-action key reads as.
-String adCtaLabel(String? cta) => switch (cta) {
-  'request_look' => 'Request This Look',
-  'view_profile' => 'View Profile',
-  'shop_the_look' || 'view_look' || null => 'Shop the Look',
+String adCtaLabel(String? cta, [AppLocalizations? l10n]) => switch (cta) {
+  'request_look' => l10n?.adsCtaRequestLook ?? 'Request This Look',
+  'view_profile' => l10n?.adsCtaViewProfile ?? 'View Profile',
+  'shop_the_look' ||
+  'view_look' ||
+  null => l10n?.adsCtaShopLook ?? 'Shop the Look',
   final other => other,
 };
 

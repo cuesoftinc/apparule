@@ -125,20 +125,23 @@ Future<MessageActionResult?> showMessageActionsOverlay(
       .whenComplete(CNTabBarRouteObserver.markAnyModalInactive);
 }
 
-Widget _overlayBubble(ChatThreadItem item, bool sent) => MessageBubble(
-  side: sent ? MessageSide.sent : MessageSide.received,
-  kind: item.kind,
-  text: item.text,
-  card: item.card,
-  storyImage: item.storyImage,
-  showAvatar: !sent,
-  avatarName: item.authorName,
-  avatarImage: item.authorImage,
-  reaction: item.reaction,
-  photos: item.photos,
-  quote: item.quote,
-  deliveryLabels: const <MessageDelivery, String>{MessageDelivery.sent: 'Sent'},
-);
+Widget _overlayBubble(BuildContext context, ChatThreadItem item, bool sent) =>
+    MessageBubble(
+      side: sent ? MessageSide.sent : MessageSide.received,
+      kind: item.kind,
+      text: item.text,
+      card: item.card,
+      storyImage: item.storyImage,
+      showAvatar: !sent,
+      avatarName: item.authorName,
+      avatarImage: item.authorImage,
+      reaction: item.reaction,
+      photos: item.photos,
+      quote: item.quote,
+      deliveryLabels: <MessageDelivery, String>{
+        MessageDelivery.sent: context.l10n.chatDelivered,
+      },
+    );
 
 /// The Reply, Copy and Report (or Delete for Everyone) rows of the Message
 /// menu.
@@ -200,7 +203,8 @@ class _Overlay extends StatelessWidget {
   final bool chatActions;
   final List<ChatThreadItem> following;
 
-  Widget _bubble(ChatThreadItem item, bool sent) => _overlayBubble(item, sent);
+  Widget _bubble(BuildContext context, ChatThreadItem item, bool sent) =>
+      _overlayBubble(context, item, sent);
 
   @override
   Widget build(BuildContext context) {
@@ -231,10 +235,10 @@ class _Overlay extends StatelessWidget {
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
-                  child: _bubble(message, mine),
+                  child: _bubble(context, message, mine),
                 ),
                 for (final item in following.take(1))
-                  _bubble(item, item.side == MessageSide.sent),
+                  _bubble(context, item, item.side == MessageSide.sent),
               ],
             ),
           ),
@@ -262,7 +266,7 @@ class _Overlay extends StatelessWidget {
             left: 0,
             right: 0,
             top: top + 166,
-            child: _bubble(message, mine),
+            child: _bubble(context, message, mine),
           ),
           Align(
             alignment: Alignment.bottomCenter,
@@ -374,10 +378,10 @@ class _AreaOverlayState extends State<_AreaOverlay> {
                   maintainSize: true,
                   maintainAnimation: true,
                   maintainState: true,
-                  child: _overlayBubble(widget.message, widget.mine),
+                  child: _overlayBubble(context, widget.message, widget.mine),
                 ),
                 for (final item in widget.following.take(1))
-                  _overlayBubble(item, item.side == MessageSide.sent),
+                  _overlayBubble(context, item, item.side == MessageSide.sent),
               ],
             ),
           ),
@@ -407,7 +411,7 @@ class _AreaOverlayState extends State<_AreaOverlay> {
             start: area.left,
             width: area.width,
             top: top + _bubblesFromTop,
-            child: _overlayBubble(widget.message, widget.mine),
+            child: _overlayBubble(context, widget.message, widget.mine),
           ),
           PositionedDirectional(
             start: area.center.dx - _cardWidth / 2,

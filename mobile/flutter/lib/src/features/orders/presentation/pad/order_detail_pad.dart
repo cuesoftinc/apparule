@@ -467,7 +467,7 @@ class PadOrderLook extends StatelessWidget {
                     ),
                     AppTrailingCap(
                       child: AppBadge(
-                        label: statusPillOf(order.status).label,
+                        label: statusPillOf(order.status).label(context.l10n),
                         kind: _badgeOf(order.status),
                       ),
                     ),
@@ -550,7 +550,7 @@ class PadOrderSummary extends StatelessWidget {
                     ),
                     AppTrailingCap(
                       child: AppBadge(
-                        label: statusPillOf(order.status).label,
+                        label: statusPillOf(order.status).label(context.l10n),
                         kind: _badgeOf(order.status),
                       ),
                     ),
@@ -1135,7 +1135,7 @@ class _Details extends StatelessWidget {
         for (final measurement in snapshot.measurements)
           row(
             AppIcons.ruler,
-            humanizeMeasureName(measurement.name),
+            humanizeMeasureName(measurement.name, context.l10n),
             '${formatCm(measurement.valueCm)} · '
             '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
           ),

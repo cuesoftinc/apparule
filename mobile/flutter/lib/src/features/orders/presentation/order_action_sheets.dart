@@ -422,7 +422,7 @@ class _ShipFormState extends State<_ShipForm> {
           AppTextField(
             label: l10n.shipTrackingLabel,
             controller: _tracking,
-            hintText: 'GIG-0000-LAG',
+            hintText: 'GIG-0000-LAG', // l10n-ok
           ),
         Button(
           label: l10n.shipSubmit,

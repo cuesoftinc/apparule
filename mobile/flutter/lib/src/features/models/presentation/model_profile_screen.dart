@@ -85,10 +85,14 @@ class _ProfileBody extends ConsumerWidget {
     final tagged = ref.watch(modelTaggedLooksProvider(profile.person.username));
     final sizes = profile.sizes;
     final sizeStats = <(String, String)>[
-      if (sizes.bustCm != null) (l10n.modelBust, '${sizes.bustCm} cm'),
-      if (sizes.waistCm != null) (l10n.modelWaist, '${sizes.waistCm} cm'),
-      if (sizes.hipCm != null) (l10n.modelHip, '${sizes.hipCm} cm'),
-      if (sizes.shoeEu != null) (l10n.modelShoe, 'EU ${sizes.shoeEu}'),
+      if (sizes.bustCm != null)
+        (l10n.modelBust, l10n.modelHeightValue('${sizes.bustCm}')),
+      if (sizes.waistCm != null)
+        (l10n.modelWaist, l10n.modelHeightValue('${sizes.waistCm}')),
+      if (sizes.hipCm != null)
+        (l10n.modelHip, l10n.modelHeightValue('${sizes.hipCm}')),
+      if (sizes.shoeEu != null)
+        (l10n.modelShoe, l10n.miscShoeEu('${sizes.shoeEu}')),
       if (sizes.dress != null && sizes.dress!.isNotEmpty)
         (l10n.modelDress, sizes.dress!),
     ];
@@ -138,8 +142,9 @@ class _ProfileBody extends ConsumerWidget {
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Row(
+          child: Wrap(
             spacing: AppSpaceTokens.s24,
+            runSpacing: AppSpaceTokens.s12,
             children: <Widget>[
               AppStat(
                 label: l10n.modelWalks,
