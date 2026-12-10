@@ -3123,5 +3123,12 @@
   "privacySharingSection": "Partage",
   "privacyShareLinksToggle": "Liens de partage",
   "privacyShareLinksHelper": "Permet d’ouvrir par lien les looks que vous partagez.",
-  "designerOnboardingTerms": "J’accepte les conditions Designer"
+  "designerOnboardingTerms": "J’accepte les conditions Designer",
+  "adsApplePending": "En attente de la confirmation de l’App Store. Votre budget est ajouté dès qu’elle arrive.",
+  "adsIapNote": "Vous payez via l’App Store. Apple perçoit les taxes éventuelles.",
+  "adsIapBudgetLine": "{amount} de budget de promotion",
+  "adsIapUnavailable": "L’App Store n’est pas disponible pour le moment. Réessayez dans un instant.",
+  "adsPaidVia": "Payé avec",
+  "adsPaidWithAppStore": "App Store",
+  "adsIapNotATier": "Ce budget ne peut pas être acheté avec l’App Store. Choisissez l’un des montants proposés."
 }

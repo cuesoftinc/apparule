@@ -3123,5 +3123,12 @@
   "privacySharingSection": "Kushiriki",
   "privacyShareLinksToggle": "Viungo vya Kushiriki",
   "privacyShareLinksHelper": "Ruhusu watu kufungua kwa kiungo mavazi unayoshiriki.",
-  "designerOnboardingTerms": "Nakubali masharti ya Mbunifu"
+  "designerOnboardingTerms": "Nakubali masharti ya Mbunifu",
+  "adsApplePending": "Tunasubiri App Store ithibitishe ununuzi huu. Bajeti yako inaongezwa mara tu itakapofanya hivyo.",
+  "adsIapNote": "Unalipa kupitia App Store. Apple hukusanya kodi yoyote.",
+  "adsIapBudgetLine": "Bajeti ya kutangaza ya {amount}",
+  "adsIapUnavailable": "App Store haipatikani kwa sasa. Jaribu tena baada ya muda mfupi.",
+  "adsPaidVia": "Imelipwa kwa",
+  "adsPaidWithAppStore": "App Store",
+  "adsIapNotATier": "Bajeti hii haiwezi kununuliwa kupitia App Store. Chagua moja ya kiasi kilichoorodheshwa."
 }
