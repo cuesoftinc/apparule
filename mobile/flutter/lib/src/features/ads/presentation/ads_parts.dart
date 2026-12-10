@@ -194,6 +194,7 @@ class EstimatePanel extends StatelessWidget {
     required this.budgetMinor,
     required this.estimate,
     this.loading = false,
+    this.price,
     super.key,
   });
 
@@ -202,13 +203,17 @@ class EstimatePanel extends StatelessWidget {
   final Estimate? estimate;
   final bool loading;
 
+  /// Set when the App Store takes the payment (iOS): the price it shows is
+  /// the total, and no VAT line appears because Apple collects the tax.
+  final String? price;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     final l10n = context.l10n;
     final e = estimate;
-    final vat = e?.vat ?? AdVat.none;
+    final vat = price != null ? AdVat.none : (e?.vat ?? AdVat.none);
     String count(int n) => l10n.localeName != 'en'
         ? formatCount(n)
         : n >= 1000 && n % 1000 == 0
@@ -223,7 +228,8 @@ class EstimatePanel extends StatelessWidget {
         ? l10n.adsReachUnder(count(under))
         : count(e.reachHigh);
     final impressions = loading || e == null ? '–' : count(e.impressionsHigh);
-    final total = formatMoneyOf(budgetMinor + vat.amountMinor, currency);
+    final total =
+        price ?? formatMoneyOf(budgetMinor + vat.amountMinor, currency);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[

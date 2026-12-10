@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -7,12 +9,15 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_delivery.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,23 +49,25 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     try {
       final repo = ref.read(adsRepositoryProvider);
       final checkout = await repo.pay(c.id);
-      final paid = await runAdCheckout(repo, checkout);
+      final result = await payAdCheckout(ref, checkout);
       if (!mounted) return;
-      if (!paid) {
-        setState(() {
-          _state = CheckoutState.error;
-          _message = context.l10n.adsPaymentNotReceived;
-        });
-        return;
+      switch (result) {
+        case AdPay.paid:
+          _paid(c.id);
+        case AdPay.cancelled:
+          setState(() => _state = CheckoutState.checkout);
+        case AdPay.waiting:
+          setState(() {
+            _state = CheckoutState.paying;
+            _message = context.l10n.adsApplePending;
+          });
+          unawaited(_whenSettled(c.id, checkout.reference));
+        case AdPay.notReceived:
+          setState(() {
+            _state = CheckoutState.error;
+            _message = context.l10n.adsPaymentNotReceived;
+          });
       }
-      ref
-        ..invalidate(adsCampaignProvider(c.id))
-        ..invalidate(adsCampaignsProvider)
-        ..invalidate(adsReceiptsProvider);
-      setState(() {
-        _state = CheckoutState.paid;
-        _message = context.l10n.adsReceiptSent;
-      });
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -70,13 +77,48 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     }
   }
 
+  void _paid(String id) {
+    ref
+      ..invalidate(adsCampaignProvider(id))
+      ..invalidate(adsCampaignsProvider)
+      ..invalidate(adsReceiptsProvider);
+    setState(() {
+      _state = CheckoutState.paid;
+      _message = context.l10n.adsReceiptSent;
+    });
+  }
+
+  /// A purchase waiting on the App Store or the server finishes by itself;
+  /// the screen turns paid when it does.
+  Future<void> _whenSettled(String id, String reference) async {
+    await ref
+        .read(iapDeliveryProvider)
+        .outcomes
+        .firstWhere((o) => o.end == IapEnd.settled && o.reference == reference);
+    if (mounted) _paid(id);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final apple = ref.watch(iapActiveProvider);
+    final price = apple
+        ? ref
+              .watch(iapOffersProvider)
+              .value
+              ?.forBudget(
+                ref.watch(adsCampaignProvider(widget.id)).value?.budgetMinor ??
+                    0,
+              )
+              ?.price
+        : null;
     final state = ref.watch(adsCampaignProvider(widget.id));
     final c = state.value;
-    final vat = c?.vat ?? AdVat.none;
+    // The App Store takes the payment on iOS and collects any tax itself: no
+    // VAT line, and the amount is the price the store shows.
+    final vat = apple ? AdVat.none : (c?.vat ?? AdVat.none);
     final total = c == null ? 0 : c.budgetMinor + vat.amountMinor;
-    final amount = c == null ? '' : formatMoney(total, currency: c.currency);
+    final amount =
+        price ?? (c == null ? '' : formatMoney(total, currency: c.currency));
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
@@ -139,17 +181,17 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                         children: <Widget>[
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _summary(context, c),
+                            children: _summary(context, c, apple, amount),
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _payment(context, c, amount),
+                            children: _payment(context, c, amount, apple),
                           ),
                         ],
                       )
                     else ...<Widget>[
-                      ..._summary(context, c),
-                      ..._payment(context, c, amount),
+                      ..._summary(context, c, apple, amount),
+                      ..._payment(context, c, amount, apple),
                     ],
                     const AppScreenTail(),
                   ],
@@ -159,25 +201,33 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     );
   }
 
-  List<Widget> _summary(BuildContext context, Campaign c) {
+  List<Widget> _summary(
+    BuildContext context,
+    Campaign c,
+    bool apple,
+    String appleTotal,
+  ) {
     final colors = context.appColors;
     final type = context.appType;
     final vat = c.vat;
-    final amount = formatMoney(
-      c.budgetMinor + vat.amountMinor,
-      currency: c.currency,
-    );
+    final amount = apple
+        ? appleTotal
+        : formatMoney(c.budgetMinor + vat.amountMinor, currency: c.currency);
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s8),
       AdSummaryRow(
         label: context.l10n.copy040,
-        value: formatMoney(c.budgetMinor, currency: c.currency),
+        value: formatMoney(
+          c.budgetMinor,
+          currency: c.currency,
+        ),
       ),
-      AdSummaryRow(
-        label: vatLabel(context.l10n, vat),
-        value: formatMoney(vat.amountMinor, currency: c.currency),
-      ),
-      if (vatReasonLine(vat) != null)
+      if (!apple)
+        AdSummaryRow(
+          label: vatLabel(context.l10n, vat),
+          value: formatMoney(vat.amountMinor, currency: c.currency),
+        ),
+      if (!apple && vatReasonLine(vat) != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpaceTokens.s16,
@@ -198,7 +248,12 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     ];
   }
 
-  List<Widget> _payment(BuildContext context, Campaign c, String amount) {
+  List<Widget> _payment(
+    BuildContext context,
+    Campaign c,
+    String amount,
+    bool apple,
+  ) {
     final colors = context.appColors;
     final type = context.appType;
     return <Widget>[
@@ -234,7 +289,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
           0,
         ),
         child: Text(
-          context.l10n.adsCardDetailsNote,
+          apple ? context.l10n.adsIapNote : context.l10n.adsCardDetailsNote,
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ),

@@ -70,7 +70,7 @@ func (s *Services) appleTier(c *repository.AdCampaignRow, amount int64) (iap.Tie
 		return iap.Tier{}, newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available for this currency yet")
 	}
 	if c.Currency != iap.Currency {
-		return iap.Tier{}, conflict("iap_currency_unsupported", "This campaign can't be bought with the App Store. Use the web for it")
+		return iap.Tier{}, conflict("iap_currency_unsupported", "This campaign can't be bought with the App Store")
 	}
 	tier, ok := iap.ByBudget(amount)
 	if !ok {

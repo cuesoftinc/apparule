@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
@@ -260,7 +261,8 @@ class _ReceiptBody extends StatelessWidget {
     final r = receipt;
     final colors = context.appColors;
     final type = context.appType;
-    final reason = vatReasonLine(r.vat);
+    final apple = r.provider == appleProvider;
+    final reason = apple ? null : vatReasonLine(r.vat);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -277,10 +279,12 @@ class _ReceiptBody extends StatelessWidget {
           label: context.l10n.copy040,
           value: formatMoney(r.amountMinor, currency: r.currency),
         ),
-        AdSummaryRow(
-          label: vatLabel(context.l10n, r.vat),
-          value: formatMoney(r.vat.amountMinor, currency: r.currency),
-        ),
+        // The App Store collects any tax: its receipts have no VAT line.
+        if (!apple)
+          AdSummaryRow(
+            label: vatLabel(context.l10n, r.vat),
+            value: formatMoney(r.vat.amountMinor, currency: r.currency),
+          ),
         if (reason != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -314,6 +318,11 @@ class _ReceiptBody extends StatelessWidget {
               ),
           ],
         ),
+        if (apple)
+          AdSummaryRow(
+            label: context.l10n.adsPaidVia,
+            value: context.l10n.adsPaidWithAppStore,
+          ),
       ],
     );
   }

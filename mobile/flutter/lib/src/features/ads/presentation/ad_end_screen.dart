@@ -111,7 +111,8 @@ class _Body extends StatelessWidget {
   /// The unspent budget and, with it, the VAT paid on that part (C67).
   String? _refund(Campaign c) {
     final remaining = c.remainingMinor;
-    if (remaining <= 0) return null;
+    // Apple returns what a purchase paid for; Apparule refunds none of it.
+    if (remaining <= 0 || c.paidWithApple) return null;
     final vat = c.vat.charged && c.budgetMinor > 0
         ? (remaining * c.vat.amountMinor / c.budgetMinor).floor()
         : 0;
