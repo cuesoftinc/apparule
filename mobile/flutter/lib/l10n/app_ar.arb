@@ -1346,7 +1346,7 @@
   "eventCreateTime": "الوقت",
   "eventCreateLocation": "الموقع",
   "eventCreateLocationHint": "المكان، المدينة",
-  "eventCreateLocationMissing": "أضف المكان والمدينة بصيغة: المكان، المدينة.",
+  "eventCreateLocationMissing": "أضف المكان والمدينة، وافصل بينهما بفاصلة.",
   "eventCreateOnlineOnly": "فعاليات الحسابات دون 18 عامًا تُقام عبر الإنترنت دون مكان.",
   "eventCreateWeek": "أسبوع الموضة (اختياري)",
   "eventCreateWeekHint": "اختر",
