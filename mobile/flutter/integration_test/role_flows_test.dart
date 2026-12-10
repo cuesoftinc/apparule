@@ -20,7 +20,7 @@ import '../test/helpers/in_memory_persistence.dart';
 const String flowVariants = String.fromEnvironment(
   'FLOWS',
   defaultValue:
-      'press:light:1.0:en,buyer:light:1.0:en,model:light:1.0:en,'
+      'shopper:light:1.0:en,shopper:dark:2.0:ar,press:light:1.0:en,buyer:light:1.0:en,model:light:1.0:en,'
       'organiser:light:1.0:en,staff:light:1.0:en,'
       'press:dark:2.0:ar,buyer:dark:2.0:ar,model:dark:2.0:ar,'
       'organiser:dark:2.0:ar,staff:dark:2.0:ar',
@@ -37,6 +37,11 @@ class _Step {
 }
 
 const Map<String, List<_Step>> _plans = <String, List<_Step>>{
+  'shopper': <_Step>[
+    _Step('/messages/conv-obi', <String>[], false),
+    _Step('/messages/order/1042', <String>[], false),
+    _Step('/orders'),
+  ],
   'press': <_Step>[
     _Step('/press', <String>['Save']),
     _Step('/press'),
