@@ -53,7 +53,7 @@ class CaptureResults extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                'Your measurements',
+                context.l10n.measureResultsTitle,
                 style: typography.body16SemiBold.copyWith(color: colors.text),
               ),
             ),
@@ -68,7 +68,9 @@ class CaptureResults extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radii.pill),
               ),
               child: Text(
-                lowCount > 0 ? '$lowCount low confidence' : 'High confidence',
+                lowCount > 0
+                    ? context.l10n.measureResultsLowCount(lowCount)
+                    : context.l10n.measureResultsHighConfidence,
                 style: typography.micro12.copyWith(
                   fontWeight: FontWeight.w600,
                   color: lowCount > 0 ? colors.warnText : colors.successText,

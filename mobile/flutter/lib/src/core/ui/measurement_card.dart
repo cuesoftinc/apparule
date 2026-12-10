@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -103,7 +104,9 @@ class MeasurementCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          source == MeasurementSource.scan ? 'Scan' : 'Manual',
+                          source == MeasurementSource.scan
+                              ? context.l10n.vaultSessionScan
+                              : context.l10n.measureSourceManual,
                           style: typography.micro12.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colors.text2,
@@ -134,7 +137,9 @@ class MeasurementCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(radii.pill),
                   ),
                   child: Text(
-                    'Low confidence · ${confidence!.toStringAsFixed(2)}',
+                    context.l10n.measureCardLowConfidence(
+                      confidence!.toStringAsFixed(2),
+                    ),
                     style: typography.micro12.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colors.warnText,

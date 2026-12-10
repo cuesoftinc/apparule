@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,12 +40,20 @@ class ProcessingConstellation extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     final (IconData? icon, Color statusColor, String status) = switch (state) {
-      ProcessingState.processing => (null, colors.text2, 'Measuring…'),
-      ProcessingState.success => (LucideIcons.check, colors.success, 'Done'),
+      ProcessingState.processing => (
+        null,
+        colors.text2,
+        context.l10n.captureProcessingTitle,
+      ),
+      ProcessingState.success => (
+        LucideIcons.check,
+        colors.success,
+        context.l10n.measureStatusDone,
+      ),
       ProcessingState.failed => (
         LucideIcons.x,
         colors.error,
-        'Couldn’t measure — retake',
+        context.l10n.measureStatusFailed,
       ),
     };
 

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,66 +12,28 @@ import 'package:material_ui/material_ui.dart';
 /// naming the failure family; `arms_position` copy is pose-contextual
 /// (front clearance vs side relaxed) via [guidanceFor].
 enum QcFailCode {
-  noBody('no_body', 'Make sure your whole body is visible', LucideIcons.user),
-  multipleBodies(
-    'multiple_bodies',
-    'Make sure you’re alone in frame',
-    LucideIcons.user,
-  ),
-  partialBody('partial_body', 'Include head to ankles', LucideIcons.ruler),
-  undecodableImage(
-    'undecodable_image',
-    'That image couldn’t be read — try another photo',
-    LucideIcons.x,
-  ),
-  lowResolution(
-    'low_resolution',
-    'Move closer or use a higher-quality camera',
-    LucideIcons.camera,
-  ),
-  poorLighting(
-    'poor_lighting',
-    'Find better lighting — avoid strong backlight',
-    LucideIcons.camera,
-  ),
-  blurry('blurry', 'Hold steady and retake', LucideIcons.camera),
-  notFrontal('not_frontal', 'Face the camera straight on', LucideIcons.user),
-  cameraTilt('camera_tilt', 'Hold the phone upright', LucideIcons.camera),
-  armsPosition(
-    'arms_position',
-    'Keep arms slightly away from your body',
-    LucideIcons.user,
-  ),
-  tooFar('too_far', 'Move closer — fill more of the frame', LucideIcons.search),
-  notSideProfile(
-    'not_side_profile',
-    'Turn your right side to the camera',
-    LucideIcons.user,
-  ),
-  notMeasurable(
-    'not_measurable',
-    'We couldn’t read your measurements — retake in fitted clothes, arms '
-        'slightly away, plain background',
-    LucideIcons.camera,
-  ),
+  noBody('no_body', LucideIcons.user),
+  multipleBodies('multiple_bodies', LucideIcons.user),
+  partialBody('partial_body', LucideIcons.ruler),
+  undecodableImage('undecodable_image', LucideIcons.x),
+  lowResolution('low_resolution', LucideIcons.camera),
+  poorLighting('poor_lighting', LucideIcons.camera),
+  blurry('blurry', LucideIcons.camera),
+  notFrontal('not_frontal', LucideIcons.user),
+  cameraTilt('camera_tilt', LucideIcons.camera),
+  armsPosition('arms_position', LucideIcons.user),
+  tooFar('too_far', LucideIcons.search),
+  notSideProfile('not_side_profile', LucideIcons.user),
+  notMeasurable('not_measurable', LucideIcons.camera),
 
   /// The upload gate's safety check refused the photo (flows/upload-gate.md);
   /// the copy is the gateway's sentence for a measurement photo.
-  refusedUnsafe(
-    'refused_unsafe',
-    'This photo can’t be used for measuring. It may show nudity, violence '
-        'or hateful symbols. Retake it in fitted clothes.',
-    LucideIcons.x,
-  );
+  refusedUnsafe('refused_unsafe', LucideIcons.x);
 
-  const QcFailCode(this.wireName, this.guidance, this.icon);
+  const QcFailCode(this.wireName, this.icon);
 
   /// The capture-qc.md wire code (`POST /measure` 422 envelope).
   final String wireName;
-
-  /// One actionable retake instruction — surfaced first-failure-only,
-  /// never a stacked list (capture-qc.md reporting rule).
-  final String guidance;
 
   final IconData icon;
 
@@ -78,17 +41,32 @@ enum QcFailCode {
   /// so the retake is both poses, not the one the envelope names.
   bool get failsBothPoses => this == QcFailCode.notMeasurable;
 
-  /// The side-pose `arms_position` copy (flows/vault.md QC-failures row:
-  /// the arms rule inverts on the side pose — relaxed, not slightly out).
-  static const String _armsRelaxedGuidance =
-      'Let your arms hang relaxed at your sides';
+  /// One actionable retake instruction, surfaced first-failure-only, never
+  /// a stacked list (capture-qc.md reporting rule).
+  String guidance(AppLocalizations l10n) => switch (this) {
+    noBody => l10n.measureHintNoBody,
+    multipleBodies => l10n.measureHintMultipleBodies,
+    partialBody => l10n.measureHintPartialBody,
+    undecodableImage => l10n.measureHintUndecodable,
+    lowResolution => l10n.measureHintLowResolution,
+    poorLighting => l10n.measureHintPoorLighting,
+    blurry => l10n.measureHintBlurry,
+    notFrontal => l10n.measureHintNotFrontal,
+    cameraTilt => l10n.measureHintCameraTilt,
+    armsPosition => l10n.measureHintArmsPosition,
+    tooFar => l10n.measureHintTooFar,
+    notSideProfile => l10n.measureHintNotSideProfile,
+    notMeasurable => l10n.measureHintNotMeasurable,
+    refusedUnsafe => l10n.measureHintRefusedUnsafe,
+  };
 
   /// Pose-contextual guidance (capture-qc.md §2: `arms_position` copy is
-  /// per pose); every other code reads the same on both poses.
-  String guidanceFor(CapturePose pose) =>
+  /// per pose; on the side pose the arms rule inverts to relaxed); every
+  /// other code reads the same on both poses.
+  String guidanceFor(AppLocalizations l10n, CapturePose pose) =>
       this == QcFailCode.armsPosition && pose == CapturePose.side
-      ? _armsRelaxedGuidance
-      : guidance;
+      ? l10n.measureHintArmsRelaxed
+      : guidance(l10n);
 
   /// Maps a wire code (`not_frontal`) to its enum value; `null` when the
   /// code is unknown (forward-compatible with additive QC codes).
@@ -146,7 +124,7 @@ class QCHintChip extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                code.guidanceFor(pose),
+                code.guidanceFor(context.l10n, pose),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: typography.caption13.copyWith(

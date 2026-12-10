@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,22 +10,22 @@ import 'package:material_ui/material_ui.dart';
 /// is the mobile C7 string, web B4 instances override to upload
 /// phrasing); the subtitle carries the two-photo canon (M-10).
 enum CaptureOptionMode {
-  photoUpload(
-    LucideIcons.camera,
-    'Use your camera',
-    'Two photos — we measure automatically',
-  ),
-  manualEntry(
-    LucideIcons.pencilRuler,
-    'Enter manually',
-    'Tape-measure your key metrics',
-  );
+  photoUpload(LucideIcons.camera),
+  manualEntry(LucideIcons.pencilRuler);
 
-  const CaptureOptionMode(this.icon, this.title, this.body);
+  const CaptureOptionMode(this.icon);
 
   final IconData icon;
-  final String title;
-  final String body;
+
+  String title(AppLocalizations l10n) => switch (this) {
+    photoUpload => l10n.measureOptionCameraTitle,
+    manualEntry => l10n.measureOptionManualTitle,
+  };
+
+  String body(AppLocalizations l10n) => switch (this) {
+    photoUpload => l10n.measureOptionCameraBody,
+    manualEntry => l10n.measureOptionManualBody,
+  };
 }
 
 /// CaptureOptionCard — the Figma `CaptureOptionCard` set (66:721); web
@@ -73,7 +74,7 @@ class CaptureOptionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      mode.title,
+                      mode.title(context.l10n),
                       style: typography.body14.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.text,
@@ -81,7 +82,7 @@ class CaptureOptionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      mode.body,
+                      mode.body(context.l10n),
                       style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ],

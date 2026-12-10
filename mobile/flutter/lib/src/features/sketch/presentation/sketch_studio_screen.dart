@@ -36,14 +36,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// The pen colours: dark ink and soft hues from the design tokens. The
 /// sketch is drawn on white paper in either theme.
-final List<(String, Color)> kSketchPens = <(String, Color)>[
-  ('Ink', AppColorTokensLight.textPrimary),
-  ('Violet', AppColorTokensLight.accentDefault),
-  ('Indigo Mist', AppColorTokensLight.garmentIndigo),
-  ('Rose Dust', AppColorTokensLight.garmentRose),
-  ('Sage Mist', AppColorTokensLight.garmentSage),
-  ('Orange', AppColorTokensLight.stateTight),
-];
+final List<(String Function(AppLocalizations), Color)> kSketchPens =
+    <(String Function(AppLocalizations), Color)>[
+      ((l10n) => l10n.measureSketchInk, AppColorTokensLight.textPrimary),
+      ((l10n) => l10n.measureSketchViolet, AppColorTokensLight.accentDefault),
+      (
+        (l10n) => l10n.measureSketchIndigoMist,
+        AppColorTokensLight.garmentIndigo,
+      ),
+      ((l10n) => l10n.measureSketchRoseDust, AppColorTokensLight.garmentRose),
+      ((l10n) => l10n.measureSketchSageMist, AppColorTokensLight.garmentSage),
+      ((l10n) => l10n.measureSketchOrange, AppColorTokensLight.stateTight),
+    ];
 
 /// Sketch to 3D (designer tools): draw a dress or upload a sketch, name it,
 /// and have it made into a 3D garment shoppers can try on. Below, the
@@ -372,7 +376,7 @@ class _Tools extends StatelessWidget {
             for (final (name, colour) in kSketchPens)
               AppSwatch.colour(
                 color: colour,
-                semanticLabel: l10n.sketchPenColour(name),
+                semanticLabel: l10n.sketchPenColour(name(l10n)),
                 selected: controller.colour == colour,
                 onPressed: () => controller.setColour(colour),
               ),

@@ -5491,5 +5491,174 @@
     }
   },
   "uiBLiveBadge": "LIVE",
-  "uiBReplied": "Replied"
+  "uiBReplied": "Replied",
+  "measureFixNamedNoBody": "We can’t see {who} in the photo",
+  "@measureFixNamedNoBody": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedPartialBody": "{who}’s whole body isn’t in frame",
+  "@measureFixNamedPartialBody": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedTooFar": "{who} is too far from the camera",
+  "@measureFixNamedTooFar": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotMeasurable": "We couldn’t read {who}’s measurements",
+  "@measureFixNamedNotMeasurable": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotFrontal": "{who} isn’t facing the camera",
+  "@measureFixNamedNotFrontal": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedArmsSide": "Arms are hiding {who}’s waist line",
+  "@measureFixNamedArmsSide": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedArmsFront": "Arms are too close to {who}’s body",
+  "@measureFixNamedArmsFront": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNamedNotSide": "{who} isn’t turned side-on",
+  "@measureFixNamedNotSide": {
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "measureFixNoBody": "We can’t see you in the photo",
+  "measureFixPartialBody": "Your whole body isn’t in frame",
+  "measureFixTooFar": "You are too far from the camera",
+  "measureFixPoorLighting": "The light is too harsh or dim",
+  "measureFixMultipleBodies": "More than one person in frame",
+  "measureFixNotMeasurable": "We couldn’t read your measurements",
+  "measureFixUndecodable": "The photo couldn’t be read",
+  "measureFixLowResolution": "The photo is too low quality",
+  "measureFixBlurry": "The photo is blurry",
+  "measureFixNotFrontal": "You aren’t facing the camera",
+  "measureFixCameraTilt": "The phone is tilted",
+  "measureFixArmsSide": "Arms are hiding your waist line",
+  "measureFixArmsFront": "Arms are too close to your body",
+  "measureFixNotSide": "You aren’t turned side-on",
+  "measureFixRefusedUnsafe": "It didn’t pass the safety check",
+  "measureDetailArmsSideClient": "Keep their arms straight down at their sides, then retake the side photo.",
+  "measureDetailArmsSideOwn": "Keep arms straight down at your sides, then retake the side photo.",
+  "measureDetailClientArmsFront": "Keep arms slightly away from their body",
+  "measureDetailClientNotSide": "Turn their right side to the camera",
+  "measureDetailClientNotMeasurable": "We couldn’t read their measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureHintNoBody": "Make sure your whole body is visible",
+  "measureHintMultipleBodies": "Make sure you’re alone in frame",
+  "measureHintPartialBody": "Include head to ankles",
+  "measureHintUndecodable": "That image couldn’t be read — try another photo",
+  "measureHintLowResolution": "Move closer or use a higher-quality camera",
+  "measureHintPoorLighting": "Find better lighting — avoid strong backlight",
+  "measureHintBlurry": "Hold steady and retake",
+  "measureHintNotFrontal": "Face the camera straight on",
+  "measureHintCameraTilt": "Hold the phone upright",
+  "measureHintArmsPosition": "Keep arms slightly away from your body",
+  "measureHintTooFar": "Move closer — fill more of the frame",
+  "measureHintNotSideProfile": "Turn your right side to the camera",
+  "measureHintNotMeasurable": "We couldn’t read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureHintRefusedUnsafe": "This photo can’t be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  "measureHintArmsRelaxed": "Let your arms hang relaxed at your sides",
+  "measureOptionCameraTitle": "Use your camera",
+  "measureOptionCameraBody": "Two photos — we measure automatically",
+  "measureOptionManualTitle": "Enter manually",
+  "measureOptionManualBody": "Tape-measure your key metrics",
+  "measureOverlayFitBody": "Fit Your Whole Body in the Outline",
+  "measureOverlayReady": "Ready to Capture",
+  "measureCountdownLabel": "Capturing in {count}",
+  "@measureCountdownLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureResultsTitle": "Your measurements",
+  "measureResultsLowCount": "{count} low confidence",
+  "@measureResultsLowCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureResultsHighConfidence": "High confidence",
+  "measureCardLowConfidence": "Low confidence · {confidence}",
+  "@measureCardLowConfidence": {
+    "placeholders": {
+      "confidence": {
+        "type": "String"
+      }
+    }
+  },
+  "measureSourceManual": "Manual",
+  "measureGuideYourHeight": "Your Height",
+  "measureGuideTieHair": "Tie hair back",
+  "measureGuideFittedClothes": "Fitted clothes",
+  "measureGuideBareFeet": "Bare feet",
+  "measureGuideHeightRange": "5–6 ft",
+  "measureRowValueLabel": "{name} value",
+  "@measureRowValueLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureRowSliderLabel": "{name} slider",
+  "@measureRowSliderLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureRowSwitchUnit": "Switch to {unit}",
+  "@measureRowSwitchUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "measureStatusDone": "Done",
+  "measureStatusFailed": "Couldn’t measure — retake",
+  "measureSketchInk": "Ink",
+  "measureSketchViolet": "Violet",
+  "measureSketchIndigoMist": "Indigo Mist",
+  "measureSketchRoseDust": "Rose Dust",
+  "measureSketchSageMist": "Sage Mist",
+  "measureSketchOrange": "Orange"
 }

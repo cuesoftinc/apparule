@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/flip_unit_toggle.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -99,7 +100,9 @@ class ManualMeasureRow extends StatelessWidget {
               _ValueField(
                 display: display,
                 unit: unit,
-                semanticLabel: '${humanizeMeasureName(name)} value',
+                semanticLabel: context.l10n.measureRowValueLabel(
+                  humanizeMeasureName(name),
+                ),
                 onSubmitted: (raw) => onChanged(_parse(raw)),
                 onUnitChanged: onUnitChanged,
               ),
@@ -110,7 +113,9 @@ class ManualMeasureRow extends StatelessWidget {
           // transparent track, accent-dot thumb. Bespoke (not Material
           // Slider) — the master's ruler look, no overlay machinery.
           _TapeSlider(
-            semanticLabel: '${humanizeMeasureName(name)} slider',
+            semanticLabel: context.l10n.measureRowSliderLabel(
+              humanizeMeasureName(name),
+            ),
             value: (valueCm ?? min).clamp(min, max),
             min: min,
             max: max,
@@ -254,7 +259,11 @@ class _ValueFieldState extends State<_ValueField> {
             // label names the action (named-control canon).
             container: true,
             excludeSemantics: true,
-            label: 'Switch to ${nextUnit == MeasureUnit.cm ? 'cm' : 'in'}',
+            label: context.l10n.measureRowSwitchUnit(
+              nextUnit == MeasureUnit.cm
+                  ? context.l10n.resultsUnitCm
+                  : context.l10n.resultsUnitIn,
+            ),
             button: true,
             child: InkResponse(
               onTap: () => widget.onUnitChanged(nextUnit),
@@ -266,7 +275,9 @@ class _ValueFieldState extends State<_ValueField> {
                 // sees the swap).
                 child: FlipUnitToggle(
                   child: Text(
-                    widget.unit == MeasureUnit.cm ? 'cm' : 'in',
+                    widget.unit == MeasureUnit.cm
+                        ? context.l10n.resultsUnitCm
+                        : context.l10n.resultsUnitIn,
                     key: ValueKey<MeasureUnit>(widget.unit),
                     style: typography.micro12.copyWith(
                       fontWeight: FontWeight.w600,

@@ -50,7 +50,7 @@ class Body3D extends ConsumerWidget {
           error: (_, _) => AppBanner(
             message: context.l10n.yourBodyErrorLine,
             tone: BannerTone.warn,
-            actionLabel: 'Retry',
+            actionLabel: context.l10n.yourBodyViewerRetry,
             onAction: () => ref.invalidate(body3dProvider),
           ),
           data: (model) => model == null
