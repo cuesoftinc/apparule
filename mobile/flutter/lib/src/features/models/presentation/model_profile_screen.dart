@@ -138,8 +138,9 @@ class _ProfileBody extends ConsumerWidget {
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: Row(
+          child: Wrap(
             spacing: AppSpaceTokens.s24,
+            runSpacing: AppSpaceTokens.s12,
             children: <Widget>[
               AppStat(
                 label: l10n.modelWalks,

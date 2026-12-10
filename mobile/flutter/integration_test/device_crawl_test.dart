@@ -93,53 +93,59 @@ void main() {
       final router = routerOf(tester);
       final size = tester.view.physicalSize / tester.view.devicePixelRatio;
 
-      for (final root in _roots) {
-        router.go(root);
-        await _settle(tester);
-        final total = _enabled(tester, size).length;
-        debugPrint('CRAWL START $variant $root controls=$total');
-        for (var i = 0; i < total && i < 30; i++) {
+      try {
+        for (final root in _roots) {
           router.go(root);
           await _settle(tester);
-          errors.clear();
-          final all = _enabled(tester, size);
-          if (i >= all.length) break;
-          final target = all[i];
-          final label = _labelOf(tester, target);
-          if (_skip.hasMatch(label)) {
-            debugPrint('CRAWL SKIP $variant $root #$i "$label"');
-            continue;
-          }
-          try {
-            await tester.tap(find.byWidget(target.widget), warnIfMissed: false);
+          final total = _enabled(tester, size).length;
+          debugPrint('CRAWL START $variant $root controls=$total');
+          for (var i = 0; i < total && i < 30; i++) {
+            router.go(root);
             await _settle(tester);
-          } on Object catch (e) {
-            errors.add('thrown: ${e.toString().split('\n').first}');
-          }
-          final at = router.routerDelegate.currentConfiguration.uri.toString();
-          final navigator = Navigator.of(
-            tester.element(find.byType(ApparuleApp)),
-            rootNavigator: true,
-          );
-          final canBack = navigator.canPop() || router.canPop();
-          final moved = at != root || canBack;
-          final tag = '$variant $root #$i "$label" -> $at back=$canBack';
-          if (errors.isEmpty) {
-            debugPrint('CRAWL OK $tag moved=$moved');
-          } else {
-            failures.add('$root #$i "$label": ${errors.toSet().first}');
-            debugPrint('CRAWL ERR $tag :: ${errors.toSet().first}');
-            debugPrint(
-              'WALKSHOT crawl_${variant}_${root}_$i'.replaceAll(
-                RegExp('[^A-Za-z0-9._]+'),
-                '_',
-              ),
-            );
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 1800)),
-            );
+            errors.clear();
+            final all = _enabled(tester, size);
+            if (i >= all.length) break;
+            final target = all[i];
+            final label = _labelOf(tester, target);
+            if (_skip.hasMatch(label)) {
+              debugPrint('CRAWL SKIP $variant $root #$i "$label"');
+              continue;
+            }
+            try {
+              await tester.tap(
+                find.byWidget(target.widget),
+                warnIfMissed: false,
+              );
+              await _settle(tester);
+            } on Object catch (e) {
+              errors.add('thrown: ${e.toString().split('\n').first}');
+            }
+            final at = router.routerDelegate.currentConfiguration.uri
+                .toString();
+            final canBack = router.canPop();
+            final moved = at != root || canBack;
+            final tag = '$variant $root #$i "$label" -> $at back=$canBack';
+            if (errors.isEmpty) {
+              debugPrint('CRAWL OK $tag moved=$moved');
+            } else {
+              failures.add('$root #$i "$label": ${errors.toSet().first}');
+              debugPrint('CRAWL ERR $tag :: ${errors.toSet().first}');
+              debugPrint(
+                'WALKSHOT ${'crawl_${variant}_${root}_$i'.replaceAll(
+                  RegExp('[^A-Za-z0-9._]+'),
+                  '_',
+                )}',
+              );
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 1800)),
+              );
+            }
           }
         }
+      } on Object catch (e, st) {
+        debugPrint('CRAWL THROWN $variant $e');
+        debugPrint('$st');
+        failures.add('crawl threw: $e');
       }
       FlutterError.onError = previous;
       binding.platformDispatcher.clearTextScaleFactorTestValue();
