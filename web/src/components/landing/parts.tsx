@@ -5,10 +5,8 @@ import { LandingImage } from "./LandingImage";
 import {
   CONTROL,
   EDGE,
-  FOCUS,
   INK,
   MEASURE,
-  MOTION,
   STATE,
   ty,
 } from "./landing-type";
