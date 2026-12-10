@@ -313,7 +313,7 @@ class _PostCardState extends State<PostCard> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Button(
                         label: context.l10n.postRequestCta,
-                        kind: ButtonKind.quiet,
+                        kind: ButtonKind.secondary,
                         onPressed: widget.onRequest,
                         expand: true,
                       ),

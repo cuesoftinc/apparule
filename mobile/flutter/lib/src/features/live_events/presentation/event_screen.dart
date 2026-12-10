@@ -386,7 +386,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           children: <Widget>[
             Button(
               label: l10n.pressKitTitle,
-              kind: ButtonKind.tonal,
+              kind: ButtonKind.secondary,
               size: ButtonSize.sm,
               onPressed: () => unawaited(
                 EventPressKitRoute(id: event.id).push<void>(context),
@@ -395,7 +395,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (ref.watch(myRolesProvider).value?.contains(pressRole) ?? false)
               Button(
                 label: l10n.pressRequestPass,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () =>
                     unawaited(requestPressPass(context, ref, event.id)),
@@ -410,7 +410,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (open)
               Button(
                 label: l10n.eventViewAttendees,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventAttendeesRoute(id: event.id).push<void>(context),
@@ -419,7 +419,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (editable)
               Button(
                 label: l10n.organiserEditEvent,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () =>
                     unawaited(EventEditRoute(id: event.id).push<void>(context)),
@@ -427,7 +427,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (status != EventStatus.cancelled)
               Button(
                 label: l10n.pressEventTools,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventPressRoute(id: event.id).push<void>(context),
@@ -436,7 +436,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (status != EventStatus.cancelled)
               Button(
                 label: l10n.ticketTitle,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventTicketsRoute(id: event.id).push<void>(context),
@@ -445,7 +445,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             if (editable)
               Button(
                 label: l10n.inviteTitle,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: () => unawaited(
                   EventInvitesRoute(id: event.id).push<void>(context),
@@ -630,7 +630,7 @@ class _TicketBlock extends StatelessWidget {
         LiveButtonBox(
           child: Button(
             label: soldOut ? l10n.ticketSoldOutButton : l10n.ticketGet,
-            kind: ButtonKind.tonal,
+            kind: ButtonKind.secondary,
             expand: true,
             onPressed: soldOut ? null : onGet,
           ),

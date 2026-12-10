@@ -469,7 +469,7 @@ void main() {
             'Badge kinds, Segmented and Step indicator axes',
             (tester) async {
               for (final kind in <ButtonKind>[
-                ButtonKind.tonal,
+                ButtonKind.secondary,
                 ButtonKind.onMedia,
               ]) {
                 await pump(

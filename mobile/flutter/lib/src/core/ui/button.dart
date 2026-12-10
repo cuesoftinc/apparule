@@ -8,10 +8,10 @@ import 'package:material_ui/material_ui.dart';
 /// row-level destructive rung that Figma leaves silent (Secondary chrome with
 /// the danger label).
 enum ButtonKind {
-  /// Accent fill, on-accent label.
+  /// Accent fill, on-accent label. One per group.
   primary,
 
-  /// Raised fill, no border, primary-text label.
+  /// Outline: transparent face, strong hairline, primary-text label.
   secondary,
 
   /// No chrome, accent-pressed label.
@@ -23,23 +23,14 @@ enum ButtonKind {
   /// Secondary chrome, danger label (design-silent in Figma).
   quietDanger,
 
-  /// Accent tint fill, accent-pressed label (Figma Tonal).
-  tonal,
-
   /// Glass pill with the on-media label and a rim, over media (Figma On
   /// Media).
-  onMedia;
-
-  // Names of the previous design, kept so existing screens compile.
-  static const ButtonKind gradientPrimary = primary;
-  static const ButtonKind quiet = secondary;
-  static const ButtonKind link = ghost;
+  onMedia,
 }
 
-/// The size axis: [md] is the Figma size (iOS 52, Android 44); [sm] is a
-/// compact 36 px design-silent size for dense rows; [profile] is the 44 px
-/// Profile Header action on both platforms.
-enum ButtonSize { md, sm, profile }
+/// The size axis: [md] is the one standard control height, 44 px on every
+/// platform; [sm] is a compact 36 px size for dense rows.
+enum ButtonSize { md, sm }
 
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
@@ -93,12 +84,7 @@ class Button extends StatelessWidget {
     final ios = resolved.isIos;
 
     final compact = size == ButtonSize.sm;
-    final profile = size == ButtonSize.profile;
-    final height = compact
-        ? 36.0
-        : profile
-        ? 44.0
-        : (ios ? 52.0 : 44.0);
+    final height = compact ? 36.0 : 44.0;
     final ghost = kind == ButtonKind.ghost;
     final horizontal = compact
         ? AppSpaceTokens.s12
@@ -117,8 +103,9 @@ class Button extends StatelessWidget {
         fill = colors.accentDefault;
         foreground = colors.textOnAccent;
       case ButtonKind.secondary:
-        fill = colors.bgRaised;
+        fill = null;
         foreground = colors.textPrimary;
+        bordered = true;
       case ButtonKind.ghost:
         fill = null;
         foreground = colors.accentPressed;
@@ -129,9 +116,6 @@ class Button extends StatelessWidget {
         fill = null;
         foreground = colors.stateDanger;
         bordered = true;
-      case ButtonKind.tonal:
-        fill = colors.accentTint;
-        foreground = colors.accentPressed;
       case ButtonKind.onMedia:
         fill = colors.glassPill;
         foreground = colors.textOnMedia;

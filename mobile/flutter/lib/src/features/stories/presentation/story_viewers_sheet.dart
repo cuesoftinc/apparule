@@ -283,7 +283,7 @@ class StoryViewersSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Button(
               label: l10n.storyDeleteCancel,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               expand: true,
               onPressed: () => Navigator.of(context).pop(false),
             ),

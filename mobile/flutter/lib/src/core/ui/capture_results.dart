@@ -104,7 +104,7 @@ class CaptureResults extends StatelessWidget {
             const SizedBox(width: 8),
             Button(
               label: context.l10n.vaultRetake,
-              kind: ButtonKind.quiet,
+              kind: ButtonKind.secondary,
               onPressed: saving ? null : onRetake,
             ),
           ],

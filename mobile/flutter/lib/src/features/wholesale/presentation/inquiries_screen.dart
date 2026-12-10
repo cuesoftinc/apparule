@@ -231,12 +231,12 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                         label: _quoting
                             ? l10n.inquiryQuoteOff
                             : l10n.inquiryQuote,
-                        kind: ButtonKind.tonal,
+                        kind: ButtonKind.secondary,
                         onPressed: () => setState(() => _quoting = !_quoting),
                       ),
                     Button(
                       label: l10n.inquiryClose,
-                      kind: ButtonKind.tonal,
+                      kind: ButtonKind.secondary,
                       onPressed: () => unawaited(_close(inquiry)),
                     ),
                   ],

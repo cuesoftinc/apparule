@@ -167,7 +167,7 @@ void main() {
         expect(title.center.dy, closeTo(f.ios ? 22 : 26, _tol));
         expect(button.bottom, closeTo(f.size.height - (f.ios ? 34 : 24), _tol));
         expect(button.left, closeTo(16, _tol));
-        expect(button.height, f.ios ? 52 : 44);
+        expect(button.height, 44);
       });
 
       testWidgets('sub top bar: title centred, bar is the header height', (
@@ -240,7 +240,7 @@ void main() {
         expect(button.left, closeTo(16, _tol));
         expect(button.width, closeTo(f.size.width - 32, _tol));
         expect(button.bottom, closeTo(f.size.height - 34, _tol));
-        expect(button.height, f.ios ? 52 : 44);
+        expect(button.height, 44);
       });
 
       testWidgets('profile and reels headers centre their title between '

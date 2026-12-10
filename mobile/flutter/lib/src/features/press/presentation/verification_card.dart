@@ -98,7 +98,7 @@ class _VerificationCardState extends State<VerificationCard> {
                 ),
                 Button(
                   label: l10n.verificationRequest,
-                  kind: ButtonKind.tonal,
+                  kind: ButtonKind.secondary,
                   loading: _sending,
                   onPressed: _sending ? null : () => unawaited(_send()),
                 ),
