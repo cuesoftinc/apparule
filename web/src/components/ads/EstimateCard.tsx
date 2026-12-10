@@ -5,7 +5,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import type { EstimateState } from "@/controllers/use-ad-draft";
 import { formatMoney } from "@/lib/format";
-import { Bone } from "./AdsSkeleton";
+import { Bone } from "@/components/ui/Skeleton";
 import {
   formatAmountPlain,
   formatImpressions,

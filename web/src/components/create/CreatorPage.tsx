@@ -9,7 +9,7 @@
 // from (Go Live). The form lays out with CREATOR_FORM_GRID: the picture
 // (camera preview, cover) beside the fields from 900, the fields at a
 // readable width.
-import { Pressable } from "@/components/ui/Pressable";
+import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -32,17 +32,18 @@ function PhoneBackHeader({ title }: { title: string }) {
   const router = useRouter();
   return (
     <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
-      <Pressable
+      <IconButton
+        size="md"
         type="button"
         aria-label={t("Back")}
         onClick={() => {
           if (window.history.length > 1) router.back();
           else router.push("/dashboard");
         }}
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
+        className="focus-visible:ring-2 focus-visible:ring-accent"
       >
         <ChevronLeft size={24} aria-hidden />
-      </Pressable>
+      </IconButton>
       <h1 className="text-body-lg font-bold text-text">{title}</h1>
       <div />
     </header>
@@ -103,7 +104,7 @@ export function CreatorPage({
 // so a saving form keeps its shape: a field is its 18 px label over its
 // 48 px line, a toggle row its icon, label and switch.
 
-/** A line field (LineInput, DialogField at valueSize md) while it loads. */
+/** A line field (TextField, DialogField at valueSize md) while it loads. */
 export function SkeletonField({
   className,
   row,

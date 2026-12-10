@@ -8,6 +8,7 @@
 // dialogs of the provider; this screen is the ready and the starting camera.
 // Story: tap for a photo, hold for a clip. Reel: hold to record, or tap to
 // start and tap again to stop.
+import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -321,7 +322,7 @@ export function CameraScreen({
             className={clsx(
               "relative isolate overflow-hidden bg-immersive",
               "max-md:fixed max-md:inset-0",
-              "md:h-[calc(100dvh-80px)] md:aspect-[378/820] md:rounded-[24px]",
+              "md:h-[calc(100dvh-80px)] md:aspect-[378/820] md:rounded-3xl",
             )}
           >
             {/* The live picture sits under the chrome; the loading frame has none. */}
@@ -421,7 +422,7 @@ export function CameraScreen({
               <div
                 role="status"
                 aria-live="assertive"
-                className="absolute inset-0 z-10 grid place-items-center font-display text-[96px] font-bold text-on-media"
+                className="absolute inset-0 z-10 grid place-items-center font-display text-display font-bold text-on-media"
               >
                 {countdown}
               </div>
@@ -495,7 +496,7 @@ export function CameraScreen({
                     className={clsx(
                       "block transition-all duration-120 ease-standard motion-reduce:transition-none",
                       recording
-                        ? "size-6 rounded-[6px] bg-error"
+                        ? "size-6 rounded-md bg-error"
                         : photoShutter
                           ? "size-[46px] rounded-pill bg-on-media"
                           : "size-[46px] rounded-pill bg-transparent",
@@ -518,9 +519,8 @@ export function CameraScreen({
                 </Pressable>
               </div>
             </div>
-            <input
+            <FileInput
               ref={fileInput}
-              type="file"
               accept={videoAvailable ? GALLERY_ACCEPT : IMAGE_ACCEPT}
               hidden
               data-testid="creator-gallery-input"

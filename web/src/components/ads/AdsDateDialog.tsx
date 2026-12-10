@@ -2,6 +2,8 @@
 
 // Select Dates (Figma): a designed month calendar in a centred dialog that
 // picks the first and the last day of the run. No native date control.
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
@@ -51,25 +53,27 @@ function RangeCalendar({
       className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
     >
       <div className="mb-3 flex items-center justify-between">
-        <Pressable
+        <IconButton
+          size="sm"
           type="button"
           aria-label={t("Previous month")}
           onClick={() => setMonth((m) => addMonths(m, -1))}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill bg-raised text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          tone="raised"
         >
           <ChevronLeft size={18} aria-hidden />
-        </Pressable>
+        </IconButton>
         <span className="text-body font-semibold text-text">
           {format(month, "MMMM yyyy")}
         </span>
-        <Pressable
+        <IconButton
+          size="sm"
           type="button"
           aria-label={t("Next month")}
           onClick={() => setMonth((m) => addMonths(m, 1))}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill bg-raised text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          tone="raised"
         >
           <ChevronRight size={18} aria-hidden />
-        </Pressable>
+        </IconButton>
       </div>
       <div
         role="grid"
@@ -138,14 +142,16 @@ function RangeCalendar({
         >
           {t("Cancel")}
         </Pressable>
-        <Pressable
+        <Button
+          kind="primary"
+          size="md"
           type="button"
           onClick={onDone}
           disabled={end === null}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+          className=""
         >
           {t("Done")}
-        </Pressable>
+        </Button>
       </div>
     </div>
   );

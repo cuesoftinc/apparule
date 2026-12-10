@@ -2,7 +2,7 @@
 
 // Tagged models on a post card or its detail: one chip per model linking to
 // the portfolio. A tagged model sees Remove My Tag beside them.
-import { Pressable } from "@/components/ui/Pressable";
+import { Button } from "@/components/ui/Button";
 import { useState } from "react";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
 import type { Post } from "@/models/entities/post";
@@ -45,7 +45,9 @@ export function ModelChips({
         />
       ))}
       {mine && postId ? (
-        <Pressable
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           data-testid="remove-my-tag"
           onClick={async () => {
@@ -58,10 +60,10 @@ export function ModelChips({
               setFailed(true);
             }
           }}
-          className="h-8 cursor-pointer rounded-pill px-3 text-micro font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {t("Remove My Tag")}
-        </Pressable>
+        </Button>
       ) : null}
       {failed ? (
         <span role="alert" className="text-micro text-error">

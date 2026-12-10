@@ -133,7 +133,7 @@ export function PostingDialog({
         <div className="flex justify-center px-4 pt-4">
           <span
             aria-hidden
-            className="h-[146px] w-[116px] overflow-hidden rounded-[4px] bg-raised"
+            className="h-[146px] w-[116px] overflow-hidden rounded-sm bg-raised"
           >
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
@@ -177,7 +177,7 @@ export function PostingDialog({
               {t("Try Again")}
             </Button>
           ) : (
-            <Button kind="tonal" className="w-full" onClick={onDone}>
+            <Button kind="secondary" className="w-full" onClick={onDone}>
               {t("Done")}
             </Button>
           )}

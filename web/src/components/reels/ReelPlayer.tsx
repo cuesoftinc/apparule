@@ -5,6 +5,7 @@
 // Sound Toggle, Look Info (look tag, author, caption, audio) and the Video
 // Track. Tap toggles sound, double-tap likes (SI-2, MI-1); the track fills as
 // it plays. Reduced motion shows a Play button instead of autoplaying.
+import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
@@ -93,15 +94,16 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
     <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-2.5 text-on-media">
       <div className="flex w-11 justify-start">
         {showCreate ? (
-          <Pressable
+          <IconButton
+            size="md"
             type="button"
             aria-label={t("Create")}
             aria-haspopup="menu"
             onClick={(event) => openCreate(event.currentTarget)}
-            className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
+            tone="bare-media"
           >
             <Plus size={24} />
-          </Pressable>
+          </IconButton>
         ) : null}
       </div>
       <div
@@ -141,13 +143,14 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
         })}
       </div>
       <div className="flex w-11 justify-end">
-        <Pressable
+        <IconButton
+          size="md"
           type="button"
           aria-label={t("Filter Reels")}
-          className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
+          tone="bare-media"
         >
           <SlidersHorizontal size={22} />
-        </Pressable>
+        </IconButton>
       </div>
     </header>
   );
@@ -293,7 +296,7 @@ export function ReelPlayer({
     <div
       data-testid="reel-player"
       data-playing={playing || undefined}
-      className="relative size-full overflow-hidden rounded-[16px] bg-immersive text-on-media max-md:rounded-none"
+      className="relative size-full overflow-hidden rounded-2xl bg-immersive text-on-media max-md:rounded-none"
     >
       <div
         key={reel.id}

@@ -102,7 +102,7 @@ export function TrimBar({
       className={clsx(
         "absolute inset-y-0 z-10 grid w-3.5 cursor-ew-resize touch-none place-items-center bg-accent text-on-accent outline-none",
         "focus-visible:ring-2 focus-visible:ring-on-media",
-        edge === "start" ? "rounded-s-[8px]" : "rounded-e-[8px]",
+        edge === "start" ? "rounded-s-lg" : "rounded-e-lg",
       )}
       style={{
         left: edge === "start" ? `${at}%` : undefined,
@@ -121,7 +121,7 @@ export function TrimBar({
     <div data-testid="trim-bar" className="flex flex-col gap-1.5">
       <div
         ref={track}
-        className="relative h-[54px] overflow-hidden rounded-[10px] bg-immersive-card"
+        className="relative h-[54px] overflow-hidden rounded-lg bg-immersive-card"
       >
         <div className="absolute inset-0 flex">
           {frames.map((url, index) => (

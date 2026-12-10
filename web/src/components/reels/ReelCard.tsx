@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { formatCount, formatMoney } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
-import { HangerIcon } from "./icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { truncateCaption } from "./ReelPlayer";
 import { useNativeHls, usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
@@ -311,7 +311,7 @@ export function ReelCard({
           onClick={onSave}
           className="grid size-11 place-items-center rounded-pill text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none"
         >
-          <HangerIcon width={24} height={24} filled={reel.saved} />
+          <HangerIcon size={24} filled={reel.saved} />
         </Pressable>
       </div>
 

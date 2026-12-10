@@ -44,7 +44,7 @@ export function DailyChart({
               <span
                 data-peak={i === peak || undefined}
                 className={clsx(
-                  "block w-6 rounded-[8px] max-md:w-9",
+                  "block w-6 rounded-lg max-md:w-9",
                   max === 0
                     ? "h-0.5 w-5 rounded-pill bg-border"
                     : i === peak

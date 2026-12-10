@@ -6,6 +6,7 @@
 // bottom edge from 880 while the pane scrolls. Under 744 the phone draws its
 // back arrow on the cover (or a centred header over a state); from 744 the
 // event's own route has the page's title row instead (live-page ItemTitleRow).
+import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
@@ -23,7 +24,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -55,10 +56,10 @@ const PANE =
   "flex min-h-screen flex-col md:min-h-0 md:flex-1 min-[880px]:shrink-0 min-[880px]:grow";
 
 /** The event's cover: the tile shape at every width, a sheet top on a phone, capped at 420 px wide from 744. */
-const COVER = `${TILE_ASPECT} rounded-t-[32px] md:max-w-[420px] md:rounded-2xl`;
+const COVER = `${TILE_ASPECT} rounded-t-3xl md:max-w-[420px] md:rounded-2xl`;
 
 const FOOT =
-  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
+  "inline-flex h-[52px] w-full cursor-pointer items-center justify-center rounded-card text-body font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none";
 
 /** Interested and Going: one tap answers, a second tap clears. */
 export function RsvpChips({
@@ -72,14 +73,14 @@ export function RsvpChips({
   const mine = event.my_rsvp?.state;
   return (
     <div role="group" aria-label={t("Your answer")} className="flex gap-2">
-      <ChoiceChip
+      <Chip
         label={t("Interested")}
-        selected={mine === "interested"}
+        kind={mine === "interested" ? "selected" : "default"}
         onClick={() => onRsvp(event, "interested")}
       />
-      <ChoiceChip
+      <Chip
         label={t("Going")}
-        selected={mine === "going"}
+        kind={mine === "going" ? "selected" : "default"}
         onClick={() => onRsvp(event, "going")}
       />
     </div>
@@ -152,7 +153,7 @@ export function EventDetailSkeleton() {
         <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
         <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
-          <Button kind="tonal" className="w-full" disabled>
+          <Button kind="secondary" className="w-full" disabled>
             {t("Add to Calendar")}
           </Button>
         </div>
@@ -279,7 +280,7 @@ function EventBody({
             className="w-11"
           />
           <div className="min-w-0">
-            <h2 className="font-display text-[26px] font-bold leading-8 text-text">
+            <h2 className="font-display text-title-lg font-bold leading-8 text-text">
               {event.title}
             </h2>
             <p className="text-body-lg text-text-2">
@@ -342,19 +343,23 @@ function EventBody({
         ) : null}
         {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={`${EVENTS_HOME}/${event.id}/press-kit`}
-            className="inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className="self-start"
           >
             {t("pressKitTitle")}
-          </Link>
+          </ButtonLink>
           {event.is_host || pressRole ? (
-            <Link
+            <ButtonLink
+              kind="secondary"
+              size="sm"
               href={`${EVENTS_HOME}/${event.id}/press`}
-              className="inline-flex h-9 cursor-pointer items-center self-start rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className="self-start"
             >
               {t("pressAccreditationsTitle")}
-            </Link>
+            </ButtonLink>
           ) : null}
         </div>
         <div className="mt-4 flex items-center gap-3">
@@ -372,26 +377,22 @@ function EventBody({
             </p>
           </div>
           {event.is_host ? (
-            <Link
+            <ButtonLink
+              kind="secondary"
+              size="sm"
               href={`${EVENTS_HOME}/${event.id}/attendees`}
-              className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
             >
               {t("Guest List")}
-            </Link>
+            </ButtonLink>
           ) : (
-            <Pressable
-              type="button"
+            <Button
+              kind={event.host_followed ? "secondary" : "secondary"}
+              size="sm"
               aria-pressed={event.host_followed}
               onClick={() => onFollow(event, !event.host_followed)}
-              className={clsx(
-                "inline-flex h-9 cursor-pointer items-center rounded-pill border px-4 text-caption font-semibold transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                event.host_followed
-                  ? "border-transparent bg-raised text-text hover:bg-hover active:bg-pressed"
-                  : "border-border bg-bg text-text hover:bg-hover active:bg-pressed",
-              )}
             >
               {event.host_followed ? t("Following") : t("Follow")}
-            </Pressable>
+            </Button>
           )}
         </div>
         <div

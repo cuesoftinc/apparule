@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { formatCount } from "@/lib/format";
 import type { Reel } from "@/models/entities/reel";
-import { HangerIcon } from "./icons";
+import { HangerIcon } from "@/components/icons/HangerIcon";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ReelSideActionsProps {
@@ -99,7 +99,7 @@ export function ReelSideActions({
     <div
       role="group"
       aria-label={t("Reel actions")}
-      className={clsx("flex flex-col items-center gap-[14px]", className)}
+      className={clsx("flex flex-col items-center gap-4", className)}
     >
       <Action
         tone={tone}
@@ -153,7 +153,7 @@ export function ReelSideActions({
         onClick={onSave}
       >
         {tone === "media" ? (
-          <HangerIcon filled={reel.saved} />
+          <HangerIcon size={22} filled={reel.saved} />
         ) : (
           <Bookmark size={22} className={clsx(reel.saved && "fill-current")} />
         )}

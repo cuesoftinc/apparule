@@ -5,7 +5,7 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useState } from "react";
-import { LineInput } from "@/components/ads/AdsFields";
+import { TextField } from "@/components/ui/FormFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { Switch } from "@/components/ui/Switch";
@@ -63,18 +63,18 @@ function PlaceForm({
       </div>
       {online ? null : (
         <>
-          <LineInput
+          <TextField
             label={t("Venue")}
             value={venue.name}
             autoFocus
             onChange={(e) => setVenue({ ...venue, name: e.target.value })}
           />
-          <LineInput
+          <TextField
             label={t("City")}
             value={venue.city}
             onChange={(e) => setVenue({ ...venue, city: e.target.value })}
           />
-          <LineInput
+          <TextField
             label={t("Country")}
             value={venue.country}
             onChange={(e) => setVenue({ ...venue, country: e.target.value })}

@@ -2,6 +2,7 @@
 
 // Choose Currency (Figma): a searchable list of the currencies ads are sold
 // in, one radio row each.
+import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Search } from "lucide-react";
@@ -51,7 +52,7 @@ export function AdsCurrencyDialog({
       <div className="flex flex-col gap-2">
         <div className="flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
           <Search size={18} className="shrink-0 text-text-2" aria-hidden />
-          <input
+          <BareInput
             type="text"
             role="searchbox"
             aria-label={t("Search currencies")}

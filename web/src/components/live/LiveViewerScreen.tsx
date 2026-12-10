@@ -4,6 +4,7 @@
 // over the immersive ground. Connecting, live, ended and the reconnecting
 // banner are the room; "not live yet", "couldn't load" and "isn't available"
 // are pages with the rail.
+import { MediaInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
@@ -33,8 +34,9 @@ import { formatMoney } from "@/lib/format";
 import type { LiveComment, LiveLook, LiveStream } from "@/models/entities/live";
 import styles from "./live.module.css";
 import { formatClock, formatDay } from "./live-format";
-import { LiveBadge, ViewerCount } from "./live-parts";
-import { LoadNotice, LookCard, LookRail, TicketGate } from "./LiveScale";
+import { ViewerCount } from "./live-parts";
+import { LiveBadge } from "@/components/ui/StoryRing";
+import { LoadNotice, LiveLookCard, LookRail, TicketGate } from "./LiveScale";
 import { StatePage } from "./live-page";
 import {
   REACTIONS,
@@ -220,7 +222,7 @@ function EndedRoom({
           </p>
           <Link
             href={RUNWAYS}
-            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+            className="inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
             {t("Back to Runways")}
           </Link>
@@ -316,7 +318,7 @@ function LiveRoom({
                 onReact(r.kind);
                 if (r.kind === "heart") hearts.add();
               }}
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
+              className="grid size-9 cursor-pointer place-items-center rounded-pill text-body-lg transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
             >
               <span aria-hidden>{r.glyph}</span>
             </Pressable>
@@ -373,14 +375,14 @@ function LiveRoom({
           ) : null}
           <div className="flex items-center gap-3">
             {stream.comments_enabled && (own || chat === "open") ? (
-              <input
+              <MediaInput
                 type="text"
                 aria-label={t("Add a comment")}
                 placeholder={t("Add a comment")}
                 value={text}
                 maxLength={200}
                 onChange={(e) => setText(e.target.value)}
-                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft bg-transparent px-4 text-body text-on-media outline-none transition-colors duration-120 ease-standard placeholder:text-on-media-soft focus-visible:border-on-media motion-reduce:transition-none"
+                className="h-[42px] min-w-0 flex-1 rounded-pill border border-on-media-soft px-4 transition-colors duration-120 ease-standard focus-visible:border-on-media motion-reduce:transition-none"
               />
             ) : (
               <p className="flex h-[42px] flex-1 items-center rounded-pill border border-on-media-soft px-4 text-body text-on-media-soft">
@@ -428,7 +430,7 @@ function LiveRoom({
           </div>
         </form>
         {opened ? (
-          <LookCard look={opened} onClose={() => setOpened(null)} />
+          <LiveLookCard look={opened} onClose={() => setOpened(null)} />
         ) : null}
       </RoomCard>
       {reporting ? (

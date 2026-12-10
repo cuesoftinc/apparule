@@ -39,7 +39,7 @@ function Row({
         selected && "bg-accent-tint",
       )}
     >
-      <span className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-raised text-text-2">
+      <span className="relative grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised text-text-2">
         {thumb ? (
           <Image
             src={thumb}

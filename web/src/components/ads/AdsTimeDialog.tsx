@@ -2,6 +2,7 @@
 
 // Start Time (Figma): hour, minute and AM or PM lists in a centred dialog.
 // A designed picker, no native time control.
+import { Button } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
@@ -131,13 +132,15 @@ function TimeBody({
         >
           {t("Cancel")}
         </Pressable>
-        <Pressable
+        <Button
+          kind="primary"
+          size="md"
           type="button"
           onClick={() => onApply(clockFrom(hour, minute, pm))}
-          className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+          className=""
         >
           {t("Done")}
-        </Pressable>
+        </Button>
       </div>
     </div>
   );

@@ -4,6 +4,8 @@
 // Loading and Error frames): the picture in a 9:16 card on the immersive
 // ground (full screen on a phone) with close, the text, look and effects tools,
 // the text overlay, the tagged look, the audience chip and the Post button.
+import { Button } from "@/components/ui/Button";
+import { MediaInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -95,7 +97,7 @@ function Frame({
 }
 
 const CARD =
-  "relative isolate overflow-hidden bg-immersive-card max-md:fixed max-md:inset-0 md:h-[calc(100dvh-80px)] md:aspect-[9/16] md:rounded-[24px]";
+  "relative isolate overflow-hidden bg-immersive-card max-md:fixed max-md:inset-0 md:h-[calc(100dvh-80px)] md:aspect-[9/16] md:rounded-3xl";
 
 export function StoryEditScreen({
   media,
@@ -149,7 +151,7 @@ export function StoryEditScreen({
         >
           <X size={22} strokeWidth={1.8} aria-hidden />
         </Pressable>
-        <div className="w-[calc(100vw-32px)] overflow-hidden rounded-[20px] bg-bg-elev md:w-[398px]">
+        <div className="w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-bg-elev md:w-[398px]">
           <CreatorState
             kind="error"
             state="edit-error"
@@ -166,7 +168,7 @@ export function StoryEditScreen({
             actionLabel={t("Try Again")}
             onAction={onRetry}
             primary
-            className="py-[54px]"
+            className="py-14"
           />
         </div>
       </Frame>
@@ -261,7 +263,7 @@ export function StoryEditScreen({
                   <label htmlFor="story-text" className="sr-only">
                     {t("Text on your story")}
                   </label>
-                  <input
+                  <MediaInput
                     id="story-text"
                     ref={input}
                     value={text}
@@ -276,7 +278,7 @@ export function StoryEditScreen({
                       }
                     }}
                     placeholder={t("Add text")}
-                    className="h-11 w-full border-0 border-b border-on-media-soft bg-transparent text-body-lg font-semibold text-on-media outline-none placeholder:text-on-media-soft focus:border-b-2 focus:border-on-media"
+                    className="h-11 w-full rounded-card border border-on-media-soft bg-media-pill px-3 text-body-lg font-semibold focus:border-2 focus:border-on-media"
                   />
                   <span className="tnum self-end text-micro text-on-media-soft">
                     {text.length}/{STORY_TEXT_MAX}
@@ -309,7 +311,9 @@ export function StoryEditScreen({
               ) : null}
               <div className="flex w-full items-center justify-between">
                 {canEveryone ? (
-                  <Pressable
+                  <Button
+                    kind="primary"
+                    size="sm"
                     type="button"
                     aria-label={t("Audience: {audience}. Press to change.", {
                       audience:
@@ -323,10 +327,10 @@ export function StoryEditScreen({
                         audience === "followers" ? "everyone" : "followers",
                       )
                     }
-                    className="inline-flex h-8 cursor-pointer items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
+                    className=""
                   >
                     {audience === "followers" ? t("Followers") : t("Everyone")}
-                  </Pressable>
+                  </Button>
                 ) : (
                   <span
                     data-testid="story-audience"

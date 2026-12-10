@@ -10,7 +10,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { DialogField, LineInput } from "@/components/ads/AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -164,7 +164,7 @@ const HELPER = N_(
 );
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
-function FormSkeleton() {
+function PaneFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -191,7 +191,7 @@ function FormSkeleton() {
           {HELPER}
         </p>
         <Button
-          kind="tonal"
+          kind="secondary"
           className="mt-6 w-full"
           disabled
           data-form-row="submit"
@@ -298,7 +298,7 @@ export function GoLiveScreen() {
     >
       <PageBody className="px-4 pb-10 md:px-0 md:pb-0">
         {busy ? (
-          <FormSkeleton />
+          <PaneFormSkeleton />
         ) : (
           <form
             className={CREATOR_FORM_GRID}
@@ -330,8 +330,7 @@ export function GoLiveScreen() {
             <Preview />
             <div className="flex min-w-0 flex-col">
               <div data-form-row="title" className="mt-3 min-[900px]:mt-0">
-                <LineInput
-                  valueSize="md"
+                <TextField
                   label={t("Title")}
                   value={title}
                   maxLength={120}
@@ -348,7 +347,6 @@ export function GoLiveScreen() {
               </div>
               <div data-form-row="look" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={t("Pinned Look")}
                   value={picked ? lookLabel(picked) : "None"}
                   onOpen={() => setPicking(true)}
@@ -356,7 +354,6 @@ export function GoLiveScreen() {
               </div>
               <div data-form-row="access" className="mt-2">
                 <DialogField
-                  valueSize="md"
                   label={tNow("Who Can Watch")}
                   value={accessLabel(access)}
                   onOpen={() => setChoosingAccess(true)}

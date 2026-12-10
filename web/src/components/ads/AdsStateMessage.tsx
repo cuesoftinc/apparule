@@ -2,6 +2,7 @@
 
 // The empty, error and no-access messages of the console: a 60 px circle with
 // a glyph, a title, one line and one button.
+import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
 import {
   CircleAlert,
@@ -10,7 +11,6 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 
 export type AdsStateKind = "empty" | "error" | "offline" | "denied" | "no-post";
@@ -69,22 +69,19 @@ export function AdsStateMessage({
       <h2 className="text-body-lg font-bold text-text">{title}</h2>
       <p className={clsx("text-body text-text-2", bodyClassName)}>{body}</p>
       {actionLabel && actionHref ? (
-        <Link
+        <ButtonLink
+          kind="primary"
+          size="md"
           href={actionHref}
-          className={clsx(
-            "mt-2 inline-flex h-10 cursor-pointer items-center justify-center rounded-card px-5 text-body font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-            failing
-              ? "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
-              : "bg-raised text-text hover:bg-hover active:bg-pressed",
-          )}
+          className={clsx("mt-2", failing ? "" : "")}
         >
           {actionLabel}
-        </Link>
+        </ButtonLink>
       ) : null}
       {actionLabel && !actionHref ? (
         <Button
           size="sm"
-          kind={failing ? "primary" : "tonal"}
+          kind={failing ? "primary" : "secondary"}
           className="mt-2"
           onClick={onAction}
         >

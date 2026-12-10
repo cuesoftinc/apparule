@@ -7,7 +7,6 @@
 // a readable main column and, from 1024, an aside column beside it. Empty,
 // error and no-access messages sit in <AdsState>, centred in the space left.
 import clsx from "clsx";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   AppPage,
@@ -175,30 +174,5 @@ export function ResultHeader({
       <p className="max-w-[300px] text-body text-text-2">{body}</p>
       {children}
     </div>
-  );
-}
-
-/** A button-shaped link (a route change that looks like a button). */
-export function ButtonLink({
-  href,
-  kind = "primary",
-  children,
-}: {
-  href: string;
-  kind?: "primary" | "tonal";
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className={clsx(
-        "inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-card text-[15px] font-bold transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
-        kind === "primary"
-          ? "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
-          : "bg-raised text-text hover:bg-hover active:bg-pressed",
-      )}
-    >
-      {children}
-    </Link>
   );
 }

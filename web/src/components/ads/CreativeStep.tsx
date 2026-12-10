@@ -18,10 +18,11 @@ import { adsRepo } from "@/models/repositories/ads-repo";
 import type { Post } from "@/models/entities/post";
 import type { AdCta } from "@/models/entities/ads";
 import { AdsContinue } from "./AdsContinue";
-import { FieldShell, LineInput } from "./AdsFields";
+import { FormRow } from "@/components/ui/FormRow";
+import { TextField } from "@/components/ui/FormFields";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { AdsStepFrame } from "./AdsStepFrame";
-import { ChoiceChip } from "./ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { CTA_LABELS } from "./ads-format";
 import { stepHref } from "./StepRail";
 import { useT } from "@/i18n/I18nProvider";
@@ -119,14 +120,14 @@ export function CreativeStep() {
             aria-label={t("Kind of ad")}
             className="mt-4 flex gap-2"
           >
-            <ChoiceChip
+            <Chip
               label={t("Feed Post")}
-              selected={draft.creativeKind === "feed"}
+              kind={draft.creativeKind === "feed" ? "selected" : "default"}
               onClick={() => update({ creativeKind: "feed" })}
             />
-            <ChoiceChip
+            <Chip
               label={t("Story")}
-              selected={draft.creativeKind === "story"}
+              kind={draft.creativeKind === "story" ? "selected" : "default"}
               onClick={() => update({ creativeKind: "story" })}
             />
           </div>
@@ -151,7 +152,7 @@ export function CreativeStep() {
                   aria-label={post.caption}
                   onClick={() => choose(post)}
                   className={clsx(
-                    "relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-[6px] bg-raised",
+                    "relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-md bg-raised",
                     "outline-offset-2 transition-shadow duration-120 ease-standard motion-reduce:transition-none",
                     selected
                       ? "ring-2 ring-accent"
@@ -171,28 +172,27 @@ export function CreativeStep() {
               );
             })}
           </div>
-          <LineInput
+          <TextField
             className="mt-4"
             label={t("Headline")}
             value={draft.headline}
             maxLength={HEADLINE_MAX}
             onChange={(e) => update({ headline: e.target.value })}
-            hint={
+            helper={
               <span className="tnum">
                 {draft.headline.length} {t("of")} {HEADLINE_MAX}{" "}
                 {t("characters")}
               </span>
             }
           />
-          <FieldShell label={t("Button")} className="mt-2">
+          <FormRow label={t("Button")} className="mt-2">
             <Select
-              variant="line"
               aria-label={t("Button")}
               options={CTA_OPTIONS}
               value={draft.cta}
               onValueChange={(v) => update({ cta: v as AdCta })}
             />
-          </FieldShell>
+          </FormRow>
           <AdsContinue
             disabled={!ready}
             onClick={() => router.push(stepHref("audience"))}

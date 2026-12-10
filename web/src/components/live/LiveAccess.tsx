@@ -187,7 +187,7 @@ export function AccessDialog({
           type="button"
           disabled={!ready}
           onClick={() => onOpenChange(false)}
-          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-[15px] font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent motion-reduce:transition-none"
+          className="mt-4 h-11 w-full cursor-pointer rounded-card bg-accent text-body font-bold text-on-accent transition-colors duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-accent motion-reduce:transition-none"
         >
           {tNow("Done")}
         </Pressable>

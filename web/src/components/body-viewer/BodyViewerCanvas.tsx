@@ -1,6 +1,6 @@
 "use client";
 
-import { Pressable } from "@/components/ui/Pressable";
+import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Banner } from "@/components/ui/Banner";
@@ -31,7 +31,7 @@ interface Outcome {
 const TOUCH_CHIP = "min-h-[44px] min-w-[44px] justify-center px-4";
 const HOVER_CHIP = {
   default:
-    "enabled:hover:border-text-2/40 enabled:hover:bg-border/30 enabled:active:bg-[rgba(128,128,128,0.18)]",
+    "enabled:hover:border-text-2/40 enabled:hover:bg-border/30 enabled:active:bg-pressed",
   selected: "enabled:hover:bg-text/85 enabled:active:bg-text/70",
 };
 
@@ -218,14 +218,16 @@ export default function BodyViewerCanvas({
           <Skeleton kind="media" className="absolute inset-0 h-full" />
         ) : null}
         {!controls && status === "ready" ? (
-          <Pressable
+          <Button
+            kind="secondary"
+            size="sm"
             type="button"
             aria-label={t("Reset view")}
             onClick={reset}
-            className="absolute end-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
+            className="absolute end-2 top-2"
           >
             {t("Reset")}
-          </Pressable>
+          </Button>
         ) : null}
       </div>
       <div

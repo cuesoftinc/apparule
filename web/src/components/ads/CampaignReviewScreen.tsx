@@ -1,6 +1,7 @@
 "use client";
 
 // AD11 · Campaign Review: the result of the check on one campaign.
+import { ButtonLink } from "@/components/ui/Button";
 import {
   Bell,
   Calendar,
@@ -18,14 +19,7 @@ import { useAdReview } from "@/controllers/use-ads";
 import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
-import {
-  AdsBody,
-  AdsPage,
-  AdsState,
-  ButtonLink,
-  IconList,
-  ResultHeader,
-} from "./AdsPage";
+import { AdsBody, AdsPage, AdsState, IconList, ResultHeader } from "./AdsPage";
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
@@ -78,7 +72,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         actions={
           <div className="mt-8">
             {" "}
-            <ButtonLink href={ADS_HOME} kind="tonal">
+            <ButtonLink href={ADS_HOME} kind="secondary">
               {t("Back to Campaigns")}
             </ButtonLink>
           </div>
@@ -121,7 +115,7 @@ function ReviewBody({ campaign }: { campaign: AdCampaign }) {
         actions={
           <div className="mt-8">
             {" "}
-            <ButtonLink href={ADS_HOME} kind="tonal">
+            <ButtonLink href={ADS_HOME} kind="secondary">
               {t("Back to Campaigns")}
             </ButtonLink>
           </div>

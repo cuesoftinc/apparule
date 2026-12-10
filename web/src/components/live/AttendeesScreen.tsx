@@ -2,13 +2,14 @@
 
 // Event Attendees (LV8): the host's guest list, Going or Interested, with a
 // search field and a role filter. Only the host reads it.
-import { Pressable } from "@/components/ui/Pressable";
-import clsx from "clsx";
+import { IconButton } from "@/components/ui/IconButton";
+import { Button } from "@/components/ui/Button";
+import { BareInput } from "@/components/ui/Input";
 import { Lock, Search, SlidersHorizontal, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
@@ -68,16 +69,18 @@ function Row({
         </p>
       </div>
       {account.is_designer && !attendee.followed ? (
-        <Pressable
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           aria-label={t("Follow {displayName}", {
             displayName: account.display_name,
           })}
           onClick={() => onFollow(account.username)}
-          className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className=""
         >
           {t("Follow")}
-        </Pressable>
+        </Button>
       ) : null}
     </li>
   );
@@ -144,16 +147,16 @@ export function AttendeesScreen({ id }: { id: string }) {
             aria-label={t("Guest list")}
             className="mt-1 flex gap-2"
           >
-            <ChoiceChip
+            <Chip
               label={
                 ev
                   ? t("Going {count}", { count: formatCount(ev.going_count) })
                   : t("Going")
               }
-              selected={tab === "going"}
+              kind={tab === "going" ? "selected" : "default"}
               onClick={() => setTab("going")}
             />
-            <ChoiceChip
+            <Chip
               label={
                 ev
                   ? t("Interested {count}", {
@@ -161,14 +164,14 @@ export function AttendeesScreen({ id }: { id: string }) {
                     })
                   : t("Interested")
               }
-              selected={tab === "interested"}
+              kind={tab === "interested" ? "selected" : "default"}
               onClick={() => setTab("interested")}
             />
           </div>
           {state.status === "ready" && !empty ? (
             <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
-              <input
+              <BareInput
                 type="text"
                 role="searchbox"
                 aria-label={t("Search attendees")}
@@ -182,18 +185,16 @@ export function AttendeesScreen({ id }: { id: string }) {
               {query.length > 0 ? (
                 <SearchClearButton size={18} onClear={() => setQuery("")} />
               ) : null}
-              <Pressable
+              <IconButton
+                size="sm"
                 type="button"
                 aria-label={t("Filter attendees")}
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((v) => !v)}
-                className={clsx(
-                  "grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-                  (filtersOpen || role !== "all") && "bg-accent-tint",
-                )}
+                tone={filtersOpen || role !== "all" ? "tint" : "default"}
               >
                 <SlidersHorizontal size={18} aria-hidden />
-              </Pressable>
+              </IconButton>
             </div>
           ) : null}
           {filtersOpen && state.status === "ready" && !empty ? (
@@ -203,10 +204,10 @@ export function AttendeesScreen({ id }: { id: string }) {
               className="mt-3 flex gap-2"
             >
               {ROLES.map((r) => (
-                <ChoiceChip
+                <Chip
                   key={r.key}
                   label={r.label}
-                  selected={role === r.key}
+                  kind={role === r.key ? "selected" : "default"}
                   onClick={() => setRole(r.key)}
                 />
               ))}

@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { useBookings } from "@/controllers/use-bookings";
 import { useRoles } from "@/controllers/use-roles";
 import { formatMoney } from "@/lib/format";
@@ -123,7 +123,12 @@ function BookingRow({
         </div>
       ) : cancellable ? (
         <div className="flex gap-2 md:ps-14">
-          <Button size="sm" kind="danger" loading={busy} onClick={onCancel}>
+          <Button
+            size="sm"
+            kind="quietDanger"
+            loading={busy}
+            onClick={onCancel}
+          >
             {t("Cancel Booking")}
           </Button>
         </div>
@@ -177,14 +182,14 @@ export function BookingsScreen() {
         className="px-4 pt-2 md:px-0 md:pt-0"
       >
         <div className="flex gap-2">
-          <ChoiceChip
+          <Chip
             label={t("Requested by Me")}
-            selected={side === "requester"}
+            kind={side === "requester" ? "selected" : "default"}
             onClick={() => setPicked("requester")}
           />
-          <ChoiceChip
+          <Chip
             label={t("Asked of Me")}
-            selected={side === "model"}
+            kind={side === "model" ? "selected" : "default"}
             onClick={() => setPicked("model")}
           />
         </div>

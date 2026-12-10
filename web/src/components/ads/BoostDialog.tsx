@@ -2,6 +2,7 @@
 
 // AD6 · Boost Sheet: promote one of your own looks with a budget and a
 // number of days. A centred dialog over the page it was opened from.
+import { RangeInput } from "@/components/ui/Input";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -21,8 +22,8 @@ import { adsRepo } from "@/models/repositories/ads-repo";
 import type { Post } from "@/models/entities/post";
 import type { AdAudience, AdRateCard } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
-import { Bone } from "./AdsSkeleton";
-import { ChoiceChip } from "./ChoiceChip";
+import { Bone } from "@/components/ui/Skeleton";
+import { Chip } from "@/components/ui/Chip";
 import { EstimateCard } from "./EstimateCard";
 import { currencyRowTitle } from "./ads-format";
 import styles from "./ads.module.css";
@@ -167,9 +168,8 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
             {formatMoney(budget, rate.currency)}
           </output>
         </div>
-        <input
+        <RangeInput
           id="boost-budget"
-          type="range"
           aria-label={t("Total budget")}
           min={min}
           max={max}
@@ -190,10 +190,10 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       </div>
       <div role="group" aria-label={t("Days to run")} className="flex gap-2">
         {DURATIONS.map((d) => (
-          <ChoiceChip
+          <Chip
             key={d}
             label={t("{d} Days", { d: d })}
-            selected={days === d}
+            kind={days === d ? "selected" : "default"}
             onClick={() => setDays(d)}
           />
         ))}
@@ -263,10 +263,10 @@ function BoostCurrencyChoice({
         className="flex flex-wrap gap-2"
       >
         {currencies.map((code) => (
-          <ChoiceChip
+          <Chip
             key={code}
             label={currencyRowTitle(code)}
-            selected={false}
+            kind={false ? "selected" : "default"}
             onClick={() => onPick(code)}
           />
         ))}

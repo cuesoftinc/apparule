@@ -9,7 +9,7 @@
 import { Radio } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { ChoiceChip } from "@/components/ads/ChoiceChip";
+import { Chip } from "@/components/ui/Chip";
 import { CapabilityState } from "@/components/ui/CapabilityState";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
@@ -21,7 +21,7 @@ import {
 import {
   FashionWeekCard,
   FashionWeekCardSkeleton,
-  LiveTile,
+  LiveEventTile,
   SectionHead,
   SectionHeadSkeleton,
   TileGrid,
@@ -69,10 +69,10 @@ function Chips({
       className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
     >
       {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
-        <ChoiceChip
+        <Chip
           key={f.key}
           label={f.label}
-          selected={filter === f.key}
+          kind={filter === f.key ? "selected" : "default"}
           aria-disabled={disabled || undefined}
           tabIndex={disabled ? -1 : undefined}
           className={disabled ? "pointer-events-none" : undefined}
@@ -138,7 +138,7 @@ function Loaded({
       count: now.length,
       tiles: now.map((s) => (
         <div role="listitem" key={s.id}>
-          <LiveTile source={{ kind: "live", stream: s }} />
+          <LiveEventTile source={{ kind: "live", stream: s }} />
         </div>
       )),
     },
@@ -148,7 +148,7 @@ function Loaded({
       count: upcoming.length,
       tiles: upcoming.map((s) => (
         <div role="listitem" key={s.id}>
-          <LiveTile source={{ kind: "upcoming", stream: s }} />
+          <LiveEventTile source={{ kind: "upcoming", stream: s }} />
         </div>
       )),
     },
@@ -158,7 +158,7 @@ function Loaded({
       count: replays.length,
       tiles: replays.map((r) => (
         <div role="listitem" key={r.id}>
-          <LiveTile source={{ kind: "replay", replay: r }} />
+          <LiveEventTile source={{ kind: "replay", replay: r }} />
         </div>
       )),
     },

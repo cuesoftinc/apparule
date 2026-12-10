@@ -187,13 +187,15 @@ export function TaggedModelsField({
             }
           />
         ))}
-        <Pressable
+        <Button
+          kind="secondary"
+          size="sm"
           type="button"
           onClick={onOpen}
-          className="inline-flex h-8 cursor-pointer items-center rounded-pill border border-border bg-bg px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {value.length === 0 ? t("Add Models") : t("Edit")}
-        </Pressable>
+        </Button>
       </div>
       <p className="text-micro text-text-2">
         {t("Up to")} {MAX_MODEL_TAGS} {t("models who wore this look.")}

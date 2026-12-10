@@ -8,7 +8,7 @@ import { Lock, Ticket } from "lucide-react";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsCurrencyDialog } from "@/components/ads/AdsCurrencyDialog";
-import { DialogField, LineInput } from "@/components/ads/AdsFields";
+import { DialogField, TextField } from "@/components/ui/FormFields";
 import {
   CURRENCY_NAMES,
   currencyFieldLabel,
@@ -128,8 +128,7 @@ function TierForm({
         void submit();
       }}
     >
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Tier Name")}
         value={draft.name}
         maxLength={60}
@@ -137,16 +136,14 @@ function TierForm({
         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
       />
       <DialogField
-        valueSize="md"
         label={t("Currency")}
         value={currencyFieldLabel(draft.currency)}
         onOpen={() => (draft.locked ? undefined : setPicking(true))}
-        hint={
+        helper={
           draft.locked ? t("The price is fixed once a ticket sold.") : undefined
         }
       />
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Price")}
         inputMode="decimal"
         value={draft.price}
@@ -155,8 +152,7 @@ function TierForm({
         error={errors.price}
         onChange={(e) => setDraft({ ...draft, price: e.target.value })}
       />
-      <LineInput
-        valueSize="md"
+      <TextField
         label={t("Quantity")}
         inputMode="numeric"
         value={draft.quantity}
