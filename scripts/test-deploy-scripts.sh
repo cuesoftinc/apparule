@@ -147,7 +147,17 @@ fresh; echo '1|ERROR: (gcloud.run.services.describe) PERMISSION_DENIED' >"$STATE
 expect "exists: a read that fails for another reason fails the release" 1 $s 0 "$(count cmd.calls)" "cannot read apparule-api-media"
 
 fresh; echo '0|' >"$STATE/describe"; run_exists "$AR/apparule-api-media@"; s=$?
-expect "exists: no tested digest skips the service" 0 $s 0 "$(count cmd.calls)" "no tested digest"
+expect "exists: a service that exists with no digest fails, never skipped" 1 $s 0 "$(count cmd.calls)" "exists but there is no tested digest"
+[ ! -s "$STATE/deployed" ] || { failed=$((failed + 1)); echo "FAIL exists: a service with no digest is listed"; }
+
+fresh; echo '1|ERROR: (gcloud.run.services.describe) Cannot find service [apparule-api-media]' >"$STATE/describe"; run_exists "$AR/apparule-api-media@"; s=$?
+expect "exists: an undeclared service with no digest is skipped with a notice" 0 $s 0 "$(count cmd.calls)" "not declared in this project yet"
+
+fresh; echo '1|ERROR: (gcloud.run.services.describe) Cannot find service [apparule-api-media]' >"$STATE/describe"; REQUIRE_DECLARED=1 run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: REQUIRE_DECLARED fails a service the stack has not created" 1 $s 0 "$(count cmd.calls)" "this release requires it"
+
+fresh; echo '0|' >"$STATE/describe"; printf '0|Done.\n' >"$STATE/script"; REQUIRE_DECLARED=1 run_exists "$AR/apparule-api-media@$D1"; s=$?
+expect "exists: REQUIRE_DECLARED still deploys a declared service" 0 $s 1 "$(count cmd.calls)" "Done."
 
 fresh; echo '0|' >"$STATE/describe"; printf '1|ERROR: PERMISSION_DENIED\n' >"$STATE/script"; run_exists "$AR/apparule-api-media@$D1"; s=$?
 expect "exists: a failed deploy fails the release and is not listed" 1 $s 1 "$(count cmd.calls)" "PERMISSION_DENIED"
@@ -160,6 +170,12 @@ grep -qx "run jobs describe apparule-tryon-drape --region us-central1 --format v
 
 fresh; echo '1|ERROR: (gcloud.run.jobs.describe) Cannot find job [apparule-tryon-drape]' >"$STATE/describe"; run_job "$AR/apparule-api-tryon@$D1"; s=$?
 expect "exists: a job the stack has not created is skipped" 0 $s 0 "$(count cmd.calls)" "not declared in this project yet"
+
+fresh; echo '1|ERROR: (gcloud.run.jobs.describe) Cannot find job [apparule-tryon-drape]' >"$STATE/describe"; REQUIRE_DECLARED=1 run_job "$AR/apparule-api-tryon@$D1"; s=$?
+expect "exists: REQUIRE_DECLARED leaves a job the stack keeps off skipped" 0 $s 0 "$(count cmd.calls)" "not declared in this project yet"
+
+fresh; echo '0|' >"$STATE/describe"; run_job "$AR/apparule-api-tryon@"; s=$?
+expect "exists: a job that exists with no digest fails" 1 $s 0 "$(count cmd.calls)" "exists but there is no tested digest"
 
 fresh; echo '0|' >"$STATE/describe"; env PATH="$work/bin:$PATH" REGION=us-central1 DEPLOY_KIND=pods "$exists" j "$AR/apparule-api-tryon@$D1" fakecmd >"$STATE/out" 2>&1; s=$?
 expect "exists: an unknown kind is refused" 2 $s 0 "$(count cmd.calls)" "DEPLOY_KIND must be"
