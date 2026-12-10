@@ -21,6 +21,7 @@ from kafka.consumer import Consumer
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from storage import from_settings
+from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
 from transcode import Worker
 from transcode.events import oidc_verifier
@@ -48,7 +49,7 @@ class SettlingProducer:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-media")
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
     producer = Producer(settings, contract, store)
@@ -95,5 +96,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="apparule-api-media", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+# On request-based CPU a span written after the response waits for the next request: send them before the last byte.
+app.add_middleware(FlushBeforeResponseEnd)
 app.include_router(health_router)
 app.include_router(events_router)

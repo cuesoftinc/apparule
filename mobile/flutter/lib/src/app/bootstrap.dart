@@ -1,6 +1,9 @@
 import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
+import 'package:apparule/src/core/telemetry/datadog_telemetry_service.dart';
+import 'package:apparule/src/core/telemetry/telemetry_config.dart';
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
@@ -17,13 +20,35 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 /// `flutterfire configure`-generated options file — `firebase_options
 /// .dart` for prod, `firebase_options_dev.dart` for dev). Auth does not
 /// use it (§9). No entrypoint passes it yet; generating the options
-/// files is blocked on `firebase login --reauth`. Error zones/crash
-/// reporting join when that lands.
+/// files is blocked on `firebase login --reauth`.
+///
+/// [telemetry] is the Datadog configuration; unset, it is read from the
+/// `DD_CLIENT_TOKEN` and `DD_APPLICATION_ID` defines. When both are set the
+/// app starts inside `DatadogSdk.runApp`, which reports Flutter and platform
+/// errors and native crashes; otherwise nothing is sent.
 Future<void> bootstrap({
   required AppFlavor flavor,
   List<Override> overrides = const <Override>[],
   FirebaseOptions? firebaseOptions,
+  TelemetryConfig? telemetry,
 }) async {
+  final config = telemetry ?? TelemetryConfig.fromEnvironment(flavor);
+  if (config.enabled) {
+    await DatadogTelemetryService.runApp(
+      config,
+      (service) => _start(flavor, overrides, firebaseOptions, service),
+    );
+  } else {
+    await _start(flavor, overrides, firebaseOptions, null);
+  }
+}
+
+Future<void> _start(
+  AppFlavor flavor,
+  List<Override> overrides,
+  FirebaseOptions? firebaseOptions,
+  TelemetryService? telemetry,
+) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (firebaseOptions != null) {
     await Firebase.initializeApp(options: firebaseOptions);
@@ -33,6 +58,8 @@ Future<void> bootstrap({
       retry: appProviderRetry,
       overrides: <Override>[
         appFlavorProvider.overrideWith((ref) => flavor),
+        if (telemetry != null)
+          telemetryServiceProvider.overrideWith((ref) => telemetry),
         ...overrides,
       ],
       child: const ApparuleApp(),

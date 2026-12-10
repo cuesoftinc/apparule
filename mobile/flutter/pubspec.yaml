@@ -24,6 +24,10 @@ dependencies:
   # ride `CameraServiceFake` (bundled sample frame, no hardware).
   camera: ^0.12.2
   crypto: ^3.0.8
+  # Datadog RUM, crash reports and APM tracing of the API calls (pinned exactly):
+  # the seam is lib/src/core/telemetry, off until DD_CLIENT_TOKEN and DD_APPLICATION_ID are defined.
+  datadog_dio: 2.3.0
+  datadog_flutter_plugin: 3.7.0
   # iOS 26 Liquid Glass surface under the floating tab bar (C62): the native
   # glass behind Apparule's own tab items, the technique cueprise-mobile uses.
   cupertino_native_better: 2.12.0

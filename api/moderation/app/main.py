@@ -39,7 +39,7 @@ def error(status: int, code: str, message: str, details: dict | None = None) -> 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, "apparule-api-moderation")
     policy = policy_of(settings)
     model = classifier_mod.load(settings)
     await run_in_threadpool(model.warm_up)

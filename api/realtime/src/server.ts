@@ -1,11 +1,18 @@
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
 import type { Audience } from "./audience";
 import type { Bus } from "./bus";
 import type { Config } from "./config";
 import type { Logger } from "./log";
+import { Router } from "./router";
 import { Session } from "./session";
+import { versionInfo } from "./version";
 import { TicketError, TicketVerifier } from "./ticket";
 
 export interface Deps {
@@ -46,21 +53,24 @@ export const createGateway = (deps: Deps): Gateway => {
     perMessageDeflate: false,
   });
 
+  const json = (res: ServerResponse, status: number, body: unknown) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  const router = new Router()
+    .get("/health", (_req, res) => json(res, 200, { status: "healthy" }))
+    .get("/version", (_req, res) => json(res, 200, versionInfo()))
+    .get("/ready", (_req, res) =>
+      bus.ready() && !draining
+        ? json(res, 200, { status: "ready", connections: total })
+        : json(res, 503, { status: "not_ready" }),
+    );
+
   const server = createServer((req, res) => {
     const path = (req.url ?? "").split("?")[0];
-    const json = (status: number, body: unknown) => {
-      res.writeHead(status, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(body));
-    };
-    if (req.method === "GET" && path === "/health") {
-      return json(200, { status: "healthy" });
-    }
-    if (req.method === "GET" && path === "/ready") {
-      return bus.ready() && !draining
-        ? json(200, { status: "ready", connections: total })
-        : json(503, { status: "not_ready" });
-    }
-    json(404, { error: "not_found" });
+    const handler = router.match(req.method, path);
+    if (handler) return handler(req, res);
+    json(res, 404, { error: "not_found" });
   });
 
   server.on("upgrade", (req, socket, head) => {
@@ -104,7 +114,10 @@ export const createGateway = (deps: Deps): Gateway => {
         }
       } catch (err) {
         // Without Redis a ticket cannot be made single use: refuse rather than guess.
-        log.error("ticket claim failed", { error: String(err) });
+        log.error("ticket claim failed", {
+          error: String(err),
+          errorKind: "TicketClaimError",
+        });
         return refuse(socket, 503, "Service Unavailable");
       }
       // A drain that began during the awaits above must not take a new socket.
@@ -125,12 +138,18 @@ export const createGateway = (deps: Deps): Gateway => {
           oldest.close("replaced");
         }
         session.start().catch((err) => {
-          log.error("subscribe failed", { error: String(err) });
+          log.error("subscribe failed", {
+            error: String(err),
+            errorKind: "SubscribeError",
+          });
           session.close("ticket_expired");
         });
       });
     })().catch((err) => {
-      log.error("upgrade failed", { error: String(err) });
+      log.error("upgrade failed", {
+        error: String(err),
+        errorKind: "UpgradeError",
+      });
       socket.destroy();
     });
   });

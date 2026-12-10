@@ -1,7 +1,18 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
+const { name, version } = JSON.parse(
+  readFileSync("./package.json", "utf8"),
+) as {
+  name: string;
+  version: string;
+};
+
 const baseConfig: NextConfig = {
+  // Browser sourcemaps are uploaded to Datadog in the build and then removed.
+  productionBrowserSourceMaps: true,
+  env: { NEXT_PUBLIC_DD_SERVICE: name, NEXT_PUBLIC_DD_VERSION: version },
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",

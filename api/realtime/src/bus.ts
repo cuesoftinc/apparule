@@ -54,7 +54,10 @@ export class RedisBus implements Bus {
         try {
           l(payload);
         } catch (err) {
-          this.log.error("listener failed", { error: String(err) });
+          this.log.error("listener failed", {
+            error: String(err),
+            errorKind: "ListenerError",
+          });
         }
       }
     });

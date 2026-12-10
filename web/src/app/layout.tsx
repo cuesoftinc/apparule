@@ -1,3 +1,4 @@
+import { DatadogAppRouter } from "@datadog/browser-rum-nextjs";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
@@ -91,6 +92,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: localeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-text">
+        <DatadogAppRouter />
         {structuredData().map((node) => (
           <script
             key={String(node["@type"])}

@@ -1,16 +1,27 @@
-"""/health (the process is up) and /ready (the consumer is running), on a thread: the work arrives over Kafka.
+"""/health (the process is up), /version (the release) and /ready (the consumer is running), on a thread: the work arrives over Kafka.
 
 With a `fit` callable it also serves POST /v1/fit, and with a `settle` callable POST /internal/settle, which wakes a worker that sleeps; both need a verified caller."""
 
 from __future__ import annotations
 
 import json
+import os
 import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 1 << 16
 SOCKET_TIMEOUT = 10.0
+
+
+def release() -> dict:
+    """The deployed release, from the variables CI stamps on the service."""
+    return {
+        "service": os.environ.get("DD_SERVICE", "").strip() or "apparule-api-tryon",
+        "version": os.environ.get("DD_VERSION", "").strip(),
+        "commit": os.environ.get("DD_GIT_COMMIT_SHA", "").strip(),
+        "env": os.environ.get("DD_ENV") or os.environ.get("APP_ENV", ""),
+    }
 
 
 def make_handler(
@@ -27,6 +38,8 @@ def make_handler(
         def do_GET(self):  # noqa: N802
             if self.path == "/health":
                 self._send(200, {"status": "healthy"})
+            elif self.path == "/version":
+                self._send(200, release())
             elif self.path == "/ready":
                 ok = ready()
                 self._send(200 if ok else 503, {"status": "ready" if ok else "not_ready"})

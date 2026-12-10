@@ -8,6 +8,9 @@ JOB    ?= captures
 DEPLOYED_REF ?= origin/main
 
 # LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
+# Image builds fetch the private Cuesoft observability libraries with this token (compose build secrets gh_token and node_auth_token).
+export GH_PACKAGES_TOKEN ?= $(shell gh auth token 2>/dev/null)
+
 export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
 
 # seed-local reaches the compose stack through its published ports; SEED_HOST is where phones reach this machine.
@@ -28,8 +31,8 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
-        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
+        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -205,6 +208,9 @@ mobile-android-bundle: ## Prod Android app bundle signed with the upload key (AP
 mobile-android-upload: ## Release the prod bundle to Google Play (TRACK=internal, RELEASE_STATUS=draft; ACCESS_TOKEN or PLAY_SERVICE_ACCOUNT and GCLOUD_ACCOUNT)
 	$(MOBILE_STORE) tool/store/android_release.sh upload
 
+mobile-datadog-symbols: ## Upload the prod build's Dart symbols, Android mapping and iOS dSYMs to Datadog (VERSION=<pubspec x.y.z>; DD_API_KEY from Doppler)
+	$(MOBILE_STORE) tool/upload_datadog_symbols.sh $(VERSION)
+
 mobile-ios-release: mobile-ios-archive mobile-ios-upload ## Archive and upload the prod iOS app in one go
 
 mobile-android-release: mobile-android-bundle mobile-android-upload ## Build and release the prod Android bundle in one go
@@ -213,6 +219,18 @@ verify: verify-common verify-uploads verify-realtime verify-moderation verify-se
 
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
+
+check-observability: ## Fail when a service is not wired to Datadog: serverless-init, exact ddtrace and library pins, obs.Init, the catalog
+	@scripts/check-observability.sh
+
+test-observability-check: ## Break each rule of check-observability on a scratch copy and require the check to fail
+	@scripts/test-check-observability.sh
+
+test-check-observability-node: ## Run the Cloud Run Node check wrapper (App Hosting rules skipped) against a stub check bin
+	@scripts/test-check-observability-node.sh
+
+check-python-telemetry-parity: ## Fail when the Python services' telemetry modules differ or miss the shared log contract fixtures
+	@api/common/contract/observability/check-python-telemetry-parity.sh
 
 check-deploy-registry: ## Fail when a Cloud Run deploy pulls from anywhere but Artifact Registry by digest, retries a missing image, or segmentation is built without the Anny fit
 	@scripts/check-deploy-registry.sh
@@ -259,7 +277,7 @@ SANDBOX_IMAGE    := apparule-uploads-sandbox-check
 SANDBOX_RUN      := docker run --rm --cap-drop ALL --security-opt no-new-privileges --security-opt apparmor=$(SANDBOX_APPARMOR) -v "$(CURDIR)/api/uploads/scripts:/check:ro"
 
 check-video-sandbox: ## Build the api/uploads image; run a real sandboxed re-encode and the confinement checks under the custom seccomp profile, and show Docker's default profile fails closed
-	docker build --target runner -f api/uploads/Dockerfile -t $(SANDBOX_IMAGE) .
+	docker build --secret id=node_auth_token,env=NODE_AUTH_TOKEN --target runner -f api/uploads/Dockerfile -t $(SANDBOX_IMAGE) .
 	$(SANDBOX_RUN) --security-opt seccomp=$(SANDBOX_PROFILE) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs
 	$(SANDBOX_RUN) $(SANDBOX_IMAGE) node /check/video-sandbox-check.mjs --expect-unavailable
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 )
 
@@ -47,6 +48,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"healthy"}`))
 	})
+	root.HandleFunc("GET /version", versionHandler(logging.ServiceCommon))
 	root.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()

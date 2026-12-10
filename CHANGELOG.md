@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Press accreditation and wholesale buyer accounts with quotes.
 - French, Portuguese, Swahili and Arabic, with right-to-left layout.
 - Landing page shows real fashion weeks in a wide scroll show.
+- Datadog traces, contract logs and release versions on every API service.
+- Datadog RUM, browser logs and sourcemaps on the web app and the mobile app.
+- A public version route on every API service.
 
 ### Changed
 

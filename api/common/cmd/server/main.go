@@ -17,6 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
+	"github.com/cuesoftinc/observability/go/ddlog"
+	"github.com/cuesoftinc/observability/go/obs"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
@@ -29,13 +32,22 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	_ "github.com/cuesoftinc/apparule/api/common/internal/tracerlog"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
 func main() {
-	slog.SetDefault(logging.New(os.Stdout, os.Getenv("LOG_LEVEL")))
+	// Contract records on stdout, tracer messages included, or Datadog files them as debug.
+	log := logging.New(os.Stdout, os.Getenv("LOG_LEVEL"), logging.ServiceCommon)
+	slog.SetDefault(log)
+	tracer.UseLogger(ddlog.New(log))
+	if err := obs.Init(obs.Options{Service: logging.ServiceCommon, Env: logging.Env(), Version: logging.Version()}); err != nil {
+		log.Warn("datadog tracer init failed", "event", "dd.tracer_init_failed", "error", err)
+	}
+	defer obs.Stop()
 	if err := run(); err != nil {
 		slog.Error("exiting", "error", err)
+		obs.Stop()
 		os.Exit(1)
 	}
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_depth.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -91,6 +92,7 @@ GoRouter router(Ref ref) {
     observers: <NavigatorObserver>[
       CNTabBarRouteObserver(),
       ModalDepthObserver(ref.read(modalDepthProvider)),
+      ?ref.read(telemetryServiceProvider).navigatorObserver,
     ],
     initialLocation: storyProofRoute() ?? homeLocation,
     refreshListenable: sessionRefresh,

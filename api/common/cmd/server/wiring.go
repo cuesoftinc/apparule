@@ -164,6 +164,7 @@ func (w *settleWiring) handler(h *handler.Handlers, sso *handler.AuthHandler, au
 	api := router.New(h, sso, auth, corsOrigins, w.ready, w.jobs, w.settles)
 	if w.onRequest {
 		api = flushBeforeResponse(api, w.flushOutbox)
+		api = flushTracesBeforeResponse(api, flushTracer)
 	}
 	return api
 }

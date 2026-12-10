@@ -8,6 +8,10 @@ enum StoreDefine {
   /// The release cannot work without it.
   required,
 
+  /// The release works without it; a store build sets it when the service
+  /// exists (Datadog RUM stays off without both of its defines).
+  optional,
+
   /// A dev-phone switch (fakes, sample data, state pictures); never in a
   /// store build.
   refused,
@@ -19,6 +23,8 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'API_URL': StoreDefine.required,
   'APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER': StoreDefine.required,
   'CAPTURE_PHOTOS': StoreDefine.refused,
+  'DD_APPLICATION_ID': StoreDefine.optional,
+  'DD_CLIENT_TOKEN': StoreDefine.optional,
   'HIDE_SIGN_IN_PROVIDERS': StoreDefine.refused,
   'SAMPLE_DISCOVER': StoreDefine.refused,
   'SAMPLE_MESSAGES': StoreDefine.refused,
@@ -46,7 +52,9 @@ List<String> prodEnvViolations(
   for (final entry in env.entries) {
     final kind = appDefines[entry.key];
     if (kind == null) {
-      problems.add('${entry.key} is not a define the app reads');
+      problems.add(
+        '${entry.key} is not on the store allowlist (the defines the app reads)',
+      );
     } else if (kind == StoreDefine.refused) {
       problems.add('${entry.key} is a dev-phone switch, not for a store build');
     } else if (entry.value is! String || (entry.value! as String).isEmpty) {

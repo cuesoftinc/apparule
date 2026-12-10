@@ -115,7 +115,7 @@ def main() -> None:
         config = Config.from_env()
     except ConfigError as exc:
         raise SystemExit(f"tryon worker: {exc}") from None
-    logs.configure(config.log_level)
+    logs.configure(config.log_level, "apparule-api-tryon")
     asyncio.run(run(config))
 
 
