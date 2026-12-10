@@ -1345,7 +1345,7 @@
   "eventCreateTime": "Heure",
   "eventCreateLocation": "Lieu",
   "eventCreateLocationHint": "Lieu, ville",
-  "eventCreateLocationMissing": "Ajoutez le lieu et la ville, sous la forme Lieu, Ville.",
+  "eventCreateLocationMissing": "Ajoutez le lieu et la ville, séparés par une virgule.",
   "eventCreateOnlineOnly": "Les événements des comptes de moins de 18 ans se tiennent en ligne, sans lieu.",
   "eventCreateWeek": "Semaine de la mode (facultatif)",
   "eventCreateWeekHint": "Choisir",

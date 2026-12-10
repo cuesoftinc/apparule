@@ -1345,7 +1345,7 @@
   "eventCreateTime": "Saa",
   "eventCreateLocation": "Mahali",
   "eventCreateLocationHint": "Mahali, jiji",
-  "eventCreateLocationMissing": "Ongeza mahali na jiji, kama Mahali, Jiji.",
+  "eventCreateLocationMissing": "Ongeza mahali na jiji, ukitenganisha kwa koma.",
   "eventCreateOnlineOnly": "Matukio ya akaunti za chini ya miaka 18 hufanyika mtandaoni, bila mahali.",
   "eventCreateWeek": "Wiki ya mitindo (si lazima)",
   "eventCreateWeekHint": "Chagua",

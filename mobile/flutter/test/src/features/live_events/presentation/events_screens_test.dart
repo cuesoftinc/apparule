@@ -623,7 +623,7 @@ void main() {
       await tester.tap(find.text('Publish Event'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Add the venue and city, as Venue, City.'),
+        find.text('Add the venue and city, separated by a comma.'),
         findsWidgets,
       );
       expect(events.calls.where((c) => c.startsWith('create')), isEmpty);
