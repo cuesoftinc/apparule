@@ -31,7 +31,8 @@ RUN CGO_ENABLED=0 orchestrion go build -trimpath -ldflags="-s -w" -o /out/server
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 appuser
 WORKDIR /app
-COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
+# Alpine runs on musl: the glibc build of datadog-init cannot load here.
+COPY --from=gcr.io/datadoghq/serverless-init:1-alpine /datadog-init /app/datadog-init
 COPY --from=builder /out/server /out/jobs /out/liveprovider /out/stripeemulator /out/paystackemulator ./
 USER appuser
 ENV PORT=8080
