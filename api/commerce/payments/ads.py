@@ -114,6 +114,8 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
         if take <= 0:
             continue
         left -= take
+        if c["provider"] == "apple_iap":
+            continue  # Apple returns what the App Store collected; nothing is refunded from here
         vat_part = take * c["vat_minor"] // c["budget_minor"]
         source = f"{campaign}:{c['reference']}"
         base = {"campaign_id": campaign, "reference": c["reference"], "ad_amount": money(take, currency)}

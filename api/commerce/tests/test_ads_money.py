@@ -200,3 +200,34 @@ def test_a_charge_with_no_provider_reference_cannot_be_refunded():
     charge = {"reference": "adc_a_1", "provider": "stripe", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
     outcomes = asyncio.run(ads.refund(_refund_request([charge]), None, _stripe([])))
     assert outcomes[0]["kind"] == "ad_refund_failed"
+
+
+def test_an_apple_iap_charge_settles_with_no_vat_line(contract):
+    msg = _charge(
+        payment={"amount": 2_500, "currency": "USD"},
+        vat={"amount": 0, "currency": "USD"},
+        payload={"id": "2000000111", "amount": 2_500, "provider_ref": "2000000111", "domain": "Production"},
+    )
+    msg["provider"] = "apple_iap"
+    contract.validate_data(topics.PROVIDER_EVENT, msg)
+    out = settle.decide(msg, 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_charge_settled"
+    assert out["ad_amount"] == {"amount": 2_500, "currency": "USD"}
+    assert "ad_vat" not in out
+    assert {line["account"]: line["amount"] for line in out["ledger"]} == {"customer_funds": -2_500, "ad_escrow": 2_500}
+    assert out["provider_ref"] == "2000000111"
+
+
+def test_an_apple_iap_charge_is_never_refunded_from_here():
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 0}
+    assert asyncio.run(ads.refund(_refund_request([apple]), FakePaystack({}).client(), _stripe([]))) == []
+
+
+def test_the_stripe_charge_under_an_apple_one_still_takes_the_remainder():
+    calls = []
+    first = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([first, apple], feed=2_500), None, _stripe(calls)))
+    assert [o["reference"] for o in outcomes] == ["adc_a_1"]
+    assert calls[0][2]["payment_intent"] == "pi_1"

@@ -30,7 +30,7 @@
         "additionalProperties": false,
         "properties": {
           "reference": { "type": "string" },
-          "provider": { "enum": ["paystack", "stripe"] },
+          "provider": { "enum": ["paystack", "stripe"], "description": "An apple_iap charge is left out: Apple returns what the App Store collected." },
           "provider_ref": { "type": "string" },
           "budget_minor": { "type": "integer", "minimum": 1 },
           "vat_minor": { "type": "integer", "minimum": 0 },
