@@ -111,23 +111,38 @@ not optional). Every service validates the Kafka contract's examples.
 
 - Env: **`CORS_ORIGINS`** — comma-separated exact origins; no wildcard in
   cloud; `http://localhost:3000` default for native dev.
-- Behaviour: echo the request Origin **only if allowlisted**; `Vary: Origin`;
-  `Allow-Credentials: false` (bearer auth — no cookies);
-  methods `GET,POST,PUT,PATCH,DELETE,OPTIONS`; headers
-  `Authorization, Content-Type, Idempotency-Key, X-Org-Id`; preflight 204
-  with `Access-Control-Max-Age: 600`.
-- Implemented in api/common and api/uploads (`CORS_ORIGINS` — the ecosystem-standard variable name); uploads allows `POST` and the `Upload-Ticket` header only.
+- Behaviour in api/common: echo the request Origin **only if allowlisted**;
+  `Vary: Origin`; `Allow-Credentials: true`, because the web app signs in with
+  an HttpOnly session cookie as well as the bearer header (flows/auth.md);
+  methods `GET, POST, PUT, PATCH, DELETE, OPTIONS`; headers
+  `Authorization, Content-Type, Idempotency-Key`; exposed headers
+  `Retry-After, X-Request-Id`; preflight 204 with `Access-Control-Max-Age: 600`.
+- A cookie-authenticated request is also origin-checked
+  (`middleware.CookieRequestAllowed`): its Origin must be the web app exactly
+  and Fetch Metadata must say same-origin or same-site, else `403 csrf_rejected`.
+  A bearer request carries no cookie and needs no such check.
+- api/uploads takes no cookie: `Allow-Credentials: false`, method `POST` (and
+  `OPTIONS`), and the `Upload-Ticket` header, plus the trace propagation
+  headers (`api/uploads/src/telemetry/cors.ts`).
+- Both read the exact-origin allowlist from `CORS_ORIGINS`.
 
-## Telemetry (OpenTelemetry, X-9)
+## Telemetry (Datadog APM, X-9, ruling R103)
 
-- Traces: OTel SDK auto-instrumentation (HTTP server/client, gRPC, DB) +
-  manual spans on domain operations; W3C traceparent propagated on every
-  outbound call (incl. service-to-service).
-- Metrics: OTel Meter API, each service registers its KPI instruments
-  (request histograms come free; domain counters per the flow specs'
-  instrumentation sections are PRODUCT events via the monitoring service's /v1/events, NOT
-  OTel metrics, keep the pipelines separate).
-- Logs: slog/logging → OTel bridge dual-emit (JSON stdout for Cloud Run +
-  OTLP to the monitoring service). The never-log list applies to BOTH pipelines.
-- Export: direct OTLP, env-gated (no endpoint ⇒ no-op); receiver = the monitoring service
-  ingest (X-9). Sampling: parent-based, 10% default, errors always.
+- Traces: Datadog APM, `dd-trace` in every service (Go: `dd-trace-go` with
+  Orchestrion; Python: `ddtrace-run`; Node and web: the shared observability
+  library, pinned exactly), under `serverless-init` on Cloud Run. HTTP server
+  and client, database and Kafka calls are traced; domain operations get manual
+  spans. Trace context propagates on every outbound call, service to service
+  included.
+- Release identity: every deploy sets `DD_VERSION` (`make check-dd-version`),
+  and `make check-observability` fails a service that is not wired the shared
+  way (`scripts/check-observability.sh`).
+- Logs: slog JSON (Go) or structlog-style (Python) to stdout; Cloud Run's
+  native logging collects it and the contract logs reach Datadog on an export
+  schedule, so a gap in Datadog is read in Cloud Logging. The never-log list
+  applies to every pipeline.
+- Browsers and phones: Datadog RUM and browser logs on the web app and the
+  mobile app, joined to the API's traces by the propagation headers.
+- Product analytics events (the flow specs' instrumentation sections) stay a
+  separate pipeline to the monitoring service's `/v1/events`, never mixed with
+  operational telemetry.

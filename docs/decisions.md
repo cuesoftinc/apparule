@@ -266,23 +266,17 @@ gateway answers `503` with `Retry-After` while the bus is away.
   **Browser gRPC-Web + Envoy is a sunset path**: no new surface uses it
   (U-5); at monitors-v2 (OBS-006) the dashboard goes fully HTTP and Envoy
   retires from the cloud topology. apparule and the sibling products never adopt gRPC. ☑
-- **X-9 Telemetry standard (RATIFIED 2026-07-16)**: **OpenTelemetry
-  everywhere** — traces, custom metrics, and logs from every service via OTel
-  SDKs (Go: otel-go + slog bridge; Python: opentelemetry-python + logging
-  handler; Next: @opentelemetry/sdk-node), W3C `traceparent` propagation
-  across HTTP and gRPC. **Export: direct OTLP from the SDK in v1** (batch
-  processors; collector sidecar on Cloud Run is the documented upgrade path
-  for tail sampling/fan-out). **Receiver: the monitoring service's OTLP ingest gateway**
-  (OBS-001; gRPC 4317 + HTTP 4318, an ingest-key header via
-  OTEL_EXPORTER_OTLP_HEADERS) — sibling products are its first-party
-  customers. **Sibling exporters default to OTLP/HTTP (4318)** — apparule
-  and a sibling product remain 100% HTTP in practice; only the monitoring service hosts gRPC (X-8). Until OBS-001 ships, services instrument NOW with export
-  env-gated (unset OTEL_EXPORTER_OTLP_ENDPOINT = no-op). Logs dual-emit:
-  JSON stdout stays (Cloud Run native logging) + OTLP to the monitoring service. Operational
-  telemetry (X-9) is SEPARATE from product analytics events (the monitoring service
-  /v1/events counters) — never mix the pipelines. Env names standard:
-  OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS,
-  OTEL_RESOURCE_ATTRIBUTES. ☑
+- **X-9 Telemetry standard (RATIFIED 2026-07-16; changed by R103, 2026-12-10)**:
+  **Datadog APM**, `dd-trace` in every service (Go `dd-trace-go`, Python
+  `ddtrace`, Node and Next the shared observability library), running under
+  Datadog's `serverless-init` on Cloud Run; browsers and phones use Datadog
+  RUM. Every deploy sets `DD_VERSION`; trace context propagates across every
+  HTTP call. Logs stay slog or structlog JSON on stdout (Cloud Logging) and
+  reach Datadog on the export schedule. This replaces the original rule
+  (OpenTelemetry SDKs exporting OTLP to the monitoring service); the issues that
+  asked for OpenTelemetry count as done. Operational telemetry is SEPARATE from
+  product analytics events (the monitoring service `/v1/events` counters), never
+  mixed. Detail: engineering.md Telemetry. ☑
 - **X-10 Identity, profile & KYC tiers (RATIFIED 2026-07-16)**: layered on
   X-1 — passwordless sign-in stays the only credential; tiers add profile data and
   verification, never alternative logins. **Tier 0 — verified identity** (all

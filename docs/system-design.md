@@ -127,7 +127,7 @@ flowchart LR
     GCS[(Cloud Storage)]
     R[(managed Redis)]
     K[[Kafka]]
-    UPS[the monitoring service<br/>events + OTLP]
+    UPS[the monitoring service<br/>events]
     EXT[Paystack API · FCM · Brevo]
 
     APP --> COMMON
@@ -149,7 +149,7 @@ flowchart LR
     K -->|transitions · provider events · notifications| COM -->|outcomes| K
     COM --> EXT
     COMMON -.- R
-    COMMON & UP & SEG & MOD & COM -.->|OTLP/HTTP · events| UPS
+    COMMON & UP & SEG & MOD & COM -.->|events| UPS
 ```
 
 ---
@@ -664,7 +664,7 @@ engineering.md unchanged.
 | **User auth**        | Google sign-in only (X-1): `common` (Go) runs the OAuth code flow with PKCE and a one-time handoff (flows/auth.md §2), then signs its own session JWT with `JWT_SECRET` (bearer or HttpOnly session cookie, cookie requests origin-checked). The gateway doesn't need it: it accepts only upload tickets, so `JWT_SECRET` is `common`'s alone.                |
 | **Authz**            | engineering.md §2 matrix as a capability table in `common`, applied **before** any upload: `common` issues an upload ticket only after checking consent, ownership, account state and rate limits. The gateway verifies the ticket's signature, expiry and limits with `common`'s public key, and cannot mint tickets itself. Tickets are single use (`jti`). |
 | **Tenancy**          | `account_id` / `workspace_id` everywhere; Postgres row-level security as defence in depth. Cross-account access returns `not_found`. No role ever reads another account's vault.                                                                                                                                                                              |
-| **Machine identity** | Kafka ACLs: one SASL user per service with topic-level grants (only `common` can read `capture.measured`; only `commerce` can read `payments.*`). Cloud Storage IAM per prefix: `uploads` write-only on `tmp/`, `segmentation` read-only on `tmp/`, `common` read/write on everything.                                                                        |
+| **Machine identity** | Kafka: one user per product (`apparule`, X-11) on the shared bus; each service has its own consumer group (`apparule-<service>`), and the claim-check pointers (not the payloads) are what the lanes carry. Cloud Storage IAM per prefix: `uploads` write-only on `tmp/`, `segmentation` read-only on `tmp/`, `common` read/write on everything.                                                                        |
 | **Money**            | Paystack signature verified before storing; events stored before acting, with their money fields only; all provider calls idempotent by request id; the Paystack secret key lives only in `common` (webhook HMAC) and `commerce` (API calls).                                                                                                                 |
 | **Privacy**          | EXIF and GPS stripped at the gateway before the image touches storage. Measurement values only on one 24 h, single-reader topic. Never-log list (engineering.md §5) applies to all four services and both telemetry pipelines, CI-grep-gated.                                                                                                                 |
 | **Secrets**          | your secrets manager → Cloud Run env. Per-service, least-privilege credentials for Kafka, Postgres and Redis. The ticket-signing private key lives only in `common`; `uploads` gets the public key. Rotation publishes the new public key first, keeps both for one ticket lifetime, then retires the old one.                                                |
@@ -711,11 +711,10 @@ engineering.md unchanged.
 
 ### 9.3 Who watches Apparule
 
-the monitoring service (Apparule is one of its first-party customers, X-9): uptime checks
-on common's `/health` and the web; OTLP traces, logs and
-metrics from all four services; alerts on consumer lag for
-`capture.ready` and `payments.*`; product events (flows' instrumentation
-sections) to `/v1/events`.
+Datadog (X-9, R103): APM traces, logs and RUM from every service and both
+clients, uptime checks on common's `/health` and the web, and alerts on consumer
+lag for `capture.ready` and `payments.*`. The monitoring service takes the
+product events (flows' instrumentation sections) at `/v1/events`.
 
 ### 9.4 Capacity sketch
 
@@ -741,7 +740,7 @@ volume is negligible (pointers and small JSON).
 | api/moderation (Python)   | Service, request-based CPU, 2 vCPU / 2 GiB, authenticated only, no ingress                                | 0–2     |
 | Sweeps (§6.7)             | Cloud Scheduler POSTs to common                                                                           | per job |
 | Postgres, Valkey          | a managed Postgres instance and a managed Valkey instance; keys `apparule:*`                              | n/a     |
-| Kafka                     | a shared managed Kafka service (X-11), SASL user with topic ACLs                                          | n/a     |
+| Kafka                     | a shared managed Kafka service (X-11), one Kafka user (`apparule`) with topic ACLs                       | n/a     |
 | Cloud Storage             | your storage bucket, `apparule/stg/…`, lifecycle rules on `tmp/` and `compute/`; media by signed URL only | n/a     |
 
 Every service scales to zero (S-9 as amended). CPU is allocated only during requests (no always-on instance, worker pool or Cloud Run job), so nothing runs after a response. Whoever publishes for a sleeping service
@@ -777,7 +776,7 @@ Self-hosters without Paystack run with `commerce` in notify-only mode.
 `SESSION_COOKIE_NAME` · `OAUTH_STATE_COOKIE` · `WEB_URL` · `APP_RETURN_URLS` (common) ·
 `STORAGE_BUCKET` · `PAYSTACK_SECRET_KEY` (common, commerce) ·
 `UPLOAD_TICKET_PRIVATE_KEY` (common) · `UPLOAD_TICKET_PUBLIC_KEYS` (uploads; a list, for rotation) ·
-`BREVO_API_KEY/FROM_EMAIL/FROM_NAME` (commerce) · `OTEL_*` ·
+`BREVO_API_KEY/FROM_EMAIL/FROM_NAME` (commerce) · `DD_*` ·
 `CORS_ORIGINS`.
 
 Retired: `FIREBASE_CONFIG_PATH`, `FIREBASE_AUTH_EMULATOR_HOST`,
@@ -846,7 +845,7 @@ docs/
 | **S-8**  | Config and ledger propagate by **transactional outbox**; ~~compacted topics~~ no compacted topics (X-11)                                                                                                                                                                                                                 | —                                                                          | ☑ 2026-10-20, amended |
 | **S-9**  | ~~Worker pools for `segmentation` and `commerce`; `common` min 1~~ every service scales to zero with settle calls (X-11); sweeps as Cloud Scheduler POSTs to common                                                                                                                                                      | deployment.md §4                                                           | ☑ 2026-10-20, amended |
 | **S-10** | Counter reconciliation retires (transactional counters). Feed ranking stays SQL in `common` until it becomes a model, then moves to Python                                                                                                                                                                               | architecture.md §8 J5                                                      | ☑ 2026-10-20          |
-| **S-11** | Tenancy defence in depth: Postgres RLS; per-prefix Storage IAM; per-service Kafka ACLs                                                                                                                                                                                                                                   | engineering.md §6 Firestore rules                                          | ☑ 2026-10-20          |
+| **S-11** | Tenancy defence in depth: Postgres RLS; per-prefix Storage IAM; one Kafka user per product (X-11)                                                                                                                                                                                                                                   | engineering.md §6 Firestore rules                                          | ☑ 2026-10-20          |
 | **S-12** | Paystack webhooks land on `common` (verify + store raw + outbox); interpretation in `commerce`                                                                                                                                                                                                                           | —                                                                          | ☑ 2026-10-20          |
 | **S-13** | Event types `apparule.<domain>.<event>` on the shared lanes `cuelabs.uploads/requests/results` (X-11)                                                                                                                                                                                                                    | pipeline draft's `apparule.uploaded/ready/processed`                       | ☑ 2026-10-20, amended |
 | **S-14** | Ports: common 8080, segmentation 8081 (keeps `measure`'s), uploads 8082, commerce 8083, moderation 8084                                                                                                                                                                                                                  | pipeline draft (uploads 8081, segmentation 8082)                           | ☑ 2026-10-20          |
