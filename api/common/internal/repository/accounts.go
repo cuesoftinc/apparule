@@ -370,9 +370,51 @@ const ModelTrainingDocument = "model_training"
 // record is a grant; no record is no consent.
 func ModelTrainingConsented(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
 	var granted bool
-	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT granted FROM consent_record WHERE account_id = $1 AND document = $2
-		ORDER BY seq DESC LIMIT 1), false)`, accountID, ModelTrainingDocument).Scan(&granted)
+	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
+		WHERE c.account_id = $1 AND c.document = $2 AND a.age_band = $3
+		ORDER BY c.seq DESC LIMIT 1), false)`, accountID, ModelTrainingDocument, AgeBand18Plus).Scan(&granted)
 	return granted, err
+}
+
+// SessionSubject is the account a session is about: the owner of a personal
+// vault, or the account a shared client entry points at. A client with no
+// account has none ("").
+func SessionSubject(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var id *string
+	err := tx.QueryRow(ctx, `SELECT coalesce(account_id, source_account_id)::text FROM customer WHERE id = $1`, customerID).Scan(&id)
+	if err != nil || id == nil {
+		return "", translate(err)
+	}
+	return *id, nil
+}
+
+// DeleteTrainingForSessions removes the set's copies of the sessions and
+// returns their object keys.
+func DeleteTrainingForSessions(ctx context.Context, tx pgx.Tx, sessionIDs []string) ([]string, error) {
+	return trainingKeys(ctx, tx, `DELETE FROM training_item WHERE session_id = ANY($1::uuid[]) RETURNING object_key`, sessionIDs)
+}
+
+// DeleteTrainingForCustomer removes the set's copies of every session of a
+// customer entry and returns their object keys.
+func DeleteTrainingForCustomer(ctx context.Context, tx pgx.Tx, customerID string) ([]string, error) {
+	return trainingKeys(ctx, tx, `DELETE FROM training_item WHERE session_id IN (SELECT id FROM measurement_session WHERE customer_id = $1) RETURNING object_key`, customerID)
+}
+
+func trainingKeys(ctx context.Context, tx pgx.Tx, q string, arg any) ([]string, error) {
+	rows, err := tx.Query(ctx, q, arg)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
 }
 
 // TrainingItem is a capture image copied into the training set.
@@ -395,21 +437,16 @@ func AddTrainingItems(ctx context.Context, tx pgx.Tx, accountID string, items []
 // DropWithdrawnTraining removes the set's copies of every account whose latest
 // model_training record is not a grant, and returns their object keys.
 func DropWithdrawnTraining(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	rows, err := tx.Query(ctx, `DELETE FROM training_item t WHERE NOT coalesce((SELECT c.granted FROM consent_record c
-		WHERE c.account_id = t.account_id AND c.document = $1 ORDER BY c.seq DESC LIMIT 1), false) RETURNING t.object_key`, ModelTrainingDocument)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var keys []string
-	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
-			return nil, err
-		}
-		keys = append(keys, k)
-	}
-	return keys, rows.Err()
+	return trainingKeys(ctx, tx, `DELETE FROM training_item t WHERE NOT coalesce((SELECT c.granted FROM consent_record c JOIN account a ON a.id = c.account_id
+		WHERE c.account_id = t.account_id AND c.document = $1 AND a.age_band = '18_plus'
+		ORDER BY c.seq DESC LIMIT 1), false) RETURNING t.object_key`, ModelTrainingDocument)
+}
+
+// TrainingItemExists reports whether the set still holds the copy.
+func TrainingItemExists(ctx context.Context, tx pgx.Tx, sessionID, pose string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM training_item WHERE session_id = $1 AND pose = $2)`, sessionID, pose).Scan(&ok)
+	return ok, err
 }
 
 // AccountPatch is a partial update of the caller's own account.

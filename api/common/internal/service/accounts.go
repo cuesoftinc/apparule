@@ -272,6 +272,9 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				case "model_training":
 					// A change is a new consent record (a withdrawal too); the same answer adds none.
 					if v != current.PrivacyPrefs.ModelTraining {
+						if v && p.Minor() {
+							return minorTraining()
+						}
 						if _, err := repository.RecordConsent(ctx, tx, p.AccountID, repository.ModelTrainingDocument, modelTrainingVersion, v); err != nil {
 							return err
 						}
@@ -317,6 +320,12 @@ func (s *Services) Consent(ctx context.Context, p *Principal) ([]model.Consent, 
 	return out, err
 }
 
+// minorTraining refuses the grant of anyone not 18 or over: a parent's
+// approval does not cover it (R31, R51), so a minor is never in the training set.
+func minorTraining() *Error {
+	return forbidden("minor_not_eligible", "Model training is for accounts aged 18 and over")
+}
+
 // modelTrainingVersion is the version of the model_training document.
 const modelTrainingVersion = "1"
 
@@ -332,6 +341,9 @@ func (s *Services) RecordConsentDecision(ctx context.Context, p *Principal, docu
 	}
 	if !granted && document != repository.ModelTrainingDocument {
 		return nil, invalid("only model_training can be withdrawn")
+	}
+	if document == repository.ModelTrainingDocument && granted && p.Minor() {
+		return nil, minorTraining()
 	}
 	var c *model.Consent
 	err := s.as(ctx, p, func(tx pgx.Tx) error {

@@ -352,6 +352,13 @@ func (s *Services) DeleteClient(ctx context.Context, p *Principal, id string) er
 		if keys, err = repository.ClientCaptureKeys(ctx, tx, id); err != nil {
 			return err
 		}
+		trainKeys, err := s.dropTraining(ctx, tx, func() ([]string, error) {
+			return repository.DeleteTrainingForCustomer(ctx, tx, id)
+		})
+		if err != nil {
+			return err
+		}
+		keys = append(keys, trainKeys...)
 		return repository.DeleteClient(ctx, tx, p.WorkspaceID, id)
 	})
 	if err != nil {
