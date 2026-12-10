@@ -182,7 +182,8 @@ List<Finding> scanButtons(String file, String raw) {
         ),
       );
     }
-    final vertical = parent == 'Column' || parent == 'ListView';
+    final vertical =
+        parent == 'Column' || parent == 'ListView' || parent == 'youActions';
     if (vertical && calls.length >= 3 && !_exclusive(s, list, calls)) {
       out.add(
         Finding(

@@ -25,17 +25,23 @@ const Map<String, int> uiStandardBaseline = <String, int>{
   'features/feed/presentation/home_screen.dart|T2-spacing-literal': 2,
   'features/feed/presentation/post_detail_screen.dart|T2-spacing-literal': 2,
   'features/live_events/presentation/event_screen.dart|T2-spacing-literal': 1,
-  'features/live_events/presentation/go_live_broadcast_screen.dart|T2-spacing-literal': 2,
-  'features/live_events/presentation/live_viewer_screen.dart|T2-spacing-literal': 2,
-  'features/measurements/presentation/capture_screen.dart|T2-spacing-literal': 2,
-  'features/measurements/presentation/manual_entry_screen.dart|T2-spacing-literal': 1,
+  'features/live_events/presentation/go_live_broadcast_screen.dart|T2-spacing-literal':
+      2,
+  'features/live_events/presentation/live_viewer_screen.dart|T2-spacing-literal':
+      2,
+  'features/measurements/presentation/capture_screen.dart|T2-spacing-literal':
+      2,
+  'features/measurements/presentation/manual_entry_screen.dart|T2-spacing-literal':
+      1,
   'features/orders/presentation/order_thread_screen.dart|T2-spacing-literal': 1,
-  'features/profile/presentation/notifications_split.dart|T2-spacing-literal': 1,
+  'features/profile/presentation/notifications_split.dart|T2-spacing-literal':
+      1,
   'features/reels/presentation/reel_comments_sheet.dart|F1-raw-field': 1,
   'features/reels/presentation/reel_comments_sheet.dart|T3-radius-literal': 2,
   'features/reels/presentation/reel_details_screen.dart|T2-spacing-literal': 2,
   'features/reels/presentation/reel_posting_screen.dart|T2-spacing-literal': 1,
   'features/reels/presentation/reels_screen.dart|T2-spacing-literal': 2,
   'features/stories/presentation/story_creator_screen.dart|F1-raw-field': 2,
-  'features/stories/presentation/story_creator_screen.dart|T2-spacing-literal': 4,
+  'features/stories/presentation/story_creator_screen.dart|T2-spacing-literal':
+      4,
 };
