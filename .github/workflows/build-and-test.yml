@@ -41,6 +41,7 @@ jobs:
       audit_go: ${{ steps.scope.outputs.audit_go }}
       audit_python: ${{ steps.scope.outputs.audit_python }}
       audit_node: ${{ steps.scope.outputs.audit_node }}
+      helm: ${{ steps.scope.outputs.helm }}
     steps:
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
@@ -121,6 +122,9 @@ jobs:
             terraform:
               - *workflow
               - 'deploy/terraform/**'
+            helm:
+              - *workflow
+              - 'deploy/helm/**'
             # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
             audit_go:
               - *workflow
@@ -163,7 +167,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform never_log audit_go audit_python audit_node; do
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform never_log audit_go audit_python audit_node helm; do
             if [ "$all" = true ]; then
               value=true
             else
@@ -1033,10 +1037,23 @@ jobs:
       - name: Validate
         run: terraform validate
 
+  helm:
+    name: deploy/helm · lint + template (values, local, video sandbox)
+    needs: changes
+    if: needs.changes.outputs.helm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Lint and render the chart with values.yaml, values-local.yaml and the sandbox overlay, and prove its guards
+        run: make check-helm
+
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

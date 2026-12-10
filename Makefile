@@ -296,7 +296,7 @@ seccomp-profile: ## Rebuild the uploads seccomp profile from the pinned Docker d
 check-seccomp-profile: ## Fail unless the committed uploads seccomp profile is the pinned Docker default plus the five calls
 	python3 scripts/seccomp-profile.py check $(SANDBOX_PROFILE)
 
-check-helm: ## Render the chart and prove it refuses to render the uploads sandbox without user namespaces
+check-helm: ## Lint and render the chart with values.yaml, values-local.yaml and the sandbox overlay, and prove it refuses to render the uploads sandbox without user namespaces
 	sh deploy/helm/check.sh
 
 run-moderation-model: api/moderation/.env ## Run api/moderation natively with the real fashion classifier (downloads about 2 GB of weights on first start)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Renders the chart and proves the uploads sandbox guards. By default the uploads pod
+# Lints and renders the chart with values.yaml, values-local.yaml and the video sandbox overlay, and proves the uploads sandbox guards. By default the uploads pod
 # asks for nothing special (clips answer 503 until the overlay is applied). With values-video-sandbox.yaml
 # it renders only with its own user namespace, the Localhost seccomp profile, no
 # privilege gain and every capability dropped; anything looser is refused. Run: make check-helm
@@ -22,10 +22,26 @@ refuses() { # name, expected message, args...
 }
 
 renders "the chart renders"
-helm lint "$here" >/dev/null 2>&1 && ok "helm lint" || bad "helm lint"
+renders "the chart renders with values.yaml" -f "$here/values.yaml"
+renders "the chart renders with values.yaml and values-local.yaml" -f "$here/values.yaml" -f "$here/values-local.yaml"
+# --strict turns a warning (an invalid object name, a deprecated field) into a failure.
+lints() { # name, args...
+  name=$1; shift
+  if helm lint --strict "$here" "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; helm lint --strict "$here" "$@" 2>&1 | tail -5; fi
+}
+lints "helm lint"
+lints "helm lint with values.yaml" -f "$here/values.yaml"
+lints "helm lint with values.yaml and values-local.yaml" -f "$here/values.yaml" -f "$here/values-local.yaml"
+lints "helm lint with the video sandbox" -f "$here/values-video-sandbox.yaml"
 
 overlay="$here/values-video-sandbox.yaml"
 renders "the chart renders with the video sandbox" -f "$overlay"
+
+# The local overlay deploys the web app alone: every backend is deleted from the merged values, so nothing else renders.
+local=$(helm template apparule "$here" -f "$here/values.yaml" -f "$here/values-local.yaml" 2>&1)
+case $local in *"image: cuesoft/apparule-web:"*) ok "the local overlay renders the web app" ;; *) bad "the local overlay renders the web app" ;; esac
+case $local in *"apparule-api-"*) bad "the local overlay renders no backend image" ;; *) ok "the local overlay renders no backend image" ;; esac
+[ "$(printf '%s\n' "$local" | grep -c '^kind: Deployment')" = 1 ] && ok "the local overlay renders exactly one Deployment" || bad "the local overlay renders exactly one Deployment"
 
 # The default pod: no sandbox settings at all.
 pod=$(helm template apparule "$here" -s templates/deployment.yaml 2>&1)
