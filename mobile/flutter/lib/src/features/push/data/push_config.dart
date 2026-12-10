@@ -11,10 +11,15 @@ class PushConfig {
   });
 
   factory PushConfig.fromEnvironment() => const PushConfig(
+    // ignore: avoid_redundant_argument_values, the define is unset in an analysis run.
     apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+    // ignore: avoid_redundant_argument_values, the define is unset in an analysis run.
     projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
+    // ignore: avoid_redundant_argument_values, the define is unset in an analysis run.
     senderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID'),
+    // ignore: avoid_redundant_argument_values, the define is unset in an analysis run.
     iosAppId: String.fromEnvironment('FIREBASE_APP_ID_IOS'),
+    // ignore: avoid_redundant_argument_values, the define is unset in an analysis run.
     androidAppId: String.fromEnvironment('FIREBASE_APP_ID_ANDROID'),
   );
 

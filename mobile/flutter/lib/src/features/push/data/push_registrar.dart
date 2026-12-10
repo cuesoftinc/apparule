@@ -8,12 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// sign-out. Push is best effort: a failure here never reaches the person.
 class PushRegistrar {
   PushRegistrar({
-    required PushService service,
-    required DeviceRepository devices,
-    required String Function() platform,
-  }) : _service = service,
-       _devices = devices,
-       _platform = platform;
+    required this._service,
+    required this._devices,
+    required this._platform,
+  });
 
   final PushService _service;
   final DeviceRepository _devices;

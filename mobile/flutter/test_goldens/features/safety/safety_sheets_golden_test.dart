@@ -15,22 +15,22 @@ import '../../helpers/screen_frame.dart';
 /// (C11 and C9), its Sent state with Block, the Block Confirm, and the
 /// Blocked Accounts list with Unblock; both themes.
 void main() {
-  Widget host(Widget Function(BuildContext) open, {String label = 'open'}) =>
-      screenFrame(
-        Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => unawaited(
-                  Future<void>.sync(() => open(context)),
-                ),
-                child: Text(label),
-              ),
-            ),
+  Widget host(
+    Future<Object?> Function(BuildContext) open, {
+    String label = 'open',
+  }) => screenFrame(
+    Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => unawaited(open(context)),
+            child: Text(label),
           ),
         ),
-        safetyRepository: SafetyRepositoryFake(),
-      );
+      ),
+    ),
+    safetyRepository: SafetyRepositoryFake(),
+  );
 
   Interaction openIt() => (tester) async {
     await tester.tap(find.text('open'));

@@ -66,7 +66,7 @@ void main() {
   });
 
   test(
-    'the consent ledger is the account\'s own, in the order the API gives',
+    "the consent ledger is the account's own, in the order the API gives",
     () async {
       final rig = RecordingDio(
         (options, body) => jsonReply(200, <String, Object?>{

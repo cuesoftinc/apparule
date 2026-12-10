@@ -109,8 +109,9 @@ void main() {
 
   test('clearing a row deletes it at the API, so it stays gone', () async {
     final server = RecordingDio((options, body) {
-      if (options.method == 'DELETE')
+      if (options.method == 'DELETE') {
         return jsonReply(204, <String, Object?>{});
+      }
       return jsonReply(200, <String, Object?>{
         'items': <Object?>[_note('n2', 'quote')],
         'next_cursor': null,
