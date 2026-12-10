@@ -745,6 +745,58 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
   export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
 
+### 10.3 Load test on the sandbox
+
+`scripts/loadtest-sandbox.js` (k6) drives N signed-in customers through the feed, a capture and a stubbed payment, and
+sizes what `system-design.md` §9.4 only estimates (the infrastructure stack's `maxInstances: 1` is a guess until this
+has run). It is run by hand, from a machine you control, against the sandbox only (it refuses a production host), and
+never from CI. Nothing here has been run yet: the table below stays empty until it has, and no figure goes in without
+its run.
+
+Before a run: the sandbox is deployed (§9), the seed is loaded (§9.1) so the feed has content, and you hold:
+
+- `tokens.json`, a JSON array of bearer tokens of at least N test accounts you made on the sandbox (sign in through the
+  site; the seed's `.test` accounts have no sign-in), each with consent given and a measurement template chosen. The
+  run leaves the sessions and requests it made on them; remove those afterwards (see the end of this section);
+- `DESIGNER_TOKEN` and `POST_ID`: the token of a test designer account (payout details set, so a request is not refused
+  with `post_unavailable`) and the id of one of its posts. The designer quotes every request the customers send;
+- `k6` (https://k6.io/docs/get-started/installation/), and the sandbox's `common` and `uploads` URLs.
+
+```bash
+k6 run -e API=https://<sandbox common> -e UPLOADS=https://<sandbox uploads> -e TOKENS_FILE=tokens.json \
+  -e DESIGNER_TOKEN=... -e POST_ID=... -e VUS=10 -e DURATION=5m scripts/loadtest-sandbox.js
+```
+
+`JOURNEYS=feed,capture,pay` picks the legs (run each alone first, then together); `FRONT` and `SIDE` replace the
+synthetic golden photographs, which exercise the upload and the consumers but can end `failed_qc` on the real model (a
+photograph of a consenting test subject measures a full `pending_save`); `THINK_SECONDS` and `FEED_PAGES` shape the
+user. The pay leg stops at `POST /requests/{id}/pay`: it asks for the hosted checkout and never opens it, so no provider
+is charged and no refund is needed.
+
+Run it at 1, 5, 10, 25 and 50 users for 5 minutes each, after 20 minutes of no traffic (every service at 0 instances),
+and read these while it runs, not afterwards (Cloud Run keeps the metrics, the sandbox database does not keep its
+connection count):
+
+| Figure                         | Where it is read                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Latency by route               | k6's summary: `http_req_duration` p95 per `name` tag (`GET /feed`, `POST /uploads`, `POST /requests/{id}/pay` …) and `capture_to_result_ms` p95 (the 15 s SLO)                       |
+| 429s                           | k6's `rate_limited_429` by `journey`; a 429 is a rate limit working (`Retry-After` names the wait), so read it with `http_req_failed` and say which limit (capture rate, upload pause, daily quota, requests open) |
+| How each capture ended         | k6's `capture_ended` by `status` (`pending_save`, `failed_qc`, `no_result_in_90s`)                                                                                                |
+| Instance counts                | Cloud Monitoring, `run.googleapis.com/container/instance_count` per service (`apparule-api-common`, `-uploads`, `-segmentation`, `-commerce`), maximum over the run, and `container/max_request_concurrencies`; the console's Metrics tab shows the same |
+| Postgres connections           | Aiven for the sandbox database: the Connections metric, and `SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'apparule' GROUP BY 1` at the peak. common's pool is pgx's default, the larger of 4 and the CPU count, per instance (`pool_max_conns` in `DATABASE_URL` sets it), so connections are about instances times that |
+| What the 429s and slow routes were | `apparule-api-common` logs by `jsonPayload.step` and request id (Cloud Logging, not Datadog: export runs on a schedule); the capture trail is in §9 step 6                    |
+
+Results (one row per run; fill from the run, never from an estimate):
+
+| Date | Users | Journeys | Route p95 (ms): feed / pay | capture_to_result p95 (ms) | 429s | Peak instances: common / uploads / segmentation / commerce | Peak Postgres connections | Verdict |
+| ---- | ----- | -------- | -------------------------- | -------------------------- | ---- | ----------------------------------------------------------- | ------------------------- | ------- |
+|      |       |          |                            |                            |      |                                                             |                           | not run |
+
+The result sizes `maxInstances` and the database plan in the infrastructure stack (cuesoft-iac 17): record the lowest
+user count at which a p95 or the 15 s SLO failed, and the instance count and connections at that count. Afterwards
+delete the test data the run made (the capture sessions, requests and the quoted orders) from the test accounts, so
+the sandbox's counts stay true.
+
 ## 10a. Datadog traces on request-based CPU
 
 common, commerce and media keep request-based CPU (owner ruling R95, no warm instance), so CPU is throttled once a response ends. Each flushes finished spans before the last byte of the response: common after the handler returns (`flushTracesBeforeResponse`), commerce and media at the final response message (`FlushBeforeResponseEnd`); probes are skipped. Remaining loss risk: the span of the request being answered closes after that point and ships with the next request's flush or the tracer's own tick, so the last request before an instance scales to zero can lose its root span unless SIGTERM reaches the process (`obs.Stop` and ddtrace's exit hook flush then). serverless-init has its own buffer with the same limit. Logs are not affected: they go to stdout and Cloud Logging.
