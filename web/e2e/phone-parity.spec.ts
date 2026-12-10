@@ -47,6 +47,10 @@ for (const theme of ["light", "dark"] as const) {
         window.localStorage.setItem("apparule.theme", t);
       }, theme);
       await openScenario(page, s);
+      // the baseline holds the design's unrounded glyph advances; Linux Chromium rounds each to a whole pixel and reads every text box a pixel or two wider
+      await page.addStyleTag({
+        content: "* { text-rendering: geometricPrecision !important; }",
+      });
       const lines = await fingerprint(page);
       expect(lines.length, "the fingerprint read nothing").toBeGreaterThan(5);
       const key = `${theme} ${s.name}`;

@@ -19,6 +19,11 @@ import { expect, test } from "@playwright/test";
  * prod build (network-recorded, 2026-07-21) + 20% headroom. Before the
  * diet the same probe read 1381K (apparule), 1409K (expendit), 1378K
  * (upstat) encoded.
+ *
+ * apparule-website was re-measured 2026-12-10 on Linux (the CI image): 375.5K
+ * settled, 20% headroom is 450K. The shell grew by the i18n English catalog
+ * (59K encoded) and the browser-monitoring SDK (53K) since July's 223K; the
+ * Scalar reference it fences off is still 1381K encoded.
  */
 
 interface PayloadProfile {
@@ -32,7 +37,7 @@ interface PayloadProfile {
 }
 
 const PRODUCTS: Record<string, PayloadProfile> = {
-  "apparule-website": { budgetKiB: 268, apiTitle: "Apparule API" },
+  "apparule-website": { budgetKiB: 450, apiTitle: "Apparule API" },
   expendit: { budgetKiB: 303, apiTitle: "Expendit API" },
   upstat: { budgetKiB: 264, apiTitle: "Upstat HTTP API" },
 };

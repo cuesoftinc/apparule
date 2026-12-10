@@ -36,6 +36,7 @@ export function ChildSafetyPage() {
         <div className="flex flex-col gap-10">
           <SectionHeader
             {...page.header}
+            subtitle={unorphan(page.header.subtitle)}
             titleId="child-safety-heading"
             headingLevel="h1"
           />
@@ -58,7 +59,7 @@ export function ChildSafetyPage() {
           <SectionHeader
             eyebrow={page.standards.eyebrow}
             title={page.standards.title}
-            subtitle={page.standards.subtitle}
+            subtitle={unorphan(page.standards.subtitle)}
             titleId="standards-heading"
           />
           <LinkList
@@ -72,7 +73,7 @@ export function ChildSafetyPage() {
           <SectionHeader
             eyebrow={page.who.eyebrow}
             title={page.who.title}
-            subtitle={page.who.subtitle}
+            subtitle={unorphan(page.who.subtitle)}
             titleId="who-heading"
           />
           <div data-grid="who-lists" className={WHO}>
@@ -100,7 +101,7 @@ export function ChildSafetyPage() {
           <SectionHeader
             eyebrow={page.report.eyebrow}
             title={page.report.title}
-            subtitle={page.report.subtitle}
+            subtitle={unorphan(page.report.subtitle)}
             titleId="report-heading"
           />
           <div data-grid="report-ways" className={PAIR}>

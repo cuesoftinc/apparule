@@ -161,10 +161,16 @@ export function useRecording(
 
   const play = useCallback(() => {
     const video = visibleVideo(screenRef.current);
+    const member = memberRef.current;
     if (!video || !clip.id || !video.paused) return;
+    // the turn is taken when play is asked for, not when the first frame lands
+    if (member) claim(member);
     attach(video, clip.id);
     video.muted = true;
-    video.play().catch(() => setPhase("paused"));
+    video.play().catch(() => {
+      if (member) release(member);
+      setPhase("paused");
+    });
   }, [clip.id]);
 
   const pause = useCallback(() => {

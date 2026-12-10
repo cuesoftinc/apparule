@@ -123,7 +123,7 @@ test.describe("Landing — navigation and calls to action", () => {
     await expect(nav).toHaveAttribute("data-state", "top");
   });
 
-  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; badges are pictures until a listing exists", async ({
+  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; the App Store badge is a picture until a listing exists", async ({
     page,
   }) => {
     await open(page);
@@ -132,13 +132,17 @@ test.describe("Landing — navigation and calls to action", () => {
       .getByRole("link", { name: "Get the App" })
       .click();
     await expect(page.locator("#get-the-app")).toBeInViewport();
-    // no store listing yet: a badge is not a control
+    // the App Store has no listing yet, so its badge is not a control; Google Play links to the live listing
     await expect(
       page.getByRole("img", { name: "Download on the App Store" }),
     ).toHaveCount(2);
-    await expect(
-      page.getByRole("link", { name: /App Store|Google Play/ }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /App Store/ })).toHaveCount(0);
+    const play = page.getByRole("link", { name: "Get it on Google Play" });
+    await expect(play).toHaveCount(2);
+    await expect(play.first()).toHaveAttribute(
+      "href",
+      "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
+    );
     await page.goto("/");
     await page.getByRole("link", { name: "Join as a Designer" }).click();
     await page.waitForURL("**/signin");
@@ -584,6 +588,19 @@ test.describe("Landing — pictures and performance budget", () => {
     page,
   }) => {
     await open(page);
+    // the scroll is measured, not the hydration still running after load: wait until the main thread has been quiet for 500 ms
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          let quiet = setTimeout(resolve, 500);
+          const observer = new PerformanceObserver(() => {
+            clearTimeout(quiet);
+            quiet = setTimeout(resolve, 500);
+          });
+          observer.observe({ type: "longtask", buffered: true });
+          setTimeout(resolve, 8_000);
+        }),
+    );
     const longTasks = await page.evaluate(async () => {
       let count = 0;
       const observer = new PerformanceObserver((list) => {
