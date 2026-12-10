@@ -680,6 +680,11 @@ paths:
         "403": {"description": "forbidden", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
 
+  /api/v1/moderation/money:
+    get: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], summary: "Money outcomes that need a human (staff only): unresolved payment_outcome rows of kind mismatch, charge_rejected, payout_failed, refund_failed, ad_charge_rejected or ad_refund_failed, and any flagged refund_needed or not_applied, longest waiting first; each names its kind, attention, reason, order (id and number) or ad campaign, the amount it names (else the order's held payment) and when it arose", responses: { "200": { description: "Page of {id, kind, attention, reason, order_id, order_number, campaign_id, amount_cents, currency, created_at, resolved_at, resolved_note}" }, "403": { description: forbidden, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } } } }
+  /api/v1/moderation/money/{id}/resolve:
+    post: { tags: [safety], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Close a money outcome (staff only) after settling it with the provider: body {note} 1 to 500 characters; sets resolved_at and records who closed it and why; 403 forbidden, 404 not_found (also for an outcome that needs nobody), 409 already_resolved, 422 validation_failed", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [note], properties: { note: { type: string, minLength: 1, maxLength: 500 } } } } } }, responses: { "200": { description: The closed outcome } } }
+
   /api/v1/notifications:
     get:
       tags: ["notifications"]
