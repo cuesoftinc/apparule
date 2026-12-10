@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:apparule/src/features/orders/data/order_repository_api.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/recording_dio.dart';
 import '../../../../helpers/stub_dio.dart';
 
 const _me = {'id': 'u-customer'};
@@ -204,6 +207,132 @@ void main() {
 
     expect(sent.own, isTrue);
     expect(posted('/messages'), {'body': 'Thanks'});
+  });
+
+  test(
+    'sendPhoto goes up through the order ticket and names the media id',
+    () async {
+      final uploads = RecordingDio(
+        (o, b) => jsonReply(202, <String, Object?>{}),
+      );
+      final file = File('${Directory.systemTemp.path}/order_thread_photo.jpg')
+        ..writeAsBytesSync(<int>[0, 1, 2]);
+      addTearDown(file.deleteSync);
+      useReply((options, body) {
+        final path = options.path;
+        if (path == '/api/v1/me') return stubJson(200, _me);
+        if (path == '/api/v1/requests/r-1/attachments/tickets') {
+          return stubJson(201, {
+            'id': 'b1',
+            'status': 'awaiting_upload',
+            'items': <Object?>[],
+            'upload': {
+              'ticket': 'v1.t',
+              'url': 'https://uploads.example.com/api/v1/uploads',
+              'fields': ['images'],
+            },
+          });
+        }
+        if (path == '/api/v1/media/batches/b1') {
+          return stubJson(200, {
+            'status': 'ready',
+            'items': [
+              {'id': 'media-7'},
+            ],
+          });
+        }
+        if (path == '/api/v1/requests/r-1/messages') {
+          return stubJson(201, {
+            'id': 'm-4',
+            'request_id': 'r-1',
+            'author_id': 'u-customer',
+            'body': 'Ivory, like this',
+            'image_url': null,
+            'attachments': [
+              {'id': 'media-7', 'url': 'https://cdn.example.com/media-7.jpg'},
+            ],
+            'created_at': '2026-12-02T11:00:00Z',
+          });
+        }
+        return stubJson(404, {});
+      });
+      final repository = OrderRepositoryApi(
+        dio: dio,
+        uploader: MediaUploader(
+          dio,
+          pollEvery: Duration.zero,
+          uploadDio: uploads.dio,
+        ),
+      );
+
+      final sent = await repository.sendPhoto(
+        'r-1',
+        file.path,
+        body: ' Ivory, like this ',
+      );
+
+      expect(posted('/attachments/tickets'), {'count': 1});
+      expect(uploads.requests.single.options.headers['Upload-Ticket'], 'v1.t');
+      expect(posted('/messages'), {
+        'media_ids': ['media-7'],
+        'body': 'Ivory, like this',
+      });
+      expect(sent.own, isTrue);
+      expect(sent.imageUrl, 'https://cdn.example.com/media-7.jpg');
+    },
+  );
+
+  test('a photo-only message sends no body key', () async {
+    final uploads = RecordingDio((o, b) => jsonReply(202, <String, Object?>{}));
+    final file = File('${Directory.systemTemp.path}/order_thread_only.jpg')
+      ..writeAsBytesSync(<int>[0, 1, 2]);
+    addTearDown(file.deleteSync);
+    useReply((options, body) {
+      final path = options.path;
+      if (path == '/api/v1/me') return stubJson(200, _me);
+      if (path.endsWith('/attachments/tickets')) {
+        return stubJson(201, {
+          'id': 'b1',
+          'upload': {
+            'ticket': 'v1.t',
+            'url': 'https://uploads.example.com/api/v1/uploads',
+            'fields': ['images'],
+          },
+        });
+      }
+      if (path == '/api/v1/media/batches/b1') {
+        return stubJson(200, {
+          'status': 'ready',
+          'items': [
+            {'id': 'media-8'},
+          ],
+        });
+      }
+      return stubJson(201, {
+        'id': 'm-5',
+        'request_id': 'r-1',
+        'author_id': 'u-customer',
+        'body': '',
+        'image_url': 'https://cdn.example.com/media-8.jpg',
+        'created_at': '2026-12-02T11:00:00Z',
+      });
+    });
+    final repository = OrderRepositoryApi(
+      dio: dio,
+      uploader: MediaUploader(
+        dio,
+        pollEvery: Duration.zero,
+        uploadDio: uploads.dio,
+      ),
+    );
+
+    final sent = await repository.sendPhoto('r-1', file.path);
+
+    expect(posted('/messages'), {
+      'media_ids': ['media-8'],
+    });
+    expect(sent.body, isEmpty);
+    expect(sent.imageUrl, 'https://cdn.example.com/media-8.jpg');
   });
 
   group('actions', () {

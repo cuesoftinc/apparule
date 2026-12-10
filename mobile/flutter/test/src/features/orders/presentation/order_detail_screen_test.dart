@@ -529,6 +529,75 @@ void main() {
     });
   });
 
+  group('thread photos (#398)', () {
+    testWidgets('a picked photo stages, goes with its caption and draws in '
+        'the bubble', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo')),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextField), 'Ivory, like this');
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo')),
+        findsNothing,
+      );
+      expect(find.textContaining('Ivory, like this'), findsOneWidget);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.last.imageUrl, isNotNull);
+      expect(thread.last.body, 'Ivory, like this');
+    });
+
+    testWidgets('a staged photo can be removed before it goes', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Remove Photo'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo')),
+        findsNothing,
+      );
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+      expect((await repository.messages('req-apr-1042')).length, before);
+    });
+
+    testWidgets('a failed photo send keeps the photo with retry', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      repository.failNext = StateError('network down');
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
+      expect((await repository.messages('req-apr-1042')).length, before);
+
+      await tester.tap(find.text('Couldn’t send — tap to retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsNothing);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.length, before + 1);
+      expect(thread.last.imageUrl, isNotNull);
+    });
+  });
+
   testWidgets('keeps content clear of notch and status-bar top insets', (
     tester,
   ) async {

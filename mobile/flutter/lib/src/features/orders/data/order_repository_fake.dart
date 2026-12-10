@@ -333,6 +333,31 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }
 
   @override
+  Future<ThreadMessage> sendPhoto(
+    String orderId,
+    String path, {
+    String body = '',
+  }) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final order = _orderById(orderId);
+    final ownParty = order.viewerRole == OrderRole.designer
+        ? order.designer
+        : order.customer;
+    final message = ThreadMessage(
+      id: 'msg-local-${++_messageSequence}',
+      orderId: orderId,
+      authorId: ownParty.id,
+      body: body.trim(),
+      own: true,
+      createdAt: _now(),
+      imageUrl: path,
+    );
+    _messages.add(message);
+    return message;
+  }
+
+  @override
   Future<Order> submitRequest({
     required OrderPostSummary post,
     required OrderParty designer,
