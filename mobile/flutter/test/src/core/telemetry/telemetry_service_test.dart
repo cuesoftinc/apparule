@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/telemetry/datadog_telemetry_service.dart';
 import 'package:apparule/src/core/telemetry/telemetry_config.dart';
 import 'package:apparule/src/core/telemetry/telemetry_service.dart';
+import 'package:apparule/src/core/telemetry/telemetry_service_fake.dart';
 import 'package:datadog_dio/datadog_dio.dart';
 import 'package:datadog_flutter_plugin/datadog_flutter_plugin.dart';
 import 'package:dio/dio.dart';
