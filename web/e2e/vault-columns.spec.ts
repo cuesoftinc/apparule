@@ -302,8 +302,7 @@ for (const width of [1280, 744]) {
 }
 
 // The Your Measurements column keeps one left edge [8 Dec 2026]: its title,
-// the template pill, every row name and the Download My Data and Share
-// Measurements links start on it (no 4, 12 or 16 px of padding in); the page
+// the template pill, every row name and the Download My Data link starts on it; the 3D Body column's action row starts on the content edge (no 4, 12 or 16 px of padding in); the page
 // header's Help ends on the content's right edge; every measurement row is
 // drawn in the page's own scroll (no inner box hiding rows).
 for (const width of [1440, 1024, 834, 744]) {
@@ -346,11 +345,12 @@ for (const width of [1440, 1024, 834, 744]) {
         title: textLeft(panel.querySelector("h2")),
         names: rows.map((row) => textLeft(row.querySelector("span"))),
         download: textLeft(download ?? null),
-        // Copy and Share Measurements sit on one row: the row starts on the column edge with Copy
-        share: textLeft(
-          document.querySelector('[data-testid="vault-copy-swaves"]'),
-        ),
+        // Retake leads the 3D Body column's one action row (Share Measurements beside it, Copy Measurements in its More menu): the row starts on that column's edge, the content's left edge
+        share: document
+          .querySelector('[data-testid="vault-retake"]')
+          ?.getBoundingClientRect().left ?? null,
         help: textRight(help ?? null),
+        left: content.left,
         right: content.right,
         clipped: grid.scrollHeight - grid.clientHeight,
       };
@@ -365,7 +365,10 @@ for (const width of [1440, 1024, 834, 744]) {
     };
     r.names.forEach((x, i) => off(`row ${i + 1}`, x));
     off("Download My Data", r.download);
-    off("Copy Measurements", r.share);
+    if (r.share === null || Math.abs(r.share - r.left) > 1)
+      out.push(
+        `the action row starts ${r.share === null ? "nowhere" : Math.round(r.share - r.left)} px off the content edge`,
+      );
     if (r.names.length === 0) out.push("no measurement rows read");
     if (r.help === null || Math.abs(r.help - r.right) > 1)
       out.push(
