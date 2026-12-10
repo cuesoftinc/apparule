@@ -30,7 +30,7 @@ enum AppTab {
     AppTab.home => l10n.uiANavHome,
     AppTab.discover => l10n.uiANavDiscover,
     AppTab.measure => l10n.uiANavMeasure,
-    AppTab.reels => l10n.uiANavReels,
+    reels => l10n.uiANavReels,
     AppTab.you => l10n.uiANavYou,
   };
 }

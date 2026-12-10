@@ -4,7 +4,7 @@ import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
 import 'package:apparule/src/features/messaging/presentation/chat_screen.dart';
 import 'package:apparule/src/features/realtime/data/realtime_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/pump_app.dart';

@@ -17,7 +17,7 @@ enum ProfileTab {
 
   String label(AppLocalizations l10n) => switch (this) {
     ProfileTab.looks => l10n.uiAProfileTabLooks,
-    ProfileTab.reels => l10n.uiANavReels,
+    reels => l10n.uiANavReels,
     ProfileTab.reposts => l10n.uiAProfileTabReposts,
     ProfileTab.tagged => l10n.uiAProfileTabTagged,
     ProfileTab.shop => l10n.uiAProfileTabShop,
