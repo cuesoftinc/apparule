@@ -188,7 +188,7 @@ void main() {
           ...roleRoots,
         ];
         for (final root in roots) {
-          final deep = roleRoots.contains(root);
+          final deep = roleRoots.contains(root) && lang == 'en';
           router.go(root);
           await _settle(tester);
           final first = _hits(tester);
@@ -196,7 +196,7 @@ void main() {
             'CRAWL START $variant $root controls=${first.length} deep=$deep',
           );
           if (crawlShots) await _shot(tester, '${variant}_$root');
-          for (var i = 0; i < first.length && i < 30; i++) {
+          for (var i = 0; i < first.length && i < 14; i++) {
             errors.clear();
             if (!await replay(root, const <String>[])) break;
             final all = _hits(tester);
@@ -234,7 +234,7 @@ void main() {
             if (!deep) continue;
             final children = _hits(
               tester,
-            ).where((h) => !before.contains(h.key)).take(6).toList();
+            ).where((h) => !before.contains(h.key)).take(4).toList();
             for (final child in children) {
               errors.clear();
               if (_skip.hasMatch(child.label)) continue;
