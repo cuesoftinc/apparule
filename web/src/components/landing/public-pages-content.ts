@@ -13,6 +13,7 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_PATH,
   TERMS_URL,
+  privacyNoticeSection,
 } from "@/lib/support";
 import type { IconName } from "./parts";
 
@@ -473,5 +474,131 @@ export const CHILD_SAFETY_PAGE = {
         href: SUPPORT_PATH,
       },
     ] satisfies PublicLink[],
+  },
+} as const;
+
+export const PRIVACY_SECTIONS = {
+  collected: "what-we-collect",
+  photos: "photos-and-measurements",
+  rights: "your-rights",
+} as const;
+
+/** The days a saved capture's photos are kept (api CaptureRetention). */
+export const PHOTO_RETENTION_DAYS = 30;
+
+// The privacy section: a short reading of the Apparule Privacy Notice, which
+// stays the full text (privacy.cuesoft.io/apparule). Every figure and promise
+// is the notice's, and each part links to its own section there.
+export const PRIVACY_PAGE = {
+  title: "Apparule Privacy",
+  description:
+    "What Apparule collects, who sees your measurements, how long photos are kept and how to use your rights.",
+  header: {
+    eyebrow: "Privacy",
+    title: "Apparule Privacy",
+    subtitle: `Apparule is a product of Cuesoft Inc. This is a short reading of the Apparule Privacy Notice, which is the full text. Cuesoft is the controller of what Apparule holds, and you can reach us at ${SUPPORT_EMAIL}.`,
+  },
+  collected: {
+    eyebrow: "What We Collect",
+    title: "Only What Each Feature Needs",
+    subtitle:
+      "Some details are required to run your account; the rest you choose to add.",
+    facts: [
+      {
+        title: "Signing In",
+        body: "Your Google or Apple account details, or your email address for a code, and a username. Required: without them there is no account.",
+      },
+      {
+        title: "Your Age Band",
+        body: "13 to 17, or 18 and over. We keep only the band and when you chose it, never your date of birth.",
+      },
+      {
+        title: "Photos and Height for a Capture",
+        body: "A front and a side photo and your height, only after your consent. You can enter measurements by hand instead.",
+      },
+      {
+        title: "Profile, Posts, Comments and Messages",
+        body: "Optional: a display name, bio, profile photo and location, and whatever you post or send.",
+      },
+      {
+        title: "Delivery Details and Payouts",
+        body: "Delivery details are needed to place an order, and a bank account only for a designer who wants to be paid.",
+      },
+    ],
+  },
+  photos: {
+    eyebrow: "Photos and Measurements",
+    title: "Your Body Photos Stay Yours",
+    subtitle:
+      "Photos and measurements are sensitive, so we ask for your explicit consent before your first capture and use them only to measure you.",
+    sees: {
+      title: "Who Sees Your Measurements",
+      facts: [
+        {
+          title: "Only You",
+          body: "Your vault is private. Your photos are never shown to anyone else.",
+        },
+        {
+          title: "A Designer You Commission",
+          body: "They receive a fixed copy of the measurements you attach to that order, never your photos.",
+        },
+        {
+          title: "The Share Button",
+          body: "It builds a text of your latest measurements that you paste wherever you choose. Apparule sends it nowhere itself.",
+        },
+        {
+          title: "Improving the Measurement Model",
+          body: "Your photos and measurements are used to measure you and for nothing else, unless you switch on a separate opt-in that lets us use them to improve the model. It is off unless you switch it on, and you can switch it off at any time, after which what you gave is removed from our training data.",
+        },
+      ],
+    },
+    retention: {
+      title: "How Long Photos Are Kept",
+      facts: [
+        {
+          title: "Saved Captures",
+          body: `The photos of a saved capture are deleted ${PHOTO_RETENTION_DAYS} days after you save it. Your measurements stay until you delete them or your account.`,
+        },
+        {
+          title: "Captures You Do Not Save",
+          body: "A capture you do not save, or one that fails, is deleted with its photos within 24 hours.",
+        },
+        {
+          title: "Orders and Deleted Files",
+          body: `The copy attached to an order is erased ${PHOTO_RETENTION_DAYS} days after a withdrawn or declined order closes, and when you delete your account. Deleted files remain in our storage provider’s recovery copy for up to 7 more days.`,
+        },
+      ],
+    },
+  },
+  rights: {
+    eyebrow: "Your Rights",
+    title: "Export, Delete or Ask",
+    subtitle: `You can download your data and delete your account yourself. For anything else, email ${SUPPORT_EMAIL}; we answer within one month.`,
+    links: [
+      {
+        title: "Download My Data",
+        body: "Export your account, captures, orders, consent records and saved posts from Settings, then Account and Data.",
+      },
+      {
+        title: "Delete Your Account",
+        body: `The steps, what is deleted and what is kept. The account is deleted ${DELETION_GRACE_DAYS} days after you ask, and signing in before then cancels it.`,
+        href: DELETE_ACCOUNT_PATH,
+      },
+      {
+        title: "Your Rights in the Notice",
+        body: "Every right, and how to exercise it, including for a minor.",
+        href: privacyNoticeSection("your-rights-in-apparule"),
+      },
+      {
+        title: "Complaints, Terms and Contact",
+        body: "How to complain to your supervisory authority, the Terms and who to write to.",
+        href: privacyNoticeSection("complaints-terms-and-contact"),
+      },
+    ],
+  },
+  notice: {
+    title: "The Full Privacy Notice",
+    body: "The complete text, including the legal basis for each use of your data, where it is held and how we protect it.",
+    href: PRIVACY_NOTICE_URL,
   },
 } as const;
