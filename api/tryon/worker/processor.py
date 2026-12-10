@@ -58,7 +58,10 @@ class GarmentProcessor:
 
 
 def build(config: Config):
-    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); otherwise the GPU host over ssh."""
+    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host over ssh; with neither, None: no garment processor."""
+    if not (config.jobs.drape or config.drape.host):
+        log.warning("no drape configured (TRYON_DRAPE_JOB or DRAPE_HOST): garment requests are not consumed, renders and fits still run")
+        return None
     if not config.drape.garmentcode_dir:
         raise ConfigError("GARMENTCODE_DIR is required")
     reader = DesignReader(design_vision(config.vision), load_schema(config.drape.garmentcode_dir))
