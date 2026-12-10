@@ -23,6 +23,7 @@ import (
 	"github.com/segmentio/kafka-go/sasl/scram"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 )
 
 // Events (system-design.md §5.3): the envelope's type, and the schema its
@@ -271,6 +272,9 @@ type Consumer struct {
 	idle time.Duration
 	// caughtUp answers whether the group has committed everything on the topic.
 	caughtUp func(ctx context.Context) (bool, error)
+	// lastLag is the lag the latest check read; lagKnown is false until one has.
+	lastLag  atomic.Int64
+	lagKnown atomic.Bool
 }
 
 func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Handler, failures map[string]Failure, contract *Contract, blobs Blobs) (*Consumer, error) {
@@ -331,6 +335,7 @@ const drainIdle = 2 * time.Second
 // whether it caught up. While Run consumes (CPU always allocated) it only
 // waits for Run to catch up.
 func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error) {
+	defer c.reportLag()
 	if c.Running() {
 		if err := c.WaitCaughtUp(ctx, budget); err != nil {
 			return false, err
@@ -387,12 +392,20 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 // CaughtUp reports whether the group has committed every message now on
 // the topic, across all partitions and whichever instance holds them.
 func (c *Consumer) CaughtUp(ctx context.Context) (bool, error) {
+	lag, err := c.Lag(ctx)
+	return err == nil && lag == 0, err
+}
+
+// Lag is how many messages on the topic the group has not committed, summed
+// across all partitions. The last value read is what Drain reports as the
+// consumer-lag metric.
+func (c *Consumer) Lag(ctx context.Context) (int64, error) {
 	meta, err := c.client.Metadata(ctx, &kgo.MetadataRequest{Topics: []string{c.topic}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if len(meta.Topics) != 1 || meta.Topics[0].Error != nil {
-		return false, fmt.Errorf("metadata for %s: %v", c.topic, meta.Topics)
+		return 0, fmt.Errorf("metadata for %s: %v", c.topic, meta.Topics)
 	}
 	ids := make([]int, 0, len(meta.Topics[0].Partitions))
 	reqs := make([]kgo.OffsetRequest, 0, 2*len(meta.Topics[0].Partitions))
@@ -402,35 +415,47 @@ func (c *Consumer) CaughtUp(ctx context.Context) (bool, error) {
 	}
 	offsets, err := c.client.ListOffsets(ctx, &kgo.ListOffsetsRequest{Topics: map[string][]kgo.OffsetRequest{c.topic: reqs}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	committed, err := c.client.OffsetFetch(ctx, &kgo.OffsetFetchRequest{GroupID: c.group, Topics: map[string][]int{c.topic: ids}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if committed.Error != nil {
-		return false, committed.Error
+		return 0, committed.Error
 	}
 	at := map[int]int64{}
 	for _, p := range committed.Topics[c.topic] {
 		if p.Error != nil {
-			return false, p.Error
+			return 0, p.Error
 		}
 		at[p.Partition] = p.CommittedOffset
 	}
+	var lag int64
 	for _, p := range offsets.Topics[c.topic] {
 		if p.Error != nil {
-			return false, p.Error
+			return 0, p.Error
 		}
 		next, ok := at[p.Partition]
 		if !ok || next < 0 {
 			next = p.FirstOffset // never committed: the group starts at the first offset
 		}
 		if next < p.LastOffset {
-			return false, nil
+			lag += p.LastOffset - next
 		}
 	}
-	return true, nil
+	c.lastLag.Store(lag)
+	c.lagKnown.Store(true)
+	return lag, nil
+}
+
+// reportLag emits the last lag a check read, once per drain, as the lane's
+// consumer-lag gauge; nothing is emitted before a check has read one.
+func (c *Consumer) reportLag() {
+	if !c.lagKnown.Load() {
+		return
+	}
+	metrics.Gauge(metrics.ConsumerLag, float64(c.lastLag.Load()), "lane:"+c.topic, "group:"+c.group)
 }
 
 // WaitCaughtUp polls CaughtUp until it holds or max passes.

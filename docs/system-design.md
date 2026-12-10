@@ -711,11 +711,29 @@ engineering.md unchanged.
 
 ### 9.3 Who watches Apparule
 
-the monitoring service (Apparule is one of its first-party customers, X-9): uptime checks
-on common's `/health` and the web; OTLP traces, logs and
-metrics from all four services; alerts on consumer lag for
-`capture.ready` and `payments.*`; product events (flows' instrumentation
-sections) to `/v1/events`.
+Datadog (R83, R103): uptime checks on common's `/health` and the web; dd-trace
+APM traces and the shared log contract from every service; monitors and
+dashboards in cuesoft-iac (`stacks/datadog`); product events (flows'
+instrumentation sections) to `/v1/events`.
+
+Common also emits five measurements over DogStatsD (`internal/metrics`: the
+`DD_DOGSTATSD_URL` address, else `DD_AGENT_HOST` and `DD_DOGSTATSD_PORT`, else
+`127.0.0.1:8125`, which serverless-init and the Agent both listen on;
+`DD_METRICS_ENABLED=false` turns it off). Names are prefixed `apparule.`, carry
+the `service`, `env` and `version` tags, and are flushed before the response
+(S-14). Gauges that only the database can answer are read by the `captures`
+pass, so a quiet system still reports them.
+
+| Metric                                             | Kind         | Tags                                         | Source                                                                             | Feeds                                               |
+| -------------------------------------------------- | ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `capture.time_to_result_seconds`                   | distribution | `outcome`                                    | capture result stored, from `processing_since` (`measured`, `failed_qc`, `failed`) | the 15 s p95 of §9.1                                |
+| `capture.pipeline_busy`                            | count        |                                              | sessions the `captures` pass failed with `pipeline_busy` (§9.2)                    | alert on any sustained rate                         |
+| `outbox.unpublished_age_seconds`                   | gauge        |                                              | oldest outbox row with no `published_at`; 0 when none waits                        | alert when over 5 minutes (Kafka or publisher down) |
+| `consumer.lag`                                     | gauge        | `lane`, `group`                              | messages the group has not committed, read at the end of each drain                | alert on `cuelabs.uploads` and `cuelabs.results`    |
+| `money.unresolved`, `money.unresolved_age_seconds` | gauge        | `attention` (`refund_needed`, `not_applied`) | `payment_outcome` rows with `attention` set and no `resolved_at`; 0 when none      | alert on any open row older than 24 h (§9.1 ledger) |
+
+Only `common`'s own consumer group (`apparule-common`, on the uploads and
+results lanes) reports lag; the Python services do not emit it.
 
 ### 9.4 Capacity sketch
 

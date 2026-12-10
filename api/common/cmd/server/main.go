@@ -28,6 +28,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -45,8 +46,14 @@ func main() {
 		log.Warn("datadog tracer init failed", "event", "dd.tracer_init_failed", "error", err)
 	}
 	defer obs.Stop()
+	stopMetrics, err := metrics.Setup(logging.ServiceCommon, logging.Env(), logging.Version())
+	if err != nil {
+		log.Warn("dogstatsd client init failed; no metrics are sent", "event", "dd.metrics_init_failed", "error", err)
+	}
+	defer stopMetrics()
 	if err := run(); err != nil {
 		slog.Error("exiting", "error", err)
+		stopMetrics()
 		obs.Stop()
 		os.Exit(1)
 	}
