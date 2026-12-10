@@ -184,47 +184,46 @@ class _AndroidBar extends StatelessWidget {
       MediaQuery.viewPaddingOf(context).bottom,
     );
     final natural = 2 * _IosBar._inset + _IosBar._tabWidth * bar.tabs.length;
+    final width = math.min(
+      natural,
+      MediaQuery.sizeOf(context).width - 2 * _sideGap,
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = math.min(natural, constraints.maxWidth - 2 * _sideGap);
-          return Center(
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: bar.onMedia ? colors.bgImmersive : colors.bgSurface,
-                borderRadius: radius,
-                border: Border.all(color: colors.lineHairline),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: colors.overlayShadow,
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
+      child: Center(
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: bar.onMedia ? colors.bgImmersive : colors.bgSurface,
+            borderRadius: radius,
+            border: Border.all(color: colors.lineHairline),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: colors.overlayShadow,
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: SizedBox(
+            width: width,
+            height: _IosBar._pillHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _IosBar._inset,
+                vertical: AppSpaceTokens.s4,
+              ),
+              child: Row(
+                children: <Widget>[
+                  for (final tab in bar.tabs)
+                    Expanded(
+                      child: _TabItem(bar: bar, tab: tab),
+                    ),
                 ],
               ),
-              child: SizedBox(
-                width: width,
-                height: _IosBar._pillHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: _IosBar._inset,
-                    vertical: AppSpaceTokens.s4,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      for (final tab in bar.tabs)
-                        Expanded(
-                          child: _TabItem(bar: bar, tab: tab),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
