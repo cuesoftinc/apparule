@@ -413,7 +413,10 @@ test.describe("console steps and asides start on their edges", () => {
       for (const x of texts)
         expect(Math.abs(x - aside.x)).toBeLessThanOrEqual(1);
       const main = await box(page, "[data-ads-main]");
-      const mainDt = page.locator("[data-ads-main] dt");
+      // The Estimate card draws Reach, Impressions and Total in three columns by design: only its first column starts on the edge.
+      const mainDt = page.locator(
+        "[data-ads-main] dt:not([data-testid=estimate-card] div:not(:first-child) > dt)",
+      );
       for (const b of await mainDt.evaluateAll((els) =>
         els.map((el) => el.getBoundingClientRect().left),
       ))

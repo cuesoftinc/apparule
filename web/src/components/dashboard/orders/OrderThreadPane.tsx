@@ -166,7 +166,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
           type="button"
           onClick={toOrder}
           aria-label={t("Back to order")}
-          className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-ms-4 md:-me-1"
+          className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:size-10 md:-ms-4 md:-me-1"
         >
           <ChevronLeft size={24} aria-hidden />
         </IconButton>
@@ -197,7 +197,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               size="md"
               type="button"
               aria-label={t("Order options")}
-              className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:-me-2"
+              className="shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:size-10 md:-me-2"
             >
               <MoreHorizontal size={24} aria-hidden />
             </IconButton>
