@@ -92,25 +92,48 @@ for (const width of [1440, 393] as const)
         if (!d.play) out.push(`${d.name}: no Play control`);
       }
 
-      // 3D stages show a loaded picture
+      // 3D stages show a loaded picture; under Reduce Motion the pinned Fashion Weeks stage is replaced by the still gallery
       read.stages = await visit(page, ".landing [data-stage]");
       const stages = await page
         .locator(".landing [data-stage]")
         .evaluateAll((els) =>
           els.map((el) => ({
             id: el.getAttribute("data-stage") ?? "stage",
+            shown: el.getClientRects().length > 0,
             picture: [...el.querySelectorAll<HTMLImageElement>("img")].some(
               (i) => i.getClientRects().length > 0 && i.naturalWidth > 0,
             ),
           })),
         );
-      for (const s of stages)
+      const reduced = mode === "Reduce Motion";
+      for (const s of stages) {
+        if (s.id === "fashion-weeks" && reduced) {
+          if (s.shown)
+            out.push(
+              "the pinned Fashion Weeks stage shows under Reduce Motion",
+            );
+          continue;
+        }
         if (!s.picture) out.push(`stage ${s.id}: no loaded picture`);
+      }
       const sceneStages = stages.filter((s) => s.id.startsWith("scene")).length;
       if (sceneStages === 0 && !pending("g4.stage.scenes"))
         out.push("no scene stage found");
       const shows = stages.filter((s) => s.id === "fashion-weeks").length;
       if (shows === 0) out.push("no Fashion Weeks show stage found");
+      if (reduced) {
+        const cards = await visit(page, "#fashion-weeks [data-gallery-card]");
+        const stills = await page
+          .locator("#fashion-weeks [data-gallery-card] [data-event-still]")
+          .evaluateAll((els) =>
+            els.map((el) => (el as HTMLImageElement).naturalWidth > 0),
+          );
+        if (cards === 0) out.push("the Reduce Motion gallery shows no card");
+        if (stills.length !== cards || stills.some((ok) => !ok))
+          out.push(
+            `the Reduce Motion gallery: ${stills.filter((ok) => !ok).length} of ${cards} stills not loaded`,
+          );
+      }
 
       // Fashion Weeks: every show keeps its still (Reduce Motion) or first frame, and its four pictures
       const fw = await page.evaluate(() => {

@@ -549,10 +549,10 @@ test.describe("Landing — pictures and performance budget", () => {
     expect(tags.length, "pictures read").toBeGreaterThan(5);
     expect(tags.filter((tag) => tag.loading === "eager")).toEqual([]);
     expect(tags.filter((tag) => tag.priority === "high")).toEqual([]);
-    expect(poster).toBe("/landing/runway/runway-first.avif");
+    expect(poster).toBe("/landing/runway/hero-walk-first.avif");
     // the poster is the one picture fetched first (the badges' artwork is preloaded at the normal priority)
     expect(preloads.filter((link) => link.priority === "high")).toEqual([
-      { href: "/landing/runway/runway-first.avif", priority: "high" },
+      { href: "/landing/runway/hero-walk-first.avif", priority: "high" },
     ]);
   });
 

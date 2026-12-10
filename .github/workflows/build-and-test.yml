@@ -563,6 +563,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
+          # The show media is served from R2, not the repository (web/src/components/landing/media.ts).
+          NEXT_PUBLIC_MEDIA_URL: https://staging-media.apparule.com
 
       - name: Install Playwright browsers
         # The Azure apt mirror can stop resolving on hosted runners; fall back to the main archive, then to no system packages.
@@ -610,6 +612,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
+          # The show media is served from R2, not the repository (web/src/components/landing/media.ts).
+          NEXT_PUBLIC_MEDIA_URL: https://staging-media.apparule.com
           NEXT_PUBLIC_EDITION: open-source
 
       - name: Install Playwright browsers
@@ -663,6 +667,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_TEST_MODE: "true"
+          # The show media is served from R2, not the repository (web/src/components/landing/media.ts).
+          NEXT_PUBLIC_MEDIA_URL: https://staging-media.apparule.com
 
       - name: Install Playwright browsers
         run: |
