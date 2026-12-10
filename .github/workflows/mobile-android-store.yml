@@ -1,0 +1,92 @@
+# Android store release: a manual run from main builds the upload-key-signed prod app bundle and releases it to a Google Play track.
+# It calls the repo's own make targets (docs/mobile-release.md); nothing here signs or uploads by itself.
+#
+# Needs, in the `Mobile Stores` GitHub environment (the owner creates them; none is created here):
+#   secrets   APPARULE_ANDROID_KEYSTORE_BASE64  the Android upload keystore, base64
+#             APPARULE_ANDROID_KEYSTORE_PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD
+#   variables GCP_WORKLOAD_IDENTITY_PROVIDER    a pool provider that trusts this repository
+#             PLAY_SERVICE_ACCOUNT              the service account (invited in the Play Console) the provider may impersonate
+#             DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
+# Blocked on the owner: a Play Console account with the app created, the upload keystore and its SHA-256 fingerprint registered, the service account invited.
+name: mobile-android-store
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      release_status:
+        description: A Play app that has never been published accepts only draft releases
+        type: choice
+        options: [draft, completed]
+        default: draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-android
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: mobile · Android bundle to Google Play
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: Mobile Stores
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no JSON keys
+    steps:
+      # The build number is the commit count of the checkout, so the history is needed.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter (version pinned by .fvmrc)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: mobile/flutter/.fvmrc
+          cache: true
+
+      - name: Install dependencies
+        working-directory: mobile/flutter
+        run: flutter pub get
+
+      - name: Write the prod environment file and refuse a build that carries dev switches
+        env:
+          DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}
+          DD_CLIENT_TOKEN: ${{ vars.DD_CLIENT_TOKEN }}
+        run: make mobile-store-env mobile-store-preflight
+
+      # A token for the Play publishing API, minted as the Play service account through Workload Identity Federation.
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Build the signed bundle and release it
+        env:
+          APPARULE_ANDROID_KEYSTORE_BASE64: ${{ secrets.APPARULE_ANDROID_KEYSTORE_BASE64 }}
+          APPARULE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.APPARULE_ANDROID_KEYSTORE_PASSWORD }}
+          APPARULE_ANDROID_KEY_ALIAS: ${{ secrets.APPARULE_ANDROID_KEY_ALIAS }}
+          APPARULE_ANDROID_KEY_PASSWORD: ${{ secrets.APPARULE_ANDROID_KEY_PASSWORD }}
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          TRACK: ${{ inputs.track }}
+          RELEASE_STATUS: ${{ inputs.release_status }}
+        run: make mobile-android-release
