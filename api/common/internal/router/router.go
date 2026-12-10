@@ -88,6 +88,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	root.HandleFunc("GET /api/v1/hls/{post}/{token}/{file}", h.HLSPlaylist)
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// Apple signs its App Store Server Notifications (v2); no user token.
+	root.HandleFunc("POST /webhooks/apple", h.AppleNotification)
 	// The carrier signs its tracking events; no user token.
 	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
 	root.HandleFunc("POST /webhooks/shipping/{carrier}", h.ShippingWebhook)
@@ -337,6 +339,8 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/ads/campaigns/{id}/submit":             h.SubmitAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
+		"GET /api/v1/ads/iap/products":                       h.AdIAPProducts,
+		"POST /api/v1/ads/iap/transactions":                  h.VerifyAppleTransaction,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,

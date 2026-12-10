@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/iap"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -29,6 +30,12 @@ func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.
 	if ch.Provider == "paystack" {
 		body.PublicKey = s.Config.Paystack.PublicKey
 	}
+	if appleOnly(ch.Provider) {
+		body.AppAccountToken = ch.ID
+		if t, ok := iap.ByBudget(ch.AmountMinor); ok {
+			body.ProductID = t.ProductID
+		}
+	}
 	return body
 }
 
@@ -36,6 +43,13 @@ func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.
 // budget up front, so a rejected creative is never charged (D76); or, on a
 // paid campaign with a raised budget, the top-up. commerce settles it.
 func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key string) (*model.AdCheckout, error) {
+	return s.PayAdCampaignFor(ctx, p, id, key, "")
+}
+
+// PayAdCampaignFor is PayAdCampaign as a build published through store makes
+// it: the iOS build (app_store) pays with Apple In-App Purchase, a fixed tier
+// in USD with no VAT line; every other caller pays through Paystack or Stripe.
+func (s *Services) PayAdCampaignFor(ctx context.Context, p *Principal, id, key, store string) (*model.AdCheckout, error) {
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
@@ -82,10 +96,15 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 			return conflict("campaign_not_approved", "This campaign's dates have passed")
 		}
 		provider := s.adProvider(c.Currency)
-		if !s.adProviderAvailable(provider) {
+		vat := c.Vat(amount)
+		if storeIsApple(store) {
+			if _, err := s.appleTier(c, amount); err != nil {
+				return err
+			}
+			provider, vat = appleProvider, model.AdVat{Reason: appleVATReason}
+		} else if !s.adProviderAvailable(provider) {
 			return newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available for this currency yet")
 		}
-		vat := c.Vat(amount)
 		n, err := repository.CountAdCharges(ctx, tx, c.ID)
 		if err != nil {
 			return err
@@ -103,7 +122,7 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 	if err != nil {
 		return nil, err
 	}
-	if charge.CheckoutURL == nil {
+	if charge.CheckoutURL == nil && !appleOnly(charge.Provider) {
 		page, session, err := s.startAdCheckout(ctx, p, row, charge)
 		if err != nil {
 			slog.WarnContext(ctx, "ad checkout could not start", "step", "ads.pay", "provider", charge.Provider, "error", err)
@@ -344,7 +363,7 @@ func (s *Services) settleAdCharge(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	}
 	if ch.Kind == "budget" {
 		now := s.Now()
-		c.PaidAt = &now
+		c.PaidAt, c.PaidVia = &now, &ch.Provider
 		c.Status = liveStatus(c, now)
 	} else {
 		c.BudgetMinor += ch.AmountMinor

@@ -293,11 +293,13 @@ type Paystack struct {
 type Ads struct {
 	PaystackCurrencies []string
 	Stripe             Stripe
-	PublicWebURL       string
-	ModerationURL      string
-	CampaignsPerDay    int
-	EstimatesPerMin    int
-	EventsPerMin       int
+	// AppleIAP is Apple In-App Purchase, how an iOS build pays for promotion (R109).
+	AppleIAP        AppleIAP
+	PublicWebURL    string
+	ModerationURL   string
+	CampaignsPerDay int
+	EstimatesPerMin int
+	EventsPerMin    int
 }
 
 // Capabilities are the deployment switches behind the capability report beyond
@@ -367,6 +369,16 @@ type Stripe struct {
 	// Stripe's recipient service agreement, which cross-border payouts need
 	// when the platform is in another region than the designer.
 	ConnectRecipientAgreement bool
+}
+
+// AppleIAP is the App Store side of promotion: APPLE_IAP_ENABLED switches it
+// on, APPLE_IAP_BUNDLE_ID (io.cuesoft.apparule) is the app whose transactions
+// count and APPLE_IAP_ALLOW_SANDBOX lets Sandbox and Xcode transactions
+// through (staging and TestFlight); production takes Production only.
+type AppleIAP struct {
+	Enabled      bool
+	BundleID     string
+	AllowSandbox bool
 }
 
 // Enabled reports whether Stripe is switched on: the secret key (test or live)
@@ -485,6 +497,11 @@ func Load() (*Config, error) {
 				APIBase:              strings.TrimRight(strings.TrimSpace(os.Getenv("STRIPE_API_BASE")), "/"),
 
 				ConnectRecipientAgreement: os.Getenv("STRIPE_CONNECT_RECIPIENT_AGREEMENT") == "true",
+			},
+			AppleIAP: AppleIAP{
+				Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ENABLED")), "true"),
+				BundleID:     or(strings.TrimSpace(os.Getenv("APPLE_IAP_BUNDLE_ID")), "io.cuesoft.apparule"),
+				AllowSandbox: strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ALLOW_SANDBOX")), "true"),
 			},
 			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),

@@ -42,7 +42,7 @@ const adCampaignCols = `c.id, c.account_id, c.designer_id, c.name, c.status, c.p
 	c.cpm_feed_minor, c.cpm_story_minor, c.starts_at, c.ends_at, c.paid_at, c.commerce_state, c.refund_requested_at, c.created_at,
 	cr.id, cr.kind, cr.post_id, cr.media_id,
 	coalesce(m.object_key, (SELECT pm.object_key FROM post_media pm WHERE pm.post_id = cr.post_id ORDER BY pm.position LIMIT 1)), cr.headline, cr.cta, cr.review_state, cr.rejection_reason,
-	c.vat_rate_bps, c.vat_reason`
+	c.vat_rate_bps, c.vat_reason, c.paid_via`
 
 const adCampaignFrom = ` FROM ad_campaign c JOIN ad_creative cr ON cr.campaign_id = c.id LEFT JOIN media m ON m.id = cr.media_id`
 
@@ -54,7 +54,7 @@ func scanAdCampaign(r pgx.Row) (*AdCampaignRow, error) {
 		&c.BudgetMinor, &c.SpentMinor, &c.PendingBudgetMinor, &c.DailyCapMinor, &c.FrequencyCap,
 		&feed, &story, &c.StartsAt, &c.EndsAt, &c.PaidAt, &c.CommerceState, &c.RefundRequestedAt, &c.CreatedAt,
 		&c.CreativeID, &c.CreativeKind, &c.Creative.PostID, &c.Creative.MediaID, &c.MediaKey, &c.Creative.Headline, &c.Creative.CTA,
-		&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason)
+		&c.Creative.ReviewState, &c.Creative.RejectionReason, &c.VatRateBps, &c.VatReason, &c.PaidVia)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -159,9 +159,9 @@ func saveAdCampaign(ctx context.Context, tx pgx.Tx, c *AdCampaignRow) error {
 	if _, err := tx.Exec(ctx, `UPDATE ad_campaign SET name = $2, status = $3, paused_reason = $4, placements = $5, audience = $6,
 			budget_minor = $7, spent_minor = $8, pending_budget_minor = $9, daily_cap_minor = $10, frequency_cap_per_day = $11,
 			cpm_feed_minor = $12, cpm_story_minor = $13, starts_at = $14, ends_at = $15, paid_at = $16,
-			commerce_state = $17, refund_requested_at = $18, updated_at = now() WHERE id = $1`,
+			commerce_state = $17, refund_requested_at = $18, paid_via = $19, updated_at = now() WHERE id = $1`,
 		c.ID, c.Name, c.Status, c.PausedReason, c.Placements, audience, c.BudgetMinor, c.SpentMinor, c.PendingBudgetMinor,
-		c.DailyCapMinor, c.FrequencyCap, feed, story, c.StartsAt, c.EndsAt, c.PaidAt, c.CommerceState, c.RefundRequestedAt); err != nil {
+		c.DailyCapMinor, c.FrequencyCap, feed, story, c.StartsAt, c.EndsAt, c.PaidAt, c.CommerceState, c.RefundRequestedAt, c.PaidVia); err != nil {
 		return translate(err)
 	}
 	_, err := tx.Exec(ctx, `UPDATE ad_creative SET kind = $2, post_id = $3, media_id = $4, headline = $5, cta = $6,
@@ -350,15 +350,18 @@ type AdChargeRow struct {
 	VatReason                                 string
 	CheckoutURL                               *string
 	ProviderSession                           *string
+	AppleTransactionID                        *string
+	AppleProductID                            *string
+	AppleEnvironment                          *string
 }
 
 const adChargeCols = `id, campaign_id, kind, provider, reference, provider_ref, amount_minor, currency, state, refunded_minor, idempotency_key, created_at,
-	vat_minor, vat_rate_bps, vat_reason, checkout_url, provider_session`
+	vat_minor, vat_rate_bps, vat_reason, checkout_url, provider_session, apple_transaction_id, apple_product_id, apple_environment`
 
 func scanAdCharge(r pgx.Row) (*AdChargeRow, error) {
 	var c AdChargeRow
 	err := r.Scan(&c.ID, &c.CampaignID, &c.Kind, &c.Provider, &c.Reference, &c.ProviderRef, &c.AmountMinor, &c.Currency, &c.State,
-		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt, &c.VatMinor, &c.VatRateBps, &c.VatReason, &c.CheckoutURL, &c.ProviderSession)
+		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt, &c.VatMinor, &c.VatRateBps, &c.VatReason, &c.CheckoutURL, &c.ProviderSession, &c.AppleTransactionID, &c.AppleProductID, &c.AppleEnvironment)
 	return &c, translate(err)
 }
 
@@ -371,6 +374,26 @@ func InsertAdCharge(ctx context.Context, tx pgx.Tx, c AdChargeRow) (out *AdCharg
 		return err
 	})
 	return out, err
+}
+
+// AdChargeByAppleTransaction is the charge a StoreKit transaction settled or is bound to.
+func AdChargeByAppleTransaction(ctx context.Context, tx pgx.Tx, transactionID string) (*AdChargeRow, error) {
+	return scanAdCharge(tx.QueryRow(ctx, `SELECT `+adChargeCols+` FROM ad_charge WHERE apple_transaction_id = $1`, transactionID))
+}
+
+// AdChargeByID reads a charge by its id.
+func AdChargeByID(ctx context.Context, tx pgx.Tx, id string) (*AdChargeRow, error) {
+	return scanAdCharge(tx.QueryRow(ctx, `SELECT `+adChargeCols+` FROM ad_charge WHERE id = $1`, id))
+}
+
+// BindAppleTransaction records the StoreKit transaction a pending charge is
+// paid by; a transaction id already on another charge is ErrConflict.
+func BindAppleTransaction(ctx context.Context, tx pgx.Tx, chargeID, transactionID, originalID, productID, environment string) error {
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET apple_transaction_id = $2, apple_original_transaction_id = $3, apple_product_id = $4,
+			apple_environment = $5, updated_at = now() WHERE id = $1 AND provider = 'apple_iap'`, chargeID, transactionID, originalID, productID, environment)
+		return translate(err)
+	})
 }
 
 // SetAdChargeCheckout keeps the provider's hosted page and session on a charge.

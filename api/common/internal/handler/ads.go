@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
@@ -11,7 +12,7 @@ import (
 // The ads domain (docs/api.md §2.10): thin handlers, the rules are the service's.
 
 func (h *Handlers) AdRateCard(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.RateCard(r.Context(), principal(r), r.URL.Query().Get("currency"), r.URL.Query().Get("region"))
+	out, err := h.S.RateCardFor(r.Context(), principal(r), r.URL.Query().Get("currency"), r.URL.Query().Get("region"), r.Header.Get(capability.StoreHeader))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
@@ -80,8 +81,47 @@ func (h *Handlers) PayAdCampaign(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	out, err := h.S.PayAdCampaign(r.Context(), principal(r), r.PathValue("id"), r.Header.Get("Idempotency-Key"))
+	out, err := h.S.PayAdCampaignFor(r.Context(), principal(r), r.PathValue("id"), r.Header.Get("Idempotency-Key"), r.Header.Get(capability.StoreHeader))
 	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// AdIAPProducts lists the consumables an iOS build buys promotion with.
+func (h *Handlers) AdIAPProducts(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.IAPProducts(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// VerifyAppleTransaction takes the signed StoreKit 2 transaction of a purchase.
+func (h *Handlers) VerifyAppleTransaction(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		SignedTransaction string `json:"signed_transaction"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.VerifyAppleTransaction(r.Context(), principal(r), in.SignedTransaction)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// AppleNotification is the App Store Server Notifications v2 endpoint: Apple
+// POSTs {signedPayload}; no user token, the payload's own signature is checked.
+func (h *Handlers) AppleNotification(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		SignedPayload string `json:"signedPayload"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	err := h.S.ReceiveAppleNotification(r.Context(), in.SignedPayload)
+	if errors.Is(err, service.ErrBadSignature) {
+		writeError(w, http.StatusUnauthorized, "invalid_signature", "Signature mismatch", nil)
+		return
+	}
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }
 
 func (h *Handlers) VerifyAdPayment(w http.ResponseWriter, r *http.Request) {

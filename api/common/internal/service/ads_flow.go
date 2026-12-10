@@ -455,6 +455,9 @@ func (s *Services) finishAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 			return err
 		}
 		text = say("n.ad_ended_refund", "name", c.Name)
+		if c.PaidVia != nil && appleOnly(*c.PaidVia) {
+			text = say("n.ad_ended_store", "name", c.Name)
+		}
 	} else if c.PaidAt == nil {
 		text = say("n.ad_cancelled", "name", c.Name)
 	}
@@ -490,6 +493,9 @@ func (s *Services) refundRequestOf(ctx context.Context, tx pgx.Tx, c *repository
 			return err
 		}
 		for _, ch := range rows {
+			if appleOnly(ch.Provider) {
+				continue // Apple returns what the App Store collected
+			}
 			entry := map[string]any{"reference": ch.Reference, "provider": ch.Provider, "budget_minor": ch.AmountMinor,
 				"vat_minor": ch.VatMinor, "refunded_minor": ch.RefundedMinor}
 			if ch.ProviderRef != nil {

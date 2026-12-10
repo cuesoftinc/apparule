@@ -65,6 +65,8 @@ type AdCampaign struct {
 	CreatedAt          time.Time  `json:"created_at"`
 	VAT                *AdVat     `json:"vat,omitempty"`
 	TotalMinor         int64      `json:"total_minor"`
+	// PaidVia is how the budget was first paid: paystack, stripe or apple_iap.
+	PaidVia *string `json:"paid_via,omitempty"`
 
 	// Not serialised: what the service needs after the read.
 	AccountID  string `json:"-"`
@@ -85,6 +87,11 @@ type AdCheckoutBody struct {
 	Email       string `json:"email,omitempty"`
 	PublicKey   string `json:"public_key,omitempty"`
 	URL         string `json:"url,omitempty"`
+	// ProductID and AppAccountToken are set on an apple_iap checkout: the
+	// consumable to buy and the id the purchase carries so Apple's signed
+	// transaction names this charge.
+	ProductID       string `json:"product_id,omitempty"`
+	AppAccountToken string `json:"app_account_token,omitempty"`
 }
 
 type AdCheckout struct {
@@ -189,4 +196,18 @@ type AdPreference struct {
 
 type AdWhy struct {
 	Reasons []string `json:"reasons"`
+}
+
+// AdIAPProduct is one consumable promotion product an iOS build offers.
+type AdIAPProduct struct {
+	Tier        int    `json:"tier"`
+	ProductID   string `json:"product_id"`
+	BudgetMinor int64  `json:"budget_minor"`
+}
+
+// AdIAPProducts is GET /ads/iap/products.
+type AdIAPProducts struct {
+	Currency  string         `json:"currency"`
+	Available bool           `json:"available"`
+	Products  []AdIAPProduct `json:"products"`
 }
