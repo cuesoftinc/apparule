@@ -46,7 +46,11 @@ export function ProfileBar({
           </IconButton>
         ) : (
           // from 744 the scaffold's 40 px arrow: its glyph meets the content edge
-          <IconButton aria-label={t("Back")} onClick={onBack}>
+          <IconButton
+            aria-label={t("Back")}
+            onClick={onBack}
+            className="md:size-10"
+          >
             <ChevronLeft size={24} aria-hidden />
           </IconButton>
         )}
