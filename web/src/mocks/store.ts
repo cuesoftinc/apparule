@@ -48,6 +48,7 @@ import { currencyExponent } from "@/lib/format";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { ClientBook } from "./client-book";
+import { MoneyOutcomes } from "./money-outcomes";
 import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
 import { modelTagsFor } from "./model-tags";
@@ -559,6 +560,7 @@ export class MockStore {
   notifications: Notification[] = deepClone(seedNotifications);
   /** The tailor client book and its measurement shares (R21, R5). */
   clientBook = new ClientBook(this);
+  money = new MoneyOutcomes(this);
   /** Cloud instance requests and their staff queue (APP-002). */
   cloudRequests = new CloudRequests(this);
   /** Report id → every account whose report joined that open row. */
@@ -3854,6 +3856,94 @@ export class MockStore {
       });
     }
     return deepClone(order);
+  }
+
+  /** What staff read or wrote of an order under dispute, kept as the API keeps it. */
+  staffReads: { staff: string; order_id: string; action: string }[] = [];
+
+  private disputedOrderFor(orderId: string, moderatorUsername: string) {
+    this.requireStaff(moderatorUsername);
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order || (order.status !== "disputed" && !order.dispute)) {
+      throw new MockApiError("not_found", "Not found", 404);
+    }
+    return order;
+  }
+
+  /** Staff read an order that has or had a dispute, with its measurement snapshot. */
+  staffOrder(orderId: string, moderatorUsername: string): CommissionRequest {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_order",
+    });
+    return deepClone(order);
+  }
+
+  /** Staff read that order's thread, oldest first. */
+  staffMessages(orderId: string, moderatorUsername: string): ThreadMessage[] {
+    this.disputedOrderFor(orderId, moderatorUsername);
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "read_thread",
+    });
+    return deepClone(
+      this.messages
+        .filter((m) => m.request_id === orderId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    );
+  }
+
+  /** Support writes into the thread of an order whose dispute is open. */
+  staffPostMessage(
+    orderId: string,
+    moderatorUsername: string,
+    body: string,
+  ): ThreadMessage {
+    const order = this.disputedOrderFor(orderId, moderatorUsername);
+    const text = body.trim();
+    if (text.length < 1 || text.length > 1000) {
+      throw new MockApiError(
+        "validation_failed",
+        "Message body must be 1-1000 characters",
+        422,
+      );
+    }
+    if (order.status !== "disputed") {
+      throw new MockApiError(
+        "dispute_closed",
+        "Support writes only into the thread of an order under dispute",
+        409,
+      );
+    }
+    const message: ThreadMessage = {
+      id: id("msg"),
+      request_id: orderId,
+      author_id: "support",
+      body: text,
+      image_url: null,
+      staff: true,
+      created_at: new Date().toISOString(),
+    };
+    this.messages.push(message);
+    for (const to of [order.customer.id, order.designer.id]) {
+      this.notify({
+        account_id: to,
+        kind: "status_change",
+        payload_ref: order.id,
+        text: `Support wrote in the thread of order #${order.order_number}`,
+        actor: { username: "support", avatar_url: null },
+        thumb_url: order.post.thumb_url,
+      });
+    }
+    this.staffReads.push({
+      staff: moderatorUsername,
+      order_id: orderId,
+      action: "post_thread",
+    });
+    return deepClone(message);
   }
 
   moderationQueue(moderatorUsername: string): Report[] {

@@ -109,6 +109,14 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 	return tag.RowsAffected() > 0, err
 }
 
+// LapseKYC marks a verified payout account the provider no longer accepts as
+// lapsed; false when it was not verified, so only the first rejection counts.
+func LapseKYC(ctx context.Context, tx pgx.Tx, designerID, reason string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'lapsed', kyc_reason = $2
+		WHERE id = $1 AND kyc_state = 'verified'`, designerID, reason)
+	return tag.RowsAffected() > 0, err
+}
+
 // SetStripeAccount records the Connect account opened for a designer; false
 // when the designer already has one.
 func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID string) (bool, error) {

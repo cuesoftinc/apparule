@@ -157,6 +157,12 @@ export function ModerationView() {
             {t("Disputes")}
           </Link>
           <Link
+            href="/dashboard/admin/money"
+            className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
+          >
+            {t("Money")}
+          </Link>
+          <Link
             href={INSTANCE_QUEUE_PATH}
             className="w-fit cursor-pointer text-body font-semibold text-accent-text hover:underline"
           >

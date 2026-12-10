@@ -407,6 +407,10 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
 		return nil
 	}
+	if to == "delivered" && payoutQueued(o) {
+		// The payout waits for the designer's payout account to be verified again.
+		return repository.QueuePayout(ctx, tx, o.ID)
+	}
 	if to == "delivered" {
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
@@ -788,7 +792,9 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 	}
 	var authors []string
 	for _, q := range quoted {
-		authors = append(authors, q.AuthorAccountID)
+		if !q.Staff {
+			authors = append(authors, q.AuthorAccountID)
+		}
 	}
 	peers, err := repository.PeersByID(ctx, tx, authors)
 	if err != nil {
@@ -804,7 +810,7 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 			row.Body = &q.Body
 		}
 		quote := &model.ReplyQuote{ID: id, Kind: row.Kind, Preview: quotePreview(row, false)}
-		if peer, ok := peers[q.AuthorAccountID]; ok {
+		if peer, ok := peers[q.AuthorAccountID]; ok && !q.Staff { // support's quote names no sender
 			ref := peer.AccountRef
 			quote.Sender = &ref
 		}
@@ -837,8 +843,13 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 	if err != nil {
 		return page([]model.ThreadMessage(nil), pg), err
 	}
+	return s.messagesOut(ctx, rows, quotes, pg)
+}
+
+// messagesOut signs each message's photos and attaches its quote, after the transaction has closed.
+func (s *Services) messagesOut(ctx context.Context, rows []repository.MessageRow, quotes map[string]*model.ReplyQuote, pg Paging) (any, error) {
 	var list []model.ThreadMessage
-	for _, m := range rows { // signed after the transaction closes
+	for _, m := range rows {
 		msg := m.ThreadMessage
 		msg.Attachments = []model.MessageAttachment{}
 		keys := m.AttachKeys
@@ -1313,7 +1324,12 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if err != nil {
 					return err
 				}
-				return repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef)
+				if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef); err != nil {
+					return err
+				}
+				if deref(m.Reason) == reasonAccountInvalid {
+					return s.lapsePayoutAccount(ctx, tx, o, m.OutcomeID)
+				}
 			}
 			return nil
 		}
@@ -1462,8 +1478,58 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if m.Recipient != nil {
 		code, name, bank, last4 = &m.Recipient.RecipientCode, &m.Recipient.AccountName, &m.Recipient.BankName, &m.Recipient.Last4
 	}
-	_, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
-	return err
+	applied, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
+	if err != nil || !applied || !verified {
+		return err
+	}
+	return s.releaseQueuedPayouts(ctx, tx, *m.DesignerID)
+}
+
+// reasonAccountInvalid is commerce's reason for a payout the provider refused
+// because it no longer accepts the account.
+const reasonAccountInvalid = "account_invalid"
+
+// payoutQueued says a delivered order's payout waits: the designer's payout
+// account lapsed or is being verified again (flows/designer.md §1).
+func payoutQueued(o *repository.OrderRow) bool {
+	return o.DesignerKYC == "lapsed" || o.DesignerKYC == "pending"
+}
+
+// lapsePayoutAccount marks the designer's verified payout account lapsed after
+// the provider rejected it, and tells them; their posts stop taking requests
+// and delivered orders wait until the account is verified again.
+func (s *Services) lapsePayoutAccount(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, outcomeID string) error {
+	lapsed, err := repository.LapseKYC(ctx, tx, o.Designer.ID, reasonAccountInvalid)
+	if err != nil {
+		return err
+	}
+	if !lapsed && !payoutQueued(o) {
+		return nil // the account was not verified: a human reads the failure
+	}
+	// The payout waits in the queue, which sends it once the account is verified.
+	if err := repository.QueuePayout(ctx, tx, o.ID); err != nil {
+		return err
+	}
+	if err := repository.CloseOutcome(ctx, tx, outcomeID); err != nil || !lapsed {
+		return err
+	}
+	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
+		Text: "Your payout account was rejected. Verify it again to receive your payouts", Email: true})
+}
+
+// releaseQueuedPayouts sends the payouts that waited for the designer's
+// account to be verified again.
+func (s *Services) releaseQueuedPayouts(ctx context.Context, tx pgx.Tx, designerID string) error {
+	queued, err := repository.QueuedPayouts(ctx, tx, designerID, PayoutRetryAfter, PayoutRetries)
+	if err != nil {
+		return err
+	}
+	for _, id := range queued {
+		if err := s.RetryPayout(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func deref(s *string) string {
@@ -1480,8 +1546,14 @@ func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, 
 	}
 	var list []model.StaffDispute
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1)
-		return err
+		if list, err = repository.DisputedOrders(ctx, tx, pg.Offset, pg.Limit+1); err != nil {
+			return err
+		}
+		ids := make([]string, len(list))
+		for i, d := range list {
+			ids[i] = d.OrderID
+		}
+		return repository.RecordStaffListed(ctx, tx, p.AccountID, ids)
 	})
 	for i := range list {
 		if list[i].PostThumbKey != nil {

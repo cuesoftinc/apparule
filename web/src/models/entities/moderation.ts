@@ -182,3 +182,21 @@ export interface StaffDispute {
 
 /** How support settles a dispute: pay the designer, refund in full, or split. */
 export type DisputeOutcome = "delivered" | "refunded" | "partial_refund";
+
+/** A money decision that needs a human (GET /moderation/money). */
+export interface StaffMoneyOutcome {
+  id: string;
+  kind: string;
+  /** refund_needed or not_applied when the outcome says what is owed. */
+  attention: string | null;
+  reason: string | null;
+  order_id: string | null;
+  order_number: string | null;
+  campaign_id: string | null;
+  /** The amount it names, else the order's held payment, in minor units. */
+  amount_cents: number | null;
+  currency: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_note: string | null;
+}

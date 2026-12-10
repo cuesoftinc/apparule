@@ -588,8 +588,10 @@ type ThreadMessage struct {
 	Attachments []MessageAttachment `json:"attachments"`
 	ReplyToID   *string             `json:"reply_to_id"`
 	// ReplyTo is the quoted message of the same thread.
-	ReplyTo   *ReplyQuote `json:"reply_to,omitempty"`
-	CreatedAt time.Time   `json:"created_at"`
+	ReplyTo *ReplyQuote `json:"reply_to,omitempty"`
+	// Staff marks a message support wrote into a disputed order's thread; its author_id is "support".
+	Staff     bool      `json:"staff,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // ── Notifications, earnings, moderation ─────────────────────────────────
