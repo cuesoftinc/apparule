@@ -159,6 +159,14 @@ void main() {
         final router = routerOf(tester);
 
         Future<bool> replay(String root, List<String> path) async {
+          await container
+              .read(themeModeControllerProvider.notifier)
+              .set(dark ? ThemeMode.dark : ThemeMode.light);
+          await container.read(localeControllerProvider.notifier).set(lang);
+          tester
+              .state<NavigatorState>(find.byType(Navigator).first)
+              .popUntil((route) => route.isFirst);
+          await tester.pump(const Duration(milliseconds: 400));
           router.go(root);
           await _settle(tester);
           for (final key in path) {
@@ -295,12 +303,16 @@ String _describe(FlutterErrorDetails details) {
   final where = RegExp(
     r'lib/src/\S+\.dart:\d+:\d+',
   ).firstMatch(details.toString())?.group(0);
-  return where == null ? first : '$first @ $where';
+  final frame = RegExp(
+    r'package:apparule/\S+\.dart \d+:\d+',
+  ).firstMatch('${details.stack}')?.group(0);
+  final at = where ?? frame;
+  return at == null ? first : '$first @ $at';
 }
 
 /// Every tappable semantics node on screen, top to bottom.
 List<_Hit> _hits(WidgetTester tester) {
-  final owner = tester.binding.rootPipelineOwner.semanticsOwner;
+  final owner = tester.binding.renderViews.first.owner?.semanticsOwner;
   final root = owner?.rootSemanticsNode;
   if (root == null) return const <_Hit>[];
   final view = tester.view;
