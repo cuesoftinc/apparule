@@ -22,6 +22,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -1171,16 +1172,8 @@ class _MessageBubble extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    if (message.imageUrl case final image?) ...<Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(radii.md),
-                        child: Image(
-                          image: seedMediaImage(image),
-                          width: 200,
-                          height: 150,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
+                    if (message.imageUrls.isNotEmpty) ...<Widget>[
+                      _ThreadPhotos(urls: message.imageUrls),
                       if (message.body.isNotEmpty)
                         const SizedBox(height: AppSpaceTokens.s8),
                     ],
@@ -1204,6 +1197,83 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
+/// A message's pictures inside its bubble: one wide, several in a
+/// two-column grid of up to four with a +N on the last.
+class _ThreadPhotos extends StatelessWidget {
+  const _ThreadPhotos({required this.urls});
+
+  final List<String> urls;
+
+  static const double _width = 200;
+  static const double _gap = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+    if (urls.length == 1) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radii.md),
+        child: Image(
+          key: const ValueKey<String>('order-thread-photo-0'),
+          image: seedMediaImage(urls.first),
+          width: _width,
+          height: 150,
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+    final shown = urls.take(_maxThreadPhotosShown).toList();
+    final extra = urls.length - shown.length;
+    const tile = (_width - _gap) / 2;
+    return SizedBox(
+      width: _width,
+      child: Wrap(
+        spacing: _gap,
+        runSpacing: _gap,
+        children: <Widget>[
+          for (var i = 0; i < shown.length; i++)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(radii.md),
+              child: Stack(
+                children: <Widget>[
+                  Image(
+                    key: ValueKey<String>('order-thread-photo-$i'),
+                    image: seedMediaImage(shown[i]),
+                    width: tile,
+                    height: tile,
+                    fit: BoxFit.cover,
+                  ),
+                  if (extra > 0 && i == shown.length - 1)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: colors.textPrimary.withValues(alpha: 0.5),
+                        child: Center(
+                          child: Text(
+                            '+$extra',
+                            style: typography.heading.copyWith(
+                              color: colors.bgSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How many photos one message carries (the API's limit) and how many its
+/// bubble draws.
+const int _maxThreadPhotos = 10;
+const int _maxThreadPhotosShown = 4;
+
 class _Composer extends ConsumerStatefulWidget {
   const _Composer({required this.order, required this.viewModel});
 
@@ -1217,8 +1287,8 @@ class _Composer extends ConsumerStatefulWidget {
 class _ComposerState extends ConsumerState<_Composer> {
   final TextEditingController _controller = TextEditingController();
 
-  /// The photo waiting to go with the next message.
-  String? _staged;
+  /// The photos waiting to go with the next message.
+  final List<String> _staged = <String>[];
 
   @override
   void dispose() {
@@ -1228,24 +1298,39 @@ class _ComposerState extends ConsumerState<_Composer> {
 
   Future<void> _send() async {
     final body = _controller.text;
-    final photo = _staged;
-    if (body.trim().isEmpty && photo == null) return;
+    final photos = List<String>.of(_staged);
+    if (body.trim().isEmpty && photos.isEmpty) return;
     // MI-18 (D40): the optimistic bubble takes custody of the text in
     // the same frame (web parity: the composer clears at send; a failed
     // send keeps the text alive in the failed bubble with retry, so
     // nothing is ever silently lost).
     _controller.clear();
-    setState(() => _staged = null);
-    await widget.viewModel.sendMessage(body, photoPath: photo);
+    setState(_staged.clear);
+    await widget.viewModel.sendMessage(body, photoPaths: photos);
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhotos() async {
+    final room = _maxThreadPhotos - _staged.length;
+    if (room <= 0) {
+      showAppToast(
+        context,
+        context.l10n.chatPhotosLimit,
+        kind: ToastKind.error,
+      );
+      return;
+    }
     final picked = await ref
         .read(mediaPickerServiceProvider)
-        .pickImages(limit: 1);
-    if (mounted && picked.isNotEmpty) {
-      setState(() => _staged = picked.first.url);
+        .pickImages(limit: room);
+    if (!mounted || picked.isEmpty) return;
+    if (picked.length > room) {
+      showAppToast(
+        context,
+        context.l10n.chatPhotosLimit,
+        kind: ToastKind.error,
+      );
     }
+    setState(() => _staged.addAll(picked.take(room).map((p) => p.url)));
   }
 
   @override
@@ -1256,7 +1341,6 @@ class _ComposerState extends ConsumerState<_Composer> {
     final counterparty = widget.order.viewerRole == OrderRole.customer
         ? widget.order.designer.username
         : widget.order.customer.username;
-    final staged = _staged;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1276,33 +1360,45 @@ class _ComposerState extends ConsumerState<_Composer> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (staged != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-                  child: Stack(
+              if (_staged.isNotEmpty)
+                SizedBox(
+                  height: 72,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
-                    children: <Widget>[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(radii.md),
-                        child: Image(
-                          key: const ValueKey<String>('order-staged-photo'),
-                          image: seedMediaImage(staged),
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
+                    padding: const EdgeInsets.only(
+                      top: AppSpaceTokens.s8,
+                      bottom: AppSpaceTokens.s4,
+                    ),
+                    itemCount: _staged.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: AppSpaceTokens.s8),
+                    itemBuilder: (context, i) => Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(radii.md),
+                          child: Image(
+                            key: ValueKey<String>('order-staged-photo-$i'),
+                            image: seedMediaImage(_staged[i]),
+                            width: 60,
+                            height: 60,
+                            fit: BoxFit.cover,
+                          ),
                         ),
-                      ),
-                      PositionedDirectional(
-                        top: -6,
-                        start: 46,
-                        child: AppIconButton(
-                          icon: LucideIcons.x,
-                          size: AppIconButtonSize.s,
-                          semanticLabel: l10n.chatPhotoRemove,
-                          onPressed: () => setState(() => _staged = null),
+                        PositionedDirectional(
+                          top: -6,
+                          start: 46,
+                          child: AppIconButton(
+                            icon: LucideIcons.x,
+                            size: AppIconButtonSize.s,
+                            semanticLabel: l10n.chatPhotoRemove,
+                            onPressed: () =>
+                                setState(() => _staged.removeAt(i)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               Row(
@@ -1312,7 +1408,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                     icon: LucideIcons.image,
                     style: AppIconButtonStyle.bare,
                     semanticLabel: l10n.chatAttachLibrary,
-                    onPressed: () => unawaited(_pickPhoto()),
+                    onPressed: () => unawaited(_pickPhotos()),
                   ),
                   Expanded(
                     child: AppTextField(

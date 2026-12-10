@@ -341,7 +341,9 @@ void main() {
       expect(messages.first.id, 'msg-1042-1');
       expect(messages.first.own, isTrue); // temi authored it
       expect(messages.last.own, isFalse); // adaora's progress shot
-      expect(messages.last.imageUrl, '/social/looks/adaora-corset-gown.jpg');
+      expect(messages.last.imageUrls, <String>[
+        '/social/looks/adaora-corset-gown.jpg',
+      ]);
     });
 
     test('sendMessage triggers ONE scripted counterparty reply per '
@@ -358,27 +360,35 @@ void main() {
     });
   });
 
-  test('sendPhoto adds an own photo message with its caption and no scripted '
-      'reply', () async {
+  test('sendPhotos adds one own message carrying every photo in order with '
+      'its caption and no scripted reply', () async {
     final repository = fake();
     final before = await repository.messages('req-apr-1031');
 
-    final sent = await repository.sendPhoto(
+    final sent = await repository.sendPhotos(
       'req-apr-1031',
-      '/social/looks/ytc-co-ord.jpg',
+      <String>[
+        '/social/looks/ytc-co-ord.jpg',
+        '/social/looks/adaora-corset-gown.jpg',
+      ],
       body: ' Ivory please ',
     );
 
     expect(sent.own, isTrue);
     expect(sent.body, 'Ivory please');
-    expect(sent.imageUrl, '/social/looks/ytc-co-ord.jpg');
+    expect(sent.imageUrls, <String>[
+      '/social/looks/ytc-co-ord.jpg',
+      '/social/looks/adaora-corset-gown.jpg',
+    ]);
     final after = await repository.messages('req-apr-1031');
     expect(after, hasLength(before.length + 1));
     expect(after.last.id, sent.id);
 
     repository.failNext = Exception('server 500');
     await expectLater(
-      repository.sendPhoto('req-apr-1031', '/social/looks/ytc-co-ord.jpg'),
+      repository.sendPhotos('req-apr-1031', <String>[
+        '/social/looks/ytc-co-ord.jpg',
+      ]),
       throwsException,
     );
   });

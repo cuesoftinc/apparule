@@ -23,12 +23,12 @@ abstract class OrderRepository {
   /// thread (web store parity — gives MI-17 a real payoff over fakes).
   Future<ThreadMessage> sendMessage(String orderId, String body);
 
-  /// Sends one photo (a device or bundled path) with an optional caption.
-  /// The photo goes up through the order's attachment ticket and is named in
-  /// the message by its media id.
-  Future<ThreadMessage> sendPhoto(
+  /// Sends the photos at [paths] (device or bundled files, up to ten) as one
+  /// message with an optional caption. Each photo goes up through the order's
+  /// attachment ticket and the message names them by media id, in order.
+  Future<ThreadMessage> sendPhotos(
     String orderId,
-    String path, {
+    List<String> paths, {
     String body = '',
   });
 

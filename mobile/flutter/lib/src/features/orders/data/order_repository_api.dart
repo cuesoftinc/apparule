@@ -153,14 +153,14 @@ class OrderRepositoryApi implements OrderRepository {
   }
 
   @override
-  Future<ThreadMessage> sendPhoto(
+  Future<ThreadMessage> sendPhotos(
     String orderId,
-    String path, {
+    List<String> paths, {
     String body = '',
   }) async {
     final viewer = await _viewer();
     final ids = await _uploader.uploadAll(<UploadSource>[
-      UploadSource(path),
+      for (final path in paths) UploadSource(path),
     ], ticketPath: '$_requestsPath/$orderId/attachments/tickets');
     final caption = body.trim();
     final response = await _dio.post<Map<String, dynamic>>(
@@ -179,23 +179,25 @@ class OrderRepositoryApi implements OrderRepository {
         orderId: json['request_id'] as String,
         authorId: json['author_id'] as String,
         body: json['body'] as String? ?? '',
-        imageUrl: _firstPhoto(json),
+        imageUrls: _photos(json),
         createdAt: DateTime.parse(json['created_at'] as String),
         own: json['author_id'] == viewer,
       );
 
-  /// The message's first photo: the attachment list, else the single
+  /// The message's photos in order: the attachment list, else the single
   /// `image_url` the API keeps beside it.
-  static String? _firstPhoto(Map<String, dynamic> json) {
+  static List<String> _photos(Map<String, dynamic> json) {
     final attachments = json['attachments'];
-    if (attachments is List<dynamic>) {
-      for (final a in attachments) {
-        if (a is Map<String, dynamic> && a['url'] is String) {
-          return a['url'] as String;
-        }
-      }
+    final urls = <String>[
+      if (attachments is List<dynamic>)
+        for (final a in attachments)
+          if (a is Map<String, dynamic> && a['url'] is String)
+            a['url'] as String,
+    ];
+    if (urls.isEmpty && json['image_url'] is String) {
+      urls.add(json['image_url'] as String);
     }
-    return json['image_url'] as String?;
+    return urls;
   }
 
   @override
@@ -221,13 +223,13 @@ class OrderRepositoryApi implements OrderRepository {
       );
     }
     final viewer = await _viewer();
+    final requestKey = idempotencyKey ?? DateTime.now().microsecondsSinceEpoch;
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/v1/posts/${post.id}/requests',
         options: Options(
           headers: <String, Object?>{
-            'Idempotency-Key':
-                'req-${post.id}-${idempotencyKey ?? DateTime.now().microsecondsSinceEpoch}',
+            'Idempotency-Key': 'req-${post.id}-$requestKey',
           },
         ),
         data: <String, Object?>{
