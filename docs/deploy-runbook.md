@@ -705,6 +705,65 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
    switch stays as it is.
 4. Resuming the sweeps (`paused: false`) is an IaC change in the stack, applied after step 2.
 
+### 9.3 The live journeys on the sandbox
+
+§9 steps 6 and 7 are two journeys, run by a person (or an agent that holds a signed-in browser) on the live sandbox site
+(apparule.cuesoft.io) with real accounts of the owner's, one customer and one designer. Nothing in this section has been
+run yet; each row of the results table stays "not run" until its step is, and a step that fails is written as the failure
+with the request id, never skipped. Test data is deleted at the end (Live systems: delete smoke-test records the same turn).
+
+Journey A, the customer (step 6, first half), on the site:
+
+1. Sign in with Google (a second run: the emailed code). Read `auth` lines for the account in Cloud Logging.
+2. Accept the terms and consent to photo processing; choose a measurement template.
+3. Capture with a retake: upload a front and a side photograph, one too small for its pose (`low_resolution`), read the
+   guidance, retake only that pose, then continue to results. Follow the trail by session id (`jsonPayload.step`):
+   `capture.uploaded`, `settle`, `outbox`, `capture.ready`, `capture.measured`.
+4. Save the result; it is in the vault.
+
+Journey B, the commission, with a designer account (a Paystack bank set up first) and a second customer account:
+
+5. The designer posts a look priced low in a currency the Paystack account takes. The customer finds it in the feed.
+6. The customer requests it with the saved measurements; the designer quotes.
+7. The customer pays the quote with a real card for the smallest amount the quote allows. Read `charge_settled` in
+   common's logs and the transaction in the Paystack dashboard (status success, one transaction).
+8. The designer ships; the customer confirms delivery; read `payout_released` and the payout in Paystack.
+9. Refund the payment afterwards, the way order-lifecycle.md §3 refunds (or from the Paystack dashboard; write down
+   which), and read it back as a refund in Paystack and on the order. The payout of step 8 is a real transfer: use a
+   designer account whose bank account is the owner's, so the money comes back.
+
+The scale-to-zero check (§9 step 7): leave the site and the apps alone for 20 minutes, then read every service's
+instance count in the Cloud Run console (0 of each, `apparule-api-moderation` excepted: its minimum is 1, §7), then
+capture again and note that it worked, and the time it took.
+
+Results (date, who ran it, the commit or revision, and the evidence: a log line, a Paystack reference, a screenshot
+path):
+
+| Step                                           | Result  | Evidence |
+| ---------------------------------------------- | ------- | -------- |
+| 1 Google sign-in, then the emailed code        | not run |          |
+| 2 Consent and template                         | not run |          |
+| 3 Capture, one retake, results                 | not run |          |
+| 4 Save                                         | not run |          |
+| 5 Post and feed                                | not run |          |
+| 6 Request and quote                            | not run |          |
+| 7 Live payment (small)                         | not run |          |
+| 8 Ship, confirm, payout                        | not run |          |
+| 9 Refund read back                             | not run |          |
+| Scale to zero after 20 minutes, capture again  | not run |          |
+
+Which acceptance boxes this run can prove. A box is ticked in its flow file only with the evidence above, and the rest
+stay open (the line numbers the issue names have moved: these are the current ones):
+
+| Box                                                                                                  | One live run proves it when                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flows/request.md:114` exactly one request under retry, one charge under double-tap                  | step 6 is sent twice with one `Idempotency-Key` (one request) and step 7's pay button is pressed twice (one Paystack transaction)             |
+| `flows/vault.md:160` a duplicate session is impossible under retry                                   | step 3's session create is sent twice with one `Idempotency-Key` and answers the same session                                                |
+| `flows/vault.md:156` full two-pose capture to save, Flutter and the two-file web path                | step 3 and 4 on the site prove the web half only; the box stays open until the same is read on a phone                                       |
+| `flows/vault.md:158` each QC code has its guidance; a pose-2 failure keeps pose 1                    | one code (`low_resolution`) and a pose-1 retake are read here; the box stays open until every code has been seen                              |
+| `flows/vault.md:161` unsaved sessions purge at 24 h                                                  | a capture left unsaved in step 3 is gone the next day (read `GET /me/sessions`), a separate check                                            |
+| `flows/request.md:113, 115, 116, 117` and `flows/vault.md:162, 163`                                  | not provable by this journey (app kill, an invalid webhook signature, purge after a terminal state, schedules over days, corrections, height) |
+
 ## 10. Day-2
 
 | Task                                | How                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
