@@ -353,24 +353,27 @@ type AdChargeRow struct {
 	AppleTransactionID                        *string
 	AppleProductID                            *string
 	AppleEnvironment                          *string
+	// CreditMinor is the part of the budget promotion credit pays beside this
+	// cash charge; CreditedMinor is what came back from the charge as credit.
+	CreditMinor, CreditedMinor int64
 }
 
 const adChargeCols = `id, campaign_id, kind, provider, reference, provider_ref, amount_minor, currency, state, refunded_minor, idempotency_key, created_at,
-	vat_minor, vat_rate_bps, vat_reason, checkout_url, provider_session, apple_transaction_id, apple_product_id, apple_environment`
+	vat_minor, vat_rate_bps, vat_reason, checkout_url, provider_session, apple_transaction_id, apple_product_id, apple_environment, credit_minor, credited_minor`
 
 func scanAdCharge(r pgx.Row) (*AdChargeRow, error) {
 	var c AdChargeRow
 	err := r.Scan(&c.ID, &c.CampaignID, &c.Kind, &c.Provider, &c.Reference, &c.ProviderRef, &c.AmountMinor, &c.Currency, &c.State,
-		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt, &c.VatMinor, &c.VatRateBps, &c.VatReason, &c.CheckoutURL, &c.ProviderSession, &c.AppleTransactionID, &c.AppleProductID, &c.AppleEnvironment)
+		&c.RefundedMinor, &c.IdempotencyKey, &c.CreatedAt, &c.VatMinor, &c.VatRateBps, &c.VatReason, &c.CheckoutURL, &c.ProviderSession, &c.AppleTransactionID, &c.AppleProductID, &c.AppleEnvironment, &c.CreditMinor, &c.CreditedMinor)
 	return &c, translate(err)
 }
 
 func InsertAdCharge(ctx context.Context, tx pgx.Tx, c AdChargeRow) (out *AdChargeRow, err error) {
 	err = adWrite(ctx, tx, func() (err error) {
 		out, err = scanAdCharge(tx.QueryRow(ctx, `INSERT INTO ad_charge (campaign_id, kind, provider, reference, amount_minor, currency, idempotency_key,
-				vat_minor, vat_rate_bps, vat_reason)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+adChargeCols,
-			c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey, c.VatMinor, c.VatRateBps, c.VatReason))
+				vat_minor, vat_rate_bps, vat_reason, credit_minor)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING `+adChargeCols,
+			c.CampaignID, c.Kind, c.Provider, c.Reference, c.AmountMinor, c.Currency, c.IdempotencyKey, c.VatMinor, c.VatRateBps, c.VatReason, c.CreditMinor))
 		return err
 	})
 	return out, err
@@ -441,6 +444,14 @@ func SettledAdCharges(ctx context.Context, tx pgx.Tx, campaignID string) ([]AdCh
 	return collect(rows, scanAdCharge)
 }
 
+// SetAdChargeCredited records what came back from a charge as credit.
+func SetAdChargeCredited(ctx context.Context, tx pgx.Tx, id string, credited int64) error {
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET credited_minor = $2, updated_at = now() WHERE id = $1`, id, credited)
+		return err
+	})
+}
+
 func SetAdChargeState(ctx context.Context, tx pgx.Tx, id, state string, providerRef *string, refunded *int64) error {
 	return adWrite(ctx, tx, func() error {
 		_, err := tx.Exec(ctx, `UPDATE ad_charge SET state = $2, provider_ref = coalesce($3, provider_ref),
@@ -474,21 +485,21 @@ func PendingAdChargeReferences(ctx context.Context, tx pgx.Tx, limit int) ([]str
 	return ids2(rows)
 }
 
-func InsertAdReceipt(ctx context.Context, tx pgx.Tx, campaignID, chargeID string, amount int64, currency string, vat model.AdVat) (string, error) {
+func InsertAdReceipt(ctx context.Context, tx pgx.Tx, campaignID, chargeID string, amount, credit int64, currency string, vat model.AdVat) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO ad_receipt (campaign_id, charge_id, amount_minor, currency, vat_minor, vat_rate_bps, vat_reason)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	err := tx.QueryRow(ctx, `INSERT INTO ad_receipt (campaign_id, charge_id, amount_minor, currency, vat_minor, vat_rate_bps, vat_reason, credit_minor)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (charge_id) DO UPDATE SET charge_id = ad_receipt.charge_id RETURNING id`,
-		campaignID, chargeID, amount, currency, vat.AmountMinor, vat.RateBps, vat.Reason).Scan(&id)
+		campaignID, chargeID, amount, currency, vat.AmountMinor, vat.RateBps, vat.Reason, credit).Scan(&id)
 	return id, err
 }
 
 const adReceiptCols = `r.id, r.number, r.campaign_id, r.amount_minor, r.currency, ch.provider, ch.reference, r.issued_at, c.name,
-	r.vat_minor, r.vat_rate_bps, r.vat_reason`
+	r.vat_minor, r.vat_rate_bps, r.vat_reason, r.credit_minor`
 
 func scanAdReceipt(r pgx.Row) (*model.AdReceipt, error) {
 	var x model.AdReceipt
-	err := r.Scan(&x.ID, &x.Number, &x.CampaignID, &x.AmountMinor, &x.Currency, &x.Provider, &x.ProviderReference, &x.IssuedAt, &x.CampaignName, &x.VAT.AmountMinor, &x.VAT.RateBps, &x.VAT.Reason)
+	err := r.Scan(&x.ID, &x.Number, &x.CampaignID, &x.AmountMinor, &x.Currency, &x.Provider, &x.ProviderReference, &x.IssuedAt, &x.CampaignName, &x.VAT.AmountMinor, &x.VAT.RateBps, &x.VAT.Reason, &x.CreditMinor)
 	return &x, translate(err)
 }
 
@@ -905,4 +916,85 @@ func PutAdPreference(ctx context.Context, tx pgx.Tx, accountID string, p model.A
 		ON CONFLICT (account_id) DO UPDATE SET use_follows = EXCLUDED.use_follows, use_location = EXCLUDED.use_location, updated_at = now()`,
 		accountID, p.UseFollows, p.UseLocation)
 	return err
+}
+
+// ── Promotion credit (R112) ─────────────────────────────────────────────
+
+// ErrNoCredit is a debit of more credit than the account holds.
+var ErrNoCredit = errors.New("not enough promotion credit")
+
+// AdCreditBalance is what an account holds in one currency.
+func AdCreditBalance(ctx context.Context, tx pgx.Tx, accountID, currency string) (int64, error) {
+	var n int64
+	err := tx.QueryRow(ctx, `SELECT coalesce(sum(balance_minor), 0) FROM ad_credit WHERE account_id = $1 AND currency = $2`, accountID, currency).Scan(&n)
+	return n, err
+}
+
+// AdCreditHoldFor is how long a pending payment keeps the credit it counts on.
+const AdCreditHoldFor = time.Hour
+
+// AdCreditPending is the credit the account's pending payments of the last hour
+// already count on (a promo_credit charge's whole amount and a cash charge's
+// credit_minor), leaving out the charges of the campaign being paid now.
+func AdCreditPending(ctx context.Context, tx pgx.Tx, accountID, currency, exceptCampaign string) (int64, error) {
+	var n int64
+	err := Bypass(ctx, tx, func() error {
+		return tx.QueryRow(ctx, `SELECT coalesce(sum(CASE WHEN ch.provider = 'promo_credit' THEN ch.amount_minor ELSE ch.credit_minor END), 0)
+			FROM ad_charge ch JOIN ad_campaign c ON c.id = ch.campaign_id
+			WHERE c.account_id = $1 AND ch.currency = $2 AND ch.state = 'pending' AND c.id <> $3
+			  AND ch.created_at > now() - make_interval(secs => $4)`, accountID, currency, exceptCampaign, AdCreditHoldFor.Seconds()).Scan(&n)
+	})
+	return n, err
+}
+
+// AdCreditBalances lists the account's non-empty balances.
+func AdCreditBalances(ctx context.Context, tx pgx.Tx, accountID string) ([]model.AdCreditBalance, error) {
+	rows, err := tx.Query(ctx, `SELECT currency, balance_minor FROM ad_credit WHERE account_id = $1 AND balance_minor > 0 ORDER BY currency`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.AdCreditBalance, error) {
+		var b model.AdCreditBalance
+		err := r.Scan(&b.Currency, &b.BalanceMinor)
+		return &b, err
+	})
+}
+
+// MoveAdCredit changes a balance by delta once per outcome id: a repeat of an
+// outcome changes nothing and answers false. A debit past the balance is
+// ErrNoCredit and changes nothing.
+func MoveAdCredit(ctx context.Context, tx pgx.Tx, accountID, currency, kind string, delta int64, campaignID, chargeID *string, outcomeID string) (applied bool, err error) {
+	err = Bypass(ctx, tx, func() error {
+		tag, err := tx.Exec(ctx, `INSERT INTO ad_credit_entry (account_id, currency, amount_minor, kind, campaign_id, charge_id, outcome_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (outcome_id) DO NOTHING`, accountID, currency, delta, kind, campaignID, chargeID, outcomeID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return nil
+		}
+		if delta > 0 {
+			_, err = tx.Exec(ctx, `INSERT INTO ad_credit (account_id, currency, balance_minor) VALUES ($1, $2, $3)
+				ON CONFLICT (account_id, currency) DO UPDATE SET balance_minor = ad_credit.balance_minor + EXCLUDED.balance_minor, updated_at = now()`,
+				accountID, currency, delta)
+			applied = err == nil
+			return err
+		}
+		tag, err = tx.Exec(ctx, `UPDATE ad_credit SET balance_minor = balance_minor + $3, updated_at = now()
+			WHERE account_id = $1 AND currency = $2 AND balance_minor + $3 >= 0`, accountID, currency, delta)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			// The entry goes too: a debit that did not happen leaves no trace in the history.
+			_, err = tx.Exec(ctx, `DELETE FROM ad_credit_entry WHERE outcome_id = $1`, outcomeID)
+			if err != nil {
+				return err
+			}
+			return ErrNoCredit
+		}
+		applied = true
+		return nil
+	})
+	return applied, err
 }

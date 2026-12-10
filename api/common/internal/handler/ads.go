@@ -91,6 +91,12 @@ func (h *Handlers) AdIAPProducts(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// AdCredit lists the promotion credit the account can spend.
+func (h *Handlers) AdCredit(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.AdCredit(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // VerifyAppleTransaction takes the signed StoreKit 2 transaction of a purchase.
 func (h *Handlers) VerifyAppleTransaction(w http.ResponseWriter, r *http.Request) {
 	var in struct {

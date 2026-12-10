@@ -340,6 +340,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
 		"GET /api/v1/ads/iap/products":                       h.AdIAPProducts,
+		"GET /api/v1/ads/credit":                             h.AdCredit,
 		"POST /api/v1/ads/iap/transactions":                  h.VerifyAppleTransaction,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,

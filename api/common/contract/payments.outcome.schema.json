@@ -26,7 +26,8 @@
         "ad_charge_settled",
         "ad_charge_rejected",
         "ad_refund_issued",
-        "ad_refund_failed"
+        "ad_refund_failed",
+        "ad_credit_issued"
       ]
     },
     "request_id": { "$ref": "defs.schema.json#/$defs/id" },
@@ -86,7 +87,8 @@
               "ad_charge_settled",
               "ad_charge_rejected",
               "ad_refund_issued",
-              "ad_refund_failed"
+              "ad_refund_failed",
+              "ad_credit_issued"
             ]
           }
         }
@@ -99,7 +101,7 @@
     {
       "if": {
         "properties": {
-          "kind": { "enum": ["ad_charge_settled", "ad_refund_issued"] }
+          "kind": { "enum": ["ad_charge_settled", "ad_refund_issued", "ad_credit_issued"] }
         }
       },
       "then": { "required": ["ledger"] }

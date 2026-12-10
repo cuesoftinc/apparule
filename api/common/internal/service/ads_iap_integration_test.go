@@ -441,27 +441,6 @@ func TestIAPNotificationRefusalsAndIgnoredTypes(t *testing.T) {
 	}
 }
 
-func TestIAPEndedCampaignAsksCommerceForNoRefundOfAnAppleCharge(t *testing.T) {
-	e := iapSetup(t)
-	d := e.designer(t)
-	post := e.post(t, d, "End me")
-	id := e.approved(t, d, usdBody(post, 2500, nil))
-	e.settled(t, d, id, iapTier2)
-	e.commerceState(t, id, "active", "USD", 0, 0, time.Now())
-	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE ad_campaign SET starts_at = now() - interval '1 hour', ends_at = now() + interval '3 days', status = 'active' WHERE id = $1`, id)
-		return err
-	})
-	e.must(t, e.call(t, d, "POST", "/ads/campaigns/"+id+"/end", nil), 200)
-	asks := e.outbox(t, kafka.EventAdsRefundRequested)
-	if len(asks) != 1 {
-		t.Fatalf("%d refund requests", len(asks))
-	}
-	if charges, _ := asks[0]["charges"].([]any); len(charges) != 0 {
-		t.Fatalf("an App Store charge was offered for a refund from here: %v", charges)
-	}
-}
-
 // A refund that Apple reports before any charge holds the purchase is kept, so
 // the same purchase handed in afterwards earns nothing.
 func TestIAPRefundBeforeTheClientSendsItStaysRefunded(t *testing.T) {

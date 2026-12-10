@@ -349,7 +349,15 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	}
 	switch ch.State {
 	case "refunded":
-		return "already_refunded", nil
+		if ch.CreditedMinor == 0 {
+			return "already_refunded", nil
+		}
+		// Its unspent budget already came back as promotion credit; Apple now takes the money too.
+		c, err := repository.GetAdCampaign(ctx, tx, ch.CampaignID, true)
+		if err != nil {
+			return "", err
+		}
+		return "credit_clawed_back", clawBackCredit(ctx, tx, c, ch, nid)
 	case "pending":
 		// Refunded before commerce settled it: the later settlement finds a charge that is no longer pending and is flagged.
 		return "refunded_before_settled", repository.SetAdChargeState(ctx, tx, ch.ID, "failed", nil, nil)
@@ -374,6 +382,9 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	if err := repository.SetAdChargeState(ctx, tx, ch.ID, "refunded", nil, &ch.AmountMinor); err != nil {
 		return "", err
 	}
+	if err := clawBackCredit(ctx, tx, c, ch, nid); err != nil {
+		return "", err
+	}
 	// A budget is at least one minor unit, so a campaign whose every payment was refunded keeps that one and has nothing left to serve.
 	c.BudgetMinor = max(c.BudgetMinor-back, c.SpentMinor, 1)
 	c.PendingBudgetMinor = nil
@@ -393,6 +404,6 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	return "refunded", s.adNote(ctx, tx, c, "ad_ended", text)
 }
 
-// appleOnly keeps the charges Apple holds out of a refund request: Apple, not
-// this platform, returns money paid through the App Store.
+// appleOnly says a charge was paid through the App Store: its VAT is Apple's and
+// its unspent budget comes back as promotion credit, never as money.
 func appleOnly(provider string) bool { return provider == appleProvider }

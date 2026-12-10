@@ -87,6 +87,10 @@ type AdCheckoutBody struct {
 	Email       string `json:"email,omitempty"`
 	PublicKey   string `json:"public_key,omitempty"`
 	URL         string `json:"url,omitempty"`
+	// CreditMinor is the part of the budget promotion credit pays (R112);
+	// BudgetMinor is the whole budget and AmountMinor only the cash, none
+	// for a checkout the credit pays in full (provider promo_credit).
+	CreditMinor int64 `json:"credit_minor"`
 	// ProductID and AppAccountToken are set on an apple_iap checkout: the
 	// consumable to buy and the id the purchase carries so Apple's signed
 	// transaction names this charge.
@@ -186,6 +190,16 @@ type AdReceipt struct {
 	PDFURL            *string   `json:"pdf_url,omitempty"`
 	VAT               AdVat     `json:"vat"`
 	CampaignName      string    `json:"campaign_name"`
+	// CreditMinor is the part of the budget promotion credit paid: with a cash
+	// payment, beside AmountMinor (plus VAT); with provider promo_credit, all of
+	// AmountMinor.
+	CreditMinor int64 `json:"credit_minor"`
+}
+
+// AdCreditBalance is one currency of an account's promotion credit.
+type AdCreditBalance struct {
+	Currency     string `json:"currency"`
+	BalanceMinor int64  `json:"balance_minor"`
 }
 
 // AdPreference is what a viewer lets ads use to pick them.
@@ -210,4 +224,11 @@ type AdIAPProducts struct {
 	Currency  string         `json:"currency"`
 	Available bool           `json:"available"`
 	Products  []AdIAPProduct `json:"products"`
+}
+
+// AdCredit is the promotion credit an account can spend (R112): unspent budget
+// of a campaign paid with the App Store, per currency, net of what pending
+// payments already count on.
+type AdCredit struct {
+	Balances []AdCreditBalance `json:"balances"`
 }
