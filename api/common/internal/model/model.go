@@ -676,11 +676,29 @@ type Report struct {
 }
 
 type InstanceRequest struct {
-	ID        string    `json:"id"`
-	Status    string    `json:"status"`
-	Notes     string    `json:"notes"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Notes  string `json:"notes"`
+	// InstanceURL is the provisioned instance's address, set when staff make the
+	// request active; StaffNote is what staff told the requester about the status.
+	InstanceURL string    `json:"instance_url"`
+	StaffNote   string    `json:"staff_note"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// StaffInstanceRequest is a request in the staff queue, with who asked.
+type StaffInstanceRequest struct {
+	InstanceRequest
+	Requester InstanceRequester `json:"requester"`
+}
+
+// InstanceRequester names the account behind a request, for staff only.
+type InstanceRequester struct {
+	AccountID   string `json:"account_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
 }
 
 // Shipment is an order's cross-border shipping view (R48): the quote the

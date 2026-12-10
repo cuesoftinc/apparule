@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { track } from "@/controllers/use-analytics";
+import { TRY_CLOUD_HREF } from "@/lib/cloud";
 import { FINAL_CALL } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
@@ -23,7 +24,7 @@ export function FinalCallSection() {
         </h2>
         <div className="mt-8 flex w-full flex-col gap-4 min-[744px]:w-auto min-[744px]:flex-row">
           <LandingButton
-            href="/signin"
+            href={TRY_CLOUD_HREF}
             onClick={() => track("try_cloud_click", { section: "final-cta" })}
           >
             {FINAL_CALL.cloud}

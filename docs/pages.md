@@ -28,7 +28,7 @@ community links → preview → dual CTA **Try Cloud** / **Self Host**.
 | A7 | Open-source section | `docker compose up` snippet with copy button · architecture mini-diagram · GitHub + CONTRIBUTING links | copy button ✓ morph |
 | A7b | For developers — Contribute **[Specified 2026-07-18]** | stack line (Flutter · Go `api/common` · Node `api/uploads` · Python `api/segmentation` + `api/commerce`, architecture.md) · "interesting problems" list (on-device capture QC, escrow ledger, single-image SMPL fitting) · links: good-first-issues filter, CONTRIBUTING.md, Discord · GitHub star badge (the live count is populated at runtime; static designs render the badge with no number per the accuracy standard, design.md §8.2b — the only star-count badge on the page) | link cards lift 2px on hover; `github_click` fires here too; star count animates count-up once |
 | A7c | Self-host **[Specified 2026-07-18]** | data-ownership pitch (your measurements on your own metal — nothing leaves your server) · tabbed snippet **Docker Compose \| Helm** (CodeSnippetBlock `tabs=docker/helm`): mirrored two-line commands — `git clone https://github.com/cuesoftinc/apparule` then `cd apparule && docker compose up --build -d` (Makefile `up` target) vs `cd apparule && helm install apparule deploy/helm` — only the final command differs **[Ratified 2026-07-20]** · "what ships" list (`common` · `uploads` · `segmentation` · `commerce` · `web`, per docker-compose.yml) · link → docs quickstart (GitBook) | copy button ✓ morph (shared with A7); `self_host_click` fires here too |
-| A8 | Community | Discord card (member count), roadmap link, CueLABS™ note | |
+| A8 | Community | Discord card (member count), roadmap link, CueLABS™ note; the count is Discord's public invite `approximate_member_count`, read on the server and cached for an hour, shown as "{count} members · " before the neutral line, and any failure keeps the neutral line alone (no secret, no invented number) | |
 | A9 | Cloud vs Self-host table (PRD §3) | feature comparison; Cloud column ends in Try Cloud CTA, OSS column in Self Host (→ docs quickstart) | |
 | A9b | FAQ **[Specified 2026-07-18]** | 4–5 product Q&As as accordion rows: "How accurate are the measurements?" · "Who can see my measurements?" (never public; snapshot only inside a request) · "How do designers get paid?" (escrow → payout, order-lifecycle.md) · "Can I self-host?" (→ A7c) · "Is it really open-source?" (license) | one panel open at a time; rows deep-linkable (`#faq-n`) |
 | A9c | Final CTA band **[Specified 2026-07-18]** | full-width gradient band: one-line close + dual CTA **Try Cloud** / **Self Host** (repeats the A2 pair — last conversion point before the footer) | CTA hover lifts 2px (as A2); `try_cloud_click` / `self_host_click` |
@@ -187,6 +187,47 @@ toggle, support (`/support`, the Apparule support page).
   escrow-held, itemized 10% fee lines, provider refs); payout-account status
   chip → B8 to fix.
 
+### B10 `/dashboard/studio/clients`: Client book (designer) **[As built 2026-12-10, R21]**
+- Reached from Studio > Business > Client Book. Header Client Book with Back to Studio and a primary Add Client; search
+  (name or contact) and a Sort select (Name, Last Measured, Most Orders, Recently Added); rows show the client's name, contact,
+  when they were last measured, the order count and a Shared or Asked chip for a linked account; the next page loads as the end of
+  the list scrolls in, with Show More for a keyboard and for a page that failed (Couldn't load more. Try Again).
+- Add Client opens ClientFormDialog: Name (required), Phone or Email, Notes, Measurement Set (Women or Men); saving opens
+  the new client's page.
+- States: loading (row skeletons), no clients yet (Add Client), no match for a search (Clear Search), load error (Try
+  Again), and a non-designer sees Designers only with Become a Designer. The book is the caller's alone (`404` for another
+  designer's client, `403 designer_profile_required` for a non-designer).
+- Not built: asking a client who has no Apparule account for consent by link (#404, open question 7). Until then a client
+  added by hand holds typed measurements the designer took, and photos are taken on the client's behalf under the same
+  consent checks as the designer's own capture.
+
+### B11 `/dashboard/studio/clients/{id}`: Client **[As built 2026-12-10, R21]**
+- Header Client with Back, Edit and Delete Client; the contact line (or "No contact saved") and the measurement set.
+- Panels: Apparule Account (link state: none, request sent by you, request waiting for you, active, stopped, with Ask to
+  Share Measurements, Cancel Request or Stop Reading Their Measurements); Measurements (newest value per measure with an
+  in or cm unit toggle; Take Measurements or Measure Again, Copy Measurements, Share Measurements); History (each session
+  marked Shared by the client, Typed by you or Photos you took, with its measure count, "not saved" while pending, a
+  note when taken without weight, and a delete per session); Orders with this designer (or "Orders show here once the
+  client links their Apparule account").
+- Take Measurements asks the way: photos (a front and a side photo, with the client's height and weight, the same ticket
+  flow and checks as a person's own capture) or tape (typed values). A photo result lands as Save These Measurements?
+  (Retake or Save).
+- Ask to Share Measurements takes the client's Apparule username; a client who shares first appears in the book without
+  being asked. A client under 18 shares only once a parent approved, and a held account shows the designer nothing of
+  itself.
+- Delete This Client? (Keep or Delete) removes the entry, its sessions and photos; the client's own account and
+  measurements are untouched.
+- States: loading, load error (Try Again), the client no longer exists (`404`), and every toast (Saved to the client's
+  book, Measurements copied, Request sent, Session deleted).
+
+### B12 `/dashboard/settings/measurement-sharing`: Measurement sharing (the client's side) **[As built 2026-12-10, R5]**
+- Reached from Settings. Groups: Requests (Decline or Share), Sharing With (Stop Sharing), Share With a Designer (a
+  designer username field and Share), Stopped; with "No designer can see your measurements." when none. A designer sees
+  the newest saved measurements and keeps up when the person measures again, never the photos; stopping ends the
+  designer's reads at once.
+- States: loading, load error (Try Again), and the held and parent-approval answers (`minor_cannot_share`,
+  `parent_consent_pending`) shown in place.
+
 ## Part C, Mobile app (Flutter), primary surface
 
 Bottom bar (C43, design.md §3): **Home · Reels · Messages · Discover · You**, icon only, You is the profile avatar
@@ -214,6 +255,9 @@ Existing screens (splash/welcome/auth/capture) remain the entry path.
 | C14 | Earnings & payouts **[Specified 2026-07-18]** | = B9: EarningsSummary + TransactionRow list; payout push notifications deep-link here |
 | ➕ | Create menu **[Decided 2026-07-22, M-11; revised C43, specified 2026-12-04, not built]** | a plus at the top left of Home and Reels (not a bar slot) opens a menu (pull-down on iOS, anchored menu on Android): **Story** for everyone → ST4; **Look** (a post of images) → C15 and **Reel** → RL2, both for designers (a buyer sees one item; a non-designer's Look or Reel route is become-a-designer, C13). "Take measurements" (C6) leaves the chooser and opens from the vault on You (C7) and the C1b interstitial (dated default 4 Dec 2026, the bar has no centre tab). At 744 pt and wider the plus moves into the left rail |
 | C15 | Post composer **[Decided 2026-07-22, M-11]** | = B5 composer mirrored to mobile, trimmed to the ratified v1 contract: device media picker (≤10, JPEG/PNG/WebP, ≤10 MB), required caption, snapshot-attach toggle **default ON** (the post carries the vault's latest measurement-snapshot ref — buyers request with exact measurements; **dated default 2026-12-07**: the toggle is drawn and its value sent (`snapshot_session_id` on `POST /posts`) only once `GET /capabilities` has answered `posts_snapshot: true` in this session, which the API does not offer yet, so builds on the real API show no toggle and the fakes keep it), Post CTA disabled/default/loading with per-tile uploading strips; alt text defaults to "Outfit by {designer}"; style tags / base price / turnaround / fabric notes stay web-B5-only in v1 |
+| C16 | Client book **[As built 2026-12-10, R21]** | = B10: opened from the designer Studio screen; header Client Book with Add Client, search, a four-way sort (Name, Last Measured, Most Orders, Recently Added), client rows, a bottom sheet to add (Name required, Contact, Notes, Women or Men); empty, no-match, load-error (Retry) and not-a-designer states |
+| C17 | Client | = B11: contact and set, Apparule account block (ask, cancel, stop), Measurements with Take Measurements or Measure Again (a sheet picks photos or tape), Copy and Share, History with source and "not saved", Orders, Edit sheet and Delete This Client? confirm; load-error state with Retry |
+| C18 | Measurement sharing **[As built 2026-12-10, R5]** | = B12: opened from Account Data and from a share-revoked notification; Requests (Decline, Share), Sharing With (Stop), Share With a Designer (username field), Stopped; load-error state with Retry |
 
 Push notifications **[Proposed]**: quote received, payment confirmed, status
 changes, delivery confirm reminder (customer), new request (designer).

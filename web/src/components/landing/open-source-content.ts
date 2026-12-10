@@ -118,6 +118,13 @@ export const COMMUNITY = {
   note: "An open-source product by CueLABS™",
 } as const;
 
+/** The card's line: the live count in front of the neutral line, or the neutral line alone. */
+export function communityLine(memberCount: number | null): string {
+  return memberCount === null
+    ? COMMUNITY.card.line
+    : `${new Intl.NumberFormat("en-US").format(memberCount)} members · ${COMMUNITY.card.line}`;
+}
+
 export const FINAL_CALL = {
   title: "Get Measured Once. Dress Like It Was Always Made for You.",
   cloud: "Try Cloud",

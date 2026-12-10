@@ -722,6 +722,7 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
 | A deleted designer's Stripe account | The retention sweep closes it before purging (deleted, rejected, or let go when it holds funds). A sweep that ends `accounts wait on their Stripe account closing` could not reach Stripe: read the `stripe account close before purge failed` error, fix it, and the next run retries. Nothing is closed by hand in the Stripe dashboard (the Stripe account is shared with Cueprise) |
 | Resolve a dispute                   | A staff account calls `POST /api/v1/moderation/requests/{id}/resolve` with `delivered` or `refunded`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Store review sign-in                | See §10.1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Provision a cloud instance          | See §10.2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### 10.1 Store review sign-in
 
@@ -744,6 +745,37 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
   A reviewer types a wrong code a few times at most; more than 10 in an hour is someone guessing. Read the lines'
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
   export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
+
+### 10.2 Provisioning a cloud instance request
+
+A person asks for a hosted instance on the Apparule Cloud page (`/dashboard/cloud`, reached from Try Cloud after sign-in).
+The request waits in a queue until staff provision the instance by hand (A-5, `docs/prd.md` §8.2); nothing is created
+automatically.
+
+- **Who reviews:** any staff account (`account.is_staff`), in the queue at `/dashboard/admin/instance-requests` (linked from
+  Moderation). The API is `GET /api/v1/moderation/instance-requests` (`?status=` filters; open requests come first, oldest
+  first) and `POST /api/v1/moderation/instance-requests/{id}/status`. A non-staff caller gets `403 forbidden`. Review the
+  queue at least once a working day; the page shows how long each request has waited.
+- **Statuses and moves:** `queued` moves to `provisioning`, `rejected` or `cancelled`; `provisioning` moves to `active`,
+  `rejected` or `cancelled`; `active` moves to `deprovisioned`. The rest are final, and any other move answers
+  `409 invalid_transition`.
+- **Accept and provision:**
+  1. Move the request to `provisioning` (the requester is told).
+  2. Create the instance from the chart: `helm install <release> deploy/helm -n <namespace> -f <values file>`, with the
+     secrets per service named at the top of `deploy/helm/values.yaml` and the instance's own hostnames in `CORS_ORIGINS`
+     and `UPLOADS_URL`. Run `make check-helm` first when the chart changed. Postgres, Kafka, Redis and object storage are
+     not part of the chart: point the release at the instance's own, with a non-superuser database role (superusers bypass
+     row-level security).
+  3. Open the instance's address, check `/ready` answers, and sign in once before telling the requester.
+- **Record the address and status:** move the request to `active` with `instance_url` (a web address starting with `http://`
+  or `https://`) and an optional note; the address is shown to the requester and stays on the request. Turning a request
+  down needs a reason (`rejected` with `note`, at most 500 characters); `cancelled` is for a request withdrawn or
+  duplicated; `deprovisioned` is for an instance taken down after it was active (remove the release with
+  `helm uninstall <release> -n <namespace>` first, and its data stores last).
+- **How the requester is told:** every status change writes a notification of kind `instance_request` (it shows in the
+  activity list and opens `/dashboard/cloud`) and mirrors it by email, with the address when the instance is active and
+  the reason when it was turned down. The requester also reads status, address and note on their Cloud page. If the email
+  does not arrive, the in-app notification is the record; read the notifications outbox rather than re-sending by hand.
 
 ## 10a. Datadog traces on request-based CPU
 
