@@ -263,30 +263,30 @@ jobs:
       # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-common,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       # moderation before uploads: the gateway asks it before it stores anything.
       - name: Deploy api-moderation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-moderation --region "$REGION" --image "$MODERATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-moderation,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-uploads
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-uploads --region "$REGION" --image "$UPLOADS" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-uploads,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-segmentation
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-segmentation --region "$REGION" --image "$SEGMENTATION" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-segmentation,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-commerce
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-commerce,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       # Each of these is deployed only when the stack declares the service in this project (deploy-if-exists.sh).
       - name: Deploy api-media
-        run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-if-exists.sh apparule-api-media "$MEDIA" gcloud run services update apparule-api-media --region "$REGION" --image "$MEDIA" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-media,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-realtime
-        run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-realtime,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       - name: Deploy api-tryon
-        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-tryon,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       # The tryon image is also the image of the two Cloud Run jobs the worker starts (the drape on a GPU, the body and fit steps on CPU);
       # each job is rolled to the same digest only once the stack declares it. A job has no revision to read back below.
@@ -295,12 +295,12 @@ jobs:
           DEPLOY_KIND: jobs
         run: |
           for job in apparule-tryon-drape apparule-tryon-body; do
-            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=${job},DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
           done
 
       # The common image's /app/liveprovider, run under datadog-init because a command override replaces the image ENTRYPOINT; the command is set here because the stack's first revision is Google's hello image.
       - name: Deploy api-live-provider
-        run: .github/scripts/deploy-if-exists.sh apparule-api-live-provider "$LIVE_PROVIDER" gcloud run services update apparule-api-live-provider --region "$REGION" --image "$LIVE_PROVIDER" --command /app/datadog-init --args /app/liveprovider --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging" --quiet
+        run: .github/scripts/deploy-if-exists.sh apparule-api-live-provider "$LIVE_PROVIDER" gcloud run services update apparule-api-live-provider --region "$REGION" --image "$LIVE_PROVIDER" --command /app/datadog-init --args /app/liveprovider --update-env-vars "DD_VERSION=sha-${GITHUB_SHA::7},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=staging,DD_SERVICE=apparule-api-live-provider,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
       # Don't report success without checking the terminal state: every
       # service's latest revision must be the one serving and Ready.
