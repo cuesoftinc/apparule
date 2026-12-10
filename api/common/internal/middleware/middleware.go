@@ -48,7 +48,7 @@ func (s *statusWriter) WriteHeader(code int) {
 
 // Logger writes one line per request: ids and timings only, never bodies,
 // query strings or a credential in the path (the never-log list,
-// engineering.md §5). The route is the matched template (Route); the path
+// engineering.md §5). A signed-in request adds its account id, never the email. The route is the matched template (Route); the path
 // fills it in without the secret values.
 func Logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,8 +64,12 @@ func Logger(next http.Handler) http.Handler {
 			matched = rt.r
 		}
 		route, path := RouteOf(matched)
-		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", "method", r.Method, "route", route, "path", path, "status", sw.status,
-			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey))
+		attrs := []any{"method", r.Method, "route", route, "path", path, "status", sw.status,
+			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey)}
+		if rt.account != "" {
+			attrs = append(attrs, "account_id", rt.account)
+		}
+		slog.Log(r.Context(), requestLevel(r.Method, sw.status), "request", attrs...)
 	})
 }
 
