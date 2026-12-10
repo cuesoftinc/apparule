@@ -5,6 +5,7 @@
 // pages.md A10's privacy/terms/clause links live in the Legal column now.
 import clsx from "clsx";
 import { ShieldCheck } from "lucide-react";
+import { TRY_CLOUD_HREF } from "@/lib/cloud";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { BrandWordmark } from "./BrandWordmark";
 import { LanguageSelect } from "./LanguageSelect";
@@ -22,7 +23,7 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
     heading: N_("Product"),
     links: [
       { label: N_("Features"), href: "/#product" },
-      { label: N_("Try Cloud"), href: "/signin" },
+      { label: N_("Try Cloud"), href: TRY_CLOUD_HREF },
       { label: N_("Self Host"), href: "/#self-host" },
       { label: N_("For designers"), href: "/#designers" },
     ],

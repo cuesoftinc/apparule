@@ -7,6 +7,7 @@ import {
   type AnalyticsEvent,
 } from "@/controllers/use-analytics";
 import { resetGithubStarsCache } from "@/controllers/use-github-stars";
+import { TRY_CLOUD_HREF } from "@/lib/cloud";
 
 const github = vi.hoisted(() => ({ stars: null as number | null }));
 vi.mock("@/models/repositories/github-repo", async (importOriginal) => {
@@ -441,7 +442,7 @@ describe("FinalCallSection", () => {
       ),
     ).toBeInTheDocument();
     const cloud = screen.getByRole("link", { name: "Try Cloud" });
-    expect(cloud).toHaveAttribute("href", "/signin");
+    expect(cloud).toHaveAttribute("href", TRY_CLOUD_HREF);
     cloud.addEventListener("click", (e) => e.preventDefault());
     await userEvent.click(cloud);
     expect(names()).toContain("try_cloud_click");

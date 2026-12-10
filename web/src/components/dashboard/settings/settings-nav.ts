@@ -3,6 +3,7 @@
 import {
   BarChart3,
   Bell,
+  Cloud,
   CreditCard,
   Eye,
   Lock,
@@ -18,6 +19,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { CLOUD_PATH } from "@/lib/cloud";
 import { SUPPORT_PATH } from "@/lib/support";
 import { N_ } from "@/i18n/marker";
 
@@ -32,6 +34,7 @@ export type SettingsPane =
   | "roles"
   | "press"
   | "buyer"
+  | "cloud"
   | "wholesale"
   | "press-kit"
   | "inquiries"
@@ -124,6 +127,13 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       href: "/dashboard/settings/buyer",
       icon: Store,
     },
+    {
+      pane: "cloud",
+      title: N_("Apparule Cloud"),
+      subtitle: N_("Ask for a hosted instance"),
+      href: CLOUD_PATH,
+      icon: Cloud,
+    },
   ],
 };
 
@@ -199,6 +209,7 @@ export const DESIGNER_SECTION: SettingsNavSection = {
  */
 export function paneForPath(pathname: string, designer = false): SettingsPane {
   if (pathname.startsWith("/dashboard/earnings")) return "earnings";
+  if (pathname.startsWith(CLOUD_PATH)) return "cloud";
   if (pathname.startsWith("/dashboard/designer/onboarding")) {
     return designer ? "payout" : "designer";
   }
