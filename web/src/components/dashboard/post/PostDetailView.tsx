@@ -10,6 +10,7 @@
 // the dialog's foot.
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ShareSheet } from "../feed/ShareSheet";
@@ -97,14 +98,14 @@ function PageBar({
   const t = useT();
   return (
     <div className={clsx("box-content flex h-11 items-center px-2", className)}>
-      <button
+      <Pressable
         type="button"
         aria-label={t("Back")}
         onClick={onBack}
         className={ICON_BTN}
       >
         <ChevronLeft size={24} />
-      </button>
+      </Pressable>
       <h2 className="flex-1 pe-11 text-center font-display text-body-lg font-bold text-text">
         {t("Post")}
       </h2>
@@ -131,14 +132,14 @@ function DialogBar({
       <h2 className="flex-1 truncate font-display text-[17px] font-bold leading-[22px] text-text">
         {t("Post")}
       </h2>
-      <button
+      <Pressable
         type="button"
         aria-label={t("Close")}
         onClick={onClose}
         className={ICON_BTN}
       >
         <X size={24} />
-      </button>
+      </Pressable>
     </div>
   );
 }
@@ -171,24 +172,24 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
               {index + 1}/{media.length}
             </span>
             {index > 0 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Previous image")}
                 onClick={() => setSlide(index - 1)}
                 className="absolute start-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={18} />
-              </button>
+              </Pressable>
             ) : null}
             {index < media.length - 1 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Next image")}
                 onClick={() => setSlide(index + 1)}
                 className="absolute end-2 top-1/2 grid size-9 -translate-y-1/2 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={18} />
-              </button>
+              </Pressable>
             ) : null}
           </>
         ) : null}
@@ -492,14 +493,14 @@ export function PostDetailView({
           </span>
         </Link>
         {onOverflow ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("More options")}
             onClick={() => onOverflow(post)}
             className={ICON_BTN}
           >
             <MenuGlyph />
-          </button>
+          </Pressable>
         ) : null}
       </header>
 
@@ -588,7 +589,7 @@ export function PostDetailView({
             </Link>
           ) : null}
           {onRequest && !signedOut ? (
-            <button
+            <Pressable
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
@@ -598,7 +599,7 @@ export function PostDetailView({
               )}
             >
               {t("Request This Outfit")}
-            </button>
+            </Pressable>
           ) : null}
         </div>
 
@@ -611,7 +612,7 @@ export function PostDetailView({
         )}
 
         {signedOut || post.designer.username === account?.username ? null : (
-          <button
+          <Pressable
             type="button"
             data-testid="message-designer"
             disabled={chat.status === "working"}
@@ -621,7 +622,7 @@ export function PostDetailView({
             <Send size={18} aria-hidden />
 
             {t("Message Designer")}
-          </button>
+          </Pressable>
         )}
 
         <CaptionBlock name={name} href={authorHref} caption={post.caption} />
@@ -635,13 +636,13 @@ export function PostDetailView({
 
         {post.comment_count > 0 ? (
           <div className="flex min-h-11 items-center px-4">
-            <button
+            <Pressable
               type="button"
               onClick={openComments}
               className="cursor-pointer text-micro text-text-2 hover:text-text"
             >
               {t("View all")} {post.comment_count} {t("comments")}
-            </button>
+            </Pressable>
           </div>
         ) : null}
         <div className="px-4 pb-4">
@@ -724,13 +725,13 @@ function CaptionBlock({
       {!open && caption.length > 80 ? (
         <>
           {" "}
-          <button
+          <Pressable
             type="button"
             onClick={() => setOpen(true)}
             className="cursor-pointer text-text-2"
           >
             {t("more")}
-          </button>
+          </Pressable>
         </>
       ) : null}
     </p>

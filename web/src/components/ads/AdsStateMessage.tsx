@@ -84,7 +84,7 @@ export function AdsStateMessage({
       {actionLabel && !actionHref ? (
         <Button
           size="sm"
-          kind={failing ? "gradient-primary" : "tonal"}
+          kind={failing ? "primary" : "tonal"}
           className="mt-2"
           onClick={onAction}
         >

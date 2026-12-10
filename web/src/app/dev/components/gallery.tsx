@@ -334,22 +334,22 @@ export function ComponentGallery() {
 
       <Section title="Button">
         <Row label="kind × default">
-          <Button kind="gradient-primary">Request this outfit</Button>
-          <Button kind="quiet">Following</Button>
+          <Button kind="primary">Request this outfit</Button>
+          <Button kind="secondary">Following</Button>
           <Button kind="destructive">Delete session</Button>
           {/* danger ladder: quiet-danger = row rung; filled destructive
               only on armed/confirm surfaces (Figma 501:2) */}
-          <Button kind="quiet-danger">Delete all</Button>
-          <Button kind="link">View order</Button>
+          <Button kind="danger">Delete all</Button>
+          <Button kind="text">View order</Button>
         </Row>
         <Row label="size sm · loading · disabled">
-          <Button kind="gradient-primary" size="sm">
+          <Button kind="primary" size="sm">
             Follow
           </Button>
-          <Button kind="gradient-primary" loading>
+          <Button kind="primary" loading>
             Paying…
           </Button>
-          <Button kind="quiet" disabled>
+          <Button kind="secondary" disabled>
             Unavailable
           </Button>
         </Row>
@@ -506,7 +506,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="Sheet">
-        <Button kind="quiet" onClick={() => setSheetOpen(true)}>
+        <Button kind="secondary" onClick={() => setSheetOpen(true)}>
           Open sheet (stepper header)
         </Button>
         <Sheet
@@ -647,7 +647,7 @@ export function ComponentGallery() {
             (k) => (
               <Button
                 key={k}
-                kind="quiet"
+                kind="secondary"
                 size="sm"
                 onClick={() => setTabBarKey(k)}
               >
@@ -900,7 +900,7 @@ export function ComponentGallery() {
           {([3, 2, 1] as const).map((v) => (
             <Button
               key={v}
-              kind="quiet"
+              kind="secondary"
               size="sm"
               onClick={() => setCountdown(v)}
             >
@@ -1026,7 +1026,7 @@ export function ComponentGallery() {
             </span>
           </Tooltip>
           <Tooltip label="Below" placement="bottom">
-            <Button kind="quiet" size="sm">
+            <Button kind="secondary" size="sm">
               hover me
             </Button>
           </Tooltip>
@@ -1036,7 +1036,7 @@ export function ComponentGallery() {
       <Section title="Popover + MenuItem">
         <Popover
           trigger={
-            <Button kind="quiet" size="sm">
+            <Button kind="secondary" size="sm">
               Post overflow ⋯
             </Button>
           }

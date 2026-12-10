@@ -3,6 +3,7 @@
 // ReviewFormDialog — the shopper rates a delivered order: stars, words and up
 // to three photos, once. Photos go up through the same upload path as a
 // thread attachment and the safety check.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import type { Review } from "@/models";
@@ -131,25 +132,25 @@ export function ReviewFormDialog({
                   alt={t("Photo {number} of your review", { number: i + 1 })}
                   className="size-full object-cover"
                 />
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Remove photo {number}", { number: i + 1 })}
                   onClick={() => setFiles(files.filter((_, j) => j !== i))}
                   className="absolute end-1 top-1 grid size-6 cursor-pointer place-items-center rounded-pill bg-bg-elev/90 text-text hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent-start"
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </Pressable>
               </span>
             ))}
             {files.length < REVIEW_MAX_PHOTOS ? (
-              <button
+              <Pressable
                 type="button"
                 onClick={() => picker.current?.click()}
                 aria-label={t("Add a photo")}
                 className="grid size-20 cursor-pointer place-items-center rounded-card border border-dashed border-border text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none"
               >
                 <ImagePlus size={24} aria-hidden />
-              </button>
+              </Pressable>
             ) : null}
           </div>
           <input
@@ -187,7 +188,7 @@ export function ReviewFormDialog({
             {t("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!valid}

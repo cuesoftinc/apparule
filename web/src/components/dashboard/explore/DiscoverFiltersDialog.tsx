@@ -5,6 +5,7 @@
 // chips then the three bands, written with the currency's symbol, C60), City
 // chips from the designers in the results, Sort By chips; Reset and Show
 // Results at the foot. Edits stay a draft until Show Results.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { User } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -186,7 +187,7 @@ function FiltersBody({
             className="flex flex-wrap gap-x-2 gap-y-5"
           >
             {currencies.map((code) => (
-              <button
+              <Pressable
                 key={code}
                 type="button"
                 aria-label={currencyName(code)}
@@ -199,7 +200,7 @@ function FiltersBody({
                 }
               >
                 <span aria-hidden>{currencySymbol(code)}</span>
-              </button>
+              </Pressable>
             ))}
           </div>
           {draft.currency ? (

@@ -2,6 +2,7 @@
 
 // Shared pane parts: header with optional back, skeleton rows, the error
 // state and the underline field used by every settings form (Figma Web 09).
+import { Pressable } from "@/components/ui/Pressable";
 import { useId, type ReactNode } from "react";
 import clsx from "clsx";
 import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
@@ -38,7 +39,7 @@ export function PaneHeader({
       )}
     >
       {onBack ? (
-        <button
+        <Pressable
           type="button"
           onClick={onBack}
           aria-label={backLabel}
@@ -50,7 +51,7 @@ export function PaneHeader({
           )}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
       <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
         {title}
@@ -86,7 +87,7 @@ export function DesignerOnlyState({
         <Icon size={24} strokeWidth={1.5} />
       </span>
       <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
-      <Button kind="gradient-primary" onClick={onBecome}>
+      <Button kind="primary" onClick={onBecome}>
         {t("Become a Designer")}
       </Button>
     </div>
@@ -331,11 +332,7 @@ export function PaneError({
       <p className="max-w-80 text-body text-text-2">
         {t("Check your connection and try again.")}
       </p>
-      <Button
-        size="sm"
-        className="mt-2 max-md:h-12 max-md:min-w-40 max-md:px-4 max-md:text-[15px] max-md:leading-[1.5]"
-        onClick={onRetry}
-      >
+      <Button size="sm" className="mt-2" onClick={onRetry}>
         {t("Try Again")}
       </Button>
       {extra}

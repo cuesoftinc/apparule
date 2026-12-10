@@ -4,6 +4,7 @@
 // the rail's Create item, or under the plus of a phone header. Story for
 // everyone; Look, Reel and Go Live for designers, as in the app's Create
 // sheet (a buyer sees one row).
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import {
   Camera,
@@ -116,7 +117,7 @@ export function CreateMenu({
               </p>
             ) : null}
             {rows.map(({ key, label, icon: Icon }) => (
-              <button
+              <Pressable
                 key={key}
                 type="button"
                 role="menuitem"
@@ -126,7 +127,7 @@ export function CreateMenu({
               >
                 <Icon size={20} strokeWidth={1.8} aria-hidden />
                 {label}
-              </button>
+              </Pressable>
             ))}
           </div>
         </RadixPopover.Content>

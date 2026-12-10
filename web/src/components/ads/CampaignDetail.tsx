@@ -324,11 +324,11 @@ function DetailActions({
   onCopy: () => void;
 }) {
   const t = useT();
-  const addBudget = (kind: "gradient-primary" | "tonal") => (
+  const addBudget = (kind: "primary" | "tonal") => (
     <Link
       href={`${ADS_HOME}/${campaign.id}/budget`}
       className={
-        kind === "gradient-primary"
+        kind === "primary"
           ? "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-accent text-[15px] font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
           : "inline-flex h-12 cursor-pointer items-center justify-center rounded-card bg-raised text-[15px] font-bold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       }
@@ -340,7 +340,7 @@ function DetailActions({
     case "active":
       return (
         <>
-          {addBudget("gradient-primary")}
+          {addBudget("primary")}
           <Button kind="tonal" loading={acting === "pause"} onClick={onPause}>
             {t("Pause Campaign")}
           </Button>
@@ -356,7 +356,7 @@ function DetailActions({
         </>
       );
     case "budget_used":
-      return addBudget("gradient-primary");
+      return addBudget("primary");
     case "scheduled":
       return addBudget("tonal");
     case "ended":

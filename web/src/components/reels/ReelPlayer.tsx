@@ -5,6 +5,7 @@
 // Sound Toggle, Look Info (look tag, author, caption, audio) and the Video
 // Track. Tap toggles sound, double-tap likes (SI-2, MI-1); the track fills as
 // it plays. Reduced motion shows a Play button instead of autoplaying.
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
   useEffect,
@@ -92,7 +93,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
     <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-2.5 text-on-media">
       <div className="flex w-11 justify-start">
         {showCreate ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Create")}
             aria-haspopup="menu"
@@ -100,7 +101,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
             className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
           >
             <Plus size={24} />
-          </button>
+          </Pressable>
         ) : null}
       </div>
       <div
@@ -112,7 +113,7 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
         {TABS.map((t, i) => {
           const active = t.key === tab;
           return (
-            <button
+            <Pressable
               key={t.key}
               ref={(el) => {
                 tabRefs.current[i] = el;
@@ -135,18 +136,18 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
                   className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent"
                 />
               ) : null}
-            </button>
+            </Pressable>
           );
         })}
       </div>
       <div className="flex w-11 justify-end">
-        <button
+        <Pressable
           type="button"
           aria-label={t("Filter Reels")}
           className="grid size-11 place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-white/15 active:bg-white/25"
         >
           <SlidersHorizontal size={22} />
-        </button>
+        </Pressable>
       </div>
     </header>
   );
@@ -270,7 +271,7 @@ export function ReelPlayer({
   const designer = reel.designer;
 
   const soundToggle = (
-    <button
+    <Pressable
       type="button"
       aria-label={muted ? t("Sound off") : t("Sound on")}
       aria-pressed={!muted}
@@ -285,7 +286,7 @@ export function ReelPlayer({
       <span className="relative z-10">
         {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
       </span>
-    </button>
+    </Pressable>
   );
 
   return (
@@ -364,7 +365,7 @@ export function ReelPlayer({
         ) : null}
 
         {reduced && !failed && !processing ? (
-          <button
+          <Pressable
             type="button"
             aria-label={playing ? t("Pause") : t("Play")}
             onClick={() => setManual(!playing)}
@@ -379,7 +380,7 @@ export function ReelPlayer({
             ) : (
               <Play size={28} className="fill-current" />
             )}
-          </button>
+          </Pressable>
         ) : null}
 
         {failed ? (
@@ -387,7 +388,7 @@ export function ReelPlayer({
             <p className="text-body-lg font-semibold">
               {t("Couldn’t play this video")}
             </p>
-            <button
+            <Pressable
               type="button"
               onClick={() => setPlayError(false)}
               className="inline-flex h-9 items-center gap-2 rounded-pill bg-media-pill px-4 text-caption font-semibold transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35"
@@ -395,7 +396,7 @@ export function ReelPlayer({
               <RotateCw size={14} />
 
               {t("Retry")}
-            </button>
+            </Pressable>
           </div>
         ) : null}
         {processing ? (
@@ -460,7 +461,7 @@ export function ReelPlayer({
           >
             {designer.display_name}
           </Link>
-          <button
+          <Pressable
             type="button"
             aria-pressed={Boolean(designer.viewer_follows)}
             onClick={onFollow}
@@ -473,7 +474,7 @@ export function ReelPlayer({
             )}
           >
             {designer.viewer_follows ? t("Following") : t("Follow")}
-          </button>
+          </Pressable>
         </div>
         {reel.caption ? (
           <p className="mt-2 px-4 text-body leading-[21px]">
@@ -481,13 +482,13 @@ export function ReelPlayer({
             {caption.truncated && !expanded ? (
               <>
                 …{" "}
-                <button
+                <Pressable
                   type="button"
                   onClick={() => setExpanded(true)}
                   className="font-medium hover:underline"
                 >
                   {t("more")}
-                </button>
+                </Pressable>
               </>
             ) : null}
           </p>

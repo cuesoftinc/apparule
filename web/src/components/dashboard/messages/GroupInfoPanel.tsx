@@ -4,6 +4,7 @@
 // stacked photos, name and "12 members · Created by …", Add People (owner),
 // Mute Notifications, the members with their role and options, Leave Group
 // and Report Group. Loading, Error and No Access are states of the panel.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -221,11 +222,15 @@ export function GroupInfoPanel({
           </p>
         </div>
         {viewerIsOwner ? (
-          <button type="button" className={`${ITEM} text-text`} onClick={onAdd}>
+          <Pressable
+            type="button"
+            className={`${ITEM} text-text`}
+            onClick={onAdd}
+          >
             <Plus size={20} aria-hidden />
 
             {t("Add People")}
-          </button>
+          </Pressable>
         ) : null}
         <div className="flex items-center pe-4">
           <span className="flex h-12 flex-1 items-center gap-3 px-4 text-body text-text">
@@ -294,7 +299,7 @@ export function GroupInfoPanel({
             </li>
           ))}
         </ul>
-        <button
+        <Pressable
           type="button"
           className={`${ITEM} text-text`}
           onClick={() => setConfirmLeave(true)}
@@ -302,8 +307,8 @@ export function GroupInfoPanel({
           <X size={20} aria-hidden />
 
           {t("Leave Group")}
-        </button>
-        <button
+        </Pressable>
+        <Pressable
           type="button"
           className={`${ITEM} text-error`}
           onClick={onReport}
@@ -311,7 +316,7 @@ export function GroupInfoPanel({
           <Flag size={20} aria-hidden />
 
           {t("Report Group")}
-        </button>
+        </Pressable>
       </div>
       <RadixDialog.Root open={confirmLeave} onOpenChange={setConfirmLeave}>
         <RadixDialog.Portal>

@@ -1,6 +1,7 @@
 "use client";
 
 // Body3D — the signed-in person's own 3D body, built from their saved measurements: <Body3D view? stageClassName? controls? compact? refreshKey? onMeasure? className? />. Drag turns it, wheel or pinch zooms, Reset View returns to the front; loading, error and no-measurements states are built in.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { Banner } from "@/components/ui/Banner";
@@ -140,13 +141,13 @@ export function Body3D({
           {t("Take your measurements and your body appears here.")}
         </p>
         {onMeasure ? (
-          <button
+          <Pressable
             type="button"
             onClick={onMeasure}
             className="cursor-pointer text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:underline active:opacity-70 motion-reduce:transition-none"
           >
             {t("Take Measurements")}
-          </button>
+          </Pressable>
         ) : null}
       </div>
     );

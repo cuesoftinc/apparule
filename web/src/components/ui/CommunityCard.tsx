@@ -56,7 +56,7 @@ export function CommunityCard({
         </p>
       </div>
       <Button
-        kind="gradient-primary"
+        kind="primary"
         size="sm"
         aria-label={t("Join Discord")}
         className="shrink-0"

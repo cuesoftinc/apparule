@@ -2,6 +2,7 @@
 
 // Photo lightbox: the photos of one message full screen, one at a time, with
 // the arrow keys and buttons to move and Escape or the close button to leave.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
@@ -71,24 +72,24 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
                 {at + 1} {t("of")} {photos.length}
               </span>
               {at > 0 ? (
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Previous photo")}
                   onClick={() => setAt(at - 1)}
                   className="absolute start-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >
                   <ChevronLeft size={22} aria-hidden />
-                </button>
+                </Pressable>
               ) : null}
               {at < last ? (
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Next photo")}
                   onClick={() => setAt(at + 1)}
                   className="absolute end-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-pill bg-white/15 text-white hover:bg-white/25 active:bg-white/35"
                 >
                   <ChevronRight size={22} aria-hidden />
-                </button>
+                </Pressable>
               ) : null}
             </>
           ) : null}

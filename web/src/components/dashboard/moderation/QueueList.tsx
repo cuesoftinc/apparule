@@ -2,6 +2,7 @@
 
 // The list pane of the staff queue (Figma Web 12): the Open and Actioned
 // tabs and one row per reported subject.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronRight, User } from "lucide-react";
 import Link from "next/link";
@@ -43,7 +44,7 @@ export function QueueTabs({
       {items.map((item) => {
         const active = tab === item.key;
         return (
-          <button
+          <Pressable
             key={item.key}
             type="button"
             role="tab"
@@ -63,7 +64,7 @@ export function QueueTabs({
                 className="absolute bottom-0 start-1/2 h-0.5 w-6 -translate-x-1/2 rounded-pill bg-accent-start"
               />
             ) : null}
-          </button>
+          </Pressable>
         );
       })}
     </div>

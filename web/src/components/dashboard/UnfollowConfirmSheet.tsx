@@ -38,7 +38,7 @@ export function UnfollowConfirmSheet({
             {t("Unfollow @")}
             {target.username}
           </Button>
-          <Button kind="quiet" onClick={() => onOpenChange(false)}>
+          <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("Cancel")}
           </Button>
         </div>

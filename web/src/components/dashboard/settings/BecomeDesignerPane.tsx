@@ -3,6 +3,7 @@
 // Become a Designer (B8, C13): brand name, location and link, the terms, then
 // Submit Application enables the designer profile. Submitted, Error and
 // Loading are states of the same pane.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -44,7 +45,7 @@ function Sent({
       </p>
       <p className="max-w-64 text-body text-text-2">{line}</p>
       <div className="pt-2">
-        <Button kind="quiet" onClick={onBack}>
+        <Button kind="secondary" onClick={onBack}>
           {t("Back to Settings")}
         </Button>
       </div>
@@ -181,7 +182,7 @@ export function BecomeDesignerPane() {
                 )}
               </LineField>
               <div className="mt-2 flex items-center gap-3 border-y border-border px-3 py-4">
-                <button
+                <Pressable
                   type="button"
                   role="checkbox"
                   aria-checked={agreed}
@@ -198,7 +199,7 @@ export function BecomeDesignerPane() {
                   {agreed ? (
                     <Check size={14} strokeWidth={3} aria-hidden />
                   ) : null}
-                </button>
+                </Pressable>
                 <span className="text-body-lg text-text">
                   {t("I agree to the Designer terms")}
                 </span>
@@ -210,7 +211,7 @@ export function BecomeDesignerPane() {
           <div className="mt-auto pt-6 md:mt-0 md:pt-0">
             <Button
               type="submit"
-              kind={canSubmit || submitting ? "gradient-primary" : "quiet"}
+              kind={canSubmit || submitting ? "primary" : "secondary"}
               disabled={!canSubmit}
               loading={submitting}
               className="w-full"

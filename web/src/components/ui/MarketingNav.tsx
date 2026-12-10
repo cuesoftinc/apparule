@@ -11,6 +11,7 @@
 // hamburger disclosure; the bar keeps the Try Cloud CTA beside the
 // hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
+import { Pressable } from "./Pressable";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -171,7 +172,7 @@ export function MarketingNav({
             {t("Sign in")}
           </Link>
           {/* the one primary CTA — Try Cloud on apparule's gradient */}
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
             {t("Try Cloud")}
           </Button>
         </div>
@@ -179,10 +180,10 @@ export function MarketingNav({
             beside the hamburger; the text links collapse into the
             disclosure panel. */}
         <div className="ms-auto flex items-center gap-2 md:hidden">
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
             {t("Try Cloud")}
           </Button>
-          <button
+          <Pressable
             type="button"
             aria-label={menuOpen ? t("Close menu") : t("Open menu")}
             aria-expanded={menuOpen}
@@ -192,7 +193,7 @@ export function MarketingNav({
             className="grid size-11 place-items-center rounded-card text-text"
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          </Pressable>
         </div>
       </div>
       {menuOpen ? (

@@ -2,6 +2,7 @@
 
 // Choose Currency (Figma): a searchable list of the currencies ads are sold
 // in, one radio row each.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -78,7 +79,7 @@ export function AdsCurrencyDialog({
             rows.map((code) => {
               const selected = code === value;
               return (
-                <button
+                <Pressable
                   key={code}
                   type="button"
                   role="radio"
@@ -110,7 +111,7 @@ export function AdsCurrencyDialog({
                       {currencySymbol(code)}
                     </span>
                   </span>
-                </button>
+                </Pressable>
               );
             })
           )}

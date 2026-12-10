@@ -5,6 +5,7 @@
 // the Primary and Requests segments, then the rows or the state: loading
 // skeleton, empty, error. The Requests folder opens with the "Keep payments
 // in Apparule" banner row.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Bell,
@@ -204,7 +205,7 @@ export function InboxPane({
               {query.length > 0 ? (
                 <SearchClearButton onClear={() => onQuery("")} />
               ) : null}
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Show unread only")}
                 aria-pressed={unreadOnly}
@@ -218,7 +219,7 @@ export function InboxPane({
                 )}
               >
                 <SlidersHorizontal size={20} aria-hidden />
-              </button>
+              </Pressable>
             </div>
             <div
               role="tablist"
@@ -227,7 +228,7 @@ export function InboxPane({
             >
               {(["primary", "requests"] as const).map((f) => (
                 <span key={f} className="flex h-11 items-center px-1">
-                  <button
+                  <Pressable
                     type="button"
                     role="tab"
                     aria-selected={folder === f}
@@ -244,7 +245,7 @@ export function InboxPane({
                     {f === "requests" && requestsUnread && folder !== f ? (
                       <UnreadDot className="size-1.5" />
                     ) : null}
-                  </button>
+                  </Pressable>
                 </span>
               ))}
             </div>

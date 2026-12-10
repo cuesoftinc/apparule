@@ -5,6 +5,7 @@
 // (shared from the client's account, typed by hand, or two photos taken on
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
+import { Pressable } from "@/components/ui/Pressable";
 import { useMemo, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -137,7 +138,7 @@ function SharingPanel({
         </p>
         {active || pending ? (
           <Button
-            kind="quiet"
+            kind="secondary"
             size="sm"
             className="self-start"
             onClick={onStop}
@@ -194,7 +195,7 @@ function HistoryRow({
         ) : null}
       </span>
       {session.source === "tailor" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onDelete}
           aria-label={t("Delete the {date} session", {
@@ -203,7 +204,7 @@ function HistoryRow({
           className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
         >
           <Trash2 size={18} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
     </li>
   );
@@ -517,7 +518,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 </p>
               ) : null}
               <Button
-                kind="quiet-danger"
+                kind="danger"
                 size="sm"
                 className="self-start"
                 onClick={() => setCard("delete")}
@@ -629,14 +630,14 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               {swavesText ? (
                 <div className="-ms-3 flex flex-wrap items-center gap-x-2">
                   <Button
-                    kind="link"
+                    kind="text"
                     data-testid="client-copy-swaves"
                     onClick={copyForSwaves}
                   >
                     {t("Copy Measurements")}
                   </Button>
                   <Button
-                    kind="link"
+                    kind="text"
                     data-testid="client-share"
                     onClick={share}
                   >

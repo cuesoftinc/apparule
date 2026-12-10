@@ -2,6 +2,7 @@
 
 // Choice Chip (Figma): a pill that picks a filter, a placement, a style tag
 // or a duration. Selected is the violet fill.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import type { ButtonHTMLAttributes } from "react";
 
@@ -15,7 +16,7 @@ export function ChoiceChip({
   selected: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-pressed={selected}
       data-selected={selected || undefined}
@@ -31,6 +32,6 @@ export function ChoiceChip({
       {...rest}
     >
       {label}
-    </button>
+    </Pressable>
   );
 }

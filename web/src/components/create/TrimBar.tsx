@@ -4,6 +4,7 @@
 // violet window between two handles, and Start, "n s selected" and End under
 // it. Handles drag by pointer and move by arrow keys (a second, Shift a
 // tenth of the clip).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
@@ -77,7 +78,7 @@ export function TrimBar({
     };
 
   const handle = (edge: "start" | "end", at: number) => (
-    <button
+    <Pressable
       type="button"
       role="slider"
       aria-label={edge === "start" ? t("Trim start") : t("Trim end")}
@@ -113,7 +114,7 @@ export function TrimBar({
       ) : (
         <ChevronRight size={10} strokeWidth={3} aria-hidden />
       )}
-    </button>
+    </Pressable>
   );
 
   return (

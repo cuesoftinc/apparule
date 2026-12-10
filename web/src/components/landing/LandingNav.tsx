@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
@@ -118,7 +119,7 @@ export function LandingNav({
             >
               Get the App
             </LandingButton>
-            <button
+            <Pressable
               ref={menuButton}
               type="button"
               aria-label="Menu"
@@ -129,7 +130,7 @@ export function LandingNav({
               className={clsx(MENU_CONTROL, hiddenWhenWide(openSource))}
             >
               <Glyph name="menu" />
-            </button>
+            </Pressable>
           </div>
         </Container>
       </nav>

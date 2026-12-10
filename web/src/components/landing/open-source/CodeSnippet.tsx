@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
   useRef,
@@ -112,7 +113,7 @@ export function CodeSnippet({
           className="flex min-w-0 flex-1 gap-2"
         >
           {tabs.map((tab, index) => (
-            <button
+            <Pressable
               key={tab.label}
               ref={(el) => {
                 tabRefs.current[index] = el;
@@ -130,17 +131,17 @@ export function CodeSnippet({
               )}
             >
               {tab.label}
-            </button>
+            </Pressable>
           ))}
         </div>
-        <button
+        <Pressable
           type="button"
           aria-label={copied ? "Copied" : "Copy commands"}
           onClick={copy}
           className={clsx(CHIP, "shrink-0", copied ? CHIP_ON : CHIP_OFF)}
         >
           {copied ? "Copied" : "Copy"}
-        </button>
+        </Pressable>
       </div>
       <div
         ref={linesRef}

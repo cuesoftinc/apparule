@@ -7,6 +7,7 @@
 // you follow, or a name search; Loading, Empty, Error, and the group limits
 // (Creating, Couldn’t create, You can only add people you follow) are states
 // of the same card.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -69,7 +70,7 @@ export function Chip({
         size={24}
       />
       {person.account.display_name}
-      <button
+      <Pressable
         type="button"
         aria-label={t("Remove {displayName}", {
           displayName: person.account.display_name,
@@ -78,7 +79,7 @@ export function Chip({
         className="grid size-5 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
       >
         <X size={14} aria-hidden />
-      </button>
+      </Pressable>
     </span>
   );
 }
@@ -260,14 +261,14 @@ export function PeopleDialog({
             <RadixDialog.Title className="font-display text-[17px] font-bold leading-[22px] text-text">
               {title}
             </RadixDialog.Title>
-            <button
+            <Pressable
               type="button"
               disabled={!ready || status === "working"}
               onClick={() => void submit()}
               className="min-w-11 rounded-card px-2 py-2.5 text-[15px] font-bold text-accent-text transition-colors duration-120 ease-standard enabled:hover:bg-hover enabled:active:bg-pressed disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
             >
               {action}
-            </button>
+            </Pressable>
           </header>
 
           {status === "working" ? (
@@ -376,7 +377,7 @@ export function PeopleDialog({
                 {query.length > 0 ? (
                   <SearchClearButton onClear={() => setQuery("")} />
                 ) : null}
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Show designers only")}
                   aria-pressed={designersOnly}
@@ -389,12 +390,12 @@ export function PeopleDialog({
                   )}
                 >
                   <SlidersHorizontal size={20} aria-hidden />
-                </button>
+                </Pressable>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {mode === "message" && !searching ? (
                   <>
-                    <button
+                    <Pressable
                       type="button"
                       onClick={() => setMode("group")}
                       className="mt-1 flex h-12 w-full items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
@@ -402,7 +403,7 @@ export function PeopleDialog({
                       <Users size={20} aria-hidden />
 
                       {t("Create a Group")}
-                    </button>
+                    </Pressable>
                     <p className="px-1 pb-1 pt-3 font-display text-body font-bold text-text">
                       {t("People You Follow")}
                     </p>
@@ -465,7 +466,7 @@ export function PeopleDialog({
                       );
                       return (
                         <li key={r.account.id}>
-                          <button
+                          <Pressable
                             type="button"
                             aria-pressed={picked}
                             onClick={() => toggle(r)}
@@ -489,7 +490,7 @@ export function PeopleDialog({
                                 {subtitle(r)}
                               </span>
                             </span>
-                          </button>
+                          </Pressable>
                         </li>
                       );
                     })}

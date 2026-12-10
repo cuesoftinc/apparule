@@ -3,6 +3,7 @@
 // The signed-in model's own portfolio editor (R24): headline, bio, height,
 // sizes, city, whether bookings are open, and the portfolio list with Add and
 // Remove. A model-role switch off sends the account to Settings to turn it on.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CalendarDays, Camera, Plus } from "lucide-react";
@@ -236,14 +237,14 @@ function AddItemDialog({
             <span className="text-micro font-semibold text-text">
               {t("Date")}
             </span>
-            <button
+            <Pressable
               type="button"
               onClick={() => setPicking(true)}
               className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-card border border-border bg-bg-elev px-3 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
             >
               <CalendarDays size={18} className="text-text-2" aria-hidden />
               {labelYmd(day)}
-            </button>
+            </Pressable>
           </div>
           <Button type="submit" loading={busy} disabled={title.trim() === ""}>
             {t("Add")}

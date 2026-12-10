@@ -9,6 +9,7 @@
 // from (Go Live). The form lays out with CREATOR_FORM_GRID: the picture
 // (camera preview, cover) beside the fields from 900, the fields at a
 // readable width.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ function PhoneBackHeader({ title }: { title: string }) {
   const router = useRouter();
   return (
     <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
-      <button
+      <Pressable
         type="button"
         aria-label={t("Back")}
         onClick={() => {
@@ -41,7 +42,7 @@ function PhoneBackHeader({ title }: { title: string }) {
         className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
-      </button>
+      </Pressable>
       <h1 className="text-body-lg font-bold text-text">{title}</h1>
       <div />
     </header>

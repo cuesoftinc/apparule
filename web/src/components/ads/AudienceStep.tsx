@@ -2,6 +2,7 @@
 
 // AD8 · Audience: who sees the ad. Everyone, followers or people with an
 // interest in the picked styles, in one country and an age range.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -82,7 +83,7 @@ export function AudienceStep() {
           {KINDS.map((k) => {
             const selected = draft.audienceKind === k.kind;
             return (
-              <button
+              <Pressable
                 key={k.kind}
                 type="button"
                 role="radio"
@@ -107,7 +108,7 @@ export function AudienceStep() {
                   </span>
                   <span className="text-caption text-text-2">{k.body}</span>
                 </span>
-              </button>
+              </Pressable>
             );
           })}
         </div>

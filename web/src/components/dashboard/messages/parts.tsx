@@ -3,6 +3,7 @@
 // Small shared parts of the Messages screens: a round photo with initials
 // fallback at any size, the 8 px unread dot, the round icon control, and the
 // time labels of rows and day dividers.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -83,7 +84,7 @@ export function RoundButton({
   children: ReactNode;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label">) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       className={clsx(
@@ -95,7 +96,7 @@ export function RoundButton({
       {...rest}
     >
       {children}
-    </button>
+    </Pressable>
   );
 }
 

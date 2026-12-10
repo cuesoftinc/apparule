@@ -173,11 +173,11 @@ export function PostingDialog({
         )}
         <div className="px-4 pt-4">
           {failed ? (
-            <Button className="h-[50px] w-full" onClick={onTryAgain}>
+            <Button className="w-full" onClick={onTryAgain}>
               {t("Try Again")}
             </Button>
           ) : (
-            <Button kind="tonal" className="h-[50px] w-full" onClick={onDone}>
+            <Button kind="tonal" className="w-full" onClick={onDone}>
               {t("Done")}
             </Button>
           )}

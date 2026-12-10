@@ -2,6 +2,7 @@
 
 // Event Attendees (LV8): the host's guest list, Going or Interested, with a
 // search field and a role filter. Only the host reads it.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Lock, Search, SlidersHorizontal, Users } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -67,7 +68,7 @@ function Row({
         </p>
       </div>
       {account.is_designer && !attendee.followed ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("Follow {displayName}", {
             displayName: account.display_name,
@@ -76,7 +77,7 @@ function Row({
           className="inline-flex h-9 cursor-pointer items-center rounded-pill border border-border bg-bg px-4 text-caption font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Follow")}
-        </button>
+        </Pressable>
       ) : null}
     </li>
   );
@@ -181,7 +182,7 @@ export function AttendeesScreen({ id }: { id: string }) {
               {query.length > 0 ? (
                 <SearchClearButton size={18} onClear={() => setQuery("")} />
               ) : null}
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Filter attendees")}
                 aria-expanded={filtersOpen}
@@ -192,7 +193,7 @@ export function AttendeesScreen({ id }: { id: string }) {
                 )}
               >
                 <SlidersHorizontal size={18} aria-hidden />
-              </button>
+              </Pressable>
             </div>
           ) : null}
           {filtersOpen && state.status === "ready" && !empty ? (

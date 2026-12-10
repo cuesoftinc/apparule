@@ -156,7 +156,7 @@ export function AgeStep() {
               {teen ? t("Send Consent Request") : t("Continue")}
             </Button>
             <Button
-              kind="link"
+              kind="text"
               className="w-full"
               onClick={() => {
                 void signOut().then(() => router.replace("/signin"));

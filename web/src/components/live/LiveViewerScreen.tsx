@@ -4,6 +4,7 @@
 // over the immersive ground. Connecting, live, ended and the reconnecting
 // banner are the room; "not live yet", "couldn't load" and "isn't available"
 // are pages with the rail.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Check,
@@ -89,13 +90,13 @@ function HostHeader({
         </p>
       </div>
       {!stream.followed && leading === "live" ? (
-        <button
+        <Pressable
           type="button"
           onClick={() => onFollow(true)}
           className="inline-flex h-7 cursor-pointer items-center rounded-pill border border-on-media-soft px-3 text-micro font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           {t("Follow")}
-        </button>
+        </Pressable>
       ) : null}
       {leading === "live" ? (
         <LiveBadge />
@@ -111,23 +112,23 @@ function HostHeader({
       )}
       <ViewerCount count={stream.viewers} plain className="px-1" />
       {onMore ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("More")}
           onClick={onMore}
           className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           <Ellipsis size={22} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
-      <button
+      <Pressable
         type="button"
         aria-label={t("Close")}
         onClick={onClose}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
         <X size={22} aria-hidden />
-      </button>
+      </Pressable>
     </header>
   );
 }
@@ -307,7 +308,7 @@ function LiveRoom({
         <LoadNotice load={stream.load} />
         <div className="absolute end-4 top-[76px] z-20 flex flex-col gap-2">
           {REACTIONS.map((r) => (
-            <button
+            <Pressable
               key={r.kind}
               type="button"
               aria-label={r.label}
@@ -318,7 +319,7 @@ function LiveRoom({
               className="grid size-9 cursor-pointer place-items-center rounded-pill text-[18px] transition-transform duration-120 ease-standard hover:scale-110 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100"
             >
               <span aria-hidden>{r.glyph}</span>
-            </button>
+            </Pressable>
           ))}
         </div>
         {looks.length > 0 ? (
@@ -391,7 +392,7 @@ function LiveRoom({
               </p>
             )}
             <span className="relative">
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Send a heart")}
                 onClick={() => {
@@ -401,7 +402,7 @@ function LiveRoom({
                 className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 <Heart size={22} aria-hidden />
-              </button>
+              </Pressable>
               {hearts.bursts.map((b) => (
                 <Heart
                   key={b}
@@ -411,7 +412,7 @@ function LiveRoom({
                 />
               ))}
             </span>
-            <button
+            <Pressable
               type="submit"
               aria-label={t("Send comment")}
               disabled={
@@ -423,7 +424,7 @@ function LiveRoom({
               className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
             >
               <Send size={22} aria-hidden />
-            </button>
+            </Pressable>
           </div>
         </form>
         {opened ? (

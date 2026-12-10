@@ -164,7 +164,7 @@ export function ConnectPayouts({ country }: { country: string }) {
       ) : null}
       {copy.action ? (
         <Button
-          kind="gradient-primary"
+          kind="primary"
           loading={starting}
           onClick={() => void start()}
           className="w-full"
@@ -173,7 +173,7 @@ export function ConnectPayouts({ country }: { country: string }) {
         </Button>
       ) : (
         <Button
-          kind="gradient-primary"
+          kind="primary"
           onClick={() => router.push("/dashboard/earnings")}
           className="w-full"
         >
@@ -182,7 +182,7 @@ export function ConnectPayouts({ country }: { country: string }) {
       )}
       {connect.state !== "none" ? (
         <Button
-          kind="quiet"
+          kind="secondary"
           loading={openingDashboard}
           onClick={() => void openDashboard()}
           className="w-full"

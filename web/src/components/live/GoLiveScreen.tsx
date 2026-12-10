@@ -3,6 +3,7 @@
 // Go Live · Setup (LV3, pages.md D-4): the camera preview, a title, the look
 // pinned over the stream, comments on or off and Go Live. Designers aged 18
 // and over only; the preview is the browser's camera, else the host's still.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { CircleAlert, MessageSquare, Radio, RefreshCw } from "lucide-react";
 import Image from "next/image";
@@ -71,14 +72,14 @@ function Preview() {
           camera.facing === "user" && "-scale-x-100",
         )}
       />
-      <button
+      <Pressable
         type="button"
         aria-label={t("Flip camera")}
         onClick={camera.flip}
         className="absolute bottom-3 end-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
       >
         <RefreshCw size={18} aria-hidden />
-      </button>
+      </Pressable>
     </div>
   );
 }
@@ -115,7 +116,7 @@ function LookDialog({
       >
         {rows.map((row) => (
           <li key={row.id ?? "none"}>
-            <button
+            <Pressable
               type="button"
               role="radio"
               aria-checked={row.id === value}
@@ -150,7 +151,7 @@ function LookDialog({
               <span className="min-w-0 truncate text-body font-semibold text-text">
                 {row.post ? lookLabel(row.post) : t("None")}
               </span>
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>

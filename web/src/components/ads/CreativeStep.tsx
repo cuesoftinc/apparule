@@ -1,6 +1,7 @@
 "use client";
 
 // AD7 · Creative: the look or story to promote, its headline and button.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -142,7 +143,7 @@ export function CreativeStep() {
               const selected = draft.postId === post.id;
               const media = post.media[0];
               return (
-                <button
+                <Pressable
                   key={post.id}
                   type="button"
                   role="radio"
@@ -166,7 +167,7 @@ export function CreativeStep() {
                       className="object-cover"
                     />
                   ) : null}
-                </button>
+                </Pressable>
               );
             })}
           </div>

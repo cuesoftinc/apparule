@@ -174,7 +174,7 @@ export function EditProfilePane() {
           ) : null}
           <Button
             type="submit"
-            kind="gradient-primary"
+            kind="primary"
             disabled={!dirty || !valid}
             loading={saving}
             className="w-full"

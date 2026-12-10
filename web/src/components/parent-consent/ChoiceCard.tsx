@@ -3,6 +3,7 @@
 // A one-of-several choice drawn as a card (the age step's bands), and a tick
 // box drawn the same way: the mobile Choice Row on the web, never a native
 // radio or checkbox.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 
@@ -24,7 +25,7 @@ export function ChoiceCard({
   onSelect: () => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="radio"
       aria-checked={selected}
@@ -51,7 +52,7 @@ export function ChoiceCard({
           <span className="text-caption text-text-2">{detail}</span>
         ) : null}
       </span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -65,7 +66,7 @@ export function TickRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="checkbox"
       aria-checked={checked}
@@ -85,6 +86,6 @@ export function TickRow({
         {checked ? <Check size={14} strokeWidth={3} /> : null}
       </span>
       <span className="text-body text-text">{label}</span>
-    </button>
+    </Pressable>
   );
 }

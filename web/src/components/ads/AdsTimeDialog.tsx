@@ -2,6 +2,7 @@
 
 // Start Time (Figma): hour, minute and AM or PM lists in a centred dialog.
 // A designed picker, no native time control.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
@@ -28,7 +29,7 @@ function Option({
     if (selected) ref.current?.scrollIntoView({ block: "center" });
   }, [selected]);
   return (
-    <button
+    <Pressable
       ref={ref}
       type="button"
       role="option"
@@ -43,7 +44,7 @@ function Option({
       )}
     >
       {label}
-    </button>
+    </Pressable>
   );
 }
 
@@ -123,20 +124,20 @@ function TimeBody({
         </div>
       </div>
       <div className="mt-3 flex items-center justify-end gap-2">
-        <button
+        <Pressable
           type="button"
           onClick={onCancel}
           className="h-10 cursor-pointer rounded-card px-4 text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Cancel")}
-        </button>
-        <button
+        </Pressable>
+        <Pressable
           type="button"
           onClick={() => onApply(clockFrom(hour, minute, pm))}
           className="h-10 cursor-pointer rounded-card bg-accent px-5 text-body font-bold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
         >
           {t("Done")}
-        </button>
+        </Pressable>
       </div>
     </div>
   );

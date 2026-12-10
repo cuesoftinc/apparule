@@ -4,6 +4,7 @@
 // added to the designer's price and shown before the shopper pays, with the
 // duties note. Asks for rates once when the quoted order opens; a deployment
 // with no carrier answers 404 and the section steps aside.
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
@@ -179,7 +180,7 @@ export function ShippingSection({
             {shipping.rates.map((rate) => {
               const on = selected?.id === rate.id;
               return (
-                <button
+                <Pressable
                   key={rate.id}
                   type="button"
                   role="radio"
@@ -220,7 +221,7 @@ export function ShippingSection({
                   <span className="tnum text-body font-semibold text-text">
                     {formatMoney(rate.amount_cents, rate.currency)}
                   </span>
-                </button>
+                </Pressable>
               );
             })}
           </div>

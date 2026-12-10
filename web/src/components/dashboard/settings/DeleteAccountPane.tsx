@@ -105,7 +105,7 @@ export function DeleteAccountView({
             onRetry={onReload}
           />
           <div className="px-4 pb-8">
-            <Button kind="quiet" className="w-full" onClick={onKeep}>
+            <Button kind="secondary" className="w-full" onClick={onKeep}>
               {t("Keep My Account")}
             </Button>
           </div>
@@ -178,7 +178,7 @@ export function DeleteAccountView({
             >
               {t("Delete My Account")}
             </Button>
-            <Button kind="quiet" className="w-full" onClick={onKeep}>
+            <Button kind="secondary" className="w-full" onClick={onKeep}>
               {t("Keep My Account")}
             </Button>
           </div>
@@ -248,7 +248,7 @@ export function DeleteAccountView({
             </Button>
             <Button
               type="button"
-              kind="quiet"
+              kind="secondary"
               className="w-full"
               onClick={onKeep}
             >

@@ -7,6 +7,7 @@
 // refusal of the upload gate opens Not Accepted; a failure shows a banner and
 // keeps the form. Non-designers see the Become a Designer upsell. Render-only
 // over useComposer.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, User } from "lucide-react";
@@ -268,7 +269,7 @@ export function ComposerView() {
                       key={tag}
                       className="flex h-11 items-center pointer-fine:h-8"
                     >
-                      <button
+                      <Pressable
                         type="button"
                         aria-pressed={selected}
                         onClick={() => composer.toggleTag(tag)}
@@ -281,7 +282,7 @@ export function ComposerView() {
                         )}
                       >
                         {tag}
-                      </button>
+                      </Pressable>
                     </li>
                   );
                 })}

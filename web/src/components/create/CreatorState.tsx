@@ -83,7 +83,7 @@ export function CreatorState({
         </Link>
       ) : (
         <Button
-          kind={primary ? "gradient-primary" : "tonal"}
+          kind={primary ? "primary" : "tonal"}
           size="sm"
           className="mt-2 h-11 min-w-[156px]"
           data-testid={actionTestId}

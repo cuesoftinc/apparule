@@ -3,6 +3,7 @@
 // Live at scale on the web: the runway's running order a viewer shops from,
 // the ticket gate, the notice a crowded room shows, the host's runway
 // controls and the highlights of an ended show.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Check,
@@ -49,7 +50,7 @@ export function LookRail({
     >
       {looks.map((look) => (
         <li key={look.id} className="shrink-0">
-          <button
+          <Pressable
             type="button"
             data-testid="live-look"
             aria-current={look.current ? "true" : undefined}
@@ -78,7 +79,7 @@ export function LookRail({
                   : (price(look) ?? tNow("Look"))}
               </span>
             </span>
-          </button>
+          </Pressable>
         </li>
       ))}
     </ul>
@@ -120,14 +121,14 @@ export function LookCard({
             {price(look) ?? tNow("Not for sale yet")}
           </p>
         </div>
-        <button
+        <Pressable
           type="button"
           aria-label={tNow("Close look")}
           onClick={onClose}
           className="grid size-9 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
         >
           <X size={20} aria-hidden />
-        </button>
+        </Pressable>
       </div>
       <div className="flex gap-2">
         {WEB_TRY_ON_ROUTE && look.try_on_ready ? (
@@ -222,7 +223,7 @@ export function RunwayControls({
   const { looks, showNext, clipLast } = runway;
   return (
     <>
-      <button
+      <Pressable
         type="button"
         aria-label={tNow("Show next look")}
         disabled={looks.length === 0}
@@ -230,15 +231,15 @@ export function RunwayControls({
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
       >
         <Shirt size={22} aria-hidden />
-      </button>
-      <button
+      </Pressable>
+      <Pressable
         type="button"
         aria-label={tNow("Clip the last 30 seconds")}
         onClick={() => void clipLast(30)}
         className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
       >
         <Scissors size={22} aria-hidden />
-      </button>
+      </Pressable>
     </>
   );
 }

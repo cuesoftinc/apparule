@@ -4,6 +4,7 @@
 // the Filters control at the end) and the Recent Searches card that opens
 // under it on focus (search, person or place row per term). A typed or
 // submitted query swaps the Filters control for Clear. Escape closes the card.
+import { Pressable } from "@/components/ui/Pressable";
 import { useId, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { MapPin, Search, SlidersHorizontal, User } from "lucide-react";
@@ -81,7 +82,7 @@ export function DiscoverSearch({
         {query.length > 0 ? (
           <SearchClearButton onClear={onClear} />
         ) : (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Filters")}
             onClick={onOpenFilters}
@@ -94,7 +95,7 @@ export function DiscoverSearch({
                 className="absolute end-1.5 top-1.5 size-2 rounded-pill bg-accent"
               />
             ) : null}
-          </button>
+          </Pressable>
         )}
       </form>
       {showRecent ? (
@@ -111,7 +112,7 @@ export function DiscoverSearch({
               const Icon = KIND_ICON[kind];
               return (
                 <li key={term}>
-                  <button
+                  <Pressable
                     type="button"
                     onClick={() => {
                       onQueryChange(term);
@@ -122,7 +123,7 @@ export function DiscoverSearch({
                   >
                     <Icon size={20} className="shrink-0" aria-hidden />
                     <span className="truncate">{term}</span>
-                  </button>
+                  </Pressable>
                 </li>
               );
             })}

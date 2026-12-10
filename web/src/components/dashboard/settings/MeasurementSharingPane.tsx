@@ -115,7 +115,7 @@ export function MeasurementSharingPane() {
               trailing={
                 <span className="flex gap-2">
                   <Button
-                    kind="quiet"
+                    kind="secondary"
                     size="sm"
                     disabled={busy === share.id}
                     onClick={() =>
@@ -129,7 +129,7 @@ export function MeasurementSharingPane() {
                     {t("Decline")}
                   </Button>
                   <Button
-                    kind="gradient-primary"
+                    kind="primary"
                     size="sm"
                     loading={busy === share.id}
                     onClick={() =>
@@ -157,7 +157,7 @@ export function MeasurementSharingPane() {
                 testId="share-active"
                 trailing={
                   <Button
-                    kind="quiet-danger"
+                    kind="danger"
                     size="sm"
                     loading={busy === share.id}
                     onClick={() =>
@@ -195,7 +195,7 @@ export function MeasurementSharingPane() {
               />
               <Button
                 type="submit"
-                kind="gradient-primary"
+                kind="primary"
                 loading={busy === "new"}
                 disabled={designer.trim() === ""}
                 className="h-11"

@@ -421,7 +421,7 @@ export function RequestStepperSheet({
           <footer className="sticky bottom-0 bg-bg-elev pb-2 pt-3">
             {duplicate ? (
               <Button
-                kind="gradient-primary"
+                kind="primary"
                 className="w-full"
                 onClick={() => router.push("/dashboard/orders")}
               >
@@ -429,7 +429,7 @@ export function RequestStepperSheet({
               </Button>
             ) : step < 2 ? (
               <Button
-                kind={canContinue ? "gradient-primary" : "tonal"}
+                kind={canContinue ? "primary" : "tonal"}
                 className="w-full"
                 disabled={!canContinue}
                 onClick={next}
@@ -438,7 +438,7 @@ export function RequestStepperSheet({
               </Button>
             ) : (
               <Button
-                kind={submitting ? "tonal" : "gradient-primary"}
+                kind={submitting ? "tonal" : "primary"}
                 className="w-full"
                 loading={false}
                 disabled={submitting}

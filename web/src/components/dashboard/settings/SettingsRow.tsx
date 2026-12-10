@@ -4,6 +4,7 @@
 // value and chevron. A link, a button or (with neither) plain content. A
 // detail that must be read whole (an email address) wraps instead of
 // truncating, with an optional second line under it (note).
+import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight, type LucideIcon } from "lucide-react";
@@ -125,7 +126,7 @@ export function SettingsRow({
   }
   if (onClick) {
     return (
-      <button
+      <Pressable
         type="button"
         onClick={onClick}
         disabled={disabled}
@@ -133,7 +134,7 @@ export function SettingsRow({
         data-testid={testId}
       >
         {body}
-      </button>
+      </Pressable>
     );
   }
   return (

@@ -9,6 +9,7 @@
 // back-only bar the old layout sat ~22px right of true center).
 // Leading/trailing slots stay in-flow at the edges; the title's horizontal
 // padding reserves the widest slot. `root` (left wordmark) is exempt.
+import { Pressable } from "./Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "lucide-react";
@@ -49,7 +50,7 @@ export function AppBar({
       )}
     >
       {kind !== "root" && onBack ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("Back")}
           onClick={onBack}
@@ -60,7 +61,7 @@ export function AppBar({
           )}
         >
           <ChevronLeft size={24} />
-        </button>
+        </Pressable>
       ) : null}
       {kind === "root" ? (
         // Figma master (85:994): root paints the wordmark, left.

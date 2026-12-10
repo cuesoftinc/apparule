@@ -4,6 +4,7 @@
 // (accent tint) and the "Message" input; the send control appears once there
 // is text. A locked chat swaps the input for its reason ("You’re no longer in
 // this group"). A reply in progress shows above the field.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Camera, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -115,14 +116,14 @@ export function Composer({
               {replyingTo.preview}
             </span>
           </span>
-          <button
+          <Pressable
             type="button"
             aria-label={t("Cancel reply")}
             onClick={onCancelReply}
             className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
           >
             <X size={16} aria-hidden />
-          </button>
+          </Pressable>
         </div>
       ) : null}
       {photos.length > 0 ? (
@@ -139,14 +140,14 @@ export function Composer({
                 alt={t("Photo {number} to send", { number: i + 1 })}
                 className="size-16 rounded-card bg-raised object-cover"
               />
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Remove photo {number}", { number: i + 1 })}
                 onClick={() => removePhoto(i)}
                 className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
               >
                 <X size={14} aria-hidden />
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>
@@ -171,7 +172,7 @@ export function Composer({
           locked && "opacity-70",
         )}
       >
-        <button
+        <Pressable
           type="button"
           aria-label={t("Add a photo")}
           onClick={() => picker.current?.click()}
@@ -179,7 +180,7 @@ export function Composer({
           className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent-tint text-accent transition-colors duration-120 ease-standard enabled:hover:bg-hover enabled:active:bg-pressed disabled:cursor-not-allowed motion-reduce:transition-none"
         >
           <Camera size={20} aria-hidden />
-        </button>
+        </Pressable>
         <input
           type="text"
           value={text}
@@ -195,13 +196,13 @@ export function Composer({
           className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-text-2 disabled:cursor-not-allowed"
         />
         {ready ? (
-          <button
+          <Pressable
             type="submit"
             aria-label={t("Send")}
             className="grid size-10 shrink-0 place-items-center rounded-pill bg-accent text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-90 motion-reduce:active:scale-100 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
-          </button>
+          </Pressable>
         ) : null}
       </form>
     </div>

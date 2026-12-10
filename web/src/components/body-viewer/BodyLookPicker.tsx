@@ -1,6 +1,7 @@
 "use client";
 
 // The 3D body's look: hairstyle, hair (or head wrap) colour and skin tone. Each choice is saved on the profile and the body is built again.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Chip } from "@/components/ui/Chip";
 import type { BodyLook, BodyLookInput } from "@/models/entities/body-model";
@@ -39,7 +40,7 @@ function Swatches({
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {items.map((s) => (
-        <button
+        <Pressable
           key={s.id}
           type="button"
           aria-label={s.label}

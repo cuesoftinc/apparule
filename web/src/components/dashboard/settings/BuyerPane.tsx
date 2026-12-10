@@ -1,6 +1,7 @@
 "use client";
 
 // Buyer account: store details, the staff check and the way into inquiries.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -57,7 +58,7 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
           className="flex gap-2"
         >
           {(["boutique", "retail_buyer"] as const).map((value) => (
-            <button
+            <Pressable
               key={value}
               type="button"
               role="radio"
@@ -73,7 +74,7 @@ function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
               {value === "boutique"
                 ? t("buyerTypeBoutique")
                 : t("buyerTypeRetail")}
-            </button>
+            </Pressable>
           ))}
         </div>
         <TextLine label={t("buyerCity")} value={city} onChange={setCity} />

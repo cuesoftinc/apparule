@@ -3,6 +3,7 @@
 // What the organiser work adds to an event page (R23): the buyer's tickets
 // the line-up of accepted designers, the
 // designer's own invite, and the host's tools. All parts are designed ones.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Minus, Plus, Ticket } from "lucide-react";
 import Link from "next/link";
@@ -75,7 +76,7 @@ function Quantity({
       aria-label={t("Quantity")}
       className="flex items-center gap-3"
     >
-      <button
+      <Pressable
         type="button"
         aria-label={t("Fewer tickets")}
         disabled={value <= 1}
@@ -83,7 +84,7 @@ function Quantity({
         className={step}
       >
         <Minus size={16} aria-hidden />
-      </button>
+      </Pressable>
       <span
         aria-live="polite"
         data-testid="ticket-quantity"
@@ -91,7 +92,7 @@ function Quantity({
       >
         {value}
       </span>
-      <button
+      <Pressable
         type="button"
         aria-label={t("More tickets")}
         disabled={value >= max}
@@ -99,7 +100,7 @@ function Quantity({
         className={step}
       >
         <Plus size={16} aria-hidden />
-      </button>
+      </Pressable>
     </div>
   );
 }
@@ -179,13 +180,13 @@ export function TicketPanel({ event }: { event: EventItem }) {
       {tiers.state.status === "error" || tiers.state.status === "denied" ? (
         <div role="alert" className="mt-4 text-body text-text-2">
           {t("Couldn’t load tickets.")}{" "}
-          <button
+          <Pressable
             type="button"
             onClick={tiers.reload}
             className="cursor-pointer font-semibold text-accent-text hover:underline"
           >
             {t("Try Again")}
-          </button>
+          </Pressable>
         </div>
       ) : null}
       {tiers.state.status === "ready" ? (
@@ -199,7 +200,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
               const soldOut = tierAvailability(row) === "sold_out";
               const on = tier?.id === row.id;
               return (
-                <button
+                <Pressable
                   key={row.id}
                   type="button"
                   role="radio"
@@ -241,7 +242,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
                   <span className="tnum text-body font-semibold text-text">
                     {price(row)}
                   </span>
-                </button>
+                </Pressable>
               );
             })}
           </div>
@@ -470,7 +471,7 @@ export function HostTools({
         </p>
         <div className="mt-4 flex gap-2">
           <Button
-            kind="quiet"
+            kind="secondary"
             className="flex-1"
             onClick={() => setConfirming(false)}
           >

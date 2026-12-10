@@ -150,7 +150,7 @@ export function ShopConnectPane() {
             </p>
           ) : null}
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             disabled={busy || apiUrl.trim() === ""}
           >

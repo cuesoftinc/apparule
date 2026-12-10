@@ -3,6 +3,7 @@
 // The parts of the posting dialogs (Figma "Posting", "Publishing" and "Not
 // Accepted"): the progress row with its thumbnail, stage text and bar, and the
 // refusal body with its review and replace buttons.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -94,22 +95,22 @@ export function PostingRow({
         )}
       </div>
       {failed ? (
-        <button
+        <Pressable
           type="button"
           onClick={onTryAgain}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Try Again")}
-        </button>
+        </Pressable>
       ) : (
-        <button
+        <Pressable
           type="button"
           aria-label={cancelLabel}
           onClick={onCancel}
           className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <X size={22} aria-hidden />
-        </button>
+        </Pressable>
       )}
     </div>
   );
@@ -162,13 +163,13 @@ export function NotAcceptedBody({
             {t("Couldn’t process this")} {media}
           </span>
         </div>
-        <button
+        <Pressable
           type="button"
           onClick={onTryAgain}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-pill border border-border bg-bg-elev px-3 text-micro font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           {t("Try Again")}
-        </button>
+        </Pressable>
       </div>
       <p className="px-4 text-body text-text-2 ">{message}</p>
       {review === "sent" ? (

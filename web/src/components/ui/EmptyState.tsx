@@ -34,7 +34,7 @@ const CONTEXT: Record<
     line: string;
     /** Absent: the context draws no button unless the screen passes one. */
     cta?: string;
-    ctaKind: "gradient-primary" | "quiet";
+    ctaKind: "primary" | "secondary";
     cta2?: string;
   }
 > = {
@@ -42,37 +42,37 @@ const CONTEXT: Record<
     icon: Home,
     line: N_("Follow designers to fill your feed"),
     cta: N_("Explore Outfits"),
-    ctaKind: "gradient-primary",
+    ctaKind: "primary",
   },
   vault: {
     icon: Ruler,
     line: N_("No measurements yet — take your first scan"),
     cta: N_("Take Measurement"),
-    ctaKind: "gradient-primary",
+    ctaKind: "primary",
   },
   orders: {
     icon: ShoppingBag,
     line: N_("No orders yet"),
     cta: N_("Discover Designers"),
-    ctaKind: "quiet",
+    ctaKind: "secondary",
   },
   explore: {
     icon: Search,
     line: N_("Nothing matches that search"),
     cta: N_("Clear Search"),
-    ctaKind: "quiet",
+    ctaKind: "secondary",
   },
   notifications: {
     icon: Bell,
     line: N_("You're all caught up"),
     cta: N_("Back to Feed"),
-    ctaKind: "quiet",
+    ctaKind: "secondary",
   },
   // Profile tabs, lists and dialogs: icon, title and one line, no button.
   profile: {
     icon: User,
     line: N_("Nothing here yet"),
-    ctaKind: "quiet",
+    ctaKind: "secondary",
   },
   "camera-permission": {
     icon: Camera,
@@ -80,7 +80,7 @@ const CONTEXT: Record<
       "Camera access is off — enable it in Settings to measure automatically",
     ),
     cta: N_("Open Settings"),
-    ctaKind: "gradient-primary",
+    ctaKind: "primary",
     cta2: "Enter Manually Instead",
   },
 };
@@ -162,11 +162,7 @@ export function EmptyState({
       </p>
       {cta ? (
         <Button
-          kind={
-            spec.ctaKind === "gradient-primary" && !tonal
-              ? "gradient-primary"
-              : "tonal"
-          }
+          kind={spec.ctaKind === "primary" && !tonal ? "primary" : "tonal"}
           size="sm"
           onClick={onCta}
           className="mt-2"

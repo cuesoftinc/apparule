@@ -5,6 +5,7 @@
 // designer accounts aged 18 and over (R23, R31). With `editId` the same form
 // edits one of the host's events. While the event is being saved the form
 // shows as skeleton fields.
+import { Pressable } from "@/components/ui/Pressable";
 import { Calendar, Camera, CircleAlert, Users } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -113,7 +114,7 @@ function FormSkeleton() {
           {t("Publish Event")}
         </Button>
         <Button
-          kind="quiet"
+          kind="secondary"
           className="mt-2 w-full"
           disabled
           data-form-row="draft"
@@ -378,7 +379,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               }}
             />
             <div className="flex min-w-0 flex-col">
-              <button
+              <Pressable
                 type="button"
                 data-form-row="picture"
                 onClick={() => picker.current?.click()}
@@ -420,7 +421,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                       : t("Change Cover Photo")
                     : t("Add Cover Photo")}
                 </span>
-              </button>
+              </Pressable>
               {coverError ? (
                 <p role="alert" className="mt-1 text-caption text-error">
                   {t("Couldn’t upload this photo")}
@@ -498,7 +499,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
               </Button>
               {editId && loaded?.status !== "draft" ? null : (
                 <Button
-                  kind="quiet"
+                  kind="secondary"
                   className="mt-2 w-full"
                   data-form-row="draft"
                   onClick={() => void submit(true)}

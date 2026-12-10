@@ -3,6 +3,7 @@
 // ReelSideActions — Figma `Reel Side Actions` 1080:20931: Like, Comment,
 // Repost (RP1), Share and Save, 44 px circles with a count below. The sponsored
 // card carries no Repost control (SI-6, RP1). More reports the Reel (D81).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import {
   Bookmark,
@@ -51,7 +52,7 @@ function Action({
 }: ActionProps) {
   return (
     <div className="flex w-11 flex-col items-center gap-1">
-      <button
+      <Pressable
         type="button"
         aria-label={label}
         aria-pressed={pressed}
@@ -65,7 +66,7 @@ function Action({
         )}
       >
         {children}
-      </button>
+      </Pressable>
       {count !== undefined ? (
         <span
           className={clsx(

@@ -3,6 +3,7 @@
 // Toast — design.md §3/§8.2: icon + text, bottom, auto-dismiss 3s (6s with an action) ·
 // variants success / error+retry / neutral. Optimistic-action failures
 // re-toast with Retry (MI-18). Entrance/exit use entrance/exit tokens.
+import { Pressable } from "./Pressable";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import clsx from "clsx";
@@ -94,14 +95,14 @@ export function Toast({
       />
       <span className="min-w-0 flex-1 py-2">{message}</span>
       {kind === "error" && onRetry ? (
-        <button type="button" onClick={onRetry} className={ACTION}>
+        <Pressable type="button" onClick={onRetry} className={ACTION}>
           {t("Retry")}
-        </button>
+        </Pressable>
       ) : null}
       {action ? (
-        <button type="button" onClick={action.onClick} className={ACTION}>
+        <Pressable type="button" onClick={action.onClick} className={ACTION}>
           {action.label}
-        </button>
+        </Pressable>
       ) : null}
       {link ? (
         <Link href={link.href} className={ACTION}>

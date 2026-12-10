@@ -3,6 +3,7 @@
 // ErrorState — Figma "Error State": a red alert glyph in a raised circle, what
 // failed in plain words, one Try Again. `master` draws the 64px disc, 18px
 // title and 44px button of the profile screens' frames.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { CircleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "./Button";
@@ -63,13 +64,13 @@ export function ErrorState({
         {body}
       </p>
       {master ? (
-        <button
+        <Pressable
           type="button"
           onClick={onRetry}
           className="mt-1 h-11 min-w-40 whitespace-nowrap rounded-card bg-accent px-6 text-[15px] font-bold leading-5 text-on-accent transition-[background-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:scale-[0.98] active:bg-accent-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {retryLabel}
-        </button>
+        </Pressable>
       ) : (
         <Button size="sm" className="mt-2" onClick={onRetry}>
           {retryLabel}

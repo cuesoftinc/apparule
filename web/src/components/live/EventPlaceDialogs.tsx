@@ -2,6 +2,7 @@
 
 // The two choosers of the event form: where it happens (a venue or online)
 // and the fashion week it belongs to. Designed dialogs, no native select.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useState } from "react";
 import { LineInput } from "@/components/ads/AdsFields";
@@ -152,7 +153,7 @@ export function FashionWeekDialog({
       >
         {rows.map((row) => (
           <li key={row.slug ?? "none"}>
-            <button
+            <Pressable
               type="button"
               role="radio"
               aria-checked={row.slug === value}
@@ -183,7 +184,7 @@ export function FashionWeekDialog({
                   </span>
                 ) : null}
               </span>
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>

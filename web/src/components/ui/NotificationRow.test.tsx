@@ -84,7 +84,7 @@ describe("NotificationRow (§8.2b)", () => {
     );
     expect(screen.getByRole("button", { name: "Follow Back" })).toHaveAttribute(
       "data-kind",
-      "quiet",
+      "secondary",
     );
   });
 });

@@ -10,6 +10,7 @@
 // from sits beside it; a drill-in under the order (Details, Dispute, the
 // thread) keeps its arrow back to the order at every width, its glyph on
 // the content edge.
+import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft, Lock } from "lucide-react";
@@ -81,14 +82,14 @@ export function OrderPane({
         data-pane-header=""
         className="relative flex h-[67px] shrink-0 items-end justify-center px-4 pb-2.5 md:h-auto md:min-h-10 md:items-center md:justify-start md:gap-3 md:pb-0"
       >
-        <button
+        <Pressable
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           className={clsx(PANE_BACK, !drillIn && "min-[880px]:hidden")}
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
         <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
           {title}
         </h2>

@@ -5,6 +5,7 @@
 // A click opens them full screen at the one clicked, over the page, with
 // Previous and Next, a counter and Close; Escape closes, the arrow keys step.
 // Only the slots the week has are drawn; none draws nothing.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -52,7 +53,7 @@ export function WeekPictureStrip({
       >
         {pictures.map((picture, i) => (
           <li key={picture.kind} className="min-w-0 flex-1">
-            <button
+            <Pressable
               type="button"
               aria-label={t(KIND_LABEL[picture.kind])}
               onClick={() => setOpen(i)}
@@ -65,7 +66,7 @@ export function WeekPictureStrip({
                 sizes="(max-width: 743px) 25vw, 105px"
                 className="object-cover"
               />
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>
@@ -113,7 +114,7 @@ export function WeekPictureStrip({
               ) : null}
             </div>
             <div className="flex items-center justify-center gap-3 p-4">
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Previous Picture")}
                 onClick={() => step(-1)}
@@ -121,11 +122,11 @@ export function WeekPictureStrip({
                 className={ROUND}
               >
                 <ChevronLeft size={24} aria-hidden className="rtl:rotate-180" />
-              </button>
+              </Pressable>
               <span className="min-w-32 text-center text-body font-semibold">
                 {current ? t(KIND_LABEL[current.kind]) : null}
               </span>
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Next Picture")}
                 onClick={() => step(1)}
@@ -137,7 +138,7 @@ export function WeekPictureStrip({
                   aria-hidden
                   className="rtl:rotate-180"
                 />
-              </button>
+              </Pressable>
             </div>
           </RadixDialog.Content>
         </RadixDialog.Portal>

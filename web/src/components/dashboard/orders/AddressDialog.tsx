@@ -112,7 +112,7 @@ export function AddressDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}

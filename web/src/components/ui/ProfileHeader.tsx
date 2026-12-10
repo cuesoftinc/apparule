@@ -10,6 +10,7 @@
 // grows to 120 px at the left and everything else stacks beside it, left
 // aligned: the stats in one row ("126 Looks"), the name, bio and meta, then
 // the buttons at their own width.
+import { Pressable } from "./Pressable";
 import { translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { MapPin, Ruler } from "lucide-react";
@@ -51,7 +52,7 @@ export interface ProfileHeaderProps {
 function ActionButton({ action }: { action: ProfileAction }) {
   const accent = action.tone === "accent";
   return (
-    <button
+    <Pressable
       type="button"
       onClick={action.onClick}
       disabled={action.disabled}
@@ -67,7 +68,7 @@ function ActionButton({ action }: { action: ProfileAction }) {
       )}
     >
       {action.label}
-    </button>
+    </Pressable>
   );
 }
 
@@ -108,14 +109,14 @@ export function ProfileHeader({
     >
       <div className="flex items-center gap-5 md:contents">
         {onAvatar ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Add to your story")}
             onClick={onAvatar}
             className="cursor-pointer self-start rounded-pill transition-opacity duration-120 ease-standard hover:opacity-90 active:opacity-80 motion-reduce:transition-none md:row-span-3"
           >
             <StoryRing kind={ring} name={name} src={avatarSrc} wide />
-          </button>
+          </Pressable>
         ) : (
           <StoryRing
             kind={ring}
@@ -129,7 +130,7 @@ export function ProfileHeader({
           {stats.map((stat) => (
             <li key={stat.label} className="min-w-0 flex-1 md:flex-none">
               {stat.onClick ? (
-                <button
+                <Pressable
                   type="button"
                   data-testid={`stat-${stat.label.toLowerCase()}`}
                   onClick={stat.onClick}
@@ -137,7 +138,7 @@ export function ProfileHeader({
                   className="flex h-11 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:flex-row md:items-baseline md:gap-1.5 md:px-3"
                 >
                   <StatBody stat={stat} />
-                </button>
+                </Pressable>
               ) : (
                 <div
                   data-testid={`stat-${stat.label.toLowerCase()}`}

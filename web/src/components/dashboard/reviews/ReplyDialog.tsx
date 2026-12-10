@@ -65,7 +65,7 @@ export function ReplyDialog({
             {t("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!text}

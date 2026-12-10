@@ -5,6 +5,7 @@
 // state sending / sent / failed (send-state axis doesn't apply to typing) ·
 // per-bubble timestamp beneath the bubble (B3 frame idiom: "14:05"),
 // side-aligned; older-than-today messages carry the date.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import { Reply } from "lucide-react";
@@ -175,14 +176,14 @@ export function ThreadBubble({
           </div>
         )}
         {replyable ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Reply")}
             onClick={onReply}
             className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
           >
             <Reply size={16} aria-hidden />
-          </button>
+          </Pressable>
         ) : null}
       </div>
       {gallery ? (
@@ -208,13 +209,13 @@ export function ThreadBubble({
         </time>
       ) : null}
       {state === "failed" && content !== "typing" ? (
-        <button
+        <Pressable
           type="button"
           onClick={onRetry}
           className="mt-1 text-micro font-semibold text-error"
         >
           {t("Failed — tap to retry")}
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );

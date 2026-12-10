@@ -5,6 +5,7 @@
 // Ad), the ad menu (Why You See This Ad, Hide This Ad, Report Ad), the headline
 // and the call to action. It reports one impression after a second on screen
 // and a click on the call to action, and moves on after 6 s like a story.
+import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
@@ -216,13 +217,13 @@ export function StoryAdBody({
             aria-hidden
             className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-immersive-card via-immersive-card/80 to-transparent"
           />
-          <button
+          <Pressable
             type="button"
             aria-label={t("Previous story")}
             onClick={prev}
             className="absolute inset-y-24 start-0 z-10 w-1/3 cursor-pointer"
           />
-          <button
+          <Pressable
             type="button"
             aria-label={t("Next story")}
             onClick={next}
@@ -245,14 +246,14 @@ export function StoryAdBody({
               <span className="max-w-full truncate font-display text-body font-bold text-on-media">
                 {name}
               </span>
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setSheet("why")}
                 className="-ms-1 flex h-6 cursor-pointer items-center gap-1 rounded-pill px-1 text-micro text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
               >
                 <Megaphone size={12} aria-hidden />
                 {t("Sponsored")}
-              </button>
+              </Pressable>
             </div>
             <IconControl label={t("Ad")} onClick={() => setSheet("menu")}>
               <svg
@@ -279,9 +280,9 @@ export function StoryAdBody({
               </p>
             ) : null}
             {ad.post_id && ad.cta !== "view_profile" ? (
-              <button type="button" onClick={onCta} className={ctaClass}>
+              <Pressable type="button" onClick={onCta} className={ctaClass}>
                 {cta}
-              </button>
+              </Pressable>
             ) : (
               <Link href={profile} onClick={onCta} className={ctaClass}>
                 {cta}

@@ -2,6 +2,7 @@
 
 // Cover Picker (Figma "Reel Creator · Details"): four frames of the clip and
 // an upload tile. The chosen frame carries a violet check.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, Plus } from "lucide-react";
 import { useRef } from "react";
@@ -40,7 +41,7 @@ export function CoverPicker({
         className="flex gap-2"
       >
         {tiles.slice(0, 4).map((url, index) => (
-          <button
+          <Pressable
             key={`${index}-${url}`}
             type="button"
             role="radio"
@@ -63,16 +64,16 @@ export function CoverPicker({
                 <Check size={11} strokeWidth={3} />
               </span>
             ) : null}
-          </button>
+          </Pressable>
         ))}
-        <button
+        <Pressable
           type="button"
           aria-label={t("Upload a cover")}
           onClick={() => input.current?.click()}
           className="grid aspect-[62/86] w-[62px] min-w-0 cursor-pointer place-items-center rounded-[8px] border border-dashed border-line-strong text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <Plus size={20} aria-hidden />
-        </button>
+        </Pressable>
         <input
           ref={input}
           type="file"

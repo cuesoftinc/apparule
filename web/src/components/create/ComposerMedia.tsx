@@ -7,6 +7,7 @@
 // and drag-reorder, the Add Photos tile (it lights while a file is dragged
 // over it) and the count line. Click or Enter opens the file picker; a photo moves
 // with the mouse, or with Alt and the arrow keys.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Upload, X } from "lucide-react";
 import {
@@ -265,7 +266,7 @@ export const ComposerMedia = forwardRef<
                   draggable={false}
                   className="size-full cursor-grab object-cover"
                 />
-                <button
+                <Pressable
                   type="button"
                   aria-label={t(
                     "Photo {number}: press Alt and an arrow key to move it",
@@ -288,7 +289,7 @@ export const ComposerMedia = forwardRef<
                   }}
                   className="absolute inset-0 cursor-grab rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Remove photo {number}", { number: index + 1 })}
                   disabled={disabled}
@@ -298,7 +299,7 @@ export const ComposerMedia = forwardRef<
                   <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
                     <X size={16} strokeWidth={2} aria-hidden />
                   </span>
-                </button>
+                </Pressable>
               </li>
             ))}
             {!full ? (

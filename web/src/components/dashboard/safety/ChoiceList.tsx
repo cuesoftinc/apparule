@@ -2,6 +2,7 @@
 
 // Choice Rows (Figma Web 12): a radio list, a hairline between rows, the
 // whole row the target. Roving focus with the arrow keys; no native input.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useRef } from "react";
 import { Bone } from "../settings/PaneParts";
@@ -39,7 +40,7 @@ export function ChoiceList({
       {choices.map((choice, i) => {
         const selected = value === choice.key;
         return (
-          <button
+          <Pressable
             key={choice.key}
             ref={(node) => {
               refs.current[i] = node;
@@ -80,7 +81,7 @@ export function ChoiceList({
             <span className="text-body font-semibold text-text">
               {choice.label}
             </span>
-          </button>
+          </Pressable>
         );
       })}
     </div>

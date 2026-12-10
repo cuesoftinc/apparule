@@ -158,7 +158,7 @@ export default function AuthCallbackPage() {
           <p role="alert" className="text-body text-text-2">
             {error}
           </p>
-          <Button kind="quiet" onClick={retry} className="w-full">
+          <Button kind="secondary" onClick={retry} className="w-full">
             {retryLabel}
           </Button>
           <Link

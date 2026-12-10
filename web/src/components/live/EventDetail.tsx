@@ -6,6 +6,7 @@
 // bottom edge from 880 while the pane scrolls. Under 744 the phone draws its
 // back arrow on the cover (or a centred header over a state); from 744 the
 // event's own route has the page's title row instead (live-page ItemTitleRow).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -151,7 +152,7 @@ export function EventDetailSkeleton() {
         <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
         <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
         <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
-          <Button kind="tonal" className="h-[52px] w-full" disabled>
+          <Button kind="tonal" className="w-full" disabled>
             {t("Add to Calendar")}
           </Button>
         </div>
@@ -246,14 +247,14 @@ function EventBody({
           <ChevronLeft size={24} aria-hidden />
         </Link>
         {event.is_host ? null : (
-          <button
+          <Pressable
             type="button"
             aria-label={t("More")}
             onClick={() => setReporting(true)}
             className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
           >
             <Ellipsis size={24} aria-hidden />
-          </button>
+          </Pressable>
         )}
       </div>
       {reporting ? (
@@ -378,7 +379,7 @@ function EventBody({
               {t("Guest List")}
             </Link>
           ) : (
-            <button
+            <Pressable
               type="button"
               aria-pressed={event.host_followed}
               onClick={() => onFollow(event, !event.host_followed)}
@@ -390,7 +391,7 @@ function EventBody({
               )}
             >
               {event.host_followed ? t("Following") : t("Follow")}
-            </button>
+            </Pressable>
           )}
         </div>
         <div
@@ -428,7 +429,7 @@ function EventBody({
               {t("Find Other Events")}
             </Link>
           ) : (
-            <button
+            <Pressable
               type="button"
               onClick={() => {
                 downloadEventIcs(event);
@@ -443,7 +444,7 @@ function EventBody({
               )}
             >
               {t("Add to Calendar")}
-            </button>
+            </Pressable>
           )}
         </div>
       </div>

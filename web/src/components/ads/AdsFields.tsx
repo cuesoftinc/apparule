@@ -3,6 +3,7 @@
 // Line fields of the campaign steps (Figma): a small bold label over an
 // underlined value. A field that opens a dialog (currency, dates, time) is a
 // button with a chevron, never a native control.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import type { InputHTMLAttributes, ReactNode } from "react";
@@ -131,7 +132,7 @@ export function DialogField({
       hint={hint}
       className={className}
     >
-      <button
+      <Pressable
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -149,7 +150,7 @@ export function DialogField({
       >
         <span className="tnum truncate">{value}</span>
         <ChevronDown size={18} className="shrink-0 text-text-2" aria-hidden />
-      </button>
+      </Pressable>
     </FieldShell>
   );
 }

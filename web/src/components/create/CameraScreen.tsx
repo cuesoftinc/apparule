@@ -8,6 +8,7 @@
 // dialogs of the provider; this screen is the ready and the starting camera.
 // Story: tap for a photo, hold for a clip. Reel: hold to record, or tap to
 // start and tap again to stop.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -64,7 +65,7 @@ function Tool({
   onClick?: () => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -83,7 +84,7 @@ function Tool({
         aria-hidden
         className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
       />
-    </button>
+    </Pressable>
   );
 }
 
@@ -340,7 +341,7 @@ export function CameraScreen({
               className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-scrim/45 to-transparent"
             />
 
-            <button
+            <Pressable
               type="button"
               aria-label={t("Close")}
               onClick={onClose}
@@ -352,7 +353,7 @@ export function CameraScreen({
                 aria-hidden
                 className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
               />
-            </button>
+            </Pressable>
 
             <div
               data-testid="creator-timer"
@@ -455,7 +456,7 @@ export function CameraScreen({
                 ))}
               </div>
               <div className="flex w-full items-center justify-between px-6">
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Gallery")}
                   disabled={!ready || recording}
@@ -468,8 +469,8 @@ export function CameraScreen({
                     aria-hidden
                     className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
                   />
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   aria-label={
                     photoShutter ? t("Take photo") : t("Hold to record")
@@ -500,8 +501,8 @@ export function CameraScreen({
                           : "size-[46px] rounded-pill bg-transparent",
                     )}
                   />
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   aria-label={t("Flip camera")}
                   disabled={!ready || recording}
@@ -514,7 +515,7 @@ export function CameraScreen({
                     aria-hidden
                     className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
                   />
-                </button>
+                </Pressable>
               </div>
             </div>
             <input
@@ -547,7 +548,7 @@ function ModeChip({
   children: ReactNode;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-pressed={selected}
       disabled={disabled}
@@ -565,6 +566,6 @@ function ModeChip({
           className="absolute bottom-0.5 size-[3px] rounded-pill bg-on-media"
         />
       ) : null}
-    </button>
+    </Pressable>
   );
 }

@@ -12,7 +12,7 @@ describe("Button (§8.2)", () => {
   });
 
   it("quiet-danger is the danger-ladder row rung: quiet chrome + error label", () => {
-    render(<Button kind="quiet-danger">Delete all</Button>);
+    render(<Button kind="danger">Delete all</Button>);
     const button = screen.getByRole("button");
     // quiet chrome (border + elevated bg), error-toned label — Figma 501:2
     expect(button.className).toContain("border-border");

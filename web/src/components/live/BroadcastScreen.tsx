@@ -3,6 +3,7 @@
 // Go Live · Broadcast (LV4, pages.md D-4): the host's room: LIVE badge and
 // viewer count over the camera, the chat, and the control bar (flip, mute,
 // camera, End). Ending asks first, then opens the summary.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Mic, MicOff, Radio, RefreshCw, Video, VideoOff } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -169,15 +170,15 @@ export function BroadcastScreen({ id }: { id: string }) {
               aria-label={t("Broadcast controls")}
               className="absolute inset-x-4 bottom-6 z-20 flex items-center gap-3 md:inset-x-8 md:gap-[27px]"
             >
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Flip camera")}
                 onClick={camera.flip}
                 className={CONTROL}
               >
                 <RefreshCw size={22} aria-hidden />
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 aria-label={
                   camera.muted ? t("Unmute microphone") : t("Mute microphone")
@@ -191,8 +192,8 @@ export function BroadcastScreen({ id }: { id: string }) {
                 ) : (
                   <Mic size={22} aria-hidden />
                 )}
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 aria-label={
                   camera.cameraOff ? t("Turn camera on") : t("Turn camera off")
@@ -206,16 +207,16 @@ export function BroadcastScreen({ id }: { id: string }) {
                 ) : (
                   <Video size={22} aria-hidden />
                 )}
-              </button>
+              </Pressable>
               <RunwayControls runway={runway} />
               <span className="flex-1" />
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setConfirming(true)}
                 className="h-[42px] w-[85px] cursor-pointer rounded-xl border border-on-media-soft bg-immersive text-body font-bold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
               >
                 {t("End")}
-              </button>
+              </Pressable>
             </div>
           </>
         )}

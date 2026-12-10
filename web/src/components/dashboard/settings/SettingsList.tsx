@@ -2,6 +2,7 @@
 
 // The Settings list (Figma Web 09): Account, App and Designers rows with the
 // pane each opens highlighted, the Height Unit switch and Log Out.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
@@ -52,7 +53,7 @@ function HeightUnitSwitch() {
       className="flex shrink-0 items-center gap-1"
     >
       {options.map((option) => (
-        <button
+        <Pressable
           key={option.value}
           type="button"
           role="radio"
@@ -67,7 +68,7 @@ function HeightUnitSwitch() {
           )}
         >
           {option.label}
-        </button>
+        </Pressable>
       ))}
     </div>
   );

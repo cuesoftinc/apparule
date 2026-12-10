@@ -6,6 +6,7 @@
 // lines and the chat actions (ruling C115): remove the message or the picked
 // lines, restrict or suspend the sender or the picked member, and in a group
 // remove them.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, User } from "lucide-react";
 import Image from "next/image";
@@ -361,7 +362,7 @@ export function ReportDetail({
               {a.label}
             </DialogAction>
           ))}
-          <button
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
@@ -372,7 +373,7 @@ export function ReportDetail({
             )}
           >
             {t("Dismiss")}
-          </button>
+          </Pressable>
         </div>
       ) : open ? (
         <div
@@ -400,7 +401,7 @@ export function ReportDetail({
           >
             {t("Suspend Account")}
           </DialogAction>
-          <button
+          <Pressable
             type="button"
             disabled={pending !== null}
             onClick={() => void run("dismiss", "dismiss")}
@@ -411,7 +412,7 @@ export function ReportDetail({
             )}
           >
             {t("Dismiss")}
-          </button>
+          </Pressable>
         </div>
       ) : report.action ? (
         <p

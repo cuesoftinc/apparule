@@ -3,6 +3,7 @@
 // Staff disputes: orders under dispute with the payment held on each, and the
 // three ways support settles one — release the payout to the designer, refund
 // the shopper in full, or refund part and release the rest. Staff only.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { Shield } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -127,7 +128,7 @@ function SettleSheet({
           className="flex flex-col gap-2"
         >
           {OPTIONS.map((option) => (
-            <button
+            <Pressable
               key={option.value}
               type="button"
               role="radio"
@@ -143,7 +144,7 @@ function SettleSheet({
                 {option.title}
               </span>
               <span className="text-caption text-text-2">{option.line}</span>
-            </button>
+            </Pressable>
           ))}
         </div>
         {outcome === "partial_refund" ? (
@@ -178,7 +179,7 @@ function SettleSheet({
             {t("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!valid}

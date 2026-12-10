@@ -4,6 +4,7 @@
 // count, then each review with the designer's reply, Report on the ones the
 // viewer did not write and Reply for the designer. The skeleton has the shape
 // of the loaded list.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { Star } from "lucide-react";
 import type { Review } from "@/models";
@@ -147,7 +148,7 @@ export function ReviewsEntry({
 }) {
   const t = useT();
   return (
-    <button
+    <Pressable
       type="button"
       data-testid="reviews-entry"
       onClick={onOpen}
@@ -163,7 +164,7 @@ export function ReviewsEntry({
       ) : (
         <span className="text-text-2">{t("No Reviews Yet")}</span>
       )}
-    </button>
+    </Pressable>
   );
 }
 

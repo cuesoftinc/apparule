@@ -2,6 +2,7 @@
 
 // Stars — a rating from 1 to 5: the read-only row, and the picker the review
 // form uses (five radio buttons, pointer cursor, visible focus ring).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Star } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
@@ -56,7 +57,7 @@ export function StarPicker({
         className="flex items-center gap-1"
       >
         {[1, 2, 3, 4, 5].map((n) => (
-          <button
+          <Pressable
             key={n}
             type="button"
             role="radio"
@@ -74,7 +75,7 @@ export function StarPicker({
                   : "fill-transparent text-text-2/60"
               }
             />
-          </button>
+          </Pressable>
         ))}
       </div>
       <span className="text-caption text-text-2" aria-live="polite">

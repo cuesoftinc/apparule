@@ -6,6 +6,7 @@
 // bright over the scrim: above it, or below it when that row would cover
 // another message (reactionBarTop). Report hands the message to the Report
 // dialog (SF1).
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { Copy, Flag, MessageSquare, X } from "lucide-react";
@@ -142,7 +143,7 @@ export function MessageActionsDialog({
                 className="fixed flex items-center gap-1 rounded-pill bg-bg-elev px-2 py-1 shadow-lg"
               >
                 {QUICK_REACTIONS.map((emoji) => (
-                  <button
+                  <Pressable
                     key={emoji}
                     type="button"
                     aria-label={t("React {emoji}", { emoji: emoji })}
@@ -157,7 +158,7 @@ export function MessageActionsDialog({
                     )}
                   >
                     <span aria-hidden="true">{emoji}</span>
-                  </button>
+                  </Pressable>
                 ))}
               </div>
               {entry.message.kind === "text" && entry.message.body ? (
@@ -189,7 +190,7 @@ export function MessageActionsDialog({
             </RadixDialog.Title>
             {entry ? (
               <>
-                <button
+                <Pressable
                   type="button"
                   className={clsx(ROW, "text-text")}
                   onClick={() => {
@@ -200,8 +201,8 @@ export function MessageActionsDialog({
                   <MessageSquare size={20} aria-hidden />
 
                   {t("Reply")}
-                </button>
-                <button
+                </Pressable>
+                <Pressable
                   type="button"
                   className={clsx(ROW, "text-text")}
                   onClick={() => {
@@ -212,9 +213,9 @@ export function MessageActionsDialog({
                   <Copy size={20} aria-hidden />
 
                   {t("Copy")}
-                </button>
+                </Pressable>
                 {mine ? (
-                  <button
+                  <Pressable
                     type="button"
                     className={clsx(ROW, "text-error")}
                     onClick={() => {
@@ -225,9 +226,9 @@ export function MessageActionsDialog({
                     <X size={20} aria-hidden />
 
                     {t("Delete for Everyone")}
-                  </button>
+                  </Pressable>
                 ) : (
-                  <button
+                  <Pressable
                     type="button"
                     className={clsx(ROW, "text-error")}
                     onClick={() => {
@@ -238,7 +239,7 @@ export function MessageActionsDialog({
                     <Flag size={20} aria-hidden />
 
                     {t("Report")}
-                  </button>
+                  </Pressable>
                 )}
               </>
             ) : null}

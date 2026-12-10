@@ -154,7 +154,7 @@ export function LocationPane() {
           ) : null}
           <Button
             type="submit"
-            kind="gradient-primary"
+            kind="primary"
             disabled={draft === null || !complete}
             loading={saving}
             className="w-full"

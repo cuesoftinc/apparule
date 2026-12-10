@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
   useEffect,
@@ -437,7 +438,7 @@ export function RecordingControl({ player }: { player: Player }) {
   const label = LABEL[player.phase];
   return (
     <>
-      <button
+      <Pressable
         type="button"
         data-device-control=""
         aria-label={label}
@@ -450,7 +451,7 @@ export function RecordingControl({ player }: { player: Player }) {
         )}
       >
         <Glyph name={GLYPH[label]} size={20} />
-      </button>
+      </Pressable>
       <span id={describedBy} className="sr-only">
         {player.clip.alt}
       </span>

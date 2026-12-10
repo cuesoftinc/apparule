@@ -2,6 +2,7 @@
 
 // The parts a story card shares across an account's stories and a sponsored
 // group: progress segments, the round icon control and the dimmed side card.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
@@ -68,7 +69,7 @@ export function IconControl({
   children: ReactNode;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -77,7 +78,7 @@ export function IconControl({
       className="relative z-20 grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-on-media/10 active:bg-on-media/20 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
     >
       {children}
-    </button>
+    </Pressable>
   );
 }
 
@@ -93,7 +94,7 @@ export function SideCard({
   const t = useT();
   if (!url) return null;
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={side === "left" ? t("Previous account") : t("Next account")}
       onClick={onClick}
@@ -107,7 +108,7 @@ export function SideCard({
     >
       <Image src={url} alt="" fill sizes="320px" className="object-cover" />
       <span aria-hidden className="absolute inset-0 bg-immersive/40" />
-    </button>
+    </Pressable>
   );
 }
 

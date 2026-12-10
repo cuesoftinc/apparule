@@ -7,6 +7,7 @@
 // tag, and a reply bar (others) or "Seen by N" strip (own, opens the viewers
 // sheet). Loading, error and unavailable have their own frames. Phone: the
 // card fills the screen above a 64px bottom bar.
+import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -321,13 +322,13 @@ function ViewerBody({
             />
 
             {/* tap zones: left third back, the rest forward */}
-            <button
+            <Pressable
               type="button"
               aria-label={t("Previous story")}
               onClick={prev}
               className="absolute inset-y-24 start-0 z-10 w-1/3 cursor-pointer"
             />
-            <button
+            <Pressable
               type="button"
               aria-label={t("Next story")}
               onClick={next}
@@ -398,7 +399,7 @@ function ViewerBody({
                 </p>
               ) : null}
               {story.look ? (
-                <button
+                <Pressable
                   type="button"
                   onClick={() => onOpenLook(story.look!.post_id)}
                   className="flex h-11 max-w-full cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft bg-media-pill px-3 text-body font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none"
@@ -411,7 +412,7 @@ function ViewerBody({
                       : ""}
                   </span>
                   <ChevronRight size={16} aria-hidden />
-                </button>
+                </Pressable>
               ) : null}
             </div>
           </div>
@@ -478,7 +479,7 @@ function ViewerBody({
         {/* below the card: reply bar (others) or Seen by (own) */}
         {status === "ready" && story ? (
           isOwn ? (
-            <button
+            <Pressable
               type="button"
               onClick={() => setViewersOpen(true)}
               className={clsx(
@@ -509,7 +510,7 @@ function ViewerBody({
                   {viewers.data?.reaction_count ?? 0} {t("reactions")}
                 </span>
               </span>
-            </button>
+            </Pressable>
           ) : (
             <form
               className={clsx(
@@ -569,14 +570,14 @@ function ViewerBody({
       ) : null}
       {/* close for loading and error frames (no card header) */}
       {status !== "ready" ? (
-        <button
+        <Pressable
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
           className="absolute end-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
         >
           <X size={24} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
 
       {!isOwn && story && username ? (
@@ -640,27 +641,32 @@ function StoryMenu({
       className="absolute end-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (
-        <button
+        <Pressable
           role="menuitem"
           type="button"
           className={item}
           onClick={onViewers}
         >
           {t("Viewers")}
-        </button>
+        </Pressable>
       ) : (
-        <button
+        <Pressable
           role="menuitem"
           type="button"
           className={clsx(item, "text-error")}
           onClick={onReport}
         >
           {t("Report Story")}
-        </button>
+        </Pressable>
       )}
-      <button role="menuitem" type="button" className={item} onClick={onClose}>
+      <Pressable
+        role="menuitem"
+        type="button"
+        className={item}
+        onClick={onClose}
+      >
         {t("Cancel")}
-      </button>
+      </Pressable>
     </div>
   );
 }

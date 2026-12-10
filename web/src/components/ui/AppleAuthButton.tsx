@@ -9,6 +9,7 @@
 // 24px side margins, far over the 10%-of-height minimum. Without TEST_MODE
 // it hands the browser to the API's Apple flow and /auth/callback finishes
 // sign-in on return; under TEST_MODE it resolves the mock account.
+import { Pressable } from "./Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -55,7 +56,7 @@ export function AppleAuthButton({
 
   return (
     <div className={clsx("flex flex-col items-stretch gap-2", className)}>
-      <button
+      <Pressable
         type="button"
         onClick={handleClick}
         disabled={disabled || loading}
@@ -77,7 +78,7 @@ export function AppleAuthButton({
         ) : (
           <span>{t("Continue with Apple")}</span>
         )}
-      </button>
+      </Pressable>
       {notice ? (
         <p role="status" className="text-center text-caption text-text-2">
           {notice}

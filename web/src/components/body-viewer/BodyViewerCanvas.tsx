@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Banner } from "@/components/ui/Banner";
@@ -217,14 +218,14 @@ export default function BodyViewerCanvas({
           <Skeleton kind="media" className="absolute inset-0 h-full" />
         ) : null}
         {!controls && status === "ready" ? (
-          <button
+          <Pressable
             type="button"
             aria-label={t("Reset view")}
             onClick={reset}
             className="absolute end-2 top-2 inline-flex h-7 cursor-pointer items-center rounded-pill bg-bg-elev/80 px-3 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:bg-border/60 active:bg-border focus-visible:outline-2 focus-visible:outline-accent-start motion-reduce:transition-none"
           >
             {t("Reset")}
-          </button>
+          </Pressable>
         ) : null}
       </div>
       <div

@@ -3,6 +3,7 @@
 // Event tickets for the host (R23): the tier editor (name, price, quantity)
 // and the sales summary. Each row is a designed
 // part, with the currency chosen in a dialog, never a native select.
+import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Ticket } from "lucide-react";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -346,13 +347,13 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           {sales.state.status === "error" ? (
             <p role="alert" className="text-body text-text-2">
               {t("Couldn’t load sales.")}{" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={sales.reload}
                 className="cursor-pointer font-semibold text-accent-text hover:underline"
               >
                 {t("Try Again")}
-              </button>
+              </Pressable>
             </p>
           ) : null}
           <h2 className="mt-8 text-body font-semibold text-text">

@@ -4,6 +4,7 @@
 // Viewer Rows newest first (name, "Viewed Nh ago", a heart for a reaction, a
 // Replied tag that opens Messages), then "Delete This Story" (confirm, then
 // the story and its views go at once). Loading, empty and error states.
+import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
@@ -170,7 +171,7 @@ export function StoryViewersSheet({
           )}
 
           {!confirming && status !== "error" ? (
-            <button
+            <Pressable
               type="button"
               onClick={() => setConfirming(true)}
               className="flex h-14 w-full cursor-pointer items-center gap-3 px-6 text-body text-error transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
@@ -178,7 +179,7 @@ export function StoryViewersSheet({
               <X size={18} aria-hidden />
 
               {t("Delete This Story")}
-            </button>
+            </Pressable>
           ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>

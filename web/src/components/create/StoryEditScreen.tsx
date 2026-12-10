@@ -4,6 +4,7 @@
 // Loading and Error frames): the picture in a 9:16 card on the immersive
 // ground (full screen on a phone) with close, the text, look and effects tools,
 // the text overlay, the tagged look, the audience chip and the Post button.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -39,7 +40,7 @@ function Tool({
   onClick?: () => void;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       aria-pressed={pressed}
@@ -58,7 +59,7 @@ function Tool({
         aria-hidden
         className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
       />
-    </button>
+    </Pressable>
   );
 }
 
@@ -140,14 +141,14 @@ export function StoryEditScreen({
     const video = media.kind === "video";
     return (
       <Frame onClose={onClose}>
-        <button
+        <Pressable
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
           className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
         >
           <X size={22} strokeWidth={1.8} aria-hidden />
-        </button>
+        </Pressable>
         <div className="w-[calc(100vw-32px)] overflow-hidden rounded-[20px] bg-bg-elev md:w-[398px]">
           <CreatorState
             kind="error"
@@ -220,7 +221,7 @@ export function StoryEditScreen({
           className="absolute inset-x-0 bottom-0 h-[320px] bg-gradient-to-t from-immersive-card via-immersive-card/90 to-transparent"
         />
 
-        <button
+        <Pressable
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
@@ -232,7 +233,7 @@ export function StoryEditScreen({
           )}
         >
           <X size={22} strokeWidth={1.8} aria-hidden />
-        </button>
+        </Pressable>
 
         {shown ? (
           <>
@@ -290,7 +291,7 @@ export function StoryEditScreen({
                 </p>
               ) : null}
               {look ? (
-                <button
+                <Pressable
                   type="button"
                   onClick={onTagLook ?? undefined}
                   aria-label={t("Tagged look: {title}", { title: look.title })}
@@ -304,11 +305,11 @@ export function StoryEditScreen({
                       : ""}
                   </span>
                   <ChevronRight size={16} aria-hidden />
-                </button>
+                </Pressable>
               ) : null}
               <div className="flex w-full items-center justify-between">
                 {canEveryone ? (
-                  <button
+                  <Pressable
                     type="button"
                     aria-label={t("Audience: {audience}. Press to change.", {
                       audience:
@@ -325,7 +326,7 @@ export function StoryEditScreen({
                     className="inline-flex h-8 cursor-pointer items-center rounded-pill bg-accent px-3 text-micro font-semibold text-on-accent transition-[color,background-color,border-color,transform] duration-120 ease-standard hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100 motion-reduce:transition-none"
                   >
                     {audience === "followers" ? t("Followers") : t("Everyone")}
-                  </button>
+                  </Pressable>
                 ) : (
                   <span
                     data-testid="story-audience"
@@ -334,7 +335,7 @@ export function StoryEditScreen({
                     {t("Followers")}
                   </span>
                 )}
-                <button
+                <Pressable
                   type="button"
                   aria-label={t("Post story")}
                   data-testid="story-post"
@@ -342,7 +343,7 @@ export function StoryEditScreen({
                   className="grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media text-immersive transition-transform duration-120 ease-standard hover:bg-on-media-soft active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
                 >
                   <ChevronRight size={22} strokeWidth={2} aria-hidden />
-                </button>
+                </Pressable>
               </div>
             </div>
           </>

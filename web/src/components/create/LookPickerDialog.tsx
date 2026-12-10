@@ -3,6 +3,7 @@
 // Tag a Look: the dialog behind the shirt tool of a story and the Tagged Look
 // field of a Reel. One radio row per priced look of the account, a row to
 // clear the tag, a skeleton while the looks load and a retry when they fail.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, Shirt } from "lucide-react";
 import Image from "next/image";
@@ -27,7 +28,7 @@ function Row({
   detail: string;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       role="radio"
       aria-checked={selected}
@@ -68,7 +69,7 @@ function Row({
       >
         {selected ? <Check size={14} strokeWidth={3} /> : null}
       </span>
-    </button>
+    </Pressable>
   );
 }
 

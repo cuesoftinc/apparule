@@ -4,6 +4,7 @@
 // the vault "Retake" options (pages.md B4 header; phone hand-off QR was cut
 // from scope; the webcam flow was removed per M-12 — web capture is
 // upload-only, mode renamed webcam-upload → photo-upload).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { Camera, ChevronRight, PencilRuler } from "lucide-react";
 import { N_ } from "@/i18n/marker";
@@ -47,7 +48,7 @@ export function CaptureOptionCard({
   const cardTitle = title ?? copy.title;
   const Icon = mode === "photo-upload" ? Camera : PencilRuler;
   return (
-    <button
+    <Pressable
       type="button"
       data-mode={mode}
       onClick={onClick}
@@ -67,6 +68,6 @@ export function CaptureOptionCard({
         <span className="text-caption text-text-2">{copy.body}</span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-text-2" aria-hidden />
-    </button>
+    </Pressable>
   );
 }

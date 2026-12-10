@@ -86,8 +86,8 @@ export function OrderDisputePane({ orderId }: { orderId: string }) {
       testId="order-dispute"
       footer={
         <Button
-          kind="gradient-primary"
-          className="h-[52px] w-full px-5"
+          kind="primary"
+          className="w-full"
           disabled={!reason}
           loading={busy}
           onClick={() => void submit()}

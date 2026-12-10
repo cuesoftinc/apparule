@@ -3,6 +3,7 @@
 // Invite designers (R23): the host searches by username, adds a message and
 // sends the invite; the list under it shows each invite and its state, with
 // Withdraw on a pending one.
+import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Search } from "lucide-react";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -174,7 +175,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                   const already = invitedNames.has(d.username);
                   const on = picked?.username === d.username;
                   return (
-                    <button
+                    <Pressable
                       key={d.username}
                       type="button"
                       role="radio"
@@ -198,7 +199,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                           {already ? ` · ${t("Invited")}` : ""}
                         </span>
                       </span>
-                    </button>
+                    </Pressable>
                   );
                 })}
               </div>

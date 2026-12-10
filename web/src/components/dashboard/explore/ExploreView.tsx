@@ -6,6 +6,7 @@
 // shows likes and comments), the Filters card (D93), sectioned search
 // results (Designers above Looks), loading and offline states, and the post
 // dialog. Render-only over useExplore and useLiveBoard.
+import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -130,10 +131,10 @@ function SectionHead({
           <ChevronRight size={16} aria-hidden />
         </Link>
       ) : seeAll?.onClick ? (
-        <button type="button" onClick={seeAll.onClick} className={link}>
+        <Pressable type="button" onClick={seeAll.onClick} className={link}>
           {seeAll.label ?? t("See All")}
           <ChevronRight size={16} aria-hidden />
-        </button>
+        </Pressable>
       ) : null}
     </div>
   );

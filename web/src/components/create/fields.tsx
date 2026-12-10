@@ -4,6 +4,7 @@
 // bold label over a value on a hairline, with an optional prefix or unit and
 // a helper line. A field that opens a dialog is a button with a chevron, never
 // a native control.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import {
@@ -180,7 +181,7 @@ export function DialogField({
   const id = useId();
   return (
     <Field label={label} htmlFor={id} helper={helper} className={className}>
-      <button
+      <Pressable
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -196,7 +197,7 @@ export function DialogField({
           {value ?? placeholder}
         </span>
         <ChevronDown size={18} className="shrink-0 text-text-2" aria-hidden />
-      </button>
+      </Pressable>
     </Field>
   );
 }

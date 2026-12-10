@@ -4,6 +4,7 @@
 // search field once it holds text. Search fields are text inputs with
 // enterKeyHint="search", never type="search", whose clear glyph is the
 // browser's own (scripts/check-boundaries.mjs fails the build on one).
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { N_ } from "@/i18n/marker";
@@ -20,7 +21,7 @@ export function SearchClearButton({
   className?: string;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-label={label}
       onClick={onClear}
@@ -30,6 +31,6 @@ export function SearchClearButton({
       )}
     >
       <X size={size} aria-hidden />
-    </button>
+    </Pressable>
   );
 }

@@ -201,7 +201,7 @@ export function ReelDetailsDialog({
               {t("Your Reel is checked against our rules before it goes live.")}
             </p>
             <Button
-              className="h-[50px] w-full"
+              className="w-full"
               disabled={tooShort}
               onClick={onPost}
               data-testid="reel-post"

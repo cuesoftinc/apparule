@@ -112,18 +112,18 @@ function BookingRow({
           <Button size="sm" loading={busy} onClick={onAccept}>
             {t("Accept")}
           </Button>
-          <Button size="sm" kind="quiet" disabled={busy} onClick={onDecline}>
+          <Button
+            size="sm"
+            kind="secondary"
+            disabled={busy}
+            onClick={onDecline}
+          >
             {t("Decline")}
           </Button>
         </div>
       ) : cancellable ? (
         <div className="flex gap-2 md:ps-14">
-          <Button
-            size="sm"
-            kind="quiet-danger"
-            loading={busy}
-            onClick={onCancel}
-          >
+          <Button size="sm" kind="danger" loading={busy} onClick={onCancel}>
             {t("Cancel Booking")}
           </Button>
         </div>

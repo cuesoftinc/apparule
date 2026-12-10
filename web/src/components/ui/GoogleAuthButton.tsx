@@ -8,6 +8,7 @@
 // sign-in resolves against the mock server and routes straight to
 // /dashboard; without it, the button hands the browser to the API's Google
 // flow and /auth/callback finishes sign-in on return.
+import { Pressable } from "./Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -54,7 +55,7 @@ export function GoogleAuthButton({
 
   return (
     <div className={clsx("flex flex-col items-stretch gap-2", className)}>
-      <button
+      <Pressable
         type="button"
         onClick={handleClick}
         disabled={disabled || loading}
@@ -77,7 +78,7 @@ export function GoogleAuthButton({
         ) : (
           <span>{t("Continue with Google")}</span>
         )}
-      </button>
+      </Pressable>
       {notice ? (
         <p role="status" className="text-center text-caption text-text-2">
           {notice}

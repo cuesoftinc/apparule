@@ -71,7 +71,7 @@ function Unavailable({
       <p className="text-body-lg font-semibold text-text">{title}</p>
       <p className="text-body text-text-2">{body}</p>
       {action ? (
-        <Button kind="gradient-primary" onClick={action.onClick}>
+        <Button kind="primary" onClick={action.onClick}>
           {action.label}
         </Button>
       ) : null}
@@ -342,7 +342,7 @@ export function PayoutAccountPane() {
             <Button
               key="try-again"
               type="button"
-              kind="gradient-primary"
+              kind="primary"
               onClick={payout.reset}
               className="w-full"
             >
@@ -352,7 +352,7 @@ export function PayoutAccountPane() {
             <Button
               key="confirm"
               type="submit"
-              kind="gradient-primary"
+              kind="primary"
               loading={payout.attaching}
               className="w-full"
             >
@@ -362,7 +362,7 @@ export function PayoutAccountPane() {
             <Button
               key="continue"
               type="submit"
-              kind={ready ? "gradient-primary" : "quiet"}
+              kind={ready ? "primary" : "secondary"}
               disabled={!ready}
               loading={resolution.phase === "resolving"}
               className={clsx(

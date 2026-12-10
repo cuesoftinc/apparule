@@ -5,6 +5,7 @@
 // Composer, with loading, empty and error states. A side panel on wide
 // windows, the body of a bottom sheet on a phone. Always on the dark scheme
 // like the stage it sits beside.
+import { Pressable } from "@/components/ui/Pressable";
 import {
   useEffect,
   useId,
@@ -113,7 +114,7 @@ function Row({
         </div>
         <Body text={comment.body} author={isAuthor} />
         <div className="mt-2 flex items-center gap-4">
-          <button
+          <Pressable
             type="button"
             aria-label={t("Reply to {username}", {
               username: comment.author.username,
@@ -122,9 +123,9 @@ function Row({
             className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
           >
             {t("Reply")}
-          </button>
+          </Pressable>
           {onReport && !posting ? (
-            <button
+            <Pressable
               type="button"
               aria-label={t("Report {username}'s comment", {
                 username: comment.author.username,
@@ -133,11 +134,11 @@ function Row({
               className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
             >
               {t("Report")}
-            </button>
+            </Pressable>
           ) : null}
         </div>
       </div>
-      <button
+      <Pressable
         type="button"
         aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
@@ -149,7 +150,7 @@ function Row({
           className={clsx(comment.liked && "fill-like text-like")}
         />
         <span className="text-caption tabular-nums">{comment.like_count}</span>
-      </button>
+      </Pressable>
     </li>
   );
 }
@@ -259,7 +260,7 @@ export function ReelCommentsPanel({
         >
           {t("Comments")}
         </h2>
-        <button
+        <Pressable
           type="button"
           aria-label={t("Close comments")}
           onClick={onClose}
@@ -269,7 +270,7 @@ export function ReelCommentsPanel({
           )}
         >
           <X size={20} />
-        </button>
+        </Pressable>
       </header>
 
       <div
@@ -340,7 +341,7 @@ export function ReelCommentsPanel({
         ) : null}
         {comments.hasMore ? (
           <div className="flex justify-center py-3">
-            <Button kind="quiet" size="sm" onClick={comments.loadMore}>
+            <Button kind="secondary" size="sm" onClick={comments.loadMore}>
               {t("Show More Comments")}
             </Button>
           </div>
@@ -369,7 +370,7 @@ export function ReelCommentsPanel({
           className="flex shrink-0 items-center justify-between px-4 py-1"
         >
           {QUICK_REACTIONS.map((emoji) => (
-            <button
+            <Pressable
               key={emoji}
               type="button"
               aria-label={t("React {emoji}", { emoji: emoji })}
@@ -377,7 +378,7 @@ export function ReelCommentsPanel({
               className="grid size-11 place-items-center rounded-pill text-[22px] transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed motion-reduce:transition-none motion-reduce:active:scale-100"
             >
               {emoji}
-            </button>
+            </Pressable>
           ))}
         </div>
       ) : null}
@@ -388,14 +389,14 @@ export function ReelCommentsPanel({
             {t("Replying to @")}
             {replyTo.author.username}
           </span>
-          <button
+          <Pressable
             type="button"
             aria-label={t("Cancel reply")}
             onClick={() => setReplyTo(null)}
             className="grid size-8 place-items-center rounded-pill hover:bg-hover active:bg-pressed"
           >
             <X size={16} />
-          </button>
+          </Pressable>
         </div>
       ) : null}
       {comments.sendFailed ? (
@@ -418,14 +419,14 @@ export function ReelCommentsPanel({
           aria-label={t("Add a comment")}
           className="h-11 min-w-0 flex-1 rounded-pill border border-line-strong bg-transparent px-4 text-body text-text placeholder:text-text-2"
         />
-        <button
+        <Pressable
           type="submit"
           aria-label={t("Post comment")}
           disabled={!draft.trim()}
           className="grid size-11 place-items-center rounded-pill text-accent-text transition-[transform,background-color] duration-120 ease-standard enabled:hover:bg-hover enabled:active:scale-90 enabled:active:bg-pressed disabled:text-text-2 disabled:opacity-60 motion-reduce:transition-none motion-reduce:enabled:active:scale-100"
         >
           <Send size={20} />
-        </button>
+        </Pressable>
       </form>
     </section>
   );

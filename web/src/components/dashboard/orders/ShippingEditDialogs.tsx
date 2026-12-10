@@ -184,7 +184,7 @@ export function ParcelDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}
@@ -390,7 +390,7 @@ export function CustomsDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}

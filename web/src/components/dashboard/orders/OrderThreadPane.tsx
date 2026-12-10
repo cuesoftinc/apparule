@@ -10,6 +10,7 @@
 // over a message. The header is the pane's own: the arrow back to the order
 // (a drill-in, at every width, its glyph on the content edge), then the
 // counterparty, with no phone divider.
+import { Pressable } from "@/components/ui/Pressable";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -160,14 +161,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         data-pane-header=""
         className="flex h-[67px] shrink-0 items-end gap-2 border-b border-border px-3 pb-2 md:h-auto md:min-h-10 md:items-center md:gap-3 md:border-b-0 md:px-4 md:pb-0"
       >
-        <button
+        <Pressable
           type="button"
           onClick={toOrder}
           aria-label={t("Back to order")}
           className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-ms-4 md:-me-1"
         >
           <ChevronLeft size={24} aria-hidden />
-        </button>
+        </Pressable>
         {order ? (
           <Avatar
             size={32}
@@ -191,13 +192,13 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
         </div>
         <Popover
           trigger={
-            <button
+            <Pressable
               type="button"
               aria-label={t("Order options")}
               className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:-me-2"
             >
               <MoreHorizontal size={24} aria-hidden />
-            </button>
+            </Pressable>
           }
         >
           <MenuItem label={t("View Order")} onSelect={toOrder} />

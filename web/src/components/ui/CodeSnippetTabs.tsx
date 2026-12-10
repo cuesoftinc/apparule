@@ -8,6 +8,7 @@
 // two-line block — the rendered `$ ` prompts are decorative (select-none)
 // and stay out of the payload. Tablist semantics: roving tabindex +
 // Arrow/Home/End focus.
+import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, Copy } from "lucide-react";
@@ -78,7 +79,7 @@ export function CodeSnippetTabs({
           {tabs.map((tab, i) => {
             const isActive = i === active;
             return (
-              <button
+              <Pressable
                 key={tab.label}
                 ref={(el) => {
                   tabRefs.current[i] = el;
@@ -103,12 +104,12 @@ export function CodeSnippetTabs({
                     isActive ? "bg-link" : "bg-transparent",
                   )}
                 />
-              </button>
+              </Pressable>
             );
           })}
         </div>
         {/* Figma master (Stage 5): labeled Copy pill; ✓ Copied turns success */}
-        <button
+        <Pressable
           type="button"
           aria-label={copied ? t("Copied") : t("Copy commands")}
           onClick={copy}
@@ -130,7 +131,7 @@ export function CodeSnippetTabs({
             <Copy size={14} />
           )}
           {copied ? t("Copied") : t("Copy")}
-        </button>
+        </Pressable>
       </div>
       <div className="flex flex-col gap-1 overflow-x-auto px-5 pb-3.5 pt-3 font-mono text-body text-bg">
         {tabs[active].code.split("\n").map((line) => (

@@ -4,6 +4,7 @@
 // made into a 3D garment, and a ready one is previewed on the Try On stage and
 // attached to a post so shoppers can try it on. Draw, then Submit; the list
 // of the designer's sketches reads its status until each is ready.
+import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import Link from "next/link";
@@ -112,7 +113,7 @@ function SketchRow({
       </div>
       {sketch.status === "ready" && sketch.glb_url ? (
         <Button
-          kind={selected ? "tonal" : "quiet"}
+          kind={selected ? "tonal" : "secondary"}
           size="sm"
           aria-pressed={selected}
           onClick={onPreview}
@@ -338,7 +339,7 @@ export function SketchStudioView() {
                 className="flex items-center gap-2"
               >
                 {SKETCH_COLOURS.map((c) => (
-                  <button
+                  <Pressable
                     key={c}
                     type="button"
                     role="radio"
@@ -373,7 +374,7 @@ export function SketchStudioView() {
               </div>
               <div className="ms-auto flex items-center gap-2">
                 <Button
-                  kind="quiet"
+                  kind="secondary"
                   size="sm"
                   disabled={strokes.length === 0 || upload !== null}
                   onClick={() => setStrokes(undoStroke)}
@@ -383,7 +384,7 @@ export function SketchStudioView() {
                   {tNow("Undo")}
                 </Button>
                 <Button
-                  kind="quiet"
+                  kind="secondary"
                   size="sm"
                   disabled={!hasArt}
                   onClick={() => {
@@ -433,7 +434,7 @@ export function SketchStudioView() {
                 e.target.value = "";
               }}
             />
-            <Button kind="quiet" onClick={() => fileInput.current?.click()}>
+            <Button kind="secondary" onClick={() => fileInput.current?.click()}>
               {tNow("Upload Sketch")}
             </Button>
             <Button

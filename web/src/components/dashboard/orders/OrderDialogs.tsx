@@ -109,7 +109,7 @@ export function QuoteDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             disabled={!valid}
@@ -256,7 +256,7 @@ export function ShipDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind="gradient-primary"
+            kind="primary"
             type="submit"
             className="flex-1"
             loading={busy}
@@ -306,7 +306,7 @@ export function ConfirmDialog({
             {tNow("Cancel")}
           </Button>
           <Button
-            kind={destructive ? "destructive" : "gradient-primary"}
+            kind={destructive ? "destructive" : "primary"}
             className="flex-1"
             loading={busy}
             onClick={() => {

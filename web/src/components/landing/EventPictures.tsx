@@ -1,5 +1,6 @@
 "use client";
 
+import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
@@ -103,7 +104,7 @@ function Viewer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <button
+      <Pressable
         ref={closeButton}
         type="button"
         aria-label="Close"
@@ -111,7 +112,7 @@ function Viewer({
         className={clsx(ROUND, CONTROL, "absolute end-4 top-4")}
       >
         <Glyph d={CLOSE} />
-      </button>
+      </Pressable>
       <img
         src={eventPictureFull(event.art, picture.kind)}
         width={1600}
@@ -125,28 +126,28 @@ function Viewer({
         {event.name} · {picture.label}
       </p>
       <div className="mt-3 flex items-center gap-4">
-        <button
+        <Pressable
           type="button"
           aria-label="Previous picture"
           onClick={() => step(-1)}
           className={clsx(ROUND, CONTROL)}
         >
           <Glyph d={ARROW} />
-        </button>
+        </Pressable>
         <span
           data-picture-count=""
           className={clsx(ty("label", INK.onMedia), "tabular-nums")}
         >
           {index + 1} / {total}
         </span>
-        <button
+        <Pressable
           type="button"
           aria-label="Next picture"
           onClick={() => step(1)}
           className={clsx(ROUND, CONTROL, "[&>svg]:rotate-180")}
         >
           <Glyph d={ARROW} />
-        </button>
+        </Pressable>
       </div>
     </div>,
     // inside the landing's own root, where its colour and type tokens are defined
@@ -173,7 +174,7 @@ export function EventPictures({
       >
         {EVENT_PICTURES.map((picture, i) => (
           <li key={picture.kind} className="m-0">
-            <button
+            <Pressable
               type="button"
               aria-label={`Open ${picture.label}, ${event.name}`}
               aria-haspopup="dialog"
@@ -193,7 +194,7 @@ export function EventPictures({
                 draggable={false}
                 className="block size-full object-cover"
               />
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>

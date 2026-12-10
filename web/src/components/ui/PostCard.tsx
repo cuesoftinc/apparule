@@ -8,6 +8,7 @@
 // repost control; Following-tab reposts add a "Reposted by" line. MI-1:
 // double-tap / double-click media → 96px heart burst + like.
 // Entity-navigation rule: surfaces pass authorHref so names are real links.
+import { Pressable } from "./Pressable";
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
@@ -184,14 +185,14 @@ export function PostCard({
             </span>
           </div>
         )}
-        <button
+        <Pressable
           type="button"
           aria-label={t("More options")}
           onClick={onOverflow}
           className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
         >
           <MenuGlyph />
-        </button>
+        </Pressable>
       </header>
 
       {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
@@ -238,7 +239,7 @@ export function PostCard({
               {slide + 1}/{media.length}
             </span>
             {slide > 0 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Previous image")}
                 onClick={(e) => {
@@ -248,10 +249,10 @@ export function PostCard({
                 className="absolute start-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronLeft size={16} />
-              </button>
+              </Pressable>
             ) : null}
             {slide < media.length - 1 ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Next image")}
                 onClick={(e) => {
@@ -261,7 +262,7 @@ export function PostCard({
                 className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
               >
                 <ChevronRight size={16} />
-              </button>
+              </Pressable>
             ) : null}
           </>
         ) : null}
@@ -334,7 +335,7 @@ export function PostCard({
           </Link>
         ) : null}
         {onRequest ? (
-          <button
+          <Pressable
             type="button"
             onClick={onRequest}
             className={clsx(
@@ -343,7 +344,7 @@ export function PostCard({
             )}
           >
             {t("Request This Outfit")}
-          </button>
+          </Pressable>
         ) : null}
       </div>
 
@@ -359,13 +360,13 @@ export function PostCard({
           {!captionOpen && post.caption.length > 80 ? (
             <>
               {" "}
-              <button
+              <Pressable
                 type="button"
                 onClick={() => setCaptionOpen(true)}
                 className="cursor-pointer text-text-2"
               >
                 {t("more")}
-              </button>
+              </Pressable>
             </>
           ) : null}
         </p>
@@ -373,13 +374,13 @@ export function PostCard({
       <ModelChips models={post.model_tags} className="px-4 pt-1" />
       {post.comment_count > 0 ? (
         <div className="flex min-h-11 items-center px-4">
-          <button
+          <Pressable
             type="button"
             onClick={onComment}
             className="cursor-pointer text-micro text-text-2"
           >
             {t("View all")} {post.comment_count} {t("comments")}
-          </button>
+          </Pressable>
         </div>
       ) : null}
       <div className="px-4 pb-4">

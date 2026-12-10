@@ -5,6 +5,7 @@
 // dialog supplies focus trap/ARIA; visuals are token-built. On <md screens
 // the panel docks to the bottom; ≥md it centers (desktop modal) in the
 // dimmed room beside the nav rail (--rail-half, globals.css).
+import { Pressable } from "./Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
@@ -137,14 +138,14 @@ export function Sheet({
             )}
           >
             {onBack ? (
-              <button
+              <Pressable
                 type="button"
                 aria-label={t("Back")}
                 onClick={onBack}
                 className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
               >
                 <ChevronLeft size={24} />
-              </button>
+              </Pressable>
             ) : card ? null : (
               <span className="size-9 shrink-0" aria-hidden />
             )}

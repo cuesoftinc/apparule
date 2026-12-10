@@ -2,6 +2,7 @@
 
 // ReelNavigation — Figma `Reel Navigation` 1080:20977: Previous and Next
 // buttons on the right edge (wheel and arrow keys move too).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useT } from "@/i18n/I18nProvider";
@@ -30,7 +31,7 @@ export function ReelNavigation({
       aria-label={t("Reel navigation")}
       className={clsx("flex flex-col gap-3", className)}
     >
-      <button
+      <Pressable
         type="button"
         aria-label={t("Previous Reel")}
         disabled={!canPrev}
@@ -38,8 +39,8 @@ export function ReelNavigation({
         className={BUTTON}
       >
         <ChevronUp size={22} />
-      </button>
-      <button
+      </Pressable>
+      <Pressable
         type="button"
         aria-label={t("Next Reel")}
         disabled={!canNext}
@@ -47,7 +48,7 @@ export function ReelNavigation({
         className={BUTTON}
       >
         <ChevronDown size={22} />
-      </button>
+      </Pressable>
     </nav>
   );
 }

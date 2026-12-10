@@ -4,6 +4,7 @@
 // profile header, Looks · Reels · Reposts · Tagged. Each is a 48px target with
 // hover, pressed and focus states; the selected one carries a 2px accent
 // underline, 40px wide and centred. Roving tabindex with the arrow keys.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import {
   Play,
@@ -78,7 +79,7 @@ export function ProfileTabs({
         const active = tab.key === selected;
         const Icon = tab.icon;
         return (
-          <button
+          <Pressable
             key={tab.key}
             ref={(node) => {
               refs.current[tab.key] = node;
@@ -108,7 +109,7 @@ export function ProfileTabs({
                 className="absolute bottom-0 start-1/2 h-0.5 w-10 -translate-x-1/2 bg-accent"
               />
             ) : null}
-          </button>
+          </Pressable>
         );
       })}
     </div>
