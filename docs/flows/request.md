@@ -110,8 +110,8 @@ Edge cases:
 
 ## 6. Acceptance checklist
 
-- [ ] Stepper survives: post deletion mid-flow, vault edits mid-flow, app kill (draft restored)
-- [ ] Exactly-one request under retry; exactly-one charge under double-tap
-- [ ] Webhook signature verification + reconciliation sweep proven by test
-- [ ] Snapshot invisible to designer pre-request, purged post-terminal
-- [ ] Auto-confirm + reminders fire on schedule; disputes freeze payout
+- [ ] Stepper survives: post deletion mid-flow, vault edits mid-flow, app kill (draft restored): [#389](https://github.com/cuesoftinc/apparule/issues/389)
+- [ ] Exactly-one request under retry; exactly-one charge under double-tap. Request: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (`duplicate_request`); charge: [`TestPaymentVerificationSweepAndConcurrentSettlement`](../../api/common/internal/service/payment_verification_integration_test.go) and [`TestLateDuplicateWebhookIsAcknowledgedWithoutAnotherOutcome`](../../api/common/internal/service/payment_verification_integration_test.go)
+- [ ] Webhook signature verification + reconciliation sweep proven by test: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (a bad signature is refused) and [`TestPaymentVerificationSweepAndConcurrentSettlement`](../../api/common/internal/service/payment_verification_integration_test.go)
+- [ ] Snapshot invisible to designer pre-request, purged post-terminal: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (a stranger reads `not_found`); the purge after a terminal state: no test yet, tracked in [#453](https://github.com/cuesoftinc/apparule/issues/453)
+- [ ] Auto-confirm + reminders fire on schedule; disputes freeze payout. Auto-release: [`TestAShippedOrderReleasesItselfAfterTheWindow`](../../api/common/internal/service/orders_release_integration_test.go); dispute freeze: [`TestADisputeFreezesTheHeldPaymentAndStopsTheAutoRelease`](../../api/common/internal/service/orders_release_integration_test.go); due-date reminders: [#317](https://github.com/cuesoftinc/apparule/issues/317)

@@ -10,18 +10,18 @@ One product, one repository, eight services and two clients (`api/common` is the
 person makes goes through `api/common`, the only service that talks to
 Postgres.
 
-| Part | Language | What it owns | Read first |
-| --- | --- | --- | --- |
-| `api/common` | Go | The product API, all data, sign-in, authorization, upload tickets, the outbox and the scheduled sweeps | [system-design.md](system-design.md) §4, [engineering.md](engineering.md) |
-| `api/uploads` | Node (NestJS) | The upload gateway: takes a ticketed upload, strips metadata, asks the gate, stores the file | [flows/upload-gate.md](flows/upload-gate.md) |
-| `api/moderation` | Python | The classifier behind the upload gate (fashion only, safety) | [flows/upload-gate.md](flows/upload-gate.md) |
-| `api/segmentation` | Python | Capture quality checks and body measurements from two photos | [capture-qc.md](capture-qc.md), [flows/vault.md](flows/vault.md) |
-| `api/commerce` | Python | Every payment decision, payouts, notification delivery | [order-lifecycle.md](order-lifecycle.md), [flows/request.md](flows/request.md) |
-| `api/media` | Python | Video transcoding into streamable ladders; no public ingress, work arrives over Kafka | [social-contract.md](social-contract.md) |
-| `api/realtime` | Node | A thin WebSocket gateway that forwards pointer-only pings to a connected account | [social-contract.md](social-contract.md) |
-| `api/tryon` | Python | Garments drafted from measurements, fitted on a 3D body, and Try On renders | [flows/designer.md](flows/designer.md) §6 |
-| `web` | TypeScript (Next.js) | Marketing site and dashboard | [web-implementation.md](web-implementation.md) |
-| `mobile/flutter` | Dart (Flutter) | The primary app | [mobile-implementation.md](mobile-implementation.md) |
+| Part               | Language             | What it owns                                                                                           | Read first                                                                     |
+| ------------------ | -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `api/common`       | Go                   | The product API, all data, sign-in, authorization, upload tickets, the outbox and the scheduled sweeps | [system-design.md](system-design.md) §4, [engineering.md](engineering.md)      |
+| `api/uploads`      | Node (NestJS)        | The upload gateway: takes a ticketed upload, strips metadata, asks the gate, stores the file           | [flows/upload-gate.md](flows/upload-gate.md)                                   |
+| `api/moderation`   | Python               | The classifier behind the upload gate (fashion only, safety)                                           | [flows/upload-gate.md](flows/upload-gate.md)                                   |
+| `api/segmentation` | Python               | Capture quality checks and body measurements from two photos                                           | [capture-qc.md](capture-qc.md), [flows/vault.md](flows/vault.md)               |
+| `api/commerce`     | Python               | Every payment decision, payouts, notification delivery                                                 | [order-lifecycle.md](order-lifecycle.md), [flows/request.md](flows/request.md) |
+| `api/media`        | Python               | Video transcoding into streamable ladders; no public ingress, work arrives over Kafka                  | [social-contract.md](social-contract.md)                                       |
+| `api/realtime`     | Node                 | A thin WebSocket gateway that forwards pointer-only pings to a connected account                       | [social-contract.md](social-contract.md)                                       |
+| `api/tryon`        | Python               | Garments drafted from measurements, fitted on a 3D body, and Try On renders                            | [flows/designer.md](flows/designer.md) §6                                      |
+| `web`              | TypeScript (Next.js) | Marketing site and dashboard                                                                           | [web-implementation.md](web-implementation.md)                                 |
+| `mobile/flutter`   | Dart (Flutter)       | The primary app                                                                                        | [mobile-implementation.md](mobile-implementation.md)                           |
 
 How they fit:
 
@@ -69,20 +69,20 @@ mock route and the Flutter fake together.
 Run the commands for the area you changed before you open a pull request. Each
 is a `make` target that runs from the repository root.
 
-| Area | Command | Notes |
-| --- | --- | --- |
-| `api/common` | `make verify-common` | Includes the row-level security suite on an embedded Postgres; `make test-common-short` runs only the unit tests |
-| API contract | `make check-api-contract` | Fails when a route in `router.go` and an operation in `docs/api/openapi.yaml` disagree; `make test-check-api-contract` is its self-test |
-| `api/uploads` | `make verify-uploads` | Jest, lint and typecheck |
-| `api/realtime` | `make verify-realtime` | Jest, lint and typecheck |
-| `api/segmentation` | `make verify-segmentation` | pytest and ruff |
-| `api/commerce` | `make verify-commerce` | pytest and ruff |
-| `api/moderation` | `make verify-moderation` | pytest and ruff |
-| `api/media` | `make verify-media` | Needs ffmpeg |
-| `web` | `make verify-web` | Vitest; lint is `npm run lint` and types are `npm run typecheck` in `web` |
-| `web` end to end | `npm run test:e2e` in `web` | Playwright; run it once your change is whole |
-| `mobile/flutter` | `flutter test` in `mobile/flutter` | Use the Flutter version pinned in `mobile/flutter/.fvmrc` |
-| Everything | `make verify` | Slow; CI runs it for you on a pull request |
+| Area               | Command                            | Notes                                                                                                                                   |
+| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/common`       | `make verify-common`               | Includes the row-level security suite on an embedded Postgres; `make test-common-short` runs only the unit tests                        |
+| API contract       | `make check-api-contract`          | Fails when a route in `router.go` and an operation in `docs/api/openapi.yaml` disagree; `make test-check-api-contract` is its self-test |
+| `api/uploads`      | `make verify-uploads`              | Jest, lint and typecheck                                                                                                                |
+| `api/realtime`     | `make verify-realtime`             | Jest, lint and typecheck                                                                                                                |
+| `api/segmentation` | `make verify-segmentation`         | pytest and ruff                                                                                                                         |
+| `api/commerce`     | `make verify-commerce`             | pytest and ruff                                                                                                                         |
+| `api/moderation`   | `make verify-moderation`           | pytest and ruff                                                                                                                         |
+| `api/media`        | `make verify-media`                | Needs ffmpeg                                                                                                                            |
+| `web`              | `make verify-web`                  | Vitest; lint is `npm run lint` and types are `npm run typecheck` in `web`                                                               |
+| `web` end to end   | `npm run test:e2e` in `web`        | Playwright; run it once your change is whole                                                                                            |
+| `mobile/flutter`   | `flutter test` in `mobile/flutter` | Use the Flutter version pinned in `mobile/flutter/.fvmrc`                                                                               |
+| Everything         | `make verify`                      | Slow; CI runs it for you on a pull request                                                                                              |
 
 CI runs only the jobs your change touches, and the required check is `CI done`.
 Format with the repository's own tools (`gofmt`, Prettier, `dart format`,
