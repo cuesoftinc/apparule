@@ -745,6 +745,37 @@ an address on the reserved `.test` domain, so nobody can sign in as one, and no 
   `reason` and, on `auth.review_signin.request_refused`, the `source`; then change the code. Logs reach Datadog on the
   export schedule, so read the same lines in Cloud Logging (`jsonPayload.event`) when Datadog has not caught up.
 
+### 10.2 Measure cold and warm capture time on the sandbox
+
+The SLO is capture time-to-result, the upload's `202` to `pending_save` or `failed_qc`, p95 at most 15 s
+(`system-design.md` §9.1). §1.1 says only that the first capture after a quiet period takes longer; no figure has been
+measured, so none is recorded here. `scripts/capture-timing.mjs` takes the figure from the client (no server clock is
+read, since Cloud Run log timestamps are batched at flush), and it runs against the sandbox only:
+
+```bash
+# Cold: after 20 minutes with no traffic, with the console showing 0 instances of every service. One capture per quiet period.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 1 --label cold
+# Warm: straight after, 20 captures. The two photographs default to the synthetic golden set; pass --front and --side for a real pair.
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 20 --label warm
+```
+
+A cold p95 needs at least 20 cold samples, which is 20 quiet periods of 20 minutes; with fewer, the script's p95 is the
+maximum and says so, and the table records the sample count so nobody reads a maximum as a p95. Read the next three lines
+for each cold run from `apparule-api-segmentation` and `apparule-api-common` in Cloud Logging, to split the time:
+`drained at start` (its `ms` is the consumer joining and catching up), `settle dispatched` against the next `settle` line
+on common, and the container start in the Cloud Run revision's startup log (image pull and model load).
+
+| Date | Run | n | p50 (ms) | p95 (ms) | Max (ms) | Failed | Share of the cold time: start, model load, consumer join | Revision |
+| ---- | --- | - | -------- | -------- | -------- | ------ | -------------------------------------------------------- | -------- |
+|      |     |   |          |          |          |        |                                                          | not run  |
+
+If the cold p95 is over 15 s, the levers in the order they cost least are: the consumer join (`START_DRAIN_SECONDS` in
+`api/segmentation/app/main.py` bounds it; a join that takes seconds shows in `drained at start`), the image size and the
+model load (a smaller image or weights already in the layer), then a warm `segmentation` instance, which
+removes the cold start at a standing cost and so is the owner's call (it breaks "every service scales to zero",
+§1.1). Change one lever, run the cold measurement again, and keep the change only when the number moves. When the gap
+cannot be closed, write it in `system-design.md` §9.1 beside the SLO, with the measured figure.
+
 ### 10.3 Load test on the sandbox
 
 `scripts/loadtest-sandbox.js` (k6) drives N signed-in customers through the feed, a capture and a stubbed payment, and
