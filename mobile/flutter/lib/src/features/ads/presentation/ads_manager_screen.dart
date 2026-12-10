@@ -143,7 +143,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         ? const <Widget>[]
         : <Widget>[
             Button(
-              label: AdsText.newCampaign,
+              label: context.l10n.adsNewCampaign,
               icon: AppIcons.plus,
               expand: true,
               onPressed: () => const AdsCreateRoute().push<void>(context),
@@ -153,16 +153,16 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     // ground stands between the list and a button at the window's foot.
     final inline = isYouWide(context);
     final manager = AppScreen(
-      title: AdsText.managerTitle,
+      title: context.l10n.adsManagerTitle,
       onBack: () =>
           context.canPop() ? context.pop() : const ProfileRoute().go(context),
-      backLabel: AdsText.back,
+      backLabel: context.l10n.screenBackLabel,
       headerActionWidth: 96,
       // Receipts are what was paid; a store build shows status and results.
       headerAction: denied || !buy
           ? null
           : AppHeaderAction(
-              label: AdsText.receipts,
+              label: context.l10n.adsReceipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
       actions: inline ? const <Widget>[] : create,
@@ -174,12 +174,12 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
             picture: YouStatePictures.looks,
             child: EmptyStateBody(
               kind: EmptyStateKind.adsNoCampaigns,
-              title: buy ? null : 'No campaigns',
+              title: buy ? null : context.l10n.adsNoCampaignsTitle,
               body: adsOn
                   ? null
                   : buy
-                  ? 'Boosting posts isn’t available yet.'
-                  : 'Boosting posts isn’t available.',
+                  ? context.l10n.adsBoostSoon
+                  : context.l10n.adsBoostOff,
               onCta: adsOn
                   ? () => const AdsCreateRoute().push<void>(context)
                   : null,
@@ -203,8 +203,8 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         ),
         AsyncError() => YouLoadFailed(
           picture: YouStatePictures.looks,
-          message: AdsText.loadFailed,
-          retryLabel: AdsText.retry,
+          message: context.l10n.adsLoadFailed,
+          retryLabel: context.l10n.screenRetry,
           onRetry: () => ref.invalidate(adsCampaignsProvider),
         ),
         _ => const _Skeleton(),
@@ -297,18 +297,19 @@ class _Body extends ConsumerWidget {
     final type = context.appType;
     final colors = context.appColors;
     String filterLabel(_Filter f) => switch (f) {
-      _Filter.all => AdsText.filterAll,
-      _Filter.active => AdsText.filterActive,
-      _Filter.scheduled => AdsText.filterScheduled,
-      _Filter.ended => AdsText.filterEnded,
+      _Filter.all => context.l10n.adsFilterAll,
+      _Filter.active => context.l10n.adsStatusActive,
+      _Filter.scheduled => context.l10n.adsStatusScheduled,
+      _Filter.ended => context.l10n.adsStatusEnded,
     };
     Widget row(Campaign c) {
       final selected = c.id == open;
       final rowWidget = CampaignRow(
         name: c.name,
         status: campaignRowStatus(c.status),
-        statusLabel: campaignStatusLabel(c),
+        statusLabel: campaignStatusLabel(context.l10n, c),
         spendLine: campaignSpendLine(
+          context.l10n,
           c,
           buy: ref.capabilityAllows(Capability.buyPromotion),
         ),
@@ -350,7 +351,7 @@ class _Body extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
             child: Text(
-              AdsText.last30Days,
+              context.l10n.adsLast30Days,
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
           ),
@@ -403,7 +404,7 @@ class _Body extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.all(AppSpaceTokens.s24),
               child: Text(
-                'No campaigns here.',
+                context.l10n.adsNoCampaignsHere,
                 textAlign: TextAlign.center,
                 style: type.body.copyWith(color: colors.textSecondary),
               ),

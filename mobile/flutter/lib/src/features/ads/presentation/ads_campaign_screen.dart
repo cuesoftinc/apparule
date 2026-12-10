@@ -74,13 +74,13 @@ class AdsCampaignScreen extends ConsumerWidget {
     // band of ground above them.
     final inline = isYouWide(context);
     final screen = AppScreen(
-      title: AdsText.campaignDetail,
+      title: context.l10n.adsCampaignDetail,
       onBack: inPane
           ? null
           : () => context.canPop()
                 ? context.pop()
                 : const AdsManagerRoute().go(context),
-      backLabel: AdsText.back,
+      backLabel: context.l10n.screenBackLabel,
       headerAction: live
           ? AppHeaderAction(
               label: context.l10n.broadcastEnd,
@@ -103,7 +103,7 @@ class AdsCampaignScreen extends ConsumerWidget {
           kind: error is DioException && error.response == null
               ? ErrorStateKind.offline
               : ErrorStateKind.generic,
-          message: AdsText.loadFailed,
+          message: context.l10n.adsLoadFailed,
           onRetry: () => ref.invalidate(adsCampaignProvider(id)),
         ),
         _ => const CampaignDetailSkeleton(),
@@ -141,7 +141,7 @@ class AdsCampaignScreen extends ConsumerWidget {
     if (!ref.capabilityAllows(Capability.buyPromotion)) return const <Widget>[];
     final repo = ref.read(adsRepositoryProvider);
     final addBudget = Button(
-      label: AdsText.addBudget,
+      label: context.l10n.adsAddBudget,
       kind: c.status == CampaignStatus.paused
           ? ButtonKind.secondary
           : c.status == CampaignStatus.scheduled
@@ -154,7 +154,7 @@ class AdsCampaignScreen extends ConsumerWidget {
       CampaignStatus.paused => <Widget>[
         if (c.pausedReason == null || c.pausedReason == 'advertiser')
           Button(
-            label: AdsText.resumeCampaign,
+            label: context.l10n.adsResumeCampaign,
             expand: true,
             onPressed: () => act(() => repo.resume(id)),
           ),
@@ -163,7 +163,7 @@ class AdsCampaignScreen extends ConsumerWidget {
       CampaignStatus.active => <Widget>[
         addBudget,
         Button(
-          label: AdsText.pauseCampaign,
+          label: context.l10n.adsPauseCampaign,
           kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => act(() => repo.pause(id)),
@@ -277,21 +277,28 @@ class _Body extends ConsumerWidget {
         (buy && c.status == CampaignStatus.paused);
     // A store build names no amount, only how much has run.
     final spent = buy
-        ? '${formatMoney(c.spentMinor, currency: c.currency)} of '
-              '${formatMoney(c.budgetMinor, currency: c.currency)} spent'
-        : 'Budget spent';
+        ? context.l10n.adsSpentOfBudget(
+            formatMoney(c.spentMinor, currency: c.currency),
+            formatMoney(c.budgetMinor, currency: c.currency),
+          )
+        : context.l10n.adsBudgetSpent;
     final chart = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: DailyChart(
         title: context.l10n.copy011,
         caption: hasData
-            ? '${_weekday(day)} ${formatDayMonth(day)} · '
-                  '${formatCount(values[selected])} people'
+            ? context.l10n.adsChartDay(
+                adsWeekdayShort(context.l10n, day),
+                formatDayMonth(day),
+                formatCount(values[selected]),
+              )
             : runs
-            ? 'Data appears once the ad runs'
-            : 'No reach in the last seven days',
+            ? context.l10n.adsChartWaiting
+            : context.l10n.adsChartNoReach,
         values: values,
-        labels: <String>[for (final d in days) _initial(d.day)],
+        labels: <String>[
+          for (final d in days) adsWeekdayInitial(context.l10n, d.day),
+        ],
         selected: hasData ? selected : -1,
         height: chartHeight ?? 160,
       ),
@@ -299,7 +306,7 @@ class _Body extends ConsumerWidget {
     final noReach = Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Text(
-        'No reach yet. Numbers appear once your ad starts running.',
+        context.l10n.adsNoReachYet,
         textAlign: TextAlign.center,
         style: type.caption.copyWith(color: colors.textSecondary),
       ),
@@ -308,7 +315,7 @@ class _Body extends ConsumerWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Text(
-          'Details',
+          context.l10n.adsDetails,
           style: type.label.copyWith(color: colors.textPrimary),
         ),
       ),
@@ -318,7 +325,7 @@ class _Body extends ConsumerWidget {
         child: AppInfoRow(
           icon: AppIcons.megaphone,
           title: context.l10n.copy012,
-          detail: placementsText(c.placements),
+          detail: placementsText(context.l10n, c.placements),
         ),
       ),
       if (c.startsAt != null)
@@ -327,7 +334,7 @@ class _Body extends ConsumerWidget {
           child: AppInfoRow(
             icon: AppIcons.calendar,
             title: context.l10n.copy013,
-            detail: campaignDates(c),
+            detail: campaignDates(context.l10n, c),
           ),
         ),
     ];
@@ -342,7 +349,7 @@ class _Body extends ConsumerWidget {
             child: AppBannerRow(
               icon: AppIcons.alert,
               title: context.l10n.copy014,
-              message: _pausedLine(c),
+              message: _pausedLine(context, c),
               tone: BannerTone.warn,
             ),
           ),
@@ -485,26 +492,13 @@ class _Body extends ConsumerWidget {
     return youActionsUnder(list: list, buttons: actions);
   }
 
-  String _pausedLine(Campaign c) => switch (c.pausedReason) {
-    'reports' ||
-    'staff' ||
-    'dispute' => 'We paused it while we look into it. People cannot see it.',
-    _ when !buy => 'People cannot see it while it is paused.',
-    _ => 'People cannot see it until you resume.',
-  };
+  String _pausedLine(BuildContext context, Campaign c) =>
+      switch (c.pausedReason) {
+        'reports' || 'staff' || 'dispute' => context.l10n.adsPausedInReview,
+        _ when !buy => context.l10n.adsPausedStore,
+        _ => context.l10n.adsPausedUntilResume,
+      };
 }
-
-String _initial(DateTime d) => 'MTWTFSS'[d.weekday - 1];
-
-String _weekday(DateTime d) => const <String>[
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-][d.weekday - 1];
 
 /// The seven days up to today, each with its reach (zero when the report has
 /// no row for it).

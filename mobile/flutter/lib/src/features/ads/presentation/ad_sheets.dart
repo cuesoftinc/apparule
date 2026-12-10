@@ -81,32 +81,34 @@ Future<void> _hide(
 ) async {
   final container = ProviderScope.containerOf(context);
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
   try {
     await container.read(adsRepositoryProvider).hide(serveId);
     onHidden?.call();
     showAppToastOn(
       messenger,
-      'Ad hidden. You will not see it again.',
+      l10n.adsHidden,
       kind: ToastKind.success,
     );
   } on Object {
     showAppToastOn(
       messenger,
-      'Could not hide this ad. Try again.',
+      l10n.adsHideFailed,
       kind: ToastKind.error,
     );
   }
 }
 
 /// The report reasons for an ad, as the engine names them.
-const List<(String, String)> _reportReasons = <(String, String)>[
-  ('misleading_ad', 'It is misleading'),
-  ('scam', 'It looks like a scam'),
-  ('inappropriate', 'It is inappropriate'),
-  ('spam', 'It is spam'),
-  ('minor_safety', 'Child Safety'),
-  ('other', 'Something else'),
-];
+List<(String, String)> _reportReasons(AppLocalizations l10n) =>
+    <(String, String)>[
+      ('misleading_ad', l10n.adsReportMisleading),
+      ('scam', l10n.adsReportScam),
+      ('inappropriate', l10n.adsReportInappropriate),
+      ('spam', l10n.adsReportSpam),
+      ('minor_safety', l10n.reportReasonChildSafety),
+      ('other', l10n.reportReasonSomethingElse),
+    ];
 
 /// Report Ad: the reasons in a sheet; one tap files the report.
 Future<void> showAdReport(
@@ -119,7 +121,7 @@ Future<void> showAdReport(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        for (final (code, label) in _reportReasons)
+        for (final (code, label) in _reportReasons(context.l10n))
           Builder(
             builder: (sheet) => MenuItem(
               icon: AppIcons.flag,
@@ -133,19 +135,20 @@ Future<void> showAdReport(
   if (!context.mounted || reason == null) return;
   final container = ProviderScope.containerOf(context);
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
   try {
     await container
         .read(adsRepositoryProvider)
         .reportAd(serveId, reason: reason);
     showAppToastOn(
       messenger,
-      'Thanks. We will take a look.',
+      l10n.adsReportThanks,
       kind: ToastKind.success,
     );
   } on Object {
     showAppToastOn(
       messenger,
-      'Could not send your report. Try again.',
+      l10n.adsReportFailed,
       kind: ToastKind.error,
     );
   }
@@ -194,7 +197,7 @@ class AdWhyScreen extends StatelessWidget {
   Widget build(BuildContext context) => AppScreen(
     title: context.l10n.copy044,
     onBack: () => Navigator.of(context).pop(),
-    backLabel: 'Back',
+    backLabel: context.l10n.screenBackLabel,
     body: SingleChildScrollView(
       child: AdWhyBody(
         serveId: serveId,
@@ -296,9 +299,13 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                                   ),
                                 )
                                 .value
-                            case final line? when line.isNotEmpty)
+                            case final facts?
+                            when adAdvertiserLineText(
+                              context.l10n,
+                              facts,
+                            ).isNotEmpty)
                           Text(
-                            line,
+                            adAdvertiserLineText(context.l10n, facts),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption.copyWith(
@@ -316,7 +323,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'We Picked This Ad for You Because',
+              context.l10n.adsWhyHeading,
               style: type.label.copyWith(color: colors.textPrimary),
             ),
           ),
@@ -330,7 +337,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Could not load the reasons.',
+                        context.l10n.adsWhyLoadFailed,
                         style: type.body.copyWith(color: colors.textSecondary),
                       ),
                       const SizedBox(height: 8),
@@ -361,7 +368,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Ad Controls',
+              context.l10n.adsControlsHeading,
               style: type.label.copyWith(color: colors.textPrimary),
             ),
           ),

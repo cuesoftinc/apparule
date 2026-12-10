@@ -13,7 +13,6 @@ import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
-import 'package:apparule/src/features/ads/presentation/ads_text.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,7 +46,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         onBack: () => context.canPop()
             ? context.pop()
             : const AdsManagerRoute().go(context),
-        backLabel: AdsText.back,
+        backLabel: context.l10n.screenBackLabel,
         body: switch (state) {
           AsyncData(:final value) when value.isEmpty => const YouStatePicture(
             picture: YouStatePictures.looks,
@@ -57,7 +56,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           AsyncError() => YouLoadFailed(
             picture: YouStatePictures.looks,
             message: context.l10n.copy056,
-            retryLabel: AdsText.retry,
+            retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsReceiptsProvider),
           ),
           _ => _loading(context),
@@ -156,7 +155,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: <Widget>[
               AppChip(
-                label: AdsText.filterAll,
+                label: context.l10n.adsFilterAll,
                 selected: _currency == null,
                 onPressed: () => setState(() => _currency = null),
               ),
@@ -270,7 +269,7 @@ class _ReceiptBody extends StatelessWidget {
           value: formatMoney(r.amountMinor, currency: r.currency),
         ),
         AdSummaryRow(
-          label: vatLabel(r.vat),
+          label: vatLabel(context.l10n, r.vat),
           value: formatMoney(r.vat.amountMinor, currency: r.currency),
         ),
         if (reason != null)

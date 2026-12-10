@@ -5660,5 +5660,404 @@
   "measureSketchIndigoMist": "Indigo Mist",
   "measureSketchRoseDust": "Rose Dust",
   "measureSketchSageMist": "Sage Mist",
-  "measureSketchOrange": "Orange"
+  "measureSketchOrange": "Orange",
+  "adsManagerTitle": "Your Campaigns",
+  "adsReceipts": "Receipts",
+  "adsNewCampaign": "New Campaign",
+  "adsCampaignDetail": "Campaign Detail",
+  "adsCampaignReview": "Campaign Review",
+  "adsCampaignPayment": "Campaign Payment",
+  "adsEndCampaign": "End Campaign",
+  "adsAddBudget": "Add Budget",
+  "adsPauseCampaign": "Pause Campaign",
+  "adsResumeCampaign": "Resume Campaign",
+  "adsLoadFailed": "Could not load your campaigns",
+  "adsCountriesFailed": "Could not load countries. Try again.",
+  "adsChooseCurrency": "Choose the currency to pay in",
+  "adsLast30Days": "Last 30 Days",
+  "adsFilterAll": "All",
+  "adsStatusDraft": "Draft",
+  "adsStatusInReview": "In Review",
+  "adsStatusRejected": "Rejected",
+  "adsStatusApproved": "Approved",
+  "adsStatusScheduled": "Scheduled",
+  "adsStatusActive": "Active",
+  "adsStatusPaused": "Paused",
+  "adsStatusBudgetUsed": "Budget Used",
+  "adsStatusEnded": "Ended",
+  "adsStatusCancelled": "Cancelled",
+  "adsStartsOn": "Starts {date}",
+  "@adsStartsOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "adsDatesRange": "{start} to {end} {year}",
+  "@adsDatesRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "adsPlacementFeedAndStories": "Feed and Stories",
+  "adsPlacementStories": "Stories",
+  "adsPlacementFeed": "Feed",
+  "adsPaymentFailed": "Payment did not go through. Try again.",
+  "adsPaymentNotReceived": "We have not received your payment yet. Try again.",
+  "adsReceiptSent": "Receipt sent to your email.",
+  "adsCardDetailsNote": "Card details are entered with our payment provider.",
+  "adsTryAgain": "Try Again",
+  "adsPayAmount": "Pay {amount}",
+  "@adsPayAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsSpentOfBudget": "{spent} of {budget} spent",
+  "@adsSpentOfBudget": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBudgetSpent": "Budget spent",
+  "adsChartDay": "{weekday} {date} · {count} people",
+  "@adsChartDay": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsChartWaiting": "Data appears once the ad runs",
+  "adsChartNoReach": "No reach in the last seven days",
+  "adsNoReachYet": "No reach yet. Numbers appear once your ad starts running.",
+  "adsDetails": "Details",
+  "adsPausedInReview": "We paused it while we look into it. People cannot see it.",
+  "adsPausedStore": "People cannot see it while it is paused.",
+  "adsPausedUntilResume": "People cannot see it until you resume.",
+  "adsInterestAnkara": "Ankara",
+  "adsInterestAsoOke": "Aso Oke",
+  "adsInterestBridal": "Bridal",
+  "adsInterestMenswear": "Menswear",
+  "adsInterestLace": "Lace",
+  "adsInterestStreetwear": "Streetwear",
+  "adsCtaShopLook": "Shop the Look",
+  "adsCtaRequestLook": "Request This Look",
+  "adsCtaViewProfile": "View Profile",
+  "adsStepCreative": "Creative",
+  "adsStepAudience": "Audience",
+  "adsStepBudget": "Budget and Dates",
+  "adsStepReview": "Review and Pay",
+  "adsEverywhere": "Everywhere",
+  "adsDone": "Done",
+  "adsErrBudgetLow": "The budget is below the minimum.",
+  "adsErrDates": "Check your dates: an ad starts at least an hour from now.",
+  "adsErrRateLimited": "You can create 10 campaigns a day.",
+  "adsErrSendFailed": "We could not send this ad. Try again.",
+  "adsSubmitForReview": "Submit for Review",
+  "adsContinue": "Continue",
+  "adsStepIndicator": "Step {step} of {total} · {title}",
+  "@adsStepIndicator": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "adsChoosePromote": "Choose What to Promote",
+  "adsSponsoredLabelled": "People see it labelled Sponsored.",
+  "adsHeadlineHint": "Ankara wrap dress, made to measure",
+  "adsHeadlineCount": "{count} of 40 characters",
+  "@adsHeadlineCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsAddPhoto": "Add Photo",
+  "adsStartingSafetyCheck": "Starting Safety Check",
+  "adsUploading": "Uploading",
+  "adsWhoShouldSee": "Who Should See It",
+  "adsWhoSubtitle": "Choose the people most likely to love your work.",
+  "adsAudienceInterests": "Interests",
+  "adsAudienceEveryoneDesc": "Anyone who uses Apparule in your area.",
+  "adsAudienceFollowersDesc": "People who already follow you.",
+  "adsAudienceInterestsDesc": "People who like what you make, like Ankara or Aso Oke.",
+  "adsAgeRange": "Age Range",
+  "adsAgeOver18": "18 and over",
+  "adsAudienceRuleTitle": "Your audience is a rule, never a list",
+  "adsAudienceRuleBody": "We never see who is in it. Narrow it to reach the people most likely to order.",
+  "adsPickInterest": "Pick at least one interest.",
+  "adsAudienceSizeUnavailable": "The audience size is not available right now.",
+  "adsAudienceUnder": "Under 1,000 people can see this",
+  "adsAudienceAbout": "About {count} people can see this",
+  "@adsAudienceAbout": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsSetBudgetDates": "Set Budget and Dates",
+  "adsMinimumHelper": "Minimum {amount}",
+  "@adsMinimumHelper": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMinimumError": "The minimum is {amount}",
+  "@adsMinimumError": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsReviewKindStory": "Story · Sponsored",
+  "adsReviewKindFeed": "Feed Post · Sponsored",
+  "adsReviewDates": "{start} to {end}, {time}",
+  "@adsReviewDates": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adsReviewTakesDay": "Ad review takes up to a day",
+  "adsReviewTakesDayBody": "We check every ad before it runs. You pay once it is approved.",
+  "adsUploadUnusable": "That photo could not be used. Pick another.",
+  "adsUploadSafetyDown": "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
+  "adsUploadOffline": "The photo didn’t upload. Check your connection and try again.",
+  "adsUploadFailed": "The photo didn’t upload. Try again.",
+  "adsIfYouEndIt": "If You End It",
+  "adsEndStopsNow": "Your ad stops showing right away",
+  "adsEndNoRefund": "You have no unspent budget to refund.",
+  "adsEndRefund": "Unspent {amount} is refunded to your original payment method within 1 business day.",
+  "@adsEndRefund": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsEndResultsStay": "Results stay in your ads manager",
+  "adsEndNoRestartTitle": "You cannot restart an ended campaign",
+  "adsEndNoRestartBody": "You can copy it into a new campaign any time.",
+  "adsHidden": "Ad hidden. You will not see it again.",
+  "adsHideFailed": "Could not hide this ad. Try again.",
+  "adsReportMisleading": "It is misleading",
+  "adsReportScam": "It looks like a scam",
+  "adsReportInappropriate": "It is inappropriate",
+  "adsReportSpam": "It is spam",
+  "adsReportThanks": "Thanks. We will take a look.",
+  "adsReportFailed": "Could not send your report. Try again.",
+  "adsWhyHeading": "We Picked This Ad for You Because",
+  "adsWhyLoadFailed": "Could not load the reasons.",
+  "adsControlsHeading": "Ad Controls",
+  "adsFollowersCount": "{count} followers",
+  "@adsFollowersCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsAppealFailed": "We could not send this ad for another look. Try again.",
+  "adsAppealEditFirst": "A person already looked at this ad. Edit it and send it again.",
+  "adsAppealStands": "A person already looked at this ad, so its answer stands.",
+  "adsReviewNotApproved": "Not Approved",
+  "adsReviewNeedsChanges": "Needs Changes",
+  "adsReviewDraftEdit": "This ad has not been sent for review. Edit it to send it.",
+  "adsReviewDraftStore": "This ad has not been sent for review.",
+  "adsReviewChecking": "We are checking your ad. This takes up to a day.",
+  "adsReviewRejectedStore": "Something in this ad breaks our rules. If you think we got it wrong, ask for another look.",
+  "adsReviewRejectedFix": "Something in this ad breaks our rules. Fix it and send it again.",
+  "adsReviewApprovedPay": "Your ad passed our check. Pay to schedule it.",
+  "adsReviewApprovedStore": "Your ad passed our check.",
+  "adsReviewApprovedScheduled": "Your ad passed our check and is scheduled to run.",
+  "adsFixPicture": "Use a picture of your own work",
+  "adsFixLogos": "Remove logos you do not own",
+  "adsFixResend": "Send the ad again for review",
+  "adsNextStartDate": "Your ad goes live on its start date",
+  "adsNextGoesLive": "Your ad goes live on {date} at {time}",
+  "@adsNextGoesLive": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adsNextSponsored": "People see it labelled Sponsored",
+  "adsNextResults": "Results appear here every day",
+  "adsHowToFix": "How to Fix It",
+  "adsWhatNext": "What Happens Next",
+  "adsNoCampaignsTitle": "No campaigns",
+  "adsBoostSoon": "Boosting posts isn’t available yet.",
+  "adsBoostOff": "Boosting posts isn’t available.",
+  "adsNoCampaignsHere": "No campaigns here.",
+  "adsBoostedPost": "Boosted post",
+  "adsCurrencyLoadFailed": "Could not load that currency. Try again.",
+  "adsBoostLoadFailed": "Could not load this boost",
+  "adsPostStats": "{likes} likes · {comments} comments",
+  "@adsPostStats": {
+    "placeholders": {
+      "likes": {
+        "type": "String"
+      },
+      "comments": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMinAmount": "Min {amount}",
+  "@adsMinAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsMaxAmount": "Max {amount}",
+  "@adsMaxAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsDaysChoice": "{days} Days",
+  "@adsDaysChoice": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBoostFailed": "Could not boost this post. Try again.",
+  "adsBoostFor": "Boost for {amount}",
+  "@adsBoostFor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsNoAccessTitle": "Ads are for designer accounts",
+  "adsNoAccessBody": "Become a designer to promote your looks to more people.",
+  "adsBecomeDesigner": "Become a Designer",
+  "adsReachUnder": "Under {count}",
+  "@adsReachUnder": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCpmLine": "{price} per 1,000.",
+  "@adsCpmLine": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCpmLineImpressions": "{impressions} impressions at {price} per 1,000.",
+  "@adsCpmLineImpressions": {
+    "placeholders": {
+      "impressions": {
+        "type": "String"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "adsVatLine": "{budget} budget + {vat} {label} = {total}",
+  "@adsVatLine": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "vat": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "adsVat": "VAT",
+  "adsVatPercent": "VAT {percent}%",
+  "@adsVatPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCurrencyNaira": "Naira",
+  "adsCurrencyDollar": "Dollar",
+  "adsCurrencyPound": "Pound",
+  "adsCurrencyEuro": "Euro",
+  "adsCurrencyCedi": "Cedi",
+  "adsCurrencyShilling": "Shilling",
+  "adsCurrencyRand": "Rand",
+  "adsStoryLoadFailed": "Could not load this ad",
+  "adsNoDataYet": "No data yet",
+  "adsSettingsRowBuy": "Campaigns, budgets and receipts",
+  "adsSettingsRowStore": "Your campaigns and their results",
+  "adsSpentOf": "{spent} of {budget}",
+  "@adsSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  }
 }

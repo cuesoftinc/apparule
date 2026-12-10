@@ -173,7 +173,7 @@ class _Problem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Could not load this ad',
+              context.l10n.adsStoryLoadFailed,
               style: type.title.copyWith(color: colors.textOnMedia),
             ),
             const SizedBox(height: 16),
