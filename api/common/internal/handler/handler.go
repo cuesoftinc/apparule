@@ -349,12 +349,27 @@ func (h *Handlers) Block(on bool) http.HandlerFunc {
 	}
 }
 
+// Profile serves a profile: signing in is optional, and a reader who has not
+// gets only what anyone may read.
 func (h *Handlers) Profile(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		p, err := h.S.PublicProfile(r.Context(), h.anonymousSource(r), r.PathValue("username"))
+		h.respond(w, r, http.StatusOK, p, err)
+		return
+	}
 	p, err := h.S.Profile(r.Context(), principal(r), r.PathValue("username"))
 	h.respond(w, r, http.StatusOK, p, err)
 }
 
+// ProfilePosts serves a profile's looks, with the same optional sign-in as Profile.
 func (h *Handlers) ProfilePosts(w http.ResponseWriter, r *http.Request) {
+	if principal(r) == nil {
+		w.Header().Set("Cache-Control", "no-store")
+		out, err := h.S.PublicProfilePosts(r.Context(), h.anonymousSource(r), r.PathValue("username"), paging(r))
+		h.respond(w, r, http.StatusOK, out, err)
+		return
+	}
 	out, err := h.S.ProfilePosts(r.Context(), principal(r), r.PathValue("username"), paging(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
