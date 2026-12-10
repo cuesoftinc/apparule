@@ -39,7 +39,12 @@ const account = {
     event_reminders: true,
     ads_and_offers: false,
   },
-  privacy_prefs: { model_training: false, share_links: false },
+  privacy_prefs: {
+    ai_processing: true,
+    nearby_recommendations: true,
+    model_training: false,
+    share_links: false,
+  },
   consent: [],
 };
 
@@ -90,7 +95,12 @@ describe("useSettings", () => {
   it("persists privacy toggles and rolls them back on failure", async () => {
     updateMe.mockResolvedValueOnce({
       ...account,
-      privacy_prefs: { model_training: true, share_links: false },
+      privacy_prefs: {
+        ai_processing: true,
+        nearby_recommendations: true,
+        model_training: true,
+        share_links: false,
+      },
     });
     const { result } = renderHook(() => useSettings());
     await waitFor(() => expect(result.current.loading).toBe(false));

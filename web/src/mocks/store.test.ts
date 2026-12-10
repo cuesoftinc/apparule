@@ -480,6 +480,23 @@ describe("profile", () => {
     ).toBe(true);
   });
 
+  it("model training is off until granted; each change is a new consent record", () => {
+    expect(store.me("kiki.adeyemi").privacy_prefs.model_training).toBe(false);
+    store.updateMe("kiki.adeyemi", { privacy_prefs: { model_training: true } });
+    const grant = store
+      .consentFor("kiki.adeyemi")
+      .find((c) => c.document === "model_training");
+    expect(grant).toMatchObject({ granted: true, version: "1" });
+    store.updateMe("kiki.adeyemi", {
+      privacy_prefs: { model_training: false },
+    });
+    const withdrawn = store
+      .consentFor("kiki.adeyemi")
+      .filter((c) => c.document === "model_training");
+    expect(withdrawn).toHaveLength(1);
+    expect(withdrawn[0]).toMatchObject({ granted: false });
+  });
+
   it("rejects taken usernames with name_taken", () => {
     expect(() =>
       store.updateMe("kiki.adeyemi", { username: "maisonbisi" }),

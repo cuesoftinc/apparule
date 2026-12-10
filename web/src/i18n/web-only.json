@@ -8609,6 +8609,13 @@
     "sw": "Imekubaliwa {value}",
     "ar": "تم القبول في {value}"
   },
+  "webConsentWithdrawn": {
+    "en": "Withdrawn {value}",
+    "fr": "Retiré le {value}",
+    "pt": "Retirado em {value}",
+    "sw": "Imeondolewa {value}",
+    "ar": "تم السحب في {value}"
+  },
   "webText1205": {
     "en": "Only the host reads the guest list.",
     "fr": "Seul l’organisateur lit la liste des invités.",

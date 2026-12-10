@@ -821,6 +821,22 @@ export class MockStore {
         ...patch.notification_prefs,
       };
     }
+    if (
+      patch.privacy_prefs?.model_training !== undefined &&
+      patch.privacy_prefs.model_training !==
+        account.privacy_prefs.model_training
+    ) {
+      // A change is a new consent record; the latest decision wins (api accounts.go).
+      account.consent = [
+        ...account.consent.filter((c) => c.document !== "model_training"),
+        {
+          document: "model_training",
+          version: "1",
+          granted: patch.privacy_prefs.model_training,
+          accepted_at: new Date().toISOString(),
+        },
+      ];
+    }
     if (patch.privacy_prefs !== undefined) {
       account.privacy_prefs = {
         ...account.privacy_prefs,
