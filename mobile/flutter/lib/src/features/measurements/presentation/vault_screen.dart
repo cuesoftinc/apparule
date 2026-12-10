@@ -552,7 +552,7 @@ class _VaultBody extends ConsumerWidget {
                 onPressed: () =>
                     unawaited(showCaptureOptionsSheet(context, ref)),
               ),
-              secondaries: <Widget>[
+              secondaries: <Button>[
                 // R9: the values as Swaves' paste reader reads them, in the
                 // unit on screen.
                 if (swavesText.isNotEmpty)

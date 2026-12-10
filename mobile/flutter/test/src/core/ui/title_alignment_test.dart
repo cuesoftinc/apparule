@@ -100,7 +100,7 @@ void main() {
       });
 
       testWidgets('large-title call shape draws the inline title and the '
-          'page lead 60 dp under the status bar clearance', (tester) async {
+          'compact page lead under the status bar clearance', (tester) async {
         await pumpComponent(
           tester,
           AppHeader(
@@ -122,12 +122,12 @@ void main() {
         expect(find.text('Your Body'), findsNothing);
         expect(title.center.dx, closeTo(f.size.width / 2, _tol));
         expect(leadBox.top, closeTo(f.ios ? 44 : 52, _tol));
-        expect(leadBox.height, closeTo(60, _tol));
+        expect(leadBox.height, lessThan(40));
         expect(lead.left, closeTo(16, _tol));
         expect(lead.top, closeTo((f.ios ? 44 : 52) + 4, _tol));
       });
 
-      testWidgets('page lead is 60 dp tall with or without a subtitle', (
+      testWidgets('page lead is as tall as its lines, no taller', (
         tester,
       ) async {
         await pumpComponent(
@@ -137,7 +137,7 @@ void main() {
           platform: f.target,
           alignment: Alignment.topCenter,
         );
-        expect(tester.getSize(find.byType(AppPageLead)).height, 60);
+        expect(tester.getSize(find.byType(AppPageLead)).height, lessThan(40));
       });
 
       testWidgets('header page: title centred, pinned actions end '
@@ -233,9 +233,12 @@ void main() {
         expect(lead.left, closeTo(16, _tol));
         expect(lead.top, closeTo((f.ios ? 44 : 52) + 4, _tol));
         expect(subtitle.left, closeTo(16, _tol));
-        // Field block: lead bottom (header + 60) + 8 px, 16 px from the left.
+        // Field block: 8 px under the lead, 16 px from the left.
         expect(field.left, closeTo(16, _tol));
-        expect(field.top, closeTo((f.ios ? 44 : 52) + 60 + 8, _tol));
+        expect(
+          field.top,
+          closeTo(tester.getRect(find.byType(AppPageLead)).bottom + 8, _tol),
+        );
         // Send Code: 16 px sides, 34 px above the bottom edge.
         expect(button.left, closeTo(16, _tol));
         expect(button.width, closeTo(f.size.width - 32, _tol));

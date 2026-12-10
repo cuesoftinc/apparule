@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// ActionGroup — the one way a screen lays out several actions: the filled
@@ -9,13 +10,13 @@ import 'package:material_ui/material_ui.dart';
 class ActionGroup extends StatelessWidget {
   const ActionGroup({
     required this.primary,
-    this.secondaries = const <Widget>[],
+    this.secondaries = const <Button>[],
     this.maxWidth = 280,
     super.key,
   });
 
   final Widget primary;
-  final List<Widget> secondaries;
+  final List<Button> secondaries;
 
   /// The widest a button grows on a tablet window.
   final double maxWidth;
@@ -46,7 +47,9 @@ class ActionGroup extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              for (final button in secondaries) Expanded(child: button),
+              // Width follows the label, so a long label never truncates.
+              for (final button in secondaries)
+                Expanded(flex: button.label.length + 6, child: button),
             ],
           ),
       ],

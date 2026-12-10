@@ -7,7 +7,7 @@ import '../../../helpers/pump_component.dart';
 
 Widget _group() => ActionGroup(
   primary: Button(label: 'Retake', expand: true, onPressed: () {}),
-  secondaries: <Widget>[
+  secondaries: <Button>[
     Button(
       label: 'Copy',
       kind: ButtonKind.secondary,
@@ -36,7 +36,6 @@ void main() {
     expect(primary.bottom, lessThan(copy.top));
     expect(primary.height, 44);
     expect(copy.height, 44);
-    expect(primary.width, 360 - 32 > 0 ? primary.width : 0);
   });
 
   testWidgets('on a tablet everything is one line, the primary last', (

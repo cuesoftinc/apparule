@@ -321,7 +321,7 @@ class _ClientBody extends ConsumerWidget {
                   expand: true,
                   onPressed: () => unawaited(_measure(context, ref)),
                 ),
-                secondaries: <Widget>[
+                secondaries: <Button>[
                   if (swaves.isNotEmpty)
                     Button(
                       label: l10n.vaultCopyForSwaves,
