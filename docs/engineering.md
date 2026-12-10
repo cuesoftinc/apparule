@@ -87,7 +87,7 @@ not optional). Every service validates the Kafka contract's examples.
 - slog JSON (Go) / structlog-style (Python); every request logs one line:
   `request_id, route, status, duration_ms, account_id?` — **account id only,
   never email**.
-- **Never-log list** (CI grep-gated): measurement values, capture image
+- **Never-log list** (CI grep-gated by `make check-never-log`; the fields are `scripts/never-log.txt`, accepted uses `scripts/never-log-allowlist.txt`): measurement values, capture image
   bytes/URLs with tokens, session tokens, handoff codes, payment provider payloads,
   message bodies, and a credential in a path. No route carries a token, code
   or secret in its path, since the load balancer and the web host log the raw
@@ -105,7 +105,7 @@ not optional). Every service validates the Kafka contract's examples.
 - [ ] Authz matrix encoded as middleware capability table + tests per row
 - [x] Postgres RLS integration tests in CI
 - [x] Money invariant enforced by the database and tested
-- [ ] Never-log grep gate wired into build-and-test.yml
+- [x] Never-log grep gate wired into build-and-test.yml
 
 ## CORS contract (ecosystem standard)
 

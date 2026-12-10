@@ -37,6 +37,7 @@ jobs:
       web_e2e: ${{ steps.scope.outputs.web_e2e }}
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
+      never_log: ${{ steps.scope.outputs.never_log }}
     steps:
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
@@ -117,6 +118,13 @@ jobs:
             terraform:
               - *workflow
               - 'deploy/terraform/**'
+            # The gate reads every log call under api and web/src, so a change to either reruns it.
+            never_log:
+              - *workflow
+              - 'scripts/check-never-log.py'
+              - 'scripts/never-log*.txt'
+              - 'api/**'
+              - 'web/src/**'
 
       # A push to main and a manual run leave the filter out and run every job.
       # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
@@ -134,7 +142,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform; do
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform never_log; do
             if [ "$all" = true ]; then
               value=true
             else
@@ -191,6 +199,22 @@ jobs:
 
       - name: Run the credential scripts against stub curl, gcloud and psql
         run: make test-credential-scripts
+
+  never-log:
+    name: logs · no never-log field in a log call
+    needs: changes
+    if: needs.changes.outputs.never_log == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check no Go, Python or TypeScript log call passes a never-log field
+        run: make check-never-log
+
+      - name: Plant a never-log line in each language and require the check to fail
+        run: make test-never-log-check
 
   common:
     name: api/common · vet + test + build
@@ -834,7 +858,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, release-identity, credential-scripts, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, release-identity, credential-scripts, never-log, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

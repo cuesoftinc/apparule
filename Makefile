@@ -32,7 +32,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help apple-issuer up down build rebuild logs ps restart clean mobile-goldens tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove gen-currencies check-currencies deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability test-observability-check test-check-observability-node check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-never-log test-never-log-check verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -249,6 +249,12 @@ check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process
 
 test-credential-scripts: ## Run the Play upload and migration preflight against stub curl, gcloud and psql; no secret reaches an argument
 	@scripts/test-credential-scripts.sh
+
+check-never-log: ## Fail (exit 3) when a Go, Python or TypeScript log call passes a field scripts/never-log.txt lists (allowlist: scripts/never-log-allowlist.txt)
+	@python3 scripts/check-never-log.py
+
+test-never-log-check: ## Plant a never-log line in Go, Python and TypeScript, then require the check to fail on each, and the allowlist to hold
+	@python3 scripts/check-never-log.py --self-test
 
 
 verify-common: ## Test api/common (includes the RLS suite on an embedded Postgres)
