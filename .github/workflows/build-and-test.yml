@@ -38,6 +38,9 @@ jobs:
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
       never_log: ${{ steps.scope.outputs.never_log }}
+      audit_go: ${{ steps.scope.outputs.audit_go }}
+      audit_python: ${{ steps.scope.outputs.audit_python }}
+      audit_node: ${{ steps.scope.outputs.audit_node }}
     steps:
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
@@ -118,6 +121,24 @@ jobs:
             terraform:
               - *workflow
               - 'deploy/terraform/**'
+            # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
+            audit_go:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'api/common/**'
+            audit_python:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'api/*/requirements*.txt'
+            audit_node:
+              - *workflow
+              - 'scripts/check-dependency-audit.py'
+              - 'scripts/audit-accepted.txt'
+              - 'web/package*.json'
+              - 'api/uploads/package*.json'
+              - 'api/realtime/package*.json'
             # The gate reads every log call under api and web/src, so a change to either reruns it.
             never_log:
               - *workflow
@@ -142,7 +163,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform never_log; do
+          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e mobile terraform never_log audit_go audit_python audit_node; do
             if [ "$all" = true ]; then
               value=true
             else
@@ -215,6 +236,79 @@ jobs:
 
       - name: Plant a never-log line in each language and require the check to fail
         run: make test-never-log-check
+
+  audit-go:
+    name: audit · govulncheck (api/common)
+    needs: changes
+    if: needs.changes.outputs.audit_go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOPRIVATE: github.com/cuesoftinc/*
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
+      GIT_CONFIG_VALUE_0: https://github.com/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api/common/go.mod
+          cache-dependency-path: api/common/go.sum
+
+      - name: Install govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Fail on a known vulnerability the code reaches
+        run: python3 scripts/check-dependency-audit.py go api/common
+
+  audit-python:
+    name: audit · pip-audit (api services)
+    needs: changes
+    if: needs.changes.outputs.audit_python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Fail on a known vulnerability in a requirements file
+        run: python3 scripts/check-dependency-audit.py pip api/commerce/requirements.txt api/moderation/requirements.txt api/segmentation/requirements.txt api/media/requirements.txt api/tryon/requirements-worker.txt
+
+  audit-node:
+    name: audit · npm audit (web, uploads, realtime)
+    needs: changes
+    if: needs.changes.outputs.audit_node == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Test the audit parsers
+        run: make test-dependency-audit
+
+      - name: Fail on a high or critical advisory in production dependencies
+        run: python3 scripts/check-dependency-audit.py npm web api/uploads api/realtime
 
   common:
     name: api/common · vet + test + build
@@ -858,7 +952,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, release-identity, credential-scripts, never-log, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
+    needs: [changes, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, commerce, media, web, web-e2e, web-e2e-open-source, mobile, mobile-ios, terraform, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

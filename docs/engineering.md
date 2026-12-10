@@ -82,6 +82,14 @@ Row-level security tests: vault, order and notification rows unreadable
 cross-account by construction (the Postgres integration suite runs in CI,
 not optional). Every service validates the Kafka contract's examples.
 
+Dependency audit (build-and-test.yml): `govulncheck` on api/common (a
+vulnerability the code reaches), `pip-audit` on each Python service's
+requirements and `npm audit --omit=dev` on web, uploads and realtime (high or
+critical) fail the PR that changes what they read; a push to main and a manual
+run read every dependency again. A finding the repository accepts is a row of
+`scripts/audit-accepted.txt` with its reason and an expiry date; an expired or
+unmatched row fails too. `make test-dependency-audit` runs the parsers offline.
+
 ## 5. Logging & observability
 
 - slog JSON (Go) / structlog-style (Python); every request logs one line:
