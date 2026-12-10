@@ -107,7 +107,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ProfileMenuEntry(
             AppIcons.bag,
             l10n.tabOrders,
-            () => const OrdersRoute().go(context),
+            () => unawaited(const OrdersRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
             AppIcons.calendar,
