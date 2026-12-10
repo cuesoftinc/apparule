@@ -27,7 +27,7 @@ export function CommunitySection({
 }) {
   const { card } = COMMUNITY;
   return (
-    <Section id="community" labelledBy="community-heading">
+    <Section id="community" screen labelledBy="community-heading">
       <SectionHeader
         eyebrow={COMMUNITY.eyebrow}
         title={COMMUNITY.title}
@@ -44,7 +44,7 @@ export function CommunitySection({
             <DiscordMark size={22} />
           </span>
           <div className="min-w-0">
-            <p className={ty("item")}>{card.title}</p>
+            <p className={ty("heading")}>{card.title}</p>
             <p data-testid="member-badge" className={ty("body")}>
               {communityLine(memberCount)}
             </p>

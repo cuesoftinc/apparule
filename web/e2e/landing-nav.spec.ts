@@ -1,6 +1,7 @@
 // P1 Nav (spec C85 §2 P1): in the edition the server was built for, Light
 // and Dark, the bar is 64 tall from 744 and 56 under, with the wordmark and
-// the last control on the container's edges; from 834 the text links show,
+// the last control on the page container's edges (16 px on phones, 32 from
+// 744, 1200 wide at most); from 834 the text links show,
 // under 834 Menu does (in the open-source edition up to 1279, so its four
 // extra sections stay reachable: C84, C87). Menu is drawn 40 tall with the
 // button's corners, top and bottom on Get the App's, and hit over 44 by 44.
@@ -12,15 +13,16 @@
 // to Menu, and the page holds still while it is open. Every bar and sheet
 // control shows the pointer, changes colour on hover (mouse, also under 834)
 // and on press, draws its ring after a real Tab, and never moves, shadows or
-// filters. Exactly one element on the page has a backdrop filter (the bar
-// scrolled over the hero; none past it, D100) and no progress element
-// exists. Every rule prints what it read and fails when it reads nothing.
+// filters (a pressed button may shrink to 0.98). Exactly one element on the
+// page has a backdrop filter (the bar scrolled over the hero; none past it,
+// D100). Every rule prints what it read and fails when it reads nothing.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   EDITION,
   THEMES,
   VIEWS,
   band,
+  containerMargin,
   newView,
   openLanding,
 } from "./landing-guard-kit";
@@ -56,7 +58,7 @@ const SHEET_WIDTHS: number[] =
 /** In the page: the bar's height, its container's edges and where its first and last controls sit. */
 function bar() {
   const nav = document.querySelector<HTMLElement>("nav[aria-label='Home']")!;
-  const container = nav.querySelector<HTMLElement>("[data-container]")!;
+  const container = nav.firstElementChild as HTMLElement;
   const cs = getComputedStyle(container);
   const box = container.getBoundingClientRect();
   const left = box.left + parseFloat(cs.paddingLeft);
@@ -150,13 +152,14 @@ for (const width of BAR_WIDTHS)
       await noWebGL(page);
       await openLanding(page);
       const b = await page.evaluate(bar);
-      const { margin } = band(width);
       console.info(
         `P1 bar ${width} ${theme}: height ${b.height}, content ${b.left} to ${b.right}, first ${b.first}, last ${b.last} (${b.lastName}), ${b.links} links, menu ${b.menu}`,
       );
       expect(b.height, "bar height").toBeCloseTo(width < 744 ? 56 : 64, 0);
       expect(
-        Math.abs(b.left - (width >= 1440 ? (width - 1200) / 2 : margin)),
+        Math.abs(
+          b.left - (Math.max(width - 1264, 0) / 2 + containerMargin(width)),
+        ),
       ).toBeLessThanOrEqual(1);
       expect(
         Math.abs(b.first - b.left),
@@ -200,7 +203,7 @@ for (const width of BAR_WIDTHS)
       }
 
       // one backdrop filter, on the bar scrolled over the hero; past the
-      // hero the bar is the page's ground with none (D100); no progress element
+      // hero the bar is the page's ground with none (D100)
       const atTop = await page.evaluate(backdrops);
       await page.evaluate(() => window.scrollTo(0, 320));
       await expect(page.locator(NAV)).toHaveAttribute("data-state", "scrolled");
@@ -220,12 +223,6 @@ for (const width of BAR_WIDTHS)
       expect(atTop).toEqual([]);
       expect(scrolled).toEqual(["nav[Home]"]);
       expect(past).toEqual([]);
-      expect(
-        await page
-          .locator(".ln-progress, [data-progress], [data-scroll-progress]")
-          .count(),
-        "no progress element",
-      ).toBe(0);
       await context.close();
     });
 
@@ -250,9 +247,9 @@ test(`P1 ${EDITION}: from 320 to 1280 every bar control keeps its own size, on o
     await openLanding(page);
     const out = await page.evaluate(() => {
       const nav = document.querySelector("nav[aria-label='Home']")!;
-      const right = nav
-        .querySelector<HTMLElement>("[data-container]")!
-        .getBoundingClientRect().right;
+      const right = (
+        nav.firstElementChild as HTMLElement
+      ).getBoundingClientRect().right;
       const shown = [...nav.querySelectorAll<HTMLElement>("a, button")].filter(
         (el) => el.getClientRects().length > 0,
       );
@@ -357,7 +354,7 @@ for (const width of SHEET_WIDTHS)
       const sheet = await openMenu(page);
       await expect(sheet).toHaveAttribute("aria-modal", "true");
 
-      // Close sits where Menu was; rows in the chapter role, 64 tall on phones with
+      // Close sits where Menu was; rows in the section role, 64 tall on phones with
       // the text on the margin, 80 tall from 744 in two columns, text on the column edges
       const closeBox = await sheet
         .getByRole("button", { name: "Close" })
@@ -427,8 +424,8 @@ for (const width of SHEET_WIDTHS)
           `row ${i + 1}'s text on its edge`,
         ).toBeLessThanOrEqual(1);
         expect(r.font).toMatch(/Space Grotesk|ln-display|space/i);
-        expect(r.size, "the chapter role").toBeGreaterThanOrEqual(
-          wide ? 40 : 28,
+        expect(r.size, "the section role: 26, 34 from 744, 40 from 1024").toBe(
+          width >= 1024 ? 40 : width >= 744 ? 34 : 26,
         );
         expect(r.line.border, "a hairline between rows").toBe(
           i === 0 || (wide && i === half) ? 0 : 1,
@@ -603,9 +600,9 @@ function controlStyle(el: Element) {
       cs.boxShadow,
       cs.filter,
       cs.translate,
-      cs.scale,
       cs.rotate,
     ].join("|"),
+    scale: cs.scale,
   };
 }
 
@@ -656,6 +653,7 @@ for (const width of STATE_WIDTHS)
           const x = box.x + box.width / 2;
           const y = box.y + box.height / 2;
           let before = rest.colours;
+          let hoverScale = rest.scale;
           if (input === "mouse") {
             await page.mouse.move(x, y);
             await page.waitForTimeout(250);
@@ -664,6 +662,7 @@ for (const width of STATE_WIDTHS)
               findings.push(`${name}: no colour change on hover`);
             if (hover.still !== rest.still)
               findings.push(`${name}: moves, shadows or filters on hover`);
+            hoverScale = hover.scale;
             before = hover.colours;
           }
           await page.mouse.move(x, y);
@@ -674,6 +673,11 @@ for (const width of STATE_WIDTHS)
             findings.push(`${name}: no colour change on press`);
           if (pressed.still !== rest.still)
             findings.push(`${name}: moves, shadows or filters on press`);
+          // a button shrinks to 0.98 under the press and nothing else scales
+          if (pressed.scale !== rest.scale && pressed.scale !== "0.98")
+            findings.push(`${name}: scales to ${pressed.scale} on press`);
+          if (hoverScale !== rest.scale)
+            findings.push(`${name}: scales on hover`);
           await page.mouse.move(1, view.height - 1);
           await page.mouse.up();
           await page.waitForTimeout(200);

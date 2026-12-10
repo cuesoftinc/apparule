@@ -462,7 +462,7 @@ function Stage() {
               >
                 <h3
                   className={clsx(
-                    ty("chapter", INK.onMedia),
+                    ty("section", INK.onMedia),
                     "mt-1 text-balance",
                   )}
                 >
@@ -511,8 +511,8 @@ function StreamingOnMedia({ event }: { event: RunwayEvent }) {
           href="#get-the-app"
           aria-label={`Remind Me about ${event.name}`}
           className={clsx(
-            "inline-flex h-10 min-w-11 items-center justify-center rounded-(--ln-radius-button) bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
-            ty("navButton"),
+            "inline-flex h-10 min-w-11 items-center justify-center rounded-xl bg-white/90 px-5 text-black hover:bg-white active:bg-white/80",
+            ty("button"),
             CONTROL,
           )}
         >
@@ -560,7 +560,7 @@ function Gallery() {
               <p className={clsx(ty("eyebrow"), "m-0")}>
                 {i + 1} / {total}
               </p>
-              <h3 className={clsx(ty("chapter"), "mt-1 text-balance")}>
+              <h3 className={clsx(ty("section"), "mt-1 text-balance")}>
                 {event.name}
               </h3>
               <p className={clsx(ty("body"), "m-0 mt-1")}>
@@ -601,7 +601,7 @@ export function RunwayEvents() {
       id="fashion-weeks"
       aria-labelledby="fashion-weeks-heading"
       data-section=""
-      className="relative w-full scroll-mt-(--landing-nav-h) bg-ln-ground pt-(--ln-section-y)"
+      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground pt-10 supports-[height:100svh]:min-h-svh min-[744px]:pt-20 motion-reduce:pb-10 motion-reduce:min-[744px]:pb-20"
     >
       <Container>
         <SectionHeader
@@ -610,7 +610,7 @@ export function RunwayEvents() {
           pattern="centred"
         />
       </Container>
-      <div className="mt-(--ln-header-gap)">
+      <div className="mt-10">
         <Stage />
         <Container>
           <Gallery />

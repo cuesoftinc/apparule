@@ -1,10 +1,9 @@
 import { useLayoutEffect, type RefObject } from "react";
-import { standardEase } from "./ease";
 import { motionMode } from "./env";
-import { watchOnce } from "./reveal-observer";
+import { watch } from "./reveal-observer";
 
 const NUMBER = /(\d[\d,]*(?:\.\d+)?)/;
-export const COUNT_MS = 700;
+export const COUNT_MS = 1000;
 
 export interface ParsedCount {
   prefix: string;
@@ -14,7 +13,7 @@ export interface ParsedCount {
   grouped: boolean;
 }
 
-/** "12.4k followers" -> 12.4 with suffix "k followers"; "₦142,000" -> 142000, grouped; no number -> null. */
+/** "2.4k" -> 2.4 with suffix "k"; "₦142,000" -> 142000, grouped; no number -> null. */
 export function parseCount(text: string): ParsedCount | null {
   const match = NUMBER.exec(text);
   if (!match) return null;
@@ -39,13 +38,12 @@ export function formatCount(parsed: ParsedCount, current: number): string {
   return `${parsed.prefix}${body}${parsed.suffix}`;
 }
 
-// Counts up to the text the server rendered, once, when the element is
-// reached (the reveal's line), on the app's one easing. The text stays the
-// final text until then, so nothing reads a half count; the final width is
-// reserved first (tabular figures while counting, and a min-width from the
-// measured final text) so the count never shifts the layout; and the element's text is the
-// final text again when it ends. An element on screen at load stays as is, and
-// Reduce Motion never counts.
+// Counts up to the text the server rendered when the element scrolls in. Until
+// then (and for anything already on screen at load) the markup stays the final
+// text, so crawlers, screen readers and the page before it is seen read the
+// real figures. The final width is reserved first (a min-width from the
+// measured final text) so the count never shifts the layout, and the element
+// ends on its final text again.
 export function useCounter(ref: RefObject<HTMLElement | null>, text: string) {
   useLayoutEffect(() => {
     const el = ref.current;
@@ -55,30 +53,28 @@ export function useCounter(ref: RefObject<HTMLElement | null>, text: string) {
     let frame = 0;
     const previousMinWidth = el.style.minWidth;
 
-    const finish = () => {
-      delete el.dataset.counting;
-      el.style.minWidth = previousMinWidth;
-    };
     const run = () => {
-      el.dataset.counting = "";
-      const width = el.getBoundingClientRect().width;
-      if (width > 0) el.style.minWidth = `${width}px`;
+      el.style.minWidth = `${el.offsetWidth}px`;
+      el.style.fontVariantNumeric = "tabular-nums";
       el.textContent = formatCount(parsed, 0);
       const started = performance.now();
       const step = (now: number) => {
         const t = Math.min((now - started) / COUNT_MS, 1);
-        el.textContent = formatCount(parsed, parsed.value * standardEase(t));
+        const eased = 1 - Math.pow(1 - t, 4);
+        el.textContent = formatCount(parsed, parsed.value * eased);
         if (t < 1) frame = requestAnimationFrame(step);
-        else finish();
+        else el.style.removeProperty("font-variant-numeric");
       };
       frame = requestAnimationFrame(step);
     };
-    const stop = watchOnce(el, run);
+
+    const stop = watch(el, run, { ranked: false, once: true });
     return () => {
       stop();
       cancelAnimationFrame(frame);
       el.textContent = text;
-      finish();
+      el.style.minWidth = previousMinWidth;
+      el.style.removeProperty("font-variant-numeric");
     };
   }, [ref, text]);
 }

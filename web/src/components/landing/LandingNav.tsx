@@ -101,7 +101,7 @@ export function LandingNav({
                 <a
                   href={`${homeHref}${link.href}`}
                   className={clsx(
-                    ty("link"),
+                    ty("bodyStrong"),
                     "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                     CONTROL,
                     STATE.link,

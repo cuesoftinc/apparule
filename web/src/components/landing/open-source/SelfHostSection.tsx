@@ -19,7 +19,7 @@ import { keepDash } from "./dash";
 export function SelfHostSection() {
   const copy = SELF_HOST;
   return (
-    <Section id="self-host" labelledBy="self-host-heading">
+    <Section id="self-host" screen labelledBy="self-host-heading">
       <div data-grid="self-host" className="ln-grid gap-y-8">
         <div className="col-span-full mb-2 min-[744px]:mb-4 min-[1180px]:col-[1/8]">
           <SectionHeader
