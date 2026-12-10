@@ -5,6 +5,7 @@
 // row per field, Save to Vault, the privacy line with Download My Data and
 // Delete All. From 744 a left-aligned section title; Help sits on the page
 // header there and on the phone header below 744.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import Link from "next/link";
@@ -40,7 +41,7 @@ export function Pill({
   label?: string;
 }) {
   return (
-    <button
+    <Pressable
       type="button"
       aria-pressed={selected}
       aria-label={label}
@@ -53,7 +54,7 @@ export function Pill({
       )}
     >
       {children}
-    </button>
+    </Pressable>
   );
 }
 
@@ -68,14 +69,14 @@ export function MeasurementsHeader({
   const t = useT();
   return (
     <header className={clsx("-mb-3 h-[54px] items-center", className)}>
-      <button
+      <Pressable
         type="button"
         onClick={onBack}
         aria-label={t("Back")}
         className="-ms-1 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none"
       >
         <ChevronLeft size={24} aria-hidden />
-      </button>
+      </Pressable>
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
         {t("Your Measurements")}
       </h1>
@@ -256,7 +257,7 @@ export function MeasurementsPanel({
           const text = valueText(m?.value_cm, system);
           return (
             <li key={metric.name} className="border-b border-border">
-              <button
+              <Pressable
                 type="button"
                 onClick={onRowClick}
                 data-testid={`measure-row-${metric.name}`}
@@ -287,7 +288,7 @@ export function MeasurementsPanel({
                   aria-hidden
                   className="shrink-0 text-text-2"
                 />
-              </button>
+              </Pressable>
             </li>
           );
         })}

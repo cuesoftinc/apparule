@@ -3,6 +3,7 @@
 // Figma file A, Web pages 07: the vault's dialogs are centred cards at every
 // width, a title row with a hairline under it and a close control (or a back
 // arrow on the stepped height card). Radix supplies the focus trap and ARIA.
+import { Pressable } from "@/components/ui/Pressable";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ChevronLeft, X } from "lucide-react";
@@ -70,14 +71,14 @@ export function VaultDialog({
         >
           {onBack ? (
             <header className="flex items-center gap-3 px-4 pt-4">
-              <button
+              <Pressable
                 type="button"
                 onClick={onBack}
                 aria-label={t("Back")}
                 className={clsx(ICON_BUTTON, "-ms-1")}
               >
                 <ChevronLeft size={24} aria-hidden />
-              </button>
+              </Pressable>
               <RadixDialog.Title className="flex-1 pe-9 text-center text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>

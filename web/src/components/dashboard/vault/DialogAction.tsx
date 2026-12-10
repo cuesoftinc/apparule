@@ -3,6 +3,7 @@
 // The action buttons of the vault dialogs and panels (Figma file A, Web pages
 // 07): a filled primary, a soft secondary, a filled danger. Disabled is a
 // flat grey fill with grey text, never a faded accent.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { Spinner } from "@/components/ui/Spinner";
@@ -30,7 +31,7 @@ export const DialogAction = forwardRef<HTMLButtonElement, DialogActionProps>(
   ) {
     const off = disabled || loading;
     return (
-      <button
+      <Pressable
         ref={ref}
         type="button"
         disabled={off}
@@ -59,7 +60,7 @@ export const DialogAction = forwardRef<HTMLButtonElement, DialogActionProps>(
         ) : (
           children
         )}
-      </button>
+      </Pressable>
     );
   },
 );

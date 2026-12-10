@@ -2,6 +2,7 @@
 
 // Figma file A, Web pages 07 "Take Measurements": upload two photos or type
 // the values; guided capture stays in the app (M-12, upload-only on the web).
+import { Pressable } from "@/components/ui/Pressable";
 import {
   ChevronRight,
   ImageUp,
@@ -78,7 +79,7 @@ export function CaptureOptionsDialog({
       <ul className="flex flex-col px-4 py-2">
         {options.map((option) => (
           <li key={option.mode}>
-            <button
+            <Pressable
               type="button"
               onClick={() => onPick(option.mode)}
               data-testid={`capture-option-${option.mode}`}
@@ -102,7 +103,7 @@ export function CaptureOptionsDialog({
                 aria-hidden
                 className="shrink-0 text-text-2"
               />
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>

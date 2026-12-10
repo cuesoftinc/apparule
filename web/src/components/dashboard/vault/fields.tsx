@@ -3,6 +3,7 @@
 // Underline fields of the vault dialogs (Figma file A, Web pages 07): a label
 // above, the value on a hairline, the unit as a trailing label; the height
 // field adds the ft in or cm switch above it (C68).
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useId } from "react";
 import {
@@ -100,7 +101,7 @@ export function UnitSwitch({
           ["metric", "cm"],
         ] as const
       ).map(([value, label]) => (
-        <button
+        <Pressable
           key={value}
           type="button"
           aria-pressed={system === value}
@@ -113,7 +114,7 @@ export function UnitSwitch({
           )}
         >
           {label}
-        </button>
+        </Pressable>
       ))}
     </div>
   );

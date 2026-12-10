@@ -4,6 +4,7 @@
 // session (date, method, count, two headline values in the page's unit), an
 // Active pill on the one session the vault uses (the newest), Delete This
 // Session under the list, and a skeleton while the list loads.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Play, Trash2 } from "lucide-react";
 import type { UnitSystem } from "@/lib/height";
@@ -101,7 +102,7 @@ export function HistoryDialog({
               const checked = session.id === selectedId;
               return (
                 <li key={session.id} className="border-b border-border">
-                  <button
+                  <Pressable
                     type="button"
                     role="radio"
                     aria-checked={checked}
@@ -142,14 +143,14 @@ export function HistoryDialog({
                         {t("Active")}
                       </span>
                     ) : null}
-                  </button>
+                  </Pressable>
                 </li>
               );
             })}
           </ul>
           {selected ? (
             <div className="flex flex-wrap items-center gap-1 pt-2">
-              <button
+              <Pressable
                 type="button"
                 onClick={() => onDelete(selected)}
                 data-testid="history-delete"
@@ -158,22 +159,22 @@ export function HistoryDialog({
                 <Trash2 size={20} aria-hidden />
 
                 {t("Delete This Session")}
-              </button>
+              </Pressable>
               <span className="grow" />
-              <button
+              <Pressable
                 type="button"
                 onClick={() => onExport(selected, "csv")}
                 className={clsx(LINK_ROW, "text-link")}
               >
                 {t("Export CSV")}
-              </button>
-              <button
+              </Pressable>
+              <Pressable
                 type="button"
                 onClick={() => onExport(selected, "pdf")}
                 className={clsx(LINK_ROW, "text-link")}
               >
                 {t("Export PDF")}
-              </button>
+              </Pressable>
             </div>
           ) : null}
         </div>

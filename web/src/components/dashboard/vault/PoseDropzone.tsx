@@ -4,6 +4,7 @@
 // four states: empty (choose a file), dragging (drop to upload), ready (the
 // photo with a remove control) and error (use a JPEG, PNG or WebP under
 // 10 MB). Dropping or choosing a file hands it to the parent unchanged.
+import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { CircleAlert, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -85,7 +86,7 @@ export function PoseDropzone({
           alt={t("{label} preview", { label: label })}
           className="size-full object-cover"
         />
-        <button
+        <Pressable
           type="button"
           aria-label={t("Remove {label}", { label: label.toLowerCase() })}
           disabled={disabled}
@@ -93,7 +94,7 @@ export function PoseDropzone({
           className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
         >
           <X size={18} aria-hidden />
-        </button>
+        </Pressable>
         {input}
       </div>
     );
@@ -150,14 +151,14 @@ export function PoseDropzone({
               {t("Drop a photo or choose a file")}
             </span>
           )}
-          <button
+          <Pressable
             type="button"
             disabled={disabled}
             onClick={() => inputRef.current?.click()}
             className="mt-2 h-10 cursor-pointer rounded-card bg-border/30 px-4 text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-border/50 active:bg-border/70 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
           >
             {t("Choose File")}
-          </button>
+          </Pressable>
         </>
       )}
       {input}
