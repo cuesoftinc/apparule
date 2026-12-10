@@ -5,6 +5,7 @@ The never-log list of each service still applies: ids, codes and counts only.
 This file is copied byte for byte into every Python service; check-python-telemetry-parity.sh holds the copies equal.
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -248,3 +249,41 @@ def configure(level: str, service: str = "") -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JSONFormatter(service))
     logging.basicConfig(level=level, handlers=[handler], force=True)
+
+
+_UNTRACED_PATHS = ("/health", "/ready", "/version")
+
+
+def _flush_traces() -> None:
+    try:
+        from ddtrace.trace import tracer
+    except ImportError:
+        return
+    tracer.flush()
+
+
+class FlushBeforeResponseEnd:
+    """ASGI middleware for a service on request-based CPU: sends the finished spans before the last byte of the response.
+
+    CPU is throttled once the response ends, so a span written after it waits for the next request. The span of the
+    request being answered closes after this point and ships with the next flush; every earlier span ships now.
+    """
+
+    def __init__(self, app, flush=None):
+        self.app = app
+        self.flush = flush or _flush_traces
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") in _UNTRACED_PATHS:
+            await self.app(scope, receive, send)
+            return
+
+        async def flushing(message):
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                try:
+                    await asyncio.to_thread(self.flush)
+                except Exception:  # a failed flush never changes the response
+                    logging.getLogger(__name__).warning("trace flush failed", exc_info=True)
+            await send(message)
+
+        await self.app(scope, receive, flushing)

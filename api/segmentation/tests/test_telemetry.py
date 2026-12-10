@@ -141,3 +141,62 @@ def test_active_trace_reads_the_ddtrace_span(monkeypatch):
     assert got["ddSpanId"] == str(span.span_id)
     assert got["traceIdHex"] == f"{span.trace_id:032x}"
     assert got["ddTraceId"] == str(span.trace_id & 0xFFFFFFFFFFFFFFFF)
+
+
+def _run_asgi(middleware, scope, messages):
+    import asyncio
+
+    sent = []
+
+    async def send(message):
+        sent.append(message["type"] + (":more" if message.get("more_body") else ""))
+
+    async def app(_scope, _receive, send_):
+        for message in messages:
+            await send_(message)
+
+    async def receive():
+        return {"type": "http.request"}
+
+    asyncio.run(middleware(app)(scope, receive, send))
+    return sent
+
+
+def test_traces_are_flushed_before_the_last_byte_of_the_response():
+    FlushBeforeResponseEnd = telemetry.FlushBeforeResponseEnd
+
+    events = []
+    middleware = lambda app: FlushBeforeResponseEnd(app, flush=lambda: events.append("flush"))  # noqa: E731
+    messages = [
+        {"type": "http.response.start", "status": 200},
+        {"type": "http.response.body", "body": b"a", "more_body": True},
+        {"type": "http.response.body", "body": b"b"},
+    ]
+    sent = _run_asgi(middleware, {"type": "http", "path": "/internal/settle"}, messages)
+    assert events == ["flush"]
+    assert sent == ["http.response.start", "http.response.body:more", "http.response.body"]
+
+
+def test_probes_and_other_protocols_are_not_flushed():
+    FlushBeforeResponseEnd = telemetry.FlushBeforeResponseEnd
+
+    events = []
+    middleware = lambda app: FlushBeforeResponseEnd(app, flush=lambda: events.append("flush"))  # noqa: E731
+    body = [{"type": "http.response.body", "body": b""}]
+    _run_asgi(middleware, {"type": "http", "path": "/health"}, body)
+    _run_asgi(middleware, {"type": "lifespan"}, body)
+    assert events == []
+
+
+def test_a_failing_flush_does_not_change_the_response():
+    FlushBeforeResponseEnd = telemetry.FlushBeforeResponseEnd
+
+    def boom():
+        raise RuntimeError("agent down")
+
+    sent = _run_asgi(
+        lambda app: FlushBeforeResponseEnd(app, flush=boom),
+        {"type": "http", "path": "/x"},
+        [{"type": "http.response.body", "body": b""}],
+    )
+    assert sent == ["http.response.body"]
