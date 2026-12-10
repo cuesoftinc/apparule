@@ -356,6 +356,8 @@ type ThreadQuoted struct {
 	AuthorAccountID string
 	Body            string
 	Photos          int
+	// Staff marks support's message: AuthorAccountID is empty, never the staff member's account.
+	Staff bool
 }
 
 // QuotedThreadMessages reads the messages of one order's thread that replies
@@ -365,15 +367,15 @@ func QuotedThreadMessages(ctx context.Context, tx pgx.Tx, requestID string, ids 
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT t.id::text, t.author_account_id::text, t.body,
-			(SELECT count(*) FROM thread_message_attachment a WHERE a.message_id = t.id)
+	rows, err := tx.Query(ctx, `SELECT t.id::text, CASE WHEN t.author_is_staff THEN '' ELSE t.author_account_id::text END, t.body,
+			(SELECT count(*) FROM thread_message_attachment a WHERE a.message_id = t.id), t.author_is_staff
 		FROM thread_message t WHERE t.request_id = $1 AND t.id::text = ANY($2)`, requestID, ids)
 	if err != nil {
 		return nil, err
 	}
 	list, err := collect(rows, func(r pgx.Row) (*ThreadQuoted, error) {
 		var q ThreadQuoted
-		return &q, r.Scan(&q.ID, &q.AuthorAccountID, &q.Body, &q.Photos)
+		return &q, r.Scan(&q.ID, &q.AuthorAccountID, &q.Body, &q.Photos, &q.Staff)
 	})
 	for _, q := range list {
 		out[q.ID] = q

@@ -764,7 +764,9 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 	}
 	var authors []string
 	for _, q := range quoted {
-		authors = append(authors, q.AuthorAccountID)
+		if !q.Staff {
+			authors = append(authors, q.AuthorAccountID)
+		}
 	}
 	peers, err := repository.PeersByID(ctx, tx, authors)
 	if err != nil {
@@ -780,7 +782,7 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 			row.Body = &q.Body
 		}
 		quote := &model.ReplyQuote{ID: id, Kind: row.Kind, Preview: quotePreview(row, false)}
-		if peer, ok := peers[q.AuthorAccountID]; ok {
+		if peer, ok := peers[q.AuthorAccountID]; ok && !q.Staff { // support's quote names no sender
 			ref := peer.AccountRef
 			quote.Sender = &ref
 		}

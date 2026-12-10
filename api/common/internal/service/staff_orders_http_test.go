@@ -115,3 +115,71 @@ func TestStaffReadAndWriteADisputedOrder(t *testing.T) {
 		t.Fatalf("the read of a resolved dispute is kept too: %d", n)
 	}
 }
+
+// Support's message never names the staff member who wrote it: not in the
+// thread, not in the quote a reply carries, not in the Inbox's last message.
+func TestSupportMessagesNameNoStaffMember(t *testing.T) {
+	e := srSetup(t)
+	staff, customer, designer := e.user(t, "mask-staff"), e.user(t, "mask-cust"), e.designer(t, "mask-des")
+	e.exec(t, `UPDATE account SET is_staff = true WHERE id = $1`, staff.AccountID)
+	order := insertPaymentOrder(t, e.env, customer, designer, "apr_mask1", "held", "disputed")
+	e.exec(t, `UPDATE request SET dispute_reason = 'other' WHERE id = $1`, order)
+
+	posted := e.call(t, staff, "POST", "/api/v1/moderation/requests/"+order+"/messages", map[string]any{"body": "We are looking into it"})
+	if posted.Status != http.StatusCreated {
+		t.Fatalf("staff post: %d %s", posted.Status, posted.Raw)
+	}
+	msgID := posted.json(t)["id"].(string)
+	reply := e.call(t, customer, "POST", "/api/v1/requests/"+order+"/messages", map[string]any{"body": "Thank you", "reply_to_id": msgID})
+	if reply.Status != http.StatusCreated {
+		t.Fatalf("customer replies to support: %d %s", reply.Status, reply.Raw)
+	}
+
+	// Every place the parties read the order must leave out the staff member's account id and profile.
+	var staffSeen []string
+	check := func(where string, r srReply) {
+		t.Helper()
+		if r.Status != 200 {
+			t.Fatalf("%s: %d %s", where, r.Status, r.Raw)
+		}
+		for _, secret := range []string{staff.AccountID, staff.Username} {
+			if strings.Contains(string(r.Raw), secret) {
+				staffSeen = append(staffSeen, where)
+			}
+		}
+	}
+	for _, who := range []*service.Principal{customer, designer} {
+		thread := e.call(t, who, "GET", "/api/v1/requests/"+order+"/messages", nil)
+		check("thread", thread)
+		msgs := thread.items(t)
+		if len(msgs) != 2 || msgs[1]["reply_to"] == nil {
+			t.Fatalf("the thread: %s", thread.Raw)
+		}
+		quote := msgs[1]["reply_to"].(map[string]any)
+		if quote["sender"] != nil || quote["preview"] != "We are looking into it" {
+			t.Fatalf("a quote of support's message names no sender: %v", quote)
+		}
+		inbox := e.call(t, who, "GET", "/api/v1/inbox", nil)
+		check("inbox", inbox)
+	}
+	// The customer's last message is their own; make support's the last one and read the Inbox again.
+	if r := e.call(t, staff, "POST", "/api/v1/moderation/requests/"+order+"/messages", map[string]any{"body": "Resolved soon"}); r.Status != http.StatusCreated {
+		t.Fatalf("staff post: %d %s", r.Status, r.Raw)
+	}
+	for _, who := range []*service.Principal{customer, designer} {
+		inbox := e.call(t, who, "GET", "/api/v1/inbox", nil)
+		check("inbox after support wrote last", inbox)
+		var last map[string]any
+		for _, row := range inbox.items(t) {
+			if row["kind"] == "order" {
+				last = row["last_message"].(map[string]any)
+			}
+		}
+		if last == nil || last["sender_id"] != "support" {
+			t.Fatalf("the Inbox's last message is support's, with no staff account: %s", inbox.Raw)
+		}
+	}
+	if len(staffSeen) > 0 {
+		t.Fatalf("the staff member's account id or username reached a party: %v", staffSeen)
+	}
+}
