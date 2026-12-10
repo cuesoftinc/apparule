@@ -29,6 +29,10 @@ const String crawlVariants = String.fromEnvironment(
   defaultValue: 'shopper:light:1.0:en,designer:dark:2.0:ar',
 );
 
+/// A comma list of screens that replaces the shared ones; the role's own
+/// screens are always crawled.
+const String crawlRoots = String.fromEnvironment('CRAWL_ROOTS');
+
 /// Writes a screenshot marker for every screen the crawl reaches.
 const bool crawlShots = bool.fromEnvironment('CRAWL_SHOTS');
 
@@ -179,7 +183,10 @@ void main() {
         }
 
         final roleRoots = _roleRoots[persona.name] ?? const <String>[];
-        final roots = <String>[..._roots, ...roleRoots];
+        final roots = <String>[
+          if (crawlRoots.isEmpty) ..._roots else ...crawlRoots.split(','),
+          ...roleRoots,
+        ];
         for (final root in roots) {
           final deep = roleRoots.contains(root) || root == '/settings';
           router.go(root);
