@@ -1,0 +1,58 @@
+# iOS store release: a manual run from main archives the signed prod app under team NRV8VYHXC8 and uploads it to App Store Connect for TestFlight.
+# It calls the repo's own make targets (docs/mobile-release.md); Xcode signs automatically with the App Store Connect API key, so no
+# certificate or provisioning profile is stored here.
+#
+# Needs, in the `Mobile Stores` GitHub environment (the owner creates them; none is created here):
+#   secrets   ASC_KEY_P8                      the App Store Connect API key (.p8 text)
+#   variables ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
+#             DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
+# Blocked on the owner: an Apple Developer account with the app record io.cuesoft.apparule, and an Admin-role App Store Connect API key
+# (Xcode needs it to manage the distribution certificate and profile).
+name: mobile-ios-store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-ios
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: mobile · iOS archive to TestFlight
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: Mobile Stores
+    steps:
+      # The build number is the commit count of the checkout, so the history is needed.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Flutter (version pinned by .fvmrc)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: mobile/flutter/.fvmrc
+          cache: true
+
+      - name: Install dependencies
+        working-directory: mobile/flutter
+        run: flutter pub get
+
+      - name: Write the prod environment file and refuse a build that carries dev switches
+        env:
+          DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}
+          DD_CLIENT_TOKEN: ${{ vars.DD_CLIENT_TOKEN }}
+        run: make mobile-store-env mobile-store-preflight
+
+      - name: Archive the signed app and upload it to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: make mobile-ios-release
