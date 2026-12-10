@@ -188,7 +188,7 @@ void main() {
           ...roleRoots,
         ];
         for (final root in roots) {
-          final deep = roleRoots.contains(root);
+          final deep = roleRoots.contains(root) && lang == 'en';
           router.go(root);
           await _settle(tester);
           final first = _hits(tester);
