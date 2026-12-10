@@ -430,3 +430,56 @@ func TestSourceBucketKeyGroupsIPv6By64(t *testing.T) {
 		t.Fatalf("ipv4 key = %q", got)
 	}
 }
+
+func TestGoogleStateCookieReachesTheCallbackHost(t *testing.T) {
+	cases := []struct{ host, forwarded, want string }{
+		{"api.example.com", "", "example.com"},
+		{"example.com", "", ""},
+		{"run.internal.app", "example.com", ""},
+		{"run.internal.app", "api.example.com", "example.com"},
+		{"evil.test", "", ""},
+	}
+	for _, tc := range cases {
+		h := testAuthHandler(&fakeAuthService{})
+		h.cfg.Auth.GoogleRedirectURI = "https://example.com/api/v1/auth/sso/google/callback"
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?return_to=apparule://app&cv="+strings.Repeat("a", 43), nil)
+		req.Host = tc.host
+		if tc.forwarded != "" {
+			req.Header.Set("X-Forwarded-Host", tc.forwarded)
+		}
+		rec := httptest.NewRecorder()
+		h.GoogleLogin(rec, req)
+		c := cookieNamed(rec, "state")
+		if c == nil || c.Domain != tc.want {
+			t.Fatalf("%s/%s: state cookie = %+v, want domain %q", tc.host, tc.forwarded, c, tc.want)
+		}
+	}
+}
+
+func TestGoogleCallbackClearsDomainStateCookie(t *testing.T) {
+	h := testAuthHandler(&fakeAuthService{})
+	h.cfg.Auth.GoogleRedirectURI = "https://example.com/api/v1/auth/sso/google/callback"
+	start := httptest.NewRecorder()
+	startReq := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google?return_to=apparule://app&cv="+strings.Repeat("a", 43), nil)
+	startReq.Host = "api.example.com"
+	h.GoogleLogin(start, startReq)
+	state := cookieNamed(start, "state").Value
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/sso/google/callback?code=abc&state="+state, nil)
+	req.Host = "example.com"
+	req.AddCookie(&http.Cookie{Name: "state", Value: state})
+	rec := httptest.NewRecorder()
+	h.GoogleCallback(rec, req)
+	if want := "apparule://app/auth/callback?handoff=" + strings.Repeat("b", 43); rec.Header().Get("Location") != want {
+		t.Fatalf("location = %q, want %q", rec.Header().Get("Location"), want)
+	}
+	cleared := map[string]bool{}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "state" && c.MaxAge < 0 {
+			cleared[c.Domain] = true
+		}
+	}
+	if !cleared[""] || !cleared["example.com"] {
+		t.Fatalf("cleared = %v, want host-only and example.com", cleared)
+	}
+}

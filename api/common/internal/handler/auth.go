@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -104,8 +105,9 @@ func (h *AuthHandler) WithApple(a AppleClient) *AuthHandler {
 // GoogleLogin starts Google sign-in: GET /api/v1/auth/sso/google?cv=<challenge>.
 func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	h.beginSSO(w, r, ssoStart{
-		provider:   providerGoogle,
-		startError: descStartFailed,
+		provider:    providerGoogle,
+		startError:  descStartFailed,
+		callbackURI: h.cfg.Auth.GoogleRedirectURI,
 		redirect: func(state, _, challenge string) string {
 			return h.google.AuthorizeURL(h.cfg.Auth.GoogleRedirectURI, state, challenge)
 		},
@@ -126,7 +128,10 @@ type ssoStart struct {
 	// cookieSameSite overrides the state cookie's SameSite: a cross-site POST
 	// callback carries it only as SameSite=None.
 	cookieSameSite http.SameSite
-	redirect       func(state, nonce, pkceChallenge string) string
+	// callbackURI is where the provider sends the browser back; the state
+	// cookie must reach that host.
+	callbackURI string
+	redirect    func(state, nonce, pkceChallenge string) string
 }
 
 // beginSSO is the start of every provider's flow: allowlist the return, meter
@@ -204,6 +209,7 @@ func (h *AuthHandler) beginSSO(w http.ResponseWriter, r *http.Request, p ssoStar
 	if p.cookieSameSite != 0 {
 		c.SameSite = p.cookieSameSite
 	}
+	c.Domain = callbackCookieDomain(browserHost(r), p.callbackURI)
 	http.SetCookie(w, c)
 	http.Redirect(w, r, p.redirect(state, nonce, auth.PKCEChallengeS256(verifier)), http.StatusTemporaryRedirect)
 }
@@ -222,7 +228,7 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		h.redirectError(w, r, "", "invalid_state", descInvalidState)
 		return
 	}
-	http.SetCookie(w, h.stateCookie("", -1))
+	h.clearStateCookie(w, h.cfg.Auth.GoogleRedirectURI)
 
 	if oauthErr := r.URL.Query().Get("error"); oauthErr != "" {
 		rec := h.discardState(r.Context(), queryState)
@@ -433,6 +439,54 @@ func (h *AuthHandler) release(ctx context.Context, sourceHash, reservationID str
 
 func (h *AuthHandler) stateCookie(value string, maxAge int) *http.Cookie {
 	return h.cookie(h.cfg.Auth.OAuthStateCookie, value, maxAge)
+}
+
+// clearStateCookie expires the state cookie both host-only and on the
+// callback's domain, whichever the start set.
+func (h *AuthHandler) clearStateCookie(w http.ResponseWriter, callbackURI string) {
+	http.SetCookie(w, h.stateCookie("", -1))
+	if domain := cookieDomainOf(callbackURI); domain != "" {
+		c := h.stateCookie("", -1)
+		c.Domain = domain
+		http.SetCookie(w, c)
+	}
+}
+
+// browserHost is the host the browser addressed, without its port.
+func browserHost(r *http.Request) string {
+	host := r.Host
+	if fwd := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); fwd != "" {
+		host = fwd
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.ToLower(host)
+}
+
+// cookieDomainOf is the callback's host when a cookie may name it as its
+// domain: a dotted DNS name, not an IP or localhost.
+func cookieDomainOf(callbackURI string) string {
+	u, err := url.Parse(callbackURI)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || !strings.Contains(host, ".") || net.ParseIP(host) != nil {
+		return ""
+	}
+	return host
+}
+
+// callbackCookieDomain scopes the state cookie to the callback's host when
+// sign-in starts on a subdomain of it (the app on api.apparule.com, Google
+// returning to apparule.com); otherwise the cookie stays host-only.
+func callbackCookieDomain(startHost, callbackURI string) string {
+	domain := cookieDomainOf(callbackURI)
+	if domain == "" || startHost == domain || !strings.HasSuffix(startHost, "."+domain) {
+		return ""
+	}
+	return domain
 }
 
 func (h *AuthHandler) cookie(name, value string, maxAge int) *http.Cookie {
