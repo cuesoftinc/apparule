@@ -11877,5 +11877,19 @@
     "pt": "Pedir uma instância hospedada",
     "sw": "Omba toleo linalohifadhiwa",
     "ar": "اطلب نسخة مستضافة"
+  },
+  "webSessionEndedTitle": {
+    "en": "Your session ended",
+    "fr": "Votre session a pris fin",
+    "pt": "A sua sessão terminou",
+    "sw": "Kipindi chako kimeisha",
+    "ar": "انتهت جلستك"
+  },
+  "webSessionEndedUnsaved": {
+    "en": "The photos in your composer are not saved and will be lost. Your draft details stay on this device.",
+    "fr": "Les photos de votre éditeur ne sont pas enregistrées et seront perdues. Les détails de votre brouillon restent sur cet appareil.",
+    "pt": "As fotos do seu editor não estão guardadas e serão perdidas. Os detalhes do seu rascunho ficam neste dispositivo.",
+    "sw": "Picha ulizoweka kwenye kihariri hazijahifadhiwa na zitapotea. Maelezo ya rasimu yako yanabaki kwenye kifaa hiki.",
+    "ar": "الصور في المحرر غير محفوظة وستضيع. تبقى تفاصيل مسودتك على هذا الجهاز."
   }
 }

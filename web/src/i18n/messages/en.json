@@ -319,6 +319,11 @@
   "postOptionsLabel": "More options",
   "postOptionsTitle": "Post Options",
   "postOptionsCopyLink": "Copy Link",
+  "postDeleteAction": "Delete Post",
+  "postDeleteTitle": "Delete Post?",
+  "postDeleteBody": "It leaves your profile and every feed, and it cannot be recovered.",
+  "postDeleteDone": "Post deleted",
+  "postDeleteFailed": "Post not deleted. Try again.",
   "postOptionsReport": "Report Post",
   "reportReasonMisleadingAd": "Misleading ad",
   "discoverSearchHint": "Search designers, looks and events",
@@ -4478,5 +4483,7 @@
   "webCloudRequestLists": "Request lists",
   "webCloudListEmpty": "Nothing in this list.",
   "webCloudLoadMore": "Load More",
-  "webCloudSettingsSubtitle": "Ask for a hosted instance"
+  "webCloudSettingsSubtitle": "Ask for a hosted instance",
+  "webSessionEndedTitle": "Your session ended",
+  "webSessionEndedUnsaved": "The photos in your composer are not saved and will be lost. Your draft details stay on this device."
 }

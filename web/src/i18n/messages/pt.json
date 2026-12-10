@@ -319,6 +319,11 @@
   "postOptionsLabel": "Mais opções",
   "postOptionsTitle": "Opções da publicação",
   "postOptionsCopyLink": "Copiar ligação",
+  "postDeleteAction": "Excluir publicação",
+  "postDeleteTitle": "Excluir publicação?",
+  "postDeleteBody": "Ela sai do seu perfil e de todos os feeds e não pode ser recuperada.",
+  "postDeleteDone": "Publicação excluída",
+  "postDeleteFailed": "Publicação não excluída. Tente de novo.",
   "postOptionsReport": "Denunciar publicação",
   "reportReasonMisleadingAd": "Anúncio enganoso",
   "discoverSearchHint": "Pesquisar estilistas, looks e eventos",
@@ -4478,5 +4483,7 @@
   "webCloudRequestLists": "Listas de pedidos",
   "webCloudListEmpty": "Nada nesta lista.",
   "webCloudLoadMore": "Carregar mais",
-  "webCloudSettingsSubtitle": "Pedir uma instância hospedada"
+  "webCloudSettingsSubtitle": "Pedir uma instância hospedada",
+  "webSessionEndedTitle": "A sua sessão terminou",
+  "webSessionEndedUnsaved": "As fotos do seu editor não estão guardadas e serão perdidas. Os detalhes do seu rascunho ficam neste dispositivo."
 }

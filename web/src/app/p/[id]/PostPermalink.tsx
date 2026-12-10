@@ -54,6 +54,8 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
         }}
         // A blocked author's look reads as unavailable, so the page leaves.
         onBlocked={() => router.push("/dashboard")}
+        // A deleted look has no page to stay on.
+        onDeleted={() => router.push("/dashboard")}
       />
     </>
   );

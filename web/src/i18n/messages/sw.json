@@ -319,6 +319,11 @@
   "postOptionsLabel": "Chaguo zaidi",
   "postOptionsTitle": "Chaguo za chapisho",
   "postOptionsCopyLink": "Nakili kiungo",
+  "postDeleteAction": "Futa chapisho",
+  "postDeleteTitle": "Futa chapisho?",
+  "postDeleteBody": "Litaondoka kwenye wasifu wako na kila mlisho, na haliwezi kurudishwa.",
+  "postDeleteDone": "Chapisho limefutwa",
+  "postDeleteFailed": "Chapisho halijafutwa. Jaribu tena.",
   "postOptionsReport": "Ripoti chapisho",
   "reportReasonMisleadingAd": "Tangazo la kupotosha",
   "discoverSearchHint": "Tafuta wabunifu, mavazi na matukio",
@@ -4478,5 +4483,7 @@
   "webCloudRequestLists": "Orodha za maombi",
   "webCloudListEmpty": "Hakuna kitu kwenye orodha hii.",
   "webCloudLoadMore": "Pakia Zaidi",
-  "webCloudSettingsSubtitle": "Omba toleo linalohifadhiwa"
+  "webCloudSettingsSubtitle": "Omba toleo linalohifadhiwa",
+  "webSessionEndedTitle": "Kipindi chako kimeisha",
+  "webSessionEndedUnsaved": "Picha ulizoweka kwenye kihariri hazijahifadhiwa na zitapotea. Maelezo ya rasimu yako yanabaki kwenye kifaa hiki."
 }
