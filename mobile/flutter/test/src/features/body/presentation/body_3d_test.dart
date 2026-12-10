@@ -177,6 +177,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
+    testWidgets('its row grows with the text size instead of overflowing', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpLook(tester, open: false);
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byKey(const Key('body-look-row'))).height,
+        greaterThan(52),
+      );
+    });
+
     testWidgets('is only drawn where the panel asks for it', (tester) async {
       await _pump(tester, const BodyRepositoryFake());
       await tester.pump();

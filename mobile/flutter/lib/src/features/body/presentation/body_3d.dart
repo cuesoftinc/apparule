@@ -104,8 +104,8 @@ class _LookRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return SizedBox(
-      height: kLookRowHeight,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kLookRowHeight),
       child: MenuItem(
         key: const Key('body-look-row'),
         icon: AppIcons.user,
