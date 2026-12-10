@@ -54,9 +54,13 @@ class _StartingAds extends AdsRepositoryFake {
   }
 }
 
-void _test(String name, Future<void> Function(WidgetTester) body) {
+void _test(
+  String name,
+  Future<void> Function(WidgetTester) body, {
+  TargetPlatform platform = TargetPlatform.iOS,
+}) {
   testWidgets(name, (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = platform;
     try {
       await body(tester);
     } finally {
@@ -138,39 +142,47 @@ void main() {
         if (window.name != 'phone') await expectWholeScreen(tester);
       });
 
-      _test('an ad creative says the safety check is starting', (tester) async {
-        useWindow(tester, window.size);
-        await pumpBootedApp(
-          tester,
-          authRepository: AuthRepositoryFake(
-            initialSession: AuthRepositoryFake.seedSession,
-          ),
-          viewerPersona: ViewerPersona.designer,
-          reducedMotion: true,
-          preferences: <String, Object>{'capture_guide_seen': true},
-          adsRepository: _StartingAds(),
-          earningsRepository: EarningsRepositoryFake(
-            viewer: ViewerPersona.designer.username,
-            resolveDelay: Duration.zero,
-          ),
-        );
-        routerOf(tester).go('/ads/new');
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Story'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Add Photo'));
-        await _frames(tester);
-        // The slot shows the photo only, so the line beside it says it.
-        expect(find.text(_postingLine), findsOneWidget);
-        expect(find.bySemanticsLabel('Starting Safety Check'), findsOneWidget);
-        expect(find.textContaining('Uploading'), findsNothing);
-        expect(
-          tester.widget<UploadSlot>(find.byType(UploadSlot)).image,
-          isNotNull,
-        );
-        expect(tester.takeException(), isNull);
-        if (window.name != 'phone') await expectWholeScreen(tester);
-      });
+      _test(
+        'an ad creative says the safety check is starting',
+        (tester) async {
+          useWindow(tester, window.size);
+          await pumpBootedApp(
+            tester,
+            authRepository: AuthRepositoryFake(
+              initialSession: AuthRepositoryFake.seedSession,
+            ),
+            viewerPersona: ViewerPersona.designer,
+            reducedMotion: true,
+            preferences: <String, Object>{'capture_guide_seen': true},
+            adsRepository: _StartingAds(),
+            earningsRepository: EarningsRepositoryFake(
+              viewer: ViewerPersona.designer.username,
+              resolveDelay: Duration.zero,
+            ),
+          );
+          routerOf(tester).go('/ads/new');
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Story'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Add Photo'));
+          await _frames(tester);
+          // The slot shows the photo only, so the line beside it says it.
+          expect(find.text(_postingLine), findsOneWidget);
+          expect(
+            find.bySemanticsLabel('Starting Safety Check'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('Uploading'), findsNothing);
+          expect(
+            tester.widget<UploadSlot>(find.byType(UploadSlot)).image,
+            isNotNull,
+          );
+          expect(tester.takeException(), isNull);
+          if (window.name != 'phone') await expectWholeScreen(tester);
+          // iOS sells no promotion, so only Android opens this screen.
+        },
+        platform: TargetPlatform.android,
+      );
     });
   }
 }
