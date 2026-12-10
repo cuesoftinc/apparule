@@ -153,7 +153,12 @@ void main() {
       final looks = _Looks();
       await tester.pumpApp(
         SingleChildScrollView(
-          child: Body3D(surfaceBuilder: _Surface().build, lookPicker: true),
+          child: Column(
+            children: [
+              Body3D(surfaceBuilder: _Surface().build),
+              const BodyLookRow(),
+            ],
+          ),
         ),
         overrides: [
           bodyRepositoryProvider.overrideWithValue(_Following(looks)),
@@ -177,7 +182,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    testWidgets('is only drawn where the panel asks for it', (tester) async {
+    testWidgets('is only drawn where the row is mounted', (tester) async {
       await _pump(tester, const BodyRepositoryFake());
       await tester.pump();
       await tester.pump();

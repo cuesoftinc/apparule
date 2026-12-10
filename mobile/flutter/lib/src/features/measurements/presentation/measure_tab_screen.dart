@@ -56,19 +56,13 @@ class MeasureBody3D extends ConsumerWidget {
       vaultViewModelProvider,
       (_, _) => ref.invalidate(body3dProvider),
     );
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpaceTokens.s12,
-        bottom: AppSpaceTokens.s8,
-      ),
-      child: LayoutBuilder(
-        builder: (context, box) => Body3D(
-          height:
-              MeasureStage.maybeOf(context) ?? measureBodyHeight(box.maxWidth),
-          onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
-          surfaceBuilder: ref.watch(measureBodySurfaceProvider),
-          lookPicker: true,
-        ),
+    return LayoutBuilder(
+      builder: (context, box) => Body3D(
+        flat: true,
+        height:
+            MeasureStage.maybeOf(context) ?? measureBodyHeight(box.maxWidth),
+        onMeasure: () => unawaited(showCaptureOptionsSheet(context, ref)),
+        surfaceBuilder: ref.watch(measureBodySurfaceProvider),
       ),
     );
   }

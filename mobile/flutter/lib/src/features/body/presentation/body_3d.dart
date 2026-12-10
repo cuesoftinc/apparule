@@ -24,7 +24,7 @@ class Body3D extends ConsumerWidget {
     this.height = 440,
     this.onMeasure,
     this.surfaceBuilder = modelViewerSurface,
-    this.lookPicker = false,
+    this.flat = false,
     super.key,
   });
 
@@ -36,17 +36,15 @@ class Body3D extends ConsumerWidget {
 
   final BodyViewerSurfaceBuilder surfaceBuilder;
 
-  /// Draws the look picker (hairstyle, hair colour, skin tone) under the body:
-  /// the Measure tab's panel.
-  final bool lookPicker;
+  /// Edge to edge, with no card chrome (the Measure tab's stage).
+  final bool flat;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ref
         .watch(body3dProvider)
         .when(
-          loading: () =>
-              _Body3DSkeleton(height: height, reserveLookRow: lookPicker),
+          loading: () => _Body3DSkeleton(height: height, flat: flat),
           error: (_, _) => AppBanner(
             message: context.l10n.yourBodyErrorLine,
             tone: BannerTone.warn,
@@ -61,69 +59,45 @@ class Body3D extends ConsumerWidget {
                     onCta: onMeasure,
                   ),
                 )
-              : _withLook(
-                  BodyViewer3D(
-                    key: ValueKey<String>(model.key),
-                    modelSource: model.url,
-                    height: height,
-                    surfaceBuilder: surfaceBuilder,
-                  ),
-                  model,
+              : BodyViewer3D(
+                  key: ValueKey<String>(model.key),
+                  modelSource: model.url,
+                  height: height,
+                  surfaceBuilder: surfaceBuilder,
+                  flat: flat,
                 ),
         );
   }
 }
 
-extension on Body3D {
-  /// The viewer, with the look row under it when [Body3D.lookPicker] is set.
-  Widget _withLook(Widget viewer, Body3DModel model) {
-    if (!lookPicker) return viewer;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        viewer,
-        const SizedBox(height: kLookRowGap),
-        _LookRow(look: model.look),
-      ],
-    );
-  }
-}
-
-/// The gap between the stage and the look row, and the row's height: the
-/// loading view reserves both, so nothing moves when the body arrives.
-const double kLookRowGap = AppSpaceTokens.s16;
-const double kLookRowHeight = 52;
-
-/// The row under the body that opens the look sheet: the hairstyle and skin
-/// tone it wears now, or the ask for a tone until one is chosen.
-class _LookRow extends StatelessWidget {
-  const _LookRow({required this.look});
-
-  final BodyLook look;
+/// The row that opens the look sheet: the hairstyle and skin tone the body
+/// wears now, or the ask for a tone until one is chosen. Empty until the
+/// body has loaded.
+class BodyLookRow extends ConsumerWidget {
+  const BodyLookRow({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final look = ref.watch(body3dProvider).value?.look;
+    if (look == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    return SizedBox(
-      height: kLookRowHeight,
-      child: MenuItem(
-        key: const Key('body-look-row'),
-        icon: AppIcons.user,
-        label: l10n.bodyLookRowTitle,
-        detail: look.skinToneChosen
-            ? l10n.bodyLookRowDetail(
-                bodyHairLabel(l10n, look.hair),
-                bodyToneLabel(l10n, look.skinTone),
-              )
-            : l10n.bodyLookRowAsk,
-        onPressed: () => unawaited(
-          Sheet.show<void>(
-            context,
-            title: l10n.bodyLookSheetTitle,
-            child: Consumer(
-              builder: (context, ref, _) => BodyLookPicker(
-                look: ref.watch(body3dProvider).value?.look ?? look,
-              ),
+    return MenuItem(
+      key: const Key('body-look-row'),
+      icon: AppIcons.user,
+      label: l10n.bodyLookRowTitle,
+      detail: look.skinToneChosen
+          ? l10n.bodyLookRowDetail(
+              bodyHairLabel(l10n, look.hair),
+              bodyToneLabel(l10n, look.skinTone),
+            )
+          : l10n.bodyLookRowAsk,
+      onPressed: () => unawaited(
+        Sheet.show<void>(
+          context,
+          title: l10n.bodyLookSheetTitle,
+          child: Consumer(
+            builder: (context, ref, _) => BodyLookPicker(
+              look: ref.watch(body3dProvider).value?.look ?? look,
             ),
           ),
         ),
@@ -136,10 +110,10 @@ class _LookRow extends StatelessWidget {
 /// row of the Front, Side, Back and Reset View controls, so the loaded view
 /// lands on the same boxes.
 class _Body3DSkeleton extends StatelessWidget {
-  const _Body3DSkeleton({required this.height, this.reserveLookRow = false});
+  const _Body3DSkeleton({required this.height, this.flat = false});
 
   final double height;
-  final bool reserveLookRow;
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -150,11 +124,13 @@ class _Body3DSkeleton extends StatelessWidget {
       key: const Key('body3d-loading'),
       height: height,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.bgSurface,
-        border: Border.all(color: colors.lineHairline),
-        borderRadius: BorderRadius.circular(radii.xl),
-      ),
+      decoration: flat
+          ? const BoxDecoration()
+          : BoxDecoration(
+              color: colors.bgSurface,
+              border: Border.all(color: colors.lineHairline),
+              borderRadius: BorderRadius.circular(radii.xl),
+            ),
       child: Column(
         children: <Widget>[
           const Expanded(child: BodyFigureSkeleton()),
@@ -177,12 +153,6 @@ class _Body3DSkeleton extends StatelessWidget {
         ],
       ),
     );
-    if (!reserveLookRow) return stage;
-    return Column(
-      children: <Widget>[
-        stage,
-        const SizedBox(height: kLookRowGap + kLookRowHeight),
-      ],
-    );
+    return stage;
   }
 }

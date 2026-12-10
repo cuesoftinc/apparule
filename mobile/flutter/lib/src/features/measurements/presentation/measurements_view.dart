@@ -240,20 +240,44 @@ class _MeasurementsViewState extends State<MeasurementsView> {
     }
     return Column(
       children: <Widget>[
-        AppHeader(
-          style: AppHeaderStyle.largeTitle,
-          title: widget.title,
-          eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
-          heading: widget.heading,
-          onBack: widget.onBack,
-          backLabel: l10n.captureBack,
-          trailing: widget.trailingLabel == null
-              ? null
-              : AppHeaderAction(
-                  label: widget.trailingLabel!,
-                  onPressed: widget.onTrailing,
+        if (stage != null)
+          // A body stage on a wide window: the compact bar, with the
+          // freshness line under it, instead of the large title band.
+          Column(
+            children: <Widget>[
+              AppHeader(title: widget.title),
+              if (widget.eyebrow != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      widget.eyebrow!,
+                      style: context.appType.caption.copyWith(
+                        color: context.appColors.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
-        ),
+            ],
+          )
+        else
+          AppHeader(
+            style: AppHeaderStyle.largeTitle,
+            title: widget.title,
+            eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
+            heading: widget.heading,
+            onBack: widget.onBack,
+            backLabel: l10n.captureBack,
+            trailing: widget.trailingLabel == null
+                ? null
+                : AppHeaderAction(
+                    label: widget.trailingLabel!,
+                    onPressed: widget.onTrailing,
+                  ),
+          ),
         if (top == null) ...<Widget>[?readout, switches],
         // An iPad window: the buttons directly under the list (they stay at
         // the foot once the rows scroll), never pinned under a band of
@@ -268,7 +292,11 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                 ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
                 : EdgeInsets.zero,
             children: <Widget>[
-              if (top != null) ...<Widget>[_side(top), ?readout, switches],
+              if (top != null) ...<Widget>[
+                stage != null ? top : _side(top),
+                ?readout,
+                switches,
+              ],
               // An iPad window: the rows in two columns where they fit.
               if (isYouWide(context))
                 _side(
