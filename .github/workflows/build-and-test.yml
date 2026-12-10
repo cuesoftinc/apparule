@@ -297,6 +297,9 @@ jobs:
       - name: Test the release image version tags
         run: make test-release-image-tags
 
+      - name: Test the smoke journey and the rollback
+        run: make test-smoke-rollback-scripts
+
       - name: Test production release scripts
         run: make test-production-release-scripts
 

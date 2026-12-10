@@ -263,6 +263,16 @@ jobs:
       - name: Copy the images to Artifact Registry
         run: .github/scripts/copy-to-artifact-registry.sh "sha-${GITHUB_SHA::7}" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$TRYON"
 
+      # The rollback target: what every Apparule service runs now, read before the first deploy statement. A service not created yet, or still on
+      # Google's hello image, has nothing to go back to.
+      - name: Record the images Cloud Run runs now
+        id: previous
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          .github/scripts/previous-cloud-run-images.sh "$GCP_PROJECT_ID" "$REGION" apparule-api-common apparule-api-moderation apparule-api-uploads apparule-api-segmentation apparule-api-commerce apparule-api-media apparule-api-realtime apparule-api-tryon apparule-api-live-provider > "${RUNNER_TEMP}/previous-images.txt"
+          echo "PREVIOUS_FILE=${RUNNER_TEMP}/previous-images.txt" >> "$GITHUB_ENV"
+
       # Deploy by digest from Artifact Registry, never by tag and never from Docker Hub.
       # common first: it runs the database migrations on start.
       - name: Deploy api-common
@@ -318,6 +328,29 @@ jobs:
           done
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
+
+      # One capture and one feed read through the new revisions with a test session (docs/engineering.md E2E smoke). The session is the
+      # SMOKE_SESSION_TOKEN secret of the Sandbox environment; without it the journey is reported as not run, not as passed.
+      - name: Smoke journey (one capture, one feed read)
+        env:
+          SMOKE_SESSION_TOKEN: ${{ secrets.SMOKE_SESSION_TOKEN }}
+        run: |
+          if [ -z "$SMOKE_SESSION_TOKEN" ]; then
+            echo "::warning::The smoke journey did not run: the Sandbox environment has no SMOKE_SESSION_TOKEN secret"
+            echo "The smoke journey did not run: no SMOKE_SESSION_TOKEN secret in the Sandbox environment." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
+          .github/scripts/smoke-journey.sh "$url"
+
+      # A failure from the first deploy statement on, the smoke journey included, puts every service back on the image, DD_VERSION and commit it
+      # ran before; the job still fails, so nothing below records or promotes these digests. The tryon jobs are not rolled back (they only
+      # run when the worker starts one) and database migrations are forward only (docs/deploy-runbook.md).
+      - name: Roll back to the previous digests
+        if: ${{ failure() && steps.previous.outcome == 'success' }}
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/rollback-cloud-run.sh "$PREVIOUS_FILE" "$REGION"
 
       # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
       - name: Record the digests staging runs
