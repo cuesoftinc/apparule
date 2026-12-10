@@ -15,6 +15,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -70,6 +71,10 @@ def storekit():
     print(f"wrote {STOREKIT.relative_to(ROOT)} with {len(products)} products")
 
 
+class AscError(SystemExit):
+    pass
+
+
 class Asc:
     def __init__(self):
         from cryptography.hazmat.primitives import hashes, serialization
@@ -111,7 +116,7 @@ class Asc:
             if missing_ok and e.code == 404:
                 return {}
             detail = e.read().decode(errors="replace")
-            raise SystemExit(f"{method} {path} -> {e.code} {detail}") from None
+            raise AscError(f"{method} {path} -> {e.code} {detail}") from None
 
     def pages(self, path):
         out, url = [], path
@@ -212,14 +217,25 @@ def sync(screenshot):
     asc = Asc()
     have = existing(asc)
     territories = [x["id"] for x in asc.pages("/v1/territories?limit=200")]
+    problems = []
     for t in ts:
         iap_id = ensure_product(asc, t, have)
-        localize(asc, iap_id, t)
-        ensure_price(asc, iap_id, t, data["base_territory"])
-        ensure_availability(asc, iap_id, territories)
+        steps = [lambda: localize(asc, iap_id, t), lambda: ensure_price(asc, iap_id, t, data["base_territory"]), lambda: ensure_availability(asc, iap_id, territories)]
         if screenshot:
-            ensure_screenshot(asc, iap_id, screenshot)
+            steps.append(lambda: ensure_screenshot(asc, iap_id, screenshot))
+        for step in steps:
+            try:
+                step()
+            except AscError as e:
+                # One refused step (an unsigned agreement above all) must not stop the others.
+                code = re.search(r'"code" : "([^"]+)"', str(e))
+                problems.append(f"{str(e).split(' {')[0]} {code.group(1) if code else ''}")
     status()
+    if problems:
+        print("\nsteps that App Store Connect refused:")
+        for x in dict.fromkeys(problems):
+            print(" ", x)
+        raise SystemExit(3)
 
 
 def status():
