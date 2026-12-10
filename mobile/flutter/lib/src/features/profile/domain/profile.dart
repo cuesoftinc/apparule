@@ -46,12 +46,15 @@ abstract class NotificationPrefs with _$NotificationPrefs {
 
 /// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155):
 /// AI processing consent (camera capture requires it; manual entry stays
-/// available without) and the nearby-recommendations location use.
+/// available without), the nearby-recommendations location use and the
+/// opt-in to train the measurement model on the person's photos (off until
+/// granted; read from the API's `model_training` consent record).
 @freezed
 abstract class PrivacyPrefs with _$PrivacyPrefs {
   const factory PrivacyPrefs({
     @Default(true) bool aiProcessing,
     @Default(true) bool nearbyRecommendations,
+    @Default(false) bool modelTraining,
   }) = _PrivacyPrefs;
 }
 

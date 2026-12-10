@@ -1583,6 +1583,8 @@
   "privacyAiSection": "AI Processing",
   "privacyAiToggle": "Process My Photos to Estimate Measurements",
   "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingToggle": "Help Improve Measurements",
+  "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
@@ -1604,6 +1606,22 @@
   },
   "privacyConsentTos": "Terms of service",
   "privacyConsentPrivacy": "Privacy policy",
+  "privacyConsentTrainingGranted": "Help Improve Measurements — granted {date}",
+  "@privacyConsentTrainingGranted": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyConsentTrainingWithdrawn": "Help Improve Measurements — withdrawn {date}",
+  "@privacyConsentTrainingWithdrawn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "accountDataYourData": "Your Data",
   "accountDataDownload": "Download My Data",
   "accountDataExportQueued": "Export requested — we’ll email a link within 24 hours.",

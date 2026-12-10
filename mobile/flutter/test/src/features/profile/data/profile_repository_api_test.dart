@@ -175,13 +175,40 @@ void main() {
       'privacy_prefs': <String, bool>{
         'ai_processing': false,
         'nearby_recommendations': true,
+        'model_training': false,
       },
     });
     // A fresh repository reads the saved values back from the account.
     final again = await ProfileRepositoryApi(dio: rig.dio).me();
     expect(again?.notificationPrefs.emailDigest, isTrue);
     expect(again?.privacyPrefs.nearbyRecommendations, isFalse);
+    // Model training is off until the API says it was granted.
+    expect(again?.privacyPrefs.modelTraining, isFalse);
   });
+
+  test(
+    'model_training is read from privacy_prefs and sent when switched',
+    () async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          ..._account,
+          'privacy_prefs': <String, bool>{
+            'ai_processing': true,
+            'nearby_recommendations': true,
+            'model_training': true,
+          },
+        }),
+      );
+      final repository = ProfileRepositoryApi(dio: rig.dio);
+      await repository.setPrivacyPrefs(const PrivacyPrefs(modelTraining: true));
+      expect(
+        (jsonDecode(rig.requests[0].body)
+            as Map<String, Object?>)['privacy_prefs'],
+        containsPair('model_training', true),
+      );
+      expect((await repository.me())?.privacyPrefs.modelTraining, isTrue);
+    },
+  );
 
   test('deletion and export hit their endpoints', () async {
     final rig = RecordingDio((options, body) {
