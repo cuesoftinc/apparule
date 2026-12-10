@@ -43,7 +43,7 @@ export function LandingFooter({
                 aria-label={column.heading}
                 className="flex flex-col gap-1"
               >
-                <p className={clsx(ty("label"), "py-1 pl-2")}>
+                <p className={clsx(ty("label"), "py-1 ps-2")}>
                   {column.heading}
                 </p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">

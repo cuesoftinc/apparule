@@ -178,7 +178,9 @@ beforeEach(() => {
   pausedAt = null;
 });
 
-beforeEach(() => underReview.mockResolvedValue({ items: [] }));
+beforeEach(() => {
+  underReview.mockResolvedValue({ items: [] });
+});
 
 describe("your own profile", () => {
   it("a held story shows a banner that opens its review", async () => {
@@ -205,11 +207,11 @@ describe("your own profile", () => {
   it("a paused designer sees the paused banner on their own profile only", () => {
     pausedAt = "2026-12-01T09:00:00Z";
     setup(designer("kiki.adeyemi", { self: true }));
-    const own = renderView("kiki.adeyemi");
+    const view = renderView("kiki.adeyemi");
     expect(screen.getByTestId("paused-banner")).toHaveTextContent(
       "Your posts are paused",
     );
-    own.unmount();
+    view.unmount();
     setup(designer("amara.designs"));
     renderView("amara.designs");
     expect(screen.queryByTestId("paused-banner")).toBeNull();
